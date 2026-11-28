@@ -172,7 +172,14 @@ export default function Setup() {
       const now_ = Date.now();
       const last = lastReportSince(waitedAt);
       const heard = last !== null && now_ - last >= QUIET_MS;
-      setPhase((heard || now_ - waitedAt >= LONGEST_MS) && countSettled(settings) ? 'ready' : 'reading');
+      const done = (heard || now_ - waitedAt >= LONGEST_MS) && countSettled(settings);
+      // The store reads the day as each report comes, but the figure can only be read once the reports have
+      // gone quiet (reports.ts, roundSettled), and by then nothing asks again. So the day is read as the
+      // reading ends. On build 177 the owner's phone took 26 seconds over the reading, and "Start counting"
+      // came up beside a battery still full with 2:10 of 3 hours used; "Already past your goal" hangs on the
+      // same figure.
+      if (done && phase !== 'ready') store.tick(new Date(now_));
+      setPhase(done ? 'ready' : 'reading');
     };
     look();
     const timer = setInterval(look, 1000);

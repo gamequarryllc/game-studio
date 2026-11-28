@@ -787,3 +787,15 @@ Seen in the same recording:
 Looked at through the throwaway preview at 390×844, 440×956 and 375×667: ready, reading, reading with the count in, past the goal, not counting, and with no essentials chosen. Nothing scrolls but "Already past your goal" on the smallest phone (9 points), and the figure's box does not show against the battery's light.
 
 To check on a phone (delete the app and install again): 1. Ready shows the battery, "Ready", one number and "used today of" the goal, with no iPhone figure and no row of apps; 2. while it reads there is no smaller number first: dots or the exact number, then "Start counting"; 3. Today opens with the same number; 4. on the goal screen, "Why is this lower than Screen Time?" opens three lines and "Got it" closes them (owed from build 176); 5. Settings' Essentials row shows the icons of the apps picked.
+
+### After build 177 (the owner's screenshots and recording, 2026-11-28)
+
+All four checks passed on the owner's phone: the "Why is this lower than Screen Time?" sheet opens its three lines over the dimmed chart; Ready is the battery, the word, one figure and its line; no other number stands on Ready before the exact one (dots for under a second, then 2:10, which never changed); and Settings' Essentials row draws the person's own icons (Messages and FaceTime).
+
+One thing was off in the recording. The reading took 26 seconds (about 8 on build 176; the phone was at 10% in Low Power Mode, which is the likely reason, unproven), and when "Start counting" came up the battery on Ready was still full and green beside "2:10 used today of 3 hours". Today drew two cells a second later.
+
+Why: the store reads the day each time the phone reports a checkpoint (`onCheckpoint`), but with a new round the figure can only be read once the reports have gone quiet (two seconds after the last one, and with essentials only once their own timer has reported; `roundSettled`). Until then the day is read from the round before, which on a first setup holds nothing. Nothing asked again once the round had settled: Ready only got the figure when one of the store's other looks happened to fall in the right second (the looks after the notification question closed, or the beat every 20 seconds), as on build 176. On a slow reading none did. The same figure decides "Already past your goal", so a person past their goal could have been offered "Start counting" instead.
+
+So Ready reads the day itself as the reading ends (`store.tick` in the look that turns `phase` to `ready`, `src/app/setup.tsx`): the battery, its colour and "Already past your goal" are then right in the same moment "Start counting" appears.
+
+To check on a phone (delete the app and install again): when "Start counting" appears on Ready, the battery shows what is left of the day (not a full battery, unless nothing was used), in the same cells Today shows a moment later.

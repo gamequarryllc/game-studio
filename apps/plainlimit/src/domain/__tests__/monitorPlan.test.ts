@@ -375,7 +375,11 @@ describe('the home screen widget agrees with the app', () => {
     // day is still being read only dots stand under it, where Plainlimit's own 1:43 showed before the exact 1:57.
     expect(setup).toContain("<TodayTotal settings={settings} now={now} fallback={phase === 'reading' ? <WaitingDots size={8} height={52} /> : own} style={styles.partPhone} />");
     expect(setup).not.toContain('left today`');
-    const type = (file: string, name: string) => /fontSize: (\d+), lineHeight: (\d+), letterSpacing: (-?[\d.]+)/.exec(file.slice(file.indexOf(`  ${name}: {`)))?.slice(1, 4).join(' ');
+    // And of build 177: the day is read again as the reading ends, before "Start counting" is offered. The
+    // figure only becomes readable once the reports have gone quiet, and nothing else asks then: the owner's
+    // phone took 26 seconds over the reading, and the battery stood full beside 2:10 of 3 hours.
+    expect(setup).toContain("if (done && phase !== 'ready') store.tick(new Date(now_));\n      setPhase(done ? 'ready' : 'reading');");
+    const type =(file: string, name: string) => /fontSize: (\d+), lineHeight: (\d+), letterSpacing: (-?[\d.]+)/.exec(file.slice(file.indexOf(`  ${name}: {`)))?.slice(1, 4).join(' ');
     expect(type(setup, 'partValue')).toBe(type(at('src/app/(tabs)/index.tsx'), 'used'));
     // Settings' row of essentials draws the person's own icons once some are chosen (the owner's recording of
     // build 176: a telephone and a speech bubble for Messages and FaceTime).
