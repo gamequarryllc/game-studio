@@ -98,10 +98,13 @@ async function main() {
     await page.getByLabel('Step 5 of 7', { exact: true }).waitFor();
     await shot('00-setup-notify');
     await press('Not now');
-    // The goal: what the number is and what happens at it in one line, and the minus and plus at the foot, over "Next".
+    // The goal: the number in words with what it does said round it, between the minus and plus at the foot, over "Next".
     await see('Daily screen time');
-    await see('3:00 of use, then apps lock until 6:00 AM.');
+    await see('Pick a little under a normal day. You can change it later.');
     await see('Six cells of 30 minutes each');
+    await see('Apps lock after');
+    await see('3 hours');
+    await see('of use a day');
     {
       const box = async (name) => page.getByRole('button', { name, exact: true }).first().boundingBox();
       const [less, more, on] = [await box('Less time'), await box('More time'), await box('Next')];
@@ -110,9 +113,9 @@ async function main() {
       if (on.y - (less.y + less.height) > 40) throw new Error('the goal\'s minus and plus are not at the foot of the screen, by "Next"');
     }
     await press('More time');
-    await see('3:15 of use, then apps lock until 6:00 AM.');
+    await see('3 h 15 min');
     await press('Less time');
-    await see('3:00 of use, then apps lock until 6:00 AM.');
+    await see('3 hours');
     await shot('00-setup-goal');
     await press('Back');
     await see('Notifications need to be on');

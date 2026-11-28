@@ -64,6 +64,20 @@ export function durationLabel(minutes: number): string {
   return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 }
 
+/**
+ * A length of use in words, as the goal is said where it is picked: "3 hours", "1 hour", "3 h 15 min", "45 minutes".
+ * `spoken` writes every word out, for a screen reader: "3 hours 15 minutes".
+ */
+export function durationWords(minutes: number, spoken = false): string {
+  const total = Math.max(0, Math.round(minutes));
+  const hours = Math.floor(total / 60);
+  const rest = total % 60;
+  const hourWords = hours === 1 ? '1 hour' : `${String(hours)} hours`;
+  if (hours === 0) return `${String(rest)} minutes`;
+  if (rest === 0) return hourWords;
+  return spoken ? `${hourWords} ${String(rest)} minutes` : `${String(hours)} h ${String(rest)} min`;
+}
+
 /** A goal in words: "3 hour day", "4 h 45 min day", "30 minute day" (never "4.75 hour day"). */
 export function goalLabel(goalMinutes: number): string {
   const total = Math.round(goalMinutes);

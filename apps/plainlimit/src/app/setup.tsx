@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { refusalNeedsAlert, refusalWords, type Refusal } from '@/domain/access';
 import { CELLS, cellShort, cellWords } from '@/domain/battery';
-import { clockLabel, durationLabel } from '@/domain/day';
+import { clockLabel, durationLabel, durationWords } from '@/domain/day';
 import { glowAt, glowForCells } from '@/domain/tone';
 import { tap } from '@/platform/haptics';
 import { askToNotify, openPhoneSettings } from '@/platform/notices';
@@ -375,22 +375,23 @@ export default function Setup() {
     // far and the daily average, then the days as bars with the goal's line across, which the stepper moves; the
     // owner picked the bars from five drafts, build 115, and asked for the times and figures back, build 120).
     //
-    // What the number is, is said by the title and by one line under it, with the person's own number in it: that
-    // much use, then the apps lock until the recharge time. It was "How much a day?" over "Moves the line", and
-    // the owner's friend asked "how much what?" (build 167); then three small pictures said it (builds 168 to 173).
+    // Build 173 put a large battery and three small pictures over the figures and the chart, with the stepper at
+    // the top. The owner: "this screen feels like a lot. It's a lot of stimulating on one screen", and the minus
+    // and plus "at the top ... makes me have to like pivot my thumb up on top of the phone, where it'd be easier
+    // if it was at the bottom of the screen". So the battery and the pictures are gone from the phone's screen
+    // (the three screens before it are theirs), and the stepper sits at the foot, in the thumb's reach. The goal
+    // can still be picked at once, while the phone is drawing (the owner, build 144).
     //
-    // Build 173 put a large battery and those pictures over the figures and the chart, with the stepper at the top.
-    // The owner: "this screen feels like a lot. It's a lot of stimulating on one screen", and the minus and plus
-    // "at the top ... makes me have to like pivot my thumb up on top of the phone, where it'd be easier if it was
-    // at the bottom of the screen". So the battery and the pictures are gone from the phone's screen (the three
-    // screens before it are theirs), and the stepper sits at the foot, in the thumb's reach, right under the chart
-    // whose line it moves. The goal can still be picked at once, while the phone is drawing (the owner, build 144).
-    const goal = durationLabel(settings.goalMinutes);
+    // What the number is, is said where the number is. It was "How much a day?" over "Moves the line", and the
+    // owner's friend asked "how much what?" (build 167). Build 174 had a bare "3:00" between the minus and the
+    // plus, and the owner: "it just doesn't like make any sense. Like 3 what?" Of four drafts the owner took the
+    // one with the words round it: "Apps lock after / 3 hours / of use a day", the length in words and not as a
+    // clock reads. The line under the title no longer repeats it, and says what to aim for.
+    const words = durationWords(settings.goalMinutes);
     head = (
       <>
         <Heading>Daily screen time</Heading>
-        {/* One line on every phone ("your apps" took it to two on most, with "AM." alone on the second); the time and its AM stay together if large type wraps it. */}
-        <Lead>{`${goal} of use, then apps lock until ${recharge.replace(' ', '\u00A0')}.`}</Lead>
+        <Lead>{figures ? 'Pick a little under your daily average.' : 'Pick a little under a normal day. You can change it later.'}</Lead>
         {figures ? null : (
           <>
             {/* Without the phone's figures there is room for the goal as the battery it fills: Today's battery, full, with one cell's length in its first cell. */}
@@ -398,7 +399,6 @@ export default function Setup() {
               <HeroBattery cells={CELLS} color={full} first={cellShort(settings.goalMinutes)} reach={64} strength={0.8} />
             </View>
             <Text style={styles.note}>{`Six cells of ${cellWords(settings.goalMinutes)} each`}</Text>
-            <Text style={styles.note}>Pick a little under a normal day. You can change it later.</Text>
           </>
         )}
       </>
@@ -407,9 +407,13 @@ export default function Setup() {
     stepper = (
       <View style={styles.stepper}>
         <StepButton filled sign="−" label="Less time" size={56} onPress={() => store.stepGoal(-1)} />
-        <Text numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`Daily screen time, ${goal}`} style={[styles.big, { color: full }]}>
-          {goal}
-        </Text>
+        <View accessible accessibilityLabel={`Apps lock after ${durationWords(settings.goalMinutes, true)} of use a day`} style={styles.stepperSays}>
+          <Text style={styles.stepperWords}>Apps lock after</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.big, { color: full }]}>
+            {words}
+          </Text>
+          <Text style={styles.stepperWords}>of use a day</Text>
+        </View>
         <StepButton filled sign="+" label="More time" size={56} onPress={() => store.stepGoal(1)} />
       </View>
     );
@@ -683,9 +687,11 @@ const styles = StyleSheet.create({
   warn: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: '#FF7B6B' },
   refused: { alignSelf: 'stretch', borderWidth: 1.5, borderColor: '#F79200', borderRadius: 14, padding: 12, gap: 4 },
   refusedTitle: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: '#F7B24D' },
-  stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
-  // The goal, between its minus and plus at the foot of the goal screen.
-  big: { flexShrink: 1, fontFamily: display.bold, fontSize: 56, lineHeight: 60, letterSpacing: -2, color: c.ink, fontVariant: ['tabular-nums'], textAlign: 'center' },
+  stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  // Between the minus and the plus at the foot of the goal screen: what the number is, round the number.
+  stepperSays: { flex: 1, alignItems: 'center' },
+  stepperWords: { fontSize: 15, lineHeight: 20, color: c.ink2 },
+  big: { fontFamily: display.bold, fontSize: 38, lineHeight: 44, letterSpacing: -1, color: c.ink, fontVariant: ['tabular-nums'], textAlign: 'center' },
   figureBox: { gap: 12 },
   figuresHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12 },
   figuresName: { fontFamily: display.bold, fontSize: 20, lineHeight: 24, letterSpacing: -0.2, color: c.ink },

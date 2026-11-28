@@ -334,13 +334,17 @@ describe('the home screen widget agrees with the app', () => {
     expect(at('src/ui/EssentialsOffer.tsx')).toContain('Pick your essential apps');
     expect(at('src/app/(tabs)/settings.tsx')).not.toContain("'always free'");
     expect(story).toContain('Use your phone.\\nDon\u2019t abuse it.');
-    // The goal screen: a title that says what the number is, and what happens at it in one line with the person's
-    // own number in it. (Three small pictures said it up to build 173, under a large battery; the owner found the
-    // screen "a lot", and wanted the minus and plus at the foot, in the thumb's reach.)
+    // The goal screen: a title that says what the number is, and the number itself in words with what it does said
+    // round it. (Three small pictures said it up to build 173, under a large battery; the owner found the screen
+    // "a lot", and wanted the minus and plus at the foot, in the thumb's reach. Build 174's bare "3:00" there got
+    // "Like 3 what?", and the owner picked the draft with the words round it.)
     expect(setup).toContain('<Heading>Daily screen time</Heading>');
     expect(setup).not.toContain('<Heading>How much a day?</Heading>');
     expect(setup).not.toContain("'Moves the line'");
-    expect(setup).toContain("<Lead>{`${goal} of use, then apps lock until ${recharge.replace(' ', '\\u00A0')}.`}</Lead>");
+    expect(setup).toContain("<Lead>{figures ? 'Pick a little under your daily average.' : 'Pick a little under a normal day. You can change it later.'}</Lead>");
+    for (const words of ['<Text style={styles.stepperWords}>Apps lock after</Text>', 'const words = durationWords(settings.goalMinutes);', '<Text style={styles.stepperWords}>of use a day</Text>']) expect(setup).toContain(words);
+    expect(setup.indexOf('>Apps lock after<')).toBeLessThan(setup.indexOf('            {words}\n'));
+    expect(setup.indexOf('            {words}\n')).toBeLessThan(setup.indexOf('>of use a day<'));
     expect(story).not.toContain('GoalStory(');
     // The stepper is the foot's, over the button, and not the page's.
     expect(setup.indexOf('{stepper}')).toBeGreaterThan(setup.indexOf('<View style={[styles.foot, '));

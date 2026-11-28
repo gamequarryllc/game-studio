@@ -1,4 +1,4 @@
-import { clockLabel, dayWord, durationLabel, goalLabel, nextRecharge, periodStart, untilLabel, wrapMinute } from '../day';
+import { clockLabel, dayWord, durationLabel, durationWords, goalLabel, nextRecharge, periodStart, untilLabel, wrapMinute } from '../day';
 import { HISTORY_DAYS, advance, freshDay, freshDoc, grantTopUp, isUnlocked, repairDoc, rollOver, withUse } from '../dayState';
 
 const SIX = 6 * 60;
@@ -21,6 +21,17 @@ describe('the recharge clock', () => {
     expect(periodStart(new Date(2026, 11, 1, 2, 0), SIX)).toEqual(new Date(2026, 10, 30, 6, 0));
     // The night the clocks go back (1 November 2026 in the US): still one recharge per calendar day.
     expect(nextRecharge(new Date(2026, 9, 31, 23, 0), SIX)).toEqual(new Date(2026, 10, 1, 6, 0));
+  });
+
+  it('says the length of a goal in words, and in full for a screen reader', () => {
+    expect(durationWords(180)).toBe('3 hours');
+    expect(durationWords(60)).toBe('1 hour');
+    expect(durationWords(30)).toBe('30 minutes');
+    expect(durationWords(195)).toBe('3 h 15 min');
+    expect(durationWords(705)).toBe('11 h 45 min');
+    expect(durationWords(195, true)).toBe('3 hours 15 minutes');
+    expect(durationWords(75, true)).toBe('1 hour 15 minutes');
+    expect(durationWords(180, true)).toBe('3 hours');
   });
 
   it('writes times and lengths the way the screens show them', () => {
