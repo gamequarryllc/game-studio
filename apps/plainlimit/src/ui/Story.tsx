@@ -4,7 +4,6 @@ import { Animated, Easing, StyleSheet, Text, View, useWindowDimensions } from 'r
 import { CELLS } from '@/domain/battery';
 import { glowForCells } from '@/domain/tone';
 
-import { AppIcons } from './AppIcons';
 import { BrandApp, FREE, TickedApp, type BrandName } from './BrandApp';
 import { GlowBattery, GlowHalo } from './GlowBattery';
 import { Icon } from './icons';
@@ -242,50 +241,6 @@ export function StoryEssentials({ chosenLater }: { chosenLater: boolean }) {
   );
 }
 
-/**
- * The essentials on setup's last screen, in a dock like the one at the foot
- * of a home screen, under "Never counted" in their green: the iPhone tracks
- * them, Plainlimit never counts them. (The row carried a FREE mark in build
- * 169; see StoryEssentials.)
- *
- * `kept` and `picks`: the essentials chosen two screens back, drawn as their
- * own icons, every one of them, six to a row (AppIcons). Build 170 drew the
- * story's three example apps here whatever had been chosen, and the owner,
- * who had just ticked four others, was shown Phone, Messages and Maps. Up to
- * build 173 it was one row of six, the last one "+N"; the owner, with
- * fifteen picked, saw five and "+10": "the ready screen would be cool if it
- * showed all of them. Like, even if it goes down, we have to scroll." The
- * three examples are for someone who skipped the essentials: a promise.
- */
-export function EssentialsDock({ kept = 0, picks = null }: { kept?: number; picks?: string | null }) {
-  return (
-    <View accessible accessibilityLabel="Your essential apps are never counted." style={{ gap: 10 }}>
-      <View style={styles.dockHead}>
-        <Text numberOfLines={1} style={styles.dockName}>
-          Your essential apps
-        </Text>
-        <Text numberOfLines={1} style={styles.dockNote}>
-          Never counted
-        </Text>
-      </View>
-      <View style={styles.dock}>
-        {kept > 0 ? (
-          <AppIcons selection={picks} count={kept} columns={6} label="Your essential apps" />
-        ) : (
-          <View style={styles.dockExamples}>
-            {ESSENTIAL.map((name) => (
-              <TickedApp key={name} name={name} size={52} ring={DOCK_GROUND} />
-            ))}
-          </View>
-        )}
-      </View>
-    </View>
-  );
-}
-
-/** The dock's own colour on the ground, for the rings of the ticks that sit on it. */
-const DOCK_GROUND = '#262829';
-
 /** Whether a recharge time is in the morning, as the third screen's title says. */
 export function inTheMorning(rechargeMinute: number): boolean {
   return rechargeMinute >= 3 * 60 && rechargeMinute < 12 * 60;
@@ -321,12 +276,6 @@ const styles = StyleSheet.create({
   kindNote: { fontSize: 15, lineHeight: 20, color: c.ink3 },
   motto: { marginTop: 34, fontFamily: display.bold, fontSize: 26, lineHeight: 32, letterSpacing: -0.3, color: c.ink },
   after: { fontSize: 15, lineHeight: 21, color: c.ink3, marginTop: 12 },
-  dockHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, paddingHorizontal: 4 },
-  dockName: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: c.ink2 },
-  dockNote: { fontFamily: display.bold, fontSize: 18, lineHeight: 22, color: FREE },
-  // Like the dock at the foot of a home screen: a soft light bar, round at the ends.
-  dock: { borderRadius: 30, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.2)', paddingVertical: 16, paddingHorizontal: 18 },
-  dockExamples: { flexDirection: 'row', justifyContent: 'center', gap: 30 },
   sunrise: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   time: { flexShrink: 1, fontFamily: display.bold, fontSize: 56, lineHeight: 62, letterSpacing: -1.8 },
 });

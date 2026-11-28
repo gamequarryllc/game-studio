@@ -9,7 +9,7 @@ import { clockLabel, durationLabel, durationWords } from '@/domain/day';
 import { glowAt, glowForCells } from '@/domain/tone';
 import { tap } from '@/platform/haptics';
 import { askToNotify, openPhoneSettings } from '@/platform/notices';
-import { MOCK_PHONE, SCREEN_TIME_AVAILABLE, askPermission, countSettled, lastReportSince, permission, refusal, wholeWindow } from '@/platform/screenTime';
+import { MOCK_PHONE, SCREEN_TIME_AVAILABLE, askPermission, countSettled, lastReportSince, permission, refusal } from '@/platform/screenTime';
 import { store } from '@/state/store';
 import { essentialsValue, whyAsk } from '@/ui/countWords';
 import { EssentialsSteps, useEssentials } from '@/ui/EssentialsSteps';
@@ -17,8 +17,8 @@ import { TopLight } from '@/ui/GlowBattery';
 import { BigButton, Card, StepButton } from '@/ui/kit';
 import { c, display } from '@/ui/theme';
 import { NotifyPicture, NotifyStory } from '@/ui/NotifyStep';
-import { EssentialsDock, HeroBattery, StoryBattery, StoryEssentials, StoryMorning, inTheMorning } from '@/ui/Story';
-import { SetupFigures, TodayTotal, WHOLE, WakeScreenTime, WholeTotal } from '@/ui/UsageReport';
+import { HeroBattery, StoryBattery, StoryEssentials, StoryMorning, inTheMorning } from '@/ui/Story';
+import { SetupFigures, TodayTotal, WakeScreenTime } from '@/ui/UsageReport';
 import { WaitingDots } from '@/ui/Waiting';
 import { WhyLower } from '@/ui/WhyLower';
 import { useDay } from '@/ui/useDay';
@@ -61,7 +61,7 @@ import { useNotices } from '@/ui/useNotices';
 //
 // Counting always takes in the day since the recharge, so the app can be
 // installed at any time of day. The last screen registers the day with the
-// locks held and shows Plainlimit's figure beside the phone's. If today is
+// locks held and shows how much of the goal today has used. If today is
 // already past the goal, starting is not the main button: tomorrow is.
 // Everything here can be changed later in Settings.
 //
@@ -90,8 +90,8 @@ const LONGEST_MS = 30_000;
 type Button = { label: string; onPress: () => void };
 
 /**
- * How far under the last screen's battery its light reaches. The phone draws that screen's figures on the plain
- * ground, so they must start below it: the word (68), the figure's name (20) and the gaps between come to more.
+ * How far under the last screen's battery its light reaches. The phone draws that screen's figure on the plain
+ * ground, so it must start below it: the word (68), the gaps and the figure's own margin come to more (styles.used).
  */
 const READY_REACH = 104;
 
@@ -437,19 +437,16 @@ export default function Setup() {
   if (step === 'ready' && checking) {
     // Plainlimit's count stops at the goal: reaching it means today is already past.
     const over = phase === 'ready' && day.usedMinutes >= settings.goalMinutes;
-    // Plainlimit's own figure, until the phone has reported anything for today.
+    // Until the phone has reported anything for today, the battery stands full.
     const reading = phase === 'reading' && day.usedMinutes === 0;
-    // What Plainlimit counts, beside everything the iPhone tracks.
-    const since = `Since ${recharge}`;
     // Plainlimit's own figure, in the type the phone draws its exact one in (UsageReport.tsx, TodayTotal).
     const own = (
       <Text numberOfLines={1} style={styles.partValue}>
         {durationLabel(day.usedMinutes)}
       </Text>
     );
-    // The day's colour as light, as on Today: the battery, the word and the name of Plainlimit's figure.
+    // The day's colour as light, as on Today: the battery and the word.
     const glow = glowAt(fraction);
-    const everything = wholeWindow(settings, now).sinceYesterday ? 'Everything,\nsince yesterday' : 'Everything,\nsince midnight';
     body = (
       <>
         {/*
@@ -463,11 +460,11 @@ export default function Setup() {
         {phase === 'failed' || over ? (
           <>
             <Heading>{phase === 'failed' ? 'Not counting yet' : 'Already past your goal'}</Heading>
-            {/* What that means, straight under it: at the foot of the screen it was below the dock, and cut off on most phones. */}
+            {/* What that means, straight under it: at the foot of the screen it was cut off on most phones. */}
             {phase === 'failed' ? (
               <Lead>iOS would not start counting. You can turn it on later at the top of Settings.</Lead>
             ) : (
-              <Lead>{`You\u2019ve used more than ${durationLabel(settings.goalMinutes)} since ${recharge}, so starting now would lock ${essentials.kept > 0 ? 'everything but your essentials' : 'your apps'} until ${recharge}.`}</Lead>
+              <Lead>{`You’ve used more than ${durationWords(settings.goalMinutes)} since ${recharge}, so starting now would lock ${essentials.kept > 0 ? 'everything but your essentials' : 'your apps'} until ${recharge}.`}</Lead>
             )}
           </>
         ) : (
@@ -476,69 +473,40 @@ export default function Setup() {
           </Text>
         )}
         {/*
-          Why Plainlimit's figure is not the total in the iPhone's own Screen Time: the two stand side by side, each
-          named for who counts. (The owner compared the two on build 111, 5:31 here against 7 h 24 min there, and
-          wondered if the app was wrong; up to build 141 a paragraph said why, beside the phone's figure for the
-          counted apps alone, which nearly matched Plainlimit's and looked pointless. Up to build 172 they were a box
-          in a box: the iPhone's whole day outside, Plainlimit's part inside, with a bar for how much of the goal it
-          was. The battery over them says that now.)
+          One figure: how much of the goal today has used already, as Today will say it a moment later.
 
-          The boxes were named "iPhone Screen Time" and "Plainlimit counts" up to build 167, and the owner's friend did
-          not know what either figure was. On build 168 the owner wanted the screen to say outright what the two are:
-          what the iPhone tracks against what we count, and that nobody is punished for using their essentials. So
-          they are named for who counts ("Plainlimit counts", "iPhone tracks"), and the essentials stand under them,
-          marked "Never counted".
+          Up to build 176 the iPhone's whole day stood beside it ("Plainlimit counts" against "iPhone tracks", since
+          build 168; a box in a box before that, since build 143), with the essentials in a dock under both. All of
+          it answered questions the screens before now answer: the goal screen shows today's figure and says on a
+          tap why it is lower than Screen Time, and the essentials have a screen of their own. The owner, of a
+          recording of build 176: "what is the point of the ready screen now?" What is left is what the screen is
+          for: the day so far is read here, with the locks held, and a day already past the goal is asked about.
 
-          Build 170 chose the essentials before this screen, and the owner's recording of it showed three figures
-          for the same thing within ten seconds: 0:25 on the goal screen, 0:15 here, 0:25 on Today. 0:25 was the
-          phone's exact figure; 0:15 was Plainlimit's own, which hears of use in steps and gives the essentials the
-          benefit of the doubt up to their next rung (domain/tally.ts). So the figure here is drawn the way Today's
-          is, by the phone, over Plainlimit's own (which stands until it has drawn, and wherever it can't). The
-          phone's picture is not see-through, so it stands clear of the battery's light (READY_REACH), on the plain
-          ground, and the figure is in the ink Today's is in. "2:45 left today" went with it: the goal less a figure
-          the app cannot read is not a number it can write. And the dock of essentials shows the person's own, now
-          that there are some.
+          The figure is the phone's exact one, drawn over Plainlimit's own as on Today (build 170 read 0:15 here
+          between 0:25 on the goal screen and 0:25 on Today: Plainlimit hears of use in steps, domain/tally.ts).
+          It is asked for as the screen opens and needs nothing from the reading, so it is there first; while the
+          reading lasts only dots stand under it. Up to build 176 Plainlimit's own figure stood there for the
+          reading's last seconds, and the owner saw 1:43 turn into 1:57. The phone's picture is not see-through, so
+          it stands clear of the battery's light (READY_REACH, styles.used). Nothing is written that would need the
+          exact figure, which the app cannot read.
         */}
-        <View style={styles.counts}>
+        {phase === 'failed' ? null : (
           <View
             accessible
-            accessibilityLabel={reading ? `Plainlimit counts: still reading. ${since}` : `Plainlimit counts: about ${durationLabel(day.usedMinutes)} used of ${durationLabel(settings.goalMinutes)}. ${since}`}
-            style={styles.ours}>
-            <Text numberOfLines={1} style={[styles.countsName, { color: reading ? full : glow }]}>
-              Plainlimit counts
-            </Text>
-            {reading ? (
-              <WaitingDots size={8} height={52} />
-            ) : phase === 'ready' ? (
-              <View>
-                {/* Holds the figure's room; the phone's own figure is drawn over it, as on Today. */}
-                <View style={{ opacity: 0 }}>{own}</View>
-                <TodayTotal settings={settings} now={now} fallback={own} style={styles.partPhone} />
-              </View>
-            ) : (
-              own
-            )}
-            <Text numberOfLines={1} style={styles.countsLine}>
-              {reading ? 'Reading\u2026' : `used today of ${durationLabel(settings.goalMinutes)}`}
-            </Text>
-            <Text numberOfLines={1} style={styles.countsNote}>
-              {since}
-            </Text>
-          </View>
-          <View style={styles.theirs}>
-            <Text numberOfLines={1} style={styles.countsName}>
-              iPhone tracks
-            </Text>
-            <View style={styles.theirFigure}>
-              <WholeTotal settings={settings} now={now} fallback={<WaitingDots size={6} height={WHOLE.height} />} />
+            accessibilityLabel={phase === 'reading' ? 'Still reading today so far.' : `About ${durationLabel(day.usedMinutes)} used today of ${durationWords(settings.goalMinutes, true)}.`}
+            style={styles.used}>
+            <View>
+              {/* Holds the figure's room; the phone's own figure is drawn over it, as on Today. */}
+              <View style={{ opacity: 0 }}>{own}</View>
+              <TodayTotal settings={settings} now={now} fallback={phase === 'reading' ? <WaitingDots size={8} height={52} /> : own} style={styles.partPhone} />
             </View>
-            <Text style={[styles.countsNote, { textAlign: 'right', marginTop: 21 }]}>{everything}</Text>
+            <Text numberOfLines={1} style={styles.usedLine}>
+              {`used today of ${durationWords(settings.goalMinutes)}`}
+            </Text>
           </View>
-        </View>
-        {/* Over the dock, which can be several rows tall: the wait must be in view. */}
+        )}
         {phase === 'reading' ? <ReadingBar colour={accent} /> : null}
         {phase === 'reading' ? <Lead>Reading today so far. Nothing locks yet.</Lead> : null}
-        <EssentialsDock kept={essentials.ready ? essentials.kept : 0} picks={essentials.picks} />
         {phase === 'ready' && !over && !essentials.ready ? <Text style={styles.next}>You can pick your essential apps next.</Text> : null}
       </>
     );
@@ -721,15 +689,10 @@ const styles = StyleSheet.create({
   parked: { position: 'absolute', left: 24, right: 24, maxHeight: PARKED, overflow: 'hidden' },
   // The screen in front of the parked figures: the ground's colour, and at least as tall as they are.
   cover: { minHeight: PARKED, backgroundColor: c.ground },
-  // Setup's last screen: Plainlimit's figure on the left, large; the iPhone's whole day on the right, small and kept to the right, as the phone draws it.
-  counts: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
-  ours: { flex: 1 },
-  theirs: { alignItems: 'flex-end' },
-  // As tall as the large figure beside it, the small one at its foot.
-  theirFigure: { height: 52, justifyContent: 'flex-end', paddingBottom: 6 },
-  countsName: { fontSize: 14, lineHeight: 18, fontWeight: '600', color: c.ink3, marginBottom: 2 },
-  countsLine: { fontSize: 14, lineHeight: 19, fontWeight: '500', color: c.ink2, marginTop: 2 },
-  countsNote: { fontSize: 13, lineHeight: 18, color: c.ink3 },
+  // Setup's last screen: the day's one figure and its line. The phone draws the figure on the plain ground, so it starts below the battery's light:
+  // the screen's gap (14), the word (2 + 68), the gap again and this margin come to 106, past READY_REACH.
+  used: { marginTop: 8 },
+  usedLine: { fontSize: 16, lineHeight: 22, fontWeight: '500', color: c.ink2, marginTop: 2 },
   // The type of Today's figure, which the phone's exact one is drawn in (targets/report, FigureText): the two must match, one lies over the other.
   partValue: { fontFamily: display.bold, fontSize: 48, lineHeight: 52, letterSpacing: -1.6, color: c.ink, fontVariant: ['tabular-nums'], paddingRight: 6 },
   partPhone: { position: 'absolute', left: 0, top: 0, right: 0, height: 52, alignSelf: 'auto' },
