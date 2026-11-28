@@ -769,3 +769,15 @@ Looked at through the throwaway preview at 390×844, 440×956 and 375×667, with
 To check on a phone, as well as 1 to 3 above: 4. the second figure is named "7-day average" and there is no grey line beside "Your phone time"; 5. "Why is this lower than Screen Time?" under the chart opens the three lines, and "Got it" closes them.
 
 A note for whoever runs the tests: two of the store's tests step the clock on twenty minutes from the real time, so they fail when run in the twenty minutes before 6 AM by the machine's clock (the day turns over under them). Run them at another time, or with `TZ` set to another zone.
+
+### After build 176 (the owner's recording of a whole run through setup, 2026-11-28)
+
+The recording shows checks 1 to 3 and Ready's dock as meant: the calm goal screen, "Apps lock after 3 hours of use a day" with the plus taking it to 4 hours and the chart's line following, "7-day average" with no grey line, and both of the apps picked (Messages and FaceTime) on Ready. The line "Why is this lower than Screen Time?" shows but was not tapped, so its sheet is still unseen on a phone.
+
+With it came a question: "what is the point of the ready screen now?" What Ready shows is all said earlier now (today's figure and why it is lower are on the goal screen, the essentials on their own screen). What it does is not seen: it registers the day with the locks held and waits for the phone's report of the day so far (about eight seconds in the recording), so the battery starts at today's level; and when today is already past the goal it asks whether to start tomorrow, raise the goal or lock now, where otherwise the phone would lock as setup ends. The owner has been asked whether to slim the screen, cut it (Today would do the reading) or leave it.
+
+Seen in the same recording:
+
+- Settings' Essentials row drew a telephone and a speech bubble for someone who had picked Messages and FaceTime: the tiles were examples, one for each essential. The row now draws the person's own icons, three at the most, as the Essentials screen and Ready do (`OwnIcons` in `src/app/(tabs)/settings.tsx`); the examples stay until essentials are chosen. To check on a phone: the row shows the icons of the apps picked.
+- Ready and Today showed Plainlimit's own stepped figure (1:43) for about a second before the phone's exact one (1:57) was drawn over it. Not changed yet: it waits on the answer about Ready.
+- At a goal of 4 hours the dashed line crossed the label over Friday's bar ("3:33"). The app does not know how tall the bars are, so the line cannot step round their labels; left.
