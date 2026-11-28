@@ -196,8 +196,9 @@ export function SetupFigures({ settings, now, todayLabel }: { settings: Settings
         <Text numberOfLines={1} style={[setup.label, setup.half]}>
           {todayLabel}
         </Text>
+        {/* Not "Daily average": those are the iPhone's own words, in Settings, for a larger number (every app, a calendar week), and the owner took this one for wrong beside it (build 175). */}
         <Text numberOfLines={1} style={[setup.label, setup.half]}>
-          Daily average
+          7-day average
         </Text>
       </View>
       <View style={[setup.weekRow, { top: SETUP.weekLabelTop }]}>

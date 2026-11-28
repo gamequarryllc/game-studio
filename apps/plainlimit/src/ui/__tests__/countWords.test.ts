@@ -1,4 +1,4 @@
-import { CHOOSE_HOW, OTHERS_LABEL, essentialsLabel, essentialsValue, joinsLabel, joinsLine, joinsShort, joinsTitle, tooManyKept } from '../countWords';
+import { CHOOSE_HOW, OTHERS_LABEL, essentialsLabel, essentialsValue, joinsLabel, joinsLine, joinsShort, joinsTitle, tooManyKept, whyAsk, whyLines, whyTitle } from '../countWords';
 import { gridHeight, iconSize, squares } from '../iconGrid';
 
 describe('essentialsValue', () => {
@@ -72,5 +72,18 @@ describe('new essentials that wait for the recharge', () => {
     expect(joinsShort(2, 'tomorrow', '6:00 AM')).toBe('2 more tomorrow');
     expect(joinsShort(1, 'today', '6:00 AM')).toBe('1 more at 6:00 AM');
     expect(joinsShort(1, 'Friday', '8:00 AM')).toBe('1 more on Friday');
+  });
+});
+
+describe('why the goal screen\'s figures are not Screen Time\'s', () => {
+  it('asks why they are lower once essentials are chosen, and why they differ before', () => {
+    expect(whyAsk(15)).toBe('Why is this lower than Screen Time?');
+    expect(whyAsk(0)).toBe('Why is this different from Screen Time?');
+    expect(whyTitle(1)).toBe('Why it’s lower than Screen Time');
+    expect(whyTitle(0)).toBe('Why it’s different from Screen Time');
+  });
+  it('answers in three lines: what is counted, where a day starts, which days are averaged', () => {
+    expect(whyLines(15, '6:00 AM')).toEqual(['Your essential apps aren’t counted.', 'A day runs 6:00 AM to 6:00 AM, not midnight to midnight.', 'The average is your last 7 full days.']);
+    expect(whyLines(0, '8:30 AM')).toEqual(['Every app is counted here. The essential apps you pick won’t be.', 'A day runs 8:30 AM to 8:30 AM, not midnight to midnight.', 'The average is your last 7 full days.']);
   });
 });

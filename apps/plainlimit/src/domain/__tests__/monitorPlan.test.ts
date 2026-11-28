@@ -341,7 +341,7 @@ describe('the home screen widget agrees with the app', () => {
     expect(setup).toContain('<Heading>Daily screen time</Heading>');
     expect(setup).not.toContain('<Heading>How much a day?</Heading>');
     expect(setup).not.toContain("'Moves the line'");
-    expect(setup).toContain("<Lead>{figures ? 'Pick a little under your daily average.' : 'Pick a little under a normal day. You can change it later.'}</Lead>");
+    expect(setup).toContain("<Lead>{figures ? 'Pick a little under your 7-day average.' : 'Pick a little under a normal day. You can change it later.'}</Lead>");
     for (const words of ['<Text style={styles.stepperWords}>Apps lock after</Text>', 'const words = durationWords(settings.goalMinutes);', '<Text style={styles.stepperWords}>of use a day</Text>']) expect(setup).toContain(words);
     expect(setup.indexOf('>Apps lock after<')).toBeLessThan(setup.indexOf('            {words}\n'));
     expect(setup.indexOf('            {words}\n')).toBeLessThan(setup.indexOf('>of use a day<'));
@@ -350,9 +350,17 @@ describe('the home screen widget agrees with the app', () => {
     expect(setup.indexOf('{stepper}')).toBeGreaterThan(setup.indexOf('<View style={[styles.foot, '));
     expect(setup.indexOf('{stepper}')).toBeLessThan(setup.indexOf('<BigButton tone={full} '));
     // The phone's figures under it are named for what they are (the owner on build 169, of a 5:24 average: "is this
-    // my Plainlimit daily average?"): all of the phone's time, of which the essentials will not count.
-    for (const words of ["'All your phone time'", "'Every app. Your essential apps won\\u2019t count.'", "'Without your essential apps'"]) expect(setup).toContain(words);
+    // my Plainlimit daily average?"). On build 175 a small grey "Without your essential apps" beside the name got
+    // "What's this text for here", and "Daily average 3:15" was taken for a wrong one beside the iPhone's own
+    // 5h 39m. So the figure is the "7-day average", the grey line is gone, and a line under the chart asks why it
+    // is lower than Screen Time and answers on a tap (the owner's pick of four drafts).
+    for (const words of ["'Your phone time'", "'All your phone time'", '<Text style={styles.whyText}>{whyAsk(essentials.kept)}</Text>']) expect(setup).toContain(words);
+    for (const words of ["'Without your essential apps'", 'styles.figuresNote', '{`Days start at ${recharge}.`}']) expect(setup).not.toContain(words);
     expect(setup.indexOf('{figuresName}')).toBeLessThan(setup.indexOf('<SetupFigures '));
+    expect(setup.indexOf('<SetupFigures ')).toBeLessThan(setup.indexOf('{whyAsk(essentials.kept)}</Text>'));
+    expect(setup).toContain("{why && step === 'goal' ? <WhyLower kept={essentials.kept} recharge={recharge} tone={full} bottom={footBottom} onClose={() => setWhy(false)} /> : null}");
+    expect(at('src/ui/UsageReport.tsx')).toMatch(/>\n\s+7-day average\n\s+<\/Text>/);
+    expect(at('src/ui/UsageReport.tsx')).not.toMatch(/>\n\s+Daily average\n/);
     expect(setup).not.toContain("'Every app counts.'");
     // The last screen: each figure named for who counts it (the owner on build 168: what the iPhone tracks against
     // what we count), how much of the goal is used, and the essentials under both, in a dock of their own.

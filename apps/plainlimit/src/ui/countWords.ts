@@ -74,3 +74,28 @@ export function essentialsValue(kept: number | null, known = true): string {
   if (kept === null) return 'Not chosen';
   return kept === 0 ? 'None' : kept === 1 ? '1 app' : `${kept} apps`;
 }
+
+// Setup's goal screen: why its figures are not the ones in the iPhone's own Screen Time. The owner, on build 175,
+// with "Daily average 3:15" there and "5h 39m" in Settings: "It says that's my daily average but that's just
+// today's average not the weekly", and of a small grey "Without your essential apps" beside the heading: "What's
+// this text for here". The figure was the week's; the essentials were left out of it. The screen now asks the
+// question in a line under the chart, and answers it on a tap.
+
+/** The line under the chart: lower once essentials are chosen (they are left out), otherwise only counted differently. */
+export function whyAsk(kept: number): string {
+  return kept > 0 ? 'Why is this lower than Screen Time?' : 'Why is this different from Screen Time?';
+}
+
+/** The head of the answer. */
+export function whyTitle(kept: number): string {
+  return kept > 0 ? 'Why it’s lower than Screen Time' : 'Why it’s different from Screen Time';
+}
+
+/** The answer, a line each: what is counted, where a day starts and ends (`recharge`, as "6:00 AM"), and which days the average is of. */
+export function whyLines(kept: number, recharge: string): [string, string, string] {
+  return [
+    kept > 0 ? 'Your essential apps aren’t counted.' : 'Every app is counted here. The essential apps you pick won’t be.',
+    `A day runs ${recharge} to ${recharge}, not midnight to midnight.`,
+    'The average is your last 7 full days.',
+  ];
+}

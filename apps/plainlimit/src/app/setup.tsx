@@ -11,7 +11,7 @@ import { tap } from '@/platform/haptics';
 import { askToNotify, openPhoneSettings } from '@/platform/notices';
 import { MOCK_PHONE, SCREEN_TIME_AVAILABLE, askPermission, countSettled, lastReportSince, permission, refusal, wholeWindow } from '@/platform/screenTime';
 import { store } from '@/state/store';
-import { essentialsValue } from '@/ui/countWords';
+import { essentialsValue, whyAsk } from '@/ui/countWords';
 import { EssentialsSteps, useEssentials } from '@/ui/EssentialsSteps';
 import { TopLight } from '@/ui/GlowBattery';
 import { BigButton, Card, StepButton } from '@/ui/kit';
@@ -20,6 +20,7 @@ import { NotifyPicture, NotifyStory } from '@/ui/NotifyStep';
 import { EssentialsDock, HeroBattery, StoryBattery, StoryEssentials, StoryMorning, inTheMorning } from '@/ui/Story';
 import { SetupFigures, TodayTotal, WHOLE, WakeScreenTime, WholeTotal } from '@/ui/UsageReport';
 import { WaitingDots } from '@/ui/Waiting';
+import { WhyLower } from '@/ui/WhyLower';
 import { useDay } from '@/ui/useDay';
 import { useNotices } from '@/ui/useNotices';
 
@@ -121,6 +122,8 @@ export default function Setup() {
   // A full battery's green: the button, the goal and its battery.
   const full = glowForCells(CELLS);
   const [at, setAt] = useState(0);
+  // The goal screen's answer to "Why is this lower than Screen Time?", open or not.
+  const [why, setWhy] = useState(false);
   const [access, setAccess] = useState(() => (SCREEN_TIME_AVAILABLE ? permission() : 'unknown'));
   const [asked, setAsked] = useState(false);
   // Why iOS turned access down, when it did.
@@ -341,7 +344,6 @@ export default function Setup() {
   const recharge = clockLabel(settings.rechargeMinute);
   if ((step === 'notify' || step === 'goal') && figures && !figuresShown) setFiguresShown(true);
   const figuresName = essentials.kept > 0 ? 'Your phone time' : 'All your phone time';
-  const figuresNote = essentials.kept > 0 ? 'Without your essential apps' : 'Every app. Your essential apps won\u2019t count.';
   const figureBox =
     figures && figuresShown ? (
       <View
@@ -351,19 +353,32 @@ export default function Setup() {
         importantForAccessibility={step === 'goal' ? 'auto' : 'no-hide-descendants'}
         style={[styles.figureBox, step === 'goal' ? null : [styles.parked, { top: bar + UNDER_BAR }]]}>
         {/*
-          What the figures are, said over them. They are everything the phone has been used for: no essentials are
-          chosen yet, and Plainlimit has counted nothing before today. The owner, on build 169 with a daily average
-          of 5:24 there, asked whether that was Plainlimit's average, and saw that a goal picked against all of the
-          phone's time is looser than it looks, since the essentials will not count. ("Every app counts." stood in
-          the small line under the chart, and did not say it.) On the page itself, with no box round them (build 173).
+          What the figures are, said over them. They are everything the phone has been used for, less the essentials
+          chosen two screens back. The owner, on build 169 with a daily average of 5:24 there, asked whether that was
+          Plainlimit's average, and saw that a goal picked against all of the phone's time is looser than it looks,
+          since the essentials will not count. On the page itself, with no box round them (build 173).
+
+          Up to build 175 a small grey line beside the name said which ("Without your essential apps"), and the
+          second figure was "Daily average", the iPhone's own words for a larger number. The owner underlined the
+          grey line ("What's this text for here") and took the average for a wrong one ("that's just today's average
+          not the weekly", against 5h 39m in Settings). Of four drafts the owner took the cleanest: the figure is
+          named "7-day average", the grey line is gone, and a line under the chart asks the question and answers it
+          on a tap (WhyLower). That line stands where "Days start at 6:00 AM." was, which the answer now says.
         */}
-        <View accessible accessibilityLabel={`${figuresName}. ${figuresNote}`} style={styles.figuresHead}>
-          <Text style={styles.figuresName}>{figuresName}</Text>
-          <Text style={styles.figuresNote}>{figuresNote}</Text>
-        </View>
+        <Text style={styles.figuresName}>{figuresName}</Text>
         {/* One picture from the phone for both figures and the chart, so they arrive together (UsageReport.tsx). */}
         <SetupFigures settings={settings} now={now} todayLabel="Today so far" />
-        <Text style={styles.note}>{`Days start at ${recharge}.`}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={whyAsk(essentials.kept)}
+          hitSlop={10}
+          onPress={() => {
+            tap();
+            setWhy(true);
+          }}
+          style={({ pressed }) => [styles.why, pressed ? { opacity: 0.6 } : null]}>
+          <Text style={styles.whyText}>{whyAsk(essentials.kept)}</Text>
+        </Pressable>
       </View>
     ) : null;
 
@@ -391,7 +406,7 @@ export default function Setup() {
     head = (
       <>
         <Heading>Daily screen time</Heading>
-        <Lead>{figures ? 'Pick a little under your daily average.' : 'Pick a little under a normal day. You can change it later.'}</Lead>
+        <Lead>{figures ? 'Pick a little under your 7-day average.' : 'Pick a little under a normal day. You can change it later.'}</Lead>
         {figures ? null : (
           <>
             {/* Without the phone's figures there is room for the goal as the battery it fills: Today's battery, full, with one cell's length in its first cell. */}
@@ -620,6 +635,8 @@ export default function Setup() {
       */}
       <TopLight rgb={WALLPAPER} width={window.width} reach={Math.round(window.height * 0.48)} />
       {essentials.pickers}
+      {/* Over everything, the foot and the top bar too: the answer to the line under the goal screen's chart. */}
+      {why && step === 'goal' ? <WhyLower kept={essentials.kept} recharge={recharge} tone={full} bottom={footBottom} onClose={() => setWhy(false)} /> : null}
     </View>
   );
 }
@@ -693,9 +710,10 @@ const styles = StyleSheet.create({
   stepperWords: { fontSize: 15, lineHeight: 20, color: c.ink2 },
   big: { fontFamily: display.bold, fontSize: 38, lineHeight: 44, letterSpacing: -1, color: c.ink, fontVariant: ['tabular-nums'], textAlign: 'center' },
   figureBox: { gap: 12 },
-  figuresHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12 },
   figuresName: { fontFamily: display.bold, fontSize: 20, lineHeight: 24, letterSpacing: -0.2, color: c.ink },
-  figuresNote: { fontSize: 13, lineHeight: 18, color: c.ink3 },
+  // The question under the chart, a line to tap.
+  why: { alignSelf: 'flex-start', minHeight: 28, justifyContent: 'center' },
+  whyText: { fontSize: 14, lineHeight: 20, color: c.ink2, textDecorationLine: 'underline' },
   // A screen's own things, spaced as the scroll view spaces its own.
   screen: { gap: 14 },
   // Out of sight on the other screens, at the same width, so the phone's drawings keep their size and are not redrawn:
