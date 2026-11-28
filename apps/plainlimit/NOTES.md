@@ -799,3 +799,15 @@ Why: the store reads the day each time the phone reports a checkpoint (`onCheckp
 So Ready reads the day itself as the reading ends (`store.tick` in the look that turns `phase` to `ready`, `src/app/setup.tsx`): the battery, its colour and "Already past your goal" are then right in the same moment "Start counting" appears.
 
 To check on a phone (delete the app and install again): when "Start counting" appears on Ready, the battery shows what is left of the day (not a full battery, unless nothing was used), in the same cells Today shows a moment later.
+
+### After build 178 (the owner's recording, 2026-11-28)
+
+The check passed: in the frame "Start counting" appears, Ready's battery drops from full to two yellow cells, and Today shows the same two. The reading took 28 seconds, again with Low Power Mode on (26 seconds on build 177, also with it on; 8 on build 176, with it off).
+
+Then Today opened on "2:28" where Ready had just said "2:36", and still said so when the recording ended a second and a half later. 2:28 is Plainlimit's own stepped figure, which stood under the phone's exact one until the phone had drawn (`fallback`). Asked whether to show dots there instead, as Ready does while it reads, the owner said to go for it.
+
+So under a figure the phone draws there are now dots until the phone has had time to draw it, and only then the app's own figure, for when the phone does not draw (`PhoneFigure` and `useGiven` in `src/ui/UsageReport.tsx`; eight seconds, `PHONE_DRAWS_MS`). The app is never told when the phone has drawn, so it can only wait. The wait starts again when what is asked for changes (the essentials, a new day) and on each return to the app, in case the phone dropped its picture meanwhile; under a picture still drawn the dots do not show, since the picture is not see-through. Ready gets the same through `TodayTotal`; it already showed dots for as long as it reads.
+
+Replayed through the throwaway preview with a stand-in figure that takes its time: drawn after a second and a half, Today shows dots and then the exact figure, never the stepped one; never drawn, dots for eight seconds and then the stepped figure, and dots again for eight seconds after leaving the app and coming back.
+
+To check on a phone: close Plainlimit from the app switcher and open it again. Where the big number is, dots show for a moment and then the number; no smaller number shows first.

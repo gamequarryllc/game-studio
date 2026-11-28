@@ -1,7 +1,7 @@
 import { requireNativeView } from 'expo';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { Animated, AppState, Easing, StyleSheet, Text, View } from 'react-native';
 
 import type { Settings } from '@/domain/types';
 import { MOCK_PHONE, SCREEN_TIME_AVAILABLE, STORE_SHOTS, essentialsPicks, pickupWindow, reportWindow, setupWindow, wholeWindow } from '@/platform/screenTime';
@@ -63,14 +63,51 @@ export function UsageReport({ settings, now }: { settings: Settings; now: Date }
 }
 
 /**
- * A figure drawn by the phone's Screen Time over `fallback` (shown until it has
- * drawn, and wherever it can't). Plainlimit never learns the number it shows.
+ * How long the phone is given to draw a figure before `fallback` stands in for
+ * it. The app is never told when the phone has drawn (or that it won't), so it
+ * can only wait. Mostly the figure is there in under a second; on the owner's
+ * phone in Low Power Mode it was still not there after a second and a half.
+ */
+const PHONE_DRAWS_MS = 8000;
+
+/**
+ * Whether the phone has been given `ms` to draw `what`: counted from when the
+ * screen appears, from each change of what is asked for, and from each return
+ * to the app (the phone may have dropped its picture meanwhile; under one
+ * still drawn nothing shows).
+ */
+function useGiven(ms: number, what: string): boolean {
+  const [givenFor, setGivenFor] = useState<string | null>(null);
+  useEffect(() => {
+    let timer = setTimeout(() => setGivenFor(what), ms);
+    const back = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      clearTimeout(timer);
+      setGivenFor(null);
+      timer = setTimeout(() => setGivenFor(what), ms);
+    });
+    return () => {
+      clearTimeout(timer);
+      back.remove();
+    };
+  }, [ms, what]);
+  return givenFor === what;
+}
+
+/**
+ * A figure drawn by the phone's Screen Time. Until the phone has had time to
+ * draw it, dots stand under it; after that `fallback` does, for wherever the
+ * phone can't draw. Plainlimit never learns the number it shows.
+ * Up to build 178 `fallback` stood there from the start, and Today opened on
+ * Plainlimit's own stepped figure before the phone's exact one: straight after
+ * setup's last screen had said 2:36, the owner's Today said 2:28.
  */
 function PhoneFigure({ context, minus, fromMs, toMs, selection, fallback, style }: { context: 'Total' | 'BatteryTotal'; minus: string | null; fromMs: number; toMs: number; selection: string | null; fallback: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const given = useGiven(PHONE_DRAWS_MS, `${context} ${minus ?? ''} ${fromMs} ${toMs} ${selection ?? ''}`);
   if (!NativeReport) return <View style={style}>{fallback}</View>;
   return (
     <View pointerEvents="none" style={[{ height: 52, alignSelf: 'stretch' }, style]}>
-      <View style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>{fallback}</View>
+      <View style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>{given ? fallback : <WaitingDots size={8} height={52} />}</View>
       <NativeReport context={context} minus={minus} fromMs={fromMs} toMs={toMs} selection={selection} style={{ flex: 1 }} />
       <View collapsable={false} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.02)' }} />
     </View>
@@ -80,8 +117,9 @@ function PhoneFigure({ context, minus, fromMs, toMs, selection, fallback, style 
 /**
  * The day's figure, to the minute, as Apple's Screen Time counts it: every
  * minute every app has been used since the recharge. Plainlimit itself only
- * hears of use in steps, so `fallback` (its own figure, in the same type)
- * shows until the phone has drawn its number over it.
+ * hears of use in steps, so `fallback` (its own figure, in the same type) is
+ * only for when the phone does not draw its number: dots show until the phone
+ * has had time to (PhoneFigure).
  * With essentials the figure asked for is the one that leaves their minutes
  * out ("BatteryTotal"), so it is what "What used it" adds up to. The report
  * reads the essentials itself, as the list does (build 167 on the owner's

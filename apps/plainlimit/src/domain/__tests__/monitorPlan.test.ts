@@ -379,7 +379,16 @@ describe('the home screen widget agrees with the app', () => {
     // figure only becomes readable once the reports have gone quiet, and nothing else asks then: the owner's
     // phone took 26 seconds over the reading, and the battery stood full beside 2:10 of 3 hours.
     expect(setup).toContain("if (done && phase !== 'ready') store.tick(new Date(now_));\n      setPhase(done ? 'ready' : 'reading');");
-    const type =(file: string, name: string) => /fontSize: (\d+), lineHeight: (\d+), letterSpacing: (-?[\d.]+)/.exec(file.slice(file.indexOf(`  ${name}: {`)))?.slice(1, 4).join(' ');
+    // And of build 178: Today opened on Plainlimit's own stepped figure (2:28) straight after Ready's exact 2:36.
+    // Under the phone's figure there are dots until the phone has had time to draw it, on Today as on Ready; the
+    // app's own figure is only for when the phone does not draw. The wait starts again on a return to the app.
+    const phoneFigure = at('src/ui/UsageReport.tsx');
+    expect(phoneFigure).toContain('{given ? fallback : <WaitingDots size={8} height={52} />}');
+    expect(phoneFigure).toContain('const given = useGiven(PHONE_DRAWS_MS, `${context} ${minus ??');
+    expect(Number(/const PHONE_DRAWS_MS = (\d+);/.exec(phoneFigure)?.[1])).toBeGreaterThanOrEqual(5000);
+    expect(phoneFigure).toContain("if (state !== 'active') return;\n      clearTimeout(timer);\n      setGivenFor(null);");
+    expect(at('src/app/(tabs)/index.tsx')).toContain('{counting ? <TodayTotal settings={settings} now={now} fallback={figure} style={styles.usedPhone} /> : null}');
+    const type = (file: string, name: string) => /fontSize: (\d+), lineHeight: (\d+), letterSpacing: (-?[\d.]+)/.exec(file.slice(file.indexOf(`  ${name}: {`)))?.slice(1, 4).join(' ');
     expect(type(setup, 'partValue')).toBe(type(at('src/app/(tabs)/index.tsx'), 'used'));
     // Settings' row of essentials draws the person's own icons once some are chosen (the owner's recording of
     // build 176: a telephone and a speech bubble for Messages and FaceTime).

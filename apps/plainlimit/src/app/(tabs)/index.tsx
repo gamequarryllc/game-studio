@@ -43,7 +43,8 @@ export default function Today() {
   const problem = store.health();
   // The phone tells the app about use in steps. The figure on screen is drawn
   // by the phone's Screen Time to the minute; the app's own stepped figure is
-  // what fills the battery, and stands in until the phone has drawn.
+  // what fills the battery, and stands in only if the phone does not draw
+  // (dots show while it is given time to: UsageReport.tsx, PhoneFigure).
   const counting = isOn();
   // The day's colour as light on the dark page: the cells, the word and the glow behind them.
   const glow = glowAt(fraction);
@@ -127,7 +128,7 @@ export default function Today() {
           ) : null}
 
           {/* Two numbers side by side (the owner's "Scoreboard", 2026-11-25): used of the goal, and the streak, which
-              was only on History. The phone draws its own figure, to the minute, over the app's stepped one. */}
+              was only on History. The phone draws its own figure, to the minute; dots stand there until it has. */}
           <View style={styles.board}>
             <View accessible accessibilityLabel={`${durationLabel(day.usedMinutes)} used of ${durationLabel(settings.goalMinutes)}, since ${recharge}`} style={styles.side}>
               <View>
