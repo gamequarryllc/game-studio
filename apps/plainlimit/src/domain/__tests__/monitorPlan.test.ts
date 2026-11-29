@@ -384,10 +384,18 @@ describe('the home screen widget agrees with the app', () => {
     // app's own figure is only for when the phone does not draw. The wait starts again on a return to the app.
     const phoneFigure = at('src/ui/UsageReport.tsx');
     expect(phoneFigure).toContain('{given ? fallback : <WaitingDots size={8} height={52} />}');
-    expect(phoneFigure).toContain('const given = useGiven(PHONE_DRAWS_MS, `${context} ${minus ??');
+    expect(phoneFigure).toContain('const given = useGiven(PHONE_DRAWS_MS, start === null ? null : `${start} ${context} ${minus ??');
     expect(Number(/const PHONE_DRAWS_MS = (\d+);/.exec(phoneFigure)?.[1])).toBeGreaterThanOrEqual(5000);
     expect(phoneFigure).toContain("if (state !== 'active') return;\n      clearTimeout(timer);\n      setGivenFor(null);");
     expect(at('src/app/(tabs)/index.tsx')).toContain('{counting ? <TodayTotal settings={settings} now={now} fallback={figure} style={styles.usedPhone} /> : null}');
+    // And of build 179: straight after the sums, Today's figure stood 23 points too high, its top cut off, the dots
+    // showing in the gap under it. The picture had sat under the sums' keyboard. Once a screen with a keyboard has
+    // gone, the figure and the list are taken down and drawn afresh, each keyed by the fresh start it is on
+    // (src/ui/freshStart.ts; the root layout says which screen is in front).
+    expect(phoneFigure).toContain('{start === null ? null : <NativeReport key={start} context={context} minus={minus} ');
+    expect(phoneFigure).toContain("{NativeReport && start !== null ? <NativeReport key={start} context={window.exact ? 'TopApps' : 'BatteryApps'} ");
+    expect(phoneFigure).toContain('return what !== null && givenFor === what;');
+    expect(at('src/app/_layout.tsx')).toContain('useEffect(() => screenInFront(pathname), [pathname]);');
     const type = (file: string, name: string) => /fontSize: (\d+), lineHeight: (\d+), letterSpacing: (-?[\d.]+)/.exec(file.slice(file.indexOf(`  ${name}: {`)))?.slice(1, 4).join(' ');
     expect(type(setup, 'partValue')).toBe(type(at('src/app/(tabs)/index.tsx'), 'used'));
     // Settings' row of essentials draws the person's own icons once some are chosen (the owner's recording of

@@ -811,3 +811,17 @@ So under a figure the phone draws there are now dots until the phone has had tim
 Replayed through the throwaway preview with a stand-in figure that takes its time: drawn after a second and a half, Today shows dots and then the exact figure, never the stepped one; never drawn, dots for eight seconds and then the stepped figure, and dots again for eight seconds after leaving the app and coming back.
 
 To check on a phone: close Plainlimit from the app switcher and open it again. Where the big number is, dots show for a moment and then the number; no smaller number shows first.
+
+### After build 179 (the owner's recording, then a screenshot, 2026-11-28 and 29)
+
+The check passed: closed and opened again, Today showed dots for about a second and then the phone's number, with no other number first.
+
+Some hours later, a screenshot. The battery was empty, the owner solved the sums for a third unlock, and Today came back with the big number's top half cut off and a sliver of the dots under it. Measured in the screenshot: the phone's picture stood 23 points above its place, clipped at the top of its 52-point box, so the lower 23 points of the box were bare and the dots showed there. The dots did not cause it; before build 179 the app's own figure would have shown in the gap, as a doubled number.
+
+Best reading (the app can't see the phone's picture or where it is drawn, so this is unproven): the picture is drawn by another process, and iOS moves such a picture clear of a keyboard, much as it insets one near the clock (builds 67 and 86). With the battery empty and a pass saved, the sums button and the red pass row stand over the figure, which puts it about a hundred points lower on the page, where the top edge of the sums' number pad reaches it. As the last sum is solved the keyboard goes and, in the same moment, Today is laid out again under the sheet (the button and the row give way to "Earned time runs until…"); the picture was not moved back. It needs the pass row to be showing, which is why it had not been seen before.
+
+So the phone's pictures on Today (the figure and the "What used it" list) are taken down the moment a screen with a keyboard has gone, and new ones are drawn 0.9 seconds later, once its sheet and keyboard have left (a little longer while a keyboard is still up, three waits at most). A new picture starts from where its box is. The dots and the eight-second wait start again with it. `src/ui/freshStart.ts` keeps the count outside the screens (Today may not be drawing while it is covered) and lists the screens with a keyboard (the sums, Second thought's question, the lock message; a test holds the list to every screen with a text field); the root layout tells it which screen is in front. While the keyboard screen is up nothing changes on Today, and screens without a keyboard (History, the pass) leave the pictures alone, so they do not flash dots on the way back.
+
+Replayed through the throwaway preview with a stand-in figure: empty battery with the sums button and the pass row, the sums solved, "Done": the picture comes down as the sums leave, dots for 0.9 seconds, then a new picture and the number; going to History and back takes nothing down.
+
+To check on a phone: with the battery empty, solve the sums and press Done. Today shows dots where the big number is for a second or two, then the whole number, not cut off.

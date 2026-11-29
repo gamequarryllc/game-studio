@@ -5,6 +5,7 @@ import { Animated, AppState, Easing, StyleSheet, Text, View } from 'react-native
 
 import type { Settings } from '@/domain/types';
 import { MOCK_PHONE, SCREEN_TIME_AVAILABLE, STORE_SHOTS, essentialsPicks, pickupWindow, reportWindow, setupWindow, wholeWindow } from '@/platform/screenTime';
+import { useFreshStart } from '@/ui/freshStart';
 import { Label } from '@/ui/kit';
 import { durationLabel } from '@/domain/day';
 import { useReducedMotion } from '@/ui/motion';
@@ -40,6 +41,8 @@ const NativeReport = SCREEN_TIME_AVAILABLE ? requireNativeView<NativeProps>('Pla
  */
 export function UsageReport({ settings, now }: { settings: Settings; now: Date }) {
   'use no memo';
+  // Drawn afresh once a keyboard screen has gone (freshStart.ts); until then only the waiting line shows.
+  const start = useFreshStart();
   // The App Store screenshots leave out the box, which only a phone can fill.
   if (!NativeReport && (!MOCK_PHONE || STORE_SHOTS)) return null;
   const window = reportWindow(settings, now);
@@ -54,7 +57,7 @@ export function UsageReport({ settings, now }: { settings: Settings; now: Date }
           <Text style={{ fontSize: 16, lineHeight: 22, color: c.ink3 }}>Waiting for the phone&apos;s Screen Time to draw the list…</Text>
           <WaitingDots size={8} height={28} />
         </View>
-        {NativeReport ? <NativeReport context={window.exact ? 'TopApps' : 'BatteryApps'} minus={window.exact ? null : essentialsPicks()} fromMs={window.fromMs} toMs={window.toMs} selection={window.selection} style={{ flex: 1 }} /> : null}
+        {NativeReport && start !== null ? <NativeReport key={start} context={window.exact ? 'TopApps' : 'BatteryApps'} minus={window.exact ? null : essentialsPicks()} fromMs={window.fromMs} toMs={window.toMs} selection={window.selection} style={{ flex: 1 }} /> : null}
         {/* The list is drawn by another process, which would otherwise be handed every touch on it; this almost clear sheet is the app's own and lies on top. */}
         <View collapsable={false} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.02)' }} />
       </View>
@@ -74,11 +77,13 @@ const PHONE_DRAWS_MS = 8000;
  * Whether the phone has been given `ms` to draw `what`: counted from when the
  * screen appears, from each change of what is asked for, and from each return
  * to the app (the phone may have dropped its picture meanwhile; under one
- * still drawn nothing shows).
+ * still drawn nothing shows). Nothing is counted while nothing is asked for
+ * (`what` is null).
  */
-function useGiven(ms: number, what: string): boolean {
+function useGiven(ms: number, what: string | null): boolean {
   const [givenFor, setGivenFor] = useState<string | null>(null);
   useEffect(() => {
+    if (what === null) return;
     let timer = setTimeout(() => setGivenFor(what), ms);
     const back = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
@@ -91,7 +96,7 @@ function useGiven(ms: number, what: string): boolean {
       back.remove();
     };
   }, [ms, what]);
-  return givenFor === what;
+  return what !== null && givenFor === what;
 }
 
 /**
@@ -101,14 +106,18 @@ function useGiven(ms: number, what: string): boolean {
  * Up to build 178 `fallback` stood there from the start, and Today opened on
  * Plainlimit's own stepped figure before the phone's exact one: straight after
  * setup's last screen had said 2:36, the owner's Today said 2:28.
+ * Once a keyboard screen has gone (the sums), the picture is taken down and a
+ * new one drawn, with the dots and the wait from the start: the old one could
+ * be left standing where the keyboard had pushed it (freshStart.ts).
  */
 function PhoneFigure({ context, minus, fromMs, toMs, selection, fallback, style }: { context: 'Total' | 'BatteryTotal'; minus: string | null; fromMs: number; toMs: number; selection: string | null; fallback: ReactNode; style?: StyleProp<ViewStyle> }) {
-  const given = useGiven(PHONE_DRAWS_MS, `${context} ${minus ?? ''} ${fromMs} ${toMs} ${selection ?? ''}`);
+  const start = useFreshStart();
+  const given = useGiven(PHONE_DRAWS_MS, start === null ? null : `${start} ${context} ${minus ?? ''} ${fromMs} ${toMs} ${selection ?? ''}`);
   if (!NativeReport) return <View style={style}>{fallback}</View>;
   return (
     <View pointerEvents="none" style={[{ height: 52, alignSelf: 'stretch' }, style]}>
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>{given ? fallback : <WaitingDots size={8} height={52} />}</View>
-      <NativeReport context={context} minus={minus} fromMs={fromMs} toMs={toMs} selection={selection} style={{ flex: 1 }} />
+      {start === null ? null : <NativeReport key={start} context={context} minus={minus} fromMs={fromMs} toMs={toMs} selection={selection} style={{ flex: 1 }} />}
       <View collapsable={false} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.02)' }} />
     </View>
   );

@@ -10,6 +10,7 @@ import { Platform, View } from 'react-native';
 import { onNoticeRoute } from '@/platform/notices';
 import { pro } from '@/pro/pro';
 import { store, useStoreValue } from '@/state/store';
+import { screenInFront } from '@/ui/freshStart';
 import { c } from '@/ui/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -62,6 +63,8 @@ export default function RootLayout() {
   useEffect(() => {
     if (ready && !setupDone && pathname !== '/setup') router.replace('/setup');
   }, [ready, setupDone, pathname, router]);
+  // Today draws the phone's pictures afresh once a screen with a keyboard has gone (freshStart.ts).
+  useEffect(() => screenInFront(pathname), [pathname]);
 
   if (!ready) return <View style={{ flex: 1, backgroundColor: c.ground }} />;
 
