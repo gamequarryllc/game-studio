@@ -24,6 +24,7 @@ function fakePhone(): Fake {
     markRecounted: jest.fn(),
     coverAgain: jest.fn(),
     moveToEverything: jest.fn(() => false),
+    ladderOutOfDate: jest.fn(() => false),
     essentialsChosen: jest.fn(() => true),
     countSettled: jest.fn(() => true),
     coverEmptyNow: jest.fn(),
@@ -424,6 +425,16 @@ describe('a change of what counts', () => {
     await store.start();
     expect(phone.moveToEverything).toHaveBeenCalledWith(180);
     expect(phone.applyPlan).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(10);
+    expect(phone.applyPlan).toHaveBeenCalledTimes(1);
+  });
+
+  it('a day registered with the essentials\' old, wider rungs is registered again with the new ones (tally.ts, LADDER)', async () => {
+    const phone = fakePhone();
+    phone.ladderOutOfDate = jest.fn(() => true);
+    const { store } = load(phone, saved(60));
+    await store.start();
+    expect(phone.ladderOutOfDate).toHaveBeenCalled();
     jest.advanceTimersByTime(10);
     expect(phone.applyPlan).toHaveBeenCalledTimes(1);
   });

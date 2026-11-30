@@ -2,7 +2,7 @@ import { checkpointsFor, minuteTicksFor, roundName, type Mark } from '../checkpo
 import { monitorPlan, type PlanAction, type PlanEvent } from '../monitorPlan';
 import { countDay, everythingCounted, keptCounted, type Report, type Rounds } from '../reports';
 import { DEFAULT_SETTINGS } from '../settings';
-import { KEPT_ACTIVITY, KEPT_MINUTES, OVER_ACTIVITY, SETTLE_MS, figureSure, hasRoom, keptBy, keptCeiling, keptRungs, overRungs, usedKnown, weighedAt } from '../tally';
+import { KEPT_ACTIVITIES, KEPT_ACTIVITY, KEPT_MINUTES, OVER_ACTIVITIES, OVER_ACTIVITY, RUNGS_PER_ACTIVITY, SETTLE_MS, figureSure, hasRoom, keptBy, keptCeiling, keptRungs, overRungs, rungActivity, usedKnown, weighedAt } from '../tally';
 import type { Settings } from '../types';
 
 // Counting everything, less the essentials (tally.ts): the rule itself, and
@@ -15,15 +15,36 @@ const settings = (over: Partial<Settings> = {}): Settings => ({ ...DEFAULT_SETTI
 const MIN = 60_000;
 
 describe("the essentials' rungs", () => {
-  it('are every minute to five, every five to two hours, then wider, to twelve hours', () => {
-    expect(KEPT_MINUTES.slice(0, 8)).toEqual([1, 2, 3, 4, 5, 10, 15, 20]);
-    expect(KEPT_MINUTES).toContain(120);
-    expect(KEPT_MINUTES).toContain(135);
+  it('are every minute for an hour, every two to an hour and a half, every five to two hours, then wider, to twelve hours', () => {
+    expect(KEPT_MINUTES.slice(0, 8)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    const step = (m: number) => (KEPT_MINUTES.find((k) => k > m) as number) - m;
+    // The step is how late a lock can land with that much of the essentials used.
+    expect(step(1)).toBe(1);
+    expect(step(59)).toBe(1);
+    expect(step(60)).toBe(2);
+    expect(step(88)).toBe(2);
+    expect(step(90)).toBe(5);
+    expect(step(115)).toBe(5);
+    expect(step(120)).toBe(10);
+    expect(step(240)).toBe(15);
+    expect(step(300)).toBe(30);
+    expect(step(480)).toBe(60);
     expect(KEPT_MINUTES[KEPT_MINUTES.length - 1]).toBe(720);
     expect([...KEPT_MINUTES].sort((a, b) => a - b)).toEqual([...KEPT_MINUTES]);
     expect(new Set(KEPT_MINUTES).size).toBe(KEPT_MINUTES.length);
-    // As many as one registration is trusted with.
-    expect(KEPT_MINUTES.length).toBe(48);
+    // Two timers' worth, each no more than one registration is trusted with.
+    expect(KEPT_MINUTES.length).toBeLessThanOrEqual(RUNGS_PER_ACTIVITY * KEPT_ACTIVITIES.length);
+    expect(KEPT_MINUTES.length).toBeGreaterThan(RUNGS_PER_ACTIVITY);
+    expect(KEPT_ACTIVITIES.length).toBe(OVER_ACTIVITIES.length);
+  });
+
+  it('give each rung to one of two timers, the first half to the first', () => {
+    expect(rungActivity(KEPT_ACTIVITIES, 0)).toBe(KEPT_ACTIVITY);
+    expect(rungActivity(KEPT_ACTIVITIES, RUNGS_PER_ACTIVITY - 1)).toBe(KEPT_ACTIVITY);
+    expect(rungActivity(KEPT_ACTIVITIES, RUNGS_PER_ACTIVITY)).toBe(KEPT_ACTIVITIES[1]);
+    expect(rungActivity(OVER_ACTIVITIES, KEPT_MINUTES.length - 1)).toBe(OVER_ACTIVITIES[1]);
+    // The library splits its keys on "_".
+    for (const name of [...KEPT_ACTIVITIES, ...OVER_ACTIVITIES]) expect(name).not.toContain('_');
   });
 
   it('are registered under names of their own, which the phone can tell from the day\'s', () => {
@@ -46,8 +67,11 @@ describe("the essentials' rungs", () => {
 describe('the most the essentials can have used', () => {
   it('is anything short of their next rung', () => {
     expect(keptCeiling(1)).toBe(2);
-    expect(keptCeiling(5)).toBe(10);
-    expect(keptCeiling(120)).toBe(135);
+    expect(keptCeiling(5)).toBe(6);
+    // 29 November, build 180: with the essentials heard of at 55 the lock waited for 60 of them, five minutes late.
+    expect(keptCeiling(55)).toBe(56);
+    expect(keptCeiling(60)).toBe(62);
+    expect(keptCeiling(120)).toBe(130);
     expect(keptCeiling(660)).toBe(720);
   });
 
@@ -82,7 +106,7 @@ describe('the minutes known to be used', () => {
     expect(figureSure(true, registered + SETTLE_MS + 1999, registered, 2000)).toBe(false);
     // Once the settling is over the essentials' reports are in, and the figure is the one to hold to.
     expect(figureSure(true, registered + SETTLE_MS + 2000, registered, 2000)).toBe(true);
-    expect(usedKnown(everything, [mark(120, 300.07)], registered)).toBe(25);
+    expect(usedKnown(everything, [mark(120, 300.07)], registered)).toBe(30);
     // With no essentials there is one timer and nothing to wait for.
     expect(figureSure(false, at(300.06), registered, 2000)).toBe(true);
   });
@@ -93,18 +117,18 @@ describe('the minutes known to be used', () => {
   });
 
   it('takes off the most the essentials can have used by each report, and keeps the highest', () => {
-    // 60 of everything at 90 with the essentials at 15 (so under 20): at least 40 used.
-    expect(usedKnown([mark(60, 90)], [mark(15, 80)], 0)).toBe(40);
+    // 60 of everything at 90 with the essentials at 15 (so under 16): at least 44 used.
+    expect(usedKnown([mark(60, 90)], [mark(15, 80)], 0)).toBe(44);
     // The essentials' later minutes come with later minutes of everything: the figure never goes down.
     const everything = [mark(60, 90), mark(70, 200)];
     const kept = [mark(15, 80), mark(25, 190)];
-    expect(usedKnown(everything, kept, 0)).toBe(40);
-    expect(usedKnown([...everything, mark(90, 230)], kept, 0)).toBe(60);
+    expect(usedKnown(everything, kept, 0)).toBe(44);
+    expect(usedKnown([...everything, mark(90, 230)], kept, 0)).toBe(64);
   });
 
   it('never weighs a report against essentials heard of after it', () => {
     expect(keptBy([mark(15, 80), mark(25, 190)], at(100))).toBe(15);
-    expect(usedKnown([mark(60, 90)], [mark(15, 80), mark(120, 300)], 0)).toBe(40);
+    expect(usedKnown([mark(60, 90)], [mark(15, 80), mark(120, 300)], 0)).toBe(44);
   });
 
   it('is never below zero, nor known past the essentials\' last rung', () => {
@@ -123,7 +147,7 @@ describe('the minutes known to be used', () => {
     const keptLate = [{ minutes: 60, at: registered + 9000 }];
     const keptEarly = [{ minutes: 60, at: registered + 1000 }];
     expect(usedKnown(everything, keptLate, registered)).toBe(usedKnown(everything, keptEarly, registered));
-    expect(usedKnown(everything, keptLate, registered)).toBe(85);
+    expect(usedKnown(everything, keptLate, registered)).toBe(88);
     // Without the settling the 150 would have counted in full for those seconds: an empty battery out of nothing.
     expect(usedKnown(everything, keptLate, 0)).toBe(150);
   });
@@ -280,6 +304,17 @@ describe('whole days, replayed', () => {
     expect(end.used).toBeLessThanOrEqual(30);
     // ...and not far under it: within one rung of the essentials and one step of the day's own checkpoints.
     expect(end.used).toBeGreaterThanOrEqual(0);
+  });
+
+  it('the owner\'s evening (29 November, build 180): 55 minutes of essentials, a 2:30 goal, and the lock within a minute of it', () => {
+    // An hour of anything, 55 minutes in the essentials, then anything again until well past the goal.
+    const use: Use[] = [...Array<Use>(60).fill('other'), ...Array<Use>(55).fill('kept'), ...Array<Use>(120).fill('other')];
+    const { acted } = replay(use, 150);
+    const lock = acted.find((a) => a.mark === 'lock');
+    expect(lock?.kept).toBe(55);
+    // Build 180 locked at 2:35, with the essentials' next rung at 60. Now the next one is at 56.
+    expect((lock?.everything ?? 0) - 55 - 150).toBeLessThanOrEqual(1);
+    expect((lock?.everything ?? 0) - 55).toBeGreaterThanOrEqual(150);
   });
 
   it('other use first, then essentials: the lock comes at the goal, and the essentials after it change nothing', () => {

@@ -701,7 +701,7 @@ const styles = StyleSheet.create({
   used: { marginTop: 8 },
   usedLine: { fontSize: 16, lineHeight: 22, fontWeight: '500', color: c.ink2, marginTop: 2 },
   // The type of Today's figure, which the phone's exact one is drawn in (targets/report, FigureText): the two must match, one lies over the other.
-  partValue: { fontFamily: display.bold, fontSize: 48, lineHeight: 52, letterSpacing: -1.6, color: c.ink, fontVariant: ['tabular-nums'], paddingRight: 6 },
+  partValue: { fontFamily: display.bold, fontSize: 48, lineHeight: 52, letterSpacing: 0, color: c.ink, fontVariant: ['tabular-nums'], paddingRight: 6 },
   partPhone: { position: 'absolute', left: 0, top: 0, right: 0, height: 52, alignSelf: 'auto' },
   foot: { paddingHorizontal: 24, paddingTop: 8, gap: 6, backgroundColor: c.ground },
   second: { minHeight: 46, alignItems: 'center', justifyContent: 'center' },

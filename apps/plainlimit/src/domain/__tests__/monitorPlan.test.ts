@@ -3,7 +3,9 @@ import { checkpointsFor, GUARD_KEY, GUARD_MS, guardFor, PACE_SLACK_MINUTES } fro
 import {
   ACTIVITY,
   COUNTED_ID,
+  KEPT_ACTIVITIES,
   KEPT_ACTIVITY,
+  OVER_ACTIVITIES,
   OVER_ACTIVITY,
   SHORTEST_WATCH_MINUTES,
   TICKS_ACTIVITY,
@@ -18,7 +20,7 @@ import {
   spanOf,
   topUpWindow, earliestTrue, lockNotBefore } from '../monitorPlan';
 import { DEFAULT_SETTINGS } from '../settings';
-import { KEPT_MINUTES, SETTLE_MS } from '../tally';
+import { KEPT_MINUTES, RUNGS_PER_ACTIVITY, SETTLE_MS } from '../tally';
 import { glowForCells } from '../tone';
 import type { Settings } from '../types';
 
@@ -254,9 +256,13 @@ describe('the home screen widget agrees with the app', () => {
     expect(read('platform/screenTime.ts')).toContain("const DONE_PREFIX = 'plainlimit_done_';");
     expect(patch).toContain('"plainlimit_done_\\(name)~\\(inRound)"');
     expect(patch).toContain('"plainlimit_done_\\(mark)~\\(inRound)"');
-    // Which reports redraw the widget: not the essentials' own, nor the minute ones.
-    expect(patch).toContain(`if activity == "${TICKS_ACTIVITY}" || activity == "${KEPT_ACTIVITY}" || activity.hasPrefix("plask") { return false }`);
-    expect(patch).toContain(`if activity == "${OVER_ACTIVITY}" {`);
+    // Which reports redraw the widget: not the essentials' own, nor the minute ones. The patch knows each ladder's timers by their first five letters.
+    expect(patch).toContain(`if activity == "${TICKS_ACTIVITY}" || activity.hasPrefix("plkep") || activity.hasPrefix("plask") { return false }`);
+    expect(patch).toContain(`if activity.hasPrefix("plove") {`);
+    for (const name of KEPT_ACTIVITIES) expect(name.startsWith('plkep')).toBe(true);
+    for (const name of OVER_ACTIVITIES) expect(name.startsWith('plove')).toBe(true);
+    expect(KEPT_ACTIVITIES[0]).toBe(KEPT_ACTIVITY);
+    expect(OVER_ACTIVITIES[0]).toBe(OVER_ACTIVITY);
   });
 
   it('"what used it" leaves the essentials out: the report reads them where the app saves them', () => {
@@ -440,6 +446,14 @@ describe('the plan with essentials: everything, less their minutes (tally.ts)', 
     expect(plan.kept.map((k) => k.minutes)).toEqual([...KEPT_MINUTES]);
     expect(plan.kept.every((k) => k.actions.length === 0)).toBe(true);
     expect(plan.kept[0]).toMatchObject({ name: 'k1', after: { hour: 0, minute: 1, second: 0 } });
+    // Two timers for the ladder, each given no more than one registration is trusted with, in order.
+    for (const activity of KEPT_ACTIVITIES) {
+      const part = plan.kept.filter((k) => k.activity === activity);
+      expect(part.length).toBeGreaterThan(0);
+      expect(part.length).toBeLessThanOrEqual(RUNGS_PER_ACTIVITY);
+    }
+    expect(plan.kept.map((k) => k.activity)).toEqual([...plan.kept.map((k) => k.activity)].sort((a, b) => KEPT_ACTIVITIES.indexOf(a) - KEPT_ACTIVITIES.indexOf(b)));
+    expect(plan.over.map((x) => x.activity)).toEqual(plan.kept.map((k) => OVER_ACTIVITIES[KEPT_ACTIVITIES.indexOf(k.activity)]));
     // The same day, the same checkpoints: only what they do changes.
     const plain = monitorPlan(settings({ goalMinutes: goal }));
     expect(plan.events.map((e) => [e.name, e.minutes])).toEqual(plain.events.map((e) => [e.name, e.minutes]));

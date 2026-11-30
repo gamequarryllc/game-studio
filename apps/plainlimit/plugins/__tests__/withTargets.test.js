@@ -45,7 +45,8 @@ describe('the target plugin', () => {
     // The rule itself is in the library patch, which every extension is built with.
     const shared = fs.readFileSync(path.join(root, 'targets/ActivityMonitorExtension/Shared.swift'), 'utf8');
     expect(shared).toContain('func plainlimitRedraws(activity: String) -> Bool');
-    expect(shared).toContain('if activity == "plmin" || activity == "plkept" || activity.hasPrefix("plask") { return false }');
+    expect(shared).toContain('if activity == "plmin" || activity.hasPrefix("plkep") || activity.hasPrefix("plask") { return false }');
+    expect(shared).toContain('if activity.hasPrefix("plove") {');
   });
 
   it('leaves prepared targets alone the second time', () => {

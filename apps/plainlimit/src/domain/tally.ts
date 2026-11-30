@@ -18,7 +18,10 @@
 // and the next. Whenever that matters the rule takes the next rung: the
 // essentials are given the benefit of the doubt, and the battery never locks
 // before the goal is used. It can lock up to one rung late on a day the
-// essentials were used.
+// essentials were used, so the rungs are a minute apart for the first hour.
+// (29 November, build 180: with 55 minutes of essentials and rungs five
+// minutes apart, the goal was passed at 2:30 and the lock would only have
+// come at 2:35; the owner took it for no lock at all.)
 //
 // The same rule is applied in three places, which must stay in step:
 // here (the app), the monitor extension (patches/, `plainlimitTally`) and the
@@ -31,20 +34,48 @@ import type { Checkpoint, Mark } from './checkpoints';
 export const KEPT_ACTIVITY = 'plkept';
 /** The everything timer's rungs past the goal, which lock once the essentials' minutes are taken off. */
 export const OVER_ACTIVITY = 'plover';
+/**
+ * Each ladder is registered as two timers, about half its rungs each: more
+ * than one registration is trusted with (Second thought's own runs 60 on a
+ * phone). The library patch knows them by the first five letters ("plkep",
+ * "plove"), so a name added here must start the same way.
+ */
+export const KEPT_ACTIVITIES: readonly string[] = [KEPT_ACTIVITY, 'plkep2'];
+export const OVER_ACTIVITIES: readonly string[] = [OVER_ACTIVITY, 'plove2'];
+/** The most rungs one of those timers is given. */
+export const RUNGS_PER_ACTIVITY = 54;
 
 /**
- * The essentials' rungs, in minutes: every minute to five, every five to two
- * hours, then wider. 48 of them, as many as one registration is trusted with
- * (Second thought's runs 60). The step is how late a lock can land.
+ * The essentials' rungs, in minutes: every minute for an hour, every two to
+ * an hour and a half, every five to two hours, then wider, to twelve hours.
+ * The step is how late a lock can land.
  */
 export const KEPT_MINUTES: readonly number[] = (() => {
-  const out = [1, 2, 3, 4, 5];
-  for (let m = 10; m <= 120; m += 5) out.push(m);
-  for (let m = 135; m <= 240; m += 15) out.push(m);
-  for (let m = 270; m <= 480; m += 30) out.push(m);
-  for (let m = 540; m <= 720; m += 60) out.push(m);
+  const out: number[] = [];
+  const add = (from: number, to: number, step: number) => {
+    for (let m = from; m <= to; m += step) out.push(m);
+  };
+  add(1, 60, 1);
+  add(62, 90, 2);
+  add(95, 120, 5);
+  add(130, 240, 10);
+  add(255, 300, 15);
+  add(330, 480, 30);
+  add(540, 720, 60);
   return out;
 })();
+
+/** Which of a ladder's timers (`KEPT_ACTIVITIES`, `OVER_ACTIVITIES`) its rung number `index` is registered under. */
+export function rungActivity(activities: readonly string[], index: number): string {
+  return activities[Math.min(activities.length - 1, Math.floor(index / RUNGS_PER_ACTIVITY))];
+}
+
+/**
+ * Which ladder the day is registered with. A day registered by an earlier
+ * build (no mark, or a lower one) has the old, wider rungs, and is registered
+ * again on the first start of this one (screenTime.ts, `ladderOutOfDate`).
+ */
+export const LADDER = 2;
 
 /** The essentials' rungs as checkpoints: "k5" is five minutes in the essentials. They change nothing by themselves. */
 export function keptRungs(): Checkpoint[] {

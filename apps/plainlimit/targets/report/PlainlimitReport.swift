@@ -505,7 +505,8 @@ struct FigureText: View {
     HStack(spacing: 0) {
       Text(clockWords(seconds))
         .font(displayFace.map { Font.custom($0, size: 48) } ?? .system(size: 48, weight: .bold))
-        .tracking(-1.6)
+        // No tighter than the face itself: its tabular "1" has a long flag, which ran into a "3" before it at -1.6 (build 180, "2:31").
+        .tracking(0)
         .foregroundStyle(ink)
         .monospacedDigit()
         .lineLimit(1)
@@ -685,7 +686,7 @@ struct WholeView: View {
       Spacer(minLength: 0)
       Text(clockWords(seconds))
         .font(displayFace.map { Font.custom($0, size: 28) } ?? .system(size: 28, weight: .bold))
-        .tracking(-0.6)
+        .tracking(0)
         .foregroundStyle(ink2)
         .monospacedDigit()
         .lineLimit(1)

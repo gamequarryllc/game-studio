@@ -210,7 +210,8 @@ const styles = StyleSheet.create({
   side: { flex: 1 },
   boardRule: { width: 1, backgroundColor: c.rule, marginTop: 6, marginBottom: 4, marginRight: 22 },
   // The figure's box is a little wider than the app's own figure: the phone's may be a digit's width off.
-  used: { fontFamily: display.bold, fontSize: 48, lineHeight: 52, letterSpacing: -1.6, color: c.ink, fontVariant: ['tabular-nums'], paddingRight: 10 },
+  // No tighter than the face itself: its tabular "1" has a long flag, which ran into a "3" before it at -1.6 (build 180, "2:31").
+  used: { fontFamily: display.bold, fontSize: 48, lineHeight: 52, letterSpacing: 0, color: c.ink, fontVariant: ['tabular-nums'], paddingRight: 10 },
   usedPhone: { position: 'absolute', left: 0, top: 0, right: 0, height: 52, alignSelf: 'auto' },
   under: { fontFamily: display.semi, fontSize: 19, lineHeight: 24, letterSpacing: -0.2, color: c.ink3 },
   streakFigure: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 52 },

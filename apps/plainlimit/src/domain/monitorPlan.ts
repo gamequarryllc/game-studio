@@ -7,7 +7,7 @@ import { checkpointsFor, guardFrom, minuteTicksFor, type Guard } from './checkpo
 import { wrapMinute } from './day';
 import { topUpPlan } from './puzzle';
 import { emptyCopy, warningCopy, type ShieldCopy } from './shield';
-import { KEPT_ACTIVITY, OVER_ACTIVITY, keptRungs, overRungs, type Tally } from './tally';
+import { KEPT_ACTIVITIES, KEPT_ACTIVITY, OVER_ACTIVITIES, OVER_ACTIVITY, keptRungs, overRungs, rungActivity, type Tally } from './tally';
 import { toneForCells } from './tone';
 import type { Settings } from './types';
 
@@ -55,6 +55,11 @@ export interface PlanEvent {
   actions: PlanAction[];
 }
 
+/** A rung of the essentials' ladder or of the one past the goal, with the timer it is registered under (tally.ts, `rungActivity`). */
+export interface RungEvent extends PlanEvent {
+  activity: string;
+}
+
 export interface PlanShield {
   id: ShieldId;
   copy: ShieldCopy;
@@ -87,10 +92,10 @@ export interface MonitorPlan {
   events: PlanEvent[];
   /** The minute checkpoints, for TICKS_ACTIVITY over the same stretch of day. They carry no actions. */
   ticks: PlanEvent[];
-  /** The essentials' own rungs, for KEPT_ACTIVITY (tally.ts). None when there are no essentials. They carry no actions. */
-  kept: PlanEvent[];
-  /** The everything timer's rungs past the goal, for OVER_ACTIVITY: they lock once the essentials' minutes are taken off. None when there are no essentials. */
-  over: PlanEvent[];
+  /** The essentials' own rungs, for KEPT_ACTIVITIES (tally.ts). None when there are no essentials. They carry no actions. */
+  kept: RungEvent[];
+  /** The everything timer's rungs past the goal, for OVER_ACTIVITIES: they lock once the essentials' minutes are taken off. None when there are no essentials. */
+  over: RungEvent[];
   shields: PlanShield[];
   /** For the widget. */
   widget: { goalMinutes: number; rechargeMinute: number; countFrom: number };
@@ -266,11 +271,11 @@ export function monitorPlan(settings: Settings, topUpsSoFar = 0, countingSince: 
     end: clockOf(settings.rechargeMinute - 1),
     events,
     ticks: minuteTicksFor(goal).map((t) => ({ name: t.id, after: spanOf(t.minutes), minutes: t.minutes, actions: [] })),
-    kept: essentials ? keptRungs().map((k) => ({ name: k.id, after: spanOf(k.minutes), minutes: k.minutes, actions: [] })) : [],
-    over: essentials ? overRungs(goal).map((x) => ({ name: x.id, after: spanOf(x.minutes), minutes: x.minutes, actions: tallied(x.minutes) })) : [],
+    kept: essentials ? keptRungs().map((k, i) => ({ activity: rungActivity(KEPT_ACTIVITIES, i), name: k.id, after: spanOf(k.minutes), minutes: k.minutes, actions: [] })) : [],
+    over: essentials ? overRungs(goal).map((x, i) => ({ activity: rungActivity(OVER_ACTIVITIES, i), name: x.id, after: spanOf(x.minutes), minutes: x.minutes, actions: tallied(x.minutes) })) : [],
     shields: [shieldFor('warning', settings, topUpsSoFar), shieldFor('empty', settings, topUpsSoFar)],
     widget: { goalMinutes: goal, rechargeMinute: settings.rechargeMinute, countFrom: countingSince ?? 0 },
   };
 }
 
-export { KEPT_ACTIVITY, OVER_ACTIVITY };
+export { KEPT_ACTIVITIES, KEPT_ACTIVITY, OVER_ACTIVITIES, OVER_ACTIVITY };

@@ -128,14 +128,14 @@ index 4839430..ad26139 100644
 +}
 +
 +/// Plainlimit: whether a report for `activity` can change what the widget
-+/// draws. The minute checkpoints ("plmin") and the essentials' own timer
-+/// ("plkept") change nothing by themselves, and Second thought's timers
++/// draws. The minute checkpoints ("plmin") and the essentials' own timers
++/// ("plkept", "plkep2") change nothing by themselves, and Second thought's
 +/// (names starting "plask") are not the battery's. The rungs past the goal
-+/// ("plover") do, but not in the settling after a registration: they all
-+/// come at once then, and the app redraws the widget when it is over.
++/// ("plover", "plove2") do, but not in the settling after a registration:
++/// they all come at once then, and the app redraws the widget when it is over.
 +func plainlimitRedraws(activity: String) -> Bool {
-+  if activity == "plmin" || activity == "plkept" || activity.hasPrefix("plask") { return false }
-+  if activity == "plover" {
++  if activity == "plmin" || activity.hasPrefix("plkep") || activity.hasPrefix("plask") { return false }
++  if activity.hasPrefix("plove") {
 +    CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
 +    let record = userDefaults?.dictionary(forKey: "plainlimit_tally")
 +    let registeredAt = (record?["registeredAt"] as? NSNumber)?.doubleValue ?? 0

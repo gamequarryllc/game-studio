@@ -343,11 +343,11 @@ describe('replaying real days', () => {
     // Quiet for five seconds, and still nothing from the essentials' timer: not settled, the old figure stands.
     expect(roundSettled(everything, before, dayStart, clock(15, 0, 8))).toBe(false);
     expect(count(everything, clock(15, 0, 8))).toBe(90);
-    // Their reports come: two quiet seconds later the figure is everything less the essentials (8 minutes: under the 10 rung).
-    const both = [...everything, report('k1', 'b', clock(15, 0, 9)), report('k5', 'b', clock(15, 0, 9))];
+    // Their reports come: two quiet seconds later the figure is everything less the essentials (8 minutes: under the 9 rung).
+    const both = [...everything, report('k1', 'b', clock(15, 0, 9)), report('k5', 'b', clock(15, 0, 9)), report('k8', 'b', clock(15, 0, 9))];
     expect(roundSettled(both, before, dayStart, clock(15, 0, 10))).toBe(false);
     expect(roundSettled(both, before, dayStart, clock(15, 0, 11))).toBe(true);
-    expect(count(both, clock(15, 0, 11))).toBe(80);
+    expect(count(both, clock(15, 0, 11))).toBe(81);
     // Essentials that used nothing today report nothing: the new round takes over after a minute.
     expect(roundSettled(everything, before, dayStart, clock(15, 0, 59))).toBe(false);
     expect(roundSettled(everything, before, dayStart, clock(15, 1))).toBe(true);
@@ -371,9 +371,9 @@ describe('a day with essentials: everything, less their own timer (tally.ts)', (
   const input = (reports: Report[], now: number, more: Partial<Parameters<typeof countDay>[0]> = {}) => ({ reports, goalMinutes: goal, dayStart: start, rounds: oneRound('r'), guard: null, now, ...more });
 
   it('takes the essentials off each report of everything, to their next rung', () => {
-    // An hour of everything by 9:00, with the essentials last heard of at ten minutes (so under fifteen).
+    // An hour of everything by 9:00, with the essentials last heard of at ten minutes (so under eleven).
     const reports = [report('k10', 'r', day(8, 30)), report('cell-3', 'r', day(9))];
-    expect(countDay(input(reports, day(9, 1)))).toBe(45);
+    expect(countDay(input(reports, day(9, 1)))).toBe(49);
     expect(everythingCounted(input(reports, day(9, 1)))).toBe(60);
     expect(keptCounted(input(reports, day(9, 1)))).toBe(10);
     // With no report from the essentials, the day is the everything timer's own figure.
@@ -381,13 +381,13 @@ describe('a day with essentials: everything, less their own timer (tally.ts)', (
   });
 
   it('reads the rungs past the goal, and stops at the goal', () => {
-    // Two hours and a half of everything, an hour of it in the essentials: ninety minutes used, at least.
+    // Two hours and a half of everything, 55 minutes of it in the essentials (so under 56): 94 minutes used, at least.
     const x30 = overRungs(goal).find((x) => x.id === 'x30');
     expect(x30?.minutes).toBe(150);
     const reports = [report('k55', 'r', day(10)), report('empty', 'r', day(10, 30)), report('x30', 'r', day(11))];
     expect(everythingCounted(input(reports, day(11, 1)))).toBe(150);
-    // 120 less 60 at the goal, then 150 less 60: 90.
-    expect(countDay(input(reports, day(11, 1)))).toBe(90);
+    // 120 less 56 at the goal, then 150 less 56: 94.
+    expect(countDay(input(reports, day(11, 1)))).toBe(94);
     // An hour more of anything else: the next rungs take it to the goal, and no further.
     const later = [...reports, report('x60', 'r', day(12)), report('x90', 'r', day(13))];
     expect(countDay(input(later, day(13, 1)))).toBe(120);
@@ -402,7 +402,7 @@ describe('a day with essentials: everything, less their own timer (tally.ts)', (
     // ...and one that runs ahead of its own earlier rungs (keepsPace): 5 at 8:00, then 120 at 8:10.
     const burst = [report('k5', 'r', day(8)), report('k120', 'r', day(8, 10)), report('cell-3', 'r', day(9))];
     expect(keptCounted(input(burst, day(9, 1)))).toBe(5);
-    expect(countDay(input(burst, day(9, 1)))).toBe(50);
+    expect(countDay(input(burst, day(9, 1)))).toBe(54);
   });
 
   it('reads the two timers from the same round, and the old round until the new one has been re-reported', () => {
@@ -410,10 +410,10 @@ describe('a day with essentials: everything, less their own timer (tally.ts)', (
     const changedAt = day(9);
     const inA = [report('k10', 'a', day(8, 30)), report('cell-3', 'a', day(8, 50))];
     const rounds: Rounds = { round: 'b', roundBefore: 'a', goalBefore: goal, picksChangedAt: changedAt };
-    expect(countDay(input(inA, changedAt + 1000, { rounds }))).toBe(45);
-    // Re-reported for the new list, where the essentials had used forty: 60 less 45.
+    expect(countDay(input(inA, changedAt + 1000, { rounds }))).toBe(49);
+    // Re-reported for the new list, where the essentials had used forty: 60 less 41.
     const inB = [report('cell-3', 'b', changedAt + 3000), report('k40', 'b', changedAt + 4000)];
-    expect(countDay(input([...inA, ...inB], changedAt + 10_000, { rounds, registeredAt: changedAt }))).toBe(15);
+    expect(countDay(input([...inA, ...inB], changedAt + 10_000, { rounds, registeredAt: changedAt }))).toBe(19);
     // The same reports without the settling after the registration would have counted the hour in full.
     expect(countDay(input([...inA, ...inB], changedAt + 10_000, { rounds, registeredAt: changedAt - 2 * SETTLE_MS }))).toBe(60);
   });
@@ -424,6 +424,6 @@ describe('a day with essentials: everything, less their own timer (tally.ts)', (
     // At the goal there was nothing beyond; with essentials the next rung is a minute on.
     expect(mostByNow(goal, goal, 20)).toBeNull();
     expect(mostByNow(goal, goal, 20, overRungs(goal).map((x) => x.minutes))).toBe(goal + 1 + 20);
-    expect(mostByNow(goal, goal + 30, 20, overRungs(goal).map((x) => x.minutes))).toBe(goal + 35 + 20);
+    expect(mostByNow(goal, goal + 30, 20, overRungs(goal).map((x) => x.minutes))).toBe(goal + 31 + 20);
   });
 });

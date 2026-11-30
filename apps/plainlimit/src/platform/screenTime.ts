@@ -7,13 +7,13 @@ import { GUARD_MS, PICKS_QUIET_MS, guardFor, paceRules, reReportsStart, roundNam
 import { countDay, doubtful, everythingCounted, keptCounted, miscounted, roundSettled, roundStanding, withFloor, type DayInput, type Report, type Rounds } from '@/domain/reports';
 import { nextRecharge, periodStart as periodStartOf } from '@/domain/day';
 import { essentialsAtRecharge, withEssentials, type EssentialsChange, type Lists } from '@/domain/essentials';
-import { SETTLE_MS, figureSure, overRungs, type Tally } from '@/domain/tally';
+import { LADDER, SETTLE_MS, figureSure, overRungs, type Tally } from '@/domain/tally';
 import {
   ACTIVITY,
   COUNTED_ID,
   EVERYTHING,
-  KEPT_ACTIVITY,
-  OVER_ACTIVITY,
+  KEPT_ACTIVITIES,
+  OVER_ACTIVITIES,
   TICKS_ACTIVITY,
   TOPUP_ACTIVITY,
   countStart,
@@ -568,6 +568,21 @@ export function moveToEverything(goalMinutes: number): boolean {
 }
 
 /**
+ * Whether the day was registered by a build with the essentials' old, wider
+ * rungs (tally.ts, `LADDER`): then it is registered again, in the same round
+ * (a rung's name means the same minutes on either ladder), on the first start
+ * of this one. Only with essentials: without them there is no ladder.
+ */
+export function ladderOutOfDate(): boolean {
+  if (!SCREEN_TIME_AVAILABLE) return false;
+  try {
+    return readNumber('engine') === ENGINE && isOn() && hasEssentials() && readNumber('ladder') !== LADDER;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Takes every cover off and, when `cover` is true, puts the empty screen back
  * over the counted apps as they are picked now. The phone keeps a running list
  * of what it covered, so new picks only take effect on the covers once that
@@ -609,8 +624,8 @@ export function noteKnown(settings: Settings, now = new Date()) {
   }
 }
 
-/** The activities whose checkpoints are the day's count: the everything timer's three, and the essentials' own. */
-const COUNTING = [ACTIVITY, TICKS_ACTIVITY, KEPT_ACTIVITY, OVER_ACTIVITY];
+/** The activities whose checkpoints are the day's count: the everything timer's (the day, its minutes, the rungs past the goal), and the essentials' own. */
+const COUNTING = [ACTIVITY, TICKS_ACTIVITY, ...KEPT_ACTIVITIES, ...OVER_ACTIVITIES];
 
 /** Where the phone notes that a waiting action has acted today (the library patch, `plainlimitTally`), under the round's name. */
 const DONE_PREFIX = 'plainlimit_done_';
@@ -704,6 +719,30 @@ function dayStartOf(periodStart: Date): Date {
 const UNCOVER: Action[] = [{ type: 'disableBlockAllMode' }, { type: 'resetBlocks' }];
 const STOP_EARNED_TIME: Action = { type: 'stopMonitoring', activityNames: [TOPUP_ACTIVITY] };
 
+/**
+ * What the day's end does to the earned-time timer: stops it, but not while
+ * earned time (or an emergency pass) runs. Registering the day again ends the
+ * day's stretch on the phone there and then, and the phone reports an end for
+ * a timer stopped while it runs, so stopping it then made its end cover the
+ * apps in the middle of a pass. (29 November, build 180: a pass let a waiting
+ * essential in, which registers the day again; the apps were covered again
+ * within the minute and stayed so until the app was opened.)
+ */
+export function stopEarnedTimeAfter(earnedUntil: number, now: number): Action {
+  return earnedUntil > now ? { ...STOP_EARNED_TIME, neverTriggerBefore: new Date(earnedUntil) } : STOP_EARNED_TIME;
+}
+
+/**
+ * The cover at the end of earned time: only from a minute before the end the
+ * phone was given (the minute `until` falls in, `topUpWindow`). An end the
+ * phone reports sooner is the timer being stopped, not the time running out.
+ */
+export function earnedTimeEndCover(until: Date): Action {
+  const endsAt = new Date(until.getTime());
+  endsAt.setSeconds(0, 0);
+  return { ...coverAction('empty'), neverTriggerBefore: new Date(endsAt.getTime() - 60_000) };
+}
+
 /** The last thing the phone refused, for the test build's readout. */
 function note(where: string, error: unknown) {
   const at = new Date().toLocaleTimeString();
@@ -785,7 +824,7 @@ function writeCheckpointActions(plan: Plan, settings: Settings, now: Date) {
   const all = [
     ...plan.events.map((e) => ({ name: eventKey(plan.activity, roundName(e.name, named)), minutes: e.minutes })),
     ...plan.ticks.map((t) => ({ name: eventKey(TICKS_ACTIVITY, roundName(t.name, named)), minutes: t.minutes })),
-    ...plan.over.map((x) => ({ name: eventKey(OVER_ACTIVITY, roundName(x.name, named)), minutes: x.minutes })),
+    ...plan.over.map((x) => ({ name: eventKey(x.activity, roundName(x.name, named)), minutes: x.minutes })),
   ];
   for (const event of plan.events) {
     const notBefore = new Date(Math.max(lockNotBefore(dayStart, guard, event.minutes).getTime(), held));
@@ -810,7 +849,7 @@ function writeCheckpointActions(plan: Plan, settings: Settings, now: Date) {
   for (const event of plan.over) {
     const notBefore = new Date(Math.max(lockNotBefore(dayStart, guard, event.minutes).getTime(), held));
     const actions: PacedAction[] = event.actions.map((a) => ({ ...toAction(a), neverTriggerBefore: notBefore, ...(a.tally ? { tally: { ...a.tally, minutes: event.minutes } } : {}) }));
-    DeviceActivity.configureActions({ activityName: OVER_ACTIVITY, callbackName: 'eventDidReachThreshold', eventName: roundName(event.name, named), actions: actions as Action[] });
+    DeviceActivity.configureActions({ activityName: event.activity, callbackName: 'eventDidReachThreshold', eventName: roundName(event.name, named), actions: actions as Action[] });
   }
   if (plan.kept.length === 0) {
     forget('tally');
@@ -822,7 +861,7 @@ function writeCheckpointActions(plan: Plan, settings: Settings, now: Date) {
     countFrom: countingSince() ?? 0,
     registeredAt: registered,
     reReportsFrom: reReportsFrom(),
-    kept: plan.kept.map((k) => ({ key: eventKey(KEPT_ACTIVITY, roundName(k.name, named)), minutes: k.minutes })),
+    kept: plan.kept.map((k) => ({ key: eventKey(k.activity, roundName(k.name, named)), minutes: k.minutes })),
     everything: all.map((c) => ({ key: c.name, minutes: c.minutes })),
   } satisfies TallyRecord);
 }
@@ -858,9 +897,9 @@ function marksFor(plan: Plan): { activity: string; name: string; minutes: number
   return [
     ...plan.events.map((e) => ({ activity: plan.activity, name: e.name, minutes: e.minutes })),
     ...plan.ticks.map((t) => ({ activity: TICKS_ACTIVITY, name: t.name, minutes: t.minutes })),
-    ...plan.over.map((x) => ({ activity: OVER_ACTIVITY, name: x.name, minutes: x.minutes })),
+    ...plan.over.map((x) => ({ activity: x.activity, name: x.name, minutes: x.minutes })),
     // The essentials' own timer: the widget takes its minutes off, as the app does (tally.ts).
-    ...plan.kept.map((k) => ({ activity: KEPT_ACTIVITY, name: k.name, minutes: k.minutes, kept: true as const })),
+    ...plan.kept.map((k) => ({ activity: k.activity, name: k.name, minutes: k.minutes, kept: true as const })),
   ];
 }
 
@@ -1105,11 +1144,11 @@ async function registerPlan(settings: Settings, topUpsSoFar: number, fresh: bool
     keepEssentialsOpen();
 
     // The rungs past the goal are written for this round alone: an earlier round's are no use, and there are many.
-    DeviceActivity.userDefaultsClearWithPrefix(`actions_for_${OVER_ACTIVITY}_`);
+    for (const activity of OVER_ACTIVITIES) DeviceActivity.userDefaultsClearWithPrefix(`actions_for_${activity}_`);
     writeCheckpointActions(plan, settings, now);
     // The screens come off when the day ends, a minute before the next one starts.
     // ...and the Ask first list's cover goes back on (askFirst.ts).
-    DeviceActivity.configureActions({ activityName: plan.activity, callbackName: 'intervalDidEnd', actions: [...UNCOVER, STOP_EARNED_TIME, ...askCoverActions(settings.askFirst)] });
+    DeviceActivity.configureActions({ activityName: plan.activity, callbackName: 'intervalDidEnd', actions: [...UNCOVER, stopEarnedTimeAfter(earnedUntil(), now.getTime()), ...askCoverActions(settings.askFirst)] });
 
     const named = round();
     // The widget paces reports as the app does (keepsPace): it needs every checkpoint's minutes, when this registration was and when today's first was.
@@ -1126,6 +1165,7 @@ async function registerPlan(settings: Settings, topUpsSoFar: number, fresh: bool
     save('engine', ENGINE);
     await registerTicks(plan, earlier, named);
     await registerOver(plan, earlier, named);
+    save('ladder', LADDER);
     reloadWidget();
     return true;
   } catch (error) {
@@ -1156,40 +1196,47 @@ async function registerTicks(plan: Plan, earlier: boolean, named: string) {
 }
 
 /**
- * The essentials' own timer (tally.ts), over the same stretch of day. With no
- * essentials it is stopped. A failure is noted and shows as "not registered"
- * in the health check: without it the essentials' minutes would use the battery.
+ * The essentials' own timers (tally.ts), over the same stretch of day: their
+ * ladder, in two halves. With no essentials they are stopped. A failure is
+ * noted and shows as "not registered" in the health check: without them the
+ * essentials' minutes would use the battery.
  */
 async function registerKept(plan: Plan, kept: string | null, earlier: boolean, named: string) {
-  try {
-    if (kept === null || plan.kept.length === 0) {
-      DeviceActivity.stopMonitoring([KEPT_ACTIVITY]);
-      return;
+  for (const activity of KEPT_ACTIVITIES) {
+    try {
+      const rungs = plan.kept.filter((rung) => rung.activity === activity);
+      if (kept === null || rungs.length === 0) {
+        DeviceActivity.stopMonitoring([activity]);
+        continue;
+      }
+      await DeviceActivity.startMonitoring(
+        activity,
+        { intervalStart: plan.start, intervalEnd: plan.end, repeats: true },
+        rungs.map((rung) => ({ eventName: roundName(rung.name, named), familyActivitySelection: kept, threshold: rung.after, includesPastActivity: earlier })),
+      );
+    } catch (error) {
+      note('the essentials\u2019 timer', error);
     }
-    await DeviceActivity.startMonitoring(
-      KEPT_ACTIVITY,
-      { intervalStart: plan.start, intervalEnd: plan.end, repeats: true },
-      plan.kept.map((rung) => ({ eventName: roundName(rung.name, named), familyActivitySelection: kept, threshold: rung.after, includesPastActivity: earlier })),
-    );
-  } catch (error) {
-    note('the essentials\u2019 timer', error);
   }
 }
 
-/** The everything timer's rungs past the goal (tally.ts), which lock once the essentials' minutes are taken off. None without essentials. */
+/** The everything timer's rungs past the goal (tally.ts), in two halves, which lock once the essentials' minutes are taken off. None without essentials. */
 async function registerOver(plan: Plan, earlier: boolean, named: string) {
-  try {
-    if (plan.over.length === 0) {
-      DeviceActivity.stopMonitoring([OVER_ACTIVITY]);
-      return;
+  for (const activity of OVER_ACTIVITIES) {
+    try {
+      const rungs = plan.over.filter((rung) => rung.activity === activity);
+      if (rungs.length === 0) {
+        DeviceActivity.stopMonitoring([activity]);
+        continue;
+      }
+      await DeviceActivity.startMonitoring(
+        activity,
+        { intervalStart: plan.start, intervalEnd: plan.end, repeats: true },
+        rungs.map((rung) => ({ eventName: roundName(rung.name, named), familyActivitySelection: EVERYTHING, threshold: rung.after, includesPastActivity: earlier })),
+      );
+    } catch (error) {
+      note('the checkpoints past the goal', error);
     }
-    await DeviceActivity.startMonitoring(
-      OVER_ACTIVITY,
-      { intervalStart: plan.start, intervalEnd: plan.end, repeats: true },
-      plan.over.map((rung) => ({ eventName: roundName(rung.name, named), familyActivitySelection: EVERYTHING, threshold: rung.after, includesPastActivity: earlier })),
-    );
-  } catch (error) {
-    note('the checkpoints past the goal', error);
   }
 }
 
@@ -1213,7 +1260,9 @@ export function health(settings: Settings, periodStart: Date, watching: boolean)
   try {
     const registered = DeviceActivity.getActivities();
     if (!registered.includes(ACTIVITY)) return 'notRegistered';
-    if (readNumber('engine') === ENGINE && hasEssentials() && !registered.includes(KEPT_ACTIVITY)) return 'notRegistered';
+    // Both halves of the essentials' ladder, once the day has been registered with it (a day from an earlier build has the first alone).
+    const keptTimers = readNumber('ladder') === LADDER ? KEPT_ACTIVITIES : KEPT_ACTIVITIES.slice(0, 1);
+    if (readNumber('engine') === ENGINE && hasEssentials() && !keptTimers.every((a) => registered.includes(a))) return 'notRegistered';
     return miscounted(phoneReports(), roundGoal(settings.goalMinutes), round(), dayStartOf(periodStart), savedGuard(), registeredAt(), reReportsFrom()) ? 'miscounted' : 'fine';
   } catch {
     return 'fine';
@@ -1546,7 +1595,7 @@ export async function grantExtraTime(until: Date, settings: Settings, topUpsAfte
     const dayEnds = nextRecharge(now, settings.rechargeMinute).getTime() - 60_000;
     if (until.getTime() >= dayEnds || until.getTime() <= now.getTime()) return;
 
-    DeviceActivity.configureActions({ activityName: TOPUP_ACTIVITY, callbackName: 'intervalDidEnd', actions: [coverAction('empty'), STOP_EARNED_TIME] });
+    DeviceActivity.configureActions({ activityName: TOPUP_ACTIVITY, callbackName: 'intervalDidEnd', actions: [earnedTimeEndCover(until), STOP_EARNED_TIME] });
     const window = topUpWindow(until);
     await DeviceActivity.startMonitoring(TOPUP_ACTIVITY, { intervalStart: window.start, intervalEnd: window.end, repeats: true }, []);
     if (!DeviceActivity.getActivities().includes(TOPUP_ACTIVITY)) note('earned time', 'the phone did not keep the timer');

@@ -526,8 +526,9 @@ export const store = {
     catchUpPhone(doc, new Date());
     startEssentialsDay();
     screenTime.onCheckpoint(() => store.tick(new Date()));
-    // A day registered by a version that counted a list of apps moves over to counting everything (tally.ts).
-    if (screenTime.moveToEverything(doc.settings.goalMinutes)) planSoon(0);
+    // A day registered by a version that counted a list of apps moves over to counting everything (tally.ts),
+    // and one registered with the essentials' old, wider rungs is registered again with the new ones.
+    if (screenTime.moveToEverything(doc.settings.goalMinutes) || screenTime.ladderOutOfDate()) planSoon(0);
     void askAgain();
     syncAskFirst();
     // Coming back to the app is a free moment to bring the battery and the widget up to date.

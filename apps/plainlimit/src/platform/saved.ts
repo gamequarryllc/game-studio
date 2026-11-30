@@ -37,6 +37,8 @@ export const SAVED = {
   essentialsSet: 'plainlimit_essentials_set',
   /** Which way of counting the day is registered with (screenTime.ts, ENGINE). Missing: a list of apps, as before the everything timer. */
   engine: 'plainlimit_engine',
+  /** Which ladder of rungs the essentials' timers were last registered with (tally.ts, LADDER). Missing: the old, wider one. */
+  ladder: 'plainlimit_ladder',
   /** What the monitor extension reads to take the essentials' minutes off before it acts (screenTime.ts, TallyRecord). Missing with no essentials. */
   tally: 'plainlimit_tally',
   /** When the essentials a battery started with were last noted (0: never, by a build before the waiting rule; essentials.ts). */
