@@ -7,15 +7,17 @@
 // while it was being tried on a phone, and was always meant for Pro).
 // A way to unlock other than sums can be Pro too (ways.ts): push-ups are (the
 // owner, 2026-11-26: "Sums is still the default this will likely be another
-// paid feature").
+// paid feature"), and so is every way after them and the choice of unlock
+// lengths (proposed 2026-11-30; one card on the Pro screen for all of it).
 
 import { DEFAULT_ASK_FIRST, type AskFirst } from './askFirst';
 import type { SumLevel } from './puzzle';
 import type { RecordView } from './record';
 import type { Settings } from './types';
+import { WAYS, type WayId } from './ways';
 
 /** What Pro adds, one card each on the Pro screen, in the order they are shown. */
-export type ProFeatureKey = 'secondThought' | 'pushUps' | 'recharge' | 'sums' | 'widget' | 'lockMessage';
+export type ProFeatureKey = 'secondThought' | 'earn' | 'recharge' | 'sums' | 'widget' | 'lockMessage';
 
 export interface ProFeature {
   key: ProFeatureKey;
@@ -23,18 +25,43 @@ export interface ProFeature {
   line: string;
 }
 
-export const PRO_FEATURES: readonly ProFeature[] = [
-  { key: 'secondThought', title: 'Second thought', line: 'A pause before the apps you open without thinking.' },
-  { key: 'pushUps', title: 'Push-ups', line: 'Earn more time with push-ups instead of sums.' },
-  { key: 'recharge', title: 'Your recharge time', line: 'Recharge at 5 AM, 7 AM, midnight or any half hour.' },
-  { key: 'sums', title: 'Sum difficulty', line: 'Easy, normal or hard sums when you earn time.' },
-  { key: 'widget', title: 'Large widget', line: 'Your battery, streak, passes and week on the Home Screen.' },
-  { key: 'lockMessage', title: 'Your own lock message', line: 'Your words on the screen when an app is locked.' },
-];
+/** "push-ups, typing or a pause". */
+function orList(words: readonly string[]): string {
+  return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`;
+}
+
+/** The ways to unlock that need Pro, among the ones offered in this copy of the app. */
+export function proWays(offered: readonly WayId[]): readonly WayId[] {
+  return offered.filter((id) => WAYS[id].pro);
+}
+
+/**
+ * The card for earning time: the ways to unlock that need Pro, and the choice
+ * of how long an unlock lasts. It names only the ways this copy of the app
+ * offers (src/platform/waysHere.ts): the App Store copy must not promise a way
+ * that is not in it yet.
+ */
+function earnFeature(offered: readonly WayId[]): ProFeature {
+  const ways = proWays(offered).map((id) => WAYS[id].inWords);
+  if (ways.length === 0) return { key: 'earn', title: 'Shorter unlocks', line: '10 or 5 minutes every time you earn more, instead of 15, 10, then 5.' };
+  const list = orList(ways);
+  return { key: 'earn', title: 'Ways to earn time', line: `${list.charAt(0).toUpperCase()}${list.slice(1)} instead of sums, and shorter unlocks.` };
+}
+
+export function proFeatures(offered: readonly WayId[]): readonly ProFeature[] {
+  return [
+    { key: 'secondThought', title: 'Second thought', line: 'A pause before the apps you open without thinking.' },
+    earnFeature(offered),
+    { key: 'recharge', title: 'Your recharge time', line: 'Recharge at 5 AM, 7 AM, midnight or any half hour.' },
+    { key: 'sums', title: 'Sum difficulty', line: 'Easy, normal or hard sums when you earn time.' },
+    { key: 'widget', title: 'Large widget', line: 'Your battery, streak, passes and week on the Home Screen.' },
+    { key: 'lockMessage', title: 'Your own lock message', line: 'Your words on the screen when an app is locked.' },
+  ];
+}
 
 /** Where the Pro screen opens: on the card asked for (`/pro?show=sums`), else the first. */
-export function proStartIndex(show: unknown): number {
-  const at = PRO_FEATURES.findIndex((f) => f.key === show);
+export function proStartIndex(show: unknown, features: readonly ProFeature[]): number {
+  const at = features.findIndex((f) => f.key === show);
   return at < 0 ? 0 : at;
 }
 

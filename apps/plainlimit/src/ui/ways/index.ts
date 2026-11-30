@@ -2,8 +2,10 @@ import type { ComponentType } from 'react';
 
 import type { WayId } from '@/domain/ways';
 
+import { PauseWay } from './PauseWay';
 import { PushUpsWay } from './PushUpsWay';
 import { SumsWay } from './SumsWay';
+import { TypingWay } from './TypingWay';
 import type { WayScreenProps } from './types';
 
 // The screen of each way to unlock (src/domain/ways.ts). A new way is listed
@@ -12,6 +14,8 @@ import type { WayScreenProps } from './types';
 export const WAY_SCREENS: Readonly<Record<WayId, ComponentType<WayScreenProps>>> = {
   sums: SumsWay,
   pushUps: PushUpsWay,
+  typing: TypingWay,
+  pause: PauseWay,
 };
 
 export type { WayScreenProps } from './types';

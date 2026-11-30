@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewInstance, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PRO_FEATURES, proStartIndex } from '@/domain/pro';
+import { proFeatures, proStartIndex } from '@/domain/pro';
 import { success, tap } from '@/platform/haptics';
+import { waysHere } from '@/platform/waysHere';
 import { EXPECTED_PRICE } from '@/pro/config';
 import { storeReadout } from '@/pro/appstore';
 import { DEV_TOOLS, pro, usePro } from '@/pro/pro';
@@ -23,6 +24,9 @@ const NO_STORE = DEV_TOOLS
   ? 'Nothing can be bought in this build. To try Pro, turn on “Pretend Pro is bought” in Settings, under Developer.'
   : 'Nothing can be bought in this build.';
 
+/** What Pro adds in this copy of the app: the card for earning time names only the ways offered here. */
+const PRO_FEATURES = proFeatures(waysHere());
+
 const GAP = 12;
 const COUNT_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
 /** On the web preview the cards snap with the browser's own scroll snapping. */
@@ -36,7 +40,7 @@ export default function ProScreen() {
   const { show } = useLocalSearchParams<{ show?: string }>();
   const state = usePro();
   const [said, setSaid] = useState<string | null>(null);
-  const [start] = useState(() => proStartIndex(show));
+  const [start] = useState(() => proStartIndex(show, PRO_FEATURES));
   const [index, setIndex] = useState(start);
   const [width, setWidth] = useState(0);
   const cards = useRef<ScrollViewInstance>(null);

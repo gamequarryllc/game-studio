@@ -39,6 +39,12 @@ const DRAWN: Record<IconName, (c: string) => string> = {
   arrow: (c) => `<path d="M5 12h13M13 6.500l5.500 5.500-5.500 5.500" ${stroke(c)}/>`,
   // Someone in a push-up, side on: head, straight body, one arm to the floor.
   pushUps: (c) => `<circle cx="5.6" cy="8.6" r="2.3" fill="${c}"/><path d="M8.6 10.6l12 5M10.2 11.4l.4 7.4M3 19.5h18" ${stroke(c, 2.3)}/>`,
+  // A keyboard: its keys as dots, and the space bar.
+  typing: (c) => `<rect x="2.5" y="6" width="19" height="12" rx="2.8" ${stroke(c, 2)}/><path d="M6.6 10h.01M10.2 10h.01M13.8 10h.01M17.4 10h.01" ${stroke(c, 2.4)}/><path d="M8 14.2h8" ${stroke(c, 2)}/>`,
+  // An hourglass.
+  pause: (c) => `<path d="M6.5 3.5h11M6.5 20.5h11M8 3.5c0 4.6 4 5.3 4 8.500s-4 3.900-4 8.500M16 3.500c0 4.600-4 5.300-4 8.500s4 3.900 4 8.500" ${stroke(c, 2)}/>`,
+  // A bolt: more charge.
+  earn: (c) => `<path fill="${c}" d="M13.6 2.500 5 13.300h5.500L9.300 21.500 19 10.500h-5.800z"/>`,
 };
 
 export function Icon({ name, size, color }: { name: IconName; size: number; color: string }) {

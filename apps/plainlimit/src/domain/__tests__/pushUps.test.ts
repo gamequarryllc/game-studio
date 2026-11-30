@@ -1,5 +1,5 @@
 import { puzzleNotice, monitorPlan } from '../monitorPlan';
-import { PRO_FEATURES } from '../pro';
+import { proFeatures } from '../pro';
 import {
   DOWN_RATIO,
   LOST_MS,
@@ -87,9 +87,9 @@ describe('the setting', () => {
     expect(repairSettings({ earnWith: 'pushUps' }).unlockWay).toBe('pushUps');
   });
 
-  it('is Pro, with its own card on the Pro screen, and goes back to sums without it', () => {
+  it('is Pro, named on the Pro screen where it is offered, and goes back to sums without it', () => {
     expect(WAYS.pushUps.pro).toBe(true);
-    expect(PRO_FEATURES.map((f) => f.key)).toContain('pushUps');
+    expect(proFeatures(['sums', 'pushUps']).find((f) => f.key === 'earn')?.line).toContain('Push-ups');
     const chosen: Settings = { ...DEFAULT_SETTINGS, unlockWay: 'pushUps' };
     expect(choiceNeedsPro(chosen)).toBe(true);
     expect(wayOf(withoutProChoices(chosen)).id).toBe('sums');

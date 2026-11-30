@@ -6,4 +6,6 @@ import type { IconName } from './icons';
 export const WAY_ICON: Readonly<Record<WayId, IconName>> = {
   sums: 'sums',
   pushUps: 'pushUps',
+  typing: 'typing',
+  pause: 'pause',
 };

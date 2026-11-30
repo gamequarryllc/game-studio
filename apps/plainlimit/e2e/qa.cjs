@@ -731,7 +731,8 @@ async function main() {
     await shot(page, 'p00-earn-time-sums', true);
     await page.getByRole('radio', { name: 'Push-ups', exact: true }).click();
     await see(page, 'The front camera counts each push-up.');
-    await see(page, '10 push-ups for 15 minutes, then 15 for 10, then 20 for 5.');
+    await see(page, '10 push-ups for 15 minutes, then 15 push-ups for 10, then 20 push-ups for 5.');
+    await see(page, 'Test build. Not in the App Store copy yet: Push-ups, Typing, Pause.');
     await see(page, 'Second thought still asks for one sum.');
     await shot(page, 'p01-earn-time-push-ups', true);
     await page.getByRole('button', { name: 'Try it now', exact: true }).click();
@@ -811,14 +812,187 @@ async function main() {
     await page.getByRole('button', { name: 'Earn time, Normal sums, Pro', exact: true }).click();
     await page.getByRole('radio', { name: 'Push-ups, Pro', exact: true }).click();
     await page.getByTestId('pro-screen').waitFor();
-    await see(page, 'Earn more time with push-ups instead of sums.');
-    await page.getByRole('img', { name: 'Push-ups counted by the camera: 7 of 10, with the phone flat on the floor under your face.' }).waitFor();
+    await see(page, 'Ways to earn time');
+    await see(page, 'Push-ups, typing or a pause instead of sums, and shorter unlocks.');
+    await page.getByRole('img', { name: 'Ways to earn time: Push-ups, Typing, Pause.', exact: false }).waitFor();
     await shot(page, 'p08-pro-push-ups');
     await context.close();
     // Pro gone (a refund): Today offers sums again.
     const gone = await open(pushUpDoc({ used: 200 }), '', PHONE, { withPro: false });
     await gone.page.getByRole('button', { name: 'Solve 3 sums for 15 more minutes', exact: true }).waitFor();
     await gone.context.close();
+  });
+
+  // How long each unlock lasts (Pro): the app's own 15, 10, 5, or the same every time.
+  await scenario('unlock lengths (Pro): chosen on Earn time, said in one line with the way, and given when time is earned', async () => {
+    const { page, context } = await open(doc({ used: 60 }));
+    await tab(page, 'Settings');
+    await page.getByRole('button', { name: 'Earn time, Normal sums', exact: true }).click();
+    await see(page, 'How long each unlock lasts');
+    await see(page, '3 sums for 15 minutes, then 5 sums for 10, then 7 sums for 5.');
+    await page.getByRole('radio', { name: '5 minutes every time', exact: true }).click();
+    await see(page, '3 sums, then 5 sums, then 7 sums: 5 minutes every time.');
+    await shot(page, 'l01-earn-time-lengths', true);
+    await page.goBack();
+    await see(page, 'Solve sums to get 5 more minutes');
+    await context.close();
+
+    const saved = doc({ used: 200 });
+    saved.settings.unlockLengths = 'ten';
+    const empty = await open(saved);
+    await empty.page.getByRole('button', { name: 'Solve 3 sums for 10 more minutes', exact: true }).waitFor();
+    await empty.page.goto(url + 'screens/empty');
+    await see(empty.page, 'Solve 3 sums for 10 more minutes, or wait until it recharges at 6:00 AM.');
+    await empty.context.close();
+
+    // Without Pro the choice carries the mark and opens the Pro screen on the card for earning time; a saved one goes back.
+    const free = await open(doc({ used: 60 }), '', PHONE, { withPro: false });
+    await tab(free.page, 'Settings');
+    await free.page.getByRole('button', { name: 'Earn time, Normal sums, Pro', exact: true }).click();
+    await free.page.getByRole('radio', { name: '10 minutes every time, Pro', exact: true }).click();
+    await free.page.getByTestId('pro-screen').waitFor();
+    await see(free.page, 'Ways to earn time');
+    await free.context.close();
+    const gone = await open(saved, '', PHONE, { withPro: false });
+    await gone.page.getByRole('button', { name: 'Solve 3 sums for 15 more minutes', exact: true }).waitFor();
+    await gone.context.close();
+  });
+
+  // Typing, a way to unlock (Pro): the sentence on the screen is read and typed back.
+  const wayDoc = (way, extra) => {
+    const saved = doc(extra);
+    saved.settings.unlockWay = way;
+    return saved;
+  };
+  const sentenceOn = async (page) => (await page.locator('#sentence-to-type').innerText()).trim();
+  const typeSentence = async (page, change = (text) => text) => {
+    const wanted = await sentenceOn(page);
+    await page.getByRole('textbox').fill(change(wanted));
+    return wanted;
+  };
+
+  await scenario('typing (Pro): chosen on Earn time, tried there, then offered on Today and typed to earn the time', async () => {
+    const { page, context } = await open(doc({ used: 60 }));
+    await tab(page, 'Settings');
+    await page.getByRole('button', { name: 'Earn time, Normal sums', exact: true }).click();
+    await page.getByRole('radio', { name: 'Typing', exact: true }).click();
+    await see(page, 'typed out word for word');
+    await see(page, '2 sentences for 15 minutes, then 3 sentences for 10, then 4 sentences for 5.');
+    await shot(page, 't01-earn-time-typing', true);
+    await page.getByRole('button', { name: 'Try it now', exact: true }).click();
+    await see(page, 'Try typing');
+    await see(page, 'Sentence 1 of 1');
+    // A wrong word is said at once; capitals and the full stop do not matter.
+    await page.getByRole('textbox').fill('This is something else');
+    await see(page, 'That’s not the sentence.');
+    await typeSentence(page, (text) => text.toLowerCase().replace('.', ''));
+    await see(page, '1 sentence typed');
+    await see(page, "When your battery is empty, it's 2 sentences for 15 more minutes.");
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.getByRole('button', { name: 'Try it now', exact: true }).waitFor();
+    await page.goBack();
+    await page.getByRole('button', { name: 'Earn time, Typing', exact: true }).waitFor();
+    await see(page, 'Type sentences to get 15 more minutes');
+    await context.close();
+
+    const empty = await open(wayDoc('typing', { used: 200 }));
+    await empty.page.getByRole('button', { name: 'Type 2 sentences for 15 more minutes', exact: true }).click();
+    await see(empty.page, 'Earn 15 minutes');
+    await see(empty.page, '2 sentences, word for word. Adds 15 minutes now; your battery still refills at 6:00 AM.');
+    await see(empty.page, 'Sentence 1 of 2');
+    // Half a sentence is on the way, and nothing is said against it.
+    const first = await sentenceOn(empty.page);
+    await empty.page.getByRole('textbox').fill(first.slice(0, 12));
+    if ((await empty.page.getByText('That’s not the sentence.', { exact: false }).count()) > 0) throw new Error('half a sentence is called wrong');
+    await shot(empty.page, 't02-typing');
+    await typeSentence(empty.page);
+    await see(empty.page, 'Sentence 2 of 2');
+    const second = await sentenceOn(empty.page);
+    if (second === first) throw new Error('the same sentence twice');
+    await typeSentence(empty.page);
+    await see(empty.page, '15 minutes earned');
+    await see(empty.page, "Next time it's 3 sentences for 10 minutes.");
+    await shot(empty.page, 't03-typing-earned');
+    await empty.context.close();
+
+    const screen = await open(wayDoc('typing', { used: 200 }), '');
+    await screen.page.goto(url + 'screens/empty');
+    await see(screen.page, 'Type 2 sentences for 15 more minutes, or wait until it recharges at 6:00 AM.');
+    await screen.context.close();
+  });
+
+  await scenario('typing fits a small phone above the keyboard', async () => {
+    const { page, context } = await open(wayDoc('typing', { used: 200, topUps: 2 }), '', SMALL);
+    await page.getByRole('button', { name: 'Type 4 sentences for 5 more minutes', exact: true }).click();
+    await see(page, 'Sentence 1 of 4');
+    const box = await page.getByRole('textbox').boundingBox();
+    // The smallest iPhone is 667 points tall and its keyboard about 260: the field has to end above it.
+    if (!box || box.y + box.height > 407) throw new Error(`the field ends at ${box ? Math.round(box.y + box.height) : 'nowhere'}, under the keyboard of the smallest iPhone`);
+    await shot(page, 't04-typing-small');
+    await context.close();
+  });
+
+  // A pause, a way to unlock (Pro): a wait by the clock. The browser's clock is moved on in its place.
+  await scenario('a pause (Pro): chosen on Earn time, then offered on Today and waited out to earn the time', async () => {
+    const { page, context } = await open(doc({ used: 60 }));
+    await tab(page, 'Settings');
+    await page.getByRole('button', { name: 'Earn time, Normal sums', exact: true }).click();
+    await page.getByRole('radio', { name: 'Pause', exact: true }).click();
+    await see(page, 'Nothing to do but wait');
+    await see(page, 'A 1-minute pause for 15 minutes, then a 2-minute pause for 10, then a 3-minute pause for 5.');
+    // Nothing to try: it is only a wait.
+    if ((await page.getByRole('button', { name: 'Try it now', exact: true }).count()) > 0) throw new Error('a pause offers a try');
+    await shot(page, 'w01-earn-time-pause', true);
+    await page.goBack();
+    await page.getByRole('button', { name: 'Earn time, Pause', exact: true }).waitFor();
+    await see(page, 'Take a pause to get 15 more minutes');
+    await context.close();
+
+    const empty = await open(wayDoc('pause', { used: 200, topUps: 1 }));
+    await empty.page.getByRole('button', { name: 'Take a 2-minute pause for 10 more minutes', exact: true }).waitFor();
+    await empty.page.clock.install();
+    await empty.page.getByRole('button', { name: 'Take a 2-minute pause for 10 more minutes', exact: true }).click();
+    await see(empty.page, 'Earn 10 minutes');
+    await see(empty.page, 'A 2-minute pause, then 10 more minutes. Your battery still refills at 6:00 AM.');
+    await empty.page.getByRole('timer').waitFor();
+    await empty.page.clock.fastForward(45_000);
+    await see(empty.page, '1:1');
+    await shot(empty.page, 'w02-pause');
+    if ((await empty.page.getByText('minutes earned', { exact: false }).count()) > 0) throw new Error('the time was given before the pause was over');
+    await empty.page.clock.fastForward(80_000);
+    await see(empty.page, '10 minutes earned');
+    await see(empty.page, "Next time it's a 3-minute pause for 5 minutes.");
+    await shot(empty.page, 'w03-pause-earned');
+    await empty.context.close();
+
+    const screen = await open(wayDoc('pause', { used: 200 }), '');
+    await screen.page.goto(url + 'screens/empty');
+    await see(screen.page, 'Take a 1-minute pause for 15 more minutes, or wait until it recharges at 6:00 AM.');
+    await screen.context.close();
+  });
+
+  // The App Store copy ("?mock=store" stands in for it): only the ways switched on for the launch (ways.ts, `launched`).
+  await scenario('the App Store copy offers only the ways passed for the launch: no chooser, sums for a way saved in a test build, and a Pro card that names none', async () => {
+    const { page, context } = await open(wayDoc('pushUps', { used: 60 }), '?mock=store', PHONE, { withPro: false });
+    await tab(page, 'Settings');
+    await see(page, 'Solve sums to get 15 more minutes');
+    await page.getByRole('button', { name: 'Earn time, Normal sums, Pro', exact: true }).click();
+    await see(page, 'How long each unlock lasts');
+    await see(page, 'How hard the sums are');
+    for (const gone of ['Earn it with', 'Push-ups', 'Typing', 'Pause', 'Test build']) {
+      if ((await page.getByText(gone, { exact: false }).count()) > 0) throw new Error(`the App Store copy shows "${gone}"`);
+    }
+    await shot(page, 's01-earn-time-app-store-copy', true);
+    await page.getByRole('radio', { name: '5 minutes every time, Pro', exact: true }).click();
+    await page.getByTestId('pro-screen').waitFor();
+    await see(page, 'Shorter unlocks');
+    await see(page, '10 or 5 minutes every time you earn more, instead of 15, 10, then 5.');
+    await see(page, 'Unlock all six');
+    for (const gone of ['push-ups', 'Typing', 'a pause']) {
+      if ((await page.getByText(gone, { exact: false }).count()) > 0) throw new Error(`the App Store copy's Pro screen names "${gone}"`);
+    }
+    await shot(page, 's02-pro-app-store-copy');
+    await context.close();
   });
 
   await scenario('an unknown page offers a way back', async () => {

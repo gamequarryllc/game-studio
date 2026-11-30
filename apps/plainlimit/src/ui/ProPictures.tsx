@@ -1,15 +1,17 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { ProFeatureKey } from '@/domain/pro';
+import { proWays, type ProFeatureKey } from '@/domain/pro';
 import { glowForCells, toneAt } from '@/domain/tone';
+import { WAYS } from '@/domain/ways';
+import { waysHere } from '@/platform/waysHere';
 
 import { Battery } from './Battery';
-import { FloorPicture } from './FloorPicture';
 import { GlowBattery, GlowField } from './GlowBattery';
 import { Icon } from './icons';
 import { tiles } from './kit';
 import { AskPhone } from './SecondThoughtPicture';
 import { c, display } from './theme';
+import { WAY_ICON } from './wayIcons';
 
 // The Pro screen's cards: each extra shown working, in a soft light of the
 // colour its tile wears in Settings. The owner picked this look ("Peek") of
@@ -20,17 +22,21 @@ import { c, display } from './theme';
 /** The colour of each extra: the same as its tile under Settings > Do more. */
 export const PRO_COLOURS: Record<ProFeatureKey, string> = {
   secondThought: tiles.purple,
-  pushUps: tiles.green,
+  earn: tiles.green,
   recharge: tiles.orange,
   sums: tiles.pink,
   widget: tiles.blue,
   lockMessage: tiles.teal,
 };
 
+/** The ways to unlock that need Pro in this copy of the app, at most four of them drawn. */
+const EARN_WAYS = proWays(waysHere()).slice(0, 4);
+const LENGTHS_SPOKEN = 'Each unlock lasts 15, then 10, then 5 minutes, or 10 minutes every time, or 5 minutes every time.';
+
 /** What each card shows, for screen readers. */
 const SPOKEN: Record<ProFeatureKey, string> = {
   secondThought: 'An app on your list asks first: one sum, then it opens for 10 minutes.',
-  pushUps: 'Push-ups counted by the camera: 7 of 10, with the phone flat on the floor under your face.',
+  earn: EARN_WAYS.length > 0 ? `Ways to earn time: ${EARN_WAYS.map((id) => WAYS[id].name).join(', ')}. ${LENGTHS_SPOKEN}` : LENGTHS_SPOKEN,
   recharge: 'The recharge time set to 5:30 AM.',
   sums: 'Sums from easy to hard: 47 plus 8, 47 plus 38, 347 plus 86.',
   widget: 'The large widget: the battery, a 12 day streak, 2 passes saved, 3 perfect weeks and this week.',
@@ -51,8 +57,8 @@ function picture(feature: ProFeatureKey, k: number) {
   switch (feature) {
     case 'secondThought':
       return <AskPhone width={Math.round(150 * k)} open={10} />;
-    case 'pushUps':
-      return <PushUps k={k} />;
+    case 'earn':
+      return <Earn k={k} />;
     case 'recharge':
       return <Recharge k={k} />;
     case 'sums':
@@ -64,15 +70,61 @@ function picture(feature: ProFeatureKey, k: number) {
   }
 }
 
-/** Push-ups being counted: the number so far, over the phone on the floor under the face. */
-function PushUps({ k }: { k: number }) {
-  return (
-    <View style={{ alignItems: 'center', gap: 14 * k }}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 * k }}>
-        <Text style={{ fontFamily: display.bold, fontSize: 88 * k, lineHeight: 92 * k, letterSpacing: -3.5 * k, color: '#FFFFFF' }}>7</Text>
-        <Text style={{ fontSize: 18 * k, fontWeight: '600', color: c.ink3 }}>of 10</Text>
+/**
+ * Earning time: the ways to unlock that need Pro, as on Settings > Earn time
+ * with the first chosen, over the choice of how long an unlock lasts. A copy
+ * of the app that offers no such way shows the lengths alone.
+ */
+function Earn({ k }: { k: number }) {
+  const green = PRO_COLOURS.earn;
+  const lit = { backgroundColor: green, shadowColor: green, shadowOpacity: 0.75, shadowRadius: 16 * k, shadowOffset: { width: 0, height: 0 } };
+  const dark = { backgroundColor: c.ground, borderWidth: 1.5, borderColor: c.rule };
+  if (EARN_WAYS.length === 0) {
+    const rows: readonly [string, string, boolean][] = [
+      ['Standard', '15 · 10 · 5', false],
+      ['Every time', '10 min', false],
+      ['Every time', '5 min', true],
+    ];
+    return (
+      <View style={{ width: 228 * k, gap: 10 * k }}>
+        {rows.map(([label, minutes, on]) => (
+          <View key={minutes} style={[{ height: 62 * k, borderRadius: 18 * k, paddingHorizontal: 16 * k, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, on ? lit : dark]}>
+            <Text numberOfLines={1} style={{ fontSize: 14 * k, fontWeight: '600', color: on ? '#FFFFFF' : c.ink3 }}>
+              {label}
+            </Text>
+            <Text numberOfLines={1} style={{ fontFamily: display.bold, fontSize: 24 * k, lineHeight: 32 * k, letterSpacing: -0.6 * k, color: on ? '#FFFFFF' : c.ink2 }}>
+              {minutes}
+            </Text>
+          </View>
+        ))}
       </View>
-      <FloorPicture accent={PRO_COLOURS.pushUps} k={0.9 * k} />
+    );
+  }
+  const wide = EARN_WAYS.length === 1 || EARN_WAYS.length === 3;
+  return (
+    <View style={{ width: 232 * k, gap: 12 * k }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 * k }}>
+        {EARN_WAYS.map((id, i) => {
+          const on = i === 0;
+          return (
+            <View key={id} style={[{ width: (wide && i === 0 ? 232 : 111) * k, height: 88 * k, borderRadius: 18 * k, alignItems: 'center', justifyContent: 'center', gap: 6 * k }, on ? lit : dark]}>
+              <Icon name={WAY_ICON[id]} size={30 * k} color={on ? '#FFFFFF' : c.ink2} />
+              <Text numberOfLines={1} style={{ fontSize: 14 * k, fontWeight: '700', color: on ? '#FFFFFF' : c.ink2 }}>
+                {WAYS[id].name}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8 * k }}>
+        {['15 · 10 · 5', '10 min', '5 min'].map((minutes, i) => (
+          <View key={minutes} style={[{ flex: i === 0 ? 1.4 : 1, height: 40 * k, borderRadius: 20 * k, alignItems: 'center', justifyContent: 'center' }, i === 2 ? { backgroundColor: '#FFFFFF' } : dark]}>
+            <Text numberOfLines={1} style={{ fontSize: 13 * k, fontWeight: '700', color: i === 2 ? c.onPaper : c.ink3 }}>
+              {minutes}
+            </Text>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }

@@ -1009,7 +1009,9 @@ describe('ways to unlock', () => {
   });
 
   it('push-ups, the first way after sums, need Pro; with it they are chosen and the lock screens say push-ups', async () => {
+    // A test build: push-ups are not in the App Store copy yet.
     const phone = fakePhone();
+    phone.DEV_TOOLS = true;
     const { store } = load(phone, saved(30));
     await store.start();
     store.setPro(false, true);
@@ -1022,6 +1024,30 @@ describe('ways to unlock', () => {
     // A refund: sums again.
     store.setPro(false, true);
     expect(store.get().doc.settings.unlockWay).toBeUndefined();
+  });
+
+  it('a way that is not in the App Store copy yet can be chosen in a test build only, and a saved one goes back to sums', async () => {
+    // The App Store copy: the fake phone has no developer tools.
+    const phone = fakePhone();
+    const { store } = load(phone, withChoice(30, { unlockWay: 'pushUps', unlockLengths: 'five' }));
+    await store.start();
+    // Dropped on starting, before Pro's answer is known: this is not about Pro. The lengths stay.
+    expect('unlockWay' in store.get().doc.settings).toBe(false);
+    expect(store.get().doc.settings.unlockLengths).toBe('five');
+    expect(phone.refreshScreens).toHaveBeenLastCalledWith(expect.not.objectContaining({ unlockWay: expect.anything() }), 0);
+    store.setPro(true, true);
+    store.setUnlockWay('pushUps');
+    expect(store.get().doc.settings.unlockWay).toBeUndefined();
+
+    // A test build keeps it, and lets it be chosen.
+    const test = fakePhone();
+    test.DEV_TOOLS = true;
+    const second = load(test, withChoice(30, { unlockWay: 'pushUps' }));
+    await second.store.start();
+    second.store.setPro(true, true);
+    expect(second.store.get().doc.settings.unlockWay).toBe('pushUps');
+    second.store.setUnlockWay('typing');
+    expect(second.store.get().doc.settings.unlockWay).toBe('typing');
   });
 
   it('they are closed while the battery is empty', async () => {

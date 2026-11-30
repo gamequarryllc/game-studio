@@ -2,7 +2,7 @@ import { monitorPlan, puzzleNotice } from '../monitorPlan';
 import { DEFAULT_SETTINGS, repairSettings } from '../settings';
 import { emptyCopy } from '../shield';
 import type { Settings } from '../types';
-import { DEFAULT_LENGTHS, DEFAULT_WAY, UNLOCK_LENGTHS, WAYS, WAY_IDS, amountWords, choiceNeedsPro, earnStep, isWayId, lengthsOf, offerLine, offerWords, unlockMinutes, wayOf, withoutProChoices, type Way, type WayId } from '../ways';
+import { DEFAULT_LENGTHS, DEFAULT_WAY, LENGTHS_LINE, UNLOCK_LENGTHS, WAYS, WAY_IDS, amountWords, choiceNeedsPro, earnStep, isWayId, ladderWords, lengthsOf, offerLine, offerWords, unlockMinutes, wayNotOffered, wayOf, waysOffered, withoutProChoices, withoutUnofferedWay, type Way, type WayId } from '../ways';
 
 const base: Settings = { ...DEFAULT_SETTINGS, emptyLevel: 'work' };
 
@@ -52,6 +52,7 @@ describe('ways to unlock', () => {
       const way = WAYS[id];
       expect(way.id).toBe(id);
       expect(way.name).not.toBe('');
+      expect(way.inWords).toMatch(/^[a-z]/);
       for (const count of [1, 3, 28]) {
         expect(way.amount(count)).not.toBe('');
         expect(way.task(count)).toMatch(/^[a-z]/);
@@ -60,6 +61,32 @@ describe('ways to unlock', () => {
       for (let n = 0; n < 12; n += 1) expect(way.work(n + 1)).toBeGreaterThanOrEqual(way.work(n));
       expect(way.work(0)).toBeGreaterThan(0);
     }
+  });
+
+  it('says the first three unlocks in one line, the way and the lengths together', () => {
+    expect(ladderWords({})).toBe('3 sums for 15 minutes, then 5 sums for 10, then 7 sums for 5.');
+    expect(ladderWords({ unlockLengths: 'ten' })).toBe('3 sums, then 5 sums, then 7 sums: 10 minutes every time.');
+    expect(ladderWords({ unlockWay: 'pushUps', unlockLengths: 'five' })).toBe('10 push-ups, then 15 push-ups, then 20 push-ups: 5 minutes every time.');
+    expect(ladderWords({ unlockWay: 'pause' })).toBe('A 1-minute pause for 15 minutes, then a 2-minute pause for 10, then a 3-minute pause for 5.');
+    expect(ladderWords({ unlockWay: 'typing' })).toBe('2 sentences for 15 minutes, then 3 sentences for 10, then 4 sentences for 5.');
+    for (const lengths of UNLOCK_LENGTHS) expect(LENGTHS_LINE[lengths]).toMatch(/minutes/);
+  });
+
+  it('a way is offered in the App Store copy only once it is switched on; a test build offers every way', () => {
+    // Sums are always there, and first.
+    expect(waysOffered(false)[0]).toBe('sums');
+    expect(waysOffered(true)).toEqual(WAY_IDS);
+    for (const id of WAY_IDS) expect(waysOffered(false).includes(id)).toBe(id === DEFAULT_WAY || WAYS[id].launched);
+    // As things stand: nothing but sums has been passed on a phone.
+    expect(waysOffered(false)).toEqual(['sums']);
+    // A way saved in a test build goes back to sums where it is not offered, and nothing else is touched.
+    const chosen: Settings = { ...base, unlockWay: 'pushUps', unlockLengths: 'five' };
+    expect(wayNotOffered(chosen, waysOffered(false))).toBe(true);
+    expect(withoutUnofferedWay(chosen, waysOffered(false))).toEqual({ ...base, unlockLengths: 'five' });
+    expect(wayNotOffered(chosen, waysOffered(true))).toBe(false);
+    expect(withoutUnofferedWay(chosen, waysOffered(true))).toBe(chosen);
+    expect(wayNotOffered(base, [])).toBe(true);
+    expect(wayNotOffered(base, ['sums'])).toBe(false);
   });
 
   it('reads a saved copy without trusting it: an unknown way or length is the default, and defaults are not written down', () => {
@@ -94,7 +121,9 @@ describe('a way plugged in', () => {
   const made: Way = {
     id: laps,
     name: 'Laps',
+    inWords: 'laps',
     pro: true,
+    launched: false,
     work: (n) => 2 + n,
     amount: (count) => (count === 1 ? '1 lap' : `${count} laps`),
     task: (count) => `walk ${count === 1 ? '1 lap' : `${count} laps`}`,
@@ -134,6 +163,14 @@ describe('a way plugged in', () => {
     expect(choiceNeedsPro(chosen)).toBe(false);
     expect(withoutProChoices(chosen)).toEqual(chosen);
     expect(withoutProChoices({ ...chosen, unlockLengths: 'five' })).toEqual(chosen);
+    ways.laps = made;
+  });
+
+  it('is offered in a test build at once, and in the App Store copy once it is switched on', () => {
+    expect(waysOffered(true)).toContain('laps');
+    expect(waysOffered(false)).not.toContain('laps');
+    ways.laps = { ...made, launched: true };
+    expect(waysOffered(false)).toContain('laps');
     ways.laps = made;
   });
 });

@@ -12,10 +12,11 @@ import { stepChosenRecharge } from '@/domain/recharge';
 import { cleanLockMessage, isLockMessageIdea } from '@/domain/settings';
 import type { SumLevel } from '@/domain/puzzle';
 import type { DayState, DaySummary, Doc, EmptyLevel, Settings } from '@/domain/types';
-import { DEFAULT_LENGTHS, DEFAULT_WAY, WAYS, choiceNeedsPro, withoutProChoices, type UnlockLengths, type WayId } from '@/domain/ways';
+import { DEFAULT_LENGTHS, DEFAULT_WAY, WAYS, choiceNeedsPro, wayNotOffered, withoutProChoices, withoutUnofferedWay, type UnlockLengths, type WayId } from '@/domain/ways';
 import { allowAskFirst, applyAskFirst, openAsk, type AskOpen } from '@/platform/askFirst';
 import * as screenTime from '@/platform/screenTime';
 import { readSaved, writeSaved } from '@/platform/storage';
+import { waysHere } from '@/platform/waysHere';
 
 // The one copy of what the app knows, and the only place it changes.
 
@@ -504,6 +505,19 @@ function dropProChoicesWithoutPro() {
   screenTime.refreshScreens(settings, snapshot.doc.day.topUps);
 }
 
+/**
+ * The same for a way this build does not offer: one not yet in the App Store
+ * copy (ways.ts, `launched`), chosen in a test build on a phone that now runs
+ * that copy.
+ */
+function dropUnofferedWay() {
+  const offered = waysHere();
+  if (!loaded || !wayNotOffered(snapshot.doc.settings, offered)) return;
+  const settings = withoutUnofferedWay(snapshot.doc.settings, offered);
+  set({ ...snapshot.doc, settings });
+  screenTime.refreshScreens(settings, snapshot.doc.day.topUps);
+}
+
 function withSettings(change: (s: Settings) => Settings, wait = PLAN_WAIT_MS) {
   if (settingsLocked()) return;
   // A new recharge time can move the start of the current battery.
@@ -540,6 +554,7 @@ export const store = {
     loaded = true;
     set(doc);
     screenTime.refreshScreens(doc.settings, doc.day.topUps);
+    dropUnofferedWay();
     dropProChoicesWithoutPro();
     catchUpPhone(doc, new Date());
     startEssentialsDay();
@@ -791,6 +806,7 @@ export const store = {
    * what will be asked.
    */
   setUnlockWay(way: WayId) {
+    if (!waysHere().includes(way)) return;
     if ((WAYS[way].pro && !proOn) || settingsLocked()) return;
     const { unlockWay: _old, ...rest } = snapshot.doc.settings;
     const settings: Settings = way === DEFAULT_WAY ? rest : { ...rest, unlockWay: way };
