@@ -1008,6 +1008,22 @@ describe('ways to unlock', () => {
     expect(phone.refreshScreens).toHaveBeenLastCalledWith(expect.not.objectContaining({ unlockWay: expect.anything() }), 0);
   });
 
+  it('push-ups, the first way after sums, need Pro; with it they are chosen and the lock screens say push-ups', async () => {
+    const phone = fakePhone();
+    const { store } = load(phone, saved(30));
+    await store.start();
+    store.setPro(false, true);
+    store.setUnlockWay('pushUps');
+    expect(store.get().doc.settings.unlockWay).toBeUndefined();
+    store.setPro(true, true);
+    store.setUnlockWay('pushUps');
+    expect(store.get().doc.settings.unlockWay).toBe('pushUps');
+    expect(phone.refreshScreens).toHaveBeenLastCalledWith(expect.objectContaining({ unlockWay: 'pushUps' }), 0);
+    // A refund: sums again.
+    store.setPro(false, true);
+    expect(store.get().doc.settings.unlockWay).toBeUndefined();
+  });
+
   it('they are closed while the battery is empty', async () => {
     const { store } = load(fakePhone(), saved(180), fakeAsk(), plugIn);
     await store.start();

@@ -44,7 +44,6 @@ describe('ways to unlock', () => {
     expect(amountWords({ way: 'sums', count: 1 })).toBe('1 sum');
     expect(offerWords(first)).toBe('solve 3 sums for 15 more minutes');
     expect(offerLine(first)).toBe('Solve 3 sums for 15 more minutes');
-    expect(WAYS.sums.rule(3)).toBe('3 sums, no skipping.');
     expect(WAYS.sums.taskInShort).toBe('solve sums');
   });
 
@@ -56,7 +55,6 @@ describe('ways to unlock', () => {
       for (const count of [1, 3, 28]) {
         expect(way.amount(count)).not.toBe('');
         expect(way.task(count)).toMatch(/^[a-z]/);
-        expect(way.rule(count)).toMatch(/\.$/);
       }
       // Each unlock asks for at least as much as the one before.
       for (let n = 0; n < 12; n += 1) expect(way.work(n + 1)).toBeGreaterThanOrEqual(way.work(n));
@@ -101,7 +99,7 @@ describe('a way plugged in', () => {
     amount: (count) => (count === 1 ? '1 lap' : `${count} laps`),
     task: (count) => `walk ${count === 1 ? '1 lap' : `${count} laps`}`,
     taskInShort: 'walk laps',
-    rule: (count) => `${count} laps of the room.`,
+    notNow: { charged: 'Laps are for when it is empty.', off: 'Laps are switched off.' },
   };
   const ways = WAYS as Record<string, Way>;
   beforeAll(() => {

@@ -7,7 +7,7 @@ import type { SFSymbol } from './tipDemos/parts';
 // symbols; the web preview (and the App Store pictures taken from it) draws
 // look-alikes: icons.web.tsx.
 
-export type IconName = 'essentials' | 'lock' | 'recharge' | 'widget' | 'tips' | 'pro' | 'secondThought' | 'lockMessage' | 'sums' | 'history' | 'pass' | 'warn' | 'phone' | 'message' | 'map' | 'iphone' | 'battery' | 'bell' | 'bellOff' | 'refresh' | 'edit' | 'check' | 'streak' | 'video' | 'game' | 'social' | 'arrow';
+export type IconName = 'essentials' | 'lock' | 'recharge' | 'widget' | 'tips' | 'pro' | 'secondThought' | 'lockMessage' | 'sums' | 'history' | 'pass' | 'warn' | 'phone' | 'message' | 'map' | 'iphone' | 'battery' | 'bell' | 'bellOff' | 'refresh' | 'edit' | 'check' | 'streak' | 'video' | 'game' | 'social' | 'arrow' | 'pushUps';
 
 const SF: Record<IconName, SFSymbol> = {
   essentials: 'heart.fill',
@@ -37,6 +37,8 @@ const SF: Record<IconName, SFSymbol> = {
   game: 'gamecontroller.fill',
   social: 'person.2.fill',
   arrow: 'arrow.right',
+  // There is no push-up figure among Apple's symbols; this one is a workout.
+  pushUps: 'figure.strengthtraining.functional',
 };
 
 export function Icon({ name, size, color }: { name: IconName; size: number; color: string }) {

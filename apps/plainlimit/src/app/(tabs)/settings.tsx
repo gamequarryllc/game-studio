@@ -11,7 +11,7 @@ import type { SumLevel } from '@/domain/puzzle';
 import { passActive } from '@/domain/record';
 import { batteryEnd, chosenRecharge } from '@/domain/recharge';
 import type { EmptyLevel } from '@/domain/types';
-import { WAYS, earnStep, type EarnStep } from '@/domain/ways';
+import { DEFAULT_WAY, WAYS, earnStep, type EarnStep } from '@/domain/ways';
 import { EXPECTED_PRICE } from '@/pro/config';
 import { pro, usePro } from '@/pro/pro';
 import { DEV_TOOLS, MOCK_PHONE, SCREEN_TIME_AVAILABLE, essentialsChosen, essentialsCount, essentialsJoining, essentialsPicks, isOn, pickCount } from '@/platform/screenTime';
@@ -25,6 +25,7 @@ import { TIPS } from '@/ui/tips';
 import { ScreenTimeCard, TestBuildTools } from '@/ui/ScreenTimeCard';
 import { c, display } from '@/ui/theme';
 import { useDay } from '@/ui/useDay';
+import { WAY_ICON } from '@/ui/wayIcons';
 
 export default function Settings() {
   // Drawn afresh each time: it asks the phone things as it draws (is counting
@@ -83,8 +84,8 @@ export default function Settings() {
     // Second thought is Pro: without it the tile says Off and its screen shows what it does, and where to get it.
     { icon: { name: 'secondThought', bg: tiles.purple }, label: 'Second thought', value: askShownOn(ask, askPicked, SCREEN_TIME_AVAILABLE || MOCK_PHONE) ? `On, ${openShort(ask)}` : 'Off', to: '/ask-first', pro: !isPro },
     { icon: { name: 'lockMessage', bg: tiles.teal }, label: 'Lock message', value: settings.lockMessage ? 'On' : 'Off', to: '/lock-message' },
-    // Easy and hard sums are Pro; normal ones are free, and the tile says which are in use.
-    { icon: { name: 'sums', bg: tiles.pink }, label: 'Sums', value: SUM_LEVEL_NAME[sumLevelFor(settings, isPro)], to: '/sums', pro: !isPro },
+    // The way time is earned (ways.ts): sums, whose easy and hard ones are Pro, or another way. The tile says which.
+    { icon: { name: WAY_ICON[first.way], bg: tiles.pink }, label: 'Earn time', value: first.way === DEFAULT_WAY ? SUM_LEVEL_NAME[sumLevelFor(settings, isPro)] : WAYS[first.way].name, to: '/sums', pro: !isPro },
     // Choosing the recharge time is Pro: without it the tile shows the time and opens what Pro adds.
     { icon: { name: 'recharge', bg: tiles.orange }, label: 'Recharge time', value: clockLabel(chosenRecharge(settings)), to: isPro ? '/recharge' : '/pro?show=recharge', pro: !isPro },
   ];
@@ -352,7 +353,7 @@ function askPickedNow(): number {
 }
 
 /** The sums' level in a word, for its tile. */
-const SUM_LEVEL_NAME: Record<SumLevel, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+const SUM_LEVEL_NAME: Record<SumLevel, string> = { easy: 'Easy sums', normal: 'Normal sums', hard: 'Hard sums' };
 
 /** How many new essentials wait for the next recharge, as the phone has it now. */
 function joiningNow(): number {

@@ -95,7 +95,8 @@ export function repairSettings(raw: unknown): Settings {
   const sumLevel = SUM_LEVELS.includes(r.sumLevel as SumLevel) ? (r.sumLevel as SumLevel) : 'normal';
   const lockMessage = typeof r.lockMessage === 'string' ? cleanLockMessage(r.lockMessage) : '';
   // The default way and lengths are not written down; only a change from them is.
-  const unlockWay = wayOf({ unlockWay: r.unlockWay as Settings['unlockWay'] }).id;
+  // (Build 162, a test build, saved push-ups as `earnWith`.)
+  const unlockWay = wayOf({ unlockWay: (r.unlockWay ?? r.earnWith) as Settings['unlockWay'] }).id;
   const unlockLengths = lengthsOf({ unlockLengths: r.unlockLengths as Settings['unlockLengths'] });
   return {
     goalMinutes: goal,

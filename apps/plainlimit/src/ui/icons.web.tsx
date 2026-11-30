@@ -37,6 +37,8 @@ const DRAWN: Record<IconName, (c: string) => string> = {
   game: (c) => `<rect fill="${c}" x="2" y="6.500" width="20" height="11.500" rx="5.750"/><path d="M7.500 9.800v5M5 12.300h5" stroke="#000" stroke-opacity=".55" stroke-width="1.800" stroke-linecap="round"/><circle cx="15.300" cy="13.800" r="1.200" fill="#000" fill-opacity=".55"/><circle cx="18" cy="10.900" r="1.200" fill="#000" fill-opacity=".55"/>`,
   social: (c) => `<circle cx="9" cy="8.500" r="3.300" fill="${c}"/><path fill="${c}" d="M2.500 19c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6z"/><circle cx="17" cy="9.500" r="2.600" fill="${c}" opacity=".7"/><path fill="${c}" opacity=".7" d="M16.500 13.300c3 0 5.200 2 5.200 5.200h-4.700c0-2-.600-3.700-1.900-5z"/>`,
   arrow: (c) => `<path d="M5 12h13M13 6.500l5.500 5.500-5.500 5.500" ${stroke(c)}/>`,
+  // Someone in a push-up, side on: head, straight body, one arm to the floor.
+  pushUps: (c) => `<circle cx="5.6" cy="8.6" r="2.3" fill="${c}"/><path d="M8.6 10.6l12 5M10.2 11.4l.4 7.4M3 19.5h18" ${stroke(c, 2.3)}/>`,
 };
 
 export function Icon({ name, size, color }: { name: IconName; size: number; color: string }) {

@@ -1,20 +1,23 @@
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { clockLabel } from '@/domain/day';
 import { sumLevelFor } from '@/domain/pro';
 import { makeRandom, makeSums, type Sum } from '@/domain/puzzle';
+import { amountWords } from '@/domain/ways';
 import { store } from '@/state/store';
 import { BigButton } from '@/ui/kit';
 import { c, display } from '@/ui/theme';
 import { useDay } from '@/ui/useDay';
 import { useSumEntry } from '@/ui/useSumEntry';
 
+import { WayHeader } from './parts';
 import type { WayScreenProps } from './types';
 
 // Sums, the first way to unlock and the default: a few of them, typed in one
 // after another. Each right answer moves on by itself; the last one is done.
 
-export function SumsWay({ step, onDone }: WayScreenProps) {
+export function SumsWay({ step, title, onDone }: WayScreenProps) {
   const { settings, accent } = useDay();
   // The sums are fixed when the screen opens.
   const [sums] = useState<Sum[]>(() => makeSums(step.count, makeRandom(Date.now()), sumLevelFor(settings, store.hasPro())));
@@ -31,6 +34,8 @@ export function SumsWay({ step, onDone }: WayScreenProps) {
 
   return (
     <>
+      <WayHeader title={title} lead={`${amountWords(step)}, no skipping. Adds ${step.minutes} minutes now; your battery still refills at ${clockLabel(settings.rechargeMinute)}.`} />
+
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {sums.length <= 7 ? (
           <View style={{ flexDirection: 'row', gap: 6 }}>

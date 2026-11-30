@@ -11,10 +11,11 @@
 // store's `earnTopUp`, so counting and locking never depend on the way.
 
 import { sumsFor } from './puzzle';
+import { TRY_COUNT, pushUpsFor } from './pushUps';
 import type { Settings } from './types';
 
-/** Every way to unlock there is. */
-export type WayId = 'sums';
+/** Every way to unlock there is, in the order they are offered. */
+export type WayId = 'sums' | 'pushUps';
 
 export interface Way {
   id: WayId;
@@ -30,11 +31,16 @@ export interface Way {
   task(count: number): string;
   /** The same with no number, for a line that speaks of any unlock: "solve sums". */
   taskInShort: string;
-  /** The rule on its screen, one short sentence: "3 sums, no skipping." */
-  rule(count: number): string;
+  /** What the unlock screen says when there is nothing to earn: the battery still has charge, or "Work for it" is not the choice. */
+  notNow: { charged: string; off: string };
+  /** A way that can be tried from Settings with nothing to earn: how much the try asks for, its heading, and what it says once done. */
+  practice?: { count: number; title: string; done(count: number): string };
 }
 
 export const DEFAULT_WAY: WayId = 'sums';
+
+const sums = (count: number) => (count === 1 ? '1 sum' : `${count} sums`);
+const pushUps = (count: number) => (count === 1 ? '1 push-up' : `${count} push-ups`);
 
 export const WAYS: Readonly<Record<WayId, Way>> = {
   sums: {
@@ -42,10 +48,22 @@ export const WAYS: Readonly<Record<WayId, Way>> = {
     name: 'Sums',
     pro: false,
     work: sumsFor,
-    amount: (count) => (count === 1 ? '1 sum' : `${count} sums`),
-    task: (count) => `solve ${count === 1 ? '1 sum' : `${count} sums`}`,
+    amount: sums,
+    task: (count) => `solve ${sums(count)}`,
     taskInShort: 'solve sums',
-    rule: (count) => `${count === 1 ? '1 sum' : `${count} sums`}, no skipping.`,
+    notNow: { charged: 'Sums are for when it is empty.', off: 'Sums are switched off. Choose “Work for it” in Settings to use them.' },
+  },
+  // Counted by the front camera (pushUps.ts). Pro: the owner, 2026-11-26, "Sums is still the default this will likely be another paid feature".
+  pushUps: {
+    id: 'pushUps',
+    name: 'Push-ups',
+    pro: true,
+    work: pushUpsFor,
+    amount: pushUps,
+    task: (count) => `do ${pushUps(count)}`,
+    taskInShort: 'do push-ups',
+    notNow: { charged: 'Push-ups are for when it is empty.', off: 'Earning time is switched off. Choose “Work for it” in Settings to use it.' },
+    practice: { count: TRY_COUNT, title: 'Try push-ups', done: (count) => `${pushUps(count)} counted` },
   },
 };
 
@@ -95,6 +113,21 @@ export interface EarnStep {
 export function earnStep(settings: Chosen, alreadyEarned: number): EarnStep {
   const way = wayOf(settings);
   return { way: way.id, count: way.work(alreadyEarned), minutes: unlockMinutes(lengthsOf(settings), alreadyEarned) };
+}
+
+/**
+ * The same unlock done the default way, sums, for a way that can't be done
+ * right now (the camera is off, a dark room): the same minutes, for as many
+ * sums as this unlock would have asked.
+ */
+export function inDefaultWay(step: EarnStep, alreadyEarned: number): EarnStep {
+  return { way: DEFAULT_WAY, count: WAYS[DEFAULT_WAY].work(alreadyEarned), minutes: step.minutes };
+}
+
+/** A try of a way from Settings: a little of it, for no minutes. Null for a way with nothing to try. */
+export function practiceStep(way: WayId): EarnStep | null {
+  const practice = WAYS[way].practice;
+  return practice ? { way, count: practice.count, minutes: 0 } : null;
 }
 
 /** "3 sums". */
