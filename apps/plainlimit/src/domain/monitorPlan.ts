@@ -5,11 +5,11 @@
 
 import { checkpointsFor, guardFrom, minuteTicksFor, type Guard } from './checkpoints';
 import { wrapMinute } from './day';
-import { topUpPlan } from './puzzle';
 import { emptyCopy, warningCopy, type ShieldCopy } from './shield';
 import { KEPT_ACTIVITIES, KEPT_ACTIVITY, OVER_ACTIVITIES, OVER_ACTIVITY, keptRungs, overRungs, rungActivity, type Tally } from './tally';
 import { toneForCells } from './tone';
 import type { Settings } from './types';
+import { earnStep, offerWords, type EarnStep } from './ways';
 
 /** The name the day's monitoring is registered under. Names must not contain "_". */
 export const ACTIVITY = 'plday';
@@ -65,6 +65,8 @@ export interface PlanShield {
   copy: ShieldCopy;
   primary: ButtonEffect;
   secondary: ButtonEffect | null;
+  /** What "I need more time" offers: the next unlock, in the way chosen (ways.ts). Only on the empty screen of "Work for it". */
+  earn?: EarnStep;
   /**
    * Colours as 0 to 255. The phone lays the background over a dark, blurred
    * view of the app beneath, so it comes out much darker than asked for; the
@@ -163,7 +165,8 @@ function shieldFor(id: ShieldId, settings: Settings, topUpsSoFar: number): PlanS
   }
   const tone = toneForCells(0);
   const secondary: ButtonEffect | null = settings.emptyLevel === 'warn' ? 'uncover' : settings.emptyLevel === 'work' ? 'puzzle' : null;
-  return { id, copy: emptyCopy(settings, topUpsSoFar), primary: 'close', secondary, background: rgbOf(tone.bg), text: LIGHT, accent: LIGHT, button: rgbOf(tone.bg), buttonText: LIGHT, icon: 'battery.0percent' };
+  const earn = secondary === 'puzzle' ? { earn: earnStep(settings, topUpsSoFar) } : {};
+  return { id, copy: emptyCopy(settings, topUpsSoFar), primary: 'close', secondary, ...earn, background: rgbOf(tone.bg), text: LIGHT, accent: LIGHT, button: rgbOf(tone.bg), buttonText: LIGHT, icon: 'battery.0percent' };
 }
 
 /**
@@ -177,10 +180,9 @@ export const TOO_SOON_NOTICE = {
   body: 'Your iPhone counted more time than you used, so nothing locked. Tap to keep counting.',
 } as const;
 
-/** The notification that carries someone from the empty screen to the sums. */
-export function puzzleNotice(topUpsSoFar: number): { title: string; body: string; route: string } {
-  const plan = topUpPlan(topUpsSoFar);
-  return { title: 'Earn more time', body: `Tap to solve ${plan.sums} sums for ${plan.minutes} more minutes.`, route: '/puzzle' };
+/** The notification that carries someone from the empty screen to the unlock: sums, or whichever way is chosen. */
+export function puzzleNotice(step: EarnStep): { title: string; body: string; route: string } {
+  return { title: 'Earn more time', body: `Tap to ${offerWords(step)}.`, route: '/puzzle' };
 }
 
 /**

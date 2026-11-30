@@ -31,6 +31,7 @@ import { refusalOf, type Refusal } from '@/domain/access';
 import { ASK_ID } from '@/domain/askFirst';
 import type { WidgetRecord } from '@/domain/pro';
 import type { Settings } from '@/domain/types';
+import type { EarnStep } from '@/domain/ways';
 
 import { askCoverActions, coverAskAgain, stopAskFirst } from './askFirst';
 import { countingSince, earnedUntil, forget, holdUntil, noted, picksChangedAt, readLines, readNumber, readNumberOrNull, readString, registeredAt, reReportsFrom, round, save, SAVED, savedFloor, savedGuard } from './saved';
@@ -763,10 +764,10 @@ function toAction(action: PlanAction): Action {
   return { type: 'sendNotification', payload: { title: action.title, body: action.body, sound: 'default', userInfo: action.route ? { route: action.route } : {} } };
 }
 
-function buttonAction(effect: ButtonEffect, topUpsSoFar: number): ShieldAction {
+function buttonAction(effect: ButtonEffect, earn: EarnStep | undefined): ShieldAction {
   if (effect === 'uncover') return { behavior: 'defer', actions: UNCOVER };
-  if (effect === 'puzzle') {
-    const notice = puzzleNotice(topUpsSoFar);
+  if (effect === 'puzzle' && earn) {
+    const notice = puzzleNotice(earn);
     return {
       behavior: 'close',
       actions: [{ type: 'sendNotification', payload: { title: notice.title, body: notice.body, sound: 'default', interruptionLevel: 'active', userInfo: { route: notice.route } } }],
@@ -775,7 +776,7 @@ function buttonAction(effect: ButtonEffect, topUpsSoFar: number): ShieldAction {
   return { behavior: 'close', actions: [] };
 }
 
-function shieldParts(shield: PlanShield, topUpsSoFar: number): { look: ShieldConfiguration; buttons: ShieldActions } {
+function shieldParts(shield: PlanShield): { look: ShieldConfiguration; buttons: ShieldActions } {
   const look: ShieldConfiguration = {
     title: shield.copy.title,
     subtitle: shield.copy.line,
@@ -792,13 +793,13 @@ function shieldParts(shield: PlanShield, topUpsSoFar: number): { look: ShieldCon
     secondaryButtonLabelColor: shield.text,
   };
   if (shield.copy.secondary && shield.secondary) look.secondaryButtonLabel = shield.copy.secondary;
-  const buttons: ShieldActions = { primary: buttonAction(shield.primary, topUpsSoFar) };
-  if (shield.copy.secondary && shield.secondary) buttons.secondary = buttonAction(shield.secondary, topUpsSoFar);
+  const buttons: ShieldActions = { primary: buttonAction(shield.primary, shield.earn) };
+  if (shield.copy.secondary && shield.secondary) buttons.secondary = buttonAction(shield.secondary, shield.earn);
   return { look, buttons };
 }
 
-function writeShield(shield: PlanShield, topUpsSoFar: number) {
-  const { look, buttons } = shieldParts(shield, topUpsSoFar);
+function writeShield(shield: PlanShield) {
+  const { look, buttons } = shieldParts(shield);
   DeviceActivity.updateShieldWithId(look, buttons, shield.id);
 }
 
@@ -947,7 +948,7 @@ export function refreshScreens(settings: Settings, topUpsSoFar: number) {
   if (!SCREEN_TIME_AVAILABLE || !isOn()) return;
   try {
     const plan = planFor(settings, topUpsSoFar);
-    for (const shield of plan.shields) writeShield(shield, topUpsSoFar);
+    for (const shield of plan.shields) writeShield(shield);
     // Today's "not before" times, so the guard against early checkpoints holds on each day the app is opened.
     writeCheckpointActions(plan, settings, new Date());
     sharePaceWithWidget(plan);
@@ -1169,7 +1170,7 @@ async function registerPlan(settings: Settings, topUpsSoFar: number, fresh: bool
     const kept = keptToken();
     const plan = monitorPlan(settings, topUpsSoFar, since, kept !== null);
     const earlier = includesEarlierUse(periodStartOf(now, settings.rechargeMinute), since);
-    for (const shield of plan.shields) writeShield(shield, topUpsSoFar);
+    for (const shield of plan.shields) writeShield(shield);
 
     // The essentials stay open whatever is locked.
     keepEssentialsOpen();
@@ -1621,7 +1622,7 @@ export async function grantExtraTime(until: Date, settings: Settings, topUpsAfte
 
     const plan = planFor(settings, topUpsAfter);
     const empty = plan.shields.find((s) => s.id === 'empty');
-    if (empty) writeShield(empty, topUpsAfter);
+    if (empty) writeShield(empty);
 
     save('earnedUntil', until.getTime());
     // The checkpoints as the phone has them registered, with that in their "never before" times.
@@ -1682,7 +1683,7 @@ export function coverEmptyNow(settings: Settings, topUpsSoFar: number, noted = t
     const plan = planFor(settings, topUpsSoFar);
     const empty = plan.shields.find((s) => s.id === 'empty');
     if (!empty) return;
-    const { look, buttons } = shieldParts(empty, topUpsSoFar);
+    const { look, buttons } = shieldParts(empty);
     DeviceActivity.updateShieldWithId(look, buttons, empty.id);
     DeviceActivity.updateShield(look, buttons, 'plainlimit');
     keepEssentialsOpen();

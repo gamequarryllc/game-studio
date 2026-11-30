@@ -5,6 +5,7 @@ import { DEFAULT_ASK_FIRST, repairAskFirst } from './askFirst';
 import { wrapMinute } from './day';
 import { SUM_LEVELS, type SumLevel } from './puzzle';
 import type { CountMode, EmptyLevel, Settings } from './types';
+import { DEFAULT_LENGTHS, DEFAULT_WAY, lengthsOf, wayOf } from './ways';
 
 export const GOAL_MIN = 30;
 export const GOAL_MAX = 12 * 60;
@@ -93,6 +94,9 @@ export function repairSettings(raw: unknown): Settings {
   }
   const sumLevel = SUM_LEVELS.includes(r.sumLevel as SumLevel) ? (r.sumLevel as SumLevel) : 'normal';
   const lockMessage = typeof r.lockMessage === 'string' ? cleanLockMessage(r.lockMessage) : '';
+  // The default way and lengths are not written down; only a change from them is.
+  const unlockWay = wayOf({ unlockWay: r.unlockWay as Settings['unlockWay'] }).id;
+  const unlockLengths = lengthsOf({ unlockLengths: r.unlockLengths as Settings['unlockLengths'] });
   return {
     goalMinutes: goal,
     rechargeMinute: recharge,
@@ -103,5 +107,7 @@ export function repairSettings(raw: unknown): Settings {
     askFirst: repairAskFirst(r.askFirst),
     sumLevel,
     ...(lockMessage ? { lockMessage } : {}),
+    ...(unlockWay !== DEFAULT_WAY ? { unlockWay } : {}),
+    ...(unlockLengths !== DEFAULT_LENGTHS ? { unlockLengths } : {}),
   };
 }

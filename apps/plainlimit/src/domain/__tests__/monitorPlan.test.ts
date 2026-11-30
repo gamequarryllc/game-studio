@@ -89,8 +89,13 @@ describe('the plan handed to the phone', () => {
     const second = monitorPlan(settings({ emptyLevel: 'work' }), 1).shields.find((s) => s.id === 'empty');
     expect(second?.copy.line).toContain('5 sums');
     expect(second?.copy.line).toContain('10 more minutes');
-    expect(puzzleNotice(1).body).toContain('5 sums');
-    expect(puzzleNotice(0).route).toBe('/puzzle');
+    // The notification says what that screen's button offers.
+    expect(second?.earn).toEqual({ way: 'sums', count: 5, minutes: 10 });
+    expect(puzzleNotice(second!.earn!).body).toBe('Tap to solve 5 sums for 10 more minutes.');
+    expect(puzzleNotice(second!.earn!).route).toBe('/puzzle');
+    // Only "Work for it" offers one.
+    expect(monitorPlan(settings({ emptyLevel: 'warn' })).shields.find((s) => s.id === 'empty')?.earn).toBeUndefined();
+    expect(monitorPlan(settings({ emptyLevel: 'locked' })).shields.find((s) => s.id === 'empty')?.earn).toBeUndefined();
   });
 
   test('the day counting is turned on starts from that moment; later days start at the recharge', () => {

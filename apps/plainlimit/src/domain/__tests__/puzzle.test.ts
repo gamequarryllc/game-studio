@@ -1,15 +1,11 @@
-import { isRight, makeRandom, makeSum, makeSums, topUpPlan, typingOf } from '../puzzle';
+import { isRight, makeRandom, makeSum, makeSums, sumsFor, typingOf } from '../puzzle';
 import { ALLOWED_MAX, clampGoal, stepGoal, stepRecharge, withAllowed, withoutAllowed } from '../settings';
 
 describe('the puzzle', () => {
-  it('costs more and buys less each time', () => {
-    expect(topUpPlan(0)).toEqual({ sums: 3, minutes: 15 });
-    expect(topUpPlan(1)).toEqual({ sums: 5, minutes: 10 });
-    expect(topUpPlan(2)).toEqual({ sums: 7, minutes: 5 });
-    // Then 3 more sums each time, for 5 minutes, until the recharge.
-    expect(topUpPlan(3)).toEqual({ sums: 10, minutes: 5 });
-    expect(topUpPlan(4)).toEqual({ sums: 13, minutes: 5 });
-    expect(topUpPlan(9)).toEqual({ sums: 28, minutes: 5 });
+  it('costs more sums each time', () => {
+    expect([0, 1, 2].map(sumsFor)).toEqual([3, 5, 7]);
+    // Then 3 more sums each time, until the recharge.
+    expect([3, 4, 9].map(sumsFor)).toEqual([10, 13, 28]);
   });
 
   it('always sets two-digit sums that need a carry', () => {

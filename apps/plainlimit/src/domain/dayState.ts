@@ -4,9 +4,9 @@ import { goalAfterRecharge, rechargePassed, repairNextGoal } from './goal';
 import { startWaitingRecharge } from './recharge';
 import { freshRecord, repairRecord } from './record';
 import { nextRecharge, periodStart } from './day';
-import { topUpPlan } from './puzzle';
 import type { DayState, DaySummary, Doc, Settings } from './types';
 import { DEFAULT_SETTINGS, clampGoal, repairSettings } from './settings';
+import { earnStep } from './ways';
 
 export function freshDay(now: Date, rechargeMinute: number): DayState {
   return { periodStart: periodStart(now, rechargeMinute).toISOString(), usedMinutes: 0, topUps: 0, unlockedUntil: null, uncounted: false };
@@ -67,13 +67,14 @@ export function isUnlocked(day: DayState, now: Date): boolean {
 }
 
 /**
- * Grants the next top-up. Earned time never runs past the next recharge, and
- * earning more while some is running adds to the end of it.
+ * Grants the next top-up, for as long as the chosen unlock lengths give
+ * (ways.ts). Earned time never runs past the next recharge, and earning more
+ * while some is running adds to the end of it.
  */
-export function grantTopUp(day: DayState, now: Date, rechargeMinute: number): DayState {
-  const plan = topUpPlan(day.topUps);
+export function grantTopUp(day: DayState, now: Date, settings: Pick<Settings, 'rechargeMinute' | 'unlockWay' | 'unlockLengths'>): DayState {
+  const step = earnStep(settings, day.topUps);
   const from = isUnlocked(day, now) ? new Date(day.unlockedUntil as string).getTime() : now.getTime();
-  const until = Math.min(from + plan.minutes * 60000, nextRecharge(now, rechargeMinute).getTime());
+  const until = Math.min(from + step.minutes * 60000, nextRecharge(now, settings.rechargeMinute).getTime());
   return { ...day, topUps: day.topUps + 1, unlockedUntil: new Date(until).toISOString() };
 }
 

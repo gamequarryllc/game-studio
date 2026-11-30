@@ -7,10 +7,11 @@ import { CELLS, cellWords } from '@/domain/battery';
 import { clockLabel, clockLabelOf, dayWord, durationLabel } from '@/domain/day';
 import { chosenGoal, goalFree } from '@/domain/goal';
 import { askFirstFor, sumLevelFor } from '@/domain/pro';
-import { topUpPlan, type SumLevel } from '@/domain/puzzle';
+import type { SumLevel } from '@/domain/puzzle';
 import { passActive } from '@/domain/record';
 import { batteryEnd, chosenRecharge } from '@/domain/recharge';
 import type { EmptyLevel } from '@/domain/types';
+import { WAYS, earnStep, type EarnStep } from '@/domain/ways';
 import { EXPECTED_PRICE } from '@/pro/config';
 import { pro, usePro } from '@/pro/pro';
 import { DEV_TOOLS, MOCK_PHONE, SCREEN_TIME_AVAILABLE, essentialsChosen, essentialsCount, essentialsJoining, essentialsPicks, isOn, pickCount } from '@/platform/screenTime';
@@ -32,7 +33,8 @@ export default function Settings() {
   'use no memo';
   const router = useRouter();
   const { settings, day, accent, now } = useDay();
-  const first = topUpPlan(0);
+  // The day's first unlock, in the way chosen (ways.ts): what "Work for it" stands for.
+  const first = earnStep(settings, 0);
   // Read the picks again whenever this tab comes back into view: a tab out of
   // view is not redrawn, and after a change on the Essentials screen the row
   // kept the old number (build 86 said "11 count" for a list of 95).
@@ -151,7 +153,7 @@ export default function Settings() {
               <Pressable
                 key={level}
                 accessibilityRole="radio"
-                accessibilityLabel={`${title}, ${emptyLine(level, first.minutes)}`}
+                accessibilityLabel={`${title}, ${emptyLine(level, first)}`}
                 accessibilityState={{ checked: chosen, disabled: locked }}
                 aria-checked={chosen}
                 disabled={locked}
@@ -170,7 +172,7 @@ export default function Settings() {
             );
           })}
         </View>
-        <Text style={styles.modeLine}>{emptyLine(settings.emptyLevel, first.minutes)}</Text>
+        <Text style={styles.modeLine}>{emptyLine(settings.emptyLevel, first)}</Text>
       </Card>
 
       {/* Essentials: the person's own icons, three at the most, and how many there are. Until any are chosen,
@@ -328,10 +330,15 @@ const EMPTY_CHOICES: readonly { level: EmptyLevel; title: string; icon: IconName
 ];
 
 /** One line on what a choice does. */
-function emptyLine(level: EmptyLevel, minutes: number): string {
+function emptyLine(level: EmptyLevel, first: EarnStep): string {
   if (level === 'warn') return 'Red screen, then tap through';
-  if (level === 'work') return `Solve sums to get ${minutes} more minutes`;
+  if (level === 'work') return `${sentence(WAYS[first.way].taskInShort)} to get ${first.minutes} more minutes`;
   return 'Counted apps stay locked until it recharges';
+}
+
+/** The same words with a capital letter to start a line. */
+function sentence(words: string): string {
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /** The Essentials row's value: how many are picked, as the phone has it now. */

@@ -7,10 +7,10 @@ import { wordFor } from '@/domain/battery';
 import { clockLabelOf, durationLabel, untilLabel } from '@/domain/day';
 import { isUnlocked } from '@/domain/dayState';
 import { askFirstFor } from '@/domain/pro';
-import { topUpPlan } from '@/domain/puzzle';
 import { passActive, passRow, streakLine } from '@/domain/record';
 import { batteryEnd } from '@/domain/recharge';
 import { glowAt } from '@/domain/tone';
+import { earnStep, offerLine } from '@/domain/ways';
 import { weekView } from '@/domain/week';
 import { DEV_TOOLS, SCREEN_TIME_AVAILABLE, isOn, locksHeldUntil } from '@/platform/screenTime';
 import { store, useDoc } from '@/state/store';
@@ -73,7 +73,8 @@ export default function Today() {
   // The emergency pass is always on Today: red under an empty battery that is locking apps, grey beside History otherwise.
   const pass = passRow(store.passCheck(), empty && !unlocked && held === 0, record.streakDays, weekday(record.nextPass));
   const passLine = <PassRow usable={pass.usable} sub={pass.sub} passes={record.passes} color={glow} onPress={() => router.push('/pass')} />;
-  const next = topUpPlan(day.topUps);
+  // The next unlock, in the way chosen (ways.ts).
+  const next = earnStep(settings, day.topUps);
   const figure = <Text style={styles.used}>{durationLabel(day.usedMinutes)}</Text>;
 
   return (
@@ -122,7 +123,7 @@ export default function Today() {
           {/* An empty battery: what can be done about it sits right under it. */}
           {empty && !unlocked && held === 0 && (settings.emptyLevel !== 'warn' || pass.usable) ? (
             <View style={{ gap: 12 }}>
-              {settings.emptyLevel === 'work' ? <BigButton label={`Solve ${next.sums} sums for ${next.minutes} more minutes`} onPress={() => router.push('/puzzle')} /> : null}
+              {settings.emptyLevel === 'work' ? <BigButton label={offerLine(next)} onPress={() => router.push('/puzzle')} /> : null}
               {settings.emptyLevel === 'locked' ? (
                 <View style={styles.strip}>
                   <Text style={styles.body}>Locked until {recharge}. Apps that don&apos;t count still open.</Text>

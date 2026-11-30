@@ -16,7 +16,9 @@ import { Keyboard } from 'react-native';
  * tell where it was drawn. A picture built once the keyboard has gone starts
  * from where its box is.
  *
- * Every screen with a text field belongs here (a test holds the list to that).
+ * Every screen with a text field belongs here (a test holds the list to
+ * that). The unlock screen, /puzzle, draws its text field through the way to
+ * unlock in use (src/ui/ways): sums have one.
  */
 export const KEYBOARD_SCREENS: readonly string[] = ['/puzzle', '/ask', '/lock-message'];
 

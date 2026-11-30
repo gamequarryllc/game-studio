@@ -2,8 +2,8 @@
 // drawing, so the preview and the iPhone's own screens say the same thing.
 
 import { clockLabel, durationLabel } from './day';
-import { topUpPlan } from './puzzle';
 import type { Settings } from './types';
+import { earnStep, offerLine } from './ways';
 
 export interface ShieldCopy {
   title: string;
@@ -47,10 +47,9 @@ function emptyCopyPlain(settings: Settings, topUpsSoFar: number): ShieldCopy {
     return { title: "Battery's empty", line: `You're past your ${goalInWords(settings.goalMinutes)}. It recharges at ${at}.`, primary: 'Close this app', secondary: 'Keep going anyway' };
   }
   if (settings.emptyLevel === 'work') {
-    const plan = topUpPlan(topUpsSoFar);
     return {
       title: "Battery's empty",
-      line: `Solve ${plan.sums} sums for ${plan.minutes} more minutes, or wait until it recharges at ${at}.`,
+      line: `${offerLine(earnStep(settings, topUpsSoFar))}, or wait until it recharges at ${at}.`,
       primary: 'Close this app',
       secondary: 'I need more time',
     };

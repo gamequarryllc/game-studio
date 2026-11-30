@@ -1,23 +1,17 @@
-// "Work for it": more time costs a few sums. Each time costs more and buys
-// less, so the third top-up of a night is barely worth asking for.
-
-export interface TopUpPlan {
-  /** How many sums must be solved. */
-  sums: number;
-  /** How many minutes that earns. */
-  minutes: number;
-}
+// "Work for it" with sums: more time costs a few sums, and each time costs
+// more. Sums are one way to unlock among others (ways.ts), and the default.
+// How many minutes an unlock gives is not theirs to say: see `unlockMinutes`.
 
 /**
- * What the next top-up costs, given how many were already earned since the
- * recharge: 3 sums for 15 minutes, 5 for 10, 7 for 5, then 3 more sums each
- * time (10, 13, 16...) for 5 minutes, with no end until the recharge starts
- * it again (the owner, 2026-11-17). Never a wall, always a little harder.
+ * How many sums the next unlock asks for, given how many were already earned
+ * since the recharge: 3, then 5, then 7, then 3 more each time (10, 13,
+ * 16...), with no end until the recharge starts it again (the owner,
+ * 2026-11-17). Never a wall, always a little harder.
  */
-export function topUpPlan(alreadyEarned: number): TopUpPlan {
-  if (alreadyEarned <= 0) return { sums: 3, minutes: 15 };
-  if (alreadyEarned === 1) return { sums: 5, minutes: 10 };
-  return { sums: 7 + 3 * (Math.floor(alreadyEarned) - 2), minutes: 5 };
+export function sumsFor(alreadyEarned: number): number {
+  if (alreadyEarned <= 0) return 3;
+  if (alreadyEarned === 1) return 5;
+  return 7 + 3 * (Math.floor(alreadyEarned) - 2);
 }
 
 export interface Sum {

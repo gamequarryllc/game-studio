@@ -12,6 +12,7 @@ import { stepChosenRecharge } from '@/domain/recharge';
 import { cleanLockMessage, isLockMessageIdea } from '@/domain/settings';
 import type { SumLevel } from '@/domain/puzzle';
 import type { DayState, DaySummary, Doc, EmptyLevel, Settings } from '@/domain/types';
+import { DEFAULT_LENGTHS, DEFAULT_WAY, WAYS, choiceNeedsPro, withoutProChoices, type UnlockLengths, type WayId } from '@/domain/ways';
 import { allowAskFirst, applyAskFirst, openAsk, type AskOpen } from '@/platform/askFirst';
 import * as screenTime from '@/platform/screenTime';
 import { readSaved, writeSaved } from '@/platform/storage';
@@ -469,9 +470,10 @@ function syncAskFirst() {
 
 /**
  * Whether this phone has Pro (src/pro/pro.ts tells the store through `setPro`).
- * Losing it (a refund) changes no saved setting: the recharge time stays as
- * chosen, the sums fall back to normal by themselves (see `sumLevelFor`), and
- * Second thought stops running with its choices kept (see `askAllowed`).
+ * Losing it (a refund) changes no saved setting but the way to unlock and its
+ * lengths (see `dropProChoicesWithoutPro`): the recharge time stays as chosen,
+ * the sums fall back to normal by themselves (see `sumLevelFor`), and Second
+ * thought stops running with its choices kept (see `askAllowed`).
  */
 let proOn = false;
 /** Whether Pro's saved answer has been read yet; until then nothing is taken away. */
@@ -485,6 +487,21 @@ let proKnown = false;
  */
 function askAllowed(): boolean {
   return proOn || !proKnown;
+}
+
+/**
+ * A way to unlock that needs Pro, and unlock lengths other than the app's
+ * own, go back to the free ones once Pro is known to be gone (a refund, or
+ * "Pretend Pro" switched off). These are changed rather than kept, unlike the
+ * settings above: the screens that cover an app are written by the phone from
+ * the saved settings, and they must say what the app will then ask for and
+ * give. Buying Pro again means choosing again.
+ */
+function dropProChoicesWithoutPro() {
+  if (!loaded || !proKnown || proOn || !choiceNeedsPro(snapshot.doc.settings)) return;
+  const settings = withoutProChoices(snapshot.doc.settings);
+  set({ ...snapshot.doc, settings });
+  screenTime.refreshScreens(settings, snapshot.doc.day.topUps);
 }
 
 function withSettings(change: (s: Settings) => Settings, wait = PLAN_WAIT_MS) {
@@ -523,6 +540,7 @@ export const store = {
     loaded = true;
     set(doc);
     screenTime.refreshScreens(doc.settings, doc.day.topUps);
+    dropProChoicesWithoutPro();
     catchUpPhone(doc, new Date());
     startEssentialsDay();
     screenTime.onCheckpoint(() => store.tick(new Date()));
@@ -766,6 +784,28 @@ export const store = {
     set(advanced(snapshot.doc, new Date(), { ...snapshot.doc.settings, sumLevel }));
   },
   /**
+   * The way more time is earned once the battery is empty (ways.ts): sums,
+   * the default and free, or another. Closed while the battery is empty, like
+   * the sums' level: the way is not something to change at the moment it is
+   * asked for. The covering screens are written again at once, since they say
+   * what will be asked.
+   */
+  setUnlockWay(way: WayId) {
+    if ((WAYS[way].pro && !proOn) || settingsLocked()) return;
+    const { unlockWay: _old, ...rest } = snapshot.doc.settings;
+    const settings: Settings = way === DEFAULT_WAY ? rest : { ...rest, unlockWay: way };
+    set(advanced(snapshot.doc, new Date(), settings));
+    screenTime.refreshScreens(snapshot.doc.settings, snapshot.doc.day.topUps);
+  },
+  /** How long each unlock lasts (ways.ts). The app's own lengths are free, another choice is Pro; closed and written like the way. */
+  setUnlockLengths(lengths: UnlockLengths) {
+    if ((lengths !== DEFAULT_LENGTHS && !proOn) || settingsLocked()) return;
+    const { unlockLengths: _old, ...rest } = snapshot.doc.settings;
+    const settings: Settings = lengths === DEFAULT_LENGTHS ? rest : { ...rest, unlockLengths: lengths };
+    set(advanced(snapshot.doc, new Date(), settings));
+    screenTime.refreshScreens(snapshot.doc.settings, snapshot.doc.day.topUps);
+  },
+  /**
    * The lock screen message (free for now; Pro once it has been tested, the
    * owner, 2026-11-18). Not closed while the battery is empty:
    * words cannot open anything. The covering screens are written again at once.
@@ -789,6 +829,7 @@ export const store = {
     if (loaded) shareRecord();
     // Bought, restored or refunded: Second thought's covers go on or come off now.
     if (askAllowed() !== allowedBefore) syncAskFirst();
+    dropProChoicesWithoutPro();
   },
   hasPro(): boolean {
     return proOn;
@@ -884,7 +925,7 @@ export const store = {
   /** The puzzle was solved: start (or extend) the earned time. */
   earnTopUp() {
     const now = new Date();
-    const day = grantTopUp(snapshot.doc.day, now, snapshot.doc.settings.rechargeMinute);
+    const day = grantTopUp(snapshot.doc.day, now, snapshot.doc.settings);
     set({ ...snapshot.doc, day });
     if (day.unlockedUntil) void screenTime.grantExtraTime(new Date(day.unlockedUntil), snapshot.doc.settings, day.topUps, now);
   },

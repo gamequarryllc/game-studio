@@ -75,14 +75,15 @@ function saved(used: number, extra: Record<string, unknown> = {}) {
   };
 }
 
-/** A fresh store module over `phone`, with `raw` as the saved copy. */
-function load(phone: Fake, raw: unknown, ask: Fake = fakeAsk()) {
+/** A fresh store module over `phone`, with `raw` as the saved copy. `first` runs before the store is loaded, among the same fresh modules. */
+function load(phone: Fake, raw: unknown, ask: Fake = fakeAsk(), first: () => void = () => {}) {
   let mod: typeof import('../store') | undefined;
   let rn: typeof import('react-native') | undefined;
   jest.isolateModules(() => {
     jest.doMock('@/platform/screenTime', () => phone);
     jest.doMock('@/platform/askFirst', () => ask);
     jest.doMock('@/platform/storage', () => ({ readSaved: jest.fn(async () => raw), writeSaved: jest.fn(async () => {}) }));
+    first();
     // A fresh copy per test needs require inside isolateModules.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     mod = require('../store');
@@ -946,6 +947,96 @@ describe('Pro', () => {
     expect(ask.allowAskFirst).not.toHaveBeenCalledWith(false);
     expect((ask.applyAskFirst as jest.Mock).mock.calls.length).toBe(applied);
     expect(await store.openAskFirst()).not.toBeNull();
+  });
+});
+
+describe('ways to unlock', () => {
+  // A made-up way that needs Pro stands in for the next real one (see ways.test.ts).
+  const laps = 'laps' as import('@/domain/ways').WayId;
+  const plugIn = () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const ways = require('@/domain/ways') as typeof import('@/domain/ways');
+    (ways.WAYS as Record<string, import('@/domain/ways').Way>).laps = { ...ways.WAYS.sums, id: laps, name: 'Laps', pro: true, work: (n) => 2 + n };
+  };
+  const withChoice = (used: number, choice: Record<string, unknown>) => saved(used, { settings: { goalMinutes: 180, rechargeMinute: 360, countMode: 'custom', emptyLevel: 'work', allowed: [], ...choice } });
+
+  it('earned time lasts as long as the chosen unlock lengths give', async () => {
+    const phone = fakePhone();
+    const { store } = load(phone, withChoice(180, { unlockLengths: 'five' }));
+    await store.start();
+    store.setPro(true, true);
+    const now = Date.now();
+    store.earnTopUp();
+    expect(new Date(store.get().doc.day.unlockedUntil as string).getTime()).toBe(now + 5 * 60_000);
+    store.earnTopUp();
+    // The second adds to the end of the first, and is no shorter or longer.
+    expect(new Date(store.get().doc.day.unlockedUntil as string).getTime()).toBe(now + 10 * 60_000);
+    expect(store.get().doc.day.topUps).toBe(2);
+  });
+
+  it('without Pro only the app\'s own lengths and a free way can be chosen', async () => {
+    const phone = fakePhone();
+    const { store } = load(phone, saved(30), fakeAsk(), plugIn);
+    await store.start();
+    store.setPro(false, true);
+    (phone.refreshScreens as jest.Mock).mockClear();
+    store.setUnlockLengths('five');
+    store.setUnlockWay(laps);
+    expect(store.get().doc.settings.unlockLengths).toBeUndefined();
+    expect(store.get().doc.settings.unlockWay).toBeUndefined();
+    expect(phone.refreshScreens).not.toHaveBeenCalled();
+  });
+
+  it('with Pro they change, the lock screens are written again, and the day is not registered again', async () => {
+    const phone = fakePhone();
+    const { store } = load(phone, saved(30), fakeAsk(), plugIn);
+    await store.start();
+    store.setPro(true, true);
+    jest.advanceTimersByTime(60_000);
+    const registered = (phone.applyPlan as jest.Mock).mock.calls.length;
+    store.setUnlockLengths('ten');
+    expect(phone.refreshScreens).toHaveBeenLastCalledWith(expect.objectContaining({ unlockLengths: 'ten' }), 0);
+    store.setUnlockWay(laps);
+    expect(phone.refreshScreens).toHaveBeenLastCalledWith(expect.objectContaining({ unlockWay: 'laps', unlockLengths: 'ten' }), 0);
+    jest.advanceTimersByTime(5000);
+    expect((phone.applyPlan as jest.Mock).mock.calls.length).toBe(registered);
+    // Back on the defaults nothing is written down.
+    store.setUnlockLengths('shorter');
+    store.setUnlockWay('sums');
+    expect('unlockLengths' in store.get().doc.settings).toBe(false);
+    expect('unlockWay' in store.get().doc.settings).toBe(false);
+    expect(phone.refreshScreens).toHaveBeenLastCalledWith(expect.not.objectContaining({ unlockWay: expect.anything() }), 0);
+  });
+
+  it('they are closed while the battery is empty', async () => {
+    const { store } = load(fakePhone(), saved(180), fakeAsk(), plugIn);
+    await store.start();
+    store.setPro(true, true);
+    store.setUnlockLengths('five');
+    store.setUnlockWay(laps);
+    expect(store.get().doc.settings.unlockLengths).toBeUndefined();
+    expect(store.get().doc.settings.unlockWay).toBeUndefined();
+  });
+
+  it('a choice that needs Pro goes back to the free one once Pro is known to be gone, and the lock screens say so', async () => {
+    const phone = fakePhone();
+    const { store } = load(phone, withChoice(30, { unlockWay: 'laps', unlockLengths: 'five' }), fakeAsk(), plugIn);
+    await store.start();
+    // Until Pro's saved answer is read, nothing is taken away.
+    store.setPro(false, false);
+    expect(store.get().doc.settings).toMatchObject({ unlockWay: 'laps', unlockLengths: 'five' });
+    store.setPro(true, true);
+    expect(store.get().doc.settings).toMatchObject({ unlockWay: 'laps', unlockLengths: 'five' });
+    (phone.refreshScreens as jest.Mock).mockClear();
+    // A refund.
+    store.setPro(false, true);
+    expect('unlockWay' in store.get().doc.settings).toBe(false);
+    expect('unlockLengths' in store.get().doc.settings).toBe(false);
+    expect(phone.refreshScreens).toHaveBeenCalledTimes(1);
+    expect(phone.refreshScreens).toHaveBeenLastCalledWith(expect.not.objectContaining({ unlockLengths: expect.anything() }), 0);
+    // Nothing more to take away the next time the answer comes in.
+    store.setPro(false, true);
+    expect(phone.refreshScreens).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -867,3 +867,23 @@ To check on a phone (the playtest build with these in it, together with build 18
 4. With counting on and Plainlimit open on Today, leave it open and go to the iPhone's Settings app, turn Plainlimit's Screen Time access off, and come back to Plainlimit. Apple's sheet asks to allow access again: decline it. Today shows "Not counting" with "Turn it back on" within a few seconds, without closing the app. Press "Turn it back on" and allow: the warning goes away by itself, and the day's figure is what it was.
 
 The one-at-a-time registering has no check of its own: check 1 (the goal tapped down several steps) goes through it.
+
+## Ways to unlock: one slot, sums the first in it (the owner, 2026-11-30; branch `claude/project-thread-cm5yqp`, not merged, in no build)
+
+The owner drew a line between two kinds of feature. **Ways to unlock** are what someone does to earn more time once the battery is empty: sums today; push-ups, a tap on an NFC tag and others to come. They can be swapped for each other, "it's just an unlock", so there can be many and each should be cheap to add. **Custom features** (Second thought, a lock on waking) change how the app behaves and are built one at a time. The owner also wants a say in how long an unlock lasts: for some, 15 minutes is too generous.
+
+Until now the sums were wired in by name: `topUpPlan` gave "3 sums, 15 minutes" in one answer, and the unlock screen, the lock screen's words, its notification, Today's button and Settings each called it. This change gives ways a slot of their own and puts sums in it. **Nothing a person sees changes**: the same screens, words and ladder.
+
+- `src/domain/ways.ts` holds the ways (`WAYS`): for each its name, whether it needs Pro, how much each unlock asks for (`work`), and its words (`amount`, `task`, `taskInShort`, `rule`). An unlock is an `EarnStep`: the way, how much, how many minutes. `earnStep(settings, alreadyEarned)` is the one place that says what the next unlock is.
+- How long an unlock lasts is no longer the way's to say: `unlockMinutes` gives 15, 10, then 5 (`shorter`, the app's own), or 10 or 5 every time. The work still grows either way. Sums keep their own ladder in `sumsFor` (3, 5, 7, then 3 more each time).
+- Two settings, each written down only when changed from the default: `unlockWay` and `unlockLengths`. The store's `setUnlockWay` and `setUnlockLengths` are closed while the battery is empty (the way is not something to change at the moment it is asked for), write the lock screens again at once and do not register the day again, like "When the battery is empty".
+- The unlock screen (`src/app/puzzle.tsx`) is the same for every way: what is being earned, the way's own screen, the time granted when that says it is done, the earned screen, the way out. A way's screen lives in `src/ui/ways` and is handed the step and `onDone`; `SumsWay.tsx` is the sums as they were.
+- The lock screen's "I need more time" carries its unlock with it (`PlanShield.earn`), so the notification says what the screen said.
+
+**To add a way:** an entry in `WAYS` (and its id in `WayId`), its screen in `src/ui/ways`, and that screen listed in `src/ui/ways/index.ts`, which will not compile while a way has none. A card on the Pro screen if it is Pro, and a place to choose it. Nothing else.
+
+**Pro.** A way says whether it needs Pro; sums never do. Unlock lengths other than the app's own are written as Pro for now ("the default is free, changing it is Pro", as with the sums' level): this was put to the owner and is not answered yet, and is one line to change (`choiceNeedsPro` in ways.ts and `setUnlockLengths` in the store). Unlike the other Pro settings, a way or lengths that need Pro are changed back once Pro is known to be gone, not read around: the lock screen is written by the phone from the saved settings and must say what the app will then ask for and give.
+
+Not in this, each waiting for the owner's answer: a place in Settings to choose the way and the lengths (neither can be changed from the app yet), and any second way. The push-ups built on `claude/project-thread-th5f6a` (never tried on a phone) are to be moved into the slot.
+
+Checked: 423 unit tests, types, lint, the release check, both exports, 19 browser steps and 33 browser scenes, all unchanged in what they look for. `ways.test.ts` and the store's tests plug in a made-up way, since there is one real one: the lock screen, the notification and the Pro rule follow it. One test changed its footing: the list of keyboard screens (`freshStart.test.ts`) now takes a text field in `src/ui/ways` as a keyboard on the unlock screen, where it used to find it in `puzzle.tsx` itself.

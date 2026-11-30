@@ -3,6 +3,7 @@
 import type { AskFirst } from './askFirst';
 import type { SumLevel } from './puzzle';
 import type { PassRecord } from './record';
+import type { UnlockLengths, WayId } from './ways';
 
 /** Which apps drain the battery. */
 export type CountMode = 'everything' | 'timeWasters' | 'custom';
@@ -30,6 +31,10 @@ export interface Settings {
   sumLevel?: SumLevel;
   /** The person's own words on the empty battery's lock screen (Pro). Missing or empty: none. */
   lockMessage?: string;
+  /** The way more time is earned once the battery is empty (ways.ts). Missing reads as sums, the default. */
+  unlockWay?: WayId;
+  /** How long each unlock lasts (ways.ts). Missing reads as the app's own: 15 minutes, then 10, then 5. */
+  unlockLengths?: UnlockLengths;
 }
 
 /** One battery's worth of time: from one recharge to the next. */

@@ -85,19 +85,30 @@ describe('the day', () => {
   it('gives less time for each top-up, and none past the recharge', () => {
     const night = new Date(2026, 10, 11, 22, 0);
     let day = freshDay(night, SIX);
-    day = grantTopUp(day, night, SIX);
+    day = grantTopUp(day, night, { rechargeMinute: SIX });
     expect(day.unlockedUntil).toBe(new Date(2026, 10, 11, 22, 15).toISOString());
     expect(isUnlocked(day, new Date(2026, 10, 11, 22, 14))).toBe(true);
     expect(isUnlocked(day, new Date(2026, 10, 11, 22, 15))).toBe(false);
-    day = grantTopUp(day, new Date(2026, 10, 11, 22, 5), SIX);
+    day = grantTopUp(day, new Date(2026, 10, 11, 22, 5), { rechargeMinute: SIX });
     expect(day.unlockedUntil).toBe(new Date(2026, 10, 11, 22, 25).toISOString());
-    day = grantTopUp(day, new Date(2026, 10, 11, 23, 0), SIX);
+    day = grantTopUp(day, new Date(2026, 10, 11, 23, 0), { rechargeMinute: SIX });
     expect(day.unlockedUntil).toBe(new Date(2026, 10, 11, 23, 5).toISOString());
     expect(day.topUps).toBe(3);
 
     const almost = new Date(2026, 10, 12, 5, 55);
-    const late = grantTopUp(freshDay(night, SIX), almost, SIX);
+    const late = grantTopUp(freshDay(night, SIX), almost, { rechargeMinute: SIX });
     expect(late.unlockedUntil).toBe(new Date(2026, 10, 12, 6, 0).toISOString());
+  });
+
+  it('gives the same time for every top-up when one length is chosen for all', () => {
+    const night = new Date(2026, 10, 11, 22, 0);
+    const five = { rechargeMinute: SIX, unlockLengths: 'five' } as const;
+    let day = grantTopUp(freshDay(night, SIX), night, five);
+    expect(day.unlockedUntil).toBe(new Date(2026, 10, 11, 22, 5).toISOString());
+    day = grantTopUp(day, new Date(2026, 10, 11, 22, 30), five);
+    expect(day.unlockedUntil).toBe(new Date(2026, 10, 11, 22, 35).toISOString());
+    const ten = grantTopUp(freshDay(night, SIX), night, { rechargeMinute: SIX, unlockLengths: 'ten' });
+    expect(ten.unlockedUntil).toBe(new Date(2026, 10, 11, 22, 10).toISOString());
   });
 });
 
