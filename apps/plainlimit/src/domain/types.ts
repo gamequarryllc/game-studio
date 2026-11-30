@@ -35,6 +35,8 @@ export interface Settings {
   unlockWay?: WayId;
   /** How long each unlock lasts (ways.ts). Missing reads as the app's own: 15 minutes, then 10, then 5. */
   unlockLengths?: UnlockLengths;
+  /** The serial number of the paired NFC tag (tag.ts), for the tag as a way to unlock. Missing: none is paired. */
+  tagId?: string;
 }
 
 /** One battery's worth of time: from one recharge to the next. */

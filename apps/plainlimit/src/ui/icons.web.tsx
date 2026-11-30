@@ -45,6 +45,8 @@ const DRAWN: Record<IconName, (c: string) => string> = {
   pause: (c) => `<path d="M6.5 3.5h11M6.5 20.5h11M8 3.5c0 4.6 4 5.3 4 8.500s-4 3.900-4 8.500M16 3.500c0 4.600-4 5.300-4 8.500s4 3.900 4 8.500" ${stroke(c, 2)}/>`,
   // A bolt: more charge.
   earn: (c) => `<path fill="${c}" d="M13.6 2.500 5 13.300h5.500L9.300 21.500 19 10.500h-5.800z"/>`,
+  // A tag being read: a dot and the waves going out from it.
+  tag: (c) => `<circle cx="6" cy="12" r="2.200" fill="${c}"/><path d="M10.500 8.200a5.400 5.400 0 0 1 0 7.600M14 5.600a9 9 0 0 1 0 12.800M17.500 3.200a12.400 12.400 0 0 1 0 17.600" ${stroke(c, 2.100)}/>`,
 };
 
 export function Icon({ name, size, color }: { name: IconName; size: number; color: string }) {

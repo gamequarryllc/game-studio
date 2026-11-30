@@ -13,11 +13,12 @@
 import { pauseMinutesFor } from './pause';
 import { sumsFor } from './puzzle';
 import { TRY_COUNT, pushUpsFor } from './pushUps';
+import { scansFor } from './tag';
 import { TRY_SENTENCES, sentencesFor } from './typing';
 import type { Settings } from './types';
 
 /** Every way to unlock there is, in the order they are offered. */
-export type WayId = 'sums' | 'pushUps' | 'typing' | 'pause';
+export type WayId = 'sums' | 'pushUps' | 'typing' | 'pause' | 'tag';
 
 export interface Way {
   id: WayId;
@@ -46,6 +47,11 @@ export interface Way {
   notNow: { charged: string; off: string };
   /** A way that can be tried from Settings with nothing to earn: how much the try asks for, its heading, and what it says once done. */
   practice?: { count: number; title: string; done(count: number): string };
+  /**
+   * What the phone must have for this way to be offered at all (src/platform/waysHere.ts).
+   * `nfc`: an NFC reader, which an iPhone has and an iPad has not.
+   */
+  needs?: 'nfc';
 }
 
 export const DEFAULT_WAY: WayId = 'sums';
@@ -114,18 +120,35 @@ export const WAYS: Readonly<Record<WayId, Way>> = {
     taskInShort: 'take a pause',
     notNow: { charged: 'A pause is for when it is empty.', off: EARNING_OFF },
   },
+  // An NFC tag, paired in Settings and scanned for more time (tag.ts). It can only be chosen once a tag is paired.
+  tag: {
+    id: 'tag',
+    name: 'Tag',
+    inWords: 'a tag',
+    pro: true,
+    // Not yet tried on a phone, and its part of the app has never been built.
+    launched: false,
+    work: scansFor,
+    amount: () => 'a scan of your tag',
+    task: () => 'scan your tag',
+    taskInShort: 'scan your tag',
+    notNow: { charged: 'Your tag is for when it is empty.', off: EARNING_OFF },
+    practice: { count: 1, title: 'Try your tag', done: () => 'Tag read' },
+    needs: 'nfc',
+  },
 };
 
 export const WAY_IDS = Object.keys(WAYS) as readonly WayId[];
 
 /**
  * The ways on offer in this build, in order: every way in a test build, and
- * in the App Store copy only the ones passed on a phone (`launched`). Sums are
+ * in the App Store copy only the ones passed on a phone (`launched`). A way
+ * that needs something the phone has not got is left out of both. Sums are
  * always among them.
  */
-export function waysOffered(testBuild: boolean): readonly WayId[] {
+export function waysOffered(testBuild: boolean, has: { nfc: boolean } = { nfc: true }): readonly WayId[] {
   // Read from WAYS each time, not from WAY_IDS: the tests plug a made-up way in after loading.
-  return (Object.keys(WAYS) as WayId[]).filter((id) => id === DEFAULT_WAY || testBuild || WAYS[id].launched);
+  return (Object.keys(WAYS) as WayId[]).filter((id) => id === DEFAULT_WAY || ((testBuild || WAYS[id].launched) && (WAYS[id].needs !== 'nfc' || has.nfc)));
 }
 
 export function isWayId(value: unknown): value is WayId {
@@ -149,11 +172,13 @@ export function unlockMinutes(lengths: UnlockLengths, alreadyEarned: number): nu
   return alreadyEarned === 1 ? 10 : 5;
 }
 
-/** The two choices as they are saved. Each is missing until it is changed from the default. */
-type Chosen = Pick<Settings, 'unlockWay' | 'unlockLengths'>;
+/** The choices as they are saved. Each is missing until it is changed from the default; the tag is missing until one is paired. */
+type Chosen = Pick<Settings, 'unlockWay' | 'unlockLengths' | 'tagId'>;
 
+/** The way in use. A tag with no tag paired is no way to unlock anything: it reads as sums. */
 export function wayOf(settings: Chosen): Way {
-  return WAYS[isWayId(settings.unlockWay) ? settings.unlockWay : DEFAULT_WAY];
+  if (!isWayId(settings.unlockWay) || (settings.unlockWay === 'tag' && !settings.tagId)) return WAYS[DEFAULT_WAY];
+  return WAYS[settings.unlockWay];
 }
 
 export function lengthsOf(settings: Chosen): UnlockLengths {

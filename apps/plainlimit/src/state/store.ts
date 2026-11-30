@@ -11,6 +11,7 @@ import { canStepGoal, goalAtRecharge, goalFree, stepChosenGoal } from '@/domain/
 import { stepChosenRecharge } from '@/domain/recharge';
 import { cleanLockMessage, isLockMessageIdea } from '@/domain/settings';
 import type { SumLevel } from '@/domain/puzzle';
+import { cleanTagId } from '@/domain/tag';
 import type { DayState, DaySummary, Doc, EmptyLevel, Settings } from '@/domain/types';
 import { DEFAULT_LENGTHS, DEFAULT_WAY, WAYS, choiceNeedsPro, wayNotOffered, withoutProChoices, withoutUnofferedWay, type UnlockLengths, type WayId } from '@/domain/ways';
 import { allowAskFirst, applyAskFirst, openAsk, type AskOpen } from '@/platform/askFirst';
@@ -808,8 +809,23 @@ export const store = {
   setUnlockWay(way: WayId) {
     if (!waysHere().includes(way)) return;
     if ((WAYS[way].pro && !proOn) || settingsLocked()) return;
+    // A tag is chosen by pairing one (`pairTag`), or once one is paired.
+    if (way === 'tag' && !snapshot.doc.settings.tagId) return;
     const { unlockWay: _old, ...rest } = snapshot.doc.settings;
     const settings: Settings = way === DEFAULT_WAY ? rest : { ...rest, unlockWay: way };
+    set(advanced(snapshot.doc, new Date(), settings));
+    screenTime.refreshScreens(snapshot.doc.settings, snapshot.doc.day.topUps);
+  },
+  /**
+   * Pairs an NFC tag (its serial number, read twice by the screen that asks:
+   * tag.ts) and makes the tag the way to unlock. Pro, and closed like the way
+   * itself: with the battery empty, a new tag would be a way round the old one.
+   * Choosing another way later keeps the tag, so it need not be paired again.
+   */
+  pairTag(id: string) {
+    const tagId = cleanTagId(id);
+    if (!tagId || !waysHere().includes('tag') || !proOn || settingsLocked()) return;
+    const settings: Settings = { ...snapshot.doc.settings, tagId, unlockWay: 'tag' };
     set(advanced(snapshot.doc, new Date(), settings));
     screenTime.refreshScreens(snapshot.doc.settings, snapshot.doc.day.topUps);
   },

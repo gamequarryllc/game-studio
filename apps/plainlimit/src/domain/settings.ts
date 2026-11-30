@@ -4,6 +4,7 @@
 import { DEFAULT_ASK_FIRST, repairAskFirst } from './askFirst';
 import { wrapMinute } from './day';
 import { SUM_LEVELS, type SumLevel } from './puzzle';
+import { cleanTagId } from './tag';
 import type { CountMode, EmptyLevel, Settings } from './types';
 import { DEFAULT_LENGTHS, DEFAULT_WAY, lengthsOf, wayOf } from './ways';
 
@@ -96,7 +97,9 @@ export function repairSettings(raw: unknown): Settings {
   const lockMessage = typeof r.lockMessage === 'string' ? cleanLockMessage(r.lockMessage) : '';
   // The default way and lengths are not written down; only a change from them is.
   // (Build 162, a test build, saved push-ups as `earnWith`.)
-  const unlockWay = wayOf({ unlockWay: (r.unlockWay ?? r.earnWith) as Settings['unlockWay'] }).id;
+  // A tag with no paired tag to scan reads as sums (`wayOf`).
+  const tagId = cleanTagId(r.tagId);
+  const unlockWay = wayOf({ unlockWay: (r.unlockWay ?? r.earnWith) as Settings['unlockWay'], ...(tagId ? { tagId } : {}) }).id;
   const unlockLengths = lengthsOf({ unlockLengths: r.unlockLengths as Settings['unlockLengths'] });
   return {
     goalMinutes: goal,
@@ -110,5 +113,6 @@ export function repairSettings(raw: unknown): Settings {
     ...(lockMessage ? { lockMessage } : {}),
     ...(unlockWay !== DEFAULT_WAY ? { unlockWay } : {}),
     ...(unlockLengths !== DEFAULT_LENGTHS ? { unlockLengths } : {}),
+    ...(tagId ? { tagId } : {}),
   };
 }

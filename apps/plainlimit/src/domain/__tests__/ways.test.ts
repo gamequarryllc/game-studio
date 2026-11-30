@@ -87,6 +87,10 @@ describe('ways to unlock', () => {
     expect(withoutUnofferedWay(chosen, waysOffered(true))).toBe(chosen);
     expect(wayNotOffered(base, [])).toBe(true);
     expect(wayNotOffered(base, ['sums'])).toBe(false);
+    // A way that needs an NFC reader is left out where there is none (an iPad), test build or not.
+    expect(waysOffered(true, { nfc: false })).toEqual(WAY_IDS.filter((id) => WAYS[id].needs !== 'nfc'));
+    expect(waysOffered(true, { nfc: false })).not.toContain('tag');
+    expect(waysOffered(true, { nfc: true })).toContain('tag');
   });
 
   it('reads a saved copy without trusting it: an unknown way or length is the default, and defaults are not written down', () => {

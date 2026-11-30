@@ -37,6 +37,7 @@ describe('what Pro changes', () => {
     const card = (offered: Parameters<typeof proFeatures>[0]) => proFeatures(offered).find((f) => f.key === 'earn');
     expect(card(['sums', 'pushUps', 'typing', 'pause'])).toEqual({ key: 'earn', title: 'Ways to earn time', line: 'Push-ups, typing or a pause instead of sums, and shorter unlocks.' });
     expect(card(['sums', 'pushUps'])?.line).toBe('Push-ups instead of sums, and shorter unlocks.');
+    expect(card(['sums', 'pushUps', 'typing', 'pause', 'tag'])?.line).toBe('Push-ups, typing, a pause or a tag instead of sums, and shorter unlocks.');
     expect(card(['sums', 'typing', 'pause'])?.line).toBe('Typing or a pause instead of sums, and shorter unlocks.');
     // The App Store copy before any other way is passed: the lengths alone, and no way is named.
     const alone = card(['sums']);

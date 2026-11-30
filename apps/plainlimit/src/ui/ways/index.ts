@@ -5,6 +5,7 @@ import type { WayId } from '@/domain/ways';
 import { PauseWay } from './PauseWay';
 import { PushUpsWay } from './PushUpsWay';
 import { SumsWay } from './SumsWay';
+import { TagWay } from './TagWay';
 import { TypingWay } from './TypingWay';
 import type { WayScreenProps } from './types';
 
@@ -16,6 +17,7 @@ export const WAY_SCREENS: Readonly<Record<WayId, ComponentType<WayScreenProps>>>
   pushUps: PushUpsWay,
   typing: TypingWay,
   pause: PauseWay,
+  tag: TagWay,
 };
 
 export type { WayScreenProps } from './types';

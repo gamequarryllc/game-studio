@@ -8,4 +8,5 @@ export const WAY_ICON: Readonly<Record<WayId, IconName>> = {
   pushUps: 'pushUps',
   typing: 'typing',
   pause: 'pause',
+  tag: 'tag',
 };

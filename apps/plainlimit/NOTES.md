@@ -868,7 +868,7 @@ To check on a phone (the playtest build with these in it, together with build 18
 
 The one-at-a-time registering has no check of its own: check 1 (the goal tapped down several steps) goes through it.
 
-## Ways to unlock: one slot, sums the first in it, push-ups the second (the owner, 2026-11-30; branch `claude/project-thread-cm5yqp`, not merged, in no build)
+## Ways to unlock: one slot, with sums, push-ups, typing, a pause and a tag in it (the owner, 2026-11-30; branch `claude/project-thread-cm5yqp`, not merged, in no build)
 
 The owner drew a line between two kinds of feature. **Ways to unlock** are what someone does to earn more time once the battery is empty: sums today; push-ups, a tap on an NFC tag and others to come. They can be swapped for each other, "it's just an unlock", so there can be many and each should be cheap to add. **Custom features** (Second thought, a lock on waking) change how the app behaves and are built one at a time. The owner also wants a say in how long an unlock lasts: for some, 15 minutes is too generous.
 
@@ -881,9 +881,41 @@ Until now the sums were wired in by name: `topUpPlan` gave "3 sums, 15 minutes" 
 - The lock screen's "I need more time" carries its unlock with it (`PlanShield.earn`), so the notification says what the screen said.
 - **Settings > Do more > Earn time** (the tile was "Sums", and says "Normal sums" or the way's name) is where the way is chosen: one tile for each way, one at a time, a Pro mark on a way that needs it. How hard the sums are stays on that page whatever the way, since Second thought always asks for one sum.
 
-**To add a way:** an entry in `WAYS` (and its id in `WayId`), its screen in `src/ui/ways` listed in `src/ui/ways/index.ts`, and its icon in `src/ui/wayIcons.ts`; the last two will not compile while a way has none. If it is Pro: a card on the Pro screen (`PRO_FEATURES`, `ProPictures.tsx`) and its key in `PRO_CARD` on the Earn time page. If it needs telling how: a few lines in `ABOUT` there. Nothing else.
+**To add a way:** an entry in `WAYS` (and its id in `WayId`), its screen in `src/ui/ways` listed in `src/ui/ways/index.ts`, and its icon in `src/ui/wayIcons.ts`; the last two will not compile while a way has none. If it needs telling how: a few lines in `ABOUT` on the Earn time page. Nothing else: a Pro way is named on the Pro screen by itself (below).
 
-**Pro.** A way says whether it needs Pro; sums never do. Unlock lengths other than the app's own are written as Pro for now ("the default is free, changing it is Pro", as with the sums' level): this was put to the owner and is not answered yet, and is one line to change (`choiceNeedsPro` in ways.ts and `setUnlockLengths` in the store). Unlike the other Pro settings, a way or lengths that need Pro are changed back once Pro is known to be gone, not read around: the lock screen is written by the phone from the saved settings and must say what the app will then ask for and give.
+**Pro.** A way says whether it needs Pro; sums never do, every other way so far does. Unlock lengths other than the app's own are written as Pro ("the default is free, changing it is Pro", as with the sums' level): this was put to the owner on 2026-11-30 and not answered point by point, and is one line to change (`choiceNeedsPro` in ways.ts and `setUnlockLengths` in the store). Unlike the other Pro settings, a way or lengths that need Pro are changed back once Pro is known to be gone, not read around: the lock screen is written by the phone from the saved settings and must say what the app will then ask for and give. The Pro screen has **one card for all of it** (`earn`, "Ways to earn time"; it took the place of a card for push-ups alone): `proFeatures(offered)` in `src/domain/pro.ts` writes its line from the Pro ways this copy of the app offers, and `ProPictures.tsx` draws their tiles over the choice of lengths. With no Pro way offered the card is "Shorter unlocks" and shows the lengths alone. Six cards either way.
+
+### A launch switch for each way (the owner, 2026-11-30: "launch with all of them but i will choose which ones are truly tailored before launch, for all my testing i will use sums but will add the other ones one at a time")
+
+Every way is built, and each goes into the App Store copy only once the owner has passed it on a phone. A way's entry in `WAYS` says so: **`launched`**. Only sums are `true` today. **To launch a way, set its `launched` to `true`**; nothing else changes.
+
+- `waysOffered(testBuild, has)` (ways.ts) is the list a copy of the app offers: every way in a test build, the launched ones in the App Store copy, and never a way that needs something the device lacks (`needs: 'nfc'`: an iPad has no tag reader, and App Review used one on 2026-11-26). `src/platform/waysHere.ts` asks it for this build and this phone; the store, the Earn time page and the Pro screen all read that.
+- **The App Store copy today** therefore shows no chooser on Earn time (only sums are offered), a Pro card that names no way, and sends a way saved in a test build back to sums on starting (`dropUnofferedWay` in the store, for the lock screen's sake as with Pro). `setUnlockWay` refuses a way that is not offered. In the browser, `?mock=store` stands in for the App Store copy.
+- **A test build** offers everything and says under the tiles which ways are not in the App Store copy yet.
+- The camera's and the tag reader's purpose strings and the tag reader's entitlement are in every build, launched or not: they belong to the app, not to a screen. Nothing asks for either until its way is used.
+
+### How long an unlock lasts (the owner, 2026-11-30: 15 minutes is "too gracious" for some)
+
+A card on Earn time, "How long each unlock lasts": **15, then 10, then 5 minutes** (the app's own), **10 minutes every time**, or **5 minutes every time** (the last two Pro). Under it one line says the day's first three unlocks, the way and the lengths together (`ladderWords`: "3 sums for 15 minutes, then 5 sums for 10, then 7 sums for 5."). The work grows whatever the lengths. Closed while the battery is empty.
+
+### Typing (Pro; proposed to the owner 2026-11-30, not yet tried on a phone)
+
+A few plain sentences typed out word for word (`src/domain/typing.ts`, `src/ui/ways/TypingWay.tsx`): **2 sentences, then 3, then 4, one more each time**. The twelve sentences are things worth reading at that moment ("I am picking up my phone on purpose."); none has an apostrophe or a number, so the keyboard writes each only one way. Capitals, full stops and extra spaces don't count (`plain`). A sentence goes through by itself the moment it is right, like a sum; the field turns red as soon as what is typed has left the sentence. The keyboard may not correct or finish words, and the field has no paste. The screen is kept short so that all of it stays above the keyboard on the smallest iPhone (a browser check holds it to that). "Try it now" asks for one sentence.
+
+### A pause (Pro; proposed to the owner 2026-11-30, not yet tried on a phone)
+
+Nothing to do but wait (`src/domain/pause.ts`, `src/ui/ways/PauseWay.tsx`): **1 minute, then 2, then 3, one more each time**. It runs by the clock from the moment the screen opens, so the phone can be put down or locked meanwhile; the time is given when the pause is over and the screen is being looked at, and starts then. Leaving the screen ("Never mind") or the app being closed by iOS starts the pause over. There is nothing to try from Settings.
+
+### A tag (Pro; asked for by the owner 2026-11-30: "NFC tag for example using the brick"; never built for a phone)
+
+An NFC tag is paired once and scanned for more time (`src/domain/tag.ts`, `src/platform/tag.ts`, `src/ui/TagPairing.tsx`, `src/ui/ways/TagWay.tsx`). Any plain NFC sticker or card works. Nothing grows: a scan is a scan, and the friction is the walk to wherever the tag is kept. The minutes still shrink.
+
+- **Pairing** is on Earn time. Tapping the Tag tile with no tag paired shows what it is for and "Scan a tag to pair it"; the way is not chosen until a tag is. **A tag is read twice before it is kept**: bank cards, transit cards and phones give a new number at every scan, and one paired from a single reading would never open anything again. The tag's serial number is saved in the settings (`tagId`), on the phone only, and nothing is written to the tag. Pairing chooses the way; choosing another way later keeps the tag.
+- **Unlocking:** "Scan my tag" puts up iOS's own scan sheet (a tag can only be read while it is up, with the app open). Only the paired tag counts. **Sums are not offered in its place** except where no tag can be read at all: the tag is the key, and without it more time waits for the recharge (or an emergency pass). Pairing is closed while the battery is empty, as every choice here is.
+- **The iPhone's side** is `modules/plainlimit-widgets/ios/PlainlimitTagModule.swift` (Core NFC's tag reader session; it answers once the sheet has gone, and asks again when iOS says it is still busy with the sheet before). **It has never been compiled**: there is no Mac here, and no build has been made from this branch. `app.json` carries `NFCReaderUsageDescription` and the entitlement `com.apple.developer.nfc.readersession.formats` with `TAG` alone (`NDEF` in that list is refused at upload). The build signs automatically (`-allowProvisioningUpdates`), which should add the NFC Tag Reading capability to the app's id by itself; **that is unproven until the first build**, which is why the tag is a commit of its own: if the build fails on signing, that commit is the one to take out.
+- **Never the name of another product** in the app, the listing or the review notes: a tag is "a tag", "an NFC tag".
+- The web preview holds up a pretend tag (`?mock=tagOther`, `tagRandom`, `tagCancel`, `noNfc` for the other cases).
+- Later, each its own piece of work: a holder to print (an NFC sticker and a magnet in a printed case; a phone cannot sense a plain magnet), and a place to order one.
 
 ### Push-ups, moved into the slot (asked for by the owner 2026-11-26, Pro; built then on `claude/project-thread-th5f6a` as test build 162, never tried on a phone)
 
@@ -896,13 +928,18 @@ The owner asked for "x amount of pushups in order to unlock for more minutes as 
 - `NSCameraUsageDescription` is in `app.json`. Before the version that carries this goes to Apple: a line in the review notes and the privacy policy that the camera counts push-ups on the phone and nothing is kept.
 - A copy saved by build 162 with push-ups chosen (as `earnWith`) is read as push-ups.
 
-Not in this, each waiting for the owner's answer: a place to choose the unlock lengths (they cannot be changed from the app yet), and any further way (a tap on an NFC tag is the next asked for).
+### What was checked, and what a phone still has to show
 
-Checked: 441 unit tests, types, lint, the release check, the store check, both exports, 19 browser steps and 37 browser scenes (four of them new, for push-ups, with the web preview's stand-in camera). `ways.test.ts` and the store's tests also plug in a made-up way: the lock screen, the notification and the Pro rule follow it. One test changed its footing: the list of keyboard screens (`freshStart.test.ts`) now takes a text field in `src/ui/ways` as a keyboard on the unlock screen, where it used to find it in `puzzle.tsx` itself. **Not checked: an iPhone build.** The Swift is as it was in build 162, which compiled, but no build has been made from this branch, and the counting has never been tried by a person doing push-ups.
+Checked: 467 unit tests, types, lint, the release check, the store check, both exports, 19 browser steps and 45 browser scenes (twelve of them for the ways: push-ups with the web preview's stand-in camera, the lengths, typing, a pause with the browser's clock moved on, a tag with a pretend tag, and the App Store copy). `ways.test.ts` and the store's tests also plug in a made-up way: the lock screen, the notification, the Pro rule and the launch switch follow it. `nativeParts.test.ts` checks that every Swift module listed is there under the name the app asks for, and that iOS is told why the camera and the tag reader are used. One test changed its footing: the list of keyboard screens (`freshStart.test.ts`) takes a text field in `src/ui/ways` as a keyboard on the unlock screen.
 
-To check on a phone, once there is a build (test builds: Settings > Developer, "Pretend Pro is bought" if Push-ups shows PRO):
-1. Sums as before: with an empty battery, "Solve 3 sums for 15 more minutes" on Today and the lock screen, three sums earn 15 minutes, and the next offer is 5 sums for 10.
-2. Settings > Earn time > Push-ups, then "Try it now": the camera question shows once, then 3 push-ups with the phone flat under your face count 1, 2, 3 and say "3 push-ups counted".
-3. Small dips, or lifting your head without going down, don't count.
-4. With an empty battery: Today and the lock screen say "Do 10 push-ups for 15 more minutes"; 10 push-ups earn the 15 minutes and the apps open.
-5. The screen doesn't dim or lock during the push-ups.
+**Not checked: an iPhone build.** No build has been made from this branch (the owner, 2026-11-30: no build until asked for). The push-up Swift is as it was in build 162, which compiled, and its counting has never been tried by a person doing push-ups. The tag's Swift has never been compiled at all.
+
+Before a version that carries a launched way goes to Apple: a line in the review notes and the privacy policy for the camera (it counts push-ups on the phone, nothing is kept) and for the tag reader (it reads the serial number of the person's own tag, which stays on the phone), and a word in the listing for each launched way.
+
+To check on a phone, once there is a build. The owner tests with sums, and takes the other ways one at a time (test builds: Settings > Developer, "Pretend Pro is bought" if a way shows PRO):
+1. **Sums, as before:** with an empty battery, "Solve 3 sums for 15 more minutes" on Today and the lock screen, three sums earn 15 minutes, and the next offer is 5 sums for 10.
+2. **Lengths:** Settings > Earn time > "5 minutes every time"; with an empty battery the offer is 3 sums for 5 more minutes, and the apps open for 5.
+3. **Push-ups:** Earn time > Push-ups > "Try it now": the camera question shows once, then 3 push-ups with the phone flat under your face count 1, 2, 3. Small dips, or lifting your head without going down, don't count. With an empty battery, 10 push-ups earn the 15 minutes. The screen doesn't dim or lock meanwhile.
+4. **Typing:** Earn time > Typing > "Try it now": the keyboard doesn't correct or finish words, a wrong word turns the field red, the sentence goes through by itself. With an empty battery, 2 sentences earn the 15 minutes, and nothing is hidden under the keyboard.
+5. **Pause:** with an empty battery, "Take a 1-minute pause for 15 more minutes"; lock the phone for a minute, come back, and the 15 minutes start then.
+6. **Tag** (an NFC sticker is needed): Earn time > Tag > "Scan a tag to pair it", twice; "Try it now" reads it. With an empty battery, "Scan my tag" opens the apps with that tag and not with another. A bank card is refused at pairing.

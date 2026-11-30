@@ -6,7 +6,8 @@
     "modules": [
       "PlainlimitWidgetsModule",
       "PlainlimitIconsModule",
-      "PlainlimitPushUpsModule"
+      "PlainlimitPushUpsModule",
+      "PlainlimitTagModule"
     ]
   }
 }

@@ -732,7 +732,7 @@ async function main() {
     await page.getByRole('radio', { name: 'Push-ups', exact: true }).click();
     await see(page, 'The front camera counts each push-up.');
     await see(page, '10 push-ups for 15 minutes, then 15 push-ups for 10, then 20 push-ups for 5.');
-    await see(page, 'Test build. Not in the App Store copy yet: Push-ups, Typing, Pause.');
+    await see(page, 'Test build. Not in the App Store copy yet: Push-ups, Typing, Pause, Tag.');
     await see(page, 'Second thought still asks for one sum.');
     await shot(page, 'p01-earn-time-push-ups', true);
     await page.getByRole('button', { name: 'Try it now', exact: true }).click();
@@ -813,8 +813,8 @@ async function main() {
     await page.getByRole('radio', { name: 'Push-ups, Pro', exact: true }).click();
     await page.getByTestId('pro-screen').waitFor();
     await see(page, 'Ways to earn time');
-    await see(page, 'Push-ups, typing or a pause instead of sums, and shorter unlocks.');
-    await page.getByRole('img', { name: 'Ways to earn time: Push-ups, Typing, Pause.', exact: false }).waitFor();
+    await see(page, 'Push-ups, typing, a pause or a tag instead of sums, and shorter unlocks.');
+    await page.getByRole('img', { name: 'Ways to earn time: Push-ups, Typing, Pause, Tag.', exact: false }).waitFor();
     await shot(page, 'p08-pro-push-ups');
     await context.close();
     // Pro gone (a refund): Today offers sums again.
@@ -971,6 +971,118 @@ async function main() {
     await screen.context.close();
   });
 
+  // A tag, a way to unlock (Pro): the web preview holds up a pretend tag half a second after a scan is asked for (src/platform/tag.ts).
+  const TAG = '04A1B2C3D4E5F6';
+  const tagDoc = (extra) => {
+    const saved = wayDoc('tag', extra);
+    saved.settings.tagId = TAG;
+    return saved;
+  };
+
+  await scenario('a tag (Pro): paired on Earn time with two scans, tried there, then offered on Today and scanned to earn the time', async () => {
+    const { page, context } = await open(doc({ used: 60 }));
+    await tab(page, 'Settings');
+    await page.getByRole('button', { name: 'Earn time, Normal sums', exact: true }).click();
+    await page.getByRole('radio', { name: 'Tag', exact: true }).click();
+    // Nothing is chosen until a tag is paired.
+    await see(page, 'Put an NFC tag somewhere away from where you use your phone');
+    await page.getByRole('radio', { name: 'Sums', exact: true, checked: true }).waitFor();
+    await shot(page, 'g01-earn-time-tag-pairing', true);
+    await page.getByRole('button', { name: 'Scan a tag to pair it', exact: true }).click();
+    await see(page, 'Tag read. Scan it once more, to check it reads the same every time.');
+    await page.getByRole('button', { name: 'Scan it again to check', exact: true }).click();
+    await see(page, 'Paired with the tag ending D4E5F6.');
+    await page.getByRole('radio', { name: 'Tag', exact: true, checked: true }).waitFor();
+    await see(page, 'A scan of your tag for 15 minutes, then 10, then 5.');
+    await page.getByRole('button', { name: 'Pair a different tag', exact: true }).waitFor();
+    await shot(page, 'g02-earn-time-tag-paired', true);
+    await page.getByRole('button', { name: 'Try it now', exact: true }).click();
+    await see(page, 'Try your tag');
+    await page.getByRole('button', { name: 'Scan my tag', exact: true }).click();
+    await see(page, 'Tag read');
+    await see(page, "When your battery is empty, it's a scan of your tag for 15 more minutes.");
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.getByRole('button', { name: 'Try it now', exact: true }).waitFor();
+    // Another way and back: the tag is still paired, and is chosen with one tap.
+    await page.getByRole('radio', { name: 'Sums', exact: true }).click();
+    await page.getByRole('radio', { name: 'Sums', exact: true, checked: true }).waitFor();
+    await page.getByRole('radio', { name: 'Tag', exact: true }).click();
+    await page.getByRole('radio', { name: 'Tag', exact: true, checked: true }).waitFor();
+    await page.goBack();
+    await page.getByRole('button', { name: 'Earn time, Tag', exact: true }).waitFor();
+    await see(page, 'Scan your tag to get 15 more minutes');
+    await context.close();
+
+    const empty = await open(tagDoc({ used: 200 }));
+    await empty.page.getByRole('button', { name: 'Scan your tag for 15 more minutes', exact: true }).click();
+    await see(empty.page, 'Earn 15 minutes');
+    await see(empty.page, 'Go to your tag and scan it. Adds 15 minutes now; your battery still refills at 6:00 AM.');
+    // The tag is the key: sums are not offered in its place.
+    if ((await empty.page.getByRole('button', { name: 'Do sums this time', exact: true }).count()) > 0) throw new Error('sums offered in place of the tag');
+    await shot(empty.page, 'g03-tag');
+    await empty.page.getByRole('button', { name: 'Scan my tag', exact: true }).click();
+    await see(empty.page, '15 minutes earned');
+    await see(empty.page, "Next time it's a scan of your tag for 10 minutes.");
+    await empty.context.close();
+
+    const screen = await open(tagDoc({ used: 200 }), '');
+    await screen.page.goto(url + 'screens/empty');
+    await see(screen.page, 'Scan your tag for 15 more minutes, or wait until it recharges at 6:00 AM.');
+    await screen.context.close();
+  });
+
+  await scenario('a tag: another tag earns nothing; a card that reads differently each time is not paired; a closed sheet changes nothing', async () => {
+    const other = await open(tagDoc({ used: 200 }), '?mock=tagOther');
+    await other.page.getByRole('button', { name: 'Scan your tag for 15 more minutes', exact: true }).click();
+    await other.page.getByRole('button', { name: 'Scan my tag', exact: true }).click();
+    await see(other.page, 'That’s a different tag. Scan the one you paired.');
+    await shot(other.page, 'g04-tag-different');
+    if ((await other.page.getByText('minutes earned', { exact: false }).count()) > 0) throw new Error('another tag earned the time');
+    await other.context.close();
+
+    const random = await open(doc({ used: 60 }), '?mock=tagRandom');
+    await tab(random.page, 'Settings');
+    await random.page.getByRole('button', { name: 'Earn time, Normal sums', exact: true }).click();
+    await random.page.getByRole('radio', { name: 'Tag', exact: true }).click();
+    await random.page.getByRole('button', { name: 'Scan a tag to pair it', exact: true }).click();
+    await random.page.getByRole('button', { name: 'Scan it again to check', exact: true }).click();
+    await see(random.page, 'That read differently the second time');
+    await random.page.getByRole('button', { name: 'Scan a tag to pair it', exact: true }).waitFor();
+    await random.page.getByRole('radio', { name: 'Sums', exact: true, checked: true }).waitFor();
+    await shot(random.page, 'g05-tag-not-paired', true);
+    await random.context.close();
+
+    const cancel = await open(doc({ used: 60 }), '?mock=tagCancel');
+    await tab(cancel.page, 'Settings');
+    await cancel.page.getByRole('button', { name: 'Earn time, Normal sums', exact: true }).click();
+    await cancel.page.getByRole('radio', { name: 'Tag', exact: true }).click();
+    await cancel.page.getByRole('button', { name: 'Scan a tag to pair it', exact: true }).click();
+    await cancel.page.waitForTimeout(900);
+    await cancel.page.getByRole('button', { name: 'Scan a tag to pair it', exact: true }).waitFor();
+    if ((await cancel.page.getByText('Paired with', { exact: false }).count()) > 0) throw new Error('a closed sheet paired a tag');
+    await cancel.context.close();
+  });
+
+  await scenario('a tag is not offered where nothing can read one (an iPad), and a saved one goes back to sums; nothing can be paired on an empty battery', async () => {
+    const { page, context } = await open(tagDoc({ used: 60 }), '?mock=noNfc');
+    await tab(page, 'Settings');
+    await see(page, 'Solve sums to get 15 more minutes');
+    await page.getByRole('button', { name: 'Earn time, Normal sums', exact: true }).click();
+    await page.getByRole('radio', { name: 'Pause', exact: true }).waitFor();
+    if ((await page.getByRole('radio', { name: 'Tag', exact: true }).count()) > 0) throw new Error('a tag is offered with no reader');
+    await context.close();
+
+    const locked = await open(tagDoc({ used: 200 }), '?mock=counting');
+    await tab(locked.page, 'Settings');
+    await locked.page.getByRole('button', { name: 'Earn time, Tag', exact: true }).click();
+    await see(locked.page, 'The battery is empty, so this is locked until it recharges.');
+    const pair = locked.page.getByRole('button', { name: 'Pair a different tag', exact: true });
+    await pair.waitFor();
+    if (!(await pair.isDisabled())) throw new Error('a tag can be paired on an empty battery');
+    await shot(locked.page, 'g06-tag-locked', true);
+    await locked.context.close();
+  });
+
   // The App Store copy ("?mock=store" stands in for it): only the ways switched on for the launch (ways.ts, `launched`).
   await scenario('the App Store copy offers only the ways passed for the launch: no chooser, sums for a way saved in a test build, and a Pro card that names none', async () => {
     const { page, context } = await open(wayDoc('pushUps', { used: 60 }), '?mock=store', PHONE, { withPro: false });
@@ -979,7 +1091,7 @@ async function main() {
     await page.getByRole('button', { name: 'Earn time, Normal sums, Pro', exact: true }).click();
     await see(page, 'How long each unlock lasts');
     await see(page, 'How hard the sums are');
-    for (const gone of ['Earn it with', 'Push-ups', 'Typing', 'Pause', 'Test build']) {
+    for (const gone of ['Earn it with', 'Push-ups', 'Typing', 'Pause', 'Tag', 'Test build']) {
       if ((await page.getByText(gone, { exact: false }).count()) > 0) throw new Error(`the App Store copy shows "${gone}"`);
     }
     await shot(page, 's01-earn-time-app-store-copy', true);
@@ -988,7 +1100,7 @@ async function main() {
     await see(page, 'Shorter unlocks');
     await see(page, '10 or 5 minutes every time you earn more, instead of 15, 10, then 5.');
     await see(page, 'Unlock all six');
-    for (const gone of ['push-ups', 'Typing', 'a pause']) {
+    for (const gone of ['push-ups', 'Typing', 'a pause', 'a tag']) {
       if ((await page.getByText(gone, { exact: false }).count()) > 0) throw new Error(`the App Store copy's Pro screen names "${gone}"`);
     }
     await shot(page, 's02-pro-app-store-copy');

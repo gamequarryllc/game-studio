@@ -15,7 +15,13 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
-        "NSCameraUsageDescription": "Plainlimit counts your push-ups with the front camera when you earn more time. The picture stays on your iPhone and is never saved or sent."
+        "NSCameraUsageDescription": "Plainlimit counts your push-ups with the front camera when you earn more time. The picture stays on your iPhone and is never saved or sent.",
+        "NFCReaderUsageDescription": "Plainlimit reads the NFC tag you paired when you scan it to earn more time. Nothing is written to the tag."
+      },
+      "entitlements": {
+        "com.apple.developer.nfc.readersession.formats": [
+          "TAG"
+        ]
       },
       "privacyManifests": {
         "NSPrivacyTracking": false,

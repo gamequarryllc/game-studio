@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { pauseClock } from '@/domain/pause';
@@ -15,6 +15,7 @@ import { settingsLocked, store } from '@/state/store';
 import { FloorPicture } from '@/ui/FloorPicture';
 import { Icon } from '@/ui/icons';
 import { BigButton, Card, Label, Lead, Page, Pills, ProBadge, Title } from '@/ui/kit';
+import { TagPairing } from '@/ui/TagPairing';
 import { c, display } from '@/ui/theme';
 import { useDay } from '@/ui/useDay';
 import { WAY_ICON } from '@/ui/wayIcons';
@@ -28,6 +29,9 @@ import { WAY_ICON } from '@/ui/wayIcons';
 // Second thought always asks for one. Up to build 137 the sums were a card on
 // the Advanced page, which the owner had taken apart (2026-11-22: the extras
 // were "kind of hidden" there).
+//
+// A tag is the one way that is not chosen with a tap alone: it needs a tag
+// paired first (src/ui/TagPairing.tsx), and pairing one chooses it.
 
 /** The ways offered in this copy of the app. With only sums there is nothing to choose, and no chooser. */
 const OFFERED = waysHere();
@@ -48,7 +52,15 @@ export default function EarnTime() {
   const lengths = lengthsOf(settings);
   // Easy and hard sums are Pro: without it, choosing one shows what Pro adds.
   const chooseLevel = (next: SumLevel) => (next === 'normal' || isPro ? store.setSumLevel(next) : router.push('/pro?show=sums'));
-  const chooseWay = (next: WayId) => (!WAYS[next].pro || isPro ? store.setUnlockWay(next) : router.push('/pro?show=earn'));
+  // The tag's tile was tapped with no tag paired yet: its pairing is shown, and the way stays as it was until a tag is paired.
+  const [pairing, setPairing] = useState(false);
+  const chooseWay = (next: WayId) => {
+    if (WAYS[next].pro && !isPro) return router.push('/pro?show=earn');
+    const needsTag = next === 'tag' && !settings.tagId;
+    setPairing(needsTag);
+    if (!needsTag) store.setUnlockWay(next);
+  };
+  const tagShown = way.id === 'tag' || pairing;
   const chooseLengths = (next: UnlockLengths) => (next === DEFAULT_LENGTHS || isPro ? store.setUnlockLengths(next) : router.push('/pro?show=earn'));
   const about = ABOUT[way.id];
 
@@ -95,7 +107,20 @@ export default function EarnTime() {
               <View key={`filler-${i}`} style={[styles.choice, styles.filler]} />
             ))}
           </View>
-          {about ? (
+          {tagShown ? (
+            <View style={{ gap: 12, marginTop: 4 }}>
+              <TagPairing
+                tagId={settings.tagId}
+                locked={locked}
+                accent={accent}
+                onPaired={(id) => {
+                  store.pairTag(id);
+                  setPairing(false);
+                }}
+              />
+              {way.id === 'tag' ? <BigButton quiet label="Try it now" onPress={() => router.push('/puzzle?try=tag')} /> : null}
+            </View>
+          ) : about ? (
             <View style={{ gap: 12, marginTop: 4 }}>
               {about.picture?.(accent)}
               <Text style={styles.line}>{about.line}</Text>
@@ -135,7 +160,7 @@ export default function EarnTime() {
   );
 }
 
-/** What is said about a way under the choice, once it is the one chosen. Sums need no telling: their own card is below. */
+/** What is said about a way under the choice, once it is the one chosen. Sums need no telling: their own card is below. A tag has its pairing there instead. */
 const ABOUT: Partial<Record<WayId, { picture?: (accent: string) => ReactNode; line: string }>> = {
   pushUps: {
     picture: (accent) => <FloorPicture accent={accent} k={0.9} />,

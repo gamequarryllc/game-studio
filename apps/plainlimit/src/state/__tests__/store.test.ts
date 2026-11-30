@@ -1050,6 +1050,62 @@ describe('ways to unlock', () => {
     expect(second.store.get().doc.settings.unlockWay).toBe('typing');
   });
 
+  describe('a tag', () => {
+    const TAG = '04A1B2C3D4E5F6';
+    // A test build on an iPhone: the tag is not in the App Store copy yet, and needs an NFC reader.
+    const withReader = (nfc: boolean) => () => jest.doMock('@/platform/tag', () => ({ TAG_AVAILABLE: nfc }));
+    const testPhone = () => {
+      const phone = fakePhone();
+      phone.DEV_TOOLS = true;
+      return phone;
+    };
+
+    it('is chosen by pairing one, with Pro; it cannot be chosen with no tag paired', async () => {
+      const phone = testPhone();
+      const { store } = load(phone, saved(30), fakeAsk(), withReader(true));
+      await store.start();
+      store.setPro(false, true);
+      store.pairTag(TAG);
+      expect(store.get().doc.settings.tagId).toBeUndefined();
+      store.setPro(true, true);
+      store.setUnlockWay('tag');
+      expect(store.get().doc.settings.unlockWay).toBeUndefined();
+      store.pairTag('not a tag');
+      expect(store.get().doc.settings.tagId).toBeUndefined();
+      // Pairing keeps the tag's number and makes the tag the way; the lock screens say so.
+      store.pairTag('04:a1:b2:c3:d4:e5:f6');
+      expect(store.get().doc.settings).toMatchObject({ unlockWay: 'tag', tagId: TAG });
+      expect(phone.refreshScreens).toHaveBeenLastCalledWith(expect.objectContaining({ unlockWay: 'tag', tagId: TAG }), 0);
+      // Another way, and back again: the tag is still paired.
+      store.setUnlockWay('sums');
+      expect(store.get().doc.settings.tagId).toBe(TAG);
+      expect('unlockWay' in store.get().doc.settings).toBe(false);
+      store.setUnlockWay('tag');
+      expect(store.get().doc.settings.unlockWay).toBe('tag');
+    });
+
+    it('cannot be paired or swapped while the battery is empty', async () => {
+      const { store } = load(testPhone(), withChoice(180, { unlockWay: 'tag', tagId: TAG }), fakeAsk(), withReader(true));
+      await store.start();
+      store.setPro(true, true);
+      store.pairTag('04FFEEDDCCBBAA');
+      expect(store.get().doc.settings.tagId).toBe(TAG);
+      store.setUnlockWay('sums');
+      expect(store.get().doc.settings.unlockWay).toBe('tag');
+    });
+
+    it('goes back to sums on a device that cannot read tags, and cannot be paired there', async () => {
+      const phone = testPhone();
+      const { store } = load(phone, withChoice(30, { unlockWay: 'tag', tagId: TAG }), fakeAsk(), withReader(false));
+      await store.start();
+      store.setPro(true, true);
+      expect('unlockWay' in store.get().doc.settings).toBe(false);
+      store.pairTag(TAG);
+      store.setUnlockWay('tag');
+      expect('unlockWay' in store.get().doc.settings).toBe(false);
+    });
+  });
+
   it('they are closed while the battery is empty', async () => {
     const { store } = load(fakePhone(), saved(180), fakeAsk(), plugIn);
     await store.start();
