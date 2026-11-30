@@ -2,11 +2,16 @@
 // week and record written straight into its storage, stands in for a phone that
 // is counting ("?mock=counting,store": no test tools, no box for the list only a
 // phone can draw), photographs its screens and sets each under a short caption
-// on a 1320 x 2868 page (the 6.9-inch iPhone size App Store Connect asks for),
-// inside a plain phone outline with a status bar, on the dark ground lit in the
-// colour the picture is about. Some pictures are drawn instead (e2e/store-drawn.cjs):
-// the essentials beside two batteries, the rising cost of each unlock, the Second
-// thought screen and the widgets, which only an iPhone draws.
+// on a 1320 x 2868 page (the 6.9-inch iPhone size App Store Connect asks for).
+//
+// The first three tell setup's story in setup's order, with setup's own words and
+// pictures (src/ui/Story.tsx): your screen time is a battery; your essential apps
+// don't count; it's full again every morning. The owner asked for the store to
+// tell the same story as setup (2026-11-27). Those pictures are photographed from
+// setup and set large on the page; the rest sit in a plain phone outline with a
+// status bar, on the dark ground lit in the colour the picture is about. Some are
+// drawn (e2e/store-drawn.cjs): the rising cost of each unlock and the widgets,
+// which only an iPhone draws.
 //
 //   APP_BASE_URL=/game-studio/apps/plainlimit EXPO_OFFLINE=1 npx expo export --platform web
 //   node e2e/store-shots.cjs [out folder]      (default: store/plainlimit/screenshots)
@@ -20,7 +25,7 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const { listen } = require('./serve.cjs');
-const { essentialsHtml, ladderHtml, secondThoughtScreen, homeScreen, GLOW, PRO_GOLD, hexA } = require('./store-drawn.cjs');
+const { ladderHtml, homeScreen, GLOW, PRO_GOLD, hexA } = require('./store-drawn.cjs');
 
 const OUT = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', '..', 'store', 'plainlimit', 'screenshots'));
 const RAW = fs.mkdtempSync(path.join(os.tmpdir(), 'plainlimit-store-'));
@@ -37,19 +42,19 @@ const SCREEN = { width: 393, height: 852 };
 const APP = { width: SCREEN.width, height: SCREEN.height - STATUS };
 const GROUND = '#0E1011';
 
-// Search results show the first three. The Essentials screen itself is left out: its steps name other companies'
-// apps and read like a manual at this size (the fresh-eyes review, 2026-11-16); the drawn first picture says what
-// it is for instead (the owner's pick, 2026-11-19). Each picture is one of: `raw` (a photographed screen in the
-// phone), `screen` (a drawn screen in the phone), `drawn` (a drawn picture in place of the phone), or `drawn` with
-// `raw` and `phoneTop` (the picture above, the top of the phone below it). `*words*` in a caption are lit in `glow`.
-// `pro` marks a Pro feature, as App Review asks (guideline 2.3.2). The captions state what Plainlimit does, never a
-// comparison with other apps. The last one is the owner's own story (2026-11-22).
+// Search results show the first three, so they are setup's story. Each picture is one of: `story` (setup's picture
+// for that step, set large with no phone), `raw` (a photographed screen in the phone), `screen` (a drawn screen in the
+// phone), or `drawn` with `raw` and `phoneTop` (the picture above, the top of the phone below it). `*words*` in a
+// caption are lit in `glow`. `pro` marks a Pro feature, as App Review asks (guideline 2.3.2). The captions state what
+// Plainlimit does, never a comparison with other apps. The last one is the owner's own story (2026-11-22).
+const SUN = '#F5C451';
+const FREE = '#57E389';
 const SHOTS = [
-  { file: '01-essentials', drawn: essentialsHtml, glow: GLOW[6], caption: 'Your essentials\n*never count.*' },
-  { file: '02-today', raw: 'today', glow: GLOW[5], caption: 'One battery a day\nfor *everything else.*' },
-  { file: '03-unlocks', drawn: ladderHtml, raw: 'sums', phoneTop: 1760, glow: GLOW[1], caption: 'Each unlock gets\n*shorter and harder.*' },
-  { file: '04-empty', raw: 'empty', glow: GLOW[0], caption: 'When it runs out,\n*the scroll locks.*' },
-  { file: '05-second-thought', screen: secondThoughtScreen, glow: '#A27BFF', pro: true, caption: 'A *second thought*\nbefore you scroll.' },
+  { file: '01-battery', story: 'welcome', glow: GLOW[6], caption: 'Your screen time\n*is a battery.*', sub: 'Using your apps drains it.\nWhen it\u2019s empty, they lock.' },
+  { file: '02-essentials', story: 'free', glow: FREE, caption: 'Your essential apps\n*don\u2019t count.*', sub: 'Use your phone. Don\u2019t abuse it.' },
+  { file: '03-morning', story: 'morning', glow: SUN, caption: 'Full again\n*every morning.*', sub: 'A late night never eats into tomorrow.' },
+  { file: '04-today', raw: 'today', glow: GLOW[5], caption: 'See what\u2019s left\n*at a glance.*' },
+  { file: '05-unlocks', drawn: ladderHtml, raw: 'sums', phoneTop: 1760, glow: GLOW[1], caption: 'Each unlock gets\n*shorter and harder.*' },
   { file: '06-widget', screen: homeScreen, glow: GLOW[5], caption: 'Your battery on\nyour *Home Screen.*' },
   { file: '07-history', raw: 'record', glow: GLOW[6], caption: 'Made by a phone addict,\n*for phone addicts.*', sub: 'No account. No ads. No subscription.' },
 ];
@@ -167,7 +172,39 @@ async function main() {
     };
     const tab = (page, name) => page.getByRole('tab', { name, exact: true }).click();
 
-    // 1: an ordinary morning, 47 minutes into a 3 h 30 min day.
+    // Setup's story, as a new phone first opens it: each step's picture, from under its heading to the line under the
+    // picture, the full width of the screen (the ground is the page's own). Four pixels a point, so the picture is
+    // drawn larger than the page needs and set down, never blown up. Reduce Motion, so every row is in place at once.
+    {
+      const context = await browser.newContext({ viewport: APP, deviceScaleFactor: 4, isMobile: true, hasTouch: true, userAgent: UA, colorScheme: 'dark', locale: 'en-US', reducedMotion: 'reduce' });
+      await context.clock.install({ time: NOW });
+      const page = await context.newPage();
+      page.setDefaultTimeout(10000);
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(url + '?mock=counting,store');
+      const steps = [
+        { name: 'welcome', heading: 'Your screen time', under: () => page.getByText('Using your apps drains it', { exact: false }) },
+        { name: 'free', heading: 'Your essential apps', under: () => page.getByText('Use your phone.', { exact: false }) },
+        { name: 'morning', heading: 'Full again', under: () => page.getByText('Your battery recharges at', { exact: false }) },
+      ];
+      for (const [i, step] of steps.entries()) {
+        if (i > 0) await page.getByRole('button', { name: 'Next', exact: true }).click();
+        const heading = page.getByText(step.heading, { exact: false }).first();
+        await heading.waitFor();
+        await page.waitForTimeout(900);
+        const top = await heading.boundingBox();
+        const under = await step.under().first().boundingBox();
+        // From the heading's top, with the heading itself hidden: the page sets its own words there, and fades out
+        // setup's light behind them (the ground under setup's heading is lit; the page's is not).
+        await heading.evaluate((el) => (el.style.visibility = 'hidden'));
+        await page.screenshot({ path: path.join(RAW, `story-${step.name}.png`), clip: { x: 0, y: top.y, width: APP.width, height: under.y - 6 - top.y } });
+        fs.writeFileSync(path.join(RAW, `story-${step.name}.json`), JSON.stringify({ fade: top.height + 6 }));
+        await heading.evaluate((el) => (el.style.visibility = ''));
+      }
+      await context.close();
+    }
+
+    // Today: an ordinary morning, 47 minutes into a 3 h 30 min day.
     {
       const { page, context } = await open(doc(47));
       await page.getByText('Plenty left').first().waitFor();
@@ -175,16 +212,7 @@ async function main() {
       await context.close();
     }
 
-    // 2: the battery empty, with "Work for it" (as Settings shows next), so the
-    // screen leads on to the sums.
-    {
-      const { page, context } = await open(doc(GOAL));
-      await page.getByRole('button', { name: /Solve 3 sums/ }).first().waitFor();
-      await raw(page, 'empty');
-      await context.close();
-    }
-
-    // 3: History: 23 days without an emergency pass, and twelve weeks day by day.
+    // History: 23 days without an emergency pass, and twelve weeks day by day.
     {
       const { page, context } = await open(doc(47));
       await page.getByRole('button', { name: /^History/ }).first().click();
@@ -203,7 +231,7 @@ async function main() {
       await context.close();
     }
 
-    // 4: "Work for it" when empty: the sums, with the first answer being typed.
+    // "Work for it" when empty: the sums, with the first answer being typed.
     {
       const { page, context } = await open(doc(GOAL));
       await page.getByRole('button', { name: /Solve 3 sums/ }).click();
@@ -226,7 +254,13 @@ async function main() {
       const img = shot.raw ? fs.readFileSync(path.join(RAW, `${shot.raw}.png`)).toString('base64') : null;
       let picture;
       let phoneTop = shot.sub ? 520 : 450;
-      if (shot.drawn) {
+      if (shot.story) {
+        // Setup's picture across the page, in the middle of the room under the words.
+        const story = fs.readFileSync(path.join(RAW, `story-${shot.story}.png`)).toString('base64');
+        const { fade } = JSON.parse(fs.readFileSync(path.join(RAW, `story-${shot.story}.json`), 'utf8'));
+        const mask = `linear-gradient(to bottom, transparent 0, #000 ${Math.round((fade * PAGE.width) / APP.width)}px)`;
+        picture = `<div class="story"><img src="data:image/png;base64,${story}" style="-webkit-mask-image:${mask};mask-image:${mask}"></div>`;
+      } else if (shot.drawn) {
         picture = shot.drawn();
         if (img) {
           picture += phoneHtml({ img });
@@ -238,12 +272,14 @@ async function main() {
       const lit = (line) => line.replace(/\*([^*]+)\*/g, `<span style="color:${shot.glow};text-shadow:0 0 40px ${hexA(shot.glow, 0.45)}">$1</span>`);
       const lines = shot.caption.split('\n').map((l) => `<div class="line">${lit(l)}</div>`).join('');
       const pro = shot.pro ? `<div class="pro">PRO</div>` : '';
-      const sub = shot.sub ? `<div class="sub">${shot.sub}</div>` : '';
+      const sub = shot.sub ? `<div class="sub">${shot.sub.replace(/\n/g, '<br>')}</div>` : '';
       await sheet.setContent(`<!doctype html><html><head><style>
         @font-face { font-family: Display; font-weight: 700; src: url(data:font/ttf;base64,${font}); }
         @font-face { font-family: Display; font-weight: 600; src: url(data:font/ttf;base64,${semi}); }
         html, body { margin: 0; width: ${PAGE.width}px; height: ${PAGE.height}px; overflow: hidden;
-                     background: radial-gradient(1300px 1100px at 50% 1500px, ${hexA(shot.glow, 0.13)} 0%, ${hexA(shot.glow, 0)} 70%), ${GROUND}; }
+                     background: ${shot.story ? GROUND : `radial-gradient(1300px 1100px at 50% 1500px, ${hexA(shot.glow, 0.13)} 0%, ${hexA(shot.glow, 0)} 70%), ${GROUND}`}; }
+        .story { position: absolute; left: 0; right: 0; top: 380px; bottom: 140px; display: flex; align-items: center; justify-content: center; }
+        .story img { width: ${PAGE.width}px; display: block; }
         .top { position: absolute; top: ${shot.pro ? 120 : 170}px; left: 60px; right: 60px; text-align: center; }
         .caption { font: 700 96px/108px Display, sans-serif; letter-spacing: -2px; color: #F4F5F2; }
         .line { white-space: nowrap; }

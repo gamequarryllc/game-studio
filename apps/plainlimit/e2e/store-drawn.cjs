@@ -12,8 +12,9 @@
 //   (targets/widget/PlainlimitWidget.swift).
 //
 // Only an iPhone draws the last two, so they are drawn here from the same words
-// and colours. App tiles are plain glyphs, so no other company's icon appears,
-// and the words state what Plainlimit does, never a comparison with other apps.
+// and colours. The Home Screen's apps are the pictures setup itself shows
+// (assets/images/apps, redrawn), and the words state what Plainlimit does, never
+// a comparison with other apps.
 
 const fs = require('fs');
 const path = require('path');
@@ -32,7 +33,7 @@ const SHELL = '#E9ECEA';
 const SLOT = 'rgba(255,255,255,0.2)';
 const PRO_GOLD = '#F6C744';
 
-const ICON = path.join(__dirname, '..', 'assets', 'images', 'icon.png');
+const APPS = path.join(__dirname, '..', 'assets', 'images', 'apps');
 
 /** Today's battery (GlowBattery.tsx) at a height: a pale casing, cells that shine, used cells as faint slots. */
 function glowBattery(lit, h, color = GLOW[lit]) {
@@ -191,17 +192,23 @@ function widgetGround(color, x, y, r) {
   return `background:radial-gradient(${r}px ${r}px at ${x} ${y}, ${hexA(color, 0.3)} 0%, ${hexA(color, 0)} 100%), linear-gradient(#151B18, #090C0B);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08)`;
 }
 
-/** The medium and small widgets with five cells left, on a plain Home Screen, at 393 x 852 points. */
+/** An app's picture as setup and the Essentials screen draw it (src/ui/BrandApp.tsx), `size` points square. */
+function brandIcon(name, size) {
+  const png = fs.readFileSync(path.join(APPS, `${name}.png`)).toString('base64');
+  return `<div style="position:relative;width:${size}px;height:${size}px"><img src="data:image/png;base64,${png}" style="width:${size}px;height:${size}px;display:block"><div style="position:absolute;inset:0;border-radius:${(size * 0.2237).toFixed(1)}px;box-shadow:inset 0 0 0 0.5px rgba(255,255,255,0.18)"></div></div>`;
+}
+
+/**
+ * The medium and small widgets with five cells left, on a calm Home Screen, at 393 x 852 points: four apps beside the
+ * small widget and four in the dock, drawn as setup draws them (the owner, 2026-11-27: real-looking app icons, no
+ * made-up tiles; one thing to look at).
+ */
 function homeScreen() {
   const color = GLOW[5];
   const word = (size) => `font:700 ${size}px/${size * 1.08}px Display, sans-serif;letter-spacing:-0.4px;color:${color};text-shadow:0 0 9px ${hexA(color, 0.45)}`;
   const recharge = (size) => `font:600 ${size}px/1.2 Inter, system-ui, sans-serif;letter-spacing:-0.2px;white-space:nowrap;color:rgba(244,245,242,0.62)`;
-  const label = (text) => `<div style="margin-top:6px;text-align:center;font:500 12px/1 Inter, system-ui, sans-serif;color:${INK}">${text}</div>`;
-  const icon = fs.readFileSync(ICON).toString('base64');
-  const app = (glyph, bg, fg = '#FFFFFF') =>
-    `<div><div style="width:64px;height:64px;border-radius:15px;background:${bg};display:flex;align-items:center;justify-content:center">${svg(glyph, 34, fg, bg)}</div></div>`;
-  const tones = ['#2E3A47', '#3A3346', '#2F4038', '#463A2E', '#2E4246', '#41303A', '#33384A', '#3D4230', '#3B3A2E', '#2E3F44', '#3F2F3F', '#2F3A30'];
-  const glyphs = ['camera', 'music', 'mail', 'sun', 'game', 'clock', 'feed', 'play'];
+  const label = (text) => `<div style="margin-top:6px;text-align:center;font:500 12px/14px Inter, system-ui, sans-serif;color:${INK};white-space:nowrap">${text}</div>`;
+  const app = (name, title) => `<div style="width:64px">${brandIcon(name, 64)}${title ? label(title) : ''}</div>`;
   return `
     <div style="position:absolute;inset:0;background:radial-gradient(420px 380px at 20% 30%, #1F3B2C 0%, rgba(0,0,0,0) 100%), radial-gradient(420px 420px at 90% 85%, #23304A 0%, rgba(0,0,0,0) 100%), linear-gradient(#141A18, #0B0D0E)"></div>
     <div style="position:absolute;left:24px;right:24px;top:72px">
@@ -223,20 +230,14 @@ function homeScreen() {
       </div>
       ${label('Plainlimit')}
     </div>
-    <div style="position:absolute;left:213px;top:282px;width:156px;display:grid;grid-template-columns:64px 64px;gap:28px;justify-content:space-between">${glyphs
-      .slice(0, 4)
-      .map((g, i) => app(g, tones[i]))
-      .join('')}</div>
-    <div style="position:absolute;left:24px;right:24px;top:494px;display:flex;justify-content:space-between">${glyphs
-      .slice(4, 8)
-      .map((g, i) => app(g, tones[i + 4]))
-      .join('')}</div>
-    <div style="position:absolute;left:24px;right:24px;top:590px;display:flex;justify-content:space-between">${['sun', 'mail', 'clock', 'game']
-      .map((g, i) => app(g, tones[i + 8]))
-      .join('')}</div>
+    <div style="position:absolute;left:213px;top:282px;width:156px;display:grid;grid-template-columns:64px 64px;row-gap:16px;justify-content:space-between">
+      ${app('instagram', 'Instagram')}${app('youtube', 'YouTube')}${app('tiktok', 'TikTok')}${app('whatsapp', 'WhatsApp')}
+    </div>
+    <div style="position:absolute;left:0;right:0;bottom:130px;display:flex;justify-content:center;gap:9px">
+      <div style="width:7px;height:7px;border-radius:4px;background:${INK}"></div><div style="width:7px;height:7px;border-radius:4px;background:rgba(244,245,242,0.35)"></div>
+    </div>
     <div style="position:absolute;left:12px;right:12px;bottom:22px;height:92px;border-radius:34px;background:rgba(255,255,255,0.1);display:flex;align-items:center;justify-content:space-around;padding:0 6px">
-      <img src="data:image/png;base64,${icon}" style="width:64px;height:64px;border-radius:15px">
-      ${app('call', '#2C3D33')}${app('chat', '#2C3546')}${app('pin', '#40372C')}
+      ${app('phone')}${app('messages')}${app('maps')}${app('music')}
     </div>`;
 }
 
