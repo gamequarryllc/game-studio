@@ -5,6 +5,9 @@
 #   tools/ios_app_build.sh <slug> check        unsigned build: proves the app compiles and packages for iPhone
 #   tools/ios_app_build.sh <slug> testflight   signs with the App Store Connect API key and uploads to TestFlight
 #
+# Either way the app's own checks run first when it names some (`check:build`
+# in its package.json: its types and unit tests), and the build stops if they fail.
+#
 # Environment:
 #   FLAVOR         release (default for check) or playtest (default for testflight).
 #                  playtest = the Developer section is in the app (pretend Pro, the sample
@@ -82,6 +85,19 @@ echo "node $(node --version), CocoaPods $(pod --version)"
 
 say "Install the app's packages"
 (cd "$app" && quiet "$logs/npm.log" npm ci --no-audit --no-fund)
+
+# The app's own checks, if it names any (`check:build` in its package.json: its
+# types and its unit tests). The web workflow runs an app's tests on main only,
+# and TestFlight builds are made from branches: without this a build could reach
+# a phone with a failing test.
+if node -e 'process.exit((require(process.argv[1]).scripts || {})["check:build"] ? 0 : 1)' "$app/package.json"; then
+  say "The app's own checks (npm run check:build)"
+  (cd "$app" && quiet "$logs/check-build.log" npm run check:build) || {
+    echo "Stopping the build of $slug: its own checks did not pass (npm run check:build in apps/$slug)." >&2
+    exit 5
+  }
+  grep -E '^(Tests|Test Suites):' "$logs/check-build.log" | tail -2 || true
+fi
 
 if [ "$mode" = "testflight" ] && [ "$FLAVOR" = "release" ]; then
   say "Release check"

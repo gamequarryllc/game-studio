@@ -16,6 +16,8 @@ const os = require('os');
 const path = require('path');
 const { chromium } = require('playwright');
 
+// First, before anything asks the time: the run's clock is put at about noon, away from every recharge (clock.cjs).
+const { ZONE } = require('./clock.cjs');
 const { listen } = require('./serve.cjs');
 
 const SHOTS = process.env.SHOTS_DIR || fs.mkdtempSync(path.join(os.tmpdir(), 'plainlimit-shots-'));
@@ -40,7 +42,7 @@ async function main() {
   fs.mkdirSync(SHOTS, { recursive: true });
   const { server, url } = await listen(0);
   const browser = await chromium.launch();
-  const context = await browser.newContext({ viewport: PHONE, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA, colorScheme: 'dark', locale: 'en-US' });
+  const context = await browser.newContext({ viewport: PHONE, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA, colorScheme: 'dark', locale: 'en-US', timezoneId: ZONE });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   page.on('console', (m) => {

@@ -35,6 +35,11 @@ import { useDay } from '@/ui/useDay';
 // of the day's colour and everything was on one long scroll.
 
 export default function Today() {
+  // Asks the phone and the store as it draws whether counting is on and well, whether locks are held and whether a pass
+  // can be used: never kept from an earlier drawing. Today stays up behind the other tabs for as long as the app is open,
+  // and up to build 182 the React Compiler kept its first answers, so "Not counting" could neither come up nor go away
+  // until the app was closed (scripts/compiled-reads.cjs).
+  'use no memo';
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { now, settings, day, cells, fraction } = useDay();

@@ -1034,16 +1034,47 @@ function roundGoal(todayGoal: number): number {
   return registered > 0 ? registered : todayGoal;
 }
 
-export async function applyPlan(settings: Settings, topUpsSoFar: number, fresh = false, hold = false): Promise<boolean> {
+/**
+ * One registration at a time. Registering the day is a string of calls to the
+ * phone with waits between them (the essentials' timer, the day, the minutes,
+ * the rungs past the goal), and it can be asked for from several places close
+ * together: a goal changed twice, the app coming to the front while a setting
+ * is saved, counting again. Up to build 182 a second one started while the
+ * first was still between its calls; a goal that moved in the second starts a
+ * new round of checkpoint names (`startRound`), and the first then went on to
+ * register its remaining timers under the name it had read before, with the
+ * second's coming after or before in no sure order.
+ *
+ * With nothing under way a registration starts at once, as it always has. One
+ * asked for meanwhile waits its turn, and they run in the order asked, so the
+ * phone ends up with the latest settings. `turnOff` drops the ones waiting:
+ * counting that was switched off is not to come back on by itself.
+ */
+let registrations: Promise<void> = Promise.resolve();
+let stops = 0;
+function inTurn(job: () => Promise<boolean>): Promise<boolean> {
+  const idle = registering === 0;
+  const asked = stops;
   registering += 1;
-  try {
-    const ok = await registerPlan(settings, topUpsSoFar, fresh, hold);
-    if (ok && hasEssentials()) coverOnceSettled(settings, topUpsSoFar);
-    return ok;
-  } finally {
+  const turn = (idle ? job() : registrations.then(() => (stops === asked ? job() : false))).finally(() => {
     registering -= 1;
     registerFinishedAt = Date.now();
-  }
+  });
+  registrations = turn.then(
+    () => undefined,
+    () => undefined,
+  );
+  return turn;
+}
+
+async function registerAndSettle(settings: Settings, topUpsSoFar: number, fresh: boolean, hold: boolean): Promise<boolean> {
+  const ok = await registerPlan(settings, topUpsSoFar, fresh, hold);
+  if (ok && hasEssentials()) coverOnceSettled(settings, topUpsSoFar);
+  return ok;
+}
+
+export function applyPlan(settings: Settings, topUpsSoFar: number, fresh = false, hold = false): Promise<boolean> {
+  return inTurn(() => registerAndSettle(settings, topUpsSoFar, fresh, hold));
 }
 
 /**
@@ -1289,16 +1320,19 @@ function rounds(): Rounds {
  */
 export async function countAgain(settings: Settings, topUpsSoFar: number, periodStart: Date): Promise<boolean> {
   if (!SCREEN_TIME_AVAILABLE) return false;
-  try {
-    // Counting again is to drop a figure that can't be true: nothing held from before may keep it up.
-    forget('roundFloor');
-    for (const report of doubtful(phoneReports(), roundGoal(settings.goalMinutes), round(), dayStartOf(periodStart), savedGuard(), registeredAt(), reReportsFrom())) {
-      DeviceActivity.userDefaultsRemove(`events_${ACTIVITY}_eventDidReachThreshold_${report.name}`);
+  // In its turn, the forgetting too: it reads the round, which a registration under way may be about to change.
+  return inTurn(async () => {
+    try {
+      // Counting again is to drop a figure that can't be true: nothing held from before may keep it up.
+      forget('roundFloor');
+      for (const report of doubtful(phoneReports(), roundGoal(settings.goalMinutes), round(), dayStartOf(periodStart), savedGuard(), registeredAt(), reReportsFrom())) {
+        DeviceActivity.userDefaultsRemove(`events_${ACTIVITY}_eventDidReachThreshold_${report.name}`);
+      }
+    } catch (error) {
+      note('counting again', error);
     }
-  } catch (error) {
-    note('counting again', error);
-  }
-  return applyPlan(settings, topUpsSoFar);
+    return registerAndSettle(settings, topUpsSoFar, false, false);
+  });
 }
 
 /** Whether the app may still count again by itself for this battery (store.ts, checkHealth): once a battery. */
@@ -1318,6 +1352,8 @@ export function markRecounted(periodStart: Date) {
 /** Stops counting and takes any covering screen away. */
 export function turnOff() {
   if (!SCREEN_TIME_AVAILABLE) return;
+  // A registration still waiting its turn would start the counting again (inTurn).
+  stops += 1;
   try {
     stopEarnedTimer();
     forget('earnedUntil');

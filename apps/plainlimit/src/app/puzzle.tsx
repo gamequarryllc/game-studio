@@ -60,7 +60,8 @@ export default function Puzzle() {
   }
 
   if (earnedUntil !== null) {
-    const after = topUpPlan(store.get().doc.day.topUps);
+    // The day as it stands now, with the time just earned in it.
+    const after = topUpPlan(day.topUps);
     return (
       <View style={[styles.page, frame]}>
         <View style={{ gap: 10 }}>

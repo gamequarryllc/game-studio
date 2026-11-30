@@ -5,6 +5,7 @@
 // the app left for it, unless an action's "never before" time has not come.
 // The covers are one switch, up or down.
 
+import { splitName } from '@/domain/checkpoints';
 import { KEPT_ACTIVITIES, OVER_ACTIVITIES, TOPUP_ACTIVITY, ACTIVITY } from '@/domain/monitorPlan';
 import { DEFAULT_SETTINGS } from '@/domain/settings';
 import { KEPT_MINUTES, RUNGS_PER_ACTIVITY } from '@/domain/tally';
@@ -24,7 +25,8 @@ function load(essentials: string[] = []) {
   const defaults = new Map<string, unknown>();
   const actions = new Map<string, FakeAction[]>();
   const running = new Map<string, { eventName: string }[]>();
-  const phone = { covered: false, ends: [] as string[] };
+  // `waits`: how long the phone takes over each registration asked of it, in turn, in milliseconds (none: at once).
+  const phone = { covered: false, ends: [] as string[], waits: [] as number[] };
   if (essentials.length > 0) defaults.set(LISTS, { plkeep: enc(essentials) });
   const held = () => (defaults.get(LISTS) ?? {}) as Record<string, string>;
 
@@ -71,6 +73,8 @@ function load(essentials: string[] = []) {
         actions.set(eventName ? `actions_for_${activityName}_${callbackName}_${eventName}` : `actions_for_${activityName}_${callbackName}`, list);
       },
       startMonitoring: async (name: string, _schedule: unknown, events: { eventName: string }[]) => {
+        const wait = phone.waits.shift();
+        if (wait) await new Promise((done) => setTimeout(done, wait));
         if (running.has(name)) {
           running.delete(name);
           end(name);
@@ -161,6 +165,64 @@ describe('an emergency pass and the day registered again while it runs (29 Novem
     await st.applyPlan(settings(), 0);
     const during = (actions.get(`actions_for_${ACTIVITY}_intervalDidEnd`) ?? []).find((a) => a.type === 'stopMonitoring');
     expect(during?.neverTriggerBefore?.getTime()).toBe(at(23, 16, 55).getTime());
+  });
+});
+
+describe('two registrations asked for close together', () => {
+  /** The round every checkpoint the phone is counting was named in. */
+  const roundsRunning = (running: Map<string, { eventName: string }[]>) => new Set([...running.values()].flatMap((events) => events.map((e) => splitName(e.eventName).round)));
+
+  it('run one after the other, so every timer on the phone carries the round the app reads', async () => {
+    const { st, phone, running, defaults } = load(['Maps']);
+    jest.setSystemTime(at(9, 0));
+    expect(await st.applyPlan(settings(), 0)).toBe(true);
+    // The goal is changed twice within a second, and the phone is slow over the first call of the first change.
+    // Up to build 182 the second change ran through meanwhile and started a new round; the first then went on
+    // to register the day, the minutes and the rungs under the round before it, which the app no longer read.
+    phone.waits = [500];
+    jest.setSystemTime(at(9, 0, 5));
+    const first = st.applyPlan(settings({ goalMinutes: 180 }), 0);
+    jest.setSystemTime(at(9, 0, 6));
+    const second = st.applyPlan(settings({ goalMinutes: 120 }), 0);
+    expect(st.busyRegistering()).toBe(true);
+    await jest.advanceTimersByTimeAsync(1000);
+    expect(await first).toBe(true);
+    expect(await second).toBe(true);
+    expect(st.registeredGoal()).toBe(120);
+    expect(running.has(ACTIVITY)).toBe(true);
+    expect([...roundsRunning(running)]).toEqual([defaults.get('plainlimit_round')]);
+  });
+
+  it('counting switched off meanwhile is not switched back on by the one that was waiting', async () => {
+    const { st, phone } = load(['Maps']);
+    jest.setSystemTime(at(9, 0));
+    await st.applyPlan(settings(), 0);
+    phone.waits = [500];
+    const first = st.applyPlan(settings({ goalMinutes: 180 }), 0);
+    const second = st.applyPlan(settings({ goalMinutes: 120 }), 0);
+    st.turnOff();
+    await jest.advanceTimersByTimeAsync(1000);
+    await first;
+    expect(await second).toBe(false);
+    expect(st.registeredGoal()).toBe(180);
+    // Asked for after it was switched off, a registration runs as ever.
+    expect(await st.applyPlan(settings({ goalMinutes: 120 }), 0)).toBe(true);
+    expect(st.registeredGoal()).toBe(120);
+  });
+
+  it('counting again waits its turn too', async () => {
+    const { st, phone, running, defaults } = load(['Maps']);
+    jest.setSystemTime(at(9, 0));
+    await st.applyPlan(settings(), 0);
+    phone.waits = [500];
+    jest.setSystemTime(at(9, 0, 5));
+    const first = st.applyPlan(settings({ goalMinutes: 180 }), 0);
+    jest.setSystemTime(at(9, 0, 6));
+    const again = st.countAgain(settings({ goalMinutes: 120 }), 0, at(6, 0));
+    await jest.advanceTimersByTimeAsync(1000);
+    expect(await first).toBe(true);
+    expect(await again).toBe(true);
+    expect([...roundsRunning(running)]).toEqual([defaults.get('plainlimit_round')]);
   });
 });
 

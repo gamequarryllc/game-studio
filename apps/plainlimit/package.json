@@ -46,6 +46,7 @@
     "export:web": "expo export --platform web",
     "export:ios": "expo export --platform ios --output-dir dist-ios",
     "check": "npm run lint && npm run typecheck && npm test && npm run export:web && npm run export:ios",
+    "check:build": "npm run typecheck && npm test",
     "check:release": "node scripts/release-check.cjs",
     "postinstall": "patch-package"
   },

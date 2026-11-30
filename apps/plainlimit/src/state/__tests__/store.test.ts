@@ -94,8 +94,12 @@ function load(phone: Fake, raw: unknown, ask: Fake = fakeAsk()) {
 }
 
 // The store looks again on timers after some changes; fake ones keep a test from leaving them running.
+// The clock starts at noon on a day of its own, not at the machine's time: a test that moves on an hour
+// or so must not cross the 6 AM recharge by accident. (Run in the 20 minutes before 6 AM, three tests
+// that wait for earned time or a pass to end failed, on a day that had rolled over under them.)
+// A test about a time of day sets its own with jest.setSystemTime.
 beforeEach(() => {
-  jest.useFakeTimers();
+  jest.useFakeTimers({ now: new Date(2026, 10, 25, 12, 0) });
 });
 
 afterEach(() => {

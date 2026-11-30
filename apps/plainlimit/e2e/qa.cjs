@@ -16,6 +16,8 @@ const os = require('os');
 const path = require('path');
 const { chromium } = require('playwright');
 
+// First, before anything asks the time: the run's clock is put at about noon, away from every recharge (clock.cjs).
+const { ZONE } = require('./clock.cjs');
 const { listen } = require('./serve.cjs');
 
 const SHOTS = process.env.SHOTS_DIR || fs.mkdtempSync(path.join(os.tmpdir(), 'plainlimit-qa-'));
@@ -73,7 +75,7 @@ async function main() {
   /** Opens the app at `query` with `saved` in storage (a string is stored as it is), at the given size. */
   // Most scenarios pretend Pro is bought, so its settings are there to check; `withPro: false` is the free app.
   async function open(saved, query = '', size = PHONE, { withPro = true } = {}) {
-    const context = await browser.newContext({ viewport: size, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA, colorScheme: 'dark', locale: 'en-US' });
+    const context = await browser.newContext({ viewport: size, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA, colorScheme: 'dark', locale: 'en-US', timezoneId: ZONE });
     await context.addInitScript(
       ([key, value, proKey, pro]) => {
         if (value !== null) window.localStorage.setItem(key, value);
