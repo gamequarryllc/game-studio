@@ -946,7 +946,7 @@ To check on a phone, once there is a build. The owner tests with sums, and takes
 
 ## Six pieces of polish before 1.1.0 (the owner, 2026-12-01: "Lets build all of these you choose the order and setup of it"; branch `claude/project-thread-jti3xp`, built on the ways branch, not merged)
 
-All six from the post-launch list, plus the tag shown as coming soon ("so we can see the full vision"). One playtest build carries them all. Nothing here is merged into 1.1.
+All six from the post-launch list, plus the tag shown as coming soon ("so we can see the full vision"). **Playtest build 191 (1.1.1)** carries them all, with the ways to unlock under them. Nothing here is merged into 1.1. The owner's ten checks are in the project's files (polish-features.md); the ones most likely to need a fix are the tapped app being noted, the morning lock at the recharge, and the photo picker.
 
 ### Second thought: one app at a time
 The lock screen's "Solve one sum" button now also notes which app was tapped (a patch to the library's shield action, `plainlimitNoteTapped`, saves that app's token as the selection `plainlimit-tapped` with the time). If the sum is solved within 10 minutes of a tap, only that app opens (`openAsk`, src/platform/askFirst.ts); otherwise, and always for an emergency pass, the whole list opens as before. On by default; Second thought > "Only the app I tapped" turns it off (`wholeList`).
