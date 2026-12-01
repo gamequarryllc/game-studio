@@ -976,7 +976,7 @@ The Tag tile on Earn time has a "SOON" label and a dashed border; tapping it sho
 ### Checked
 Types, lint, 505 unit tests (32 new: the gate, growing sums, limits, rest, the morning's rules and lock, photos), the compile check on GitHub, and every new screen in the web preview. Not checked: an iPhone. The shield-tap patch, the morning's activity, the photo picker and the shortcut have only run in tests and the preview.
 
-### After build 191 (the owner, 2026-12-01 morning)
+### After build 191 (the owner, 2026-12-01 morning; all of it in playtest build 194)
 
 - Checks 1 (one app at a time), 5 and 6 (the morning check-in) passed. The check-in had opened twice when Today and its notification both asked (src/ui/openMorning.ts now opens it once).
 - Second thought's "Your apps" row draws the picked apps' own icons (src/ui/RowIcons.tsx, shared with Settings' Essentials row).
