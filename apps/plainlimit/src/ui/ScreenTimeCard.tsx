@@ -132,6 +132,8 @@ export function TestBuildTools() {
       <Label>Developer: Screen Time</Label>
       <Text style={[body, { color: c.ink3 }]}>Test build only: none of this is in the App Store version.</Text>
       <BigButton quiet label="Start the day over" onPress={() => void store.startDayOver()} />
+      {/* The morning check-in only locks from the next recharge after it is switched on: this puts it up now. */}
+      <BigButton quiet label="Morning check-in now (test)" onPress={() => store.tryMorningNow()} />
       {/* The only way left to turn counting off, for trying the app's "off" side (the Turn on card, pretend use). */}
       <BigButton quiet label="Turn counting off (test)" onPress={() => store.turnOffScreenTime()} />
       <BigButton

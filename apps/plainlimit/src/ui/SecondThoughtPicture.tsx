@@ -16,8 +16,10 @@ import { c } from './theme';
 
 type Glyph = 'hand.raised' | 'plus' | 'timer';
 
-export function SecondThoughtPicture({ open, accent }: { open: OpenChoice; accent: string }) {
+export function SecondThoughtPicture({ open, accent, growing = false }: { open: OpenChoice; accent: string; growing?: boolean }) {
   const use = open === 'use';
+  // Growing sums (Make it harder): one more sum each open since the recharge.
+  const sums = growing ? 'One more sum each open' : 'Solve one sum';
   const { width } = useWindowDimensions();
   // The phone takes about two fifths of the card, so the lines beside it still fit on a small iPhone.
   const phoneW = Math.max(108, Math.min(140, Math.round((width - 72) * 0.42)));
@@ -25,13 +27,13 @@ export function SecondThoughtPicture({ open, accent }: { open: OpenChoice; accen
     <View
       accessible
       accessibilityRole="image"
-      accessibilityLabel={use ? 'Your app asks first. Solve one sum. It stays open until you leave it, then it asks again.' : `Your app asks first. Solve one sum. It opens for ${open} minutes, then it asks again.`}
+      accessibilityLabel={use ? `Your app asks first. ${sums}. It stays open until you leave it, then it asks again.` : `Your app asks first. ${sums}. It opens for ${open} minutes, then it asks again.`}
       style={styles.card}>
-      <AskPhone width={phoneW} open={open} />
+      <AskPhone width={phoneW} open={open} growing={growing} />
 
       <View style={styles.lines}>
         <Line glyph="hand.raised" words="Your app asks first" />
-        <Line glyph="plus" words="Solve one sum" />
+        <Line glyph="plus" words={sums} />
         <Line glyph="timer" words={use ? 'Open until you leave it, then it asks again' : `Open ${open} min, then it asks again`} tint={accent} />
       </View>
     </View>
@@ -42,7 +44,7 @@ export function SecondThoughtPicture({ open, accent }: { open: OpenChoice; accen
  * The small phone showing the screen an app on the list puts up. Also drawn
  * on the Pro screen's Second thought card.
  */
-export function AskPhone({ width, open }: { width: number; open: OpenChoice }) {
+export function AskPhone({ width, open, growing = false }: { width: number; open: OpenChoice; growing?: boolean }) {
   const use = open === 'use';
   const k = width / 140;
   return (
@@ -52,13 +54,13 @@ export function AskPhone({ width, open }: { width: number; open: OpenChoice }) {
         <Icon name="hand.raised" size={34 * k} color={c.ink} />
         <Text style={[styles.shieldTitle, { fontSize: 13 * k, lineHeight: 16 * k, marginTop: 10 * k }]}>Second thought</Text>
         <Text style={[styles.shieldLine, { fontSize: 9.5 * k, lineHeight: 12.5 * k, marginTop: 5 * k }]}>
-          {use ? 'One sum, then your app stays open until you leave it.' : `One sum, then your app opens for ${open} minutes.`}
+          {growing ? 'One more sum each open today, then your app opens.' : use ? 'One sum, then your app stays open until you leave it.' : `One sum, then your app opens for ${open} minutes.`}
         </Text>
         <View style={{ flex: 1 }} />
         <View style={[styles.shieldButton, { height: 28 * k, borderRadius: 9 * k }]}>
           <Text style={[styles.shieldButtonText, { fontSize: 10.5 * k }]}>Not now</Text>
         </View>
-        <Text style={[styles.shieldSecond, { fontSize: 10.5 * k, lineHeight: 24 * k, marginTop: 2 * k }]}>Solve one sum</Text>
+        <Text style={[styles.shieldSecond, { fontSize: 10.5 * k, lineHeight: 24 * k, marginTop: 2 * k }]}>{growing ? 'Solve the sums' : 'Solve one sum'}</Text>
       </View>
     </View>
   );

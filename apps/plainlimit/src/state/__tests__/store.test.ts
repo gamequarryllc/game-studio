@@ -1264,3 +1264,49 @@ describe('essentials that wait for the recharge', () => {
     expect(store.get().doc.day.essentialsNoted).toBe(true);
   });
 });
+
+describe('the morning check-in', () => {
+  it('switched on today, it waits for the next recharge, then locks the apps until it is done', async () => {
+    jest.setSystemTime(new Date(2026, 10, 20, 22, 0));
+    const phone = fakePhone();
+    const { store } = load(phone, saved(30));
+    await store.start();
+    store.switchMorning(true);
+    expect(store.morningDue()).toBe(false);
+    expect(phone.coverMorningNow).not.toHaveBeenCalled();
+    // The phone is told about it ahead, for the recharge.
+    expect(phone.applyMorning).toHaveBeenLastCalledWith(expect.objectContaining({ on: true }), false, expect.anything(), false);
+    jest.setSystemTime(new Date(2026, 10, 21, 6, 1));
+    store.tick(new Date());
+    expect(store.morningDue()).toBe(true);
+    expect(phone.coverMorningNow).toHaveBeenCalledWith('list');
+    expect(phone.holdMorning).toHaveBeenLastCalledWith('list');
+    store.finishMorning();
+    expect(store.morningDue()).toBe(false);
+    expect(store.get().doc.day.morningDone).toBe(true);
+    expect(phone.holdMorning).toHaveBeenLastCalledWith(null);
+    // The morning's cover comes off: the battery has charge, so nothing goes back up.
+    expect(phone.coverAgain).toHaveBeenLastCalledWith(false, expect.anything(), 0);
+  });
+
+  it('a test build can put it up at once, and an emergency pass gets past it', async () => {
+    const phone = fakePhone();
+    const { store } = load(phone, saved(30));
+    await store.start();
+    store.tryMorningNow();
+    expect(store.morningDue()).toBe(true);
+    expect(phone.coverMorningNow).toHaveBeenCalledWith('list');
+    expect(store.usePass()).toBe(true);
+    expect(store.morningDue()).toBe(false);
+  });
+
+  it('never locks while nothing is counted', async () => {
+    const phone = fakePhone();
+    phone.isOn = jest.fn(() => false);
+    const { store } = load(phone, saved(30));
+    await store.start();
+    store.tryMorningNow();
+    expect(store.morningDue()).toBe(false);
+    expect(phone.coverMorningNow).not.toHaveBeenCalled();
+  });
+});

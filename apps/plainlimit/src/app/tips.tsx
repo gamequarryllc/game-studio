@@ -1,5 +1,6 @@
 import { Text, View } from 'react-native';
 
+import { GrayscaleButton } from '@/ui/GrayscaleButton';
 import { Card, Lead, Page, Title } from '@/ui/kit';
 import { c } from '@/ui/theme';
 import { TipDemo } from '@/ui/tipDemos/demos';
@@ -23,9 +24,12 @@ export default function Tips() {
                 {tip.title}
               </Text>
               <Text style={{ fontSize: 15, lineHeight: 21, color: c.ink2 }}>{tip.why}</Text>
-              {tip.how ? <Text style={{ fontSize: 14, lineHeight: 20, color: c.ink3 }}>{tip.how}</Text> : null}
+              {tip.how && !tip.action ? <Text style={{ fontSize: 14, lineHeight: 20, color: c.ink3 }}>{tip.how}</Text> : null}
             </View>
           </View>
+          {/* A tip with a button: the button first, and the way by hand under it. */}
+          {tip.action === 'grayscale' ? <GrayscaleButton /> : null}
+          {tip.how && tip.action ? <Text style={{ fontSize: 14, lineHeight: 20, color: c.ink3, paddingHorizontal: 2 }}>{tip.how}</Text> : null}
         </Card>
       ))}
     </Page>

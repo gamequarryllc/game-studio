@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -20,6 +20,7 @@ import { NoticesOff } from '@/ui/NoticesOff';
 import { GlowBattery, GlowField } from '@/ui/GlowBattery';
 import { Icon } from '@/ui/icons';
 import { BigButton, Card, LinkRow, StatusBand, tiles } from '@/ui/kit';
+import { MORNING_GOLD } from '@/ui/MorningPicture';
 import { PassRow } from '@/ui/PassRow';
 import { useRecord, weekday } from '@/ui/RecordCard';
 import { c, display } from '@/ui/theme';
@@ -76,6 +77,14 @@ export default function Today() {
   // The next unlock, in the way chosen (ways.ts).
   const next = earnStep(settings, day.topUps);
   const figure = <Text style={styles.used}>{durationLabel(day.usedMinutes)}</Text>;
+  // The morning check-in (morning.ts): while it waits, it opens by itself once a battery, and a button stays here.
+  const morningWaiting = store.morningDue();
+  const morningOpenedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!morningWaiting || morningOpenedFor.current === day.periodStart) return;
+    morningOpenedFor.current = day.periodStart;
+    router.push('/morning');
+  }, [morningWaiting, day.periodStart, router]);
 
   return (
     <View style={{ flex: 1, backgroundColor: c.ground }}>
@@ -98,6 +107,12 @@ export default function Today() {
         </View>
 
         <View style={styles.rest}>
+          {morningWaiting ? (
+            <View style={[styles.strip, { borderColor: MORNING_GOLD, gap: 12 }]}>
+              <Text style={styles.body}>Good morning. Your apps are locked until your morning check-in is done.</Text>
+              <BigButton label="Start my morning" tone={MORNING_GOLD} onPress={() => router.push('/morning')} />
+            </View>
+          ) : null}
           <CountingProblem health={problem} />
           {/* Until the essentials are chosen: every app counts, and this offers to keep some free (EssentialsOffer.tsx). */}
           {problem === 'fine' ? <EssentialsOffer /> : null}

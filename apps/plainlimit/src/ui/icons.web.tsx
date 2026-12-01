@@ -47,6 +47,9 @@ const DRAWN: Record<IconName, (c: string) => string> = {
   earn: (c) => `<path fill="${c}" d="M13.6 2.500 5 13.300h5.500L9.300 21.500 19 10.500h-5.800z"/>`,
   // A tag being read: a dot and the waves going out from it.
   tag: (c) => `<circle cx="6" cy="12" r="2.200" fill="${c}"/><path d="M10.500 8.200a5.400 5.400 0 0 1 0 7.600M14 5.600a9 9 0 0 1 0 12.800M17.500 3.200a12.400 12.400 0 0 1 0 17.600" ${stroke(c, 2.100)}/>`,
+  morning: (c) => `<circle cx="12" cy="12" r="4.2" fill="${c}"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" ${stroke(c, 2)}/>`,
+  photos: (c) => `<rect x="3.5" y="5.5" width="17" height="13" rx="2.6" ${stroke(c, 2)}/><circle cx="9" cy="10" r="1.7" fill="${c}"/><path d="M4.5 17l4.8-4.6 3.4 3.1 2.6-2.4 4.2 3.9" ${stroke(c, 2)}/>`,
+  grayscale: (c) => `<circle cx="12" cy="12" r="8.2" ${stroke(c, 2)}/><path fill="${c}" d="M12 3.8a8.2 8.2 0 0 1 0 16.4z"/>`,
 };
 
 export function Icon({ name, size, color }: { name: IconName; size: number; color: string }) {

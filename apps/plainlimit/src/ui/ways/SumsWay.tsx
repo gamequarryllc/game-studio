@@ -17,7 +17,7 @@ import type { WayScreenProps } from './types';
 // Sums, the first way to unlock and the default: a few of them, typed in one
 // after another. Each right answer moves on by itself; the last one is done.
 
-export function SumsWay({ step, title, onDone }: WayScreenProps) {
+export function SumsWay({ step, title, onDone, lead }: WayScreenProps) {
   const { settings, accent } = useDay();
   // The sums are fixed when the screen opens.
   const [sums] = useState<Sum[]>(() => makeSums(step.count, makeRandom(Date.now()), sumLevelFor(settings, store.hasPro())));
@@ -34,7 +34,7 @@ export function SumsWay({ step, title, onDone }: WayScreenProps) {
 
   return (
     <>
-      <WayHeader title={title} lead={`${amountWords(step)}, no skipping. Adds ${step.minutes} minutes now; your battery still refills at ${clockLabel(settings.rechargeMinute)}.`} />
+      <WayHeader title={title} lead={lead ?? `${amountWords(step)}, no skipping. Adds ${step.minutes} minutes now; your battery still refills at ${clockLabel(settings.rechargeMinute)}.`} />
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {sums.length <= 7 ? (

@@ -7,7 +7,7 @@ import type { SFSymbol } from './tipDemos/parts';
 // symbols; the web preview (and the App Store pictures taken from it) draws
 // look-alikes: icons.web.tsx.
 
-export type IconName = 'essentials' | 'lock' | 'recharge' | 'widget' | 'tips' | 'pro' | 'secondThought' | 'lockMessage' | 'sums' | 'history' | 'pass' | 'warn' | 'phone' | 'message' | 'map' | 'iphone' | 'battery' | 'bell' | 'bellOff' | 'refresh' | 'edit' | 'check' | 'streak' | 'video' | 'game' | 'social' | 'arrow' | 'pushUps' | 'typing' | 'pause' | 'earn' | 'tag';
+export type IconName = 'essentials' | 'lock' | 'recharge' | 'widget' | 'tips' | 'pro' | 'secondThought' | 'lockMessage' | 'sums' | 'history' | 'pass' | 'warn' | 'phone' | 'message' | 'map' | 'iphone' | 'battery' | 'bell' | 'bellOff' | 'refresh' | 'edit' | 'check' | 'streak' | 'video' | 'game' | 'social' | 'arrow' | 'pushUps' | 'typing' | 'pause' | 'earn' | 'tag' | 'morning' | 'photos' | 'grayscale';
 
 const SF: Record<IconName, SFSymbol> = {
   essentials: 'heart.fill',
@@ -43,6 +43,9 @@ const SF: Record<IconName, SFSymbol> = {
   pause: 'hourglass',
   earn: 'bolt.fill',
   tag: 'wave.3.right.circle.fill',
+  morning: 'sun.max.fill',
+  photos: 'photo.on.rectangle.angled',
+  grayscale: 'circle.lefthalf.filled',
 };
 
 export function Icon({ name, size, color }: { name: IconName; size: number; color: string }) {

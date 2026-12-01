@@ -5,10 +5,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { cellsLeft } from '@/domain/battery';
 import { clockLabelOf } from '@/domain/day';
+import { photoFor } from '@/domain/photos';
 import { DEFAULT_WAY, WAYS, amountWords, earnStep, inDefaultWay, isWayId, practiceStep } from '@/domain/ways';
 import { success } from '@/platform/haptics';
 import { store } from '@/state/store';
 import { BigButton } from '@/ui/kit';
+import { PhotoPause } from '@/ui/PhotoPause';
 import { c, display } from '@/ui/theme';
 import { useDay } from '@/ui/useDay';
 import { WAY_SCREENS } from '@/ui/ways';
@@ -41,6 +43,8 @@ export default function Puzzle() {
   const way = WAYS[opened.step.way];
   const [done, setDone] = useState(false);
   const [earnedUntil, setEarnedUntil] = useState<string | null>(null);
+  // The person's own photo first, where there are any (photos.ts): one each unlock, in turn. Not for a try from Settings.
+  const [photo, setPhoto] = useState(() => (practice ? null : photoFor(settings.photos ?? [], opened.earnedBefore)));
 
   const finish = () => {
     success();
@@ -105,6 +109,8 @@ export default function Puzzle() {
       </View>
     );
   }
+
+  if (photo) return <PhotoPause photo={photo} minutes={step.minutes} onStop={leave} onGoOn={() => setPhoto(null)} />;
 
   const WayScreen = WAY_SCREENS[step.way];
   const canUseDefault = !practice && !inDefault && step.way !== DEFAULT_WAY;

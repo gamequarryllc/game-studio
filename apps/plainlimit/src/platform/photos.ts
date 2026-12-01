@@ -4,8 +4,9 @@
  * to the whole library; each pick is copied in, so a photo deleted from the
  * library later still shows. Nothing leaves the phone.
  *
- * In the web preview the picker hands back a link to the picked file, which is
- * kept as it is (it lasts as long as the page).
+ * In the web preview the picker hands back the picked file written out as a
+ * data link, far too long to save; a short link to it is kept instead, which
+ * lasts as long as the page.
  */
 
 import { Directory, File, Paths } from 'expo-file-system';
@@ -25,7 +26,7 @@ export async function pickPhotos(most: number): Promise<string[]> {
   const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: most > 1, selectionLimit: most, quality: 0.85 });
   if (result.canceled || !result.assets?.length) return [];
   const assets = result.assets.slice(0, most);
-  if (!NATIVE) return assets.map((a) => a.uri);
+  if (!NATIVE) return Promise.all(assets.map((a) => pageLink(a.uri)));
   const dir = folder();
   if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
   const names: string[] = [];
@@ -39,6 +40,16 @@ export async function pickPhotos(most: number): Promise<string[]> {
     }
   }
   return names;
+}
+
+/** The web preview's short link to a picked file. */
+async function pageLink(uri: string): Promise<string> {
+  if (!uri.startsWith('data:')) return uri;
+  try {
+    return URL.createObjectURL(await (await fetch(uri)).blob());
+  } catch {
+    return uri;
+  }
 }
 
 /** Where a kept photo is, for an Image. */

@@ -1,7 +1,8 @@
+import { WAYS } from '@/domain/ways';
+
 // The app has no types for node; these are the few pieces the test reads the files with.
 declare const require: (name: string) => { readFileSync(file: string, encoding: string): string; join(...parts: string[]): string };
 declare const __dirname: string;
-import { WAYS } from '@/domain/ways';
 
 const { readFileSync } = require('fs');
 const { join } = require('path');

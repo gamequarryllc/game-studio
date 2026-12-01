@@ -18,9 +18,10 @@ import { Keyboard } from 'react-native';
  *
  * Every screen with a text field belongs here (a test holds the list to
  * that). The unlock screen, /puzzle, draws its text field through the way to
- * unlock in use (src/ui/ways): sums have one.
+ * unlock in use (src/ui/ways): sums have one. So does the morning check-in,
+ * /morning, when its task is sums.
  */
-export const KEYBOARD_SCREENS: readonly string[] = ['/puzzle', '/ask', '/lock-message'];
+export const KEYBOARD_SCREENS: readonly string[] = ['/puzzle', '/ask', '/lock-message', '/morning', '/morning-setup'];
 
 /** How long after a keyboard screen has gone before the pictures are drawn again: its sheet and its keyboard take about half a second to leave. */
 export const SETTLES_MS = 900;

@@ -24,7 +24,7 @@ const APP = path.join(__dirname, '..');
 const WATCHED = /^@\/(platform|state|pro)\//;
 
 // Answers that depend only on what the call is given, so a kept answer is never out of date.
-const PURE = new Set(['wholeWindow', 'setupWindow', 'pickupWindow']);
+const PURE = new Set(['wholeWindow', 'setupWindow', 'pickupWindow', 'photoUri']);
 
 // Looked at one by one, and safe as they stand. Each says why.
 const CHECKED = {

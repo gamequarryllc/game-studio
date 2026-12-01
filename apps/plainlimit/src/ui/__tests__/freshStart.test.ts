@@ -24,15 +24,17 @@ function files(folder: string, under = ''): string[] {
 describe('the screens with a keyboard', () => {
   it('lists every screen with a text field, so Today draws the phone’s pictures afresh after each', () => {
     const hasField = (folder: string) => (path: string) => readFileSync(join(SRC, folder, path), 'utf8').includes('TextInput');
-    // The ways to unlock (src/ui/ways) are all drawn by the unlock screen, so a text field in one of them is a keyboard on /puzzle.
+    // The ways to unlock (src/ui/ways) are drawn by the unlock screen and the morning check-in (its sums), so a text field in one of them is a keyboard on both.
     const inWays = (path: string) => path.startsWith('ways/');
     const wayFields = files('ui').filter(inWays).some(hasField('ui'));
-    const screens = [...files('app').filter(hasField('app')).map((path) => `/${path.replace(/\.tsx?$/, '')}`), ...(wayFields ? ['/puzzle'] : [])].sort();
+    const drawsWay = files('app').filter((path) => readFileSync(join(SRC, 'app', path), 'utf8').includes('@/ui/ways'));
+    const route = (path: string) => `/${path.replace(/\.tsx?$/, '')}`;
+    const screens = [...new Set([...files('app').filter(hasField('app')).map(route), ...(wayFields ? drawsWay.map(route) : [])])].sort();
     expect(screens).toEqual([...KEYBOARD_SCREENS].sort());
     // A text field in any other shared piece would bring a keyboard to whichever screens draw it: list those screens then.
     expect(files('ui').filter((path) => !inWays(path)).filter(hasField('ui'))).toEqual([]);
-    // And the unlock screen is the only one that draws a way.
-    expect(files('app').filter((path) => readFileSync(join(SRC, 'app', path), 'utf8').includes('@/ui/ways'))).toEqual(['puzzle.tsx']);
+    // And only these two screens draw a way.
+    expect(drawsWay.sort()).toEqual(['morning.tsx', 'puzzle.tsx']);
   });
 });
 

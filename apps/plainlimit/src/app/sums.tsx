@@ -16,6 +16,7 @@ import { FloorPicture } from '@/ui/FloorPicture';
 import { Icon } from '@/ui/icons';
 import { BigButton, Card, Label, Lead, Page, Pills, ProBadge, Title } from '@/ui/kit';
 import { TagPairing } from '@/ui/TagPairing';
+import { TagPicture } from '@/ui/TagPicture';
 import { c, display } from '@/ui/theme';
 import { useDay } from '@/ui/useDay';
 import { WAY_ICON } from '@/ui/wayIcons';
@@ -54,7 +55,14 @@ export default function EarnTime() {
   const chooseLevel = (next: SumLevel) => (next === 'normal' || isPro ? store.setSumLevel(next) : router.push('/pro?show=sums'));
   // The tag's tile was tapped with no tag paired yet: its pairing is shown, and the way stays as it was until a tag is paired.
   const [pairing, setPairing] = useState(false);
+  // A way that is "coming soon" (ways.ts, `soon`) can be tapped to read what it will do, never chosen.
+  const [peek, setPeek] = useState<WayId | null>(null);
   const chooseWay = (next: WayId) => {
+    if (WAYS[next].soon) {
+      setPairing(false);
+      return setPeek(peek === next ? null : next);
+    }
+    setPeek(null);
     if (WAYS[next].pro && !isPro) return router.push('/pro?show=earn');
     const needsTag = next === 'tag' && !settings.tagId;
     setPairing(needsTag);
@@ -77,12 +85,13 @@ export default function EarnTime() {
           <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {OFFERED.map((id) => {
               const chosen = way.id === id;
-              const needsPro = WAYS[id].pro && !isPro;
+              const soon = WAYS[id].soon === true;
+              const needsPro = WAYS[id].pro && !isPro && !soon;
               return (
                 <Pressable
                   key={id}
                   accessibilityRole="radio"
-                  accessibilityLabel={`${WAYS[id].name}${needsPro ? ', Pro' : ''}`}
+                  accessibilityLabel={`${WAYS[id].name}${soon ? ', coming soon' : needsPro ? ', Pro' : ''}`}
                   accessibilityState={{ checked: chosen, disabled: locked }}
                   aria-checked={chosen}
                   disabled={locked}
@@ -90,7 +99,7 @@ export default function EarnTime() {
                     tap();
                     chooseWay(id);
                   }}
-                  style={({ pressed }) => [styles.choice, chosen ? { borderColor: accent, borderWidth: 2, backgroundColor: 'rgba(244,245,242,0.06)' } : null, pressed ? { opacity: 0.8 } : null]}>
+                  style={({ pressed }) => [styles.choice, chosen ? { borderColor: accent, borderWidth: 2, backgroundColor: 'rgba(244,245,242,0.06)' } : null, soon ? { borderStyle: 'dashed', opacity: peek === id ? 1 : 0.7 } : null, pressed ? { opacity: 0.8 } : null]}>
                   <View style={[styles.dot, chosen ? { backgroundColor: accent } : null]}>
                     <Icon name={WAY_ICON[id]} size={23} color={chosen ? c.onTone : c.ink2} />
                   </View>
@@ -99,6 +108,7 @@ export default function EarnTime() {
                       {WAYS[id].name}
                     </Text>
                     {needsPro ? <ProBadge /> : null}
+                    {soon ? <Text style={styles.soon}>SOON</Text> : null}
                   </View>
                 </Pressable>
               );
@@ -107,7 +117,12 @@ export default function EarnTime() {
               <View key={`filler-${i}`} style={[styles.choice, styles.filler]} />
             ))}
           </View>
-          {tagShown ? (
+          {peek ? (
+            <View style={{ gap: 12, marginTop: 4 }}>
+              {SOON[peek]?.picture?.(accent)}
+              <Text style={styles.line}>{SOON[peek]?.line ?? `${WAYS[peek].name} is coming soon.`}</Text>
+            </View>
+          ) : tagShown ? (
             <View style={{ gap: 12, marginTop: 4 }}>
               <TagPairing
                 tagId={settings.tagId}
@@ -184,6 +199,14 @@ const ABOUT: Partial<Record<WayId, { picture?: (accent: string) => ReactNode; li
   },
 };
 
+/** What is said about a way that is "coming soon", when its tile is tapped: what it will do. */
+const SOON: Partial<Record<WayId, { picture?: (accent: string) => ReactNode; line: string }>> = {
+  tag: {
+    picture: (accent) => <TagPicture accent={accent} />,
+    line: 'Coming soon. Stick a small NFC tag somewhere away from your phone, like the kitchen or your desk, and scan it to earn more time. Getting up is the point.',
+  },
+};
+
 /** One sum of each level, as on the sums screen. */
 const SUM_LIKE: Record<SumLevel, string> = { easy: '47 + 8', normal: '47 + 38', hard: '347 + 86' };
 
@@ -197,4 +220,5 @@ const styles = StyleSheet.create({
   sum: { fontFamily: display.bold, fontSize: 44, lineHeight: 48, letterSpacing: -1.2 },
   sentence: { fontFamily: display.semi, fontSize: 20, lineHeight: 26, color: c.ink, textAlign: 'center' },
   note: { fontSize: 14, lineHeight: 19, color: c.ink3 },
+  soon: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8, color: c.ink3, borderWidth: 1, borderColor: c.outline, borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1, overflow: 'hidden' },
 });

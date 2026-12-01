@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 
-import { ASK_ID, IDLE_MINUTES, OPEN_CHOICES, askShownOn, askStateLine, openChange, openChoice, type OpenChoice } from '@/domain/askFirst';
+import { ASK_ID, IDLE_MINUTES, OPEN_CHOICES, askShownOn, askStateLine, harderShort, openChange, openChoice, type OpenChoice } from '@/domain/askFirst';
 import { askFirstFor } from '@/domain/pro';
 import { tap } from '@/platform/haptics';
 import { MOCK_PHONE, SCREEN_TIME_AVAILABLE, pickCount } from '@/platform/screenTime';
@@ -74,7 +74,7 @@ export default function AskFirstSettings() {
       <Page header top={8}>
         <Title>Second thought</Title>
         <Lead>A pause before the apps you open without thinking.</Lead>
-        <SecondThoughtPicture open={open} accent={accent} />
+        <SecondThoughtPicture open={open} accent={accent} growing={ask.growing === true} />
         <Text style={styles.hint}>Second thought is part of Plainlimit Pro.</Text>
         <BigButton label="See Plainlimit Pro" onPress={() => router.push('/pro?show=secondThought')} />
       </Page>
@@ -124,9 +124,34 @@ export default function AskFirstSettings() {
         <Label>After the sum, open</Label>
         <Pills options={OPEN_PILLS} chosen={open} accent={accent} onChange={(choice) => store.setAskFirst(openChange(choice))} />
         {open === 'use' ? <Text style={styles.hint}>{`Stays open until you leave the app. Asks again about ${IDLE_MINUTES} minutes after you leave.`}</Text> : null}
+        {/* One app at a time (1.1's polish): the sum opens the app whose lock screen was tapped, not the whole list. */}
+        <View style={[styles.master, styles.apps, { minHeight: 56, marginTop: 4, paddingBottom: 0 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.state}>Only the app I tapped</Text>
+            <Text style={styles.hint}>{ask.wholeList ? 'One sum opens all of your Second thought apps.' : 'The others stay locked.'}</Text>
+          </View>
+          <Switch
+            accessibilityLabel="Only the app I tapped"
+            value={ask.wholeList !== true}
+            onValueChange={(next) => {
+              tap();
+              store.setAskFirst({ wholeList: next ? undefined : true });
+            }}
+            trackColor={{ false: '#39393D', true: accent }}
+            thumbColor="#FFFFFF"
+            ios_backgroundColor="#39393D"
+            style={{ alignSelf: 'center' }}
+            {...({ activeThumbColor: '#FFFFFF' } as object)}
+          />
+        </View>
       </Card>
 
-      <SecondThoughtPicture open={open} accent={accent} />
+      {/* Growing sums, opens a day and a rest after use: off until chosen, on a page of their own. */}
+      <Card>
+        <LinkRow label="Make it harder" value={harderShort(ask)} onPress={() => router.push('/ask-harder')} last />
+      </Card>
+
+      <SecondThoughtPicture open={open} accent={accent} growing={ask.growing === true} />
 
       {phone ? (
         <Card style={{ paddingTop: 14, paddingBottom: 12 }}>

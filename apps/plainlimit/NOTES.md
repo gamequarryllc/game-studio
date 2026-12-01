@@ -943,3 +943,35 @@ To check on a phone, once there is a build. The owner tests with sums, and takes
 4. **Typing:** Earn time > Typing > "Try it now": the keyboard doesn't correct or finish words, a wrong word turns the field red, the sentence goes through by itself. With an empty battery, 2 sentences earn the 15 minutes, and nothing is hidden under the keyboard.
 5. **Pause:** with an empty battery, "Take a 1-minute pause for 15 more minutes"; lock the phone for a minute, come back, and the 15 minutes start then.
 6. **Tag** (an NFC sticker is needed): Earn time > Tag > "Scan a tag to pair it", twice; "Try it now" reads it. With an empty battery, "Scan my tag" opens the apps with that tag and not with another. A bank card is refused at pairing.
+
+## Six pieces of polish before 1.1.0 (the owner, 2026-12-01: "Lets build all of these you choose the order and setup of it"; branch `claude/project-thread-jti3xp`, built on the ways branch, not merged)
+
+All six from the post-launch list, plus the tag shown as coming soon ("so we can see the full vision"). One playtest build carries them all. Nothing here is merged into 1.1.
+
+### Second thought: one app at a time
+The lock screen's "Solve one sum" button now also notes which app was tapped (a patch to the library's shield action, `plainlimitNoteTapped`, saves that app's token as the selection `plainlimit-tapped` with the time). If the sum is solved within 10 minutes of a tap, only that app opens (`openAsk`, src/platform/askFirst.ts); otherwise, and always for an emergency pass, the whole list opens as before. On by default; Second thought > "Only the app I tapped" turns it off (`wholeList`).
+
+### Second thought: Make it harder (all off unless chosen)
+A new screen, Second thought > Make it harder (src/app/ask-harder.tsx), with three choices. Each resets at the recharge, and an emergency pass goes round all of them.
+- **Growing sums** (the owner's "like hard mode"): the 1st open since the recharge takes 1 sum, the 2nd 2, the 3rd 3, with no cap (`sumsForOpen`). The sum screen shows "3 sums to open", a bar and "Sum 1 of 3". The lock screen is written ahead, so it can't say the number: it says "Each open today asks for one more sum" and "Solve the sums".
+- **Opens a day**: no limit, 3, 5 or 10. After that, "No opens left today" until the recharge (`askGate`, which checks this first).
+- **Rest after use**: none, 15 min, 30 min or 1 hour, counted from when the apps were covered again (the planned end, or the phone's own "left it" timers).
+Opens are counted in the day (`askOpens`).
+
+### The morning check-in (Settings > Do more > Morning)
+Before the first unlock after the recharge: tick off a short list (up to 5; 8 ready-made items free, words of your own are Pro) or solve 5 sums. Off by default; switched on, it starts at the next recharge, so it never locks the day it is turned on.
+- From the recharge, a daily activity (`plmorn`) puts up the block-all lock with a gold "Good morning" screen; calls, texts and essentials stay open. Its button sends a notification that opens the check-in. The app also puts it up itself whenever it sees the morning waiting, and Today opens the check-in (once per morning) with a gold strip, "Start my morning".
+- Done (or an emergency pass): the lock comes off, or goes back to the battery's if the battery is empty. Second thought's own timer is stopped while the morning is up, so its screen doesn't cover the morning's.
+- Test builds: Settings > Developer: Screen Time > "Morning check-in now (test)" puts it up at once (it would otherwise wait for tomorrow's recharge). "Start the day over" puts it up again too.
+
+### Your own photos (Settings > Do more > Your photos; free)
+Up to 6 photos, picked in Apple's photo picker (no access to the whole library), copied into the app's own folder; nothing leaves the phone. Before more time is earned on an empty battery, one is shown full screen, in turn, with "Do you really need it?", "This could be your next 15 minutes.", **"Put it down"** first and "Earn 15 minutes anyway" under it. Not shown for "Try it now". `NSPhotoLibraryUsageDescription` added; App Privacy is still "Data Not Collected".
+
+### Grayscale button (Use your phone less, first tip)
+An app can't change the phone's settings, but it can run a shortcut. "Add the grayscale shortcut" opens a new shortcut in Shortcuts with three steps (Set Color Filters, set to Toggle, name it Grayscale); "I've added it" turns the button into "Turn grayscale on or off", which runs the shortcut and comes back. **Owner action, optional:** make that shortcut once on an iPhone, Share > Copy iCloud Link, and send the link; with it in `SHORTCUT_LINK` (src/ui/GrayscaleButton.tsx) adding it is one tap ("Add Shortcut") instead of three steps.
+
+### The tag, coming soon
+The Tag tile on Earn time has a "SOON" label and a dashed border; tapping it shows what it will do, and it can't be chosen (`soon` in src/domain/ways.ts; a saved choice of it reads as sums). The NFC entitlement is out of `app.json` until it launches, so signing can't fail on it. Its Swift is still built: the compile check of 2026-12-01 passed with it.
+
+### Checked
+Types, lint, 505 unit tests (32 new: the gate, growing sums, limits, rest, the morning's rules and lock, photos), the compile check on GitHub, and every new screen in the web preview. Not checked: an iPhone. The shield-tap patch, the morning's activity, the photo picker and the shortcut have only run in tests and the preview.

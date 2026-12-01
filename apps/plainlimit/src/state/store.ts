@@ -741,6 +741,15 @@ export const store = {
     startEssentialsDay();
     await screenTime.applyPlan(snapshot.doc.settings, 0, true);
     set({ ...snapshot.doc, day: withRealUse(snapshot.doc, snapshot.doc.day) });
+    // A fresh battery: a morning check-in that is on is waiting again.
+    syncMorning();
+  },
+  /** Test builds: the morning check-in, on and waiting now, as if it had been switched on before this battery started. */
+  tryMorningNow() {
+    const { settings, day } = snapshot.doc;
+    const since = new Date(Date.parse(day.periodStart) - 60_000).toISOString();
+    set({ ...snapshot.doc, settings: { ...settings, morning: { ...(settings.morning ?? DEFAULT_MORNING), on: true, since } }, day: { ...day, morningDone: false } });
+    syncMorning();
   },
   turnOffScreenTime() {
     screenTime.turnOff();

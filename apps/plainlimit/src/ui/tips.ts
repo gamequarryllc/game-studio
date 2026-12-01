@@ -10,6 +10,8 @@ export interface Tip {
   why: string;
   how?: string;
   demo: TipDemoName;
+  /** A button that does it, where one can (the grayscale shortcut, src/ui/GrayscaleButton.tsx). */
+  action?: 'grayscale';
 }
 
 export const TIPS: readonly Tip[] = [
@@ -17,7 +19,8 @@ export const TIPS: readonly Tip[] = [
     title: 'Turn the screen gray',
     demo: 'gray',
     why: 'Feeds and games are far less tempting without color.',
-    how: 'Settings app > Accessibility > Display & Text Size > Color Filters: turn it on and pick Grayscale. To switch it with a triple-click of the side button: Accessibility > Accessibility Shortcut > Color Filters.',
+    how: 'Or by hand: Settings > Accessibility > Display & Text Size > Color Filters > Grayscale.',
+    action: 'grayscale',
   },
   {
     title: 'Move time wasters to your computer',
