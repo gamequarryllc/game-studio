@@ -136,10 +136,10 @@ describe('the spreadsheet keeps codes as written', () => {
   });
 
   it('writes the value basis and when each item was recorded', () => {
-    const csv = buildCsv(home());
-    expect(csv).toContain('Replacement value each,Price paid each,Value each,Total value,Value basis');
-    expect(csv).toContain('Living room,Sofa,,,1,,,,,1200.00,1200.00,1200.00,Price paid,');
-    expect(csv).toContain('Living room,Television,,Good,1,,,,1899.00,1799.99,1899.00,1899.00,Replacement value,');
+    const csv = buildCsv(home(), { now: NOW });
+    expect(csv).toContain('Quantity,Age (years),Condition,Price paid each,Replacement value each,Total value,Category,Value basis');
+    expect(csv).toContain('Living room,Sofa,,,,1,,,1200.00,,1200.00,,Price paid,');
+    expect(csv).toContain('Living room,Television,,,,1,,Good,1799.99,1899.00,1899.00,,Replacement value,');
     expect(csv).toContain(',2026-11-15,2021-03-04,');
   });
 });

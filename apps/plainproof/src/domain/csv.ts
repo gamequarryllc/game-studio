@@ -1,3 +1,4 @@
+import { ageCell, ageDay, itemAge } from './age';
 import { toYmd } from './dates';
 import { itemTotalCents, unitCents } from './selectors';
 import { CATEGORY_LABELS, CONDITION_LABELS, LOSS_LABELS, type Claim, type Doc, type Item } from './types';
@@ -40,21 +41,27 @@ function firstTaken(item: Item): string {
   return taken.length ? toYmd(new Date(Math.min(...taken))) : '';
 }
 
+/**
+ * The columns, in the order insurers' contents forms put them: where it was,
+ * what it is, how many, how old, its condition, then the money. The rest
+ * (category, where the value and age came from, the record) follows.
+ */
 export const CSV_HEADER = [
   'Room',
   'Item',
-  'Category',
-  'Condition',
-  'Quantity',
   'Brand',
   'Model',
   'Serial number',
-  'Replacement value each',
+  'Quantity',
+  'Age (years)',
+  'Condition',
   'Price paid each',
-  'Value each',
+  'Replacement value each',
   'Total value',
+  'Category',
   'Value basis',
   'Purchase date',
+  'Age from',
   'Purchased from',
   'Notes',
   'Photos',
@@ -65,14 +72,24 @@ export const CSV_HEADER = [
   'Item ID',
 ] as const;
 
-/** The two columns a claim schedule adds in front. */
-export const CLAIM_COLUMNS = ['Loss', 'What happened'] as const;
+/** The columns a claim schedule adds in front. */
+export const CLAIM_COLUMNS = ['Loss', 'What happened', 'Damage photos'] as const;
 
-/** The inventory as a spreadsheet; with a claim, only that claim's items, with what happened to each in front. */
-export function buildCsv(doc: Doc, opts: { claim?: Claim | null } = {}): string {
+function ageFrom(item: Item): string {
+  if (item.purchaseDate) return 'Purchase date';
+  if (item.yearBought !== null) return `Owner’s estimate (bought about ${item.yearBought})`;
+  return '';
+}
+
+/**
+ * The inventory as a spreadsheet; with a claim, only that claim's items, with what happened to each in front.
+ * Ages are worked out on the claim's date of loss, or for the inventory on the day it is made (`now`).
+ */
+export function buildCsv(doc: Doc, opts: { claim?: Claim | null; now?: number } = {}): string {
   const claim = !!opts.claim;
   const entries = new Map((opts.claim?.items ?? []).map((e) => [e.itemId, e]));
   const roomNames = new Map(doc.rooms.map((r) => [r.id, r.name]));
+  const day = ageDay(opts.claim ?? null, opts.now ?? Date.now());
   const rows: string[] = [(claim ? [...CLAIM_COLUMNS, ...CSV_HEADER] : CSV_HEADER).join(',')];
   for (const room of doc.rooms) {
     for (const item of doc.items) {
@@ -81,21 +98,22 @@ export function buildCsv(doc: Doc, opts: { claim?: Claim | null } = {}): string 
       if (claim && !entry) continue;
       rows.push(
         [
-          ...(entry ? [LOSS_LABELS[entry.loss], csvCell(entry.note)] : []),
+          ...(entry ? [LOSS_LABELS[entry.loss], csvCell(entry.note), String(entry.damagePhotos.length)] : []),
           csvCell(roomNames.get(item.roomId) ?? ''),
           csvCell(item.name),
-          csvCell(item.category ? CATEGORY_LABELS[item.category] : ''),
-          item.condition ? CONDITION_LABELS[item.condition] : '',
-          String(item.quantity),
           csvCell(item.brand),
           codeCell(item.model),
           codeCell(item.serial),
-          decimal(item.valueCents),
+          String(item.quantity),
+          ageCell(itemAge(item, day)),
+          item.condition ? CONDITION_LABELS[item.condition] : '',
           decimal(item.pricePaidCents),
-          decimal(unitCents(item)),
+          decimal(item.valueCents),
           unitCents(item) === null ? '' : decimal(itemTotalCents(item)),
+          csvCell(item.category ? CATEGORY_LABELS[item.category] : ''),
           basis(item),
           item.purchaseDate ?? '',
+          ageFrom(item),
           csvCell(item.purchasedFrom),
           csvCell(item.notes),
           String(item.photos.length),
@@ -109,5 +127,5 @@ export function buildCsv(doc: Doc, opts: { claim?: Claim | null } = {}): string 
     }
   }
   // A byte-order mark so Excel reads accents correctly; CRLF as the format asks.
-  return '﻿' + rows.join('\r\n') + '\r\n';
+  return '\ufeff' + rows.join('\r\n') + '\r\n';
 }

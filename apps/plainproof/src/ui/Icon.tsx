@@ -34,6 +34,7 @@ const ICONS = {
   report: { ios: 'doc.richtext', web: 'description' },
   table: { ios: 'tablecells', web: 'table_view' },
   backup: { ios: 'externaldrive', web: 'backup' },
+  mail: { ios: 'envelope', web: 'mail' },
   restore: { ios: 'arrow.counterclockwise', web: 'restore' },
   lock: { ios: 'lock.fill', web: 'lock' },
   phone: { ios: 'iphone', web: 'phone_iphone' },

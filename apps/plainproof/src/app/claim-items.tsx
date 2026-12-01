@@ -3,12 +3,14 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { findClaim, setClaimItem } from '@/domain/actions';
+import { damagePhotoIds, findClaim, setClaimItem } from '@/domain/actions';
 import { formatMoney } from '@/domain/money';
 import { claimTitle, hasValue, itemTotalCents, plural } from '@/domain/selectors';
 import { LOSS_LABELS, LOSS_STATUSES, type Claim, type Item, type LossStatus } from '@/domain/types';
 import { tick } from '@/platform/haptics';
+import { dropPhotos } from '@/state/operations';
 import { store, useDoc } from '@/state/store';
+import { confirm } from '@/ui/dialogs';
 import { Icon } from '@/ui/Icon';
 import { BarButton, Card, Chip, Divider, EmptyState, Footnote, SectionLabel, Thumb } from '@/ui/kit';
 import { radius, space, type, useTheme } from '@/ui/theme';
@@ -38,15 +40,42 @@ export default function ClaimItemsScreen() {
     else router.replace('/report');
   };
 
-  const toggle = (item: Item) => {
-    tick();
-    store.update((d) => setClaimItem(d, claimId, item.id, lossOf.has(item.id) ? null : status));
+  /** Taking items out of the claim deletes their photos of the damage, so that is asked first. */
+  const okToTakeOut = async (items: Item[]): Promise<string[] | null> => {
+    const photos = items.flatMap((i) => damagePhotoIds(claim, i.id));
+    if (photos.length === 0) return photos;
+    const sure = await confirm({
+      title: items.length === 1 ? `Take ${items[0].name} out of the claim?` : 'Take these out of the claim?',
+      message: `${photos.length === 1 ? 'A photo' : `${photos.length} photos`} of the damage will be deleted with ${items.length === 1 ? 'it' : 'them'}.`,
+      confirmLabel: 'Take out',
+      destructive: true,
+    });
+    return sure ? photos : null;
   };
 
-  const toggleRoom = (items: Item[]) => {
+  const toggle = async (item: Item) => {
+    tick();
+    if (lossOf.has(item.id)) {
+      const photos = await okToTakeOut([item]);
+      if (!photos) return;
+      store.update((d) => setClaimItem(d, claimId, item.id, null));
+      void dropPhotos(photos);
+      return;
+    }
+    store.update((d) => setClaimItem(d, claimId, item.id, status));
+  };
+
+  const toggleRoom = async (items: Item[]) => {
     tick();
     const all = items.every((i) => lossOf.has(i.id));
-    store.update((d) => items.reduce((acc, i) => (all ? setClaimItem(acc, claimId, i.id, null) : lossOf.has(i.id) ? acc : setClaimItem(acc, claimId, i.id, status)), d));
+    if (all) {
+      const photos = await okToTakeOut(items);
+      if (!photos) return;
+      store.update((d) => items.reduce((acc, i) => setClaimItem(acc, claimId, i.id, null), d));
+      void dropPhotos(photos);
+      return;
+    }
+    store.update((d) => items.reduce((acc, i) => (lossOf.has(i.id) ? acc : setClaimItem(acc, claimId, i.id, status)), d));
   };
 
   const groups = doc.rooms.map((room) => ({ room, items: doc.items.filter((i) => i.roomId === room.id) })).filter((g) => g.items.length > 0);
@@ -79,7 +108,7 @@ export default function ClaimItemsScreen() {
               <View key={room.id}>
                 <SectionLabel
                   trailing={
-                    <Text testID={`claim-room-${room.id}`} accessibilityRole="button" onPress={() => toggleRoom(items)} style={[type.footnote, { color: c.green, fontWeight: '600' }]}>
+                    <Text testID={`claim-room-${room.id}`} accessibilityRole="button" onPress={() => void toggleRoom(items)} style={[type.footnote, { color: c.green, fontWeight: '600' }]}>
                       {all ? 'Take out all' : `All as ${LOSS_LABELS[status].toLowerCase()}`}
                     </Text>
                   }>
@@ -89,7 +118,7 @@ export default function ClaimItemsScreen() {
                   {items.map((item, i) => (
                     <View key={item.id}>
                       {i > 0 ? <Divider inset={space.l + 24 + space.m} /> : null}
-                      <ItemPick item={item} loss={lossOf.get(item.id) ?? null} elsewhere={elsewhere(item)} currency={currency} onPress={() => toggle(item)} />
+                      <ItemPick item={item} loss={lossOf.get(item.id) ?? null} elsewhere={elsewhere(item)} currency={currency} onPress={() => void toggle(item)} />
                     </View>
                   ))}
                 </Card>

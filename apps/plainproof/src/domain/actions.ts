@@ -1,7 +1,7 @@
-import { cleanCents, cleanQuantity, cleanText } from './doc';
+import { cleanCents, cleanQuantity, cleanText, cleanYear } from './doc';
 import { isValidYmd, toYmd } from './dates';
 import { newId } from './ids';
-import { CATEGORIES, CONDITIONS, LIMITS, LOSS_CAUSES, LOSS_STATUSES, ROOM_ICONS, type Attachment, type Category, type Claim, type ClaimItem, type ClaimedItem, type Condition, type Doc, type LossStatus, type Policy, type Settings, type Video, type Id, type Item, type Photo, type Profile, type Room, type RoomIcon } from './types';
+import { AFTER_LOSS_STEPS, CATEGORIES, CONDITIONS, LIMITS, LOSS_CAUSES, LOSS_STATUSES, ROOM_ICONS, type AfterLossStep, type Attachment, type Category, type Claim, type ClaimItem, type ClaimedItem, type Condition, type Doc, type LossStatus, type Policy, type Settings, type Video, type Id, type Item, type Photo, type Profile, type Room, type RoomIcon } from './types';
 
 // Every change to the document is a plain function: (doc, input, now) -> new doc.
 // Nothing here touches files, the clock or the screen, so all of it is unit tested.
@@ -122,6 +122,8 @@ export interface ItemDraft {
   valueCents: number | null;
   pricePaidCents: number | null;
   purchaseDate: string | null;
+  /** The year bought, roughly, for when the date isn't known. Ignored when there is a purchase date. */
+  yearBought: number | null;
   purchasedFrom: string;
   brand: string;
   model: string;
@@ -143,6 +145,7 @@ export function emptyDraft(roomId: Id): ItemDraft {
     valueCents: null,
     pricePaidCents: null,
     purchaseDate: null,
+    yearBought: null,
     purchasedFrom: '',
     brand: '',
     model: '',
@@ -164,6 +167,7 @@ export function draftFromItem(item: Item): ItemDraft {
     valueCents: item.valueCents,
     pricePaidCents: item.pricePaidCents,
     purchaseDate: item.purchaseDate,
+    yearBought: item.yearBought,
     purchasedFrom: item.purchasedFrom,
     brand: item.brand,
     model: item.model,
@@ -190,7 +194,8 @@ export function draftProblems(doc: Doc, draft: ItemDraft, now: number = Date.now
   return problems;
 }
 
-function fieldsFromDraft(draft: ItemDraft) {
+function fieldsFromDraft(draft: ItemDraft, now: number) {
+  const purchaseDate = draft.purchaseDate && isValidYmd(draft.purchaseDate) ? draft.purchaseDate : null;
   return {
     roomId: draft.roomId,
     name: cleanText(draft.name, LIMITS.name),
@@ -199,7 +204,9 @@ function fieldsFromDraft(draft: ItemDraft) {
     quantity: cleanQuantity(draft.quantity),
     valueCents: draft.valueCents === null ? null : cleanCents(draft.valueCents),
     pricePaidCents: draft.pricePaidCents === null ? null : cleanCents(draft.pricePaidCents),
-    purchaseDate: draft.purchaseDate && isValidYmd(draft.purchaseDate) ? draft.purchaseDate : null,
+    purchaseDate,
+    // A real date says more than a rough year, so only one is kept.
+    yearBought: purchaseDate ? null : cleanYear(draft.yearBought, now),
     purchasedFrom: cleanText(draft.purchasedFrom, LIMITS.short),
     brand: cleanText(draft.brand, LIMITS.short),
     model: cleanText(draft.model, LIMITS.short),
@@ -213,7 +220,7 @@ function fieldsFromDraft(draft: ItemDraft) {
 
 export function addItem(doc: Doc, draft: ItemDraft, now: number): { doc: Doc; itemId: Id | null } {
   if (draftProblems(doc, draft, now).length > 0) return { doc, itemId: null };
-  const item: Item = { id: newId(), ...fieldsFromDraft(draft), createdAt: now, updatedAt: now };
+  const item: Item = { id: newId(), ...fieldsFromDraft(draft, now), createdAt: now, updatedAt: now };
   return { doc: { ...doc, items: [...doc.items, item] }, itemId: item.id };
 }
 
@@ -221,7 +228,7 @@ export function updateItem(doc: Doc, itemId: Id, draft: ItemDraft, now: number):
   if (draftProblems(doc, draft, now).length > 0) return doc;
   return {
     ...doc,
-    items: doc.items.map((it) => (it.id === itemId ? { ...it, ...fieldsFromDraft(draft), updatedAt: now } : it)),
+    items: doc.items.map((it) => (it.id === itemId ? { ...it, ...fieldsFromDraft(draft, now), updatedAt: now } : it)),
   };
 }
 
@@ -260,6 +267,11 @@ export function markReport(doc: Doc, now: number): Doc {
   return { ...doc, meta: { ...doc.meta, lastReportAt: now } };
 }
 
+/** Records that a dated copy of the report was emailed (the mail app said it was sent). */
+export function markEmailed(doc: Doc, now: number): Doc {
+  return { ...doc, meta: { ...doc.meta, lastEmailedAt: now } };
+}
+
 // Claims: a place can have several open at once, each with the items it covers.
 
 export function findClaim(doc: Doc, claimId: Id | null | undefined): Claim | null {
@@ -269,11 +281,11 @@ export function findClaim(doc: Doc, claimId: Id | null | undefined): Claim | nul
 /** Opens a new, empty claim with the given id (made by the caller, so it can go straight to it). */
 export function addClaim(doc: Doc, claimId: Id, now: number): Doc {
   if (doc.claims.length >= LIMITS.claims || doc.claims.some((c) => c.id === claimId)) return doc;
-  const claim: Claim = { id: claimId, name: '', openedAt: now, lossDate: null, cause: null, claimNumber: '', description: '', items: [] };
+  const claim: Claim = { id: claimId, name: '', openedAt: now, lossDate: null, cause: null, claimNumber: '', description: '', items: [], steps: {}, proofAskedOn: null };
   return { ...doc, claims: [...doc.claims, claim] };
 }
 
-export function updateClaim(doc: Doc, claimId: Id, patch: Partial<Omit<Claim, 'id' | 'openedAt' | 'items'>>, now: number = Date.now()): Doc {
+export function updateClaim(doc: Doc, claimId: Id, patch: Partial<Omit<Claim, 'id' | 'openedAt' | 'items' | 'steps'>>, now: number = Date.now()): Doc {
   const current = findClaim(doc, claimId);
   if (!current) return doc;
   const merged = { ...current, ...patch };
@@ -284,8 +296,41 @@ export function updateClaim(doc: Doc, claimId: Id, patch: Partial<Omit<Claim, 'i
     cause: merged.cause && (LOSS_CAUSES as readonly string[]).includes(merged.cause) ? merged.cause : null,
     claimNumber: cleanText(merged.claimNumber, LIMITS.short),
     description: cleanText(merged.description, LIMITS.notes, true),
+    proofAskedOn: merged.proofAskedOn && isValidYmd(merged.proofAskedOn) && !isFutureYmd(merged.proofAskedOn, now) ? merged.proofAskedOn : null,
   };
   return { ...doc, claims: doc.claims.map((c) => (c.id === claimId ? next : c)) };
+}
+
+/** Ticks an after-loss step off (with when), or puts it back. */
+export function setClaimStep(doc: Doc, claimId: Id, step: AfterLossStep, done: boolean, now: number): Doc {
+  const claim = findClaim(doc, claimId);
+  if (!claim || !(AFTER_LOSS_STEPS as readonly string[]).includes(step) || step in claim.steps === done) return doc;
+  const steps = { ...claim.steps };
+  if (done) steps[step] = now;
+  else delete steps[step];
+  return { ...doc, claims: doc.claims.map((c) => (c.id === claimId ? { ...c, steps } : c)) };
+}
+
+/** The photos of the damage to one item in one claim, replaced as a whole (the item must already be in the claim). */
+export function setDamagePhotos(doc: Doc, claimId: Id, itemId: Id, photos: Photo[]): Doc {
+  const claim = findClaim(doc, claimId);
+  if (!claim || !claim.items.some((e) => e.itemId === itemId)) return doc;
+  const kept = photos.slice(0, LIMITS.damagePhotosPerItem);
+  return {
+    ...doc,
+    claims: doc.claims.map((c) => (c.id === claimId ? { ...c, items: c.items.map((e) => (e.itemId === itemId ? { ...e, damagePhotos: kept } : e)) } : c)),
+  };
+}
+
+/** Every damage photo a claim holds, or only one item's in it. */
+export function damagePhotoIds(claim: Claim | null, itemId?: Id): string[] {
+  if (!claim) return [];
+  return claim.items.filter((e) => itemId === undefined || e.itemId === itemId).flatMap((e) => e.damagePhotos.map((p) => p.id));
+}
+
+/** Every damage photo of an item, across all its claims. */
+export function itemDamagePhotoIds(doc: Doc, itemId: Id): string[] {
+  return doc.claims.flatMap((c) => damagePhotoIds(c, itemId));
 }
 
 /**
@@ -300,7 +345,7 @@ export function setClaimItem(doc: Doc, claimId: Id, itemId: Id, loss: LossStatus
   let items: ClaimItem[];
   if (loss === null) items = claim.items.filter((e) => e.itemId !== itemId);
   else if (existing) items = claim.items.map((e) => (e.itemId === itemId ? { ...e, loss, note: cleanText(note ?? e.note, LIMITS.notes, true) } : e));
-  else items = [...claim.items, { itemId, loss, note: cleanText(note ?? '', LIMITS.notes, true) }];
+  else items = [...claim.items, { itemId, loss, note: cleanText(note ?? '', LIMITS.notes, true), damagePhotos: [] }];
   return { ...doc, claims: doc.claims.map((c) => (c.id === claimId ? { ...c, items } : c)) };
 }
 
@@ -327,7 +372,7 @@ export function claimedItems(doc: Doc, claimId: Id | null | undefined): ClaimedI
   const out: ClaimedItem[] = [];
   for (const item of doc.items) {
     const e = entries.get(item.id);
-    if (e) out.push({ ...item, loss: e.loss, lossNote: e.note });
+    if (e) out.push({ ...item, loss: e.loss, lossNote: e.note, damagePhotos: e.damagePhotos });
   }
   return out.sort((a, b) => (order.get(a.roomId) ?? 0) - (order.get(b.roomId) ?? 0));
 }

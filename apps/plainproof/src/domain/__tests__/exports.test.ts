@@ -135,13 +135,14 @@ describe('the spreadsheet', () => {
   });
 
   it('has one row per item with exact amounts', () => {
-    const csv = buildCsv(home());
+    const csv = buildCsv(home(), { now: NOW });
     const rows = csv.replace('﻿', '').trimEnd().split('\r\n');
-    expect(rows[0].split(',')).toHaveLength(22);
+    expect(rows[0].split(',')).toHaveLength(23);
     expect(csv.startsWith('﻿')).toBe(true);
-    expect(csv).toContain('449.00,399.00,449.00,898.00,Replacement value,2021-03-04');
+    // Insurer-form order: quantity, age, condition, price paid, replacement each, total.
+    expect(csv).toContain(',SN-123,2,5.6,,399.00,449.00,898.00,,Replacement value,2021-03-04,Purchase date,');
     expect(csv).toContain('"\'=SUM(A1:A9)\nSecond line, with a comma"');
-    expect(csv).toContain('Kitchen,Unvalued thing,,,1,,,,,,,,No value,,,,0,0,2026-11-11,,,');
+    expect(csv).toContain('Kitchen,Unvalued thing,,,,1,,,,,,,No value,,,,,0,0,2026-11-11,,,');
   });
 });
 

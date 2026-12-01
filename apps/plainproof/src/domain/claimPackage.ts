@@ -60,6 +60,7 @@ export function claimPackagePlan(doc: Doc, claim: Claim, opts: { generatedAt: nu
     const folder = `Items/${String(i + 1).padStart(Math.max(2, width), '0')} ${safeName(`${room} - ${item.name}`)}`;
     item.photos.forEach((p, n) => entries.push({ path: `${folder}/Photo ${n + 1}.jpg`, source: { kind: 'photo', id: p.id } }));
     item.receipts.forEach((p, n) => entries.push({ path: `${folder}/Receipt ${n + 1}.jpg`, source: { kind: 'photo', id: p.id } }));
+    item.damagePhotos.forEach((p, n) => entries.push({ path: `${folder}/Damage ${n + 1}.jpg`, source: { kind: 'photo', id: p.id } }));
   });
 
   // The walk-through videos of every room a claimed item was in.
@@ -102,12 +103,18 @@ function readMe(doc: Doc, claim: Claim, opts: { generatedAt: number; reportExt: 
   lines.push('In this package');
   lines.push(`- Schedule of loss.${opts.reportExt}: every item in the claim with its photos, details, value and what happened to it.`);
   lines.push('- Schedule of loss.csv: the same list as a spreadsheet, for the adjuster’s own forms.');
-  lines.push('- Items: a folder for each item, numbered as in the schedule, with every photo and receipt.');
+  const damaged = claimedItems(doc, claim.id).some((i) => i.damagePhotos.length > 0);
+  lines.push(
+    damaged
+      ? '- Items: a folder for each item, numbered as in the schedule, with every photo and receipt. Photos named “Damage” were taken after the loss; the others show the item before it.'
+      : '- Items: a folder for each item, numbered as in the schedule, with every photo and receipt.',
+  );
   const claimedRooms = new Set(claimedItems(doc, claim.id).map((i) => i.roomId));
   if (doc.rooms.some((r) => claimedRooms.has(r.id) && r.videos.length > 0)) lines.push('- Videos: walk-through videos of the rooms the items were in.');
   if (doc.policy.documents.length > 0) lines.push('- Policy: the policy documents kept with this inventory.');
   lines.push('');
-  lines.push('Values are the owner’s own figures: what each thing would cost to replace, or the price paid where no replacement value was given. The schedule says which. Each photo’s date taken, where the camera recorded one, is printed in the schedule.');
+  lines.push('Values are the owner’s own figures: what each thing would cost to replace, or the price paid where no replacement value was given. The schedule says which. Each photo’s date taken, where the camera recorded one, is printed in the schedule. Ages are as of the date of loss.');
+  if (doc.meta.lastEmailedAt !== null) lines.push(`A copy of the whole inventory was last emailed from the owner’s phone on ${displayDateTime(doc.meta.lastEmailedAt)}.`);
   if (claim.description) {
     lines.push('');
     lines.push('What happened');

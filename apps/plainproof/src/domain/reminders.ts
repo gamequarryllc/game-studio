@@ -33,19 +33,24 @@ export function planReminders(lib: Library, now: number): Planned[] {
   const out: Planned[] = [];
 
   if (settings.reminders.yearly) {
-    // A year after the inventory was last touched: a nudge to walk round and add what's new.
+    // A year after the last dated copy was emailed: time for this year's, with whatever was bought since.
+    // Before any copy has been sent, a year after the inventory was last touched.
+    let emailed = 0;
     let last = 0;
     for (const p of lib.places) {
+      emailed = Math.max(emailed, p.doc.meta.lastEmailedAt ?? 0);
       last = Math.max(last, p.doc.meta.modifiedAt ?? 0, p.doc.meta.createdAt, ...p.doc.items.map((i) => i.updatedAt));
     }
-    let fireAt = atHour(last + 365 * DAY, 10);
+    let fireAt = atHour((emailed || last) + 365 * DAY, 10);
     if (fireAt <= now) fireAt = atHour(now + DAY, 10);
     out.push({
       kind: 'yearly',
       key: 'yearly',
       fireAt,
-      title: 'A year since you updated your inventory',
-      body: 'Add what you’ve bought this year and check the values, so a claim isn’t short.',
+      title: emailed ? 'Time for this year’s copy of your inventory' : 'A year since you updated your inventory',
+      body: emailed
+        ? 'Add what you’ve bought, then email yourself a dated copy. Its date shows what you owned before any loss.'
+        : 'Add what you’ve bought this year and check the values, then email yourself a dated copy.',
       placeId: null,
       itemId: null,
     });

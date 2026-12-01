@@ -130,7 +130,7 @@ describe('claim mode', () => {
   it('keeps the claim details tidy and refuses a loss date in the future', () => {
     let doc = addClaim(home(), 'c', NOW);
     doc = updateClaim(doc, 'c', { claimNumber: '  CL-123 ', cause: 'theft', lossDate: '2026-11-12', description: 'Break-in\nthrough the back door' }, NOW);
-    expect(doc.claims[0]).toEqual({ id: 'c', name: '', openedAt: NOW, lossDate: '2026-11-12', cause: 'theft', claimNumber: 'CL-123', description: 'Break-in\nthrough the back door', items: [] });
+    expect(doc.claims[0]).toEqual({ id: 'c', name: '', openedAt: NOW, lossDate: '2026-11-12', cause: 'theft', claimNumber: 'CL-123', description: 'Break-in\nthrough the back door', items: [], steps: {}, proofAskedOn: null });
     expect(updateClaim(doc, 'c', { lossDate: '2027-01-01' }, NOW).claims[0].lossDate).toBeNull();
   });
 
@@ -165,8 +165,9 @@ describe('claim mode', () => {
     doc = setClaimItem(doc, 'c', doc.items[2].id, 'stolen', 'From the dresser, with "box"');
     const rows = buildCsv(doc, { claim: doc.claims[0] }).replace('\uFEFF', '').trimEnd().split('\r\n');
     expect(rows).toHaveLength(2);
-    expect(rows[0].startsWith('Loss,What happened,Room,Item')).toBe(true);
-    expect(rows[1].startsWith('Stolen,"From the dresser, with ""box""",Bedroom,Engagement ring,"Jewelry, watches and furs"')).toBe(true);
+    expect(rows[0].startsWith('Loss,What happened,Damage photos,Room,Item,Brand')).toBe(true);
+    expect(rows[1].startsWith('Stolen,"From the dresser, with ""box""",0,Bedroom,Engagement ring,')).toBe(true);
+    expect(rows[1]).toContain(',"Jewelry, watches and furs",');
     expect(buildCsv(doc).replace('\uFEFF', '').split('\r\n')[0].startsWith('Room,')).toBe(true);
   });
 
@@ -194,7 +195,7 @@ describe('claim mode', () => {
     const back = parseDoc(raw, NOW);
     expect(back.claims).toHaveLength(1);
     expect(back.claims[0]).toMatchObject({ name: '', openedAt: NOW - DAY, lossDate: '2026-11-12', cause: 'theft', claimNumber: 'CL-1', description: 'Break-in' });
-    expect(back.claims[0].items).toEqual([{ itemId: raw.items[2].id, loss: 'stolen', note: 'From the dresser' }]);
+    expect(back.claims[0].items).toEqual([{ itemId: raw.items[2].id, loss: 'stolen', note: 'From the dresser', damagePhotos: [] }]);
     expect(back.items[2]).not.toHaveProperty('loss');
     // Marked items with no claim record still make a claim; nothing marked and no claim makes none.
     delete raw.claim;

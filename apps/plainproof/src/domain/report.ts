@@ -1,3 +1,4 @@
+import { ageDay, ageLabel, itemAge } from './age';
 import { displayDateTime, displayTime, displayYmd, toYmd } from './dates';
 import { formatMoney } from './money';
 import { claimTitle, formatDuration, homeSummary, itemTotalCents, plural, roomSummaries, unitCents } from './selectors';
@@ -119,6 +120,9 @@ function itemCell(item: Item | ClaimedItem, claim: boolean): string {
   if (item.condition) parts.push(`<div class="detail">Condition: ${escapeHtml(CONDITION_LABELS[item.condition])}</div>`);
   if (item.warrantyUntil) parts.push(`<div class="detail">Warranty until ${escapeHtml(displayYmd(item.warrantyUntil))}</div>`);
   if (loss?.lossNote) parts.push(`<div class="note"><b>What happened:</b> ${lines(loss.lossNote)}</div>`);
+  if (loss && loss.damagePhotos.length > 0) {
+    parts.push(`<div class="detail">${loss.damagePhotos.length === 1 ? '1 photo of the damage' : `${loss.damagePhotos.length} photos of the damage`}, at the end</div>`);
+  }
   if (item.notes) parts.push(`<div class="note">${lines(item.notes)}</div>`);
   parts.push(`<div class="basis">${escapeHtml(documentedLine(item))}</div>`);
   return parts.join('');
@@ -155,6 +159,8 @@ export function inventoryReference(doc: Doc, claim: Claim | null = null): string
       i.id, i.roomId, i.name, i.category, i.condition, i.quantity, i.valueCents, i.pricePaidCents, i.purchaseDate,
       i.purchasedFrom, i.brand, i.model, i.serial, i.notes, i.photos.map((p) => p.id), i.receipts.map((p) => p.id), i.createdAt,
       i.warrantyUntil,
+      // Added in 1.0.3; left out when empty so an inventory without it keeps the reference it had.
+      ...(i.yearBought !== null ? [i.yearBought] : []),
     ]),
     // A claim's schedule also changes reference with the claim: its details, its items and what happened to each.
     ...(claim ? { claim } : {}),
@@ -182,9 +188,12 @@ export function valueBasisSentence(doc: Doc): { text: string; missing: number } 
   return { text, missing };
 }
 
-function purchaseCell(item: Item, currency: string): string {
+function purchaseCell(item: Item, currency: string, day: string, claim: boolean): string {
   const parts: string[] = [];
   if (item.purchaseDate) parts.push(escapeHtml(displayYmd(item.purchaseDate)));
+  else if (item.yearBought !== null) parts.push(`Bought about ${item.yearBought}`);
+  const age = ageLabel(itemAge(item, day));
+  if (age) parts.push(`${escapeHtml(age)}${claim ? ' at the loss' : ''}`);
   if (item.purchasedFrom) parts.push(escapeHtml(item.purchasedFrom));
   if (item.pricePaidCents !== null) parts.push(`Paid ${escapeHtml(formatMoney(item.pricePaidCents, currency))}`);
   if (item.receipts.length > 0) parts.push(item.receipts.length === 1 ? 'Receipt kept' : `${item.receipts.length} receipts kept`);
@@ -261,6 +270,8 @@ export function buildReportHtml(fullDoc: Doc, opts: ReportOptions): string {
   out.push('<meta name="viewport" content="width=device-width, initial-scale=1">');
   out.push(`<title>${escapeHtml(reportTitle(doc))}: ${claim ? 'claim schedule' : 'home inventory'}</title>`);
   const reference = inventoryReference(doc, claimRecord);
+  // Ages are as of the date of loss on a claim, and as of today on an inventory.
+  const day = ageDay(claimRecord, opts.generatedAt);
   out.push(`<style>${CSS}${pageFootCss(`${reportTitle(doc)} · Ref ${reference}`, displayTime(opts.generatedAt))}</style></head><body>`);
 
   out.push(`<div class="kicker">${claim ? 'Insurance claim · schedule of loss' : 'Home inventory'}</div>`);
@@ -279,6 +290,7 @@ export function buildReportHtml(fullDoc: Doc, opts: ReportOptions): string {
   }
   if (claim && doc.policy.deductibleCents !== null) who.push(['Deductible', money(doc.policy.deductibleCents)]);
   who.push(['Prepared', escapeHtml(displayDateTime(opts.generatedAt))]);
+  if (fullDoc.meta.lastEmailedAt !== null) who.push(['Last copy emailed', escapeHtml(displayDateTime(fullDoc.meta.lastEmailedAt))]);
   who.push(['Report reference', `${escapeHtml(reference)}${opts.appVersion ? ` <span class="muted">· Plainproof ${escapeHtml(opts.appVersion)}</span>` : ''}`]);
   out.push('<table class="who">');
   for (let i = 0; i < who.length; i += 2) {
@@ -338,6 +350,7 @@ export function buildReportHtml(fullDoc: Doc, opts: ReportOptions): string {
 
   const receiptBlocks: string[] = [];
   const photoBlocks: string[] = [];
+  const damageBlocks: string[] = [];
   for (const r of rooms) {
     if (r.count === 0) continue;
     const items = doc.items.filter((it) => it.roomId === r.room.id);
@@ -360,7 +373,7 @@ export function buildReportHtml(fullDoc: Doc, opts: ReportOptions): string {
       }
       const each = unitCents(item);
       out.push(`<td>${itemCell(item, claim)}</td>`);
-      out.push(`<td class="detail">${purchaseCell(item, currency)}</td>`);
+      out.push(`<td class="detail">${purchaseCell(item, currency, day, claim)}</td>`);
       out.push(`<td class="qty">${item.quantity}</td>`);
       out.push(`<td class="num">${item.valueCents === null ? NOTHING : money(item.valueCents)}</td>`);
       const atPaid = item.valueCents === null && item.pricePaidCents !== null;
@@ -381,6 +394,25 @@ export function buildReportHtml(fullDoc: Doc, opts: ReportOptions): string {
               `<div class="caption">${escapeHtml(photoCaption(receipt, 'Receipt'))}</div></div>`,
           );
         });
+      }
+
+      const damage: Photo[] = claim ? ((item as Partial<ClaimedItem>).damagePhotos ?? []) : [];
+      if (damage.length > 0) {
+        const figures = damage
+          .map((photo, index) => {
+            const src = safeImage(photoData[photo.id]);
+            if (!src) return '';
+            const label = `Damage ${index + 1} of ${damage.length}`;
+            return `<figure><img src="${src}" alt=""><figcaption>${escapeHtml(photoCaption(photo, label))}</figcaption></figure>`;
+          })
+          .join('');
+        if (figures) {
+          damageBlocks.push(
+            `<div class="photo-item"><div class="name">${escapeHtml(item.name)}</div>` +
+              `<div class="detail">${escapeHtml(r.room.name)} · ${escapeHtml(LOSS_LABELS[(item as ClaimedItem).loss])}</div>` +
+              `<div class="photo-grid">${figures}</div></div>`,
+          );
+        }
       }
 
       if (opts.includeAllPhotos && item.photos.length > 0) {
@@ -410,8 +442,15 @@ export function buildReportHtml(fullDoc: Doc, opts: ReportOptions): string {
     out.push('</div>');
   }
 
+  if (damageBlocks.length > 0) {
+    out.push('<div class="photos"><h2 class="serif">Photos of the damage</h2>');
+    out.push('<p class="sub">Taken after the loss. The photos before it follow.</p>');
+    out.push(damageBlocks.join(''));
+    out.push('</div>');
+  }
+
   if (photoBlocks.length > 0) {
-    out.push('<div class="photos"><h2 class="serif">Photos</h2>');
+    out.push(`<div class="photos"><h2 class="serif">${damageBlocks.length > 0 ? 'Photos before the loss' : 'Photos'}</h2>`);
     out.push(photoBlocks.join(''));
     out.push('</div>');
   }
@@ -419,6 +458,10 @@ export function buildReportHtml(fullDoc: Doc, opts: ReportOptions): string {
   out.push(
     '<p class="closing">Values are the owner’s own figures: the replacement value where one was given, otherwise the price paid, as marked on each line. ' +
       '“Recorded” is the day an item was added to this inventory; “taken” is the date the camera wrote into the photo. ' +
+      `Ages are worked out from the purchase date, or from the owner’s rough year bought where marked “about”, as of ${claim ? 'the date of loss' : 'the day this was prepared'}. ` +
+      (fullDoc.meta.lastEmailedAt !== null
+        ? `A copy of this inventory was last emailed from this phone on ${escapeHtml(displayDateTime(fullDoc.meta.lastEmailedAt))}; the email’s own date is kept by the mail provider, apart from this phone. `
+        : '') +
       `Prepared with Plainproof${opts.appVersion ? ` ${escapeHtml(opts.appVersion)}` : ''} on ${escapeHtml(displayDateTime(opts.generatedAt))}, report reference ${escapeHtml(reference)}.</p>`,
   );
   out.push('</body></html>');
@@ -436,6 +479,8 @@ export function reportPhotoIds(doc: Doc, opts: Pick<ReportOptions, 'includePhoto
     if (opts.includePhotos && item.photos.length) thumbs.push(item.photos[0].id);
     if (opts.includeReceipts) for (const r of item.receipts) full.push(r.id);
     if (opts.includeAllPhotos) for (const p of item.photos) full.push(p.id);
+    // A claim's damage photos always go in its schedule.
+    for (const p of (item as Partial<ClaimedItem>).damagePhotos ?? []) full.push(p.id);
   }
   return { thumbs, full };
 }

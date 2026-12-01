@@ -1,4 +1,5 @@
 import * as DocumentPicker from 'expo-document-picker';
+import * as MailComposer from 'expo-mail-composer';
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -46,6 +47,25 @@ export async function deliverReport(_target: unknown, html: string, baseName: st
   const file = fresh(`${baseName}.pdf`);
   await new File(printed.uri).move(file);
   await share(file, 'application/pdf', 'com.adobe.pdf');
+}
+
+export type MailOutcome = 'sent' | 'saved' | 'cancelled' | 'unavailable';
+
+/**
+ * Opens a new email with the report (as a PDF) and the spreadsheet attached, for the person to send to
+ * themselves. Says what happened: 'sent' only when Mail says the person tapped Send. 'unavailable' when
+ * no mail account is set up in the Mail app, which is the only one that can say whether it was sent.
+ */
+export async function emailReport(opts: { html: string; csv: string; baseName: string; subject: string; body: string }): Promise<MailOutcome> {
+  if (!(await MailComposer.isAvailableAsync())) return 'unavailable';
+  const printed = await Print.printToFileAsync({ html: opts.html });
+  const pdf = fresh(`${opts.baseName}.pdf`);
+  await new File(printed.uri).move(pdf);
+  const csv = fresh(`${opts.baseName}.csv`);
+  csv.create();
+  await csv.write(opts.csv);
+  const result = await MailComposer.composeAsync({ subject: opts.subject, body: opts.body, attachments: [pdf.uri, csv.uri] });
+  return result.status === 'sent' ? 'sent' : result.status === 'saved' ? 'saved' : 'cancelled';
 }
 
 /** The report as a file to put inside a zip: a PDF on the iPhone. */

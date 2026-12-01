@@ -2,6 +2,7 @@ import { isSafeId, newId } from './ids';
 import {
   CATEGORIES,
   CONDITIONS,
+  AFTER_LOSS_STEPS,
   LOSS_CAUSES,
   LOSS_STATUSES,
   DOC_VERSION,
@@ -9,6 +10,7 @@ import {
   ROOM_ICONS,
   type Category,
   type Condition,
+  type AfterLossStep,
   type Attachment,
   type Claim,
   type ClaimItem,
@@ -44,7 +46,7 @@ export function emptyDoc(now: number, currency: string = DEFAULT_CURRENCY): Doc 
     items: [],
     profile: { homeName: '', ownerName: '', address: '', insurer: '', policyNumber: '' },
     settings: defaultSettings(currency),
-    meta: { createdAt: now, onboarded: false, lastBackupAt: null, lastReportAt: null, modifiedAt: null },
+    meta: { createdAt: now, onboarded: false, lastBackupAt: null, lastReportAt: null, modifiedAt: null, lastEmailedAt: null },
     claims: [],
     policy: emptyPolicy(),
   };
@@ -142,14 +144,30 @@ function isLoss(v: unknown): v is LossStatus {
   return (LOSS_STATUSES as readonly unknown[]).includes(v);
 }
 
-function cleanClaimItems(v: unknown, itemIds: Set<string>): ClaimItem[] {
+/** A rough year of purchase: a whole year from 1900 on, not after `now`'s year. */
+export function cleanYear(v: unknown, now: number): number | null {
+  if (typeof v !== 'number' || !Number.isInteger(v)) return null;
+  return v >= 1900 && v <= new Date(now).getFullYear() ? v : null;
+}
+
+function cleanSteps(v: unknown): Partial<Record<AfterLossStep, number>> {
+  const out: Partial<Record<AfterLossStep, number>> = {};
+  if (!isRecord(v)) return out;
+  for (const k of AFTER_LOSS_STEPS) {
+    const t = cleanTimeOrNull(v[k]);
+    if (t !== null) out[k] = t;
+  }
+  return out;
+}
+
+function cleanClaimItems(v: unknown, itemIds: Set<string>, photoIds: Set<string>): ClaimItem[] {
   const out: ClaimItem[] = [];
   const seen = new Set<string>();
   for (const x of Array.isArray(v) ? v : []) {
     // An entry for an item that has gone, or a second entry for the same item, is dropped.
     if (!isRecord(x) || typeof x.itemId !== 'string' || !itemIds.has(x.itemId) || seen.has(x.itemId) || !isLoss(x.loss)) continue;
     seen.add(x.itemId);
-    out.push({ itemId: x.itemId, loss: x.loss, note: cleanText(x.note, LIMITS.notes, true) });
+    out.push({ itemId: x.itemId, loss: x.loss, note: cleanText(x.note, LIMITS.notes, true), damagePhotos: cleanPhotos(x.damagePhotos, LIMITS.damagePhotosPerItem, photoIds) });
   }
   return out;
 }
@@ -164,6 +182,8 @@ function cleanClaim(v: Record<string, unknown>, id: string, items: ClaimItem[], 
     claimNumber: cleanText(v.claimNumber, LIMITS.short),
     description: cleanText(v.description, LIMITS.notes, true),
     items,
+    steps: cleanSteps(v.steps),
+    proofAskedOn: typeof v.proofAskedOn === 'string' && isValidYmd(v.proofAskedOn) ? v.proofAskedOn : null,
   };
 }
 
@@ -172,7 +192,7 @@ function cleanClaim(v: Record<string, unknown>, id: string, items: ClaimItem[], 
  * claim as `claim`, with each claimed item carrying its own status and note;
  * that comes back as a single claim.
  */
-function cleanClaims(raw: Record<string, unknown>, itemIds: Set<string>, legacy: ClaimItem[], now: number): Claim[] {
+function cleanClaims(raw: Record<string, unknown>, itemIds: Set<string>, photoIds: Set<string>, legacy: ClaimItem[], now: number): Claim[] {
   const out: Claim[] = [];
   if (Array.isArray(raw.claims)) {
     const ids = new Set<string>();
@@ -180,7 +200,7 @@ function cleanClaims(raw: Record<string, unknown>, itemIds: Set<string>, legacy:
       if (!isRecord(c)) continue;
       const id = isSafeId(c.id) && !ids.has(c.id) ? c.id : newId();
       ids.add(id);
-      out.push(cleanClaim(c, id, cleanClaimItems(c.items, itemIds), now));
+      out.push(cleanClaim(c, id, cleanClaimItems(c.items, itemIds, photoIds), now));
       // A file may hold more than the app lets one open; they are all kept, up to a sane bound.
       if (out.length >= LIMITS.claims * 4) break;
     }
@@ -286,6 +306,7 @@ export function parseDoc(raw: unknown, now: number): Doc {
       valueCents: cleanCents(it.valueCents),
       pricePaidCents: cleanCents(it.pricePaidCents),
       purchaseDate: typeof it.purchaseDate === 'string' && isValidYmd(it.purchaseDate) ? it.purchaseDate : null,
+      yearBought: cleanYear(it.yearBought, now),
       purchasedFrom: cleanText(it.purchasedFrom, LIMITS.short),
       brand: cleanText(it.brand, LIMITS.short),
       model: cleanText(it.model, LIMITS.short),
@@ -298,7 +319,7 @@ export function parseDoc(raw: unknown, now: number): Doc {
       warrantyUntil: typeof it.warrantyUntil === 'string' && isValidYmd(it.warrantyUntil) ? it.warrantyUntil : null,
     });
     itemIds.add(it.id);
-    if (isLoss(it.loss)) legacyClaimItems.push({ itemId: it.id, loss: it.loss, note: cleanText(it.lossNote, LIMITS.notes, true) });
+    if (isLoss(it.loss)) legacyClaimItems.push({ itemId: it.id, loss: it.loss, note: cleanText(it.lossNote, LIMITS.notes, true), damagePhotos: [] });
   }
 
   const profile = isRecord(raw.profile) ? raw.profile : {};
@@ -324,8 +345,9 @@ export function parseDoc(raw: unknown, now: number): Doc {
       lastBackupAt: cleanTimeOrNull(meta.lastBackupAt),
       lastReportAt: cleanTimeOrNull(meta.lastReportAt),
       modifiedAt: cleanTimeOrNull(meta.modifiedAt),
+      lastEmailedAt: cleanTimeOrNull(meta.lastEmailedAt),
     },
-    claims: cleanClaims(raw, itemIds, legacyClaimItems, now),
+    claims: cleanClaims(raw, itemIds, fileIds, legacyClaimItems, now),
     policy: cleanPolicy(raw.policy, fileIds),
   };
 }
@@ -351,6 +373,7 @@ export function photoIdsInUse(doc: Doc): Set<string> {
     for (const p of item.photos) ids.add(p.id);
     for (const p of item.receipts) ids.add(p.id);
   }
+  for (const claim of doc.claims) for (const e of claim.items) for (const p of e.damagePhotos) ids.add(p.id);
   return ids;
 }
 
