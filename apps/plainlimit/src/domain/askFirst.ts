@@ -86,6 +86,12 @@ export interface AskFirst {
    * in effect now.
    */
   easier?: Partial<Harder>;
+  /**
+   * Switched off, but on until the next recharge (the owner, 2026-12-01:
+   * "switching should not be able to turn off until next day, ofcourse with
+   * emergency pass they can"). `on` stays true until then.
+   */
+  offAtRecharge?: true;
 }
 
 /** Make it harder's three choices, as values: off is false, 0 (no limit) and 0 (no rest). */
@@ -130,11 +136,12 @@ export type AskGate = { kind: 'ok'; sums: number } | { kind: 'limit'; opens: num
  * ends before the recharge would only lead to "none left". An emergency pass
  * goes round all of it (store.ts, `usePass`).
  */
-export function askGate(ask: AskFirst, opensSoFar: number, restUntilMs: number, nowMs: number): AskGate {
+export function askGate(ask: AskFirst, opens: { app: number; all: number }, restUntilMs: number, nowMs: number): AskGate {
+  // The day's limit is for all the apps together, and growing sums go app by app (the owner, 2026-12-01: "Across total apps").
   const limit = ask.opensADay ?? 0;
-  if (limit > 0 && opensSoFar >= limit) return { kind: 'limit', opens: limit };
+  if (limit > 0 && opens.all >= limit) return { kind: 'limit', opens: limit };
   if (restUntilMs > nowMs) return { kind: 'rest', until: restUntilMs };
-  return { kind: 'ok', sums: sumsForOpen(ask, opensSoFar) };
+  return { kind: 'ok', sums: sumsForOpen(ask, opens.app) };
 }
 
 /** Make it harder as it is in effect now. */
@@ -185,6 +192,35 @@ export function withHarder(ask: AskFirst, change: Partial<Harder>, free: boolean
 /** What a recharge (or an emergency pass) does to Make it harder: easier choices waiting for it start. */
 export function harderAtRecharge(ask: AskFirst): AskFirst {
   return ask.easier ? withHarder(ask, ask.easier, true) : ask;
+}
+
+/** Whether the person has it switched on: on, and not switched off for the recharge. */
+export function askChosenOn(ask: AskFirst): boolean {
+  return ask.on && ask.offAtRecharge !== true;
+}
+
+/**
+ * The switch. On starts at once (and takes back an off that was waiting).
+ * Off waits for the next recharge, unless `free` (the day setup finished in,
+ * or while an emergency pass runs: changes.ts).
+ */
+export function askSwitch(ask: AskFirst, on: boolean, free: boolean): AskFirst {
+  const { offAtRecharge: _w, ...rest } = ask;
+  if (on || free || !ask.on) return { ...rest, on };
+  return { ...rest, offAtRecharge: true };
+}
+
+/** What a recharge (or an emergency pass) does to Second thought: what was waiting for it starts. */
+export function askAtRecharge(ask: AskFirst): AskFirst {
+  const eased = harderAtRecharge(ask);
+  if (!eased.offAtRecharge) return eased;
+  const { offAtRecharge: _w, ...rest } = eased;
+  return { ...rest, on: false };
+}
+
+/** Whether anything is waiting for the recharge. */
+export function askWaiting(ask: AskFirst | undefined): boolean {
+  return !!ask && (ask.easier !== undefined || ask.offAtRecharge === true);
 }
 
 /** "Make it harder" in a few words, for its row: "Off", or what is on, as chosen. */
@@ -260,6 +296,7 @@ export function repairAskFirst(raw: unknown): AskFirst {
     if ((REST_CHOICES as readonly number[]).includes(e.restMinutes as number) && easierThan('restMinutes', e.restMinutes as RestMinutes, now.restMinutes)) easier.restMinutes = e.restMinutes as RestMinutes;
     if (Object.keys(easier).length > 0) ask.easier = easier;
   }
+  if (r.offAtRecharge === true && ask.on) ask.offAtRecharge = true;
   return ask;
 }
 

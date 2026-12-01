@@ -38,17 +38,17 @@ function withoutNext(settings: Settings): Settings {
  * otherwise it waits for this battery to end, and going back to today's time
  * takes the waiting one away.
  */
-export function withRecharge(doc: Doc, minute: number): { settings: Settings; now: boolean } {
+export function withRecharge(doc: Doc, minute: number, free = goalFree(doc)): { settings: Settings; now: boolean } {
   const m = wrapMinute(minute);
   const settings = withoutNext(doc.settings);
-  if (goalFree(doc)) return { settings: { ...settings, rechargeMinute: m }, now: true };
+  if (free) return { settings: { ...settings, rechargeMinute: m }, now: true };
   if (m === doc.settings.rechargeMinute) return { settings, now: false };
   return { settings: { ...settings, nextRechargeMinute: m }, now: false };
 }
 
 /** One step later or earlier from the chosen recharge time. */
-export function stepChosenRecharge(doc: Doc, direction: 1 | -1): { settings: Settings; now: boolean } {
-  return withRecharge(doc, stepRecharge(chosenRecharge(doc.settings), direction));
+export function stepChosenRecharge(doc: Doc, direction: 1 | -1, free = goalFree(doc)): { settings: Settings; now: boolean } {
+  return withRecharge(doc, stepRecharge(chosenRecharge(doc.settings), direction), free);
 }
 
 /** Whether the new time's `last` occurrence came early enough in the battery started at `start` for it to run on to the next one. */

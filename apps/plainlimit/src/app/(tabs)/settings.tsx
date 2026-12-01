@@ -83,9 +83,9 @@ export default function Settings() {
   const photoCount = settings.photos?.length ?? 0;
   const extras: readonly { icon: RowIcon; label: string; value: string; to: '/ask-first' | '/lock-message' | '/sums' | '/recharge' | '/pro?show=recharge' | '/morning-setup' | '/photos'; pro?: boolean }[] = [
     // Second thought is Pro: without it the tile says Off and its screen shows what it does, and where to get it.
-    { icon: { name: 'secondThought', bg: tiles.purple }, label: 'Second thought', value: askShownOn(ask, askPicked, SCREEN_TIME_AVAILABLE || MOCK_PHONE) ? `On, ${openShort(ask)}` : 'Off', to: '/ask-first', pro: !isPro },
+    { icon: { name: 'secondThought', bg: tiles.purple }, label: 'Second thought', value: ask.offAtRecharge ? `Off from ${clockLabel(settings.rechargeMinute)}` : askShownOn(ask, askPicked, SCREEN_TIME_AVAILABLE || MOCK_PHONE) ? `On, ${openShort(ask)}` : 'Off', to: '/ask-first', pro: !isPro },
     // The morning check-in (1.1's polish): apps locked after the recharge until the morning's list is done.
-    { icon: { name: 'morning', bg: tiles.yellow }, label: 'Morning', value: settings.morning?.on ? (settings.morning.task === 'sums' ? 'On, sums' : 'On, my list') : 'Off', to: '/morning-setup' },
+    { icon: { name: 'morning', bg: tiles.yellow }, label: 'Morning', value: settings.morning?.offAtRecharge ? `Off from ${clockLabel(settings.rechargeMinute)}` : settings.morning?.on ? (settings.morning.task === 'sums' ? 'On, sums' : 'On, my list') : 'Off', to: '/morning-setup' },
     // The way time is earned (ways.ts): sums, whose easy and hard ones are Pro, or another way. The tile says which.
     { icon: { name: WAY_ICON[first.way], bg: tiles.pink }, label: 'Earn time', value: first.way === DEFAULT_WAY ? SUM_LEVEL_NAME[sumLevelFor(settings, isPro)] : WAYS[first.way].name, to: '/sums', pro: !isPro },
     // The person's own photos before more time is earned (1.1's polish).

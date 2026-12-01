@@ -6,6 +6,8 @@ import { repairSettings } from '../settings';
 // on opens a day, and a rest after use. All off unless chosen.
 
 const on: AskFirst = { ...DEFAULT_ASK_FIRST, on: true };
+/** The same count for the app and for all apps. */
+const both = (n: number) => ({ app: n, all: n });
 
 describe('growing sums', () => {
   it('asks for one sum each time while it is off', () => {
@@ -41,28 +43,28 @@ describe('opens a day and rest after use', () => {
   const now = Date.parse('2026-12-01T12:00:00Z');
 
   it('lets every open through with no limit and no rest', () => {
-    expect(askGate(on, 200, 0, now)).toEqual({ kind: 'ok', sums: 1 });
+    expect(askGate(on, both(200), 0, now)).toEqual({ kind: 'ok', sums: 1 });
   });
 
   it('stops once the day’s opens are used up, until the recharge', () => {
     const three = { ...on, opensADay: 3 as const };
-    expect(askGate(three, 2, 0, now)).toEqual({ kind: 'ok', sums: 1 });
-    expect(askGate(three, 3, 0, now)).toEqual({ kind: 'limit', opens: 3 });
-    expect(askGate(three, 7, 0, now)).toEqual({ kind: 'limit', opens: 3 });
+    expect(askGate(three, both(2), 0, now)).toEqual({ kind: 'ok', sums: 1 });
+    expect(askGate(three, both(3), 0, now)).toEqual({ kind: 'limit', opens: 3 });
+    expect(askGate(three, both(7), 0, now)).toEqual({ kind: 'limit', opens: 3 });
   });
 
   it('keeps the apps shut while they rest, then lets them open', () => {
     const until = now + 10 * 60_000;
-    expect(askGate(on, 1, until, now)).toEqual({ kind: 'rest', until });
-    expect(askGate(on, 1, until, until)).toEqual({ kind: 'ok', sums: 1 });
+    expect(askGate(on, both(1), until, now)).toEqual({ kind: 'rest', until });
+    expect(askGate(on, both(1), until, until)).toEqual({ kind: 'ok', sums: 1 });
   });
 
   it('puts the day’s limit before the rest', () => {
-    expect(askGate({ ...on, opensADay: 3 }, 3, now + 60_000, now).kind).toBe('limit');
+    expect(askGate({ ...on, opensADay: 3 }, both(3), now + 60_000, now).kind).toBe('limit');
   });
 
   it('grows the sums alongside a limit', () => {
-    expect(askGate({ ...on, growing: true, opensADay: 5 }, 4, 0, now)).toEqual({ kind: 'ok', sums: 5 });
+    expect(askGate({ ...on, growing: true, opensADay: 5 }, both(4), 0, now)).toEqual({ kind: 'ok', sums: 5 });
   });
 
   it('counts the rest from when the apps were covered again', () => {
@@ -119,7 +121,7 @@ describe('easier waits for the recharge, harder starts at once (the owner, 2026-
   it('keeps an easier choice for the recharge, and what is in effect until then', () => {
     const eased = withHarder(hard, { growing: false, opensADay: 0, restMinutes: 15 }, false);
     expect(eased).toMatchObject({ growing: true, opensADay: 3, restMinutes: 30, easier: { growing: false, opensADay: 0, restMinutes: 15 } });
-    expect(askGate(eased, 3, 0, 0).kind).toBe('limit');
+    expect(askGate(eased, both(3), 0, 0).kind).toBe('limit');
     expect(chosenHarder(eased)).toEqual({ growing: false, opensADay: 0, restMinutes: 15 });
     expect(harderShort(eased)).toBe('15 min rest');
     expect(withHarder(hard, { opensADay: 5 }, false).easier).toEqual({ opensADay: 5 });
@@ -159,7 +161,9 @@ describe('opens counted app by app', () => {
     expect(opensOf(day, 'app-c')).toBe(0);
     expect(day.askOpens).toBe(3);
     const grow = { ...on, growing: true, opensADay: 3 as const };
-    expect(askGate(grow, opensOf(day, 'app-a'), 0, 0)).toEqual({ kind: 'ok', sums: 3 });
-    expect(askGate(grow, opensOf(day, 'app-b'), 0, 0)).toEqual({ kind: 'ok', sums: 2 });
+    expect(askGate(grow, { app: opensOf(day, 'app-a'), all: 2 }, 0, 0)).toEqual({ kind: 'ok', sums: 3 });
+    expect(askGate(grow, { app: opensOf(day, 'app-b'), all: 2 }, 0, 0)).toEqual({ kind: 'ok', sums: 2 });
+    // The day's limit is for all the apps together.
+    expect(askGate(grow, { app: opensOf(day, 'app-c'), all: day.askOpens ?? 0 }, 0, 0)).toEqual({ kind: 'limit', opens: 3 });
   });
 });

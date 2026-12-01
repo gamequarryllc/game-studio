@@ -15,10 +15,10 @@
 // 2026-11-24): while one runs, a higher goal starts today too. A pass ends the
 // streak and there is one a day at most, so it is no free way round.
 
-import { harderAtRecharge } from './askFirst';
 import { nextRecharge, wrapMinute } from './day';
 import { GOAL_MIN, GOAL_STEP, clampGoal, stepGoal } from './settings';
 import type { DayState, Doc, Settings } from './types';
+import { waitingAtRecharge } from './waiting';
 
 /** Whether a change to the goal starts at once whatever it is: during setup, and on the day it finished. */
 export function goalFree(doc: Doc): boolean {
@@ -110,14 +110,12 @@ export function goalAfterRecharge(old: DayState, settings: Settings, now: Date):
 
 /**
  * What a recharge does to the settings: a goal waiting for it starts, and the
- * new battery starts with it. So do easier Second thought limits waiting for
- * it (askFirst.ts, `harderAtRecharge`): the same rule, harder at once and
- * easier from the next battery.
+ * new battery starts with it. So does every other loosening waiting for it
+ * (waiting.ts): the same rule, harder at once and easier from the next battery.
  */
 export function goalAtRecharge(settings: Settings): { settings: Settings; day: Pick<DayState, 'startGoalMinutes'> } {
   const goal = chosenGoal(settings);
-  const ask = settings.askFirst?.easier ? { askFirst: harderAtRecharge(settings.askFirst) } : {};
-  return { settings: { ...withoutNext(settings), goalMinutes: goal, ...ask }, day: { startGoalMinutes: goal } };
+  return { settings: { ...waitingAtRecharge(withoutNext(settings)), goalMinutes: goal }, day: { startGoalMinutes: goal } };
 }
 
 /** A goal waiting for the next recharge, if it can still be one (above the day's start), read back from a saved copy. */

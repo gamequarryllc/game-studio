@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { clockLabel, clockLabelOf, dayWord, nextRecharge } from '@/domain/day';
-import { DEFAULT_MORNING, MORNING_ITEM_MAX, MORNING_MOST, MORNING_PRESETS, MORNING_SUMS, isPreset, morningItems, toggleItem, withOwnItem, type MorningTask } from '@/domain/morning';
+import { DEFAULT_MORNING, MORNING_ITEM_MAX, MORNING_MOST, MORNING_PRESETS, MORNING_SUMS, isPreset, morningChosenOn, morningItems, toggleItem, withOwnItem, type MorningTask } from '@/domain/morning';
 import { tap } from '@/platform/haptics';
 import { usePro } from '@/pro/pro';
 import { store } from '@/state/store';
@@ -31,6 +31,8 @@ export default function MorningSetup() {
   const [adding, setAdding] = useState(false);
   const recharge = nextRecharge(now, settings.rechargeMinute);
   const startDay = dayWord(recharge, now);
+  // Off waits for the recharge, as Second thought's does (morning.ts, `morningSwitch`): the switch shows what was chosen.
+  const chosenOn = morningChosenOn(morning);
   const starts = `${startDay === 'today' ? 'Today' : startDay === 'tomorrow' ? 'Tomorrow' : `On ${startDay}`} at ${clockLabelOf(recharge)}`;
   const full = items.length >= MORNING_MOST;
   const shown = morningItems(morning, isPro);
@@ -50,12 +52,12 @@ export default function MorningSetup() {
       <Card>
         <View style={styles.master}>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.state, morning.on ? { color: accent } : null]}>{morning.on ? 'On' : 'Off'}</Text>
-            <Text style={styles.hint}>{morning.on ? `${store.morningDue() ? 'Waiting for you now' : starts}` : 'Apps open as usual in the morning'}</Text>
+            <Text style={[styles.state, chosenOn ? { color: accent } : null]}>{chosenOn ? 'On' : 'Off'}</Text>
+            <Text style={styles.hint}>{morning.offAtRecharge ? `On until ${clockLabel(settings.rechargeMinute)}, then off` : chosenOn ? `${store.morningDue() ? 'Waiting for you now' : starts}` : 'Apps open as usual in the morning'}</Text>
           </View>
           <Switch
             accessibilityLabel="Morning check-in"
-            value={morning.on}
+            value={chosenOn}
             onValueChange={(next) => {
               tap();
               store.switchMorning(next);

@@ -28,6 +28,8 @@ export interface Morning {
   task: MorningTask;
   /** The list, in order: ready-made items and the person's own. At most `MORNING_MOST`. */
   items: string[];
+  /** Switched off, but on until the next recharge, as Second thought (askFirst.ts): today's lock can't be switched away. */
+  offAtRecharge?: true;
 }
 
 /** The longest list. */
@@ -87,9 +89,30 @@ export function morningDue(morning: Morning | undefined, day: Pick<DayState, 'pe
   return Number.isFinite(since) && Number.isFinite(start) && start >= since;
 }
 
-/** What switching it on or off changes: switching on notes when, so the first morning is the next one. */
-export function morningSwitch(morning: Morning, on: boolean, now: Date): Morning {
-  return on ? { ...morning, on: true, since: now.toISOString() } : { ...morning, on: false };
+/**
+ * What switching it on or off changes. On notes when, so the first morning is
+ * the next one (an off that was waiting is just taken back). Off waits for
+ * the next recharge, unless `free` (the day setup finished in, or while an
+ * emergency pass runs: changes.ts), so a morning that is waiting can't be
+ * switched away.
+ */
+export function morningSwitch(morning: Morning, on: boolean, now: Date, free = true): Morning {
+  const { offAtRecharge: _w, ...rest } = morning;
+  if (on) return morning.on ? rest : { ...rest, on: true, since: now.toISOString() };
+  if (free || !morning.on) return { ...rest, on: false };
+  return { ...rest, offAtRecharge: true };
+}
+
+/** Whether the person has it switched on: on, and not switched off for the recharge. */
+export function morningChosenOn(morning: Morning | undefined): boolean {
+  return morning?.on === true && morning.offAtRecharge !== true;
+}
+
+/** What a recharge (or an emergency pass) does to it: an off that was waiting starts. */
+export function morningAtRecharge(morning: Morning): Morning {
+  if (!morning.offAtRecharge) return morning;
+  const { offAtRecharge: _w, ...rest } = morning;
+  return { ...rest, on: false };
 }
 
 /** A saved copy read back, with anything missing or odd put right. Nothing saved reads as off, with the default list. */
@@ -101,11 +124,13 @@ export function repairMorning(raw: unknown): Morning | undefined {
     for (const item of r.items) if (typeof item === 'string') items = withOwnItem(items, item);
   }
   const since = typeof r.since === 'string' && Number.isFinite(Date.parse(r.since)) ? r.since : undefined;
+  const on = r.on === true && since !== undefined;
   return {
-    on: r.on === true && since !== undefined,
+    on,
     ...(since ? { since } : {}),
     task: r.task === 'sums' ? 'sums' : 'list',
     items: items.length > 0 ? items : [...DEFAULT_MORNING.items],
+    ...(on && r.offAtRecharge === true ? { offAtRecharge: true as const } : {}),
   };
 }
 

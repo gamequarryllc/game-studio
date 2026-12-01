@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 
-import { ASK_ID, IDLE_MINUTES, OPEN_CHOICES, askShownOn, askStateLine, harderShort, openChange, openChoice, type OpenChoice } from '@/domain/askFirst';
+import { ASK_ID, IDLE_MINUTES, OPEN_CHOICES, askChosenOn, askShownOn, askStateLine, harderShort, openChange, openChoice, type OpenChoice } from '@/domain/askFirst';
 import { clockLabel } from '@/domain/day';
 import { askFirstFor } from '@/domain/pro';
 import { tap } from '@/platform/haptics';
@@ -62,13 +62,14 @@ export default function AskFirstSettings() {
   const ask = askFirstFor(doc.settings, isPro);
   const phone = SCREEN_TIME_AVAILABLE || MOCK_PHONE;
   const picked = pickCount(ASK_ID);
-  const on = askShownOn(ask, picked, phone);
+  // The switch shows what was chosen: off waits for the recharge (askFirst.ts, `askSwitch`), and a line says so.
+  const on = askShownOn({ ...ask, on: askChosenOn(ask) }, picked, phone);
   const open = openChoice(ask);
   const flip = (next: boolean) => {
     tap();
     // Nothing to ask first yet: switching on opens Apple's list, and picking turns it on.
     if (next && phone && picked === 0) setPicking(true);
-    else store.setAskFirst({ on: next });
+    else store.switchAsk(next);
   };
 
   if (!isPro) {
@@ -94,7 +95,7 @@ export default function AskFirstSettings() {
             <Text testID="ask-state" style={[styles.state, on ? { color: accent } : null]}>
               {on ? 'On' : 'Off'}
             </Text>
-            <Text style={styles.hint}>{askStateLine(on, picked, phone)}</Text>
+            <Text style={styles.hint}>{ask.offAtRecharge ? `On until ${clockLabel(doc.settings.rechargeMinute)}, then off` : askStateLine(on, picked, phone)}</Text>
           </View>
           <Switch
             accessibilityLabel="Second thought"

@@ -32,7 +32,7 @@ export default function AskHarder() {
   const chosen = chosenHarder(ask);
   const now = harderOf(ask);
   const waiting = ask.easier ?? {};
-  const free = store.harderFree();
+  const free = store.changesFree();
 
   return (
     <Page header top={8}>
@@ -101,7 +101,7 @@ export default function AskHarder() {
         <Text style={styles.hint}>{now.restMinutes ? `Once they lock again, they stay shut for ${restWords(now.restMinutes)}.` : 'They can be opened again as soon as they lock.'}</Text>
       </Card>
 
-      <Text style={styles.foot}>An emergency pass still opens everything.</Text>
+      <Text style={styles.foot}>An emergency pass opens everything, and lets any change start at once.</Text>
     </Page>
   );
 }

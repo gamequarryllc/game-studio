@@ -1,16 +1,17 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
-import { DEFAULT_ASK_FIRST, askGate, harderAtRecharge, onAfterPicking, opensOf, restEnds, withHarder, withOpen, type AskFirst, type AskGate, type Harder } from '@/domain/askFirst';
+import { DEFAULT_ASK_FIRST, askGate, askSwitch, onAfterPicking, opensOf, restEnds, withHarder, withOpen, type AskFirst, type AskGate, type Harder } from '@/domain/askFirst';
+import { changesFree, startWaiting } from '@/domain/changes';
 import { cellsLeft } from '@/domain/battery';
 import { widgetRecord } from '@/domain/pro';
 import { addWeeklyPasses, freshRecord, passActive, passCheck, recordView, spendPass } from '@/domain/record';
 import { clockLabel, nextRecharge } from '@/domain/day';
 import { advance, freshDoc, grantTopUp, isUnlocked, repairDoc, rollOver, withUse, freshDay } from '@/domain/dayState';
-import { canStepGoal, goalAtRecharge, goalFree, stepChosenGoal } from '@/domain/goal';
+import { canStepGoal, goalAtRecharge, stepChosenGoal } from '@/domain/goal';
 import { DEFAULT_MORNING, morningDue, morningSwitch, type Morning } from '@/domain/morning';
 import { repairPhotos } from '@/domain/photos';
-import { stepChosenRecharge } from '@/domain/recharge';
+import { stepChosenRecharge, withRecharge } from '@/domain/recharge';
 import { cleanLockMessage, isLockMessageIdea } from '@/domain/settings';
 import type { SumLevel } from '@/domain/puzzle';
 import { cleanTagId } from '@/domain/tag';
@@ -414,14 +415,6 @@ function catchUpPhone(doc: Doc, now: Date) {
   }
 }
 
-/**
- * Whether a change to the essentials starts at once whatever it is, as a
- * higher goal does: during setup, on its own day, and while an emergency pass
- * runs (essentials.ts). Otherwise a new essential waits for the recharge.
- */
-function essentialsFree(doc: Doc, now: Date): boolean {
-  return goalFree(doc) || passActive(doc.record, now);
-}
 
 /**
  * The first look at a battery: essentials waiting for it start now, and the
@@ -788,7 +781,7 @@ export const store = {
     // The first choice of all starts at once, whatever the battery (screenTime.ts, essentialsAfter).
     const first = !screenTime.essentialsChosen();
     const wasEmpty = cellsLeft(snapshot.doc.day.usedMinutes, snapshot.doc.settings.goalMinutes) === 0;
-    const refused = screenTime.essentialsAfter(essentialsFree(snapshot.doc, now));
+    const refused = screenTime.essentialsAfter(changesFree(snapshot.doc, now));
     store.picksChanged();
     if (first && wasEmpty && refused === 0 && screenTime.essentialsChosen()) uncoverAfterFirstEssentials();
     // A warning about the older list is settled by this; Today has to hear of it (build 90 kept "Not locking" up).
@@ -805,7 +798,7 @@ export const store = {
     if (settingsLocked()) return;
     const now = new Date();
     const before = snapshot.doc.settings.goalMinutes;
-    set(stepChosenGoal(advanced(snapshot.doc, now), direction, passActive(snapshot.doc.record, now)));
+    set(stepChosenGoal(advanced(snapshot.doc, now), direction, changesFree(snapshot.doc, now)));
     const after = snapshot.doc.settings.goalMinutes;
     if (after === before) return;
     // A tap only redraws; the phone hears of the goal once the taps stop (planSoon).
@@ -814,7 +807,7 @@ export const store = {
   },
   /** Whether the goal's stepper can go that way: not past its limits, nor below what today has used (goal.ts). */
   canStepGoal(direction: 1 | -1): boolean {
-    return !settingsLocked() && canStepGoal(snapshot.doc, direction, passActive(snapshot.doc.record, new Date()));
+    return !settingsLocked() && canStepGoal(snapshot.doc, direction, changesFree(snapshot.doc, new Date()));
   },
   /**
    * Changing the recharge time is Pro. A time chosen before Pro existed (1.0)
@@ -824,8 +817,10 @@ export const store = {
    */
   stepRecharge(direction: 1 | -1) {
     if (!proOn || settingsLocked()) return;
-    const doc = advanced(snapshot.doc, new Date());
-    const change = stepChosenRecharge(doc, direction);
+    const now = new Date();
+    const doc = advanced(snapshot.doc, now);
+    // At once on setup's day and while an emergency pass runs (changes.ts); otherwise it waits for this battery to end.
+    const change = stepChosenRecharge(doc, direction, changesFree(doc, now));
     if (change.now) withSettings(() => change.settings, STEP_SETTLE_MS);
     else set({ ...doc, settings: change.settings });
   },
@@ -933,13 +928,20 @@ export const store = {
   setHarder(change: Partial<Harder>) {
     if (!askAllowed()) return;
     const settings = snapshot.doc.settings;
-    const free = essentialsFree(snapshot.doc, new Date());
+    const free = changesFree(snapshot.doc, new Date());
     set({ ...snapshot.doc, settings: { ...settings, askFirst: withHarder(settings.askFirst ?? DEFAULT_ASK_FIRST, change, free) } });
     syncAskFirst();
   },
-  /** Whether an easier Make it harder choice would start now rather than at the recharge. */
-  harderFree(): boolean {
-    return essentialsFree(snapshot.doc, new Date());
+  /** Whether a loosening change starts now rather than at the recharge (changes.ts): on setup's day, or while an emergency pass runs. */
+  changesFree(): boolean {
+    return changesFree(snapshot.doc, new Date());
+  },
+  /** Second thought's switch (askFirst.ts, `askSwitch`): on at once, off from the next recharge unless changes are free. */
+  switchAsk(on: boolean) {
+    if (!askAllowed()) return;
+    const settings = snapshot.doc.settings;
+    set({ ...snapshot.doc, settings: { ...settings, askFirst: askSwitch(settings.askFirst ?? DEFAULT_ASK_FIRST, on, changesFree(snapshot.doc, new Date())) } });
+    syncAskFirst();
   },
   /**
    * Apple's list of Ask first picks was closed with `picked` apps in it.
@@ -980,7 +982,7 @@ export const store = {
     const doc = snapshot.doc;
     const ask = doc.settings.askFirst ?? DEFAULT_ASK_FIRST;
     const rest = restEnds(askClosedAt(now), ask.restMinutes ?? 0);
-    return askGate(ask, opensOf(doc.day, tappedKey(now)), rest, now);
+    return askGate(ask, { app: opensOf(doc.day, tappedKey(now)), all: doc.day.askOpens ?? 0 }, rest, now);
   },
   /**
    * The morning check-in's settings (morning.ts). Switching it on starts it at
@@ -994,7 +996,8 @@ export const store = {
   },
   switchMorning(on: boolean) {
     const settings = snapshot.doc.settings;
-    set({ ...snapshot.doc, settings: { ...settings, morning: morningSwitch(settings.morning ?? DEFAULT_MORNING, on, new Date()) } });
+    const now = new Date();
+    set({ ...snapshot.doc, settings: { ...settings, morning: morningSwitch(settings.morning ?? DEFAULT_MORNING, on, now, changesFree(snapshot.doc, now)) } });
     syncMorning();
   },
   /** Whether this battery's morning check-in is waiting to be done (its lock is up). */
@@ -1033,15 +1036,26 @@ export const store = {
     const until = used.passUntil as string;
     const unlockedUntil = doc.day.unlockedUntil && new Date(doc.day.unlockedUntil) > new Date(until) ? doc.day.unlockedUntil : until;
     const day = { ...doc.day, unlockedUntil };
-    // A pass skips the waits: easier Second thought limits waiting for the recharge start now, as a higher goal does.
-    const settings = doc.settings.askFirst?.easier ? { ...doc.settings, askFirst: harderAtRecharge(doc.settings.askFirst) } : doc.settings;
-    set({ ...doc, settings, record: used, day });
+    // A pass is the one switch that lets any setting change at once (changes.ts): what was waiting for the recharge starts now.
+    const started = startWaiting({ ...doc, record: used, day });
+    set(started);
     if (screenTime.isOn()) void screenTime.grantExtraTime(new Date(unlockedUntil), doc.settings, day.topUps, now);
-    // The pass opens the whole Second thought list, whatever was tapped, and goes round its limits.
-    if (doc.settings.askFirst?.on && askAllowed()) void openAsk({ ...doc.settings.askFirst, openMinutes: 15, whileInUse: false }, recharge, now, true);
+    // A higher goal that was waiting: the phone hears of it once the pass's time is granted, as for a raise during the pass.
+    if (started.settings.goalMinutes > doc.settings.goalMinutes) {
+      uncoverOnPlan = true;
+      planSoon(STEP_SETTLE_MS);
+    }
+    // A recharge time that was waiting starts too, as one changed during the pass would.
+    const waitingRecharge = doc.settings.nextRechargeMinute;
+    if (waitingRecharge !== undefined) withSettings(() => withRecharge(snapshot.doc, waitingRecharge, true).settings, STEP_SETTLE_MS);
+    // The pass opens the whole Second thought list, whatever was tapped, and goes round its limits; switched off, it comes off.
+    const ask = started.settings.askFirst;
+    if (ask?.on && askAllowed()) void openAsk({ ...ask, openMinutes: 15, whileInUse: false }, recharge, now, true);
+    else if (doc.settings.askFirst?.on && !ask?.on) syncAskFirst();
     // ...and the morning's lock: a pass is for the moment that can't wait.
     if (morningDue(doc.settings.morning, doc.day, doc.watching === true && screenTime.isOn())) store.finishMorning();
-    // A pass skips the wait: essentials waiting for the recharge start now (essentials.ts).
+    else if (started.settings.morning?.on !== doc.settings.morning?.on) syncMorning();
+    // Essentials waiting for the recharge start now (essentials.ts).
     try {
       if (screenTime.startWaitingPicks(false)) store.picksChanged();
     } catch {

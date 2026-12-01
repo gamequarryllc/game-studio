@@ -1373,3 +1373,47 @@ describe('Second thought opens, app by app', () => {
     expect(store.askGate()).toEqual({ kind: 'ok', sums: 1 });
   });
 });
+
+describe('one rule for loosening: at the recharge, or at once on setup day and during a pass', () => {
+  const ask = { on: true, openMinutes: 10, whileInUse: true };
+
+  it('switching Second thought off waits for the recharge', async () => {
+    jest.setSystemTime(new Date(2026, 10, 20, 22, 0));
+    const fake = fakeAsk();
+    const raw = saved(30);
+    const { store } = load(fakePhone(), { ...raw, settings: { ...raw.settings, askFirst: ask } }, fake);
+    await store.start();
+    store.setPro(true, true);
+    store.switchAsk(false);
+    expect(store.get().doc.settings.askFirst).toEqual({ ...ask, offAtRecharge: true });
+    jest.setSystemTime(new Date(2026, 10, 21, 6, 1));
+    store.tick(new Date());
+    expect(store.get().doc.settings.askFirst).toEqual({ ...ask, on: false });
+  });
+
+  it('an emergency pass lets it go off at once, and starts what was waiting', async () => {
+    const raw = saved(30);
+    const { store } = load(fakePhone(), { ...raw, settings: { ...raw.settings, askFirst: ask, nextGoalMinutes: 240 } });
+    await store.start();
+    store.setPro(true, true);
+    store.switchAsk(false);
+    expect(store.get().doc.settings.askFirst?.on).toBe(true);
+    expect(store.usePass()).toBe(true);
+    expect(store.get().doc.settings.askFirst?.on).toBe(false);
+    expect(store.get().doc.settings.goalMinutes).toBe(240);
+    store.switchAsk(true);
+    store.switchAsk(false);
+    expect(store.get().doc.settings.askFirst).toEqual({ ...ask, on: false });
+  });
+
+  it('a new recharge time starts at once while a pass runs', async () => {
+    const raw = saved(30);
+    const { store } = load(fakePhone(), raw);
+    await store.start();
+    store.setPro(true, true);
+    expect(store.usePass()).toBe(true);
+    store.stepRecharge(1);
+    expect(store.get().doc.settings.rechargeMinute).toBe(390);
+    expect(store.get().doc.settings.nextRechargeMinute).toBeUndefined();
+  });
+});

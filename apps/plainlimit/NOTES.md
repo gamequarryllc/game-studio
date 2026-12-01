@@ -975,3 +975,10 @@ The Tag tile on Earn time has a "SOON" label and a dashed border; tapping it sho
 
 ### Checked
 Types, lint, 505 unit tests (32 new: the gate, growing sums, limits, rest, the morning's rules and lock, photos), the compile check on GitHub, and every new screen in the web preview. Not checked: an iPhone. The shield-tap patch, the morning's activity, the photo picker and the shortcut have only run in tests and the preview.
+
+### After build 191 (the owner, 2026-12-01 morning)
+
+- Checks 1 (one app at a time), 5 and 6 (the morning check-in) passed. The check-in had opened twice when Today and its notification both asked (src/ui/openMorning.ts now opens it once).
+- Second thought's "Your apps" row draws the picked apps' own icons (src/ui/RowIcons.tsx, shared with Settings' Essentials row).
+- **Growing sums count app by app; opens a day counts all the apps together** (the owner: "is there a clean way to make it so each app increments on their own?", then "Across total apps"). The app tapped is keyed by a short hash of the phone's sealed note of it (`tappedKey`); the tap is now noted with "the whole list" chosen too. That iOS gives the same note for the same app each time is unproven until a phone shows it.
+- **One rule for loosening** (the owner: "switching should not be able to turn off until next day, ofcourse with emergency pass they can ... the emergency is a switch to allow pretty much any setting to be changed"). src/domain/changes.ts: stricter at once; looser from the next recharge (`waiting.ts`): a higher goal, new essentials, a new recharge time, Second thought off, Make it harder made easier, the morning check-in off. On setup's day and while a pass runs, `changesFree` says every change starts at once, and using a pass starts everything already waiting (`startWaiting`). Still at once, outside the rule: removing apps from Second thought's list, and its open time.
