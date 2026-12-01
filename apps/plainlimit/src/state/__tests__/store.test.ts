@@ -46,6 +46,9 @@ function fakePhone(): Fake {
     turnOff: jest.fn(),
     wrongSince: jest.fn((now: number) => now),
     permission: jest.fn(() => 'approved'),
+    holdMorning: jest.fn(),
+    applyMorning: jest.fn(async () => {}),
+    coverMorningNow: jest.fn(),
   };
 }
 
@@ -56,6 +59,9 @@ function fakeAsk(): Fake {
     allowAskFirst: jest.fn(),
     applyAskFirst: jest.fn(async () => {}),
     openAsk: jest.fn(async () => ({ until: new Date(Date.now() + 10 * 60_000), inUse: false })),
+    askClosedAt: jest.fn(() => 0),
+    askActive: jest.fn(() => false),
+    holdAskScreen: jest.fn(),
   };
 }
 
@@ -699,7 +705,8 @@ describe('emergency passes', () => {
     const { store } = load(phone, saved(180, { settings: { goalMinutes: 180, rechargeMinute: 360, countMode: 'custom', emptyLevel: 'work', allowed: [], askFirst: { on: true, openMinutes: 5, whileInUse: true } } }), ask);
     await store.start();
     expect(store.usePass()).toBe(true);
-    expect(ask.openAsk).toHaveBeenLastCalledWith({ on: true, openMinutes: 15, whileInUse: false }, expect.any(Number), expect.any(Date));
+    // The whole list, whatever was tapped.
+    expect(ask.openAsk).toHaveBeenLastCalledWith({ on: true, openMinutes: 15, whileInUse: false }, expect.any(Number), expect.any(Date), true);
   });
 
   /** A phone that holds whatever goal it was last given, and the store on an empty battery (3:20 used of 3:00) with the pass just used. */
@@ -1053,7 +1060,13 @@ describe('ways to unlock', () => {
   describe('a tag', () => {
     const TAG = '04A1B2C3D4E5F6';
     // A test build on an iPhone: the tag is not in the App Store copy yet, and needs an NFC reader.
-    const withReader = (nfc: boolean) => () => jest.doMock('@/platform/tag', () => ({ TAG_AVAILABLE: nfc }));
+    // The tag as it will work once it launches: "coming soon" (ways.ts, `soon`) is lifted for these.
+    const withReader = (nfc: boolean) => () => {
+      jest.doMock('@/platform/tag', () => ({ TAG_AVAILABLE: nfc }));
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const ways = require('@/domain/ways') as typeof import('@/domain/ways');
+      (ways.WAYS.tag as { soon?: boolean }).soon = false;
+    };
     const testPhone = () => {
       const phone = fakePhone();
       phone.DEV_TOOLS = true;

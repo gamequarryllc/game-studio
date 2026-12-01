@@ -88,6 +88,9 @@ export default function RootLayout() {
             <Stack.Screen name="what-counts" options={{ title: '' }} />
             <Stack.Screen name="tips" options={{ title: '' }} />
             <Stack.Screen name="ask-first" options={{ title: '' }} />
+            <Stack.Screen name="ask-harder" options={{ title: '' }} />
+            <Stack.Screen name="morning-setup" options={{ title: '' }} />
+            <Stack.Screen name="photos" options={{ title: '' }} />
             <Stack.Screen name="record" options={{ title: '' }} />
             <Stack.Screen name="pro" options={{ headerShown: false, title: 'Plainlimit Pro' }} />
             <Stack.Screen name="sums" options={{ title: '' }} />
@@ -97,6 +100,7 @@ export default function RootLayout() {
             <Stack.Screen name="pass" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.66, 1], sheetGrabberVisible: true, sheetCornerRadius: 28, headerShown: false, title: 'Emergency pass' }} />
             <Stack.Screen name="ask" options={{ presentation: 'modal', headerShown: false, title: 'Second thought' }} />
             <Stack.Screen name="puzzle" options={{ presentation: 'modal', headerShown: false, title: 'Earn more time' }} />
+            <Stack.Screen name="morning" options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false, animation: 'fade', title: 'Good morning' }} />
             <Stack.Screen name="screens/warning" options={{ presentation: 'fullScreenModal', headerShown: false, animation: 'fade', title: 'Warning screen' }} />
             <Stack.Screen name="screens/empty" options={{ presentation: 'fullScreenModal', headerShown: false, animation: 'fade', title: 'Empty screen' }} />
             <Stack.Screen name="+not-found" options={{ title: '' }} />

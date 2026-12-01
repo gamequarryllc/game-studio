@@ -46,7 +46,7 @@ function load() {
         phone.actions.set(eventName ? `${activityName}_${callbackName}_${eventName}` : `${activityName}_${callbackName}`, actions);
       },
       blockSelection: () => phone.log.push('cover'),
-      unblockSelection: () => phone.log.push('uncover'),
+      unblockSelection: (selection?: { activitySelectionId?: string }) => phone.log.push(selection?.activitySelectionId === 'plainlimit-tapped' ? 'uncover tapped' : 'uncover'),
       userDefaultsSet: (key: string, value: unknown) => phone.defaults.set(key, value),
       userDefaultsGet: (key: string) => phone.defaults.get(key),
       userDefaultsRemove: (key: string) => phone.defaults.delete(key),
@@ -75,7 +75,7 @@ describe('after a sum, with minutes chosen', () => {
   it('opens for those minutes on one timer, as before', async () => {
     const { phone, ask } = load();
     const open = await ask.openAsk(minutes, recharge, now);
-    expect(open).toEqual({ until: new Date(2026, 10, 22, 14, 14), inUse: false });
+    expect(open).toEqual({ until: new Date(2026, 10, 22, 14, 14), inUse: false, justTapped: false });
     expect([...phone.held.keys()]).toEqual([ASK_OPEN]);
     const timer = phone.held.get(ASK_OPEN) as Registration;
     expect(timer.schedule).toEqual({ intervalStart: { hour: 13, minute: 58 }, intervalEnd: { hour: 14, minute: 14 }, repeats: true });
@@ -104,7 +104,7 @@ describe('after a sum, with "Until I leave it"', () => {
   it('opens for an hour at most, on a timer that has already begun', async () => {
     const { phone, ask } = load();
     const open = await ask.openAsk(inUse, recharge, now);
-    expect(open).toEqual({ until: new Date(2026, 10, 22, 15, 4), inUse: true });
+    expect(open).toEqual({ until: new Date(2026, 10, 22, 15, 4), inUse: true, justTapped: false });
     const cap = phone.held.get(ASK_OPEN) as Registration;
     expect(cap.schedule).toEqual({ intervalStart: { hour: 14, minute: 2 }, intervalEnd: { hour: 15, minute: 4 }, repeats: true });
     expect(phone.actions.get(`${ASK_OPEN}_intervalDidEnd`)).toEqual(COVER_AGAIN);
@@ -167,7 +167,7 @@ describe('after a sum, with "Until I leave it"', () => {
       const { phone, ask } = load();
       phone.refuses.add(refused);
       const open = await ask.openAsk(inUse, recharge, now);
-      expect(open).toEqual({ until: new Date(2026, 10, 22, 14, 14), inUse: false });
+      expect(open).toEqual({ until: new Date(2026, 10, 22, 14, 14), inUse: false, justTapped: false });
       expect([...phone.held.keys()]).toEqual([ASK_OPEN]);
       expect((phone.held.get(ASK_OPEN) as Registration).schedule.intervalStart).toEqual({ hour: 13, minute: 58 });
     }
@@ -231,5 +231,74 @@ describe('without Pro (the store says the list may not run)', () => {
     await ask.applyAskFirst(minutes, { empty: false, recharge: '6:00 AM' });
     expect(phone.log[phone.log.length - 1]).toBe('cover');
     expect(phone.held.has(ASK_WATCH)).toBe(true);
+  });
+});
+
+describe('one app at a time', () => {
+  const tapped = (phone: FakePhone, at: number) => phone.defaults.set('plainlimit_tappedAt', at);
+
+  it('opens only the app whose lock screen was tapped, and uses the tap once', async () => {
+    const { phone, ask } = load();
+    tapped(phone, now.getTime() - 20_000);
+    expect(ask.opensJustTapped(minutes, now.getTime())).toBe(true);
+    const open = await ask.openAsk(minutes, recharge, now);
+    expect(open?.justTapped).toBe(true);
+    expect(phone.log[phone.log.length - 1]).toBe('uncover tapped');
+    expect(phone.log).not.toContain('uncover');
+    // A later sum with no new tap opens the whole list.
+    expect(phone.defaults.has('plainlimit_tappedAt')).toBe(false);
+    const again = await ask.openAsk(minutes, recharge, new Date(now.getTime() + minute));
+    expect(again?.justTapped).toBe(false);
+    expect(phone.log[phone.log.length - 1]).toBe('uncover');
+  });
+
+  it('opens the whole list with "the whole list" chosen, for a tap from long ago, and for an emergency pass', async () => {
+    for (const [choice, at, whole] of [
+      [{ ...minutes, wholeList: true }, now.getTime() - 20_000, false],
+      [minutes, now.getTime() - 11 * minute, false],
+      [minutes, now.getTime() - 20_000, true],
+    ] as const) {
+      const { phone, ask } = load();
+      tapped(phone, at);
+      const open = await ask.openAsk(choice, recharge, now, whole);
+      expect(open?.justTapped).toBe(false);
+      expect(phone.log[phone.log.length - 1]).toBe('uncover');
+    }
+  });
+
+  it('the lock screen button has the phone note the tap, unless the whole list is chosen', async () => {
+    for (const [choice, notes] of [
+      [minutes, true],
+      [{ ...minutes, wholeList: true }, false],
+    ] as const) {
+      const { phone, ask } = load();
+      await ask.applyAskFirst(choice, { empty: false, recharge: '6:00 AM' });
+      const buttons = phone.defaults.get(`shieldActionsForSelection_${ASK_ID}`) as { secondary: { actions: { type: string; selectionId?: string }[] } };
+      const types = buttons.secondary.actions.map((a) => a.type);
+      expect(types.includes('plainlimitNoteTapped')).toBe(notes);
+      expect(types[types.length - 1]).toBe('sendNotification');
+      if (notes) expect(buttons.secondary.actions[0].selectionId).toBe(ask.TAPPED_ID);
+    }
+  });
+});
+
+describe('when the list was covered again, for the rest after use', () => {
+  it('is the end the phone was given for a number of minutes, and nothing while it is open', async () => {
+    const { ask } = load();
+    await ask.openAsk(minutes, recharge, now);
+    const end = new Date(2026, 10, 22, 14, 14).getTime();
+    expect(ask.askClosedAt(end - minute)).toBe(0);
+    expect(ask.askClosedAt(end + 5 * minute)).toBe(end);
+  });
+
+  it('is when the phone saw the list go unused, for "Until I leave it"', async () => {
+    const { phone, ask } = load();
+    await ask.openAsk(inUse, recharge, now);
+    const opened = phone.defaults.get('plainlimit_ask_opened_at') as number;
+    const left = opened + 25 * minute;
+    // The phone covered it again by itself, and stopped the timers as it did.
+    phone.held.delete(ASK_OPEN);
+    phone.defaults.set(`events_${ASK_IDLE}_intervalDidStart`, left);
+    expect(ask.askClosedAt(left + minute)).toBe(left);
   });
 });

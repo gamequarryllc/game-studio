@@ -1,6 +1,7 @@
 // The words the rest of the app is written in.
 
 import type { AskFirst } from './askFirst';
+import type { Morning } from './morning';
 import type { SumLevel } from './puzzle';
 import type { PassRecord } from './record';
 import type { UnlockLengths, WayId } from './ways';
@@ -37,6 +38,10 @@ export interface Settings {
   unlockLengths?: UnlockLengths;
   /** The serial number of the paired NFC tag (tag.ts), for the tag as a way to unlock. Missing: none is paired. */
   tagId?: string;
+  /** The morning check-in: apps stay locked after the recharge until it is done (morning.ts). Missing: off. */
+  morning?: Morning;
+  /** The person's own photos, shown before more time is earned (photos.ts): file names kept on the phone. Missing: none. */
+  photos?: string[];
 }
 
 /** One battery's worth of time: from one recharge to the next. */
@@ -66,6 +71,10 @@ export interface DayState {
    * the app has not looked at yet.
    */
   essentialsNoted?: boolean;
+  /** How many times Second thought opened since the recharge, for growing sums and the opens a day (askFirst.ts). Missing: none. */
+  askOpens?: number;
+  /** The morning check-in is done for this battery (morning.ts). */
+  morningDone?: boolean;
 }
 
 /** What is kept of a finished day, for the week view. */

@@ -8,7 +8,7 @@ import { MOCK } from './mock';
 // ever sent from a server.
 
 /** The only places a notification may open. */
-const ROUTES = ['/puzzle', '/ask'] as const;
+const ROUTES = ['/puzzle', '/ask', '/morning'] as const;
 export type NoticeRoute = (typeof ROUTES)[number];
 
 function routeOf(data: unknown): NoticeRoute | null {

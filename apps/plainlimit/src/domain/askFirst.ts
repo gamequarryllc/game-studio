@@ -60,6 +60,69 @@ export interface AskFirst {
   openMinutes: OpenMinutes;
   /** "Until I leave it": open for as long as the list is being used, instead of for `openMinutes`. */
   whileInUse?: boolean;
+  /**
+   * The sum opens the whole list, as before 1.1's polish. Missing: it opens
+   * only the app whose lock screen was tapped (the owner, 2026-11-23: "it
+   * would be nice if only the app that they want to unlock unlocked"), or the
+   * whole list where the phone noted no tap (src/platform/askFirst.ts).
+   */
+  wholeList?: boolean;
+  /**
+   * Growing sums: each open since the recharge asks for one more sum than the
+   * last (1, 2, 3...), with no cap, starting over at the recharge. Off unless
+   * chosen (the owner, 2026-12-01: "maybe that's not the main option ... like
+   * hard mode").
+   */
+  growing?: boolean;
+  /** Opens a day: after this many opens since the recharge, no more until the next one. Missing: no limit. */
+  opensADay?: OpensADay;
+  /** Rest after use: once the apps are covered again, they stay shut this many minutes. Missing: none. */
+  restMinutes?: RestMinutes;
+}
+
+/** The limits on opens a day to choose from: no limit (0), or this many. */
+export const OPENS_CHOICES = [0, 3, 5, 10] as const;
+export type OpensADay = (typeof OPENS_CHOICES)[number];
+/** The rests after use to choose from, in minutes: none (0), or this long. */
+export const REST_CHOICES = [0, 15, 30, 60] as const;
+export type RestMinutes = (typeof REST_CHOICES)[number];
+
+/** How many sums the next open asks for, given how many opens there were since the recharge. */
+export function sumsForOpen(ask: Pick<AskFirst, 'growing'>, opensSoFar: number): number {
+  return ask.growing === true ? Math.max(0, Math.floor(opensSoFar)) + 1 : 1;
+}
+
+/** When a rest after use ends, for apps covered again at `closedAtMs` (0 when there is no rest, or nothing has closed). */
+export function restEnds(closedAtMs: number, restMinutes: number): number {
+  return closedAtMs > 0 && restMinutes > 0 ? closedAtMs + restMinutes * 60_000 : 0;
+}
+
+/** Whether the sum can be offered now: yes with so many sums, or not, because the day's opens are used up or the apps are resting. */
+export type AskGate = { kind: 'ok'; sums: number } | { kind: 'limit'; opens: number } | { kind: 'rest'; until: number };
+
+/**
+ * The gate in front of the sum. The day's limit comes first: a rest that
+ * ends before the recharge would only lead to "none left". An emergency pass
+ * goes round all of it (store.ts, `usePass`).
+ */
+export function askGate(ask: AskFirst, opensSoFar: number, restUntilMs: number, nowMs: number): AskGate {
+  const limit = ask.opensADay ?? 0;
+  if (limit > 0 && opensSoFar >= limit) return { kind: 'limit', opens: limit };
+  if (restUntilMs > nowMs) return { kind: 'rest', until: restUntilMs };
+  return { kind: 'ok', sums: sumsForOpen(ask, opensSoFar) };
+}
+
+/** "Make it harder" in a few words, for its row: "Off", or what is on. */
+export function harderShort(ask: AskFirst): string {
+  const parts = [ask.growing ? 'Growing sums' : '', ask.opensADay ? `${ask.opensADay} a day` : '', ask.restMinutes ? `${restWords(ask.restMinutes)} rest` : ''].filter(Boolean);
+  if (parts.length === 0) return 'Off';
+  const line = parts.join(', ');
+  return line.charAt(0).toUpperCase() + line.slice(1);
+}
+
+/** "30 min", "1 hour". */
+export function restWords(minutes: number): string {
+  return minutes === 60 ? '1 hour' : `${minutes} min`;
 }
 
 /**
@@ -105,7 +168,13 @@ export function repairAskFirst(raw: unknown): AskFirst {
   if (!raw || typeof raw !== 'object') return { ...DEFAULT_ASK_FIRST };
   const r = raw as Record<string, unknown>;
   const openMinutes = (OPEN_CHOICES as readonly number[]).includes(r.openMinutes as number) ? (r.openMinutes as OpenMinutes) : DEFAULT_ASK_FIRST.openMinutes;
-  return r.whileInUse === true ? { on: r.on === true, openMinutes, whileInUse: true } : { on: r.on === true, openMinutes };
+  const ask: AskFirst = r.whileInUse === true ? { on: r.on === true, openMinutes, whileInUse: true } : { on: r.on === true, openMinutes };
+  // The polish of 1.1 (2026-12-01): each is written down only when it differs from the default.
+  if (r.wholeList === true) ask.wholeList = true;
+  if (r.growing === true) ask.growing = true;
+  if ((OPENS_CHOICES as readonly number[]).includes(r.opensADay as number) && r.opensADay !== 0) ask.opensADay = r.opensADay as OpensADay;
+  if ((REST_CHOICES as readonly number[]).includes(r.restMinutes as number) && r.restMinutes !== 0) ask.restMinutes = r.restMinutes as RestMinutes;
+  return ask;
 }
 
 /** Which choice is made on the Second thought screen. */
@@ -198,23 +267,26 @@ export function opensCountedApps(batteryEmpty: boolean, earnedTimeRunning: boole
  * and `batteryEmpty` (written when Plainlimit sees the battery empty) says
  * plainly that apps that count stay locked.
  */
-export function askShieldCopy(open: number | 'use', rechargeLabel: string, batteryEmpty = false): { title: string; line: string; primary: string; secondary: string } {
+export function askShieldCopy(open: number | 'use', rechargeLabel: string, batteryEmpty = false, growing = false): { title: string; line: string; primary: string; secondary: string } {
+  // Growing sums: the lock screen can't know how many the next open asks for (it is written ahead), so it says how it grows.
+  const secondary = growing ? 'Solve the sums' : 'Solve one sum';
   if (batteryEmpty) {
     return {
       title: "Battery's empty",
-      line: `Apps that count stay locked until ${rechargeLabel}. One sum still opens the Second thought apps that don't count.`,
+      line: `Apps that count stay locked until ${rechargeLabel}. ${growing ? 'The sums still open' : 'One sum still opens'} the Second thought apps that don't count.`,
       primary: 'Close this app',
-      secondary: 'Solve one sum',
+      secondary,
     };
   }
+  const first = growing ? 'Each open today asks for one more sum' : 'One sum';
   return {
     title: 'Second thought',
     line:
       open === 'use'
-        ? 'One sum, then {applicationOrDomainDisplayName} stays open until you leave it, while your battery has charge.'
-        : `One sum, then {applicationOrDomainDisplayName} opens for ${open} minutes, while your battery has charge.`,
+        ? `${first}, then {applicationOrDomainDisplayName} stays open until you leave it, while your battery has charge.`
+        : `${first}, then {applicationOrDomainDisplayName} opens for ${open} minutes, while your battery has charge.`,
     primary: 'Not now',
-    secondary: 'Solve one sum',
+    secondary,
   };
 }
 
@@ -223,14 +295,22 @@ export function askNotice(): { title: string; body: string; route: '/ask' } {
   return { title: 'Second thought', body: 'Tap to solve one sum and open it.', route: '/ask' };
 }
 
-/** The line under the sum, saying what solving it does. */
-export function askLead(open: number | 'use', opensCounted: boolean, rechargeLabel: string): string {
-  const what = open === 'use' ? 'Your Second thought apps stay open until you leave them, then ask again.' : `Your Second thought apps open for ${open} minutes, then ask again.`;
+/**
+ * The line under the sum, saying what solving it does. `justTapped`: only
+ * the app whose lock screen was tapped opens (src/platform/askFirst.ts).
+ */
+export function askLead(open: number | 'use', opensCounted: boolean, rechargeLabel: string, justTapped = false): string {
+  const who = justTapped ? 'The app you tapped' : 'Your Second thought apps';
+  const what = open === 'use' ? `${who} ${justTapped ? 'stays' : 'stay'} open until you leave ${justTapped ? 'it' : 'them'}, then ${justTapped ? 'asks' : 'ask'} again.` : `${who} ${justTapped ? 'opens' : 'open'} for ${open} minutes, then ${justTapped ? 'asks' : 'ask'} again.`;
   return opensCounted ? what : `${what} Apps that also count stay locked until ${rechargeLabel}, as the battery is empty.`;
 }
 
-/** What the sum's screen says once the list is open: a heading, and the line under it. */
-export function askOpened(open: number | 'use', untilLabel: string): { title: string; line: string } {
+/** What the sum's screen says once it is open: a heading, and the line under it. `justTapped`: only the app tapped was opened. */
+export function askOpened(open: number | 'use', untilLabel: string, justTapped = false): { title: string; line: string } {
+  if (justTapped) {
+    if (open === 'use') return { title: 'Open until you leave it', line: `The app you tapped stays open until you leave it, and asks again about ${IDLE_MINUTES} minutes after you leave. Go back to it.` };
+    return { title: `Open for ${open} minutes`, line: `The app you tapped is open until ${untilLabel}. Go back to it.` };
+  }
   if (open === 'use') {
     return {
       title: 'Open until you leave it',
@@ -238,4 +318,15 @@ export function askOpened(open: number | 'use', untilLabel: string): { title: st
     };
   }
   return { title: `Open for ${open} minutes`, line: `Your Second thought apps are open until ${untilLabel}. Go back to the one you wanted.` };
+}
+
+/** The heading over the sums: "One sum to open", "3 sums to open". */
+export function askTitle(sums: number): string {
+  return sums === 1 ? 'One sum to open' : `${sums} sums to open`;
+}
+
+/** What the sum's screen says when it can't be offered (`askGate`): a heading and a line. */
+export function askShut(gate: Exclude<AskGate, { kind: 'ok' }>, rechargeLabel: string, restLabel: string): { title: string; line: string } {
+  if (gate.kind === 'limit') return { title: 'No opens left today', line: `That was your ${gate.opens} opens for today. Your Second thought apps open again after ${rechargeLabel}.` };
+  return { title: 'Resting', line: `Your Second thought apps take a rest after use. They can open again at ${restLabel}.` };
 }

@@ -1,20 +1,22 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
-import { DEFAULT_ASK_FIRST, onAfterPicking, type AskFirst } from '@/domain/askFirst';
+import { DEFAULT_ASK_FIRST, askGate, onAfterPicking, restEnds, type AskFirst, type AskGate } from '@/domain/askFirst';
 import { cellsLeft } from '@/domain/battery';
 import { widgetRecord } from '@/domain/pro';
 import { addWeeklyPasses, freshRecord, passActive, passCheck, recordView, spendPass } from '@/domain/record';
 import { clockLabel, nextRecharge } from '@/domain/day';
 import { advance, freshDoc, grantTopUp, isUnlocked, repairDoc, rollOver, withUse, freshDay } from '@/domain/dayState';
 import { canStepGoal, goalAtRecharge, goalFree, stepChosenGoal } from '@/domain/goal';
+import { DEFAULT_MORNING, morningDue, morningSwitch, type Morning } from '@/domain/morning';
+import { repairPhotos } from '@/domain/photos';
 import { stepChosenRecharge } from '@/domain/recharge';
 import { cleanLockMessage, isLockMessageIdea } from '@/domain/settings';
 import type { SumLevel } from '@/domain/puzzle';
 import { cleanTagId } from '@/domain/tag';
 import type { DayState, DaySummary, Doc, EmptyLevel, Settings } from '@/domain/types';
 import { DEFAULT_LENGTHS, DEFAULT_WAY, WAYS, choiceNeedsPro, wayNotOffered, withoutProChoices, withoutUnofferedWay, type UnlockLengths, type WayId } from '@/domain/ways';
-import { allowAskFirst, applyAskFirst, openAsk, type AskOpen } from '@/platform/askFirst';
+import { allowAskFirst, applyAskFirst, askActive, askClosedAt, holdAskScreen, openAsk, type AskOpen } from '@/platform/askFirst';
 import * as screenTime from '@/platform/screenTime';
 import { readSaved, writeSaved } from '@/platform/storage';
 import { waysHere } from '@/platform/waysHere';
@@ -471,6 +473,40 @@ function syncAskFirst() {
 }
 
 /**
+ * The morning check-in (src/domain/morning.ts) on the phone: its timer and
+ * what its start does, and its lock while this battery's morning is due. While
+ * it is due, Second thought's own screen is held back (its apps show the
+ * morning's) and any cover taken off goes back on with the morning's screen.
+ * Runs at start, on every return to the app, at the recharge and after a
+ * change. It must never throw.
+ */
+function syncMorning() {
+  try {
+    const doc = snapshot.doc;
+    if (snapshot.state !== 'ready') return;
+    const counting = doc.watching === true && screenTime.isOn();
+    const due = morningDue(doc.settings.morning, doc.day, counting);
+    const task = doc.settings.morning?.task ?? 'list';
+    const heldBefore = morningWasHeld;
+    morningWasHeld = due;
+    holdAskScreen(due);
+    screenTime.holdMorning(due ? task : null);
+    if (!counting) return;
+    void screenTime.applyMorning(doc.settings.morning, due, doc.settings, askActive(doc.settings.askFirst)).catch(() => {});
+    if (due) screenTime.coverMorningNow(task);
+    else if (heldBefore) {
+      // Done, or switched off, while its lock was up: the covers come off, and the battery's go back if it is empty.
+      screenTime.coverAgain(batteryLocked(doc, new Date()), doc.settings, doc.day.topUps);
+      syncAskFirst();
+    }
+  } catch {
+    // Tried again on the next return to the app.
+  }
+}
+/** Whether the last look found the morning due (its lock held). */
+let morningWasHeld = false;
+
+/**
  * Whether this phone has Pro (src/pro/pro.ts tells the store through `setPro`).
  * Losing it (a refund) changes no saved setting but the way to unlock and its
  * lengths (see `dropProChoicesWithoutPro`): the recharge time stays as chosen,
@@ -564,6 +600,7 @@ export const store = {
     // and one registered with the essentials' old, wider rungs is registered again with the new ones.
     if (screenTime.moveToEverything(doc.settings.goalMinutes) || screenTime.ladderOutOfDate()) planSoon(0);
     void askAgain();
+    syncMorning();
     syncAskFirst();
     // Coming back to the app is a free moment to bring the battery and the widget up to date.
     AppState.addEventListener('change', (state) => {
@@ -575,6 +612,7 @@ export const store = {
       void askAgain();
       for (const wait of [1500, 5000, 10000, 20000]) setTimeout(lookAgain, wait);
       if (snapshot.state === 'ready') screenTime.refreshScreens(snapshot.doc.settings, snapshot.doc.day.topUps);
+      syncMorning();
       syncAskFirst();
       if (screenTime.isOn()) screenTime.reloadWidget();
     });
@@ -596,6 +634,8 @@ export const store = {
       const recharged = doc.day.periodStart !== snapshot.doc.day.periodStart;
       set(doc);
       if (recharged) catchUpPhone(doc, now);
+      // A new battery: its morning may be due.
+      if (recharged) syncMorning();
       startEssentialsDay();
       // The app has just learned something the widget may not have drawn yet.
       if (screenTime.isOn()) screenTime.reloadWidget();
@@ -895,9 +935,59 @@ export const store = {
     if (!askAllowed()) return null;
     const { settings } = snapshot.doc;
     const now = new Date();
-    const open = await openAsk(settings.askFirst ?? DEFAULT_ASK_FIRST, nextRecharge(now, settings.rechargeMinute).getTime(), now);
+    const ask = settings.askFirst ?? DEFAULT_ASK_FIRST;
+    // The gate is checked again here, not only as the screen opens: the sum may have sat there past a limit or into a rest.
+    if (store.askGate().kind !== 'ok') return null;
+    const open = await openAsk(ask, nextRecharge(now, settings.rechargeMinute).getTime(), now);
+    if (open) {
+      // Counted for growing sums and the opens a day; a new battery starts from none.
+      const day = snapshot.doc.day;
+      set({ ...snapshot.doc, day: { ...day, askOpens: (day.askOpens ?? 0) + 1 } });
+    }
     if (open && batteryLocked(snapshot.doc, now)) screenTime.coverEmptyNow(settings, snapshot.doc.day.topUps);
     return open;
+  },
+  /**
+   * Whether Second thought's sum can be offered now (askFirst.ts, `askGate`):
+   * the opens since the recharge against the day's limit, and the rest after
+   * the last open.
+   */
+  askGate(now = Date.now()): AskGate {
+    const doc = snapshot.doc;
+    const ask = doc.settings.askFirst ?? DEFAULT_ASK_FIRST;
+    const rest = restEnds(askClosedAt(now), ask.restMinutes ?? 0);
+    return askGate(ask, doc.day.askOpens ?? 0, rest, now);
+  },
+  /**
+   * The morning check-in's settings (morning.ts). Switching it on starts it at
+   * the next recharge. Not closed while the battery is empty: it can only add
+   * a lock.
+   */
+  setMorning(change: Partial<Morning>) {
+    const settings = snapshot.doc.settings;
+    set({ ...snapshot.doc, settings: { ...settings, morning: { ...(settings.morning ?? DEFAULT_MORNING), ...change } } });
+    syncMorning();
+  },
+  switchMorning(on: boolean) {
+    const settings = snapshot.doc.settings;
+    set({ ...snapshot.doc, settings: { ...settings, morning: morningSwitch(settings.morning ?? DEFAULT_MORNING, on, new Date()) } });
+    syncMorning();
+  },
+  /** Whether this battery's morning check-in is waiting to be done (its lock is up). */
+  morningDue(): boolean {
+    const doc = snapshot.doc;
+    return morningDue(doc.settings.morning, doc.day, doc.watching === true && screenTime.isOn());
+  },
+  /** The morning's list is ticked off (or its sums solved): the apps open. */
+  finishMorning() {
+    set({ ...snapshot.doc, day: { ...snapshot.doc.day, morningDone: true } });
+    syncMorning();
+  },
+  /** The person's own photos (photos.ts): the names kept, in order. */
+  setPhotos(photos: string[]) {
+    const kept = repairPhotos(photos);
+    const { photos: _old, ...rest } = snapshot.doc.settings;
+    set({ ...snapshot.doc, settings: kept.length > 0 ? { ...rest, photos: kept } : rest });
   },
   /** Whether an emergency pass can be used now (record.ts). */
   passCheck(): 'ok' | 'none' | 'usedToday' | 'running' {
@@ -921,7 +1011,10 @@ export const store = {
     const day = { ...doc.day, unlockedUntil };
     set({ ...doc, record: used, day });
     if (screenTime.isOn()) void screenTime.grantExtraTime(new Date(unlockedUntil), doc.settings, day.topUps, now);
-    if (doc.settings.askFirst?.on && askAllowed()) void openAsk({ ...doc.settings.askFirst, openMinutes: 15, whileInUse: false }, recharge, now);
+    // The pass opens the whole Second thought list, whatever was tapped, and goes round its limits.
+    if (doc.settings.askFirst?.on && askAllowed()) void openAsk({ ...doc.settings.askFirst, openMinutes: 15, whileInUse: false }, recharge, now, true);
+    // ...and the morning's lock: a pass is for the moment that can't wait.
+    if (morningDue(doc.settings.morning, doc.day, doc.watching === true && screenTime.isOn())) store.finishMorning();
     // A pass skips the wait: essentials waiting for the recharge start now (essentials.ts).
     try {
       if (screenTime.startWaitingPicks(false)) store.picksChanged();

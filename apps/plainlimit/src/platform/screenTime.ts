@@ -16,11 +16,13 @@ import {
   OVER_ACTIVITIES,
   TICKS_ACTIVITY,
   TOPUP_ACTIVITY,
+  clockOf,
   countStart,
   lockNotBefore,
   includesEarlierUse,
   monitorPlan,
   puzzleNotice,
+  rgbOf,
   topUpWindow,
   TOO_SOON_NOTICE,
   type ButtonEffect,
@@ -28,7 +30,8 @@ import {
   type PlanShield,
 } from '@/domain/monitorPlan';
 import { refusalOf, type Refusal } from '@/domain/access';
-import { ASK_ID } from '@/domain/askFirst';
+import { ASK_ID, ASK_WATCH } from '@/domain/askFirst';
+import { morningNotice, morningShieldCopy, type Morning, type MorningTask } from '@/domain/morning';
 import type { WidgetRecord } from '@/domain/pro';
 import type { Settings } from '@/domain/types';
 import type { EarnStep } from '@/domain/ways';
@@ -599,7 +602,114 @@ export function coverAgain(cover: boolean, settings: Settings, topUpsSoFar: numb
   } catch (error) {
     note('coverAgain', error);
   }
-  if (cover) coverEmptyNow(settings, topUpsSoFar);
+  // The morning check-in holds its lock through any of this, until it is done.
+  if (morningHeld) coverMorningNow(morningHeld);
+  else if (cover) coverEmptyNow(settings, topUpsSoFar);
+}
+
+/**
+ * The morning check-in (src/domain/morning.ts). One timer, `MORNING_WATCH`,
+ * runs from the recharge to just before the next, every day. Its start puts
+ * up the empty battery's kind of lock (everything but the essentials) with the
+ * morning's screen. The phone reports that start at the recharge time, or the
+ * first time the phone is used after it, even with Plainlimit closed.
+ *
+ * The start is only acted on when it falls in a morning that is due: switched
+ * on before the battery began, and not yet done. Otherwise it carries a
+ * "never before" of the next recharge (registering the timer in the middle of
+ * the day reports a start at once, and a late report must not lock a morning
+ * already done). The app also puts the lock up itself when it sees a morning
+ * due that the phone has not yet locked, and takes it down once it is done.
+ */
+export const MORNING_WATCH = 'plmorn';
+const MORNING_SHIELD = 'morning';
+/** The morning's task while its lock is held (`holdMorning`): covers that come off go back on with its screen. */
+let morningHeld: MorningTask | null = null;
+
+/** The store says when a morning is due: until it is done, `coverAgain` puts the morning's lock back. */
+export function holdMorning(task: MorningTask | null): void {
+  morningHeld = task;
+}
+
+function morningShield(task: MorningTask): { look: ShieldConfiguration; buttons: ShieldActions } {
+  const copy = morningShieldCopy(task);
+  const notice = morningNotice(task);
+  const look: ShieldConfiguration = {
+    title: copy.title,
+    subtitle: copy.line,
+    primaryButtonLabel: copy.primary,
+    secondaryButtonLabel: copy.secondary,
+    // The colour of the first light, on the dark ground the app's other screens use.
+    backgroundColor: rgbOf('#1B1712'),
+    backgroundBlurStyle: DeviceActivity.UIBlurEffectStyle.systemMaterialDark,
+    titleColor: rgbOf('#F4F5F2'),
+    subtitleColor: rgbOf('#D6D9DC'),
+    iconSystemName: 'sunrise.fill',
+    iconTint: rgbOf('#F2C656'),
+    primaryButtonBackgroundColor: rgbOf('#F2C656'),
+    primaryButtonLabelColor: rgbOf('#10120F'),
+    secondaryButtonLabelColor: rgbOf('#F4F5F2'),
+  };
+  const buttons: ShieldActions = {
+    primary: { behavior: 'close', actions: [] },
+    secondary: {
+      behavior: 'close',
+      actions: [{ type: 'sendNotification', payload: { title: notice.title, body: notice.body, sound: 'default', interruptionLevel: 'active', userInfo: { route: notice.route } } }],
+    },
+  };
+  return { look, buttons };
+}
+
+/** Puts the morning's lock up now: everything but the essentials, with its screen (also over the Second thought apps). */
+export function coverMorningNow(task: MorningTask) {
+  if (!SCREEN_TIME_AVAILABLE || permission() !== 'approved') return;
+  try {
+    const { look, buttons } = morningShield(task);
+    DeviceActivity.updateShieldWithId(look, buttons, MORNING_SHIELD);
+    DeviceActivity.updateShield(look, buttons, 'plainlimit morning');
+    // Second thought's own screen would win over the morning's on its apps; it comes back once the morning is done.
+    DeviceActivity.stopMonitoring([ASK_WATCH]);
+    keepEssentialsOpen();
+    DeviceActivity.enableBlockAllMode('plainlimit morning');
+  } catch (error) {
+    note('the morning', error);
+  }
+}
+
+/**
+ * Registers the morning's timer and tells the phone what its start does, or
+ * takes it away when the check-in is off. `due`: this battery's morning is
+ * due now (the start may lock at once); otherwise not before the next
+ * recharge. Safe to repeat.
+ */
+export async function applyMorning(morning: Morning | undefined, due: boolean, settings: Settings, askOn: boolean): Promise<void> {
+  if (!SCREEN_TIME_AVAILABLE || permission() !== 'approved') return;
+  try {
+    if (!morning?.on) {
+      DeviceActivity.configureActions({ activityName: MORNING_WATCH, callbackName: 'intervalDidStart', actions: [] });
+      DeviceActivity.stopMonitoring([MORNING_WATCH]);
+      forget('morningRecharge');
+      return;
+    }
+    const { look, buttons } = morningShield(morning.task);
+    DeviceActivity.updateShieldWithId(look, buttons, MORNING_SHIELD);
+    const now = new Date();
+    const notBefore = due ? undefined : new Date(nextRecharge(now, settings.rechargeMinute).getTime() - 60_000);
+    const guard = notBefore ? { neverTriggerBefore: notBefore } : {};
+    DeviceActivity.configureActions({
+      activityName: MORNING_WATCH,
+      callbackName: 'intervalDidStart',
+      actions: [{ type: 'enableBlockAllMode', shieldId: MORNING_SHIELD, ...guard }, ...(askOn ? [{ type: 'stopMonitoring', activityNames: [ASK_WATCH], ...guard } as Action] : [])],
+    });
+    const registered = readNumberOrNull('morningRecharge');
+    if (registered !== settings.rechargeMinute || !DeviceActivity.getActivities().includes(MORNING_WATCH)) {
+      DeviceActivity.stopMonitoring([MORNING_WATCH]);
+      await DeviceActivity.startMonitoring(MORNING_WATCH, { intervalStart: clockOf(settings.rechargeMinute), intervalEnd: clockOf(settings.rechargeMinute - 2), repeats: true }, []);
+      save('morningRecharge', settings.rechargeMinute);
+    }
+  } catch (error) {
+    note('the morning', error);
+  }
 }
 
 /**
@@ -1362,6 +1472,8 @@ export function turnOff() {
     DeviceActivity.disableBlockAllMode('plainlimit');
     DeviceActivity.resetBlocks('plainlimit');
     stopAskFirst();
+    DeviceActivity.configureActions({ activityName: MORNING_WATCH, callbackName: 'intervalDidStart', actions: [] });
+    DeviceActivity.stopMonitoring([MORNING_WATCH]);
     forget('tally');
     forget('widgetPlan');
     forget('countingSince');

@@ -3,6 +3,8 @@
 
 import { DEFAULT_ASK_FIRST, repairAskFirst } from './askFirst';
 import { wrapMinute } from './day';
+import { repairMorning } from './morning';
+import { repairPhotos } from './photos';
 import { SUM_LEVELS, type SumLevel } from './puzzle';
 import { cleanTagId } from './tag';
 import type { CountMode, EmptyLevel, Settings } from './types';
@@ -101,6 +103,8 @@ export function repairSettings(raw: unknown): Settings {
   const tagId = cleanTagId(r.tagId);
   const unlockWay = wayOf({ unlockWay: (r.unlockWay ?? r.earnWith) as Settings['unlockWay'], ...(tagId ? { tagId } : {}) }).id;
   const unlockLengths = lengthsOf({ unlockLengths: r.unlockLengths as Settings['unlockLengths'] });
+  const morning = repairMorning(r.morning);
+  const photos = repairPhotos(r.photos);
   return {
     goalMinutes: goal,
     rechargeMinute: recharge,
@@ -114,5 +118,7 @@ export function repairSettings(raw: unknown): Settings {
     ...(unlockWay !== DEFAULT_WAY ? { unlockWay } : {}),
     ...(unlockLengths !== DEFAULT_LENGTHS ? { unlockLengths } : {}),
     ...(tagId ? { tagId } : {}),
+    ...(morning ? { morning } : {}),
+    ...(photos.length > 0 ? { photos } : {}),
   };
 }

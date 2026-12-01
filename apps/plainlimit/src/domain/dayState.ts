@@ -127,6 +127,8 @@ export function repairDoc(raw: unknown, now: Date, closingUsed?: (day: DayState,
     day.startGoalMinutes = Math.max(startGoal, settings.goalMinutes);
     if (d.firstDay === true) day.firstDay = true;
     if (d.essentialsNoted === true) day.essentialsNoted = true;
+    if (typeof d.askOpens === 'number' && Number.isFinite(d.askOpens) && d.askOpens > 0) day.askOpens = Math.floor(d.askOpens);
+    if (d.morningDone === true) day.morningDone = true;
   }
   const savedSettings = (r.settings && typeof r.settings === 'object' ? r.settings : {}) as Record<string, unknown>;
   const nextGoal = repairNextGoal(savedSettings.nextGoalMinutes, day, settings);
