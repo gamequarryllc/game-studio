@@ -38,6 +38,9 @@ function fakePhone(): Fake {
     picksAfter: jest.fn(() => false),
     essentialsAfter: jest.fn(() => 0),
     startWaitingPicks: jest.fn(() => false),
+    askAfter: jest.fn(() => 3),
+    startWaitingAsk: jest.fn(() => false),
+    keepAskList: jest.fn(),
     refreshScreens: jest.fn(),
     releaseLocks: jest.fn(),
     reloadWidget: jest.fn(),
@@ -599,28 +602,33 @@ describe('Ask first', () => {
     const ask = fakeAsk();
     const { store } = load(phone, saved(30), ask);
     await store.start();
-    store.askPicksChanged(3);
+    store.askPicksClosed();
     expect(store.get().doc.settings.askFirst).toEqual({ on: true, openMinutes: 10, whileInUse: true });
     expect(ask.applyAskFirst).toHaveBeenLastCalledWith({ on: true, openMinutes: 10, whileInUse: true }, { empty: false, recharge: expect.any(String) });
   });
 
-  it('turns on when apps are picked in Apple\'s list, keeps the open time, and turns off when the list is emptied', async () => {
+  it('turns on when apps are picked in Apple\'s list, keeps the open time, and turns off when the list is emptied (at the recharge)', async () => {
     const phone = fakePhone();
     const ask = fakeAsk();
     const { store } = load(phone, saved(30), ask);
     await store.start();
     store.setAskFirst({ openMinutes: 15, whileInUse: false });
-    store.askPicksChanged(3);
+    store.askPicksClosed();
+    expect(phone.askAfter).toHaveBeenLastCalledWith(false);
     expect(store.get().doc.settings.askFirst).toEqual({ on: true, openMinutes: 15, whileInUse: false });
     expect(ask.applyAskFirst).toHaveBeenLastCalledWith({ on: true, openMinutes: 15, whileInUse: false }, { empty: false, recharge: expect.any(String) });
     store.setAskFirst({ on: false });
     expect(store.get().doc.settings.askFirst).toEqual({ on: false, openMinutes: 15, whileInUse: false });
-    store.askPicksChanged(0);
+    phone.askAfter = jest.fn(() => 0);
+    store.askPicksClosed();
     expect(store.get().doc.settings.askFirst).toEqual({ on: false, openMinutes: 15, whileInUse: false });
-    store.askPicksChanged(2);
+    phone.askAfter = jest.fn(() => 2);
+    store.askPicksClosed();
     expect(store.get().doc.settings.askFirst?.on).toBe(true);
-    store.askPicksChanged(0);
-    expect(store.get().doc.settings.askFirst?.on).toBe(false);
+    // Emptied while on: a loosening, so it stays on until the recharge (changes.ts).
+    phone.askAfter = jest.fn(() => 0);
+    store.askPicksClosed();
+    expect(store.get().doc.settings.askFirst).toEqual({ on: true, offAtRecharge: true, openMinutes: 15, whileInUse: false });
   });
 
   it('"Until I leave it" is one of the open choices: kept, sent to the phone, and a number chosen later takes its place', async () => {
@@ -811,7 +819,8 @@ describe('Pro', () => {
     expect(store.get().doc.settings.sumLevel).toBe('normal');
     const before = store.get().doc.settings.askFirst;
     store.setAskFirst({ on: true, openMinutes: 15, whileInUse: false });
-    store.askPicksChanged(3);
+    store.askPicksClosed();
+    expect(phone.askAfter).not.toHaveBeenCalled();
     expect(store.get().doc.settings.askFirst).toEqual(before);
     expect(await store.openAskFirst()).toBeNull();
     store.setLockMessage('  Go   outside. ');
@@ -1404,6 +1413,59 @@ describe('one rule for loosening: at the recharge, or at once on setup day and d
     store.switchAsk(true);
     store.switchAsk(false);
     expect(store.get().doc.settings.askFirst).toEqual({ ...ask, on: false });
+  });
+
+  it('taking apps off Second thought\'s list waits for the recharge; on setup day and during a pass it is at once', async () => {
+    jest.setSystemTime(new Date(2026, 10, 20, 22, 0));
+    const phone = fakePhone();
+    const fake = fakeAsk();
+    const raw = saved(30);
+    const { store } = load(phone, { ...raw, settings: { ...raw.settings, askFirst: ask } }, fake);
+    await store.start();
+    store.setPro(true, true);
+    store.askPicksClosed();
+    expect(phone.askAfter).toHaveBeenLastCalledWith(false);
+    // The new battery's first look starts the waiting list, once it began after the choice, and the list is covered as it now is.
+    expect(phone.startWaitingAsk).toHaveBeenLastCalledWith(new Date(2026, 10, 20, 6, 0).getTime());
+    phone.startWaitingAsk = jest.fn(() => true);
+    fake.applyAskFirst = jest.fn(async () => {});
+    jest.setSystemTime(new Date(2026, 10, 21, 6, 1));
+    store.tick(new Date());
+    expect(phone.startWaitingAsk).toHaveBeenCalledWith(new Date(2026, 10, 21, 6, 0).getTime());
+    expect(fake.applyAskFirst).toHaveBeenCalled();
+    // An emergency pass: the choice is free, and whatever waits starts before the list opens.
+    phone.startWaitingAsk = jest.fn(() => false);
+    expect(store.usePass()).toBe(true);
+    expect(phone.startWaitingAsk).toHaveBeenCalledWith();
+    expect((phone.startWaitingAsk as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan((fake.openAsk as jest.Mock).mock.invocationCallOrder[0]);
+    store.askPicksClosed();
+    expect(phone.askAfter).toHaveBeenLastCalledWith(true);
+  });
+
+  it('setup day takes apps off Second thought\'s list at once', async () => {
+    const phone = fakePhone();
+    const raw = saved(30);
+    const { store } = load(phone, { ...raw, settings: { ...raw.settings, askFirst: ask }, day: { ...raw.day, firstDay: true } });
+    await store.start();
+    store.setPro(true, true);
+    store.askPicksClosed();
+    expect(phone.askAfter).toHaveBeenLastCalledWith(true);
+  });
+
+  it('switched back on, a choice of no apps that was waiting is dropped', async () => {
+    const phone = fakePhone();
+    const raw = saved(30);
+    const { store } = load(phone, { ...raw, settings: { ...raw.settings, askFirst: ask } });
+    await store.start();
+    store.setPro(true, true);
+    phone.askAfter = jest.fn(() => 0);
+    store.askPicksClosed();
+    expect(store.get().doc.settings.askFirst).toEqual({ ...ask, offAtRecharge: true });
+    store.switchAsk(true);
+    expect(phone.keepAskList).toHaveBeenCalledTimes(1);
+    expect(store.get().doc.settings.askFirst).toEqual(ask);
+    store.switchAsk(false);
+    expect(phone.keepAskList).toHaveBeenCalledTimes(1);
   });
 
   it('a new recharge time starts at once while a pass runs', async () => {

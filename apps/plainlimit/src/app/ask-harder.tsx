@@ -86,7 +86,7 @@ export default function AskHarder() {
           onChange={(next) => store.setHarder({ opensADay: next })}
         />
         {waiting.opensADay !== undefined ? <Text style={styles.wait}>{`${now.opensADay} a day until ${recharge}, then ${waiting.opensADay === 0 ? 'no limit' : `${waiting.opensADay} a day`}.`}</Text> : null}
-        <Text style={styles.hint}>{now.opensADay ? `After ${now.opensADay} opens of an app, it stays shut until ${recharge}.` : 'Open them as often as you solve the sums.'}</Text>
+        <Text style={styles.hint}>{now.opensADay ? `After ${now.opensADay} opens in all, your apps stay shut until ${recharge}.` : 'Open them as often as you solve the sums.'}</Text>
       </Card>
 
       <Card style={{ paddingTop: 14, paddingBottom: 16, gap: 10 }}>

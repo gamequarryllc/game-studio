@@ -6,7 +6,7 @@ import { ASK_ID, IDLE_MINUTES, OPEN_CHOICES, askChosenOn, askShownOn, askStateLi
 import { clockLabel } from '@/domain/day';
 import { askFirstFor } from '@/domain/pro';
 import { tap } from '@/platform/haptics';
-import { MOCK_PHONE, SCREEN_TIME_AVAILABLE, askPicks, pickCount } from '@/platform/screenTime';
+import { ASK_PICK_ID, MOCK_PHONE, SCREEN_TIME_AVAILABLE, askBefore, askLeaving, askPicks, pickCount } from '@/platform/screenTime';
 import { usePro } from '@/pro/pro';
 import { store, useDoc } from '@/state/store';
 import { AppPicker } from '@/ui/AppPicker';
@@ -65,12 +65,21 @@ export default function AskFirstSettings() {
   // The switch shows what was chosen: off waits for the recharge (askFirst.ts, `askSwitch`), and a line says so.
   const on = askShownOn({ ...ask, on: askChosenOn(ask) }, picked, phone);
   const open = openChoice(ask);
+  // Apple's list opens on a copy of the apps as chosen: taking one off waits for the recharge (screenTime.ts, askAfter).
+  const choose = () => {
+    if (picking) return;
+    askBefore();
+    setPicking(true);
+  };
   const flip = (next: boolean) => {
     tap();
     // Nothing to ask first yet: switching on opens Apple's list, and picking turns it on.
-    if (next && phone && picked === 0) setPicking(true);
+    if (next && phone && picked === 0) choose();
     else store.switchAsk(next);
   };
+  const leaving = phone ? askLeaving() : null;
+  const recharge = clockLabel(doc.settings.rechargeMinute);
+  const appsLine = !leaving ? `${picked} picked` : leaving.all ? `All leave at ${recharge}` : `${leaving.count} ${leaving.count === 1 ? 'app leaves' : 'apps leave'} at ${recharge}`;
 
   if (!isPro) {
     return (
@@ -95,7 +104,7 @@ export default function AskFirstSettings() {
             <Text testID="ask-state" style={[styles.state, on ? { color: accent } : null]}>
               {on ? 'On' : 'Off'}
             </Text>
-            <Text style={styles.hint}>{ask.offAtRecharge ? `On until ${clockLabel(doc.settings.rechargeMinute)}, then off` : askStateLine(on, picked, phone)}</Text>
+            <Text style={styles.hint}>{ask.offAtRecharge ? `On until ${recharge}, then off` : askStateLine(on, picked, phone)}</Text>
           </View>
           <Switch
             accessibilityLabel="Second thought"
@@ -113,12 +122,13 @@ export default function AskFirstSettings() {
         {/* The apps sit with the switch: at the foot of the page they were out of sight (the owner, 2026-11-22). */}
         {!phone ? null : picked === 0 ? (
           <View style={{ paddingTop: 2, paddingBottom: 16 }}>
-            <BigButton label="Choose apps" onPress={() => setPicking(true)} />
+            <BigButton label="Choose apps" onPress={choose} />
           </View>
         ) : (
           <View style={styles.apps}>
             {/* The picked apps' own icons, as on Settings' Essentials row (the owner on build 191). */}
-            <LinkRow label="Your apps" sub={`${picked} picked`} end={<RowIcons count={picked} picks={askPicks()} label="Your Second thought apps" />} onPress={() => setPicking(true)} last />
+            {/* Apps taken off stay until the recharge, like any loosening (the owner, 2026-12-01), and the row says when they go. */}
+            <LinkRow label="Your apps" sub={appsLine} end={<RowIcons count={picked} picks={askPicks()} label="Your Second thought apps" />} onPress={choose} last />
           </View>
         )}
       </Card>
@@ -152,7 +162,7 @@ export default function AskFirstSettings() {
 
       {/* Growing sums, opens a day and a rest after use: off until chosen, on a page of their own. */}
       <Card>
-        <LinkRow label="Make it harder" value={harderShort(ask)} sub={ask.easier ? `Easier from ${clockLabel(doc.settings.rechargeMinute)}` : undefined} onPress={() => router.push('/ask-harder')} last />
+        <LinkRow label="Make it harder" value={harderShort(ask)} sub={ask.easier ? `Easier from ${recharge}` : undefined} onPress={() => router.push('/ask-harder')} last />
       </Card>
 
       <SecondThoughtPicture open={open} accent={accent} growing={ask.growing === true} />
@@ -173,12 +183,12 @@ export default function AskFirstSettings() {
       <Text style={styles.foot}>Apps that also count still use your battery, and stay locked when it’s empty.</Text>
 
       <AppPicker
-        id={ASK_ID}
+        id={ASK_PICK_ID}
         open={picking}
         header="Tick the apps you open without thinking"
         onClose={() => {
           setPicking(false);
-          store.askPicksChanged(pickCount(ASK_ID));
+          store.askPicksClosed();
         }}
       />
     </Page>

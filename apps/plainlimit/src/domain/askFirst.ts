@@ -450,6 +450,7 @@ export function askTitle(sums: number): string {
 
 /** What the sum's screen says when it can't be offered (`askGate`): a heading and a line. */
 export function askShut(gate: Exclude<AskGate, { kind: 'ok' }>, rechargeLabel: string, restLabel: string): { title: string; line: string } {
-  if (gate.kind === 'limit') return { title: 'No opens left today', line: `This app has had its ${gate.opens} opens for today. It opens again after ${rechargeLabel}.` };
+  // The limit is for all the apps together (the owner on build 191: "Across total apps").
+  if (gate.kind === 'limit') return { title: 'No opens left today', line: `Your Second thought apps have had their ${gate.opens} opens for today. They open again after ${rechargeLabel}.` };
   return { title: 'Resting', line: `Your Second thought apps take a rest after use. They can open again at ${restLabel}.` };
 }

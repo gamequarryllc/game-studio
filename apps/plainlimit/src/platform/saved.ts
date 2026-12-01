@@ -55,6 +55,10 @@ export const SAVED = {
   askOpenInUse: 'plainlimit_ask_open_in_use',
   /** When the Ask first list was last opened after a sum: the rest after use counts from its end (askFirst.ts, `askClosedAt`). */
   askOpenedAt: 'plainlimit_ask_opened_at',
+  /** When Second thought's list as chosen started waiting for the recharge, because it leaves apps out (screenTime.ts, `askAfter`). Missing: none waits. */
+  askNextSet: 'plainlimit_ask_next_set',
+  /** 1 when the list waiting is no apps at all, which can't be kept as a list of its own. */
+  askNextEmpty: 'plainlimit_ask_next_empty',
   /** The recharge time the morning check-in's timer was registered with (morning.ts). */
   morningRecharge: 'plainlimit_morning_recharge',
   /** 1 once the person has said the grayscale shortcut is added (tips). */

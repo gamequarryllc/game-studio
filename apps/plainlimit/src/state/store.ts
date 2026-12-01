@@ -425,6 +425,7 @@ function catchUpPhone(doc: Doc, now: Date) {
  * Once a battery (`essentialsNoted`).
  */
 function startEssentialsDay() {
+  startAskDay();
   try {
     const doc = snapshot.doc;
     if (!loaded || doc.day.essentialsNoted || !screenTime.SCREEN_TIME_AVAILABLE) return;
@@ -434,6 +435,17 @@ function startEssentialsDay() {
   } catch {
     // Tried again on the next look.
   }
+}
+
+/**
+ * The same for Second thought's list: apps taken off it during an earlier
+ * battery come off now (screenTime.ts, `startWaitingAsk`). Until the app is
+ * opened after the recharge they stay on, the stricter way. Looked at on
+ * every look, not once a battery: a list that could not start tries again.
+ */
+function startAskDay() {
+  if (!loaded || !screenTime.SCREEN_TIME_AVAILABLE) return;
+  if (screenTime.startWaitingAsk(Date.parse(snapshot.doc.day.periodStart))) syncAskFirst();
 }
 
 /**
@@ -732,6 +744,8 @@ export const store = {
     set({ ...snapshot.doc, settings: next.settings, day });
     // ...and essentials waiting for it start, so the count that starts now is for the new list.
     startEssentialsDay();
+    // Second thought's apps taken off its list come off, as at a recharge (the battery's start may be earlier than the choice).
+    if (screenTime.startWaitingAsk()) syncAskFirst();
     await screenTime.applyPlan(snapshot.doc.settings, 0, true);
     set({ ...snapshot.doc, day: withRealUse(snapshot.doc, snapshot.doc.day) });
     // A fresh battery: a morning check-in that is on is waiting again.
@@ -939,19 +953,26 @@ export const store = {
   /** Second thought's switch (askFirst.ts, `askSwitch`): on at once, off from the next recharge unless changes are free. */
   switchAsk(on: boolean) {
     if (!askAllowed()) return;
+    // Back on before the recharge: a choice of no apps that was waiting for it is dropped with the switch's off.
+    if (on) screenTime.keepAskList();
     const settings = snapshot.doc.settings;
     set({ ...snapshot.doc, settings: { ...settings, askFirst: askSwitch(settings.askFirst ?? DEFAULT_ASK_FIRST, on, changesFree(snapshot.doc, new Date())) } });
     syncAskFirst();
   },
   /**
-   * Apple's list of Ask first picks was closed with `picked` apps in it.
-   * Picking apps turns the list on and an empty list turns it off, so the
-   * switch never says off beside apps just picked (the owner, 2026-11-21).
+   * Apple's list of Second thought's apps was closed. Apps put on it are
+   * asked about at once; apps taken off it wait for the recharge, as any
+   * loosening does, unless the day is free (changes.ts; screenTime.ts,
+   * `askAfter`). Picking apps turns the list on, so the switch never says off
+   * beside apps just picked (the owner, 2026-11-21), and choosing none turns
+   * it off, which waits for the recharge too.
    */
-  askPicksChanged(picked: number) {
+  askPicksClosed() {
     if (!askAllowed()) return;
+    const free = changesFree(snapshot.doc, new Date());
+    const chosen = screenTime.askAfter(free);
     const settings = snapshot.doc.settings;
-    set({ ...snapshot.doc, settings: { ...settings, askFirst: { ...(settings.askFirst ?? DEFAULT_ASK_FIRST), on: onAfterPicking(picked) } } });
+    set({ ...snapshot.doc, settings: { ...settings, askFirst: askSwitch(settings.askFirst ?? DEFAULT_ASK_FIRST, onAfterPicking(chosen), free) } });
     syncAskFirst();
   },
   /**
@@ -1048,10 +1069,12 @@ export const store = {
     // A recharge time that was waiting starts too, as one changed during the pass would.
     const waitingRecharge = doc.settings.nextRechargeMinute;
     if (waitingRecharge !== undefined) withSettings(() => withRecharge(snapshot.doc, waitingRecharge, true).settings, STEP_SETTLE_MS);
+    // Apps taken off Second thought's list come off it now, before the list is opened (screenTime.ts, startWaitingAsk).
+    const listStarted = screenTime.startWaitingAsk();
     // The pass opens the whole Second thought list, whatever was tapped, and goes round its limits; switched off, it comes off.
     const ask = started.settings.askFirst;
     if (ask?.on && askAllowed()) void openAsk({ ...ask, openMinutes: 15, whileInUse: false }, recharge, now, true);
-    else if (doc.settings.askFirst?.on && !ask?.on) syncAskFirst();
+    else if ((doc.settings.askFirst?.on && !ask?.on) || listStarted) syncAskFirst();
     // ...and the morning's lock: a pass is for the moment that can't wait.
     if (morningDue(doc.settings.morning, doc.day, doc.watching === true && screenTime.isOn())) store.finishMorning();
     else if (started.settings.morning?.on !== doc.settings.morning?.on) syncMorning();

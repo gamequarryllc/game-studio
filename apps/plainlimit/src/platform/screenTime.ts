@@ -6,7 +6,7 @@ import type { Action, ShieldAction, ShieldActions, ShieldConfiguration } from 'r
 import { GUARD_MS, PICKS_QUIET_MS, guardFor, paceRules, reReportsStart, roundName, splitName, mostByNow, type Noted } from '@/domain/checkpoints';
 import { countDay, doubtful, everythingCounted, keptCounted, miscounted, roundSettled, roundStanding, withFloor, type DayInput, type Report, type Rounds } from '@/domain/reports';
 import { nextRecharge, periodStart as periodStartOf } from '@/domain/day';
-import { essentialsAtRecharge, withEssentials, type EssentialsChange, type Lists } from '@/domain/essentials';
+import { essentialsAtRecharge, withApps, withEssentials, type AppsChange, type EssentialsChange, type Lists } from '@/domain/essentials';
 import { LADDER, SETTLE_MS, figureSure, overRungs, type Tally } from '@/domain/tally';
 import {
   ACTIVITY,
@@ -304,12 +304,23 @@ function appsIn(token: string): number {
   return meta ? meta.applicationCount + sitesIn(meta) : 0;
 }
 
-/** One of the phone's own ways of putting two lists together, as a list ('' when no app is left). Throws if the phone gives none. */
-function combine(how: 'intersection' | 'union' | 'difference', a: string, b: string): string {
+/** How many apps, sites and whole categories a list holds: Second thought's list can hold categories as such. '' is no list. */
+function allIn(token: string): number {
+  if (token === '') return 0;
+  const meta = DeviceActivity.activitySelectionMetadata({ activitySelectionToken: token });
+  return meta ? meta.applicationCount + meta.categoryCount + sitesIn(meta) : 0;
+}
+
+type Counted = (meta: DeviceActivity.ActivitySelectionMetadata) => number;
+const appsAndSites: Counted = (meta) => meta.applicationCount + sitesIn(meta);
+const anything: Counted = (meta) => meta.applicationCount + meta.categoryCount + sitesIn(meta);
+
+/** One of the phone's own ways of putting two lists together, as a list ('' when nothing `counted` is left). Throws if the phone gives none. */
+function combine(how: 'intersection' | 'union' | 'difference', a: string, b: string, counted: Counted = appsAndSites): string {
   const out = DeviceActivity[how]({ activitySelectionToken: a }, { activitySelectionToken: b }, {});
   const token = out?.familyActivitySelection;
   if (!out || typeof token !== 'string' || token === '') throw new Error('the phone gave no list');
-  return out.applicationCount + sitesIn(out) === 0 ? '' : token;
+  return counted(out) === 0 ? '' : token;
 }
 
 /** The rule's questions (essentials.ts), answered by the phone on Apple's sealed picks. */
@@ -318,6 +329,17 @@ const phoneLists: Lists<string> = {
   either: (a, b) => (a === '' ? b : b === '' ? a : combine('union', a, b)),
   less: (a, b) => (a === '' || b === '' ? a : combine('difference', a, b)),
   size: appsIn,
+};
+
+/**
+ * The same for Second thought's list, where a whole category ticked stays one
+ * category (its picker doesn't list every app in it), so categories count.
+ */
+const askLists: Lists<string> = {
+  both: (a, b) => (a === '' || b === '' ? '' : combine('intersection', a, b, anything)),
+  either: (a, b) => (a === '' ? b : b === '' ? a : combine('union', a, b, anything)),
+  less: (a, b) => (a === '' || b === '' ? a : combine('difference', a, b, anything)),
+  size: allIn,
 };
 
 /**
@@ -544,6 +566,142 @@ export function essentialsJoining(): { picks: string | null; count: number } | n
       joiningFor = key;
     }
     return joiningNow;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Second thought's list (askFirst.ts), and when a change to it starts. An app
+ * on it asks for a sum before it opens, so taking one off is a loosening, and
+ * it waits for the next recharge like every other (changes.ts; the owner,
+ * 2026-12-01: "switching should not be able to turn off until next day,
+ * ofcourse with emergency pass they can"). Apps put on it are asked about at
+ * once. Three of the phone's lists:
+ * - ASK_ID: the apps it asks about now. Its cover and screen go by this one.
+ * - ASK_PICK_ID: the copy Apple's picker is opened on, so the picker never
+ *   writes today's list itself.
+ * - ASK_NEXT_ID: the list as chosen, waiting for the recharge because it
+ *   leaves apps out. A choice of none can't be kept as a list, so
+ *   `askNextEmpty` notes that one instead.
+ * `askNextSet` is when the waiting list was chosen: a battery that started
+ * after it starts it (`startWaitingAsk`). Neither id may be part of an
+ * activity's name (askFirst.ts, `TAPPED_ID`).
+ */
+export const ASK_PICK_ID = 'plaskpick';
+export const ASK_NEXT_ID = 'plasknext';
+
+/**
+ * Makes `today` Second thought's list. The apps leaving it come off the
+ * phone's cover first: a cover stays on an app until it is taken off by name,
+ * so an app taken off the list would otherwise stay locked behind a screen
+ * that no longer knew it. The store then covers the list as it now is
+ * (`applyAskFirst`).
+ */
+function putAskToday(today: string): void {
+  const before = tokenOf(ASK_ID);
+  let leaving = before;
+  try {
+    if (today !== '') leaving = askLists.less(before, today);
+  } catch {
+    // The phone can't say which apps leave: all of the old list's come off, and the store covers the new one.
+  }
+  if (leaving !== '') DeviceActivity.unblockSelection({ activitySelectionToken: leaving }, 'plainlimit-ask');
+  putLists({ [ASK_ID]: today });
+}
+
+/** Call as Apple's picker opens on Second thought's list: it is handed the list as chosen (waiting or not). */
+export function askBefore(): void {
+  if (!SCREEN_TIME_AVAILABLE) return;
+  try {
+    putLists({ [ASK_PICK_ID]: readNumber('askNextEmpty') > 0 ? '' : tokenOf(ASK_NEXT_ID) || tokenOf(ASK_ID) });
+  } catch (error) {
+    note('Second thought', error);
+  }
+}
+
+/**
+ * Call as that picker closes. Apps put on the list are asked about from now.
+ * Apps taken off stay on it until the next recharge, unless the day is `free`
+ * (setup's day, or an emergency pass running: changes.ts), and the list as
+ * chosen waits (essentials.ts, `withApps`). Returns how many apps the list as
+ * chosen holds, for the switch: none turns it off (at the recharge too).
+ */
+export function askAfter(free: boolean): number {
+  if (!SCREEN_TIME_AVAILABLE) return pickCount(ASK_ID);
+  try {
+    const picked = tokenOf(ASK_PICK_ID);
+    const plain: AppsChange<string> = { today: picked, next: null };
+    const change = ruled(() => withApps(picked, tokenOf(ASK_ID), free, askLists), plain);
+    putAskToday(change.today);
+    putLists({ [ASK_PICK_ID]: '', [ASK_NEXT_ID]: change.next ?? '' });
+    if (change.next === '') save('askNextEmpty', 1);
+    else forget('askNextEmpty');
+    if (change.next === null) forget('askNextSet');
+    else save('askNextSet', Date.now());
+    return allIn(picked);
+  } catch (error) {
+    note('Second thought', error);
+    return pickCount(ASK_ID);
+  }
+}
+
+/**
+ * Starts Second thought's waiting list, if one waits. `batteryStart`: only
+ * if it was chosen before the battery that started then (the store's look at
+ * a new battery). Without it, whatever waits starts (an emergency pass). True
+ * if the list changed: the caller then covers it as it now is. Never throws:
+ * a list that could not start waits for the next look.
+ */
+export function startWaitingAsk(batteryStart?: number): boolean {
+  if (!SCREEN_TIME_AVAILABLE) return false;
+  try {
+    const chosen = readNumber('askNextSet');
+    if (chosen === 0 || (batteryStart !== undefined && chosen >= batteryStart)) return false;
+    const empty = readNumber('askNextEmpty') > 0;
+    const next = tokenOf(ASK_NEXT_ID);
+    forget('askNextSet');
+    if (!empty && next === '') return false;
+    putAskToday(empty ? '' : next);
+    putLists({ [ASK_NEXT_ID]: '' });
+    forget('askNextEmpty');
+    return true;
+  } catch (error) {
+    note('Second thought\'s waiting list', error);
+    return false;
+  }
+}
+
+/** Second thought switched back on: a choice of no apps that was waiting is dropped, and today's apps stay. */
+export function keepAskList(): void {
+  if (!SCREEN_TIME_AVAILABLE || readNumber('askNextEmpty') === 0) return;
+  forget('askNextEmpty');
+  forget('askNextSet');
+}
+
+let leavingFor = '';
+let leavingNow: { count: number; all: boolean } | null = null;
+
+/**
+ * The apps that come off Second thought's list at the next recharge: how
+ * many, and whether that is all of them. Null when none waits to.
+ */
+export function askLeaving(): { count: number; all: boolean } | null {
+  if (MOCK_PHONE) return MOCK.has('askLeaving') ? { count: 1, all: false } : null;
+  if (!SCREEN_TIME_AVAILABLE) return null;
+  try {
+    const today = tokenOf(ASK_ID);
+    if (today === '') return null;
+    if (readNumber('askNextEmpty') > 0) return { count: allIn(today), all: true };
+    const next = tokenOf(ASK_NEXT_ID);
+    if (next === '') return null;
+    const key = `${today}\n${next}`;
+    if (key !== leavingFor) {
+      const count = allIn(askLists.less(today, next));
+      leavingNow = count === 0 ? null : { count, all: false };
+      leavingFor = key;
+    }
+    return leavingNow;
   } catch {
     return null;
   }
@@ -1589,6 +1747,9 @@ export function diagnostics(settings: Settings): string[] {
     // The waiting rule (essentials.ts): what starts at the next recharge, and what today's essentials can go back up to.
     lines.push(`Essentials waiting for the recharge: ${tokenOf(ESSENTIALS_NEXT_ID) ? kinds(metaOf(ESSENTIALS_NEXT_ID)) : 'none'}`);
     lines.push(`Battery started with: ${readNumber('essentialsStartSet') > 0 ? `${kinds(metaOf(ESSENTIALS_START_ID))} (noted ${timeOf(readNumber('essentialsStartSet'))})` : 'not noted yet'}`);
+    // Second thought's list: what it asks about now, and the list as chosen that waits for the recharge (askAfter).
+    lines.push(`Second thought's list: ${tokenOf(ASK_ID) ? kinds(metaOf(ASK_ID)) : 'nothing'}`);
+    lines.push(`Second thought waiting for the recharge: ${readNumber('askNextEmpty') > 0 ? 'no apps' : tokenOf(ASK_NEXT_ID) ? kinds(metaOf(ASK_NEXT_ID)) : 'none'}${readNumber('askNextSet') > 0 ? ` (chosen ${timeOf(readNumber('askNextSet'))})` : ''}`);
     // Left on the phone by the versions that counted apps by name; no longer read.
     if (tokenOf(OLD_ALL_ID) || tokenOf(COUNTED_ID)) lines.push(`Older lists, not in use: ${kinds(metaOf(OLD_ALL_ID))} shown; ${kinds(metaOf(COUNTED_ID))} counted`);
     lines.push(`Asked to cover: ${kinds(DeviceActivity.activitySelectionMetadata({ currentBlocklist: true }))}`);

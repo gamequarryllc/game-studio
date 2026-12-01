@@ -28,8 +28,9 @@ const PURE = new Set(['wholeWindow', 'setupWindow', 'pickupWindow', 'photoUri'])
 
 // Looked at one by one, and safe as they stand. Each says why.
 const CHECKED = {
-  // Closing the picker calls store.askPicksChanged, which always saves new settings, and the block is worked out again on new settings.
-  'src/app/ask-first.tsx': ['pickCount', 'askPicks'],
+  // Closing the picker calls store.askPicksClosed, which always saves new settings, and the block is worked out again on new settings.
+  // The apps leaving at the recharge change only then, or at a recharge or a pass, which save a new day or settings too.
+  'src/app/ask-first.tsx': ['pickCount', 'askPicks', 'askLeaving'],
   // A line for test builds only.
   'src/app/pro.tsx': ['storeReadout'],
 };
