@@ -54,6 +54,11 @@ const OPEN_PILLS: readonly { value: OpenChoice; label: string; spoken?: string; 
 ];
 
 export default function AskFirstSettings() {
+  // Read from the phone afresh on every drawing. The React Compiler kept the
+  // first answer to "which apps leave at the recharge" for as long as the
+  // screen was up, so unticking apps changed nothing on it (the owner's
+  // recording of build 194: "Seems a little unresponsive").
+  'use no memo';
   const router = useRouter();
   const isPro = usePro().isPro;
   const [picking, setPicking] = useState(false);

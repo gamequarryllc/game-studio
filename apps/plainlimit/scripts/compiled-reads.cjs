@@ -26,11 +26,12 @@ const WATCHED = /^@\/(platform|state|pro)\//;
 // Answers that depend only on what the call is given, so a kept answer is never out of date.
 const PURE = new Set(['wholeWindow', 'setupWindow', 'pickupWindow', 'photoUri']);
 
-// Looked at one by one, and safe as they stand. Each says why.
+// Looked at one by one, and safe as they stand. Each says why. (Second thought's
+// screen was here, reasoned safe because closing its picker saves new settings;
+// but a read handed nothing is kept in a block of its own, whatever else
+// changes, and build 194 kept its first "apps leaving" for good. It is
+// 'use no memo' now.)
 const CHECKED = {
-  // Closing the picker calls store.askPicksClosed, which always saves new settings, and the block is worked out again on new settings.
-  // The apps leaving at the recharge change only then, or at a recharge or a pass, which save a new day or settings too.
-  'src/app/ask-first.tsx': ['pickCount', 'askPicks', 'askLeaving'],
   // A line for test builds only.
   'src/app/pro.tsx': ['storeReadout'],
 };
