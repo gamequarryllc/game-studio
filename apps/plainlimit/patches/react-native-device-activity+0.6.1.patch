@@ -45,7 +45,7 @@ index 8aee1f2..b15ef2e 100644
          // Deprecated iOS 15 API - uses completion handler
          try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
 diff --git a/node_modules/react-native-device-activity/ios/Shared.swift b/node_modules/react-native-device-activity/ios/Shared.swift
-index 4839430..ad26139 100644
+index 4839430..0b5c5d2 100644
 --- a/node_modules/react-native-device-activity/ios/Shared.swift
 +++ b/node_modules/react-native-device-activity/ios/Shared.swift
 @@ -110,6 +110,33 @@ func executeGenericAction(
@@ -82,7 +82,40 @@ index 4839430..ad26139 100644
    if let sleepBefore = action["sleepBefore"] as? Int {
      sleep(ms: sleepBefore)
    }
-@@ -296,6 +323,165 @@ func executeGenericAction(
+@@ -133,6 +160,32 @@ func executeGenericAction(
+     updateBlock(triggeredBy: "shieldAction")
+   }
+ 
++  // Plainlimit: Second thought opens only the app whose lock screen was
++  // tapped. The lock screen's button saves that one app (or site, or the
++  // category it was picked through) as a list of its own, and the time; after
++  // the sum the app opens just that list. See the app's src/platform/askFirst.ts
++  // (TAPPED_ID). Without a fresh note the app opens the whole list, as before.
++  if type == "plainlimitNoteTapped" {
++    if let selectionId = action["selectionId"] as? String {
++      var tapped = FamilyActivitySelection()
++      if let applicationToken = applicationToken {
++        tapped.applicationTokens.insert(applicationToken)
++      }
++      if let webdomainToken = webdomainToken {
++        tapped.webDomainTokens.insert(webdomainToken)
++      }
++      if let categoryToken = categoryToken {
++        tapped.categoryTokens.insert(categoryToken)
++      }
++      if !tapped.applicationTokens.isEmpty || !tapped.webDomainTokens.isEmpty
++        || !tapped.categoryTokens.isEmpty {
++        setFamilyActivitySelectionById(id: selectionId, activitySelection: tapped)
++        userDefaults?.set(
++          (Date().timeIntervalSince1970 * 1000).rounded(), forKey: "plainlimit_tappedAt")
++      }
++    }
++  }
++
+   if type == "blockSelection" {
+     if let familyActivitySelectionId = action["familyActivitySelectionId"] as? String {
+       if let activitySelection = getFamilyActivitySelectionById(id: familyActivitySelectionId) {
+@@ -296,6 +349,165 @@ func executeGenericAction(
    }
  }
  
@@ -248,7 +281,7 @@ index 4839430..ad26139 100644
  func sendNotification(contents: [String: Any], placeholders: [String: String?]) {
    let content = UNMutableNotificationContent()
  
-@@ -1452,9 +1638,10 @@ func updateBlockInternal(
+@@ -1452,9 +1664,10 @@ func updateBlockInternal(
      store.shield.applicationCategories = .all(
        except: currentWhitelist.applicationTokens
      )

@@ -1,6 +1,8 @@
 // The app has no types for node; these are the few pieces the test reads the files with.
 declare const require: (name: string) => { readFileSync(file: string, encoding: string): string; join(...parts: string[]): string };
 declare const __dirname: string;
+import { WAYS } from '@/domain/ways';
+
 const { readFileSync } = require('fs');
 const { join } = require('path');
 
@@ -32,9 +34,13 @@ describe('the iPhone side of the ways to unlock', () => {
     expect(app.ios.infoPlist.NFCReaderUsageDescription).toMatch(/tag/);
   });
 
-  it('asks for the tag reader in the one form the App Store takes', () => {
-    // "NDEF" in this list is refused at upload; the tag reader session needs "TAG" alone.
-    expect(app.ios.entitlements['com.apple.developer.nfc.readersession.formats']).toEqual(['TAG']);
+  it('asks for the tag reader only once the tag is more than "coming soon"', () => {
+    // The tag shows as coming soon (ways.ts, `soon`): until then the build asks for no tag reader, so a new
+    // capability can't stop a TestFlight upload at signing. When it is asked for, it is "TAG" alone: "NDEF"
+    // in this list is refused at upload.
+    const formats = app.ios.entitlements?.['com.apple.developer.nfc.readersession.formats'];
+    if (WAYS.tag.soon) expect(formats).toBeUndefined();
+    else expect(formats).toEqual(['TAG']);
     const swift = read('modules/plainlimit-widgets/ios/PlainlimitTagModule.swift');
     expect(swift).toContain('NFCTagReaderSession');
     expect(swift).not.toContain('NFCNDEFReaderSession');

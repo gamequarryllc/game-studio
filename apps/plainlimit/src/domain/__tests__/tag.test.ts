@@ -9,7 +9,24 @@ const TAG = '04A1B2C3D4E5F6';
 const base: Settings = { ...DEFAULT_SETTINGS, emptyLevel: 'work' };
 const paired: Settings = { ...base, unlockWay: 'tag', tagId: TAG };
 
+describe('a tag while it is "coming soon"', () => {
+  it('can be seen but not chosen: a saved choice of it reads as sums, on the lock screen too', () => {
+    expect(WAYS.tag.soon).toBe(true);
+    expect(wayOf(paired).id).toBe('sums');
+    expect(earnStep(paired, 0)).toEqual({ way: 'sums', count: 3, minutes: 15 });
+    expect(emptyCopy(paired, 0).line).toMatch(/^Solve 3 sums/);
+  });
+});
+
+// The tag as it will work once it launches: these run with "coming soon" lifted.
 describe('a tag as a way to unlock', () => {
+  const soon = WAYS.tag.soon;
+  beforeAll(() => {
+    (WAYS.tag as { soon?: boolean }).soon = false;
+  });
+  afterAll(() => {
+    (WAYS.tag as { soon?: boolean }).soon = soon;
+  });
   it('asks for one scan every time, and gives what any way gives', () => {
     expect([0, 1, 2, 9].map(() => scansFor())).toEqual([1, 1, 1, 1]);
     expect([0, 1, 2, 3].map((n) => earnStep(paired, n))).toEqual([

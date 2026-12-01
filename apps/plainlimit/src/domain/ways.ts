@@ -48,6 +48,13 @@ export interface Way {
   /** A way that can be tried from Settings with nothing to earn: how much the try asks for, its heading, and what it says once done. */
   practice?: { count: number; title: string; done(count: number): string };
   /**
+   * Shown as "Coming soon": on Earn time it can be seen, and what it will do
+   * read, but not chosen (the owner, 2026-12-01: "nfc tag can have a tbd thing
+   * on it ... that way we can see the full vision"). A saved choice of it reads
+   * as sums (`wayOf`).
+   */
+  soon?: boolean;
+  /**
    * What the phone must have for this way to be offered at all (src/platform/waysHere.ts).
    * `nfc`: an NFC reader, which an iPhone has and an iPad has not.
    */
@@ -135,6 +142,8 @@ export const WAYS: Readonly<Record<WayId, Way>> = {
     notNow: { charged: 'Your tag is for when it is empty.', off: EARNING_OFF },
     practice: { count: 1, title: 'Try your tag', done: () => 'Tag read' },
     needs: 'nfc',
+    // Its Swift has never run on a phone, and the build asks for no tag reader yet (app.json).
+    soon: true,
   },
 };
 
@@ -177,7 +186,7 @@ type Chosen = Pick<Settings, 'unlockWay' | 'unlockLengths' | 'tagId'>;
 
 /** The way in use. A tag with no tag paired is no way to unlock anything: it reads as sums. */
 export function wayOf(settings: Chosen): Way {
-  if (!isWayId(settings.unlockWay) || (settings.unlockWay === 'tag' && !settings.tagId)) return WAYS[DEFAULT_WAY];
+  if (!isWayId(settings.unlockWay) || WAYS[settings.unlockWay].soon || (settings.unlockWay === 'tag' && !settings.tagId)) return WAYS[DEFAULT_WAY];
   return WAYS[settings.unlockWay];
 }
 

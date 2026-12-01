@@ -16,12 +16,8 @@
       },
       "infoPlist": {
         "NSCameraUsageDescription": "Plainlimit counts your push-ups with the front camera when you earn more time. The picture stays on your iPhone and is never saved or sent.",
-        "NFCReaderUsageDescription": "Plainlimit reads the NFC tag you paired when you scan it to earn more time. Nothing is written to the tag."
-      },
-      "entitlements": {
-        "com.apple.developer.nfc.readersession.formats": [
-          "TAG"
-        ]
+        "NFCReaderUsageDescription": "Plainlimit reads the NFC tag you paired when you scan it to earn more time. Nothing is written to the tag.",
+        "NSPhotoLibraryUsageDescription": "Plainlimit shows the photos you pick on the screen you see before earning more time. They stay on your iPhone and are never sent."
       },
       "privacyManifests": {
         "NSPrivacyTracking": false,
@@ -83,6 +79,14 @@
         }
       ],
       "expo-iap",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Plainlimit shows the photos you pick on the screen you see before earning more time. They stay on your iPhone and are never sent.",
+          "cameraPermission": "Plainlimit counts your push-ups with the front camera when you earn more time. The picture stays on your iPhone and is never saved or sent.",
+          "microphonePermission": false
+        }
+      ],
       "./plugins/withTargets.js",
       [
         "react-native-device-activity",
