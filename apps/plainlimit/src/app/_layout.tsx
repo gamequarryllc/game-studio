@@ -10,6 +10,7 @@ import { Platform, View } from 'react-native';
 import { onNoticeRoute } from '@/platform/notices';
 import { pro } from '@/pro/pro';
 import { store, useStoreValue } from '@/state/store';
+import { openMorning } from '@/ui/openMorning';
 import { screenInFront } from '@/ui/freshStart';
 import { c } from '@/ui/theme';
 
@@ -55,7 +56,8 @@ export default function RootLayout() {
   const router = useRouter();
   useEffect(() => {
     if (!ready) return;
-    return onNoticeRoute((route) => router.push(route));
+    // The morning check-in may be opening already, from Today (src/ui/openMorning.ts).
+    return onNoticeRoute((route) => (route === '/morning' ? openMorning((r) => router.push(r)) : router.push(route)));
   }, [ready, router]);
   // A first launch goes through setup before anything else.
   const setupDone = useStoreValue((s) => s.doc.setupDone);

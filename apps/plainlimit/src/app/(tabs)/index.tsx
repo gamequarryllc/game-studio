@@ -14,6 +14,7 @@ import { earnStep, offerLine } from '@/domain/ways';
 import { weekView } from '@/domain/week';
 import { DEV_TOOLS, SCREEN_TIME_AVAILABLE, isOn, locksHeldUntil } from '@/platform/screenTime';
 import { store, useDoc } from '@/state/store';
+import { openMorning } from '@/ui/openMorning';
 import { CountingProblem } from '@/ui/CountingProblem';
 import { EssentialsOffer } from '@/ui/EssentialsOffer';
 import { NoticesOff } from '@/ui/NoticesOff';
@@ -83,7 +84,7 @@ export default function Today() {
   useEffect(() => {
     if (!morningWaiting || morningOpenedFor.current === day.periodStart) return;
     morningOpenedFor.current = day.periodStart;
-    router.push('/morning');
+    openMorning((r) => router.push(r));
   }, [morningWaiting, day.periodStart, router]);
 
   return (
@@ -110,7 +111,7 @@ export default function Today() {
           {morningWaiting ? (
             <View style={[styles.strip, { borderColor: MORNING_GOLD, gap: 12 }]}>
               <Text style={styles.body}>Good morning. Your apps are locked until your morning check-in is done.</Text>
-              <BigButton label="Start my morning" tone={MORNING_GOLD} onPress={() => router.push('/morning')} />
+              <BigButton label="Start my morning" tone={MORNING_GOLD} onPress={() => openMorning((r) => router.push(r))} />
             </View>
           ) : null}
           <CountingProblem health={problem} />

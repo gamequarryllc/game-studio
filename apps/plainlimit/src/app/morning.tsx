@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,6 +10,7 @@ import { store } from '@/state/store';
 import { Icon } from '@/ui/icons';
 import { BigButton } from '@/ui/kit';
 import { MORNING_GOLD } from '@/ui/MorningPicture';
+import { morningShown } from '@/ui/openMorning';
 import { c, display } from '@/ui/theme';
 import { useDay } from '@/ui/useDay';
 import { SumsWay } from '@/ui/ways/SumsWay';
@@ -33,6 +34,8 @@ export default function MorningCheckIn() {
   const waiting = store.morningDue();
   const frame = { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 28 };
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  // While this is up, nothing opens a second one (src/ui/openMorning.ts).
+  useEffect(() => morningShown(), []);
 
   const finish = () => {
     success();
