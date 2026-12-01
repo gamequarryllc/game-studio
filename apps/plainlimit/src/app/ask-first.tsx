@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { ASK_ID, IDLE_MINUTES, OPEN_CHOICES, askChosenOn, askShownOn, askStateLine, harderShort, openChange, openChoice, type OpenChoice } from '@/domain/askFirst';
 import { clockLabel } from '@/domain/day';
@@ -11,7 +11,7 @@ import { usePro } from '@/pro/pro';
 import { store, useDoc } from '@/state/store';
 import { AppPicker } from '@/ui/AppPicker';
 import { BigButton, Card, Label, Lead, LinkRow, Page, Pills, Title } from '@/ui/kit';
-import { RowIcons } from '@/ui/RowIcons';
+import { AppIcons } from '@/ui/AppIcons';
 import { SecondThoughtPicture } from '@/ui/SecondThoughtPicture';
 import { FirstPickupApps } from '@/ui/UsageReport';
 import { c } from '@/ui/theme';
@@ -47,6 +47,9 @@ import { useDay } from '@/ui/useDay';
 // Second thought is part of Pro (the owner, 2026-11-23; it was free while it
 // was being tried). Without Pro the screen shows what it does, in its picture,
 // and where to get it; nothing on it can be switched or picked.
+
+/** At most this many icons under "Your apps", the last one "+N" past it: as many as the Essentials screen shows. */
+const MOST_ICONS = 24;
 
 const OPEN_PILLS: readonly { value: OpenChoice; label: string; spoken?: string; wide?: boolean }[] = [
   ...OPEN_CHOICES.map((minutes) => ({ value: minutes, label: `${minutes} min`, spoken: `${minutes} minutes` })),
@@ -133,7 +136,23 @@ export default function AskFirstSettings() {
           <View style={styles.apps}>
             {/* The picked apps' own icons, as on Settings' Essentials row (the owner on build 191). */}
             {/* Apps taken off stay until the recharge, like any loosening (the owner, 2026-12-01), and the row says when they go. */}
-            <LinkRow label="Your apps" sub={appsLine} end={<RowIcons count={picked} picks={askPicks()} categories label="Your Second thought apps" />} onPress={choose} last />
+            <LinkRow label="Your apps" sub={appsLine} onPress={choose} last />
+            {/*
+              Every one of them as its own icon, as on the Essentials screen (the owner on build 196: "it only shows 3
+              at a time? Maybe have it show all that are selected just like the other page"). A whole category ticked
+              is one icon, since the list keeps it as one. Tapping the icons opens the list too; the row above says so
+              for VoiceOver.
+            */}
+            <Pressable
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              onPress={() => {
+                tap();
+                choose();
+              }}
+              style={({ pressed }) => [styles.icons, pressed ? { opacity: 0.7 } : null]}>
+              <AppIcons selection={askPicks()} count={picked} categories limit={MOST_ICONS} label="Your Second thought apps" />
+            </Pressable>
           </View>
         )}
       </Card>
@@ -202,6 +221,7 @@ export default function AskFirstSettings() {
 
 const styles = StyleSheet.create({
   apps: { borderTopWidth: 1, borderTopColor: c.rule },
+  icons: { paddingTop: 2, paddingBottom: 16 },
   master: { minHeight: 66, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   state: { fontSize: 18, lineHeight: 22, fontWeight: '600', color: c.ink },
   hint: { fontSize: 15, lineHeight: 20, color: c.ink3 },

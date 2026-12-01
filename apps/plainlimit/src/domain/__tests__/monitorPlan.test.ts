@@ -412,10 +412,12 @@ describe('the home screen widget agrees with the app', () => {
     // Settings' row of essentials draws the person's own icons once some are chosen (the owner's recording of
     // build 176: a telephone and a speech bubble for Messages and FaceTime).
     expect(at('src/app/(tabs)/settings.tsx')).toContain('{essentialRow.own ? <RowIcons count={essentialRow.count} picks={essentialRow.picks} label="The first of your essential apps" /> : ESSENTIAL_TILES.map(');
-    // Second thought's row draws a whole category ticked as one icon: its picker keeps it as one item, counted in
+    // Second thought draws every app picked, under "Your apps", as the Essentials screen does (the owner on build 196:
+    // the row showed 3 of 5), and a whole category ticked as one icon: its picker keeps it as one item, counted in
     // "3 picked" (the owner on build 194: Minecraft, the only game, was kept as "Games" and drew no icon). The
-    // essentials list every app of a category too, so their row leaves categories out.
-    expect(at('src/app/ask-first.tsx')).toContain('<RowIcons count={picked} picks={askPicks()} categories label="Your Second thought apps" />');
+    // essentials list every app of a category too, so their grid leaves categories out.
+    expect(at('src/app/ask-first.tsx')).toContain('<AppIcons selection={askPicks()} count={picked} categories limit={MOST_ICONS} label="Your Second thought apps" />');
+    expect(at('src/app/ask-first.tsx')).not.toContain('RowIcons');
     const iconsSwift = at('modules/plainlimit-widgets/ios/PlainlimitIconsModule.swift');
     for (const words of ['Prop("categories")', 'if categories {', 'IconItem.category($0', 'case .category(let token, _):']) expect(iconsSwift).toContain(words);
     expect(at('src/ui/AppIcons.tsx')).toContain('categories={categories}');
