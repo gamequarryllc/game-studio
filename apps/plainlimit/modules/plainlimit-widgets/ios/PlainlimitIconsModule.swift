@@ -36,19 +36,24 @@ public class PlainlimitIconsModule: Module {
       Prop("dim") { (view: AppIconsView, value: Bool) in
         view.dim = value
       }
+      Prop("categories") { (view: AppIconsView, value: Bool) in
+        view.categories = value
+      }
     }
   }
 }
 
-/// One square of the grid: an app, a website, or "+N" for the ones left out.
+/// One square of the grid: an app, a whole category, a website, or "+N" for the ones left out.
 enum IconItem: Identifiable {
   case app(ApplicationToken, String)
+  case category(ActivityCategoryToken, String)
   case site(WebDomainToken, String)
   case more(Int)
 
   var id: String {
     switch self {
     case .app(_, let key): return "a" + key
+    case .category(_, let key): return "c" + key
     case .site(_, let key): return "s" + key
     case .more(let n): return "+\(n)"
     }
@@ -68,6 +73,12 @@ class AppIconsView: ExpoView {
   var limit: Int = 0 { didSet { if limit != oldValue { rebuild() } } }
   /// Grey and faded: apps that use the battery.
   var dim: Bool = false { didSet { if dim != oldValue { rebuild() } } }
+  /// Draw whole categories too, as Apple's own picker does (its icon for the
+  /// category). Second thought's list keeps a ticked category as one item: the
+  /// owner ticked Minecraft, the only game on the phone, the picker kept it as
+  /// "Games", and "Your apps" drew 2 icons for 3 picked (build 194). The
+  /// essentials list every app of a category as well, so they leave this off.
+  var categories: Bool = false { didSet { if categories != oldValue { rebuild() } } }
 
   private var host: UIHostingController<AnyView>?
   /// Bumped on every rebuild, so the grid is drawn afresh: in build 157 a new
@@ -134,6 +145,10 @@ class AppIconsView: ExpoView {
     let apps = picked.applicationTokens.subtracting(left?.applicationTokens ?? [])
     let sites = picked.webDomainTokens.subtracting(left?.webDomainTokens ?? [])
     var all: [IconItem] = apps.map { IconItem.app($0, AppIconsView.key($0)) }.sorted { $0.id < $1.id }
+    if categories {
+      let kinds = picked.categoryTokens.subtracting(left?.categoryTokens ?? [])
+      all += kinds.map { IconItem.category($0, AppIconsView.key($0)) }.sorted { $0.id < $1.id }
+    }
     all += sites.map { IconItem.site($0, AppIconsView.key($0)) }.sorted { $0.id < $1.id }
     if limit > 0, all.count > limit {
       let shown = max(0, limit - 1)
@@ -191,6 +206,10 @@ struct IconGrid: View {
   private func cell(_ item: IconItem) -> some View {
     switch item {
     case .app(let token, _):
+      TokenIcon(size: size) { Label(token) }
+        .grayscale(dim ? 1 : 0)
+        .opacity(dim ? 0.45 : 1)
+    case .category(let token, _):
       TokenIcon(size: size) { Label(token) }
         .grayscale(dim ? 1 : 0)
         .opacity(dim ? 0.45 : 1)

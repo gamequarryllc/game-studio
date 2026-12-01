@@ -128,7 +128,7 @@ export default function AskFirstSettings() {
           <View style={styles.apps}>
             {/* The picked apps' own icons, as on Settings' Essentials row (the owner on build 191). */}
             {/* Apps taken off stay until the recharge, like any loosening (the owner, 2026-12-01), and the row says when they go. */}
-            <LinkRow label="Your apps" sub={appsLine} end={<RowIcons count={picked} picks={askPicks()} label="Your Second thought apps" />} onPress={choose} last />
+            <LinkRow label="Your apps" sub={appsLine} end={<RowIcons count={picked} picks={askPicks()} categories label="Your Second thought apps" />} onPress={choose} last />
           </View>
         )}
       </Card>

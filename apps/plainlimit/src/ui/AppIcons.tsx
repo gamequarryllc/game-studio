@@ -14,6 +14,8 @@ interface NativeProps {
   minus: string | null;
   /** Grey and faded. */
   dim: boolean;
+  /** Whole categories drawn too, as one icon each. */
+  categories: boolean;
   size: number;
   gap: number;
   columns: number;
@@ -34,6 +36,7 @@ export function AppIcons({
   selection,
   minus = null,
   dim = false,
+  categories = false,
   count,
   columns = 6,
   limit = 0,
@@ -42,6 +45,8 @@ export function AppIcons({
   selection: string | null;
   minus?: string | null;
   dim?: boolean;
+  /** Draw a whole category ticked as one icon (Second thought's list keeps it as one; the essentials list its apps). */
+  categories?: boolean;
   count: number;
   columns?: number;
   limit?: number;
@@ -58,7 +63,7 @@ export function AppIcons({
       pointerEvents="none"
       style={{ alignSelf: 'stretch', height, minHeight: width > 0 ? 0 : 1 }}>
       {width === 0 || count === 0 ? null : NativeIcons ? (
-        <NativeIcons selection={selection} minus={minus} dim={dim} size={size} gap={GAP} columns={columns} limit={limit} style={{ flex: 1 }} />
+        <NativeIcons selection={selection} minus={minus} dim={dim} categories={categories} size={size} gap={GAP} columns={columns} limit={limit} style={{ flex: 1 }} />
       ) : (
         <StandIns count={count} columns={columns} size={size} limit={limit} dim={dim} />
       )}

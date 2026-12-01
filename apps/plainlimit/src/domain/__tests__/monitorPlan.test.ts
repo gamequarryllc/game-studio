@@ -412,6 +412,13 @@ describe('the home screen widget agrees with the app', () => {
     // Settings' row of essentials draws the person's own icons once some are chosen (the owner's recording of
     // build 176: a telephone and a speech bubble for Messages and FaceTime).
     expect(at('src/app/(tabs)/settings.tsx')).toContain('{essentialRow.own ? <RowIcons count={essentialRow.count} picks={essentialRow.picks} label="The first of your essential apps" /> : ESSENTIAL_TILES.map(');
+    // Second thought's row draws a whole category ticked as one icon: its picker keeps it as one item, counted in
+    // "3 picked" (the owner on build 194: Minecraft, the only game, was kept as "Games" and drew no icon). The
+    // essentials list every app of a category too, so their row leaves categories out.
+    expect(at('src/app/ask-first.tsx')).toContain('<RowIcons count={picked} picks={askPicks()} categories label="Your Second thought apps" />');
+    const iconsSwift = at('modules/plainlimit-widgets/ios/PlainlimitIconsModule.swift');
+    for (const words of ['Prop("categories")', 'if categories {', 'IconItem.category($0', 'case .category(let token, _):']) expect(iconsSwift).toContain(words);
+    expect(at('src/ui/AppIcons.tsx')).toContain('categories={categories}');
     // And after Apple's list closes, the essentials screen says it is saving instead of offering the same buttons again.
     for (const words of ['if (essentials.saving) {', "label: 'Saving\\u2026'"]) expect(setup).toContain(words);
     expect(at('src/ui/EssentialsSteps.tsx')).toContain('onClosing={() => setSaving(true)}');
