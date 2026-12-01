@@ -155,8 +155,8 @@ function writeScreen(open: OpenChoice, battery: AskBattery, askFirst: AskFirst) 
     secondary: {
       behavior: 'close',
       actions: [
-        // The phone notes which app this was, so the sum can open just it (`openAsk`). Not with "the whole list" chosen.
-        ...(askFirst.wholeList ? [] : [{ type: 'plainlimitNoteTapped', selectionId: TAPPED_ID } as unknown as Action]),
+        // The phone notes which app this was, so the sum can open just it (`openAsk`), and so each app counts its own opens (`tappedKey`).
+        { type: 'plainlimitNoteTapped', selectionId: TAPPED_ID } as unknown as Action,
         { type: 'sendNotification', payload: { title: notice.title, body: notice.body, sound: 'default', interruptionLevel: 'active', userInfo: { route: notice.route } } },
       ],
     },
@@ -285,6 +285,33 @@ function freshTap(now: number): boolean {
 }
 
 /**
+ * A short name for the app the sum is for, so each app counts its own opens
+ * (askFirst.ts, `opensOf`): made from the phone's sealed note of the app
+ * tapped, which is the same each time for the same app. Plainlimit never
+ * learns which app it is. `list` where no fresh tap was noted (and in the web
+ * preview).
+ */
+export function tappedKey(now = Date.now()): string {
+  if (!AVAILABLE || !freshTap(now)) return 'list';
+  try {
+    const token = DeviceActivity.getFamilyActivitySelectionId(TAPPED_ID);
+    return typeof token === 'string' && token ? `app-${shortHash(token)}` : 'list';
+  } catch {
+    return 'list';
+  }
+}
+
+/** FNV-1a, 32 bits, in hex: short and the same for the same text. */
+export function shortHash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
+/**
  * What the sum will open, as the sum's screen says it: just the app tapped
  * (a fresh tap noted, and the whole list not chosen), or the whole list.
  */
@@ -353,11 +380,10 @@ export async function openAsk(askFirst: AskFirst, nextRechargeMs: number, now = 
     save('askOpenUntil', until.getTime());
     save('askOpenInUse', inUse ? 1 : 0);
     save('askOpenedAt', Date.now());
-    if (justTapped) {
-      DeviceActivity.unblockSelection({ activitySelectionId: TAPPED_ID }, 'plainlimit-ask-tapped');
-      // Used once: a later sum with no new tap opens the whole list.
-      DeviceActivity.userDefaultsRemove(TAPPED_AT);
-    } else DeviceActivity.unblockSelection(SELECTION, 'plainlimit-ask');
+    if (justTapped) DeviceActivity.unblockSelection({ activitySelectionId: TAPPED_ID }, 'plainlimit-ask-tapped');
+    else DeviceActivity.unblockSelection(SELECTION, 'plainlimit-ask');
+    // Used once: a later sum with no new tap opens the whole list, and counts as the list's.
+    DeviceActivity.userDefaultsRemove(TAPPED_AT);
     return { until, inUse, justTapped };
   } catch {
     try {

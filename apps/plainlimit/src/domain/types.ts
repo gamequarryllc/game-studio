@@ -71,8 +71,16 @@ export interface DayState {
    * the app has not looked at yet.
    */
   essentialsNoted?: boolean;
-  /** How many times Second thought opened since the recharge, for growing sums and the opens a day (askFirst.ts). Missing: none. */
+  /** How many times Second thought opened since the recharge, all apps together (askFirst.ts). Missing: none. */
   askOpens?: number;
+  /**
+   * The same, app by app, for growing sums and the opens a day: each app
+   * counts its own (the owner on build 191: "is there a clean way to make it
+   * so each app increments on their own?"). Keyed by a short name the phone
+   * makes from the app it was tapped on (platform/askFirst.ts, `tappedKey`);
+   * `list` where no tap was noted. Missing: none.
+   */
+  askOpensBy?: Record<string, number>;
   /** The morning check-in is done for this battery (morning.ts). */
   morningDone?: boolean;
 }

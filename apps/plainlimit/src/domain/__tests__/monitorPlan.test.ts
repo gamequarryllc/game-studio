@@ -411,7 +411,7 @@ describe('the home screen widget agrees with the app', () => {
     expect(type(setup, 'partValue')).toBe(type(at('src/app/(tabs)/index.tsx'), 'used'));
     // Settings' row of essentials draws the person's own icons once some are chosen (the owner's recording of
     // build 176: a telephone and a speech bubble for Messages and FaceTime).
-    expect(at('src/app/(tabs)/settings.tsx')).toContain('{essentialRow.own ? <OwnIcons count={essentialRow.count} picks={essentialRow.picks} /> : ESSENTIAL_TILES.map(');
+    expect(at('src/app/(tabs)/settings.tsx')).toContain('{essentialRow.own ? <RowIcons count={essentialRow.count} picks={essentialRow.picks} label="The first of your essential apps" /> : ESSENTIAL_TILES.map(');
     // And after Apple's list closes, the essentials screen says it is saving instead of offering the same buttons again.
     for (const words of ['if (essentials.saving) {', "label: 'Saving\\u2026'"]) expect(setup).toContain(words);
     expect(at('src/ui/EssentialsSteps.tsx')).toContain('onClosing={() => setSaving(true)}');

@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
-import { DEFAULT_ASK_FIRST, askGate, onAfterPicking, restEnds, type AskFirst, type AskGate } from '@/domain/askFirst';
+import { DEFAULT_ASK_FIRST, askGate, harderAtRecharge, onAfterPicking, opensOf, restEnds, withHarder, withOpen, type AskFirst, type AskGate, type Harder } from '@/domain/askFirst';
 import { cellsLeft } from '@/domain/battery';
 import { widgetRecord } from '@/domain/pro';
 import { addWeeklyPasses, freshRecord, passActive, passCheck, recordView, spendPass } from '@/domain/record';
@@ -16,7 +16,7 @@ import type { SumLevel } from '@/domain/puzzle';
 import { cleanTagId } from '@/domain/tag';
 import type { DayState, DaySummary, Doc, EmptyLevel, Settings } from '@/domain/types';
 import { DEFAULT_LENGTHS, DEFAULT_WAY, WAYS, choiceNeedsPro, wayNotOffered, withoutProChoices, withoutUnofferedWay, type UnlockLengths, type WayId } from '@/domain/ways';
-import { allowAskFirst, applyAskFirst, askActive, askClosedAt, holdAskScreen, openAsk, type AskOpen } from '@/platform/askFirst';
+import { allowAskFirst, applyAskFirst, askActive, askClosedAt, holdAskScreen, openAsk, tappedKey, type AskOpen } from '@/platform/askFirst';
 import * as screenTime from '@/platform/screenTime';
 import { readSaved, writeSaved } from '@/platform/storage';
 import { waysHere } from '@/platform/waysHere';
@@ -926,6 +926,22 @@ export const store = {
     syncAskFirst();
   },
   /**
+   * Make it harder changed (askFirst.ts, `withHarder`): harder at once, easier
+   * from the next recharge, but at once on the day setup finished in and
+   * while an emergency pass runs, as for the goal and the essentials.
+   */
+  setHarder(change: Partial<Harder>) {
+    if (!askAllowed()) return;
+    const settings = snapshot.doc.settings;
+    const free = essentialsFree(snapshot.doc, new Date());
+    set({ ...snapshot.doc, settings: { ...settings, askFirst: withHarder(settings.askFirst ?? DEFAULT_ASK_FIRST, change, free) } });
+    syncAskFirst();
+  },
+  /** Whether an easier Make it harder choice would start now rather than at the recharge. */
+  harderFree(): boolean {
+    return essentialsFree(snapshot.doc, new Date());
+  },
+  /**
    * Apple's list of Ask first picks was closed with `picked` apps in it.
    * Picking apps turns the list on and an empty list turns it off, so the
    * switch never says off beside apps just picked (the owner, 2026-11-21).
@@ -947,12 +963,11 @@ export const store = {
     const ask = settings.askFirst ?? DEFAULT_ASK_FIRST;
     // The gate is checked again here, not only as the screen opens: the sum may have sat there past a limit or into a rest.
     if (store.askGate().kind !== 'ok') return null;
+    // Which app it is for, read before the open uses up the phone's note of the tap.
+    const key = tappedKey(now.getTime());
     const open = await openAsk(ask, nextRecharge(now, settings.rechargeMinute).getTime(), now);
-    if (open) {
-      // Counted for growing sums and the opens a day; a new battery starts from none.
-      const day = snapshot.doc.day;
-      set({ ...snapshot.doc, day: { ...day, askOpens: (day.askOpens ?? 0) + 1 } });
-    }
+    // Counted for that app's growing sums and opens a day; a new battery starts from none.
+    if (open) set({ ...snapshot.doc, day: withOpen(snapshot.doc.day, key) });
     if (open && batteryLocked(snapshot.doc, now)) screenTime.coverEmptyNow(settings, snapshot.doc.day.topUps);
     return open;
   },
@@ -965,7 +980,7 @@ export const store = {
     const doc = snapshot.doc;
     const ask = doc.settings.askFirst ?? DEFAULT_ASK_FIRST;
     const rest = restEnds(askClosedAt(now), ask.restMinutes ?? 0);
-    return askGate(ask, doc.day.askOpens ?? 0, rest, now);
+    return askGate(ask, opensOf(doc.day, tappedKey(now)), rest, now);
   },
   /**
    * The morning check-in's settings (morning.ts). Switching it on starts it at
@@ -1018,7 +1033,9 @@ export const store = {
     const until = used.passUntil as string;
     const unlockedUntil = doc.day.unlockedUntil && new Date(doc.day.unlockedUntil) > new Date(until) ? doc.day.unlockedUntil : until;
     const day = { ...doc.day, unlockedUntil };
-    set({ ...doc, record: used, day });
+    // A pass skips the waits: easier Second thought limits waiting for the recharge start now, as a higher goal does.
+    const settings = doc.settings.askFirst?.easier ? { ...doc.settings, askFirst: harderAtRecharge(doc.settings.askFirst) } : doc.settings;
+    set({ ...doc, settings, record: used, day });
     if (screenTime.isOn()) void screenTime.grantExtraTime(new Date(unlockedUntil), doc.settings, day.topUps, now);
     // The pass opens the whole Second thought list, whatever was tapped, and goes round its limits.
     if (doc.settings.askFirst?.on && askAllowed()) void openAsk({ ...doc.settings.askFirst, openMinutes: 15, whileInUse: false }, recharge, now, true);

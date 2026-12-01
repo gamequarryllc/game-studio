@@ -1,4 +1,6 @@
-import { askGate, askShieldCopy, askShut, askTitle, DEFAULT_ASK_FIRST, harderShort, repairAskFirst, restEnds, restWords, sumsForOpen, type AskFirst } from '../askFirst';
+import { askGate, askShieldCopy, opensOf, withOpen, askShut, askTitle, chosenHarder, DEFAULT_ASK_FIRST, harderAtRecharge, harderShort, repairAskFirst, restEnds, restWords, sumsForOpen, withHarder, type AskFirst } from '../askFirst';
+import { goalAtRecharge } from '../goal';
+import { repairSettings } from '../settings';
 
 // Second thought made harder (the owner, 2026-12-01): growing sums, a limit
 // on opens a day, and a rest after use. All off unless chosen.
@@ -101,5 +103,63 @@ describe('the "Make it harder" row and saved copies', () => {
   it('drops numbers that aren’t choices', () => {
     const r = repairAskFirst({ on: true, openMinutes: 5, opensADay: 4, restMinutes: 45, growing: 'yes' });
     expect(r).toEqual({ on: true, openMinutes: 5 });
+  });
+});
+
+describe('easier waits for the recharge, harder starts at once (the owner, 2026-12-01)', () => {
+  const hard: AskFirst = { ...on, growing: true, opensADay: 3, restMinutes: 30 };
+
+  it('starts a harder choice at once', () => {
+    expect(withHarder(on, { growing: true }, false)).toEqual({ ...on, growing: true });
+    expect(withHarder({ ...on, opensADay: 10 }, { opensADay: 3 }, false)).toEqual({ ...on, opensADay: 3 });
+    expect(withHarder(on, { opensADay: 5 }, false)).toEqual({ ...on, opensADay: 5 });
+    expect(withHarder({ ...on, restMinutes: 15 }, { restMinutes: 60 }, false)).toEqual({ ...on, restMinutes: 60 });
+  });
+
+  it('keeps an easier choice for the recharge, and what is in effect until then', () => {
+    const eased = withHarder(hard, { growing: false, opensADay: 0, restMinutes: 15 }, false);
+    expect(eased).toMatchObject({ growing: true, opensADay: 3, restMinutes: 30, easier: { growing: false, opensADay: 0, restMinutes: 15 } });
+    expect(askGate(eased, 3, 0, 0).kind).toBe('limit');
+    expect(chosenHarder(eased)).toEqual({ growing: false, opensADay: 0, restMinutes: 15 });
+    expect(harderShort(eased)).toBe('15 min rest');
+    expect(withHarder(hard, { opensADay: 5 }, false).easier).toEqual({ opensADay: 5 });
+  });
+
+  it('starts easier choices at the recharge', () => {
+    const eased = withHarder(hard, { growing: false, opensADay: 0 }, false);
+    expect(harderAtRecharge(eased)).toEqual({ ...on, restMinutes: 30 });
+    const settings = repairSettings({ goalMinutes: 180, rechargeMinute: 360, askFirst: eased });
+    expect(goalAtRecharge(settings).settings.askFirst).toEqual({ ...on, restMinutes: 30 });
+  });
+
+  it('takes back a waiting change when what is in effect is chosen again, or something harder', () => {
+    const eased = withHarder(hard, { restMinutes: 0 }, false);
+    expect(withHarder(eased, { restMinutes: 30 }, false)).toEqual(hard);
+    expect(withHarder(eased, { restMinutes: 60 }, false)).toEqual({ ...hard, restMinutes: 60 });
+  });
+
+  it('starts everything at once when free', () => {
+    expect(withHarder(hard, { growing: false, opensADay: 0, restMinutes: 0 }, true)).toEqual(on);
+  });
+
+  it('reads waiting choices back only while they are easier', () => {
+    expect(repairAskFirst({ ...hard, easier: { growing: false, opensADay: 5, restMinutes: 45 } }).easier).toEqual({ growing: false, opensADay: 5 });
+    expect(repairAskFirst({ ...on, easier: { growing: false, opensADay: 3 } }).easier).toBeUndefined();
+  });
+});
+
+describe('opens counted app by app', () => {
+  it('counts each app on its own, and all together', () => {
+    let day: { askOpens?: number; askOpensBy?: Record<string, number> } = {};
+    day = withOpen(day, 'app-a');
+    day = withOpen(day, 'app-a');
+    day = withOpen(day, 'app-b');
+    expect(opensOf(day, 'app-a')).toBe(2);
+    expect(opensOf(day, 'app-b')).toBe(1);
+    expect(opensOf(day, 'app-c')).toBe(0);
+    expect(day.askOpens).toBe(3);
+    const grow = { ...on, growing: true, opensADay: 3 as const };
+    expect(askGate(grow, opensOf(day, 'app-a'), 0, 0)).toEqual({ kind: 'ok', sums: 3 });
+    expect(askGate(grow, opensOf(day, 'app-b'), 0, 0)).toEqual({ kind: 'ok', sums: 2 });
   });
 });

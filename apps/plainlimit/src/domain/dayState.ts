@@ -128,6 +128,8 @@ export function repairDoc(raw: unknown, now: Date, closingUsed?: (day: DayState,
     if (d.firstDay === true) day.firstDay = true;
     if (d.essentialsNoted === true) day.essentialsNoted = true;
     if (typeof d.askOpens === 'number' && Number.isFinite(d.askOpens) && d.askOpens > 0) day.askOpens = Math.floor(d.askOpens);
+    const by = repairOpensBy(d.askOpensBy);
+    if (by) day.askOpensBy = by;
     if (d.morningDone === true) day.morningDone = true;
   }
   const savedSettings = (r.settings && typeof r.settings === 'object' ? r.settings : {}) as Record<string, unknown>;
@@ -145,4 +147,14 @@ export function repairDoc(raw: unknown, now: Date, closingUsed?: (day: DayState,
     record: repairRecord(r.record, now),
   };
   return advance(doc, now, closingUsed ? closingUsed(day, settings) : null, counting ?? doc.watching === true);
+}
+
+/** Second thought's opens app by app, read back: short names, whole counts above none, at most 64 apps. */
+function repairOpensBy(raw: unknown): Record<string, number> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<string, number> = {};
+  for (const [key, n] of Object.entries(raw as Record<string, unknown>).slice(0, 64)) {
+    if (key.length > 0 && key.length <= 40 && typeof n === 'number' && Number.isFinite(n) && n > 0) out[key] = Math.floor(n);
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }

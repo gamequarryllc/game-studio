@@ -78,6 +78,21 @@ export interface AskFirst {
   opensADay?: OpensADay;
   /** Rest after use: once the apps are covered again, they stay shut this many minutes. Missing: none. */
   restMinutes?: RestMinutes;
+  /**
+   * Make it harder's choices that make it easier, waiting for the next
+   * recharge (the owner, 2026-12-01: "Make sure the make it harder is not
+   * into effect until next day ... if they try making it easier, first day is
+   * still free"). Harder choices start at once. The fields above are what is
+   * in effect now.
+   */
+  easier?: Partial<Harder>;
+}
+
+/** Make it harder's three choices, as values: off is false, 0 (no limit) and 0 (no rest). */
+export interface Harder {
+  growing: boolean;
+  opensADay: OpensADay;
+  restMinutes: RestMinutes;
 }
 
 /** The limits on opens a day to choose from: no limit (0), or this many. */
@@ -86,6 +101,16 @@ export type OpensADay = (typeof OPENS_CHOICES)[number];
 /** The rests after use to choose from, in minutes: none (0), or this long. */
 export const REST_CHOICES = [0, 15, 30, 60] as const;
 export type RestMinutes = (typeof REST_CHOICES)[number];
+
+/** How many times the app keyed `key` opened since the recharge (`DayState.askOpensBy`). */
+export function opensOf(day: { askOpensBy?: Record<string, number> }, key: string): number {
+  return day.askOpensBy?.[key] ?? 0;
+}
+
+/** The day's counts with one more open of the app keyed `key`. */
+export function withOpen<D extends { askOpens?: number; askOpensBy?: Record<string, number> }>(day: D, key: string): D {
+  return { ...day, askOpens: (day.askOpens ?? 0) + 1, askOpensBy: { ...day.askOpensBy, [key]: opensOf(day, key) + 1 } };
+}
 
 /** How many sums the next open asks for, given how many opens there were since the recharge. */
 export function sumsForOpen(ask: Pick<AskFirst, 'growing'>, opensSoFar: number): number {
@@ -112,9 +137,60 @@ export function askGate(ask: AskFirst, opensSoFar: number, restUntilMs: number, 
   return { kind: 'ok', sums: sumsForOpen(ask, opensSoFar) };
 }
 
-/** "Make it harder" in a few words, for its row: "Off", or what is on. */
+/** Make it harder as it is in effect now. */
+export function harderOf(ask: AskFirst): Harder {
+  return { growing: ask.growing === true, opensADay: ask.opensADay ?? 0, restMinutes: ask.restMinutes ?? 0 };
+}
+
+/** Make it harder as the person has chosen it: easier choices waiting for the recharge over what is in effect. */
+export function chosenHarder(ask: AskFirst): Harder {
+  return { ...harderOf(ask), ...ask.easier };
+}
+
+/** Whether `to` makes that choice easier than `from`: growing sums off, more opens a day (none is the most), a shorter rest. */
+export function easierThan<K extends keyof Harder>(key: K, to: Harder[K], from: Harder[K]): boolean {
+  if (key === 'growing') return from === true && to === false;
+  if (key === 'opensADay') return ((to as number) || Infinity) > ((from as number) || Infinity);
+  return (to as number) < (from as number);
+}
+
+/**
+ * Make it harder changed. A harder choice starts at once; an easier one waits
+ * for the next recharge, unless `free` (the day setup finished in, or while
+ * an emergency pass runs, as for the goal and the essentials). Choosing what
+ * is in effect again takes back a change that was waiting.
+ */
+export function withHarder(ask: AskFirst, change: Partial<Harder>, free: boolean): AskFirst {
+  const now = harderOf(ask);
+  const waiting: Partial<Harder> = { ...ask.easier };
+  for (const key of Object.keys(change) as (keyof Harder)[]) {
+    const to = change[key];
+    if (to === undefined) continue;
+    if (!free && easierThan(key, to, now[key])) (waiting as Record<string, unknown>)[key] = to;
+    else {
+      (now as unknown as Record<string, unknown>)[key] = to;
+      delete waiting[key];
+    }
+  }
+  const { growing: _g, opensADay: _o, restMinutes: _r, easier: _e, ...rest } = ask;
+  return {
+    ...rest,
+    ...(now.growing ? { growing: true } : {}),
+    ...(now.opensADay ? { opensADay: now.opensADay } : {}),
+    ...(now.restMinutes ? { restMinutes: now.restMinutes } : {}),
+    ...(Object.keys(waiting).length > 0 ? { easier: waiting } : {}),
+  };
+}
+
+/** What a recharge (or an emergency pass) does to Make it harder: easier choices waiting for it start. */
+export function harderAtRecharge(ask: AskFirst): AskFirst {
+  return ask.easier ? withHarder(ask, ask.easier, true) : ask;
+}
+
+/** "Make it harder" in a few words, for its row: "Off", or what is on, as chosen. */
 export function harderShort(ask: AskFirst): string {
-  const parts = [ask.growing ? 'Growing sums' : '', ask.opensADay ? `${ask.opensADay} a day` : '', ask.restMinutes ? `${restWords(ask.restMinutes)} rest` : ''].filter(Boolean);
+  const h = chosenHarder(ask);
+  const parts = [h.growing ? 'Growing sums' : '', h.opensADay ? `${h.opensADay} a day` : '', h.restMinutes ? `${restWords(h.restMinutes)} rest` : ''].filter(Boolean);
   if (parts.length === 0) return 'Off';
   const line = parts.join(', ');
   return line.charAt(0).toUpperCase() + line.slice(1);
@@ -174,6 +250,16 @@ export function repairAskFirst(raw: unknown): AskFirst {
   if (r.growing === true) ask.growing = true;
   if ((OPENS_CHOICES as readonly number[]).includes(r.opensADay as number) && r.opensADay !== 0) ask.opensADay = r.opensADay as OpensADay;
   if ((REST_CHOICES as readonly number[]).includes(r.restMinutes as number) && r.restMinutes !== 0) ask.restMinutes = r.restMinutes as RestMinutes;
+  // Easier choices waiting for the recharge: only real choices, and only while they are easier than what is in effect.
+  if (r.easier && typeof r.easier === 'object') {
+    const e = r.easier as Record<string, unknown>;
+    const now = harderOf(ask);
+    const easier: Partial<Harder> = {};
+    if (typeof e.growing === 'boolean' && easierThan('growing', e.growing, now.growing)) easier.growing = e.growing;
+    if ((OPENS_CHOICES as readonly number[]).includes(e.opensADay as number) && easierThan('opensADay', e.opensADay as OpensADay, now.opensADay)) easier.opensADay = e.opensADay as OpensADay;
+    if ((REST_CHOICES as readonly number[]).includes(e.restMinutes as number) && easierThan('restMinutes', e.restMinutes as RestMinutes, now.restMinutes)) easier.restMinutes = e.restMinutes as RestMinutes;
+    if (Object.keys(easier).length > 0) ask.easier = easier;
+  }
   return ask;
 }
 
@@ -327,6 +413,6 @@ export function askTitle(sums: number): string {
 
 /** What the sum's screen says when it can't be offered (`askGate`): a heading and a line. */
 export function askShut(gate: Exclude<AskGate, { kind: 'ok' }>, rechargeLabel: string, restLabel: string): { title: string; line: string } {
-  if (gate.kind === 'limit') return { title: 'No opens left today', line: `That was your ${gate.opens} opens for today. Your Second thought apps open again after ${rechargeLabel}.` };
+  if (gate.kind === 'limit') return { title: 'No opens left today', line: `This app has had its ${gate.opens} opens for today. It opens again after ${rechargeLabel}.` };
   return { title: 'Resting', line: `Your Second thought apps take a rest after use. They can open again at ${restLabel}.` };
 }

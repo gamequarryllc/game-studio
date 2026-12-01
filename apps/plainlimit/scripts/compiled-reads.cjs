@@ -29,7 +29,7 @@ const PURE = new Set(['wholeWindow', 'setupWindow', 'pickupWindow', 'photoUri'])
 // Looked at one by one, and safe as they stand. Each says why.
 const CHECKED = {
   // Closing the picker calls store.askPicksChanged, which always saves new settings, and the block is worked out again on new settings.
-  'src/app/ask-first.tsx': ['pickCount'],
+  'src/app/ask-first.tsx': ['pickCount', 'askPicks'],
   // A line for test builds only.
   'src/app/pro.tsx': ['storeReadout'],
 };

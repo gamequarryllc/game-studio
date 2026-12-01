@@ -266,10 +266,10 @@ describe('one app at a time', () => {
     }
   });
 
-  it('the lock screen button has the phone note the tap, unless the whole list is chosen', async () => {
+  it('the lock screen button has the phone note the tap, the whole list chosen or not (each app counts its own opens)', async () => {
     for (const [choice, notes] of [
       [minutes, true],
-      [{ ...minutes, wholeList: true }, false],
+      [{ ...minutes, wholeList: true }, true],
     ] as const) {
       const { phone, ask } = load();
       await ask.applyAskFirst(choice, { empty: false, recharge: '6:00 AM' });
@@ -279,6 +279,35 @@ describe('one app at a time', () => {
       expect(types[types.length - 1]).toBe('sendNotification');
       if (notes) expect(buttons.secondary.actions[0].selectionId).toBe(ask.TAPPED_ID);
     }
+  });
+});
+
+describe('each app counts its own opens', () => {
+  const tapped = (phone: FakePhone, at: number) => phone.defaults.set('plainlimit_tappedAt', at);
+
+  it('names the app tapped by a short name made from the phone\'s note of it, the same each time', () => {
+    const { phone, ask } = load();
+    expect(ask.tappedKey(now.getTime())).toBe('list');
+    tapped(phone, now.getTime() - 20_000);
+    const key = ask.tappedKey(now.getTime());
+    expect(key).toBe(`app-${ask.shortHash(`token-of-${ask.TAPPED_ID}`)}`);
+    expect(ask.tappedKey(now.getTime() + 1000)).toBe(key);
+    // A tap from long ago is not the one the sum is for.
+    expect(ask.tappedKey(now.getTime() + 11 * minute)).toBe('list');
+  });
+
+  it('makes short names that differ from app to app', () => {
+    const { ask } = load();
+    expect(ask.shortHash('a')).toMatch(/^[0-9a-f]{8}$/);
+    expect(ask.shortHash('token one')).toBe(ask.shortHash('token one'));
+    expect(ask.shortHash('token one')).not.toBe(ask.shortHash('token two'));
+  });
+
+  it('uses the tap up with the whole list too, so a later sum counts as the list\'s', async () => {
+    const { phone, ask } = load();
+    tapped(phone, now.getTime() - 20_000);
+    await ask.openAsk({ ...minutes, wholeList: true }, recharge, now);
+    expect(phone.defaults.has('plainlimit_tappedAt')).toBe(false);
   });
 });
 

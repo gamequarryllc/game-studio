@@ -62,6 +62,7 @@ function fakeAsk(): Fake {
     askClosedAt: jest.fn(() => 0),
     askActive: jest.fn(() => false),
     holdAskScreen: jest.fn(),
+    tappedKey: jest.fn(() => 'list'),
   };
 }
 
@@ -1308,5 +1309,67 @@ describe('the morning check-in', () => {
     store.tryMorningNow();
     expect(store.morningDue()).toBe(false);
     expect(phone.coverMorningNow).not.toHaveBeenCalled();
+  });
+});
+
+describe('Make it harder', () => {
+  const hard = { on: true, openMinutes: 10, whileInUse: true, growing: true, opensADay: 3 };
+
+  it('waits for the recharge to make it easier, and starts harder at once', async () => {
+    jest.setSystemTime(new Date(2026, 10, 20, 22, 0));
+    const raw = saved(30);
+    const { store } = load(fakePhone(), { ...raw, settings: { ...raw.settings, askFirst: hard } });
+    await store.start();
+    store.setPro(true, true);
+    store.setHarder({ growing: false });
+    expect(store.get().doc.settings.askFirst).toMatchObject({ growing: true, easier: { growing: false } });
+    store.setHarder({ restMinutes: 15 });
+    expect(store.get().doc.settings.askFirst?.restMinutes).toBe(15);
+    jest.setSystemTime(new Date(2026, 10, 21, 6, 1));
+    store.tick(new Date());
+    expect(store.get().doc.settings.askFirst).toEqual({ on: true, openMinutes: 10, whileInUse: true, opensADay: 3, restMinutes: 15 });
+  });
+
+  it('makes it easier at once on the day setup finished in', async () => {
+    const raw = saved(30);
+    const { store } = load(fakePhone(), { ...raw, settings: { ...raw.settings, askFirst: hard }, day: { ...raw.day, firstDay: true } });
+    await store.start();
+    store.setPro(true, true);
+    store.setHarder({ opensADay: 0 });
+    expect(store.get().doc.settings.askFirst).toEqual({ on: true, openMinutes: 10, whileInUse: true, growing: true });
+  });
+
+  it('an emergency pass starts what was waiting', async () => {
+    const raw = saved(30);
+    const { store } = load(fakePhone(), { ...raw, settings: { ...raw.settings, askFirst: hard } });
+    await store.start();
+    store.setPro(true, true);
+    store.setHarder({ growing: false });
+    expect(store.usePass()).toBe(true);
+    expect(store.get().doc.settings.askFirst).toEqual({ on: true, openMinutes: 10, whileInUse: true, opensADay: 3 });
+  });
+});
+
+describe('Second thought opens, app by app', () => {
+  it('grows each app\'s sums from its own opens, and starts over at the recharge', async () => {
+    jest.setSystemTime(new Date(2026, 10, 20, 22, 0));
+    const ask = fakeAsk();
+    let tapped = 'app-a';
+    ask.tappedKey = jest.fn(() => tapped);
+    const raw = saved(30);
+    const { store } = load(fakePhone(), { ...raw, settings: { ...raw.settings, askFirst: { on: true, openMinutes: 10, whileInUse: true, growing: true } } }, ask);
+    await store.start();
+    store.setPro(true, true);
+    await store.openAskFirst();
+    await store.openAskFirst();
+    expect(store.askGate()).toEqual({ kind: 'ok', sums: 3 });
+    tapped = 'app-b';
+    expect(store.askGate()).toEqual({ kind: 'ok', sums: 1 });
+    await store.openAskFirst();
+    expect(store.get().doc.day.askOpensBy).toEqual({ 'app-a': 2, 'app-b': 1 });
+    jest.setSystemTime(new Date(2026, 10, 21, 6, 1));
+    store.tick(new Date());
+    tapped = 'app-a';
+    expect(store.askGate()).toEqual({ kind: 'ok', sums: 1 });
   });
 });

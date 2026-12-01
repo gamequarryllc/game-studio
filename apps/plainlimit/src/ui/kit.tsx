@@ -136,7 +136,7 @@ export function ProBadge() {
  * With `icon` it opens with a small picture; `sub` is a quiet second line;
  * `pro` marks it as part of Plainlimit Pro.
  */
-export function LinkRow({ label, value = '', onPress, last = false, icon, sub, pro = false }: { label: string; value?: string; onPress: () => void; last?: boolean; icon?: RowIcon; sub?: string; pro?: boolean }) {
+export function LinkRow({ label, value = '', onPress, last = false, icon, sub, pro = false, end }: { label: string; value?: string; onPress: () => void; last?: boolean; icon?: RowIcon; sub?: string; pro?: boolean; end?: ReactNode }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -164,6 +164,12 @@ export function LinkRow({ label, value = '', onPress, last = false, icon, sub, p
           </Text>
         ) : null}
         {pro ? <ProBadge /> : null}
+        {/* Something drawn before the chevron, such as the person's own icons (ui/RowIcons.tsx); read out as part of the row. */}
+        {end ? (
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+            {end}
+          </View>
+        ) : null}
         <Chevron />
       </View>
     </Pressable>

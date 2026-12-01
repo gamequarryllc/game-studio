@@ -3,13 +3,15 @@ import { useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 
 import { ASK_ID, IDLE_MINUTES, OPEN_CHOICES, askShownOn, askStateLine, harderShort, openChange, openChoice, type OpenChoice } from '@/domain/askFirst';
+import { clockLabel } from '@/domain/day';
 import { askFirstFor } from '@/domain/pro';
 import { tap } from '@/platform/haptics';
-import { MOCK_PHONE, SCREEN_TIME_AVAILABLE, pickCount } from '@/platform/screenTime';
+import { MOCK_PHONE, SCREEN_TIME_AVAILABLE, askPicks, pickCount } from '@/platform/screenTime';
 import { usePro } from '@/pro/pro';
 import { store, useDoc } from '@/state/store';
 import { AppPicker } from '@/ui/AppPicker';
 import { BigButton, Card, Label, Lead, LinkRow, Page, Pills, Title } from '@/ui/kit';
+import { RowIcons } from '@/ui/RowIcons';
 import { SecondThoughtPicture } from '@/ui/SecondThoughtPicture';
 import { FirstPickupApps } from '@/ui/UsageReport';
 import { c } from '@/ui/theme';
@@ -114,7 +116,8 @@ export default function AskFirstSettings() {
           </View>
         ) : (
           <View style={styles.apps}>
-            <LinkRow label="Your apps" value={`${picked} picked`} onPress={() => setPicking(true)} last />
+            {/* The picked apps' own icons, as on Settings' Essentials row (the owner on build 191). */}
+            <LinkRow label="Your apps" sub={`${picked} picked`} end={<RowIcons count={picked} picks={askPicks()} label="Your Second thought apps" />} onPress={() => setPicking(true)} last />
           </View>
         )}
       </Card>
@@ -148,7 +151,7 @@ export default function AskFirstSettings() {
 
       {/* Growing sums, opens a day and a rest after use: off until chosen, on a page of their own. */}
       <Card>
-        <LinkRow label="Make it harder" value={harderShort(ask)} onPress={() => router.push('/ask-harder')} last />
+        <LinkRow label="Make it harder" value={harderShort(ask)} sub={ask.easier ? `Easier from ${clockLabel(doc.settings.rechargeMinute)}` : undefined} onPress={() => router.push('/ask-harder')} last />
       </Card>
 
       <SecondThoughtPicture open={open} accent={accent} growing={ask.growing === true} />

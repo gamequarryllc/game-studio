@@ -17,11 +17,11 @@ import { pro, usePro } from '@/pro/pro';
 import { DEV_TOOLS, MOCK_PHONE, SCREEN_TIME_AVAILABLE, essentialsChosen, essentialsCount, essentialsJoining, essentialsPicks, isOn, pickCount } from '@/platform/screenTime';
 import { settingsLocked, store, useDoc } from '@/state/store';
 import { tap } from '@/platform/haptics';
-import { AppIcons } from '@/ui/AppIcons';
 import { Icon, type IconName } from '@/ui/icons';
 import { BigButton, Card, Chevron, IconTile, Label, LinkRow, Page, ProBadge, StepButton, Title, tiles, type RowIcon } from '@/ui/kit';
 import { essentialsValue, joinsShort } from '@/ui/countWords';
 import { TIPS } from '@/ui/tips';
+import { ROW_ICON, RowIcons } from '@/ui/RowIcons';
 import { ScreenTimeCard, TestBuildTools } from '@/ui/ScreenTimeCard';
 import { c, display } from '@/ui/theme';
 import { useDay } from '@/ui/useDay';
@@ -200,7 +200,7 @@ export default function Settings() {
             </Text>
           </View>
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden style={{ flexDirection: 'row', gap: 5 }}>
-            {essentialRow.own ? <OwnIcons count={essentialRow.count} picks={essentialRow.picks} /> : ESSENTIAL_TILES.map((icon) => <IconTile key={icon.name} icon={icon} size={ROW_ICON} />)}
+            {essentialRow.own ? <RowIcons count={essentialRow.count} picks={essentialRow.picks} label="The first of your essential apps" /> : ESSENTIAL_TILES.map((icon) => <IconTile key={icon.name} icon={icon} size={ROW_ICON} />)}
           </View>
           <Chevron />
         </Pressable>
@@ -372,13 +372,6 @@ const ESSENTIAL_TILES: RowIcon[] = [
   { name: 'map', bg: '#3B82F6' },
 ];
 
-/** How big the Essentials row's pictures are. */
-const ROW_ICON = 30;
-/** The room across between the person's own icons: the least the icon grid keeps (ui/iconGrid.ts), which makes them `ROW_ICON` big. */
-const ROW_ACROSS = 10;
-/** How many of the person's own icons the row has room for. */
-const ROW_MOST = 3;
-
 /**
  * What the Essentials row draws, as the phone has it now: the person's own
  * icons once essentials are chosen, and the example tiles until then (or
@@ -388,24 +381,6 @@ function essentialRowNow(): { own: boolean; count: number; picks: string | null 
   if (!(SCREEN_TIME_AVAILABLE || MOCK_PHONE) || !essentialsChosen()) return { own: false, count: 0, picks: null };
   const picks = essentialsPicks();
   return { own: MOCK_PHONE || picks !== null, count: essentialsCount(), picks };
-}
-
-/**
- * The first few of the person's essentials, drawn by the phone (ui/AppIcons.tsx).
- * With more than fit, the grid is asked for one square more than the row holds:
- * its "+N" square then falls on a second row, which is cut off, and the row
- * shows three real icons beside "15 apps". Its name is its own: the row is
- * read out as one button, and this tab stays behind the Essentials screen,
- * whose grid is "Your essential apps".
- */
-function OwnIcons({ count, picks }: { count: number; picks: string | null }) {
-  const shown = Math.min(ROW_MOST, count);
-  if (shown === 0) return null;
-  return (
-    <View style={{ width: shown * ROW_ICON + (shown - 1) * ROW_ACROSS, height: ROW_ICON, overflow: 'hidden' }}>
-      <AppIcons selection={picks} count={count} columns={shown} limit={count > ROW_MOST ? ROW_MOST + 1 : 0} label="The first of your essential apps" />
-    </View>
-  );
 }
 
 const styles = StyleSheet.create({

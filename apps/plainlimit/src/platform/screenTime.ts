@@ -346,6 +346,12 @@ export function essentialsCount(): number {
  * the icon grid on the Essentials screen. iOS draws the icons from it; the
  * app never learns which apps they are.
  */
+/** Second thought's apps as the phone keeps them (sealed: only iOS can draw them), or null where they can't be read. */
+export function askPicks(): string | null {
+  if (!SCREEN_TIME_AVAILABLE) return null;
+  return tokenOf(ASK_ID) || null;
+}
+
 export function essentialsPicks(): string | null {
   if (!SCREEN_TIME_AVAILABLE) return null;
   return tokenOf(ESSENTIALS_ID) || null;
