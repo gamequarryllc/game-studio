@@ -1,16 +1,19 @@
 import Constants from 'expo-constants';
 
-import { findClaim, markBackup, markReport } from '@/domain/actions';
+import { findClaim, markBackup, markEmailed, markReport } from '@/domain/actions';
 import { backupFileName, createBackupReader, createZipWriter, textToBytes, writeBackup, type BackupResult, type ChunkSink } from '@/domain/backup';
 import { claimPackageName, claimPackagePlan } from '@/domain/claimPackage';
 import { buildCsv } from '@/domain/csv';
 import { emptyDoc } from '@/domain/doc';
 import { libraryFileNames, libraryOf, libraryPhotoIds, mapDocs, removePlace, totalItems, totalRooms } from '@/domain/library';
-import { buildReportHtml, claimDoc, reportFileName, reportPhotoIds } from '@/domain/report';
+import { buildReportHtml, claimDoc, inventoryReference, reportFileName, reportPhotoIds, reportTitle } from '@/domain/report';
+import { displayDateTime, displayTime } from '@/domain/dates';
+import { formatMoney } from '@/domain/money';
+import { homeSummary, plural } from '@/domain/selectors';
 import { heavyHome, sampleHome } from '@/domain/sample';
 import type { Doc, Id } from '@/domain/types';
 import { beginAttachmentRestore, deleteAttachments, readAttachment, removeOrphanAttachments } from '@/platform/attachments';
-import { REPORT_EXT, cancelReport, createBackupSink, deliverReport, pickBackupFile, prepareReport, renderReportFile, shareTextFile } from '@/platform/exporter';
+import { REPORT_EXT, cancelReport, createBackupSink, deliverReport, emailReport, type MailOutcome, pickBackupFile, prepareReport, renderReportFile, shareTextFile } from '@/platform/exporter';
 import { beginPhotoRestore, deletePhotos, readPhotoBase64, readPhotoBytes, removeOrphanPhotos } from '@/platform/photos';
 
 import { store } from './store';
@@ -57,6 +60,35 @@ export async function makeReport(opts: ReportChoice): Promise<void> {
     cancelReport(target);
     throw e;
   }
+}
+
+/** The subject and words of the dated-copy email. */
+export function datedCopyEmail(doc: Doc, now: number): { subject: string; body: string } {
+  const reference = inventoryReference(doc);
+  const summary = homeSummary(doc);
+  const subject = `${reportTitle(doc)}: home inventory, ${displayTime(now)} (ref ${reference})`;
+  const body = [
+    `This is a dated copy of my home inventory, made with Plainproof on ${displayDateTime(now)}.`,
+    `${plural(summary.count, 'item')}, ${formatMoney(summary.totalCents, doc.settings.currency)} in all. Report reference ${reference}.`,
+    '',
+    'Keep this email. Its date is kept by the mail provider, so it shows this inventory existed on this day, which helps if there is ever an insurance claim. The PDF is the report; the CSV opens in any spreadsheet.',
+  ].join('\n');
+  return { subject, body };
+}
+
+/**
+ * Emails a dated copy of this place's report (PDF with a photo of each item, and the spreadsheet) for the person
+ * to send to themselves. Only a send the Mail app confirms is recorded.
+ */
+export async function emailDatedCopy(): Promise<MailOutcome> {
+  await store.flush();
+  const doc = store.get();
+  const now = Date.now();
+  const choice: ReportChoice = { includePhotos: true, includeReceipts: false, includeAllPhotos: false };
+  const html = buildReportHtml(doc, { ...choice, generatedAt: now, photoData: await reportPhotos(doc, choice), appVersion: appVersion() });
+  const outcome = await emailReport({ html, csv: buildCsv(doc, { now }), baseName: reportFileName(doc, now), ...datedCopyEmail(doc, now) });
+  if (outcome === 'sent') store.update((d) => markEmailed(d, now));
+  return outcome;
 }
 
 /** The inventory as a spreadsheet, or with a claim id, that claim's items. */

@@ -29,6 +29,13 @@ function moneyText(cents: number | null): string {
   return tidyMoneyInput(centsToInput(cents));
 }
 
+function yearError(text: string, now: number): string | null {
+  if (!/^\d{4}$/.test(text)) return 'Four digits, like 2019';
+  const year = Number(text);
+  if (year > new Date(now).getFullYear()) return 'That year hasn’t happened yet.';
+  return year < 1900 ? 'That year is too long ago.' : null;
+}
+
 function moneyError(text: string): string | null {
   const parsed = parseMoney(text);
   if (parsed.ok) return null;
@@ -51,6 +58,7 @@ export default function ItemForm() {
   const [draft, setDraft] = useState<ItemDraft>(initial);
   const [valueText, setValueText] = useState(moneyText(initial.valueCents));
   const [paidText, setPaidText] = useState(moneyText(initial.pricePaidCents));
+  const [yearText, setYearText] = useState(initial.yearBought === null ? '' : String(initial.yearBought));
   const [showErrors, setShowErrors] = useState(false);
   /** When the form opened: "today" for the purchase date check. */
   const [openedAt] = useState(() => Date.now());
@@ -66,6 +74,8 @@ export default function ItemForm() {
   const valueProblem = moneyError(valueText);
   const paidProblem = moneyError(paidText);
   const futureDate = isFutureYmd(draft.purchaseDate, openedAt);
+  // A rough year counts only when there is no date; it gives the item an age for the report.
+  const yearProblem = draft.purchaseDate || yearText === '' ? null : yearError(yearText, openedAt);
   const dirty =
     JSON.stringify(draft) !== JSON.stringify(initial) ||
     valueText !== moneyText(initial.valueCents) ||
@@ -241,7 +251,7 @@ export default function ItemForm() {
   const save = (another: boolean) => {
     const value = parseMoney(valueText);
     const paid = parseMoney(paidText);
-    if (nameMissing || !room || !value.ok || !paid.ok || futureDate) {
+    if (nameMissing || !room || !value.ok || !paid.ok || futureDate || yearProblem) {
       setShowErrors(true);
       warning();
       if (nameMissing) scroll.current?.scrollTo({ y: 0, animated: true });
@@ -381,6 +391,25 @@ export default function ItemForm() {
           <FormRow label="Date" error={futureDate ? 'That date hasn’t happened yet.' : null}>
             <DateField testID="field-date" value={draft.purchaseDate} onChange={(ymd) => set('purchaseDate', ymd)} />
           </FormRow>
+          {draft.purchaseDate ? null : (
+            <>
+              <Divider />
+              <TextRow
+                testID="field-year"
+                label="Or the year, roughly"
+                value={yearText}
+                onChangeText={(t) => {
+                  const digits = t.replace(/\D/g, '').slice(0, 4);
+                  setYearText(digits);
+                  set('yearBought', digits.length === 4 ? Number(digits) : null);
+                }}
+                placeholder="Like 2019"
+                keyboardType="number-pad"
+                maxLength={4}
+                error={showErrors || yearText.length === 4 ? yearProblem : null}
+              />
+            </>
+          )}
           <Divider />
           <TextRow testID="field-shop" label="Bought from" value={draft.purchasedFrom} onChangeText={(t) => set('purchasedFrom', t)} placeholder="Optional" maxLength={LIMITS.short} autoCapitalize="words" />
           <Divider />
@@ -400,7 +429,7 @@ export default function ItemForm() {
             <DateField testID="field-warranty" label="Warranty until" future value={draft.warrantyUntil} onChange={(ymd) => set('warrantyUntil', ymd)} />
           </FormRow>
         </Card>
-        <Footnote>A warranty can pay for a repair the insurer won’t. Plainproof can remind you a month before one ends.</Footnote>
+        <Footnote>Insurers ask how old each thing is: a date, or even a rough year, gives the report an age. A warranty can pay for a repair the insurer won’t.</Footnote>
 
         <SectionLabel>Receipt</SectionLabel>
         <PhotoStrip

@@ -1,19 +1,20 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { addClaim, claimedItems, findClaim, removeClaim, updateClaim } from '@/domain/actions';
+import { addClaim, claimedItems, damagePhotoIds, findClaim, removeClaim, setClaimStep, updateClaim } from '@/domain/actions';
+import { afterLossSteps, type AfterLossStepView } from '@/domain/afterLoss';
 import { newId } from '@/domain/ids';
 import { formatMoney } from '@/domain/money';
 import { claimSummary, claimTitle, hasValue, itemTotalCents, lossCountLine, plural } from '@/domain/selectors';
 import { LIMITS, LOSS_CAUSES, LOSS_CAUSE_LABELS, LOSS_LABELS, type LossCause } from '@/domain/types';
 import { success, warning } from '@/platform/haptics';
 import { MAKES_PDF } from '@/platform/exporter';
-import { exportSpreadsheet, makeClaimPackage, makeReport } from '@/state/operations';
+import { dropPhotos, exportSpreadsheet, makeClaimPackage, makeReport } from '@/state/operations';
 import { store, useDoc } from '@/state/store';
 import { DateField } from '@/ui/DateField';
 import { confirm, notify } from '@/ui/dialogs';
-import { causeIconName } from '@/ui/Icon';
+import { Icon, causeIconName } from '@/ui/Icon';
 import { pick } from '@/ui/PickSheet';
 import { FormRow, LiveTextArea, LiveTextRow, PickRow } from '@/ui/form';
 import { Button, Card, Divider, EmptyState, Footnote, Notice, PushedScreen, Row, SectionLabel, Thumb } from '@/ui/kit';
@@ -28,6 +29,8 @@ export default function ClaimScreen() {
   const doc = useDoc();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [busy, setBusy] = useState<'package' | 'pdf' | 'csv' | null>(null);
+  /** "Today" for the proof-of-loss deadline. */
+  const [openedAt] = useState(() => Date.now());
   const claim = findClaim(doc, typeof id === 'string' ? id : null);
   const items = claimedItems(doc, claim?.id);
   const summary = claimSummary(doc, claim);
@@ -103,11 +106,22 @@ export default function ClaimScreen() {
       destructive: true,
     });
     if (!sure) return;
+    const photos = damagePhotoIds(claim);
     warning();
     if (router.canGoBack()) router.back();
     else router.replace('/report');
     store.update((d) => removeClaim(d, claimId));
+    void dropPhotos(photos);
   };
+
+  const steps = afterLossSteps(doc, claim, openedAt);
+  const stepsDone = steps.filter((st) => st.done).length;
+  const toggleStep = (st: AfterLossStepView) =>
+    store.update((d, now) => {
+      const next = setClaimStep(d, claimId, st.key, !st.done, now);
+      // Un-ticking the proof-of-loss step clears its date too, so the tick and the date can't disagree.
+      return st.key === 'proof' && st.done ? updateClaim(next, claimId, { proofAskedOn: null }, now) : next;
+    });
 
   return (
     <PushedScreen testID="claim-screen">
@@ -129,6 +143,43 @@ export default function ClaimScreen() {
           Add what each would cost to replace, or the adjuster will have to ask.
         </Notice>
       ) : null}
+
+      <SectionLabel trailing={<Text testID="claim-steps-count" style={[type.footnote, { color: c.ink2 }]}>{`${stepsDone} of ${steps.length} done`}</Text>}>After the loss</SectionLabel>
+      <Card>
+        {steps.map((st, i) => (
+          <View key={st.key}>
+            {i > 0 ? <Divider inset={space.l + 24 + space.m} /> : null}
+            <Pressable
+              testID={`claim-step-${st.key}`}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: st.done }}
+              accessibilityLabel={st.title}
+              onPress={() => toggleStep(st)}
+              style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'flex-start', gap: space.m, paddingHorizontal: space.l, paddingVertical: 11 }, pressed ? { backgroundColor: c.sunk } : null]}>
+              <View style={{ paddingTop: 1 }}>
+                <Icon name={st.done ? 'checkCircle' : 'circle'} size={24} color={st.done ? c.green : c.ink3} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={[type.body, { color: st.done ? c.ink2 : c.ink, fontWeight: '600' }]}>{st.title}</Text>
+                <Text style={[type.footnote, { color: c.ink2, marginTop: 2 }]}>{st.body}</Text>
+                {st.status ? (
+                  <Text testID={`claim-step-${st.key}-status`} style={[type.footnote, { color: st.statusTone === 'ok' ? c.green : c.amber, fontWeight: '600', marginTop: 4 }]}>
+                    {st.status}
+                  </Text>
+                ) : null}
+              </View>
+            </Pressable>
+            {st.key === 'proof' ? (
+              <View style={{ paddingLeft: space.l + 24 + space.m }}>
+                <FormRow label="They asked on">
+                  <DateField testID="claim-proof-date" label="Proof of loss asked for on" value={claim.proofAskedOn} onChange={(ymd) => set({ proofAskedOn: ymd })} />
+                </FormRow>
+              </View>
+            ) : null}
+          </View>
+        ))}
+      </Card>
+      <Footnote>What a standard homeowners policy asks of you after a loss. Tick each off as you go.</Footnote>
 
       <SectionLabel>The claim</SectionLabel>
       <Card>
@@ -176,7 +227,14 @@ export default function ClaimScreen() {
                 leading={<Thumb photoId={item.photos[0]?.id} size={44} rounded={radius.s} />}
                 title={item.name}
                 // The missing note before the room: when the line is cut short, the room is what goes.
-                subtitle={[item.loss ? LOSS_LABELS[item.loss] : null, item.lossNote ? null : 'no note', rooms.get(item.roomId) ?? null].filter(Boolean).join(' · ')}
+                subtitle={[
+                  item.loss ? LOSS_LABELS[item.loss] : null,
+                  (item.loss === 'damaged' || item.loss === 'destroyed') && item.damagePhotos.length === 0 ? 'no damage photos' : null,
+                  item.lossNote ? null : 'no note',
+                  rooms.get(item.roomId) ?? null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
                 value={hasValue(item) ? formatMoney(itemTotalCents(item), currency, { whole: true }) : 'No value'}
                 valueTone={hasValue(item) ? 'ink' : 'amber'}
                 chevron

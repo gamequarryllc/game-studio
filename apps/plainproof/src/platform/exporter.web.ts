@@ -48,6 +48,13 @@ export async function deliverReport(target: unknown, html: string, baseName: str
   download(`${baseName}.html`, new Blob([html], { type: 'text/html' }));
 }
 
+export type MailOutcome = 'sent' | 'saved' | 'cancelled' | 'unavailable';
+
+/** A browser can't attach files to an email or tell when one was sent, so the web preview says it can't. */
+export async function emailReport(_opts: { html: string; csv: string; baseName: string; subject: string; body: string }): Promise<MailOutcome> {
+  return 'unavailable';
+}
+
 /** The report as a file inside a zip: the web preview cannot print a PDF, so it is the page itself. */
 export const REPORT_EXT = 'html' as const;
 

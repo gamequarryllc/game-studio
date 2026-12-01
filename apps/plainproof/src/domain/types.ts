@@ -76,12 +76,23 @@ export const LOSS_CAUSE_LABELS: Record<LossCause, string> = {
   other: 'Something else',
 };
 
-/** One item in a claim: what happened to it, and a note for the adjuster. */
+/** One item in a claim: what happened to it, a note for the adjuster, and photos of the damage. */
 export interface ClaimItem {
   itemId: Id;
   loss: LossStatus;
   note: string;
+  /** Photos taken after the loss, showing what happened to it. The item's own photos show it before. */
+  damagePhotos: Photo[];
 }
+
+/**
+ * What to do in the first days after a loss, in the order insurers ask for it.
+ * The policy asks the person to show the damaged property, keep it, tell the
+ * police about a theft, and send a sworn proof of loss within 60 days of the
+ * insurer asking for one.
+ */
+export const AFTER_LOSS_STEPS = ['photos', 'keep', 'police', 'form', 'proof'] as const;
+export type AfterLossStep = (typeof AFTER_LOSS_STEPS)[number];
 
 /**
  * A claim being made for this place. A place can have several open at once
@@ -102,10 +113,14 @@ export interface Claim {
   description: string;
   /** The items it covers, each once. */
   items: ClaimItem[];
+  /** The after-loss steps the person has ticked off, with when (ms). */
+  steps: Partial<Record<AfterLossStep, number>>;
+  /** YYYY-MM-DD the insurer asked for the sworn proof of loss; it is due 60 days later. */
+  proofAskedOn: string | null;
 }
 
 /** An item as it appears in one claim's schedule: the item, with what happened to it in that claim. */
-export type ClaimedItem = Item & { loss: LossStatus; lossNote: string };
+export type ClaimedItem = Item & { loss: LossStatus; lossNote: string; damagePhotos: Photo[] };
 
 export interface Policy {
   /** The policy's limit for personal property (contents), in cents. */
@@ -196,6 +211,8 @@ export interface Item {
   pricePaidCents: number | null;
   /** YYYY-MM-DD */
   purchaseDate: string | null;
+  /** The year it was bought, roughly, when the exact date isn't known. Insurers ask for an age to work out what an older thing is worth. */
+  yearBought: number | null;
   purchasedFrom: string;
   brand: string;
   model: string;
@@ -233,6 +250,11 @@ export interface Meta {
   lastReportAt: number | null;
   /** The last change to anything in this place (items, rooms, the report heading, settings). */
   modifiedAt: number | null;
+  /**
+   * When the report was last emailed from this phone (the mail app said it was sent). The email's own date,
+   * kept by the mail provider, shows the inventory existed then, which the phone's clock alone can't.
+   */
+  lastEmailedAt: number | null;
 }
 
 export interface Doc {
@@ -256,6 +278,7 @@ export const LIMITS = {
   cents: 99_999_999_999,
   photosPerItem: 12,
   receiptsPerItem: 6,
+  damagePhotosPerItem: 12,
   rooms: 60,
   videosPerRoom: 6,
   policyDocuments: 20,

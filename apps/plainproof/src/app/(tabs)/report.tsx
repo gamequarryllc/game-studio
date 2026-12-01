@@ -13,7 +13,8 @@ import { LIMITS, type Profile } from '@/domain/types';
 import { success } from '@/platform/haptics';
 import { MAKES_PDF } from '@/platform/exporter';
 import { useCloudBackup } from '@/state/cloudBackup';
-import { backUp, exportSpreadsheet, makeReport, restoreFromBackup } from '@/state/operations';
+import { backUp, emailDatedCopy, exportSpreadsheet, makeReport, restoreFromBackup } from '@/state/operations';
+import { reminders } from '@/state/reminders';
 import { PLACE_KIND_LABELS, currentPlace, mapDocs, placeName, totalItems } from '@/domain/library';
 import { store, useDoc, useLibrary } from '@/state/store';
 import { confirm, notify } from '@/ui/dialogs';
@@ -105,7 +106,7 @@ export default function ReportTab() {
   const [includePhotos, setIncludePhotos] = useState(true);
   const [includeReceipts, setIncludeReceipts] = useState(true);
   const [includeAllPhotos, setIncludeAllPhotos] = useState(false);
-  const [busy, setBusy] = useState<'report' | 'csv' | 'backup' | 'restore' | null>(null);
+  const [busy, setBusy] = useState<'report' | 'csv' | 'backup' | 'restore' | 'email' | null>(null);
   const [now] = useState(() => Date.now());
   const count = doc.items.length;
   // A restore replaces every place, so it is weighed against everything held, not only this place.
@@ -163,6 +164,48 @@ export default function ReportTab() {
       'Check that there is free space on this iPhone, then try again.',
     );
 
+  const emailCopy = () =>
+    run(
+      'email',
+      async () => {
+        if (count === 0) {
+          await notify('Nothing to send yet', 'Add what you own first, then email yourself a copy.');
+          return;
+        }
+        const outcome = await emailDatedCopy();
+        if (outcome === 'sent') {
+          success();
+          if (!doc.settings.reminders.yearly) {
+            const again = await confirm({
+              title: 'Remind you next year?',
+              message: 'A reminder from this iPhone in a year, to add what’s new and send the next dated copy.',
+              confirmLabel: 'Remind me',
+              cancelLabel: 'Not now',
+            });
+            if (again) {
+              const answer = await reminders.turnOn('yearly');
+              if (answer === 'denied') await notify('Notifications are off for Plainproof', 'The reminder is saved and starts as soon as you allow notifications in the Settings app, under Plainproof.');
+            }
+          }
+        } else if (outcome === 'saved') {
+          await notify('Saved as a draft', 'Plainproof notes the date only when you tap Send here, so send it from here when you’re ready.');
+        } else if (outcome === 'unavailable') {
+          if (!MAKES_PDF) {
+            await notify('Email works in the iPhone app', 'In this web preview the report opens in a new tab instead.');
+            return;
+          }
+          const share = await confirm({
+            title: 'Mail isn’t set up on this iPhone',
+            message: 'Plainproof uses the Mail app so it can tell when the copy is sent. You can still share the report to another email app, but the date won’t be noted here.',
+            confirmLabel: 'Share the report',
+          });
+          if (share) await makeReport({ includePhotos: true, includeReceipts: false, includeAllPhotos: false });
+        }
+      },
+      'The copy could not be made',
+      'Try again. If it keeps happening, check there is free space on this iPhone.',
+    );
+
   const restore = () =>
     run(
       'restore',
@@ -193,16 +236,20 @@ export default function ReportTab() {
     );
 
   const lastBackup = doc.meta.lastBackupAt;
+  const lastEmailed = doc.meta.lastEmailedAt;
+  const copyStale = count > 0 && (lastEmailed === null ? count >= 10 : now - lastEmailed > 365 * 86_400_000);
   // Arriving from the "Not backed up" note on the Rooms tab brings the backup section into view.
   const params = useLocalSearchParams<{ show?: string; at?: string }>();
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   // With several claims open, the note on the Rooms tab brings the claims into view instead.
   const claimsY = useRef(0);
+  // The yearly reminder brings the dated copy into view.
+  const copyY = useRef(0);
   useEffect(() => {
-    if (params.show !== 'backup' && params.show !== 'claims') return;
+    if (params.show !== 'backup' && params.show !== 'claims' && params.show !== 'copy') return;
     const timer = setTimeout(() => {
       if (params.show === 'backup') scroller.current?.scrollToEnd({ animated: true });
-      else scroller.current?.scrollTo({ y: Math.max(0, claimsY.current - space.m), animated: true });
+      else scroller.current?.scrollTo({ y: Math.max(0, (params.show === 'copy' ? copyY.current : claimsY.current) - space.m), animated: true });
     }, 250);
     return () => clearTimeout(timer);
   }, [params.show, params.at]);
@@ -301,6 +348,24 @@ export default function ReportTab() {
         <HeadingRow testID="profile-owner" label="Your name" stored={doc.profile.ownerName} onType={setOwner} placeholder="Optional" maxLength={LIMITS.short} autoCapitalize="words" textContentType="name" />
       </Card>
       <Footnote>{several ? 'Printed on every place’s report. Like everything else, it is kept only on this iPhone.' : 'Printed on the report. Like everything else, it is kept only on this iPhone.'}</Footnote>
+
+      <View onLayout={(e) => (copyY.current = e.nativeEvent.layout.y)}>
+        <SectionLabel>Dated copy</SectionLabel>
+        <Card style={{ padding: space.l }}>
+          <Text style={[type.subhead, { color: c.ink }]}>
+            Once a year, email yourself the report. The email’s date is kept by your mail provider, not this iPhone, so it shows what you owned before any loss.
+          </Text>
+          <Text testID="last-emailed" style={[type.footnote, { color: copyStale ? c.amber : c.ink2, marginTop: space.s, fontWeight: copyStale ? '600' : '400' }]}>
+            {lastEmailed
+              ? `Last emailed ${relativeDay(lastEmailed, Math.max(now, lastEmailed))}.${copyStale ? ' That’s over a year ago, so send this year’s.' : ''}`
+              : count > 0
+                ? 'No copy emailed yet.'
+                : 'Nothing to send yet.'}
+          </Text>
+          <Button testID="email-copy" label="Email a dated copy" icon="mail" kind="soft" busy={busy === 'email'} onPress={emailCopy} style={{ marginTop: space.l }} />
+        </Card>
+        <Footnote>Send it to your own address and keep it. The PDF has a photo of each item, with the spreadsheet attached.</Footnote>
+      </View>
 
       <SectionLabel>Backup</SectionLabel>
       <Card style={{ padding: space.l }}>

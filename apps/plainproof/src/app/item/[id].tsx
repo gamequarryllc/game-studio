@@ -1,19 +1,22 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
-import { addClaim, claimsOf, deleteItem, findClaim, setClaimItem } from '@/domain/actions';
+import { addClaim, claimsOf, deleteItem, findClaim, itemDamagePhotoIds, setClaimItem, setDamagePhotos } from '@/domain/actions';
+import { ageLabel, itemAge } from '@/domain/age';
 import { displayTime, displayYmd, toYmd } from '@/domain/dates';
 import { formatMoney } from '@/domain/money';
 import { newId } from '@/domain/ids';
 import { claimTitle, hasValue, itemTotalCents, needsSerial, unitCents } from '@/domain/selectors';
-import { CATEGORY_LABELS, CONDITION_LABELS, LIMITS, LOSS_LABELS, type Id, type LossStatus } from '@/domain/types';
+import { CATEGORY_LABELS, CONDITION_LABELS, LIMITS, LOSS_LABELS, type Id, type LossStatus, type Photo } from '@/domain/types';
 import { warning } from '@/platform/haptics';
+import { importPhoto } from '@/platform/photos';
+import { pickFromLibrary, takePhoto } from '@/platform/pickImages';
 import { dropPhotos } from '@/state/operations';
 import { store, useDoc } from '@/state/store';
 import { pickLoss } from '@/ui/claim';
 import { choose, confirm, notify } from '@/ui/dialogs';
-import { LiveTextArea } from '@/ui/form';
+import { LiveTextArea, PhotoStrip } from '@/ui/form';
 import { Icon } from '@/ui/Icon';
 import { BarButton, Button, Card, Divider, EmptyState, Notice, PushedScreen, Row, SectionLabel, Thumb } from '@/ui/kit';
 import { radius, space, type, useTheme } from '@/ui/theme';
@@ -39,6 +42,8 @@ export default function ItemScreen() {
   const item = doc.items.find((it) => it.id === id);
   const [page, setPage] = useState(0);
   const [today] = useState(() => toYmd(new Date()));
+  /** The claim whose damage photos are being added, while they are copied in. */
+  const [addingDamage, setAddingDamage] = useState<Id | null>(null);
 
   if (!item) {
     return (
@@ -64,7 +69,7 @@ export default function ItemScreen() {
       destructive: true,
     });
     if (!sure) return;
-    const photoIds = [...item.photos, ...item.receipts].map((p) => p.id);
+    const photoIds = [...item.photos, ...item.receipts].map((p) => p.id).concat(itemDamagePhotoIds(doc, item.id));
     warning();
     if (router.canGoBack()) router.back();
     else router.replace('/');
@@ -80,6 +85,9 @@ export default function ItemScreen() {
   if (item.quantity > 1) facts.push({ label: 'How many', value: String(item.quantity), mono: true });
   const purchase: typeof facts = [];
   if (item.purchaseDate) purchase.push({ label: 'Bought', value: displayYmd(item.purchaseDate) });
+  else if (item.yearBought !== null) purchase.push({ label: 'Bought', value: `About ${item.yearBought}` });
+  const age = ageLabel(itemAge(item, today));
+  if (age) purchase.push({ label: 'Age', value: age, testID: 'fact-age' });
   if (item.purchasedFrom) purchase.push({ label: 'From', value: item.purchasedFrom });
   if (item.pricePaidCents !== null) purchase.push({ label: 'Price paid', value: formatMoney(item.pricePaidCents, currency), mono: true });
   if (item.warrantyUntil) {
@@ -96,7 +104,70 @@ export default function ItemScreen() {
   const changeLoss = async (claimId: Id, current: LossStatus) => {
     const picked = await pickLoss({ current, name: item.name });
     if (!picked) return;
+    const photos = itemDamagePhotoIds({ ...doc, claims: doc.claims.filter((cl) => cl.id === claimId) }, item.id);
+    if (picked === 'remove' && photos.length > 0) {
+      const sure = await confirm({
+        title: 'Take it out of the claim?',
+        message: `Its ${photos.length === 1 ? 'photo' : `${photos.length} photos`} of the damage in this claim will be deleted too.`,
+        confirmLabel: 'Take out',
+        destructive: true,
+      });
+      if (!sure) return;
+    }
     store.update((d) => setClaimItem(d, claimId, item.id, picked === 'remove' ? null : picked));
+    if (picked === 'remove') void dropPhotos(photos);
+  };
+
+  /** Photos of the damage, taken after the loss: added to this item in one claim straight away. */
+  const addDamage = async (claimId: Id, have: number) => {
+    const spare = LIMITS.damagePhotosPerItem - have;
+    if (spare <= 0 || addingDamage) return;
+    const source =
+      Platform.OS === 'web'
+        ? 'library'
+        : await choose({
+            title: 'Photos of the damage',
+            message: 'Take them before anything is cleaned up or repaired.',
+            choices: [
+              { key: 'camera', label: 'Take a photo' },
+              { key: 'library', label: 'Choose from library' },
+            ],
+          });
+    if (!source) return;
+    try {
+      const picked = source === 'camera' ? await takePhoto() : await pickFromLibrary(spare);
+      if (picked === 'denied') {
+        await notify('The camera is switched off for Plainproof', 'You can allow it in the Settings app, under Plainproof.');
+        return;
+      }
+      if (picked.length === 0) return;
+      setAddingDamage(claimId);
+      const added: Photo[] = [];
+      for (const image of picked.slice(0, spare)) added.push(await importPhoto(image));
+      let kept = false;
+      store.update((d) => {
+        const entry = findClaim(d, claimId)?.items.find((e) => e.itemId === item.id);
+        if (!entry) return d;
+        kept = true;
+        return setDamagePhotos(d, claimId, item.id, [...entry.damagePhotos, ...added]);
+      });
+      // The item left the claim while the photos were copied in: they have nowhere to go.
+      if (!kept) void dropPhotos(added.map((p) => p.id));
+    } catch {
+      await notify('That photo could not be added', 'Try another photo, or take a new one.');
+    } finally {
+      setAddingDamage(null);
+    }
+  };
+
+  const removeDamage = async (claimId: Id, photoId: string) => {
+    const sure = await confirm({ title: 'Delete this photo of the damage?', confirmLabel: 'Delete', destructive: true });
+    if (!sure) return;
+    store.update((d) => {
+      const entry = findClaim(d, claimId)?.items.find((e) => e.itemId === item.id);
+      return entry ? setDamagePhotos(d, claimId, item.id, entry.damagePhotos.filter((p) => p.id !== photoId)) : d;
+    });
+    void dropPhotos([photoId]);
   };
   const setLossNote = (claimId: Id) => (note: string) =>
     store.update((d) => {
@@ -220,6 +291,23 @@ export default function ItemScreen() {
               maxLength={LIMITS.notes}
             />
           </Card>
+          {entry.loss === 'damaged' || entry.loss === 'destroyed' || entry.damagePhotos.length > 0 ? (
+            <>
+              <Text style={[type.footnote, { color: c.ink2, marginHorizontal: space.xl + space.l, marginTop: space.l }]}>
+                {entry.damagePhotos.length === 0 ? 'Photos of the damage, taken after the loss' : `Photos of the damage (${entry.damagePhotos.length})`}
+              </Text>
+              <PhotoStrip
+                testID={`item-damage-${n}`}
+                photos={entry.damagePhotos}
+                busy={addingDamage === claim.id}
+                addLabel="Add damage photos"
+                icon="addPhoto"
+                max={LIMITS.damagePhotosPerItem}
+                onAdd={() => void addDamage(claim.id, entry.damagePhotos.length)}
+                onRemove={(photoId) => void removeDamage(claim.id, photoId)}
+              />
+            </>
+          ) : null}
         </View>
       ))}
       {doc.claims.length > 0 && (notIn.length > 0 || canStartClaim) ? (

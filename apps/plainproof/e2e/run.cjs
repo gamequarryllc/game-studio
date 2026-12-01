@@ -640,7 +640,11 @@ async function main() {
       const csv = fs.readFileSync(await download.path(), 'utf8');
       const rows = csv.replace('﻿', '').trimEnd().split('\r\n');
       assert.strictEqual(rows.length, 6, `expected a header and 5 items, got ${rows.length} rows`);
-      assert.ok(csv.includes('Living room,65-inch OLED television,Electronics,,1,Norvik,OL65-A2,NV65A2X0418K,1899.00,1799.99,1899.00,1899.00,Replacement value,2021-03-04,Brightway Electronics'), 'the spreadsheet row for the television is wrong');
+      // In insurer-form order: brand, model, serial, quantity, age (from the 2021 purchase date), condition, price paid, replacement each, total.
+      assert.match(csv, /Living room,65-inch OLED television,Norvik,OL65-A2,NV65A2X0418K,1,\d+\.\d,,1799\.99,1899\.00,1899\.00,Electronics,Replacement value,2021-03-04,Purchase date,Brightway Electronics/, 'the spreadsheet row for the television is wrong');
+      assert.ok(rows[0].startsWith('Room,Item,Brand,Model,Serial number,Quantity,Age (years),Condition,Price paid each,Replacement value each,Total value,'), rows[0]);
+      // The dated copy: nothing emailed yet.
+      await h.expectText('last-emailed', 'No copy emailed yet.');
     });
 
     await step('backup: one file with the document and every photo', async () => {
@@ -804,8 +808,31 @@ async function main() {
       await h.expectText('item-loss-0', /Stolen/);
       await h.fill('item-loss-note-0', 'Taken off the wall bracket.');
       await page.waitForTimeout(600);
+      // A stolen thing has no damage to photograph.
+      assert.strictEqual(await t('item-damage-0-add').count(), 0, 'a stolen item offers damage photos');
       await h.back();
       await h.visible('claim-screen');
+      // The after-loss checklist: a theft brings the police step; ticking one off counts it.
+      await h.visible('claim-step-police');
+      await h.expectText('claim-steps-count', '0 of 5 done');
+      await h.expectText('claim-step-photos-status', '0 of 1 damaged item has photos of the damage');
+      await h.tap('claim-step-keep');
+      await h.expectText('claim-steps-count', '1 of 5 done');
+      await h.fill('claim-proof-date', '2026-11-15');
+      await h.expectText('claim-step-proof-status', 'Due by Jan 14, 2027');
+      await h.expectText('claim-steps-count', '2 of 5 done');
+      await t('claim-step-photos').first().scrollIntoViewIfNeeded();
+      await h.shot('36a-claim-after-loss');
+      // The sofa was damaged: a photo of the damage, from its own screen.
+      await h.tap('claim-item-1');
+      await h.visible('item-screen');
+      await h.upload('item-damage-0-add', path.join(FIXTURES, 'sofa.jpg'));
+      await h.visible('item-damage-0-remove-0', 15000);
+      await t('item-damage-0-remove-0').first().scrollIntoViewIfNeeded();
+      await h.shot('36a-item-damage-photo');
+      await h.back();
+      await h.visible('claim-screen');
+      await h.expectText('claim-step-photos-status', '1 of 1 damaged item has photos of the damage');
       await h.shot('36-claim');
       await h.shot('36b-claim-full', { fullPage: true });
 
@@ -814,7 +841,7 @@ async function main() {
       watch(schedule, 'schedule');
       await schedule.waitForFunction(() => document.body && document.body.innerText.toLowerCase().includes('schedule of loss'), null, { timeout: 20000 });
       const sText = await schedule.evaluate(() => document.body.innerText);
-      for (const s of ['CL-2026-0042', 'Value claimed', 'Theft or break-in', 'back door forced', 'Taken off the wall bracket', '65-inch OLED television', 'Three-seat sofa']) {
+      for (const s of ['CL-2026-0042', 'Value claimed', 'Theft or break-in', 'back door forced', 'Taken off the wall bracket', '65-inch OLED television', 'Three-seat sofa', 'Photos of the damage', '1 photo of the damage', 'old at the loss']) {
         assert.ok(sText.toLowerCase().includes(s.toLowerCase()), `the schedule of loss is missing "${s}"`);
       }
       for (const s of ['14-inch laptop', 'Hybrid bicycle']) assert.ok(!sText.includes(s), `the schedule of loss lists "${s}", which is not in the claim`);
@@ -829,14 +856,15 @@ async function main() {
       const sheetRows = fs.readFileSync(await sheet.path(), 'utf8').replace('﻿', '').trimEnd().split('\r\n');
       assert.strictEqual(sheetRows.length, 3, `expected a header and 2 items, got ${sheetRows.length} rows`);
       assert.ok(sheetRows[0].startsWith('Loss,What happened,'), sheetRows[0]);
-      assert.ok(sheetRows.some((r) => r.startsWith('Stolen,Taken off the wall bracket.,Living room,65-inch OLED television')), sheetRows.join('\n'));
+      assert.ok(sheetRows.some((r) => r.startsWith('Stolen,Taken off the wall bracket.,0,Living room,65-inch OLED television')), sheetRows.join('\n'));
+      assert.ok(sheetRows.some((r) => r.startsWith('Damaged,,1,Living room,"Three-seat sofa')), sheetRows.join('\n'));
 
       // The claim package: one zip with everything, in folders.
       const [pkg] = await Promise.all([page.waitForEvent('download'), h.tap('claim-package')]);
       assert.match(pkg.suggestedFilename(), /^Fern-Cottage-claim-package-CL-2026-0042-\d{4}-\d{2}-\d{2}\.zip$/);
       const pkgFiles = unzipSync(new Uint8Array(fs.readFileSync(await pkg.path())));
       const pkgNames = Object.keys(pkgFiles).sort();
-      for (const n of ['Schedule of loss.html', 'Schedule of loss.csv', 'Read me.txt', 'Items/01 Living room - 65-inch OLED television/Photo 1.jpg', 'Items/01 Living room - 65-inch OLED television/Receipt 1.jpg', 'Items/02 Living room - Three-seat sofa, oatmeal linen/Photo 2.jpg']) {
+      for (const n of ['Schedule of loss.html', 'Schedule of loss.csv', 'Read me.txt', 'Items/01 Living room - 65-inch OLED television/Photo 1.jpg', 'Items/01 Living room - 65-inch OLED television/Receipt 1.jpg', 'Items/02 Living room - Three-seat sofa, oatmeal linen/Photo 2.jpg', 'Items/02 Living room - Three-seat sofa, oatmeal linen/Damage 1.jpg']) {
         assert.ok(pkgNames.includes(n), `the claim package is missing "${n}": ${pkgNames.join(', ')}`);
       }
       assert.ok(!pkgNames.some((n) => n.includes('laptop') || n.includes('bicycle')), 'the claim package holds items not in the claim');
