@@ -282,6 +282,6 @@ describe('the extension follows the same rule (the library patch)', () => {
     expect(body.indexOf('userDefaults?.removeObject(forKey: mark.key)')).toBeLessThan(body.indexOf('try center.startMonitoring'));
     expect(body.indexOf('forKey: "plainlimit_registered_at")')).toBeLessThan(body.indexOf('try center.startMonitoring'));
     // The patched library is what the build compiles (plugins/withTargets.js copies it by this stamp).
-    expect(read('plugins/withTargets.js')).toContain('patch 14');
+    expect(read('plugins/withTargets.js')).toContain('patch 15');
   });
 });

@@ -1008,6 +1008,17 @@ function dayStartOf(periodStart: Date): Date {
 }
 
 const UNCOVER: Action[] = [{ type: 'disableBlockAllMode' }, { type: 'resetBlocks' }];
+/**
+ * What "Keep going" on a covering screen does: the battery's cover comes off,
+ * and nothing else. Second thought's cover stays as it is (on, or open after
+ * a sum). With `resetBlocks` as well, the button took that cover off too,
+ * until Plainlimit was next opened: pressed on a Second thought app (which
+ * shows the battery's screen while its cover is up, askFirst.ts `coverWins`),
+ * it would have opened the app without its sum. The battery covers with
+ * "everything but the essentials" alone, so there is nothing of its own left
+ * on the list of covered apps to reset.
+ */
+const KEEP_GOING: Action[] = [{ type: 'disableBlockAllMode' }];
 const STOP_EARNED_TIME: Action = { type: 'stopMonitoring', activityNames: [TOPUP_ACTIVITY] };
 
 /**
@@ -1055,7 +1066,7 @@ function toAction(action: PlanAction): Action {
 }
 
 function buttonAction(effect: ButtonEffect, earn: EarnStep | undefined): ShieldAction {
-  if (effect === 'uncover') return { behavior: 'defer', actions: UNCOVER };
+  if (effect === 'uncover') return { behavior: 'defer', actions: KEEP_GOING };
   if (effect === 'puzzle' && earn) {
     const notice = puzzleNotice(earn);
     return {

@@ -1012,3 +1012,17 @@ A lock that waits for the app to be opened is no lock, so the monitor extension 
 
 **Not shown yet, and only a phone can show it:** that the phone lets the extension start a timer and register five of them inside one wake (time and memory), and that iOS reports the day afresh for a registration made there as it does for the app's. The record says how far it got: "asked", "begun", "done".
 
+
+### Build 203: a Second thought app on an empty battery shows the battery's screen (the owner, 2026-12-02)
+
+The owner, with the battery empty, opened an app that is on Second thought's list: "it prompts me for the second thought screen, and then my battery's out, so it should probably prompt me for the other one". The screen said "Battery's empty" in Second thought's colours with "Solve the sums"; the sum's screen then said the app stays locked; and the way to earn time ("Solve 7 sums for 5 more minutes") was never offered there. The same loop was waiting at the last warning.
+
+Why: the library shows a list's own screen (and runs its buttons) for any app on that list, before it looks at the screen for "everything is covered". The words had been bent round this since November ("while your battery has charge", a "Battery's empty" version written when Plainlimit saw it), but the buttons could only ever lead to Second thought's sum.
+
+- **The rule** (src/domain/askFirst.ts, `coverWins`; the library patch, `plainlimitCoverWins`, asked first in the one lookup that finds both the screen and the buttons): while everything but the essentials is covered (empty, the last warning, the morning check-in), an app that is not an essential shows that cover's screen and buttons, whatever list it is on. An essential is never behind the cover. A website keeps its list's screen, as the cover leaves websites alone.
+- **A website's sum now opens it while the battery is empty.** While everything was covered the library left the lists' own covers as they stood, so a site on Second thought's list in a browser kept open stayed covered after its sum. The lists' covers are now kept up to date there too (`updateBlockInternal`).
+- **"Keep going" takes the battery's cover off and nothing else** (`KEEP_GOING` in src/platform/screenTime.ts). It used to reset the whole list of covered apps, which also took Second thought's cover off until Plainlimit was next opened. With the rule above that would have let "Keep going", pressed on a Second thought app at the last warning, open it without its sum. The recharge and earned time still take every cover off and put Second thought's back, as before.
+- **Not changed:** once time is earned the battery's cover is gone and a Second thought app asks its one sum, as it always has. Second thought's own screens keep their words; the "Battery's empty" version is now only seen on a website.
+- Tests: src/domain/__tests__/coverWins.test.ts (the owner's case and the others on a model of the phone's covers, and the Swift held to the rule by its text), and "Keep going" in src/platform/__tests__/registration.test.ts. Library patch 15.
+
+**Only a phone can show:** that the lock screen's extension reads "everything is covered" as soon as the monitor's extension has set it (the screen is drawn by another process, and iOS sometimes keeps a screen it drew a moment before).

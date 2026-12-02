@@ -27,6 +27,8 @@ function load(essentials: string[] = []) {
   const running = new Map<string, { eventName: string }[]>();
   // `waits`: how long the phone takes over each registration asked of it, in turn, in milliseconds (none: at once).
   const phone = { covered: false, ends: [] as string[], waits: [] as number[] };
+  // The covering screens as the app last wrote them, by name: what each button does.
+  const shields = new Map<string, { primary?: { behavior: string; actions: FakeAction[] }; secondary?: { behavior: string; actions: FakeAction[] } }>();
   if (essentials.length > 0) defaults.set(LISTS, { plkeep: enc(essentials) });
   const held = () => (defaults.get(LISTS) ?? {}) as Record<string, string>;
 
@@ -91,6 +93,9 @@ function load(essentials: string[] = []) {
       disableBlockAllMode: () => {
         phone.covered = false;
       },
+      updateShieldWithId: (_look: unknown, buttons: { primary?: { behavior: string; actions: FakeAction[] }; secondary?: { behavior: string; actions: FakeAction[] } }, id: string) => {
+        shields.set(id, buttons);
+      },
     };
     // Anything else the app calls (shields, the list kept open) changes nothing this fake keeps track of.
     jest.doMock('react-native-device-activity', () => new Proxy(known, { get: (target, key: string) => (key in target ? target[key] : () => undefined) }));
@@ -98,7 +103,7 @@ function load(essentials: string[] = []) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     mod = require('../screenTime');
   });
-  return { st: mod as typeof import('../screenTime'), phone, running, actions, end, stop, defaults };
+  return { st: mod as typeof import('../screenTime'), phone, running, actions, end, stop, defaults, shields };
 }
 
 const settings = (over: Partial<Settings> = {}): Settings => ({ ...DEFAULT_SETTINGS, allowed: [...DEFAULT_SETTINGS.allowed], goalMinutes: 150, ...over });
@@ -264,5 +269,35 @@ describe("the essentials' ladder on the phone", () => {
     jest.setSystemTime(at(9, 0));
     await st.applyPlan(settings(), 0);
     for (const activity of [...KEPT_ACTIVITIES, ...OVER_ACTIVITIES]) expect(running.has(activity)).toBe(false);
+  });
+});
+
+describe('"Keep going" on a covering screen (2 December, build 203)', () => {
+  // A Second thought app shows the battery's screen while the battery's cover is up (askFirst.ts, `coverWins`).
+  // The button used to reset the whole list of covered apps as well, which took Second thought's cover off
+  // until Plainlimit was next opened: pressed on a Second thought app it would have opened it without its sum.
+  it("takes the battery's cover off and leaves every other cover as it is", async () => {
+    const { st, shields } = load();
+    jest.setSystemTime(at(14, 0));
+    expect(await st.applyPlan(settings(), 0)).toBe(true);
+    const warning = shields.get('warning');
+    expect(warning?.primary).toEqual({ behavior: 'defer', actions: [{ type: 'disableBlockAllMode' }] });
+    // "Close" does nothing to the covers at all.
+    expect(warning?.secondary?.actions).toEqual([]);
+  });
+
+  it('the same on the empty screen of the level that only warns', async () => {
+    const { st, shields } = load();
+    jest.setSystemTime(at(14, 0));
+    expect(await st.applyPlan(settings({ emptyLevel: 'warn' }), 0)).toBe(true);
+    expect(shields.get('empty')?.secondary).toEqual({ behavior: 'defer', actions: [{ type: 'disableBlockAllMode' }] });
+  });
+
+  it('the recharge still takes every cover off, and puts Second thought\'s back by itself', async () => {
+    const { st, actions } = load();
+    jest.setSystemTime(at(14, 0));
+    expect(await st.applyPlan(settings(), 0)).toBe(true);
+    const end = (actions.get(`actions_for_${ACTIVITY}_intervalDidEnd`) ?? []).map((a) => a.type);
+    expect(end.slice(0, 2)).toEqual(['disableBlockAllMode', 'resetBlocks']);
   });
 });

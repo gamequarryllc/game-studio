@@ -20,8 +20,10 @@
  *   an app that the phone was locked or picked up, so this is the nearest
  *   thing: a timer that every minute of use puts off (see `ASK_IDLE`).
  * - An app on both lists still counts towards the battery. While the battery
- *   is empty (and no time has been earned), the battery's lock wins: the sum
- *   opens only the apps that don't count.
+ *   is empty (and no time has been earned), the battery's lock wins, and so
+ *   does its screen (`coverWins`): the app shows "Battery's empty" with the
+ *   way to earn time, not this list's sum, which could not open it. The sum
+ *   opens only what the battery leaves alone.
  */
 
 /** The saved picks for this list. Also part of `ASK_WATCH`'s name, which is what lets the phone show this list's screen. */
@@ -373,6 +375,29 @@ export function tickOfUse(minutes: number): string {
   return `use${String(minutes).padStart(2, '0')}`;
 }
 
+/**
+ * Whose screen a covered app or website shows while the battery's cover is up
+ * over everything but the essentials (empty, the last warning, or the morning
+ * check-in): the cover's (true), or its own list's.
+ *
+ * The owner, 2026-12-02, on an app on this list with the battery empty: "it
+ * prompts me for the second thought screen, and then my battery's out, so it
+ * should probably prompt me for the other one". Until then the phone showed a
+ * list's own screen for any app on it, so that app offered one sum, the sum
+ * opened nothing (the battery's lock stayed), and the way to earn time was
+ * never offered.
+ *
+ * The phone follows this rule itself (the library patch, plainlimitCoverWins),
+ * for the screen and for what its buttons do, so the two always agree:
+ * - an app that is not an essential is behind the cover: the cover's screen;
+ * - an essential is never behind it: its list's, if anything covers it;
+ * - a website: its list's, as the cover leaves websites alone (a browser that
+ *   is not an essential is covered as an app).
+ */
+export function coverWins(coveringAll: boolean, what: 'app' | 'site', essential: boolean): boolean {
+  return coveringAll && what === 'app' && !essential;
+}
+
 /** Whether a sum also opens the apps that count towards the battery: not while it is empty with no earned time running. */
 export function opensCountedApps(batteryEmpty: boolean, earnedTimeRunning: boolean): boolean {
   return !batteryEmpty || earnedTimeRunning;
@@ -384,11 +409,11 @@ export function opensCountedApps(batteryEmpty: boolean, earnedTimeRunning: boole
  * battery's screens, the main button is the safe one (close) and the second
  * is the way through.
  *
- * The phone picks this screen over the battery's for an app on both lists,
- * and the battery usually runs out while Plainlimit is closed, when nothing
- * can change these words. So the usual words say that the sum needs charge,
- * and `batteryEmpty` (written when Plainlimit sees the battery empty) says
- * plainly that apps that count stay locked.
+ * While the battery's cover is up, an app behind it shows the battery's
+ * screen instead (`coverWins`), so this one is then only seen on what the
+ * battery leaves alone: a website in a browser kept open. The usual words
+ * still say that the sum needs charge, and `batteryEmpty` (written when
+ * Plainlimit sees the battery empty) says that apps that count stay locked.
  */
 export function askShieldCopy(open: number | 'use', rechargeLabel: string, batteryEmpty = false, growing = false): { title: string; line: string; primary: string; secondary: string } {
   // Growing sums: the lock screen can't know how many the next open asks for (it is written ahead), so it says how it grows.

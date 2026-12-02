@@ -45,7 +45,7 @@ index 8aee1f2..b15ef2e 100644
          // Deprecated iOS 15 API - uses completion handler
          try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
 diff --git a/node_modules/react-native-device-activity/ios/Shared.swift b/node_modules/react-native-device-activity/ios/Shared.swift
-index 4839430..2508860 100644
+index 4839430..fbf4555 100644
 --- a/node_modules/react-native-device-activity/ios/Shared.swift
 +++ b/node_modules/react-native-device-activity/ios/Shared.swift
 @@ -110,10 +110,85 @@ func executeGenericAction(
@@ -747,7 +747,58 @@ index 4839430..2508860 100644
  func sendNotification(contents: [String: Any], placeholders: [String: String?]) {
    let content = UNMutableNotificationContent()
  
-@@ -1452,9 +2126,10 @@ func updateBlockInternal(
+@@ -964,6 +1638,16 @@ func getActivitySelectionPrefixedConfigFromUserDefaults(
+   webDomainToken: WebDomainToken? = nil,
+   categoryToken: ActivityCategoryToken? = nil
+ ) -> [String: Any]? {
++  // Plainlimit: an app behind the cover of everything shows that cover's screen
++  // and buttons, whatever list it is also on. See plainlimitCoverWins below.
++  if plainlimitCoverWins(
++    applicationToken: applicationToken,
++    webDomainToken: webDomainToken,
++    categoryToken: categoryToken
++  ) {
++    return userDefaults?.dictionary(forKey: fallbackKey)
++  }
++
+   if let configKey = tryGetActivitySelectionIdConfigKey(
+     keyPrefix: keyPrefix,
+     applicationToken: applicationToken,
+@@ -978,6 +1662,33 @@ func getActivitySelectionPrefixedConfigFromUserDefaults(
+   return userDefaults?.dictionary(forKey: fallbackKey)
+ }
+ 
++// Plainlimit: while everything but the essentials is covered (the battery is
++// empty, its last warning is up, or the morning check-in), an app that is not
++// kept open is behind that cover whatever list it is also on. It then shows
++// that cover's screen and buttons, not its list's. Before this, an app on
++// Second thought's list showed Second thought's screen on an empty battery,
++// and its sum opened nothing: the way to earn time was never offered there.
++// The rule is the app's src/domain/askFirst.ts (`coverWins`):
++// - an app that is not kept open: the cover's;
++// - an app reached through its category alone: the cover's (while it is up,
++//   nothing else covers by category, and what is kept open is not covered);
++// - a website: its list's, as the cover leaves websites alone
++//   (updateBlockInternal).
++@available(iOS 15.0, *)
++func plainlimitCoverWins(
++  applicationToken: ApplicationToken?,
++  webDomainToken: WebDomainToken?,
++  categoryToken: ActivityCategoryToken?
++) -> Bool {
++  if !isBlockingAllModeEnabled() {
++    return false
++  }
++  if let applicationToken = applicationToken {
++    return !getCurrentWhitelist().applicationTokens.contains(applicationToken)
++  }
++  return webDomainToken == nil && categoryToken != nil
++}
++
+ @available(iOS 15.0, *)
+ var center = DeviceActivityCenter()
+ 
+@@ -1452,9 +2163,17 @@ func updateBlockInternal(
      store.shield.applicationCategories = .all(
        except: currentWhitelist.applicationTokens
      )
@@ -758,6 +809,13 @@ index 4839430..2508860 100644
 +    // covered the pages inside a browser that is kept open (an essential);
 +    // browsers that are not kept open are covered as apps by the line above.
 +    store.shield.webDomainCategories = nil
++
++    // Plainlimit: the lists' own covers keep up with their lists while
++    // everything is covered. Left as they were, a website on Second thought's
++    // list stayed covered after its sum for as long as the battery was empty.
++    let listed: FamilyActivitySelection = difference(currentBlocklist, currentWhitelist)
++    store.shield.applications = listed.applicationTokens
++    store.shield.webDomains = listed.webDomainTokens
  
      return
    }
