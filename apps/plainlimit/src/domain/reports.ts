@@ -191,24 +191,43 @@ export function keptCounted(input: DayInput): number {
 }
 
 /**
- * The day's own checkpoints (the cells, the warnings, empty) reported under
- * `round` in today's count that cannot be true: too soon after the day began,
- * or too soon after an earlier report (`keepsPace`). The phone has acted on
- * none of them (it was told not to before they could be true) and will not
- * report them again today, so that part of the day cannot lock until counting
- * is set up again (Count again, which the app also does by itself once a day).
+ * The checkpoints reported under `round` in today's count that cannot be
+ * true: too soon after the day began, or too soon after an earlier report
+ * (`keepsPace`). Those that matter for the lock are judged: the day's own
+ * checkpoints (the cells, the warnings, empty), the everything timer's rungs
+ * past the goal, and the essentials' own rungs (tally.ts), since with
+ * essentials the lock comes on a rung past the goal, and only once the
+ * essentials' rungs leave room for it. The minute checkpoints lock nothing.
+ * The phone has acted on none of them (it was told not to before they could
+ * be true) and will not report them again today, so that part of the day
+ * cannot lock until counting is set up again (Count again, which the app also
+ * does by itself once a battery).
+ *
+ * Up to build 197 only the day's own checkpoints were judged. On 1 December
+ * the phone sent every rung past the goal and every essentials' rung, up to
+ * 12 hours, within a minute at 8:08 PM, after the cells and empty had all
+ * come at their times. The burst was rightly not counted, but nothing was
+ * judged wrong, so the app did not count again: the battery stood at 2:20
+ * used ("Getting low") while the phone's own figure went on to 2:59, and no
+ * rung was left to lock on.
  */
 export function doubtful(reports: readonly Report[], goalMinutes: number, round: string, dayStart: Date, guard: Guard | null, registeredAt = 0, reReportsFrom = 0): Report[] {
-  const own = new Map<string, Checkpoint>(checkpointsFor(goalMinutes).map((c) => [c.id, c]));
-  const pace: Pace = { earlier: marksOf(reports, goalMinutes, round, dayStart.getTime()), registeredAt, reReportsFrom };
+  const start = dayStart.getTime();
+  const everything = new Map<string, Checkpoint>([...checkpointsFor(goalMinutes), ...overRungs(goalMinutes)].map((c) => [c.id, c]));
+  const kept = new Map<string, Checkpoint>(keptRungs().map((c) => [c.id, c]));
+  const pace: Pace = { earlier: marksOf(reports, goalMinutes, round, start), registeredAt, reReportsFrom };
+  const keptPace: Pace = { earlier: keptMarksOf(reports, round, start), registeredAt, reReportsFrom };
   return reports.filter((r) => {
     const { id, round: madeIn } = splitName(r.name);
-    const checkpoint = own.get(id);
-    return madeIn === round && checkpoint !== undefined && r.at >= dayStart.getTime() && !believable(checkpoint, dayStart, guard, new Date(r.at), pace);
+    if (madeIn !== round || r.at < start) return false;
+    const own = everything.get(id);
+    if (own) return !believable(own, dayStart, guard, new Date(r.at), pace);
+    const rung = kept.get(id);
+    return rung !== undefined && !believable(rung, dayStart, guard, new Date(r.at), keptPace);
   });
 }
 
-/** Whether the phone has miscounted the day: one of its own checkpoints came too soon to be true (see `doubtful`). */
+/** Whether the phone has miscounted the day: a checkpoint that matters for the lock came too soon to be true (see `doubtful`). */
 export function miscounted(reports: readonly Report[], goalMinutes: number, round: string, dayStart: Date, guard: Guard | null, registeredAt = 0, reReportsFrom = 0): boolean {
   return doubtful(reports, goalMinutes, round, dayStart, guard, registeredAt, reReportsFrom).length > 0;
 }

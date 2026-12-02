@@ -1600,8 +1600,9 @@ export async function countAgain(settings: Settings, topUpsSoFar: number, period
     try {
       // Counting again is to drop a figure that can't be true: nothing held from before may keep it up.
       forget('roundFloor');
+      // Under whichever timer made it: the day's own checkpoints, the rungs past the goal and the essentials' rungs each have theirs.
       for (const report of doubtful(phoneReports(), roundGoal(settings.goalMinutes), round(), dayStartOf(periodStart), savedGuard(), registeredAt(), reReportsFrom())) {
-        DeviceActivity.userDefaultsRemove(`events_${ACTIVITY}_eventDidReachThreshold_${report.name}`);
+        for (const activity of COUNTING) DeviceActivity.userDefaultsRemove(`events_${activity}_eventDidReachThreshold_${report.name}`);
       }
     } catch (error) {
       note('counting again', error);
