@@ -6,7 +6,7 @@ import { refusalNeedsAlert, refusalWords } from '@/domain/access';
 import { clockLabel } from '@/domain/day';
 import { settingsLockedNotice } from '@/domain/record';
 import { askToNotify } from '@/platform/notices';
-import { DEV_TOOLS, MOCK_PHONE, SCREEN_TIME_AVAILABLE, STORE_SHOTS, diagnostics, historyLog, isOn, permission, refusal, testBurst, testCover, testUncover } from '@/platform/screenTime';
+import { DEV_TOOLS, MOCK_PHONE, SCREEN_TIME_AVAILABLE, STORE_SHOTS, diagnostics, historyLog, isOn, permission, refusal, testBurst, testCover, testRearm, testUncover } from '@/platform/screenTime';
 import { settingsLocked, store, useDoc } from '@/state/store';
 import { BigButton, Card, IconTile, Label, tiles } from '@/ui/kit';
 import { c } from '@/ui/theme';
@@ -160,6 +160,17 @@ export function TestBuildTools() {
         onPress={() => {
           const { settings, day } = store.get().doc;
           testBurst(settings, day.topUps);
+          store.tick(new Date());
+          readAgain();
+        }}
+      />
+      {/* The same, left to the phone: the app stands back for five minutes and the monitor extension has to set counting up again by itself. */}
+      <BigButton
+        quiet
+        label="False burst, phone recovers (test)"
+        onPress={() => {
+          const { settings, day } = store.get().doc;
+          testRearm(settings, day.topUps);
           store.tick(new Date());
           readAgain();
         }}

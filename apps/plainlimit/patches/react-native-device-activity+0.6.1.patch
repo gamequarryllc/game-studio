@@ -45,10 +45,10 @@ index 8aee1f2..b15ef2e 100644
          // Deprecated iOS 15 API - uses completion handler
          try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
 diff --git a/node_modules/react-native-device-activity/ios/Shared.swift b/node_modules/react-native-device-activity/ios/Shared.swift
-index 4839430..0b5c5d2 100644
+index 4839430..0a519fa 100644
 --- a/node_modules/react-native-device-activity/ios/Shared.swift
 +++ b/node_modules/react-native-device-activity/ios/Shared.swift
-@@ -110,6 +110,33 @@ func executeGenericAction(
+@@ -110,10 +110,62 @@ func executeGenericAction(
  ) {
    let type = action["type"] as? String
  
@@ -79,10 +79,39 @@ index 4839430..0b5c5d2 100644
 +    }
 +  }
 +
++  // Plainlimit: an action carrying its checkpoint's minutes does not run while
++  // the guard after the latest registration says the report cannot be true.
++  // The app writes the same into "neverTriggerBefore" when it registers the
++  // day; this holds for a registration the extension made itself too
++  // (plainlimitRearm), which cannot rewrite every action.
++  if let guardMinutes = (action["guardMinutes"] as? NSNumber)?.doubleValue {
++    if plainlimitGuarded(minutes: guardMinutes) {
++      logger.log(
++        "plainlimit guard: skipping \(type ?? "action", privacy: .public) for \(triggeredBy, privacy: .public)"
++      )
++      return
++    }
++  }
++
    if let sleepBefore = action["sleepBefore"] as? Int {
      sleep(ms: sleepBefore)
    }
-@@ -133,6 +160,32 @@ func executeGenericAction(
+ 
++  // Plainlimit: counting set up again by the extension itself, after a burst
++  // of reports that cannot be true. See the app's src/domain/rearm.ts.
++  if type == "plainlimitRearmSoon" {
++    if let trip = action["trip"] as? [String: Any], plainlimitImpossible(trip: trip) {
++      plainlimitRearmSoon(action: action, placeholders: placeholders, triggeredBy: triggeredBy)
++    }
++  }
++  if type == "plainlimitRearm" {
++    plainlimitRearm(action: action, placeholders: placeholders)
++  }
++
+   if type == "addCurrentToWhitelist" {
+     var selection = getCurrentWhitelist()
+ 
+@@ -133,6 +185,32 @@ func executeGenericAction(
      updateBlock(triggeredBy: "shieldAction")
    }
  
@@ -115,7 +144,7 @@ index 4839430..0b5c5d2 100644
    if type == "blockSelection" {
      if let familyActivitySelectionId = action["familyActivitySelectionId"] as? String {
        if let activitySelection = getFamilyActivitySelectionById(id: familyActivitySelectionId) {
-@@ -296,6 +349,165 @@ func executeGenericAction(
+@@ -296,6 +374,518 @@ func executeGenericAction(
    }
  }
  
@@ -126,10 +155,17 @@ index 4839430..0b5c5d2 100644
 +/// after each) are left out.
 +func plainlimitTooSoon(pace: [String: Any]) -> Bool {
 +  let now = Date().timeIntervalSince1970 * 1000
-+  let skipFrom = (pace["skipFrom"] as? NSNumber)?.doubleValue ?? 0
-+  let skipTo = (pace["skipTo"] as? NSNumber)?.doubleValue ?? 0
++  var skipFrom = (pace["skipFrom"] as? NSNumber)?.doubleValue ?? 0
++  var skipTo = (pace["skipTo"] as? NSNumber)?.doubleValue ?? 0
 +  guard let after = pace["after"] as? [[String: Any]] else { return false }
 +  CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
++  // A registration made since these rules were written moves the stretch on:
++  // the extension sets counting up again by itself (plainlimitRearm).
++  let latest = plainlimitReReports()
++  if latest.to > skipTo {
++    skipFrom = latest.from
++    skipTo = latest.to
++  }
 +  for rule in after {
 +    guard let key = rule["key"] as? String, let ms = (rule["ms"] as? NSNumber)?.doubleValue,
 +      let at = (userDefaults?.object(forKey: key) as? NSNumber)?.doubleValue, at > 0
@@ -138,6 +174,352 @@ index 4839430..0b5c5d2 100644
 +    if at < now && now < at + ms { return true }
 +  }
 +  return false
++}
++
++/// Plainlimit: the stretch in which the phone was reporting the day afresh, as
++/// the latest registration left it: from today's first registration to ten
++/// minutes after its last. The app saves both times at each registration, and
++/// so does the extension when it sets counting up again itself.
++func plainlimitReReports() -> (from: Double, to: Double) {
++  let registeredAt =
++    (userDefaults?.object(forKey: "plainlimit_registered_at") as? NSNumber)?.doubleValue ?? 0
++  if registeredAt <= 0 { return (from: 0, to: 0) }
++  let first =
++    (userDefaults?.object(forKey: "plainlimit_rereports_from") as? NSNumber)?.doubleValue ?? 0
++  return (
++    from: first > 0 ? min(first, registeredAt) : registeredAt, to: registeredAt + plainlimitGuardMs
++  )
++}
++
++/// Plainlimit: whether the guard after the latest registration says a report
++/// for `minutes` cannot be true yet (checkpoints.ts, Guard; monitorPlan.ts,
++/// lockNotBefore): while it is open, the report is judged as if the count had
++/// begun at the guard's start.
++func plainlimitGuarded(minutes: Double) -> Bool {
++  CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
++  guard let record = userDefaults?.dictionary(forKey: "plainlimit_guard"),
++    let from = (record["from"] as? NSNumber)?.doubleValue,
++    let opens = (record["opens"] as? NSNumber)?.doubleValue,
++    let closes = (record["closes"] as? NSNumber)?.doubleValue
++  else { return false }
++  let now = Date().timeIntervalSince1970 * 1000
++  if now < opens || now > closes { return false }
++  return now < from + max(0, minutes - 2) * 60_000
++}
++
++/// Plainlimit: how long after an impossible report counting is set up again,
++/// how far before it the burst is taken to reach, how many times a day it is
++/// done, how long a request stands, and the timer that wakes the extension
++/// for it (rearm.ts: REARM_WAIT_MS, REARM_MARGIN_MS, REARMS_A_DAY, REARM_STANDS_MS, REARM_ACTIVITY).
++let plainlimitRearmWaitMs = 180_000.0
++let plainlimitRearmMarginMs = 120_000.0
++let plainlimitRearmsADay = 3
++let plainlimitRearmStandsMs = 1_200_000.0
++let plainlimitRearmActivity = "plrearm"
++
++/// Plainlimit: a line for the test build's readout, a dozen kept, each with
++/// the time it was written.
++func plainlimitRearmLog(_ line: String) {
++  var lines = userDefaults?.stringArray(forKey: "plainlimit_rearm_log") ?? []
++  lines.append("\(Int((Date().timeIntervalSince1970 * 1000).rounded()))|\(line)")
++  if lines.count > 12 { lines.removeFirst(lines.count - 12) }
++  userDefaults?.set(lines, forKey: "plainlimit_rearm_log")
++  logger.log("plainlimit rearm: \(line, privacy: .public)")
++}
++
++/// Plainlimit: whether a report cannot be true (rearm.ts, `impossible`): it
++/// came sooner than its minutes into the day (judged from the guard's start
++/// while the guard after a registration is open), or sooner after an earlier
++/// report than the pace rule allows.
++func plainlimitImpossible(trip: [String: Any]) -> Bool {
++  CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
++  let date = Date()
++  if let minutes = (trip["minutes"] as? NSNumber)?.doubleValue {
++    if let plan = userDefaults?.dictionary(forKey: "plainlimit_plan") {
++      let rechargeMinute = (plan["rechargeMinute"] as? NSNumber)?.intValue ?? 360
++      let countFrom = (plan["countFrom"] as? NSNumber)?.doubleValue ?? 0
++      let start = plainlimitDayStart(rechargeMinute: rechargeMinute, countFrom: countFrom, now: date)
++      if date.timeIntervalSince1970 * 1000 < start + max(0, minutes - 2) * 60_000 { return true }
++    }
++    if plainlimitGuarded(minutes: minutes) { return true }
++  }
++  return plainlimitTooSoon(pace: trip)
++}
++
++/// Plainlimit: a report that cannot be true asks for counting to be set up
++/// again (rearm.ts). iOS 26 sometimes reports every checkpoint it has left
++/// within a minute, and reports each only once, so after such a burst nothing
++/// is left to count or lock on. Not at once: the rest of the burst is still
++/// arriving, and reports of it arriving afterwards would pass for the day
++/// being reported afresh. A timer of its own wakes the extension between two
++/// and three minutes on (and not within the ten minutes after a registration,
++/// plus one).
++@available(iOS 15.0, *)
++func plainlimitRearmSoon(action: [String: Any], placeholders: [String: String?], triggeredBy: String) {
++  CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
++  let now = (Date().timeIntervalSince1970 * 1000).rounded()
++  // One request at a time: the burst that asked brings more reports that would.
++  let asked = (userDefaults?.object(forKey: "plainlimit_rearm_asked") as? NSNumber)?.doubleValue ?? 0
++  if asked > 0 && now >= asked && now - asked < plainlimitRearmStandsMs { return }
++  let registeredAt =
++    (userDefaults?.object(forKey: "plainlimit_registered_at") as? NSNumber)?.doubleValue ?? 0
++  let at = max(
++    now + plainlimitRearmWaitMs, registeredAt > 0 ? registeredAt + plainlimitGuardMs + 60_000 : 0)
++  userDefaults?.set(now, forKey: "plainlimit_rearm_asked")
++  plainlimitRearmLog("asked by \(triggeredBy)")
++  // The timer has the form the day's own has (hours and minutes, repeating, a
++  // quarter of an hour at least). Only its end matters, and it is stopped there.
++  let end = Date(timeIntervalSince1970: at / 1000)
++  let calendar = Calendar.current
++  let schedule = DeviceActivitySchedule(
++    intervalStart: calendar.dateComponents(
++      [.hour, .minute], from: end.addingTimeInterval(-16 * 60)),
++    intervalEnd: calendar.dateComponents([.hour, .minute], from: end),
++    repeats: true
++  )
++  do {
++    try center.startMonitoring(
++      DeviceActivityName(plainlimitRearmActivity), during: schedule, events: [:])
++  } catch {
++    // No timer: now, then, rather than not at all.
++    plainlimitRearmLog("no timer (\(error.localizedDescription)): doing it now")
++    plainlimitRearm(action: action, placeholders: placeholders)
++  }
++}
++
++/// Plainlimit: sets counting up again (rearm.ts, `rearm`). Each of the day's
++/// timers is registered again as it stands, which makes the phone report the
++/// day so far afresh and arms every checkpoint beyond it. Before that the
++/// burst's reports are forgotten, the guard for the reports to come is worked
++/// out from what was known before the burst, and the registration is noted
++/// where the app, the locks and the widget read it. If it cannot be done the
++/// notice is sent, and the app does it when it is opened.
++@available(iOS 15.0, *)
++func plainlimitRearm(action: [String: Any], placeholders: [String: String?]) {
++  CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
++  let date = Date()
++  let now = (date.timeIntervalSince1970 * 1000).rounded()
++  let askedAt =
++    (userDefaults?.object(forKey: "plainlimit_rearm_asked") as? NSNumber)?.doubleValue ?? 0
++  userDefaults?.removeObject(forKey: "plainlimit_rearm_asked")
++  // Nothing asked: the timer was left running, and ends again each day until it is stopped.
++  if askedAt <= 0 || askedAt > now { return }
++
++  func giveUp(_ why: String) {
++    plainlimitRearmLog("not done: \(why)")
++    if let notice = action["notice"] as? [String: Any] {
++      sendNotification(contents: notice, placeholders: placeholders)
++    }
++  }
++
++  let registeredAt =
++    (userDefaults?.object(forKey: "plainlimit_registered_at") as? NSNumber)?.doubleValue ?? 0
++  // The app has registered the day since: it was open, and counted again itself.
++  if registeredAt > askedAt {
++    plainlimitRearmLog("left to the app, which registered the day since")
++    return
++  }
++  guard let plan = userDefaults?.dictionary(forKey: "plainlimit_plan"),
++    let names = action["activities"] as? [String]
++  else {
++    giveUp("no plan")
++    return
++  }
++  let rechargeMinute = (plan["rechargeMinute"] as? NSNumber)?.intValue ?? 360
++  let countFrom = (plan["countFrom"] as? NSNumber)?.doubleValue ?? 0
++  let start = plainlimitDayStart(rechargeMinute: rechargeMinute, countFrom: 0, now: date)
++  // A day counted from a moment of its own is registered without the use
++  // before it. Registered from here it would take that use in.
++  if countFrom > start {
++    giveUp("the day counts from a start of its own")
++    return
++  }
++  let done = userDefaults?.dictionary(forKey: "plainlimit_rearm_done")
++  let doneDay = (done?["day"] as? NSNumber)?.doubleValue ?? 0
++  let doneCount = doneDay == start ? ((done?["count"] as? NSNumber)?.intValue ?? 0) : 0
++  if doneCount >= plainlimitRearmsADay {
++    giveUp("done \(doneCount) times today already")
++    return
++  }
++
++  let monitored = Set(center.activities.map { $0.rawValue })
++  let present = names.filter { monitored.contains($0) }
++  if present.isEmpty {
++    giveUp("no timer of the day is registered")
++    return
++  }
++
++  // The day's checkpoints and where each one's report is kept, from the plan
++  // the app saves for the widget.
++  let inRound = plan["round"] as? String ?? ""
++  var marks: [(key: String, minutes: Double, kept: Bool)] = []
++  let planMarks: [[String: Any]] = (plan["marks"] as? [[String: Any]]) ?? []
++  for mark in planMarks {
++    guard let activity = mark["activity"] as? String, let name = mark["name"] as? String,
++      let minutes = (mark["minutes"] as? NSNumber)?.doubleValue
++    else { continue }
++    let named = inRound.isEmpty ? name : "\(name)~\(inRound)"
++    marks.append(
++      (
++        key: "events_\(activity)_eventDidReachThreshold_\(named)", minutes: minutes,
++        kept: (mark["kept"] as? Bool) ?? false
++      ))
++  }
++
++  // Everything saved since just before the first impossible report is
++  // forgotten: what was really reached is reported again. All of this comes
++  // before the timers are registered, so that nothing the phone reports
++  // afresh can be taken for the burst and forgotten with it.
++  let cutoff = askedAt - plainlimitRearmMarginMs
++  var before: [(at: Double, minutes: Double)] = []
++  var forgotten = 0
++  for mark in marks {
++    let at = (userDefaults?.object(forKey: mark.key) as? NSNumber)?.doubleValue ?? 0
++    if at >= cutoff {
++      userDefaults?.removeObject(forKey: mark.key)
++      forgotten += 1
++    } else if !mark.kept && at >= start {
++      before.append((at: at, minutes: mark.minutes))
++    }
++  }
++  // What the everything timer had counted before the burst: its highest
++  // report that can be true, as the app reads them (checkpoints.ts,
++  // believable): not sooner than its minutes into the day, judged from the
++  // guard's start if it came while the guard before this one was open, and in
++  // pace with the reports before it, leaving out those made while the phone
++  // was reporting the day afresh.
++  let standing = userDefaults?.dictionary(forKey: "plainlimit_guard")
++  let standingFrom = (standing?["from"] as? NSNumber)?.doubleValue ?? 0
++  let standingOpens = (standing?["opens"] as? NSNumber)?.doubleValue ?? 0
++  let standingCloses = (standing?["closes"] as? NSNumber)?.doubleValue ?? 0
++  let reReportsBefore =
++    (userDefaults?.object(forKey: "plainlimit_rereports_from") as? NSNumber)?.doubleValue ?? 0
++  let afreshFrom = reReportsBefore > 0 ? min(reReportsBefore, registeredAt) : registeredAt
++  var counted = 0.0
++  for mark in before {
++    let guarded = standing != nil && mark.at >= standingOpens && mark.at <= standingCloses
++    let from = guarded ? max(start, standingFrom) : start
++    if mark.at < from + max(0, mark.minutes - 2) * 60_000 { continue }
++    var paced = true
++    for earlier in before {
++      let afresh =
++        registeredAt > 0 && earlier.at >= afreshFrom && earlier.at <= registeredAt + plainlimitGuardMs
++      if afresh || earlier.at >= mark.at || earlier.minutes >= mark.minutes { continue }
++      if mark.at < earlier.at + (mark.minutes - earlier.minutes - plainlimitPaceSlackMinutes) * 60_000 {
++        paced = false
++        break
++      }
++    }
++    if paced { counted = max(counted, mark.minutes) }
++  }
++  // The figure for the guard: just before the burst the everything timer had
++  // counted less than its next checkpoint, give or take twenty minutes for a
++  // slow phone (screenTime.ts, noteKnown; checkpoints.ts, mostByNow). Not when
++  // the burst came within the ten minutes after a registration: the phone was
++  // still reporting the day afresh, and the figure noted before that
++  // registration guards this one too.
++  var next = Double.infinity
++  for mark in marks where !mark.kept && mark.minutes > counted {
++    next = min(next, mark.minutes)
++  }
++  let settled = cutoff >= start && !(registeredAt > 0 && cutoff - registeredAt < plainlimitGuardMs)
++  if settled && next.isFinite {
++    let note: [String: Any] = ["at": cutoff, "most": next + plainlimitPaceSlackMinutes]
++    userDefaults?.set(note, forKey: "plainlimit_known")
++  }
++  // The guard (checkpoints.ts, guardFor).
++  let noted = userDefaults?.dictionary(forKey: "plainlimit_known")
++  let notedAt = (noted?["at"] as? NSNumber)?.doubleValue ?? 0
++  let notedMost = (noted?["most"] as? NSNumber)?.doubleValue ?? 0
++  if noted?["most"] is NSNumber && notedAt > 0 && notedAt <= now && notedAt >= start {
++    let guardRecord: [String: Any] = [
++      "from": max(start, notedAt - notedMost * 60_000),
++      "opens": now,
++      "closes": now + plainlimitGuardMs
++    ]
++    userDefaults?.set(guardRecord, forKey: "plainlimit_guard")
++  } else {
++    userDefaults?.removeObject(forKey: "plainlimit_guard")
++  }
++
++  // The registration, where the app, the locks and the widget read it
++  // (checkpoints.ts, reReportsStart: reports left from an earlier
++  // registration today prove no more than this one's will).
++  func today(_ at: Double) -> Bool { return at > 0 && at >= start && at <= now }
++  let reReportsFrom = min(
++    now, today(reReportsBefore) ? reReportsBefore : now, today(registeredAt) ? registeredAt : now)
++  userDefaults?.set(reReportsFrom, forKey: "plainlimit_rereports_from")
++  userDefaults?.set(now, forKey: "plainlimit_registered_at")
++  if var tally = userDefaults?.dictionary(forKey: "plainlimit_tally") {
++    tally["registeredAt"] = now
++    tally["reReportsFrom"] = reReportsFrom
++    userDefaults?.set(tally, forKey: "plainlimit_tally")
++  }
++  var planNow = plan
++  planNow["registeredAt"] = now
++  planNow["reReportsFrom"] = reReportsFrom
++  userDefaults?.set(planNow, forKey: "plainlimit_plan")
++  // Written down as done with every timer failed before the work, and put
++  // right after it: if the phone stops the extension half way, the app finds
++  // part of the day unarmed and counts again when it is opened (rearm.ts,
++  // rearmFellShort).
++  let unfinished: [String: Any] = [
++    "day": start, "count": doneCount + 1, "at": now, "failed": present.count
++  ]
++  userDefaults?.set(unfinished, forKey: "plainlimit_rearm_done")
++  CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
++  plainlimitRearmLog("begun: \(present.count) timers, \(forgotten) reports forgotten")
++
++  // Each of the day's timers again, with the same checkpoints and the same
++  // stretch of day, counting the day so far. In the order the app registers
++  // them: the essentials' first, so their reports are not behind. Registered
++  // over the one that stands, as the app does: a timer that is stopped
++  // reports its end, and the day's end takes the locks off.
++  var started = 0
++  var failed: [String] = []
++  for name in present {
++    let activity = DeviceActivityName(name)
++    let events = center.events(for: activity)
++    guard let schedule = center.schedule(for: activity), !events.isEmpty else {
++      failed.append("\(name): nothing to register")
++      continue
++    }
++    var again: [DeviceActivityEvent.Name: DeviceActivityEvent] = [:]
++    for (eventName, event) in events {
++      if #available(iOS 17.4, *) {
++        again[eventName] = DeviceActivityEvent(
++          applications: event.applications,
++          categories: event.categories,
++          webDomains: event.webDomains,
++          threshold: event.threshold,
++          includesPastActivity: true
++        )
++      } else {
++        again[eventName] = event
++      }
++    }
++    do {
++      try center.startMonitoring(activity, during: schedule, events: again)
++      started += 1
++    } catch {
++      failed.append("\(name): \(error.localizedDescription)")
++    }
++  }
++
++  // A timer that would not register leaves part of the day unarmed. The app
++  // reads `failed` and counts again when it is opened, and the notice asks for that.
++  let doneRecord: [String: Any] = [
++    "day": start, "count": doneCount + 1, "at": now, "failed": failed.count
++  ]
++  userDefaults?.set(doneRecord, forKey: "plainlimit_rearm_done")
++  CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
++  let system = ProcessInfo.processInfo.operatingSystemVersion
++  plainlimitRearmLog(
++    "done: \(started) timers registered again, \(forgotten) reports forgotten, iOS \(system.majorVersion).\(system.minorVersion).\(system.patchVersion)"
++      + (failed.isEmpty ? "" : "; failed: \(failed.joined(separator: ", "))"))
++  if !failed.isEmpty, let notice = action["notice"] as? [String: Any] {
++    sendNotification(contents: notice, placeholders: placeholders)
++  }
 +}
 +
 +/// Plainlimit: for this long after the day is registered the phone re-reports
@@ -281,7 +663,7 @@ index 4839430..0b5c5d2 100644
  func sendNotification(contents: [String: Any], placeholders: [String: String?]) {
    let content = UNMutableNotificationContent()
  
-@@ -1452,9 +1664,10 @@ func updateBlockInternal(
+@@ -1452,9 +2042,10 @@ func updateBlockInternal(
      store.shield.applicationCategories = .all(
        except: currentWhitelist.applicationTokens
      )

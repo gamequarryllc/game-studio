@@ -21,6 +21,7 @@ function fakePhone(): Fake {
     clearPicks: jest.fn(),
     countAgain: jest.fn(async () => true),
     recountDue: jest.fn(() => true),
+    rearmPending: jest.fn(() => false),
     markRecounted: jest.fn(),
     coverAgain: jest.fn(),
     moveToEverything: jest.fn(() => false),
@@ -204,6 +205,27 @@ describe('marking a day not fully counted', () => {
     // Already done for this battery: Today offers Count again instead.
     phone.recountDue = jest.fn(() => false);
     store.tick(new Date());
+    expect(phone.countAgain).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the counting to the phone while it is about to set it up again by itself', async () => {
+    const phone = fakePhone();
+    const { store } = load(phone, saved(80));
+    await store.start();
+    phone.health = jest.fn(() => 'miscounted');
+    phone.rearmPending = jest.fn(() => true);
+    phone.wrongSince = jest.fn((now: number) => now - 60 * 60 * 1000);
+    store.tick(new Date());
+    await Promise.resolve();
+    expect(phone.countAgain).not.toHaveBeenCalled();
+    // Nor is the day marked for it: the fault is about to be put right.
+    expect(store.get().doc.day.uncounted).toBe(false);
+    // The phone's timer never came: the app does it after all.
+    phone.rearmPending = jest.fn(() => false);
+    phone.wrongSince = jest.fn((now: number) => now);
+    store.tick(new Date());
+    await Promise.resolve();
+    await Promise.resolve();
     expect(phone.countAgain).toHaveBeenCalledTimes(1);
   });
 

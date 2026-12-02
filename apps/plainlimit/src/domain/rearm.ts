@@ -1,0 +1,204 @@
+// Counting set up again by the phone itself.
+//
+// iOS 26 sometimes reports checkpoints for nothing: every one it has left,
+// hours past the real figure, within a minute (often when the phone is plugged
+// in; Apple calls it a known issue). The pace rule keeps such a burst from
+// locking or counting (checkpoints.ts, keepsPace). But the phone reports each
+// checkpoint once, so after a burst it has nothing left to say: the count
+// stands still and the lock never comes. (1 December, build 197: a burst at
+// 8:08 PM, an hour after empty with essentials; at 11:04 PM the phone's own
+// figure said 3:08 of 3:00 and nothing had locked.)
+//
+// The cure is to register the day again, which makes the phone report the day
+// so far afresh and arms every checkpoint beyond it. The app does that when it
+// is opened (store.ts, checkHealth), but a lock that waits for the app to be
+// opened is no lock. So the monitor extension, which is what the phone wakes
+// for each report, does it too:
+//
+//   1. A report that cannot be true (`impossible`) asks for it (`askedAt`).
+//      Only a few checkpoints ask: the day's own, and the farthest rungs of
+//      each ladder (monitorPlan.ts, TRIP_WIRES). A burst takes them all.
+//   2. Between two and three minutes on, when the burst has arrived in full, a timer of its own
+//      (`REARM_ACTIVITY`) wakes the extension again. It forgets the burst,
+//      works out the guard for the reports to come from what was known before
+//      it, notes the registration where the app, the locks and the widget all
+//      read it, and registers each of the day's timers again as it stands.
+//
+// Registering can bring a burst of its own (that is what the guard is for). A
+// report the guard rules out asks as well, so the extension tries again once
+// the ten guarded minutes are over, three times a day at most. After that, and
+// whenever it cannot do the work, it sends the notice and the app does it when
+// it is opened.
+//
+// This file is the rule. The extension cannot run it, so the library patch
+// follows it line for line (patches/, `plainlimitRearmSoon` and
+// `plainlimitRearm`), and src/domain/__tests__/rearm.test.ts replays real days
+// through it.
+
+import { GUARD_MS, PACE_SLACK_MINUTES, believable, guardFor, judgedFrom, reReportsStart, type Guard, type Noted, type Pace } from './checkpoints';
+import { earliestTrue } from './monitorPlan';
+
+/** The timer that wakes the monitor extension to set counting up again. Names must not contain "_". */
+export const REARM_ACTIVITY = 'plrearm';
+
+/**
+ * How long after the first impossible report counting is set up again. A
+ * burst takes about a minute to arrive (the extension handles its reports one
+ * at a time; on 1 December the reports that ask came 9 to 36 seconds into
+ * one of 54), and reports of it arriving afterwards would pass for the day
+ * being reported afresh. The phone's timers end on a whole minute, so this is
+ * between two minutes and three.
+ */
+export const REARM_WAIT_MS = 3 * 60 * 1000;
+
+/** Reports made up to this long before the first impossible one are taken for the burst's too: its first reports are seldom the ones that ask. */
+export const REARM_MARGIN_MS = 2 * 60 * 1000;
+
+/**
+ * The most times a day the phone sets counting up again by itself. After
+ * that it sends the notice instead, and the app does it when it is opened: a
+ * phone that bursts every time it is registered must not be registered for ever.
+ */
+export const REARMS_A_DAY = 3;
+
+/** How long a request stands: within it, another impossible report asks for nothing more, and the app leaves the counting to the extension. */
+export const REARM_STANDS_MS = 20 * 60 * 1000;
+
+/** Where the extension keeps what it has asked for and done (the app reads them for the readout). */
+export const REARM_ASKED_KEY = 'plainlimit_rearm_asked';
+export const REARM_DONE_KEY = 'plainlimit_rearm_done';
+export const REARM_LOG_KEY = 'plainlimit_rearm_log';
+
+/** A pace rule as the phone keeps it: at least `ms` after the report saved under `key`. */
+export interface TripRule {
+  key: string;
+  ms: number;
+}
+
+/**
+ * Whether a report for `minutes`, arriving now, cannot be true: sooner than
+ * that many minutes into the day (judged from the guard's start while the
+ * guard after a registration is open), or sooner after an earlier report than
+ * the pace rule allows. Reports saved while the phone was reporting the day
+ * afresh (`skipFrom` to `skipTo`) pace nothing.
+ */
+export function impossible(minutes: number, now: number, dayStart: number, rules: readonly TripRule[], stored: Readonly<Record<string, number>>, skipFrom = 0, skipTo = 0, guard: Guard | null = null): boolean {
+  if (now < earliestTrue(judgedFrom(new Date(dayStart), guard, new Date(now)), minutes).getTime()) return true;
+  return rules.some(({ key, ms }) => {
+    const at = stored[key] ?? 0;
+    if (!(at > 0)) return false;
+    if (skipTo > skipFrom && at >= skipFrom && at <= skipTo) return false;
+    return at < now && now < at + ms;
+  });
+}
+
+/** Whether an impossible report at `now` asks for anything: not while an earlier request stands. */
+export function asks(now: number, askedAt: number): boolean {
+  return !(askedAt > 0 && now >= askedAt && now - askedAt < REARM_STANDS_MS);
+}
+
+/**
+ * When to set counting up again after an impossible report at `now`: three
+ * minutes on at most, and never within the ten minutes after a registration plus one,
+ * when the phone is known to send false reports and another registration
+ * would only bring more.
+ */
+export function rearmAt(now: number, registeredAt: number): number {
+  return Math.max(now + REARM_WAIT_MS, registeredAt > 0 ? registeredAt + GUARD_MS + 60_000 : 0);
+}
+
+/** A checkpoint of the day's plan as the phone keeps it: where its report's time is saved, and the minutes it stands for. */
+export interface RearmMark {
+  key: string;
+  minutes: number;
+  /** One of the essentials' own rungs. */
+  kept?: boolean;
+}
+
+export interface RearmInput {
+  /** When counting is set up again. */
+  now: number;
+  /** When the first impossible report came. */
+  askedAt: number;
+  dayStart: number;
+  /** As saved by the registration before this one. */
+  registeredAt: number;
+  reReportsFrom: number;
+  guard: Guard | null;
+  /** The last figure noted (`Noted`): by the app while it was open, or here the time before. */
+  noted: Noted | null;
+  marks: readonly RearmMark[];
+  /** The time each report was saved, by its key. */
+  stored: Readonly<Record<string, number>>;
+}
+
+export interface Rearmed {
+  /** The reports to forget: everything saved since just before the first impossible one. What was really reached is reported again. */
+  forget: string[];
+  /** The figure to note, when the burst came on a settled count; null leaves the one noted before. */
+  note: Noted | null;
+  /** The guard for the reports the registration brings, from what was known before the burst. */
+  guard: Guard | null;
+  registeredAt: number;
+  reReportsFrom: number;
+}
+
+/**
+ * What setting counting up again writes. The guard is worked out as the app
+ * works it out when it is open (`noteKnown`, `mostByNow`, `guardFor`): just
+ * before the burst, the everything timer had counted less than its next
+ * checkpoint not yet reported, give or take twenty minutes for a slow phone.
+ *
+ * Not when the burst came within the ten minutes after a registration: the
+ * phone was still reporting the day afresh then, and "not reported yet" did
+ * not mean "not reached yet". The figure noted before that registration
+ * guards this one too.
+ */
+export function rearm(input: RearmInput): Rearmed {
+  const { now, dayStart, marks, stored } = input;
+  const cutoff = input.askedAt - REARM_MARGIN_MS;
+  const at = (mark: RearmMark) => stored[mark.key] ?? 0;
+  const forget = marks.filter((mark) => at(mark) >= cutoff).map((mark) => mark.key);
+  const everything = marks.filter((mark) => mark.kept !== true);
+  // What the everything timer had counted before the burst: its highest report that can be true, as the app reads them (reports.ts, readDay).
+  const before = everything.filter((mark) => at(mark) >= dayStart && at(mark) < cutoff);
+  const pace: Pace = { earlier: before.map((mark) => ({ minutes: mark.minutes, at: at(mark) })), registeredAt: input.registeredAt, reReportsFrom: input.reReportsFrom };
+  const counted = before
+    .filter((mark) => believable({ id: mark.key, minutes: mark.minutes, effect: 'tick' }, new Date(dayStart), input.guard, new Date(at(mark)), pace))
+    .reduce((most, mark) => Math.max(most, mark.minutes), 0);
+  const next = everything.map((mark) => mark.minutes).filter((minutes) => minutes > counted).sort((a, b) => a - b)[0];
+  const settled = cutoff >= dayStart && !(input.registeredAt > 0 && cutoff - input.registeredAt < GUARD_MS);
+  const note: Noted | null = settled && next !== undefined ? { at: cutoff, most: next + PACE_SLACK_MINUTES } : null;
+  return { forget, note, guard: guardFor(note ?? input.noted, now, new Date(dayStart)), registeredAt: now, reReportsFrom: reReportsStart(now, dayStart, input.reReportsFrom, input.registeredAt) };
+}
+
+/** What the extension leaves when it has set counting up again, for the app (screenTime.ts, health) and the readout. */
+export interface RearmDone {
+  /** The day it was done on (its start), and how many times that day. */
+  day: number;
+  count: number;
+  at: number;
+  /** How many of the day's timers would not register: that part of the day is unarmed until the app counts again. */
+  failed: number;
+}
+
+/** How long the extension has to finish before timers it has not registered count as failed: it writes them all down as failed first, in case the phone stops it half way. */
+export const REARM_WORK_MS = 30_000;
+
+/**
+ * Whether the app has to count again after the extension did: one of the
+ * day's timers would not register, and the app has not registered the day
+ * since.
+ */
+export function rearmFellShort(done: RearmDone | null, registeredAt: number, now: number): boolean {
+  return done !== null && done.failed > 0 && done.at >= registeredAt && now - done.at > REARM_WORK_MS;
+}
+
+/**
+ * Whether the app leaves counting to the extension for now: a request stands
+ * and its timer is not a minute overdue. Past that the timer has not woken
+ * the extension, and the app counts again itself.
+ */
+export function rearmPending(askedAt: number, registeredAt: number, now: number): boolean {
+  return askedAt > 0 && askedAt <= now && registeredAt <= askedAt && now < rearmAt(askedAt, registeredAt) + 60_000;
+}

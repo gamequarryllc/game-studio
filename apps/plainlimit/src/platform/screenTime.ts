@@ -23,6 +23,7 @@ import {
   monitorPlan,
   puzzleNotice,
   rgbOf,
+  spanOf,
   topUpWindow,
   tripWires,
   TOO_SOON_NOTICE,
@@ -30,6 +31,7 @@ import {
   type PlanAction,
   type PlanShield,
 } from '@/domain/monitorPlan';
+import { REARM_ACTIVITY, REARM_ASKED_KEY, REARM_DONE_KEY, REARM_LOG_KEY, rearmAt, rearmFellShort, rearmPending as rearmStands, type RearmDone } from '@/domain/rearm';
 import { refusalOf, type Refusal } from '@/domain/access';
 import { ASK_ID, ASK_WATCH } from '@/domain/askFirst';
 import { morningNotice, morningShieldCopy, type Morning, type MorningTask } from '@/domain/morning';
@@ -1115,6 +1117,20 @@ function writeCheckpointActions(plan: Plan, settings: Settings, now: Date) {
     ...plan.ticks.map((t) => ({ name: eventKey(TICKS_ACTIVITY, roundName(t.name, named)), minutes: t.minutes })),
     ...plan.over.map((x) => ({ name: eventKey(x.activity, roundName(x.name, named)), minutes: x.minutes })),
   ];
+  // What a report that cannot be true does (rearm.ts): it asks the monitor extension to set counting up again by
+  // itself a few minutes on. Where the extension cannot, it sends the notice that brings the person back to the app,
+  // which then does it (store.ts, checkHealth). Judged in the extension as the report arrives (`plainlimitImpossible`):
+  // sooner than its minutes into the day, or sooner after an earlier report than these rules allow. Not held back to
+  // when the checkpoint could first be true, as a lock is: coming before that is the very thing to catch.
+  const rearming = rearmParts();
+  const trip = (minutes: number, rules: { name: string; ms: number }[]): PacedAction =>
+    ({ type: 'plainlimitRearmSoon', trip: { minutes, after: rules.map((r) => ({ key: r.name, ms: r.ms })) }, ...rearming, ...(held > now.getTime() ? { neverTriggerBefore: new Date(held) } : {}) }) as unknown as PacedAction;
+  // The timer the extension sets for it: at its end counting is set up again, and the timer stopped.
+  DeviceActivity.configureActions({
+    activityName: REARM_ACTIVITY,
+    callbackName: 'intervalDidEnd',
+    actions: [{ type: 'plainlimitRearm', ...rearming }, { type: 'stopMonitoring', activityNames: [REARM_ACTIVITY] }] as unknown as Action[],
+  });
   for (const event of plan.events) {
     const notBefore = new Date(Math.max(lockNotBefore(dayStart, guard, event.minutes).getTime(), held));
     const actions: PacedAction[] = event.actions.map((a) => ({ ...toAction(a), neverTriggerBefore: notBefore, ...(a.tally ? { tally: a.tally } : {}) }));
@@ -1122,38 +1138,35 @@ function writeCheckpointActions(plan: Plan, settings: Settings, now: Date) {
       // Not faster than the clock (keepsPace): checked by the monitor extension
       // against the times of the reports before this one (patches/react-native-device-activity).
       const pace: PaceSpec = { skipFrom: reReportsFrom(), skipTo: registered > 0 ? registered + GUARD_MS : 0, after: paceRules(event.minutes, all).map((r) => ({ key: r.name, ms: r.ms })) };
-      for (const action of actions) action.pace = pace;
-      // ...and when it is too soon, the one notification that brings the person back to count again.
-      actions.push({
-        type: 'sendNotification',
-        payload: { identifier: TOO_SOON_NOTICE.id, title: TOO_SOON_NOTICE.title, body: TOO_SOON_NOTICE.body, sound: 'default', userInfo: {} },
-        neverTriggerBefore: notBefore,
-        pace: { ...pace, mode: 'onlyIfTooSoon' },
-      } as PacedAction);
+      for (const action of actions) {
+        action.pace = pace;
+        action.guardMinutes = event.minutes;
+      }
+      // ...and when it cannot be true, the phone sets counting up again by itself (`trip`).
+      actions.push(trip(event.minutes, paceRules(event.minutes, all)));
     }
     DeviceActivity.configureActions({ activityName: plan.activity, callbackName: 'eventDidReachThreshold', eventName: roundName(event.name, named), actions: actions as Action[] });
   }
   // The rungs past the goal. Their pace is checked from the one list in `tally` (`minutes` asks for it): a list with
   // each of their actions would be most of a megabyte in the settings the monitor extension has to load.
-  // The farthest of them also say so when they come too soon (monitorPlan.ts, `TRIP_WIRES`): paced against the day's
-  // start and its own checkpoints, a short list. Not held back to when the rung could first be true, as a lock is:
-  // coming before that is the very thing to catch. Only the ten minutes after a registration are left out, when the
-  // phone is known to send false reports (`Guard`) and the app is open to see them.
+  // The farthest of them also ask for counting to be set up again when they cannot be true (monitorPlan.ts,
+  // `TRIP_WIRES`): past the goal the day's own checkpoints have all been reported, and a burst takes every rung
+  // there is. Those few are paced against the day's start and every checkpoint of the everything timer, the burst's
+  // own lower rungs among them: several hours' worth of rungs inside a minute cannot be true on any day.
+  const dayStarted = { name: `events_${plan.activity}_intervalDidStart`, minutes: 0 };
   const wires = new Set(tripWires(plan.over).map((x) => x.name));
-  const anchors = [{ name: `events_${plan.activity}_intervalDidStart`, minutes: 0 }, ...plan.events.map((e) => ({ name: eventKey(plan.activity, roundName(e.name, named)), minutes: e.minutes }))];
-  const wireNotBefore = new Date(Math.max(held, registered > 0 ? registered + GUARD_MS : 0));
+  const anchors = [dayStarted, ...all];
   for (const event of plan.over) {
     const notBefore = new Date(Math.max(lockNotBefore(dayStart, guard, event.minutes).getTime(), held));
-    const actions: PacedAction[] = event.actions.map((a) => ({ ...toAction(a), neverTriggerBefore: notBefore, ...(a.tally ? { tally: { ...a.tally, minutes: event.minutes } } : {}) }));
-    if (wires.has(event.name)) {
-      actions.push({
-        type: 'sendNotification',
-        payload: { identifier: TOO_SOON_NOTICE.id, title: TOO_SOON_NOTICE.title, body: TOO_SOON_NOTICE.body, sound: 'default', userInfo: {} },
-        neverTriggerBefore: wireNotBefore,
-        pace: { skipFrom: reReportsFrom(), skipTo: registered > 0 ? registered + GUARD_MS : 0, after: paceRules(event.minutes, anchors).map((r) => ({ key: r.name, ms: r.ms })), mode: 'onlyIfTooSoon' },
-      } as PacedAction);
-    }
+    const actions: PacedAction[] = event.actions.map((a) => ({ ...toAction(a), neverTriggerBefore: notBefore, guardMinutes: event.minutes, ...(a.tally ? { tally: { ...a.tally, minutes: event.minutes } } : {}) }));
+    if (wires.has(event.name)) actions.push(trip(event.minutes, paceRules(event.minutes, anchors)));
     DeviceActivity.configureActions({ activityName: event.activity, callbackName: 'eventDidReachThreshold', eventName: roundName(event.name, named), actions: actions as Action[] });
+  }
+  // The essentials' own rungs carry nothing else, but their farthest ask too, paced against the day's start and the
+  // rungs below: a burst that took only their timer would leave the essentials' minutes unknown, and no room to lock.
+  const keptAnchors = [dayStarted, ...plan.kept.map((k) => ({ name: eventKey(k.activity, roundName(k.name, named)), minutes: k.minutes }))];
+  for (const event of tripWires(plan.kept)) {
+    DeviceActivity.configureActions({ activityName: event.activity, callbackName: 'eventDidReachThreshold', eventName: roundName(event.name, named), actions: [trip(event.minutes, paceRules(event.minutes, keptAnchors))] as Action[] });
   }
   if (plan.kept.length === 0) {
     forget('tally');
@@ -1239,7 +1252,55 @@ interface PaceSpec {
   mode?: 'onlyIfTooSoon';
 }
 
-type PacedAction = Action & { pace?: PaceSpec; tally?: Tally & { minutes?: number } };
+type PacedAction = Action & { pace?: PaceSpec; tally?: Tally & { minutes?: number }; guardMinutes?: number };
+
+/** The day's timers in the order they are registered, which is the order the extension registers them again in (rearm.ts): the essentials' first. */
+const REARM_ORDER = [...KEPT_ACTIVITIES, ACTIVITY, TICKS_ACTIVITY, ...OVER_ACTIVITIES];
+
+/** What both of the extension's steps are handed (rearm.ts): the day's timers, and the notice to send when it cannot do the work. */
+function rearmParts() {
+  return { activities: REARM_ORDER, notice: { identifier: TOO_SOON_NOTICE.id, title: TOO_SOON_NOTICE.title, body: TOO_SOON_NOTICE.body, sound: 'default', userInfo: {} } };
+}
+
+/** When a report that could not be true last asked the extension to set counting up again, or 0 (it forgets the request when it acts on it). */
+function rearmAsked(): number {
+  const at = DeviceActivity.userDefaultsGet<unknown>(REARM_ASKED_KEY);
+  return typeof at === 'number' && Number.isFinite(at) ? at : 0;
+}
+
+/** What the extension left the last time it set counting up again. */
+function rearmDone(): RearmDone | null {
+  const done = DeviceActivity.userDefaultsGet<Partial<RearmDone>>(REARM_DONE_KEY);
+  if (!done || typeof done !== 'object' || typeof done.at !== 'number') return null;
+  return { day: Number(done.day ?? 0), count: Number(done.count ?? 0), at: done.at, failed: Number(done.failed ?? 0) };
+}
+
+/** Until when the test button has the app leave counting to the extension, whatever is asked (`testRearm`). */
+let testingRearmUntil = 0;
+
+/**
+ * Whether the extension is about to set counting up again by itself (rearm.ts,
+ * `rearmPending`): the app then leaves it to do so (store.ts, checkHealth).
+ */
+export function rearmPending(nowMs = Date.now()): boolean {
+  if (!SCREEN_TIME_AVAILABLE) return false;
+  try {
+    return nowMs < testingRearmUntil || rearmStands(rearmAsked(), registeredAt(), nowMs);
+  } catch {
+    return false;
+  }
+}
+
+/** A line in the record of readings caught and what was done about them, a dozen kept, as the extension writes them (the library patch, `plainlimitRearmLog`). */
+function rearmNote(line: string): void {
+  try {
+    const lines = DeviceActivity.userDefaultsGet<unknown>(REARM_LOG_KEY);
+    const kept = Array.isArray(lines) ? lines.filter((l): l is string => typeof l === 'string') : [];
+    DeviceActivity.userDefaultsSet(REARM_LOG_KEY, [...kept, `${Date.now()}|${line}`].slice(-12));
+  } catch {
+    // Only a record.
+  }
+}
 
 /**
  * Writes the covering screens' look and words, and what happens at each
@@ -1479,7 +1540,7 @@ async function registerPlan(settings: Settings, topUpsSoFar: number, fresh: bool
     keepEssentialsOpen();
 
     // The rungs past the goal are written for this round alone: an earlier round's are no use, and there are many.
-    for (const activity of OVER_ACTIVITIES) DeviceActivity.userDefaultsClearWithPrefix(`actions_for_${activity}_`);
+    for (const activity of [...OVER_ACTIVITIES, ...KEPT_ACTIVITIES]) DeviceActivity.userDefaultsClearWithPrefix(`actions_for_${activity}_`);
     writeCheckpointActions(plan, settings, now);
     // The screens come off when the day ends, a minute before the next one starts.
     // ...and the Ask first list's cover goes back on (askFirst.ts).
@@ -1598,6 +1659,8 @@ export function health(settings: Settings, periodStart: Date, watching: boolean)
     // Both halves of the essentials' ladder, once the day has been registered with it (a day from an earlier build has the first alone).
     const keptTimers = readNumber('ladder') === LADDER ? KEPT_ACTIVITIES : KEPT_ACTIVITIES.slice(0, 1);
     if (readNumber('engine') === ENGINE && hasEssentials() && !keptTimers.every((a) => registered.includes(a))) return 'notRegistered';
+    // The extension set counting up again but a timer would not register (rearm.ts): that part of the day is unarmed, as after a miscount.
+    if (rearmFellShort(rearmDone(), registeredAt(), Date.now())) return 'miscounted';
     return miscounted(phoneReports(), roundGoal(settings.goalMinutes), round(), dayStartOf(periodStart), savedGuard(), registeredAt(), reReportsFrom()) ? 'miscounted' : 'fine';
   } catch {
     return 'fine';
@@ -1630,9 +1693,12 @@ export async function countAgain(settings: Settings, topUpsSoFar: number, period
       // Counting again is to drop a figure that can't be true: nothing held from before may keep it up.
       forget('roundFloor');
       // Under whichever timer made it: the day's own checkpoints, the rungs past the goal and the essentials' rungs each have theirs.
-      for (const report of doubtful(phoneReports(), roundGoal(settings.goalMinutes), round(), dayStartOf(periodStart), savedGuard(), registeredAt(), reReportsFrom())) {
+      const wrong = doubtful(phoneReports(), roundGoal(settings.goalMinutes), round(), dayStartOf(periodStart), savedGuard(), registeredAt(), reReportsFrom());
+      for (const report of wrong) {
         for (const activity of COUNTING) DeviceActivity.userDefaultsRemove(`events_${activity}_eventDidReachThreshold_${report.name}`);
       }
+      // In the same record the extension keeps of the times it did this by itself, for the readout.
+      rearmNote(`done by the app: ${wrong.length} reports forgotten, iOS ${String(Platform.Version)}`);
     } catch (error) {
       note('counting again', error);
     }
@@ -1668,6 +1734,10 @@ export function turnOff() {
     stopAskFirst();
     DeviceActivity.configureActions({ activityName: MORNING_WATCH, callbackName: 'intervalDidStart', actions: [] });
     DeviceActivity.stopMonitoring([MORNING_WATCH]);
+    // Nothing is left for the extension to set up again.
+    DeviceActivity.userDefaultsRemove(REARM_ASKED_KEY);
+    DeviceActivity.configureActions({ activityName: REARM_ACTIVITY, callbackName: 'intervalDidEnd', actions: [] });
+    DeviceActivity.stopMonitoring([REARM_ACTIVITY, TEST_TRIP]);
     forget('tally');
     forget('widgetPlan');
     forget('countingSince');
@@ -1708,6 +1778,19 @@ export function usedSoFar(goalMinutes: number, periodStart: Date, periodEnd?: Da
   }
 }
 
+/** The record of wrong readings caught and what was done about them, oldest first, for the readout. */
+function rearmLog(): string[] {
+  const lines = DeviceActivity.userDefaultsGet<unknown>(REARM_LOG_KEY);
+  if (!Array.isArray(lines)) return [];
+  return lines
+    .filter((l): l is string => typeof l === 'string')
+    .map((l) => {
+      const bar = l.indexOf('|');
+      const at = Number(l.slice(0, bar));
+      return bar > 0 && Number.isFinite(at) ? `${timeOf(at)}: ${l.slice(bar + 1).replace('actions_for_', '').replace('_eventDidReachThreshold_', ' ')}` : l;
+    });
+}
+
 function timeOf(ms: unknown): string {
   if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return 'never';
   const at = new Date(ms);
@@ -1736,6 +1819,12 @@ export function diagnostics(settings: Settings): string[] {
     const first = reReportsFrom();
     lines.push(`Registered at: ${timeOf(registeredAt())}${first > 0 && first < registeredAt() ? ` (first today ${timeOf(first)})` : ''}${guard ? `; reports until ${timeOf(guard.closes)} judged from ${timeOf(guard.from)}` : ''}`);
     lines.push(`Health: ${health(settings, periodStartOf(new Date(), settings.rechargeMinute), true)}`);
+    // Counting set up again without the app (rearm.ts): what is asked for now, the last time it was done, and the record of both.
+    const asked = rearmAsked();
+    const done = rearmDone();
+    lines.push(`Background recovery: ${asked > 0 ? `asked ${timeOf(asked)}, due about ${timeOf(rearmAt(asked, registeredAt()))}` : 'nothing asked'}${done ? `; last done ${timeOf(done.at)} (${done.count} that day${done.failed > 0 ? `, ${done.failed} timers not registered` : ''})` : ''}`);
+    const caught = rearmLog();
+    lines.push(caught.length ? `Wrong readings caught:\n  ${caught.join('\n  ')}` : 'Wrong readings caught: none');
     // The two timers behind the day's figure (tally.ts): everything, and the essentials' own. Each is the highest
     // checkpoint the phone has reported, so the real figure lies between it and the next one.
     const today = dayInput(settings.goalMinutes, periodStartOf(new Date(), settings.rechargeMinute));
@@ -2061,6 +2150,36 @@ export function testBurst(settings: Settings, topUpsSoFar: number): number {
     note('the test burst', error);
     return 0;
   }
+}
+
+/** The timer the test below borrows to have the phone make one report that cannot be true. Names must not contain "_". */
+const TEST_TRIP = 'pltrip';
+
+/**
+ * Test builds only: the same false burst, and then the phone is left to get
+ * over it by itself, as it has to when Plainlimit is closed (rearm.ts). For
+ * five minutes the app does not count again, whatever it sees. A timer of the
+ * test's own has the phone report one minute of use, which it does at once,
+ * and that report carries the request a real impossible one carries. So both
+ * of the extension's steps run on the real phone: it sets its own timer, and
+ * two to three minutes on (eleven after a registration) it forgets the burst and
+ * registers the day's timers again. The readout's "Wrong readings caught"
+ * says how it went. Returns how many false reports were saved.
+ */
+export function testRearm(settings: Settings, topUpsSoFar: number): number {
+  if (!SCREEN_TIME_AVAILABLE) return 0;
+  const saved = testBurst(settings, topUpsSoFar);
+  try {
+    testingRearmUntil = Date.now() + 5 * 60_000;
+    const plan = planFor(settings, topUpsSoFar);
+    // No day has had this many minutes: the report cannot be true, whenever it comes.
+    const request = { type: 'plainlimitRearmSoon', trip: { minutes: 100_000, after: [] }, ...rearmParts() };
+    DeviceActivity.configureActions({ activityName: TEST_TRIP, callbackName: 'eventDidReachThreshold', eventName: 'trip', actions: [request, { type: 'stopMonitoring', activityNames: [TEST_TRIP] }] as unknown as Action[] });
+    void DeviceActivity.startMonitoring(TEST_TRIP, { intervalStart: plan.start, intervalEnd: plan.end, repeats: true }, [{ eventName: 'trip', familyActivitySelection: EVERYTHING, threshold: spanOf(1), includesPastActivity: true }]).catch((error: unknown) => note('the test burst', error));
+  } catch (error) {
+    note('the test burst', error);
+  }
+  return saved;
 }
 
 export function testUncover(settings: Settings): void {

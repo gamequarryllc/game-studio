@@ -332,6 +332,8 @@ function checkHealth(doc: Doc): Doc {
     void screenTime.applyPlan(doc.settings, doc.day.topUps).then(() => store.tick(new Date()));
     return doc;
   }
+  // The phone is about to set counting up again by itself, a few minutes after the report that asked (rearm.ts): left to it.
+  if (state === 'miscounted' && screenTime.rearmPending(now)) return doc;
   // The phone sent a report that cannot be true (a burst of them, 24 November):
   // nothing locked on it, and the part of the day it stood for cannot lock until
   // counting is set up again. Done here by itself, once a battery, while the
