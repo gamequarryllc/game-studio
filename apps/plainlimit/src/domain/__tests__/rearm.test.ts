@@ -272,12 +272,16 @@ describe('the extension follows the same rule (the library patch)', () => {
     expect(body.indexOf('forKey: "plainlimit_rearm_ends")')).toBeGreaterThan(-1);
     expect(body.indexOf('forKey: "plainlimit_rearm_ends")')).toBeLessThan(body.indexOf('try center.startMonitoring'));
     expect(body.indexOf('the day is nearly over')).toBeLessThan(body.indexOf('try center.startMonitoring'));
+    // Without essentials, what belongs before empty does not run once empty is in: the day comes afresh in no order after a registration.
+    expect(app).toContain('unlessReported: emptyKey');
+    expect(run).toContain('if let keys = action["unlessReported"] as? [String], plainlimitReportedToday(keys: keys) {');
+    expect(patch).toContain('func plainlimitReportedToday(keys: [String]) -> Bool {');
     // What the day's end does is still written for the day's own timer alone, which is among those the extension registers.
     expect(app).toContain("DeviceActivity.configureActions({ activityName: plan.activity, callbackName: 'intervalDidEnd', actions: [...UNCOVER,");
     // The burst is forgotten and the registration noted before any timer is registered, so nothing reported afresh is forgotten with it.
     expect(body.indexOf('userDefaults?.removeObject(forKey: mark.key)')).toBeLessThan(body.indexOf('try center.startMonitoring'));
     expect(body.indexOf('forKey: "plainlimit_registered_at")')).toBeLessThan(body.indexOf('try center.startMonitoring'));
     // The patched library is what the build compiles (plugins/withTargets.js copies it by this stamp).
-    expect(read('plugins/withTargets.js')).toContain('patch 13');
+    expect(read('plugins/withTargets.js')).toContain('patch 14');
   });
 });

@@ -1131,9 +1131,15 @@ function writeCheckpointActions(plan: Plan, settings: Settings, now: Date) {
     callbackName: 'intervalDidEnd',
     actions: [{ type: 'plainlimitRearm', ...rearming }, { type: 'stopMonitoring', activityNames: [REARM_ACTIVITY] }] as unknown as Action[],
   });
+  // Without essentials nothing weighs one action against another (with them, `tally` does). After a registration
+  // the phone reports the day so far afresh, in no order: on 2 December empty came a second before the last cell.
+  // The last cell's screen goes away at a tap, so it must never come after the empty battery's: what belongs before
+  // empty does not run once empty has been reported today (the library patch, `plainlimitReportedToday`).
+  const emptyKey = plan.events.filter((e) => e.minutes >= plan.widget.goalMinutes).map((e) => eventKey(plan.activity, roundName(e.name, named)));
   for (const event of plan.events) {
     const notBefore = new Date(Math.max(lockNotBefore(dayStart, guard, event.minutes).getTime(), held));
-    const actions: PacedAction[] = event.actions.map((a) => ({ ...toAction(a), neverTriggerBefore: notBefore, ...(a.tally ? { tally: a.tally } : {}) }));
+    const beforeEmpty = plan.kept.length === 0 && event.minutes < plan.widget.goalMinutes && emptyKey.length > 0;
+    const actions: PacedAction[] = event.actions.map((a) => ({ ...toAction(a), neverTriggerBefore: notBefore, ...(a.tally ? { tally: a.tally } : {}), ...(beforeEmpty ? { unlessReported: emptyKey } : {}) }));
     if (actions.length > 0) {
       // Not faster than the clock (keepsPace): checked by the monitor extension
       // against the times of the reports before this one (patches/react-native-device-activity).
@@ -1252,7 +1258,7 @@ interface PaceSpec {
   mode?: 'onlyIfTooSoon';
 }
 
-type PacedAction = Action & { pace?: PaceSpec; tally?: Tally & { minutes?: number }; guardMinutes?: number };
+type PacedAction = Action & { pace?: PaceSpec; tally?: Tally & { minutes?: number }; guardMinutes?: number; unlessReported?: string[] };
 
 /** The day's timers in the order they are registered, which is the order the extension registers them again in (rearm.ts): the essentials' first. */
 const REARM_ORDER = [...KEPT_ACTIVITIES, ACTIVITY, TICKS_ACTIVITY, ...OVER_ACTIVITIES];

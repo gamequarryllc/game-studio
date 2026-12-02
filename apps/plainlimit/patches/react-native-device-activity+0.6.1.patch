@@ -45,10 +45,10 @@ index 8aee1f2..b15ef2e 100644
          // Deprecated iOS 15 API - uses completion handler
          try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
 diff --git a/node_modules/react-native-device-activity/ios/Shared.swift b/node_modules/react-native-device-activity/ios/Shared.swift
-index 4839430..d5aea4c 100644
+index 4839430..2508860 100644
 --- a/node_modules/react-native-device-activity/ios/Shared.swift
 +++ b/node_modules/react-native-device-activity/ios/Shared.swift
-@@ -110,10 +110,73 @@ func executeGenericAction(
+@@ -110,10 +110,85 @@ func executeGenericAction(
  ) {
    let type = action["type"] as? String
  
@@ -59,6 +59,18 @@ index 4839430..d5aea4c 100644
 +  if plainlimitEndOfRearm(triggeredBy: triggeredBy) {
 +    logger.log(
 +      "plainlimit rearm: skipping \(type ?? "action", privacy: .public) for \(triggeredBy, privacy: .public)"
++    )
++    return
++  }
++
++  // Plainlimit: an action that belongs before another checkpoint does not run
++  // once that checkpoint has been reported today. After the day is registered
++  // again the phone reports the day so far afresh, in no order (2 December:
++  // empty a second before the last cell), and the warning's screen, which a
++  // tap takes away, must not replace the empty battery's.
++  if let keys = action["unlessReported"] as? [String], plainlimitReportedToday(keys: keys) {
++    logger.log(
++      "plainlimit: skipping \(type ?? "action", privacy: .public) for \(triggeredBy, privacy: .public), a later checkpoint is in"
 +    )
 +    return
 +  }
@@ -122,7 +134,7 @@ index 4839430..d5aea4c 100644
    if type == "addCurrentToWhitelist" {
      var selection = getCurrentWhitelist()
  
-@@ -133,6 +196,32 @@ func executeGenericAction(
+@@ -133,6 +208,32 @@ func executeGenericAction(
      updateBlock(triggeredBy: "shieldAction")
    }
  
@@ -155,7 +167,7 @@ index 4839430..d5aea4c 100644
    if type == "blockSelection" {
      if let familyActivitySelectionId = action["familyActivitySelectionId"] as? String {
        if let activitySelection = getFamilyActivitySelectionById(id: familyActivitySelectionId) {
-@@ -296,6 +385,564 @@ func executeGenericAction(
+@@ -296,6 +397,579 @@ func executeGenericAction(
    }
  }
  
@@ -235,6 +247,21 @@ index 4839430..d5aea4c 100644
 +let plainlimitRearmEndsMs = 120_000.0
 +let plainlimitRearmWorkEndsMs = 300_000.0
 +let plainlimitRearmNotNearEndMs = 600_000.0
++
++/// Plainlimit: whether any of the reports kept under `keys` was made today
++/// (since the last recharge, or since counting began if that was later).
++func plainlimitReportedToday(keys: [String]) -> Bool {
++  CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
++  let plan = userDefaults?.dictionary(forKey: "plainlimit_plan")
++  let rechargeMinute = (plan?["rechargeMinute"] as? NSNumber)?.intValue ?? 360
++  let countFrom = (plan?["countFrom"] as? NSNumber)?.doubleValue ?? 0
++  let start = plainlimitDayStart(rechargeMinute: rechargeMinute, countFrom: countFrom, now: Date())
++  for key in keys {
++    let at = (userDefaults?.object(forKey: key) as? NSNumber)?.doubleValue ?? 0
++    if at >= start { return true }
++  }
++  return false
++}
 +
 +/// Plainlimit: whether these actions are for the end the phone reports when
 +/// the extension has just registered a timer again (rearm.ts, endOfRearm).
@@ -720,7 +747,7 @@ index 4839430..d5aea4c 100644
  func sendNotification(contents: [String: Any], placeholders: [String: String?]) {
    let content = UNMutableNotificationContent()
  
-@@ -1452,9 +2099,10 @@ func updateBlockInternal(
+@@ -1452,9 +2126,10 @@ func updateBlockInternal(
      store.shield.applicationCategories = .all(
        except: currentWhitelist.applicationTokens
      )
