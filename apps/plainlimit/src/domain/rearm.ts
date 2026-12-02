@@ -24,6 +24,15 @@
 //      it, notes the registration where the app, the locks and the widget all
 //      read it, and registers each of the day's timers again as it stands.
 //
+// A timer that is registered again reports the end of the stretch it
+// replaces, and the day's end is what takes the covers off. (2 December,
+// build 199: the app counted again at 12:29:31 AM, and the phone reported the
+// day's end at 12:29:32. The app put the covers up again itself, as it always
+// has after registering.) Nothing would put them back after the extension, so
+// for the timers it has just registered such an end runs nothing
+// (`endOfRearm`), and it leaves the day alone in its last ten minutes, where
+// the day's real end falls (`dayNearlyOver`).
+//
 // Registering can bring a burst of its own (that is what the guard is for). A
 // report the guard rules out asks as well, so the extension tries again once
 // the ten guarded minutes are over, three times a day at most. After that, and
@@ -63,6 +72,18 @@ export const REARMS_A_DAY = 3;
 
 /** How long a request stands: within it, another impossible report asks for nothing more, and the app leaves the counting to the extension. */
 export const REARM_STANDS_MS = 20 * 60 * 1000;
+
+/** How long after the day's timers are registered again an end reported for one of them is taken for the registration's, not the day's. On 2 December each came within two seconds. */
+export const REARM_ENDS_MS = 2 * 60 * 1000;
+
+/** The same while the registering is still going on: set before the work, in case the phone stops the extension half way, and shortened after it. */
+export const REARM_WORK_ENDS_MS = 5 * 60 * 1000;
+
+/** How close to the next recharge the extension leaves the day alone: longer than either stretch above, so an end it lets pass is never the day's own. */
+export const REARM_NOT_NEAR_END_MS = 10 * 60 * 1000;
+
+/** Where the extension notes the timers it has just registered again, and until when (`RearmEnds`). */
+export const REARM_ENDS_KEY = 'plainlimit_rearm_ends';
 
 /** Where the extension keeps what it has asked for and done (the app reads them for the readout). */
 export const REARM_ASKED_KEY = 'plainlimit_rearm_asked';
@@ -170,6 +191,26 @@ export function rearm(input: RearmInput): Rearmed {
   const settled = cutoff >= dayStart && !(input.registeredAt > 0 && cutoff - input.registeredAt < GUARD_MS);
   const note: Noted | null = settled && next !== undefined ? { at: cutoff, most: next + PACE_SLACK_MINUTES } : null;
   return { forget, note, guard: guardFor(note ?? input.noted, now, new Date(dayStart)), registeredAt: now, reReportsFrom: reReportsStart(now, dayStart, input.reReportsFrom, input.registeredAt) };
+}
+
+/** The timers the extension has just registered again, and until when an end reported for one of them is the registration's. */
+export interface RearmEnds {
+  until: number;
+  names: readonly string[];
+}
+
+/**
+ * Whether the end the phone reports for `activity` comes from the extension
+ * registering it again, not from the day ending: then none of what the day's
+ * end does may run (the covers would come off, with nothing to put them back).
+ */
+export function endOfRearm(activity: string, now: number, ends: RearmEnds | null): boolean {
+  return ends !== null && now <= ends.until && ends.names.includes(activity);
+}
+
+/** Whether the day is too near its end to be set up again: the next recharge arms every checkpoint anyway. */
+export function dayNearlyOver(now: number, nextRecharge: number): boolean {
+  return nextRecharge - now <= REARM_NOT_NEAR_END_MS;
 }
 
 /** What the extension leaves when it has set counting up again, for the app (screenTime.ts, health) and the readout. */

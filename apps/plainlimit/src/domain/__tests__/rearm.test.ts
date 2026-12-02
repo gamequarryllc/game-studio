@@ -4,13 +4,19 @@ import {
   REARM_ACTIVITY,
   REARM_ASKED_KEY,
   REARM_DONE_KEY,
+  REARM_ENDS_KEY,
+  REARM_ENDS_MS,
   REARM_LOG_KEY,
   REARM_MARGIN_MS,
+  REARM_NOT_NEAR_END_MS,
+  REARM_WORK_ENDS_MS,
   REARM_STANDS_MS,
   REARM_WAIT_MS,
   REARM_WORK_MS,
   REARMS_A_DAY,
   asks,
+  dayNearlyOver,
+  endOfRearm,
   impossible,
   rearm,
   rearmAt,
@@ -199,6 +205,34 @@ describe('the app and the extension take turns', () => {
 declare const require: (name: string) => { readFileSync(file: string, encoding: string): string; join(...parts: string[]): string };
 declare const __dirname: string;
 
+describe('whatever is covered stays covered (2 December, build 199: registering the day again made the phone report its end a second later)', () => {
+  const again = new Date(2026, 11, 2, 20, 11).getTime();
+  const day = [...KEPT_ACTIVITIES, ACTIVITY, TICKS_ACTIVITY, ...OVER_ACTIVITIES];
+
+  it('the end reported for a timer the extension has just registered runs nothing', () => {
+    // While the work goes on, and for two minutes after it.
+    const working = { until: again + REARM_WORK_ENDS_MS, names: day };
+    expect(endOfRearm(ACTIVITY, again + 1000, working)).toBe(true);
+    const done = { until: again + 4000 + REARM_ENDS_MS, names: day };
+    for (const name of day) expect(endOfRearm(name, again + 5000, done)).toBe(true);
+    // Its own timer's end is what does the work, and stops that timer: never held back.
+    expect(endOfRearm(REARM_ACTIVITY, again + 1000, done)).toBe(false);
+    // Nor an end at any other time, the day's own above all.
+    expect(endOfRearm(ACTIVITY, again + 4000 + REARM_ENDS_MS + 1000, done)).toBe(false);
+    expect(endOfRearm(ACTIVITY, again, null)).toBe(false);
+  });
+
+  it('the day is left alone in its last ten minutes, so the end let pass is never the day\'s own', () => {
+    const recharge = new Date(2026, 11, 3, 6, 0).getTime();
+    expect(dayNearlyOver(new Date(2026, 11, 3, 5, 49).getTime(), recharge)).toBe(false);
+    expect(dayNearlyOver(new Date(2026, 11, 3, 5, 50).getTime(), recharge)).toBe(true);
+    expect(dayNearlyOver(new Date(2026, 11, 3, 5, 58, 30).getTime(), recharge)).toBe(true);
+    // The day's timers end a minute before the recharge: both stretches are over before that.
+    expect(REARM_NOT_NEAR_END_MS).toBeGreaterThan(REARM_WORK_ENDS_MS + 60_000);
+    expect(REARM_WORK_ENDS_MS).toBeGreaterThanOrEqual(REARM_ENDS_MS);
+  });
+});
+
 describe('the extension follows the same rule (the library patch)', () => {
   const read = (file: string) => require('fs').readFileSync(require('path').join(__dirname, '../../..', file), 'utf8');
   const patch = read('patches/react-native-device-activity+0.6.1.patch');
@@ -211,6 +245,10 @@ describe('the extension follows the same rule (the library patch)', () => {
     expect(patch).toContain(`let plainlimitRearmsADay = ${REARMS_A_DAY}`);
     expect(patch).toContain(`let plainlimitRearmActivity = "${REARM_ACTIVITY}"`);
     expect(patch).toContain(`let plainlimitGuardMs = ${swift(GUARD_MS)}`);
+    expect(patch).toContain(`let plainlimitRearmEndsMs = ${swift(REARM_ENDS_MS)}`);
+    expect(patch).toContain(`let plainlimitRearmWorkEndsMs = ${swift(REARM_WORK_ENDS_MS)}`);
+    expect(patch).toContain(`let plainlimitRearmNotNearEndMs = ${swift(REARM_NOT_NEAR_END_MS)}`);
+    expect(patch).toContain(`"${REARM_ENDS_KEY}"`);
     for (const key of [REARM_ASKED_KEY, REARM_DONE_KEY, REARM_LOG_KEY, WIDGET_PLAN_KEY, 'plainlimit_known', 'plainlimit_guard', 'plainlimit_registered_at', 'plainlimit_rereports_from', 'plainlimit_tally']) expect(patch).toContain(`"${key}"`);
     // The timer's name is its own, and has no "_" (the library splits its saved keys on it).
     expect(REARM_ACTIVITY).not.toContain('_');
@@ -223,14 +261,23 @@ describe('the extension follows the same rule (the library patch)', () => {
     for (const part of ['type == "plainlimitRearmSoon"', 'type == "plainlimitRearm"', 'action["trip"]', 'action["guardMinutes"]', 'action["activities"]', 'action["notice"]', 'trip["minutes"]', 'func plainlimitImpossible(', 'func plainlimitGuarded(', 'func plainlimitRearmSoon(', 'func plainlimitRearm(']) {
       expect(patch).toContain(part);
     }
-    // It registers over the timer that stands and never stops one: a timer that is stopped reports its end, and the day's end takes the locks off.
+    // It registers over the timer that stands and never stops one.
     const body = patch.slice(patch.indexOf('func plainlimitRearm(action'), patch.indexOf('let plainlimitSettleMs'));
     expect(body).toContain('try center.startMonitoring(activity, during: schedule, events: again)');
     expect(body).not.toContain('stopMonitoring');
+    // The end the phone reports for each timer replaced runs nothing: checked before anything else an action could do, and noted before any timer is registered.
+    const run = patch.slice(patch.indexOf('let type = action["type"] as? String'), patch.indexOf('if type == "plainlimitRearmSoon"'));
+    expect(run.indexOf('if plainlimitEndOfRearm(triggeredBy: triggeredBy) {')).toBeGreaterThan(-1);
+    expect(run.indexOf('if plainlimitEndOfRearm(triggeredBy: triggeredBy) {')).toBeLessThan(run.indexOf('action["pace"]'));
+    expect(body.indexOf('forKey: "plainlimit_rearm_ends")')).toBeGreaterThan(-1);
+    expect(body.indexOf('forKey: "plainlimit_rearm_ends")')).toBeLessThan(body.indexOf('try center.startMonitoring'));
+    expect(body.indexOf('the day is nearly over')).toBeLessThan(body.indexOf('try center.startMonitoring'));
+    // What the day's end does is still written for the day's own timer alone, which is among those the extension registers.
+    expect(app).toContain("DeviceActivity.configureActions({ activityName: plan.activity, callbackName: 'intervalDidEnd', actions: [...UNCOVER,");
     // The burst is forgotten and the registration noted before any timer is registered, so nothing reported afresh is forgotten with it.
     expect(body.indexOf('userDefaults?.removeObject(forKey: mark.key)')).toBeLessThan(body.indexOf('try center.startMonitoring'));
     expect(body.indexOf('forKey: "plainlimit_registered_at")')).toBeLessThan(body.indexOf('try center.startMonitoring'));
     // The patched library is what the build compiles (plugins/withTargets.js copies it by this stamp).
-    expect(read('plugins/withTargets.js')).toContain('patch 12');
+    expect(read('plugins/withTargets.js')).toContain('patch 13');
   });
 });

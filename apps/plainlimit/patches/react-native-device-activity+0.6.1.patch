@@ -45,13 +45,24 @@ index 8aee1f2..b15ef2e 100644
          // Deprecated iOS 15 API - uses completion handler
          try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
 diff --git a/node_modules/react-native-device-activity/ios/Shared.swift b/node_modules/react-native-device-activity/ios/Shared.swift
-index 4839430..0a519fa 100644
+index 4839430..d5aea4c 100644
 --- a/node_modules/react-native-device-activity/ios/Shared.swift
 +++ b/node_modules/react-native-device-activity/ios/Shared.swift
-@@ -110,10 +110,62 @@ func executeGenericAction(
+@@ -110,10 +110,73 @@ func executeGenericAction(
  ) {
    let type = action["type"] as? String
  
++  // Plainlimit: a timer that is registered again reports the end of the
++  // stretch it replaces. When the extension did the registering
++  // (plainlimitRearm) that end is not the day's, and what the day's end does
++  // (the covers come off) must not run: nothing would put them back.
++  if plainlimitEndOfRearm(triggeredBy: triggeredBy) {
++    logger.log(
++      "plainlimit rearm: skipping \(type ?? "action", privacy: .public) for \(triggeredBy, privacy: .public)"
++    )
++    return
++  }
++
 +  // Plainlimit: an action carrying a pace rule runs only if its checkpoint came
 +  // no faster than the clock allows after the earlier ones (or, with mode
 +  // "onlyIfTooSoon", only if it came faster). See keepsPace in the app's
@@ -111,7 +122,7 @@ index 4839430..0a519fa 100644
    if type == "addCurrentToWhitelist" {
      var selection = getCurrentWhitelist()
  
-@@ -133,6 +185,32 @@ func executeGenericAction(
+@@ -133,6 +196,32 @@ func executeGenericAction(
      updateBlock(triggeredBy: "shieldAction")
    }
  
@@ -144,7 +155,7 @@ index 4839430..0a519fa 100644
    if type == "blockSelection" {
      if let familyActivitySelectionId = action["familyActivitySelectionId"] as? String {
        if let activitySelection = getFamilyActivitySelectionById(id: familyActivitySelectionId) {
-@@ -296,6 +374,518 @@ func executeGenericAction(
+@@ -296,6 +385,564 @@ func executeGenericAction(
    }
  }
  
@@ -216,6 +227,31 @@ index 4839430..0a519fa 100644
 +let plainlimitRearmsADay = 3
 +let plainlimitRearmStandsMs = 1_200_000.0
 +let plainlimitRearmActivity = "plrearm"
++/// ...how long after registering the day's timers again an end reported for
++/// one of them is taken for the registration's and not the day's, how long at
++/// most while the work is still going on, and how close to the day's real end
++/// the extension leaves the day alone, so the two can never be confused
++/// (rearm.ts: REARM_ENDS_MS, REARM_WORK_ENDS_MS, REARM_NOT_NEAR_END_MS).
++let plainlimitRearmEndsMs = 120_000.0
++let plainlimitRearmWorkEndsMs = 300_000.0
++let plainlimitRearmNotNearEndMs = 600_000.0
++
++/// Plainlimit: whether these actions are for the end the phone reports when
++/// the extension has just registered a timer again (rearm.ts, endOfRearm).
++/// The extension leaves the timers' names and the time until which this
++/// holds under "plainlimit_rearm_ends".
++func plainlimitEndOfRearm(triggeredBy: String) -> Bool {
++  let prefix = "actions_for_"
++  let suffix = "_intervalDidEnd"
++  guard triggeredBy.hasPrefix(prefix), triggeredBy.hasSuffix(suffix) else { return false }
++  let name = String(triggeredBy.dropFirst(prefix.count).dropLast(suffix.count))
++  CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
++  guard let ends = userDefaults?.dictionary(forKey: "plainlimit_rearm_ends"),
++    let until = (ends["until"] as? NSNumber)?.doubleValue,
++    let names = ends["names"] as? [String]
++  else { return false }
++  return Date().timeIntervalSince1970 * 1000 <= until && names.contains(name)
++}
 +
 +/// Plainlimit: a line for the test build's readout, a dozen kept, each with
 +/// the time it was written.
@@ -292,8 +328,10 @@ index 4839430..0a519fa 100644
 +/// day so far afresh and arms every checkpoint beyond it. Before that the
 +/// burst's reports are forgotten, the guard for the reports to come is worked
 +/// out from what was known before the burst, and the registration is noted
-+/// where the app, the locks and the widget read it. If it cannot be done the
-+/// notice is sent, and the app does it when it is opened.
++/// where the app, the locks and the widget read it. Whatever is covered stays
++/// covered: the end the phone reports for each timer replaced runs nothing.
++/// If it cannot be done the notice is sent, and the app does it when it is
++/// opened.
 +@available(iOS 15.0, *)
 +func plainlimitRearm(action: [String: Any], placeholders: [String: String?]) {
 +  CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
@@ -332,6 +370,14 @@ index 4839430..0a519fa 100644
 +  // before it. Registered from here it would take that use in.
 +  if countFrom > start {
 +    giveUp("the day counts from a start of its own")
++    return
++  }
++  // Not in the day's last minutes: the new day arms every checkpoint anyway,
++  // and the end the phone reports for a timer registered again (below) must
++  // never fall where the day's own end does.
++  let soon = date.addingTimeInterval(plainlimitRearmNotNearEndMs / 1000)
++  if plainlimitDayStart(rechargeMinute: rechargeMinute, countFrom: 0, now: soon) != start {
++    plainlimitRearmLog("not done: the day is nearly over")
 +    return
 +  }
 +  let done = userDefaults?.dictionary(forKey: "plainlimit_rearm_done")
@@ -467,14 +513,20 @@ index 4839430..0a519fa 100644
 +    "day": start, "count": doneCount + 1, "at": now, "failed": present.count
 +  ]
 +  userDefaults?.set(unfinished, forKey: "plainlimit_rearm_done")
++  // Each timer registered again reports the end of the stretch it replaces,
++  // and the day's end takes the covers off. The app puts them back after it
++  // registers; here nothing would. So for these timers an end reported from
++  // now on runs nothing (plainlimitEndOfRearm): for five minutes at most
++  // while the work goes on, then for two minutes after it.
++  let endsDuringWork: [String: Any] = ["until": now + plainlimitRearmWorkEndsMs, "names": present]
++  userDefaults?.set(endsDuringWork, forKey: "plainlimit_rearm_ends")
 +  CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
 +  plainlimitRearmLog("begun: \(present.count) timers, \(forgotten) reports forgotten")
 +
 +  // Each of the day's timers again, with the same checkpoints and the same
 +  // stretch of day, counting the day so far. In the order the app registers
 +  // them: the essentials' first, so their reports are not behind. Registered
-+  // over the one that stands, as the app does: a timer that is stopped
-+  // reports its end, and the day's end takes the locks off.
++  // over the one that stands, as the app does, never stopped first.
 +  var started = 0
 +  var failed: [String] = []
 +  for name in present {
@@ -512,6 +564,11 @@ index 4839430..0a519fa 100644
 +    "day": start, "count": doneCount + 1, "at": now, "failed": failed.count
 +  ]
 +  userDefaults?.set(doneRecord, forKey: "plainlimit_rearm_done")
++  let endsAfterWork: [String: Any] = [
++    "until": (Date().timeIntervalSince1970 * 1000).rounded() + plainlimitRearmEndsMs,
++    "names": present
++  ]
++  userDefaults?.set(endsAfterWork, forKey: "plainlimit_rearm_ends")
 +  CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
 +  let system = ProcessInfo.processInfo.operatingSystemVersion
 +  plainlimitRearmLog(
@@ -663,7 +720,7 @@ index 4839430..0a519fa 100644
  func sendNotification(contents: [String: Any], placeholders: [String: String?]) {
    let content = UNMutableNotificationContent()
  
-@@ -1452,9 +2042,10 @@ func updateBlockInternal(
+@@ -1452,9 +2099,10 @@ func updateBlockInternal(
      store.shield.applicationCategories = .all(
        except: currentWhitelist.applicationTokens
      )
