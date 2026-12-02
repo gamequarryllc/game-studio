@@ -227,6 +227,17 @@ export function doubtful(reports: readonly Report[], goalMinutes: number, round:
   });
 }
 
+/**
+ * When today's miscount began: the time of the first report that cannot be
+ * true, or null on a day without one. From then on the count has stood still
+ * for that part of the day (the phone reports a checkpoint once), so anything
+ * said to be known "by now" is only known of then.
+ */
+export function miscountedSince(reports: readonly Report[], goalMinutes: number, round: string, dayStart: Date, guard: Guard | null, registeredAt = 0, reReportsFrom = 0): number | null {
+  const wrong = doubtful(reports, goalMinutes, round, dayStart, guard, registeredAt, reReportsFrom);
+  return wrong.length > 0 ? Math.min(...wrong.map((r) => r.at)) : null;
+}
+
 /** Whether the phone has miscounted the day: a checkpoint that matters for the lock came too soon to be true (see `doubtful`). */
 export function miscounted(reports: readonly Report[], goalMinutes: number, round: string, dayStart: Date, guard: Guard | null, registeredAt = 0, reReportsFrom = 0): boolean {
   return doubtful(reports, goalMinutes, round, dayStart, guard, registeredAt, reReportsFrom).length > 0;

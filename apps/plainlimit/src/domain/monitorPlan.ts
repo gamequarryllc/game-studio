@@ -180,6 +180,25 @@ export const TOO_SOON_NOTICE = {
   body: 'Your iPhone counted more time than you used, so nothing locked. Tap to keep counting.',
 } as const;
 
+/**
+ * How many of the farthest rungs past the goal send that notice too, when
+ * they come too soon. The day's own checkpoints each send it, but past the
+ * goal they have all been reported, and the rungs' own pace is checked inside
+ * their tally, which says nothing to anyone. (1 December: every rung left was
+ * used up in a burst an hour after empty; nothing locked, nothing was said,
+ * and the phone stayed open past the goal until the app was next opened.) A
+ * burst takes every rung there is, so the last few are enough to catch one,
+ * and they are the ones a real day all but never reaches: twelve hours of
+ * essentials on top of the goal. A few, not one, since they come in no order
+ * and the notification is the same one each time.
+ */
+export const TRIP_WIRES = 3;
+
+/** The rungs past the goal that send the wrong-reading notice (`TRIP_WIRES`). */
+export function tripWires<T>(over: readonly T[]): T[] {
+  return over.slice(Math.max(0, over.length - TRIP_WIRES));
+}
+
 /** The notification that carries someone from the empty screen to the unlock: sums, or whichever way is chosen. */
 export function puzzleNotice(step: EarnStep): { title: string; body: string; route: string } {
   return { title: 'Earn more time', body: `Tap to ${offerWords(step)}.`, route: '/puzzle' };

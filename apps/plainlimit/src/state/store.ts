@@ -341,8 +341,8 @@ function checkHealth(doc: Doc): Doc {
     // Kept here as well as on the phone, so a phone that will not save it cannot set off one recount after another.
     recountedFor = doc.day.periodStart;
     screenTime.markRecounted(new Date(doc.day.periodStart));
-    // What is known now guards the registration that follows (see `Guard`).
-    screenTime.noteKnown(doc.settings);
+    // What was known when the miscount began guards the registration that follows (see `Guard`, and `noteKnown` for why not "now").
+    screenTime.noteKnown(doc.settings, new Date(), true);
     void screenTime.countAgain(doc.settings, doc.day.topUps, new Date(doc.day.periodStart)).then(() => redrawAndLookAgain());
     return doc;
   }
@@ -686,6 +686,8 @@ export const store = {
   /** The phone miscounted: forget its impossible reports and count the day again. */
   async countAgain(): Promise<boolean> {
     const doc = snapshot.doc;
+    // As when the app does it by itself (checkHealth): guarded by what was known when the miscount began.
+    screenTime.noteKnown(doc.settings, new Date(), true);
     const ok = await screenTime.countAgain(doc.settings, doc.day.topUps, new Date(doc.day.periodStart));
     redrawAndLookAgain();
     return ok;

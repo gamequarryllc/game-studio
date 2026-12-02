@@ -4,7 +4,7 @@ import * as DeviceActivity from 'react-native-device-activity';
 import type { Action, ShieldAction, ShieldActions, ShieldConfiguration } from 'react-native-device-activity';
 
 import { GUARD_MS, PICKS_QUIET_MS, guardFor, paceRules, reReportsStart, roundName, splitName, mostByNow, type Noted } from '@/domain/checkpoints';
-import { countDay, doubtful, everythingCounted, keptCounted, miscounted, roundSettled, roundStanding, withFloor, type DayInput, type Report, type Rounds } from '@/domain/reports';
+import { countDay, doubtful, everythingCounted, keptCounted, miscounted, miscountedSince, roundSettled, roundStanding, withFloor, type DayInput, type Report, type Rounds } from '@/domain/reports';
 import { nextRecharge, periodStart as periodStartOf } from '@/domain/day';
 import { essentialsAtRecharge, withApps, withEssentials, type AppsChange, type EssentialsChange, type Lists } from '@/domain/essentials';
 import { LADDER, SETTLE_MS, figureSure, overRungs, type Tally } from '@/domain/tally';
@@ -24,6 +24,7 @@ import {
   puzzleNotice,
   rgbOf,
   topUpWindow,
+  tripWires,
   TOO_SOON_NOTICE,
   type ButtonEffect,
   type PlanAction,
@@ -881,19 +882,32 @@ export async function applyMorning(morning: Morning | undefined, due: boolean, s
  * counted by now (see `mostByNow`): what the guard after the next
  * registration is worked out from. Nothing is noted once its last checkpoint
  * is passed.
+ *
+ * After a miscount (`afterMiscount`, asked for by whoever is about to count
+ * again) the figure is noted as of when the miscount began, not as of now.
+ * The phone reports a checkpoint once, so a burst of impossible reports
+ * leaves it nothing more to say and the count stands still: "not reported
+ * yet" stops meaning "not reached yet". (1 December: the burst came at 8:08
+ * PM and the app was opened at 11:04 PM. Noted as of 11:04, the burst's
+ * figure would have guarded the count that followed as if nothing had been
+ * used in those three hours: the phone's real reports for them could not be
+ * true either, and the battery would not have emptied.)
  */
-export function noteKnown(settings: Settings, now = new Date()) {
+export function noteKnown(settings: Settings, now = new Date(), afterMiscount = false) {
   if (!SCREEN_TIME_AVAILABLE) return;
-  // Right after counting is set up the phone is still sending reports for time
-  // already used, so "not reported yet" does not yet mean "not reached yet".
-  // And the figure noted before the registration is the one guarding it.
-  if (now.getTime() - registeredAt() < GUARD_MS) return;
   try {
     const goal = roundGoal(settings.goalMinutes);
-    const counted = everythingCounted(dayInput(settings.goalMinutes, periodStartOf(now, settings.rechargeMinute)));
+    const periodStart = periodStartOf(now, settings.rechargeMinute);
+    const since = afterMiscount ? miscountedSince(phoneReports(), goal, round(), dayStartOf(periodStart), savedGuard(), registeredAt(), reReportsFrom()) : null;
+    const at = since ?? now.getTime();
+    // Right after counting is set up the phone is still sending reports for time
+    // already used, so "not reported yet" does not yet mean "not reached yet".
+    // And the figure noted before the registration is the one guarding it.
+    if (at - registeredAt() < GUARD_MS) return;
+    const counted = everythingCounted(dayInput(settings.goalMinutes, periodStart));
     const most = mostByNow(goal, counted, 20, hasEssentials() ? overRungs(goal).map((x) => x.minutes) : []);
     if (most === null) return;
-    save('noted', { at: now.getTime(), most } satisfies Noted);
+    save('noted', { at, most } satisfies Noted);
   } catch {
     // Without it the guard falls back to the time since the recharge.
   }
@@ -1121,9 +1135,24 @@ function writeCheckpointActions(plan: Plan, settings: Settings, now: Date) {
   }
   // The rungs past the goal. Their pace is checked from the one list in `tally` (`minutes` asks for it): a list with
   // each of their actions would be most of a megabyte in the settings the monitor extension has to load.
+  // The farthest of them also say so when they come too soon (monitorPlan.ts, `TRIP_WIRES`): paced against the day's
+  // start and its own checkpoints, a short list. Not held back to when the rung could first be true, as a lock is:
+  // coming before that is the very thing to catch. Only the ten minutes after a registration are left out, when the
+  // phone is known to send false reports (`Guard`) and the app is open to see them.
+  const wires = new Set(tripWires(plan.over).map((x) => x.name));
+  const anchors = [{ name: `events_${plan.activity}_intervalDidStart`, minutes: 0 }, ...plan.events.map((e) => ({ name: eventKey(plan.activity, roundName(e.name, named)), minutes: e.minutes }))];
+  const wireNotBefore = new Date(Math.max(held, registered > 0 ? registered + GUARD_MS : 0));
   for (const event of plan.over) {
     const notBefore = new Date(Math.max(lockNotBefore(dayStart, guard, event.minutes).getTime(), held));
     const actions: PacedAction[] = event.actions.map((a) => ({ ...toAction(a), neverTriggerBefore: notBefore, ...(a.tally ? { tally: { ...a.tally, minutes: event.minutes } } : {}) }));
+    if (wires.has(event.name)) {
+      actions.push({
+        type: 'sendNotification',
+        payload: { identifier: TOO_SOON_NOTICE.id, title: TOO_SOON_NOTICE.title, body: TOO_SOON_NOTICE.body, sound: 'default', userInfo: {} },
+        neverTriggerBefore: wireNotBefore,
+        pace: { skipFrom: reReportsFrom(), skipTo: registered > 0 ? registered + GUARD_MS : 0, after: paceRules(event.minutes, anchors).map((r) => ({ key: r.name, ms: r.ms })), mode: 'onlyIfTooSoon' },
+      } as PacedAction);
+    }
     DeviceActivity.configureActions({ activityName: event.activity, callbackName: 'eventDidReachThreshold', eventName: roundName(event.name, named), actions: actions as Action[] });
   }
   if (plan.kept.length === 0) {
@@ -2000,6 +2029,38 @@ export { COUNTED_ID };
  */
 export function testCover(settings: Settings, topUpsSoFar: number): void {
   coverEmptyNow(settings, topUpsSoFar, false);
+}
+
+/**
+ * Test builds only: makes the phone look as it did on 1 December, when iOS
+ * reported every checkpoint it had left within a minute. Saves a report,
+ * timed now, for each checkpoint not reported today that could not be true
+ * now (the rungs past the goal and the essentials' rungs; without essentials,
+ * the day's own). Only those: one that could be true would be counted, and
+ * would stay counted. The app should take none of it for use, count again by
+ * itself (once a battery; after that Today offers Count again) and lock as it
+ * would have. Returns how many it saved.
+ */
+export function testBurst(settings: Settings, topUpsSoFar: number): number {
+  if (!SCREEN_TIME_AVAILABLE) return 0;
+  try {
+    const now = Date.now();
+    const named = round();
+    const start = dayStartOf(periodStartOf(new Date(now), settings.rechargeMinute));
+    const real = phoneReports();
+    const today = new Set(real.filter((r) => r.at >= start.getTime()).map((r) => r.name));
+    const plan = planFor(settings, topUpsSoFar);
+    const left = (plan.over.length > 0 ? [...plan.over, ...plan.kept] : plan.events.map((e) => ({ activity: plan.activity, name: e.name })))
+      .map((e) => ({ key: eventKey(e.activity, roundName(e.name, named)), name: roundName(e.name, named), at: now }))
+      .filter((e) => !today.has(e.name));
+    const wrong = new Set(doubtful([...real.filter((r) => !left.some((e) => e.name === r.name)), ...left], roundGoal(settings.goalMinutes), named, start, savedGuard(), registeredAt(), reReportsFrom()).map((r) => r.name));
+    const fake = left.filter((e) => wrong.has(e.name));
+    for (const e of fake) DeviceActivity.userDefaultsSet(e.key, now);
+    return fake.length;
+  } catch (error) {
+    note('the test burst', error);
+    return 0;
+  }
 }
 
 export function testUncover(settings: Settings): void {

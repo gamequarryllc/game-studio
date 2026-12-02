@@ -259,6 +259,8 @@ describe('the home screen widget agrees with the app', () => {
     expect(read('platform/saved.ts')).toContain("tally: 'plainlimit_tally'");
     expect(patch).toContain('"plainlimit_tally"');
     expect(read('platform/screenTime.ts')).toContain("const DONE_PREFIX = 'plainlimit_done_';");
+    // The farthest rungs past the goal send the wrong-reading notice when a burst takes them, paced against the day's start and its own checkpoints.
+    for (const part of ['tripWires(plan.over)', '`events_${plan.activity}_intervalDidStart`', "mode: 'onlyIfTooSoon' },"]) expect(read('platform/screenTime.ts')).toContain(part);
     expect(patch).toContain('"plainlimit_done_\\(name)~\\(inRound)"');
     expect(patch).toContain('"plainlimit_done_\\(mark)~\\(inRound)"');
     // Which reports redraw the widget: not the essentials' own, nor the minute ones. The patch knows each ladder's timers by their first five letters.

@@ -6,7 +6,7 @@ import { refusalNeedsAlert, refusalWords } from '@/domain/access';
 import { clockLabel } from '@/domain/day';
 import { settingsLockedNotice } from '@/domain/record';
 import { askToNotify } from '@/platform/notices';
-import { DEV_TOOLS, MOCK_PHONE, SCREEN_TIME_AVAILABLE, STORE_SHOTS, diagnostics, historyLog, isOn, permission, refusal, testCover, testUncover } from '@/platform/screenTime';
+import { DEV_TOOLS, MOCK_PHONE, SCREEN_TIME_AVAILABLE, STORE_SHOTS, diagnostics, historyLog, isOn, permission, refusal, testBurst, testCover, testUncover } from '@/platform/screenTime';
 import { settingsLocked, store, useDoc } from '@/state/store';
 import { BigButton, Card, IconTile, Label, tiles } from '@/ui/kit';
 import { c } from '@/ui/theme';
@@ -150,6 +150,17 @@ export function TestBuildTools() {
         label="Unlock (test)"
         onPress={() => {
           testUncover(store.get().doc.settings);
+          readAgain();
+        }}
+      />
+      {/* 1 December: iOS reported every checkpoint left within a minute, and nothing locked after it. This saves such reports, so the recovery can be watched. */}
+      <BigButton
+        quiet
+        label="False burst (test)"
+        onPress={() => {
+          const { settings, day } = store.get().doc;
+          testBurst(settings, day.topUps);
+          store.tick(new Date());
           readAgain();
         }}
       />

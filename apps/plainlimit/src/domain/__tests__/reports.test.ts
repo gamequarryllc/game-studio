@@ -1,7 +1,7 @@
 import { asGuard, believable, checkpointsFor, GUARD_MS, guardFor, guardFrom, judgedFrom, keepsPace, minuteTicksFor, mostByNow, paceRules, PACE_SLACK_MINUTES, reReportsStart, roundName, type Guard } from '../checkpoints';
-import { earliestTrue, lockNotBefore } from '../monitorPlan';
-import { countDay, doubtful, everythingCounted, keptCounted, keptMarksOf, marksOf, miscounted, roundSettled, roundStanding, withFloor, type Report, type Rounds } from '../reports';
-import { SETTLE_MS, overRungs } from '../tally';
+import { earliestTrue, lockNotBefore, tripWires, TRIP_WIRES } from '../monitorPlan';
+import { countDay, doubtful, everythingCounted, keptCounted, keptMarksOf, marksOf, miscounted, miscountedSince, roundSettled, roundStanding, withFloor, type Report, type Rounds } from '../reports';
+import { SETTLE_MS, keptRungs, overRungs } from '../tally';
 
 /** A clock for one day in November 2026, in milliseconds. */
 const november = (date: number) => (h: number, m = 0, s = 0) => new Date(2026, 10, date, h, m, s).getTime();
@@ -356,12 +356,14 @@ describe('replaying real days', () => {
     expect(roundSettled(everything, { ...before, kept: false }, dayStart, clock(15, 0, 8))).toBe(true);
   });
 
-  it('1 December, build 194: a burst of rungs past the goal and essentials\' rungs, after empty, makes the app count again', () => {
-    // Goal 3:00 with essentials, registered the night before. The cells, the
-    // last warning and empty all came at their times; the essentials' rungs a
-    // minute apart. At 8:08 PM the phone sent rungs past the goal up to 8
-    // hours and essentials' rungs up to 6, within a minute. At 10:55 PM Today
-    // showed "Getting low" (the app's 2:20) beside the phone's own 2:59.
+  /**
+   * 1 December, builds 194 to 197. Goal 3:00 with essentials, registered the
+   * night before. The cells, the last warning and empty all came at their
+   * times; the essentials' rungs a minute apart. At 8:08 PM the phone sent
+   * rungs past the goal up to 8 hours and essentials' rungs up to 6, within a
+   * minute.
+   */
+  const december1 = () => {
     const clock = (h: number, m: number, sec = 0) => new Date(2026, 11, 1, h, m, sec).getTime();
     const dayStart = clock(6, 0);
     const registeredAt = new Date(2026, 10, 30, 0, 21, 18).getTime();
@@ -390,8 +392,12 @@ describe('replaying real days', () => {
       report('x32', 'r', clock(20, 9, 10)), report('k220', 'r', clock(20, 9, 10)), report('k105', 'r', clock(20, 9, 10)), report('x58', 'r', clock(20, 9, 10)),
       report('k110', 'r', clock(20, 9, 11)), report('x160', 'r', clock(20, 9, 11)), report('k300', 'r', clock(20, 9, 11)), report('k360', 'r', clock(20, 9, 11)),
     ];
-    const reports = [...real, ...burst];
-    const rounds: Rounds = { ...oneRound('r'), kept: true };
+    return { clock, dayStart, registeredAt, real, burst, reports: [...real, ...burst], rounds: { ...oneRound('r'), kept: true } as Rounds };
+  };
+
+  it('1 December, build 194: a burst of rungs past the goal and essentials\' rungs, after empty, makes the app count again', () => {
+    // At 10:55 PM Today showed "Getting low" (the app's 2:20) beside the phone's own 2:59.
+    const { clock, dayStart, registeredAt, real, reports, rounds } = december1();
     const now = clock(22, 55);
     // Before the burst nothing is wrong, and the battery stood at two cells.
     expect(doubtful(real, 180, 'r', new Date(dayStart), null, registeredAt)).toEqual([]);
@@ -406,6 +412,66 @@ describe('replaying real days', () => {
     // Up to build 197 only the cells, the warnings and empty were judged, and they had all come at their times.
     const ownOnly = new Set(checkpointsFor(180).map((c) => roundName(c.id, 'r')));
     expect(wrong.filter((name) => ownOnly.has(name))).toEqual([]);
+  });
+
+  it('1 December: counted again three hours after the burst, the battery empties (11:04 PM, 3:08 used of 3:00 and nothing locked)', () => {
+    const { clock, dayStart, registeredAt, reports, rounds } = december1();
+    const start = new Date(dayStart);
+    // The miscount began with the burst's first report, and what is known is known of then.
+    const since = miscountedSince(reports, 180, 'r', start, null, registeredAt);
+    expect(since).toBe(clock(20, 8, 17));
+    const counted = everythingCounted({ reports, goalMinutes: 180, dayStart, rounds, guard: null, now: clock(23, 4, 47), registeredAt });
+    const most = mostByNow(180, counted, 20, overRungs(180).map((x) => x.minutes)) as number;
+    expect(most).toBeLessThan(230);
+
+    // 11:05 PM: the app counts again. The impossible reports are forgotten and
+    // the phone reports the day so far afresh: 4:23 of everything (3:08 used
+    // and 1:15 of essentials), both timers at once.
+    const again = clock(23, 5);
+    const reReportsFrom = reReportsStart(again, dayStart, 0, registeredAt);
+    const wrong = new Set(names(doubtful(reports, 180, 'r', start, null, registeredAt)));
+    const fresh = [
+      ...[...checkpointsFor(180), ...minuteTicksFor(180), ...overRungs(180)].filter((c) => c.minutes <= 263),
+      ...keptRungs().filter((k) => k.minutes <= 75),
+    ].map((c, i) => report(c.id, 'r', again + 5000 + (i % 30) * 1000));
+    const reReported = new Set(fresh.map((r) => r.name));
+    const after = [...reports.filter((r) => !wrong.has(r.name) && !reReported.has(r.name)), ...fresh];
+    const day = (guard: Guard | null) => ({ reports: after, goalMinutes: 180, dayStart, rounds, guard, now: again + SETTLE_MS + 2000, registeredAt: again, reReportsFrom });
+
+    // Guarded by what was known when the burst came, every report of the hours since can be true: empty, and nothing doubted.
+    const guard = guardFor({ at: since as number, most }, again, start);
+    expect(countDay(day(guard))).toBe(180);
+    expect(doubtful(after, 180, 'r', start, guard, again, reReportsFrom)).toEqual([]);
+
+    // Guarded by the same figure noted as of 11:04 PM (up to build 198), the
+    // real reports past it could not be true: short of the goal, nothing
+    // locked, and the day judged miscounted a second time.
+    const stale = guardFor({ at: clock(23, 4, 47), most }, again, start);
+    expect(countDay(day(stale))).toBeLessThan(180);
+    expect(doubtful(after, 180, 'r', start, stale, again, reReportsFrom).length).toBeGreaterThan(0);
+  });
+
+  it('1 December: the farthest rungs past the goal say so when a burst takes them (nothing was said, and nothing locked until the app was opened)', () => {
+    const { clock, registeredAt, real } = december1();
+    // The last few rungs carry the notice: with a 3-hour goal, 10, 11 and 12 hours past it.
+    const wires = tripWires(overRungs(180));
+    expect(wires.map((x) => x.id)).toEqual(['x600', 'x660', 'x720']);
+    expect(wires).toHaveLength(TRIP_WIRES);
+    // Paced against the day's start (reported at 6:09 AM) and the day's own checkpoints, as screenTime.ts writes it.
+    const anchors = [{ name: 'start', minutes: 0 }, ...checkpointsFor(180).map((c) => ({ name: roundName(c.id, 'r'), minutes: c.minutes }))];
+    const stored = { start: clock(6, 9, 4), ...Object.fromEntries(real.map((r) => [r.name, r.at])) };
+    // In the burst they came at 8:08 PM, hours before they could: each of them sends the notice.
+    for (const [id, at] of [['x600', clock(20, 8, 42)], ['x660', clock(20, 8, 26)], ['x720', clock(20, 8, 53)]] as const) {
+      const rung = wires.find((x) => x.id === id);
+      expect(phoneSaysTooSoon(paceRules(rung?.minutes ?? 0, anchors), stored, at, registeredAt, registeredAt + GUARD_MS)).toBe(true);
+    }
+    // A rung really reached says nothing: a day on the phone from 6 AM, the goal passed at 9:30 AM, 13 hours of everything by 7:35 PM.
+    const heavy = { start: clock(6, 0, 5), ...Object.fromEntries(checkpointsFor(180).map((c) => [roundName(c.id, 'r'), clock(6, 0) + (c.minutes + 30) * 60000])) };
+    expect(phoneSaysTooSoon(paceRules(780, anchors), heavy, clock(19, 35), registeredAt, registeredAt + GUARD_MS)).toBe(false);
+    // Nor do the reports the phone makes again after a registration: their times are left out.
+    const again = clock(21, 0);
+    const reReported = Object.fromEntries(Object.keys(stored).map((name) => [name, again + 3000]));
+    expect(phoneSaysTooSoon(paceRules(780, anchors), reReported, again + GUARD_MS + 60000, again, again + GUARD_MS)).toBe(false);
   });
 
   it('a finished day is closed from reports before its end', () => {
