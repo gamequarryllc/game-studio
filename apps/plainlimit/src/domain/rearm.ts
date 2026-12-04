@@ -16,8 +16,16 @@
 // for each report, does it too:
 //
 //   1. A report that cannot be true (`impossible`) asks for it (`askedAt`).
-//      Only a few checkpoints ask: the day's own, and the farthest rungs of
-//      each ladder (monitorPlan.ts, TRIP_WIRES). A burst takes them all.
+//      Every checkpoint that matters for the lock asks: the day's own, and
+//      every rung of each ladder (`rungImpossible`). Up to build 203 only the
+//      farthest rungs did (monitorPlan.ts, TRIP_WIRES), since a burst takes
+//      them all. But it is not only bursts that are refused. (3 December,
+//      build 203: the phone's count ran steadily ahead of the clock, and
+//      every rung from the 22nd past the goal on came too soon after a report
+//      44 minutes before, the rung that locks among them. The farthest were
+//      hours off: nothing asked, nothing locked, and at 11:16 PM the phone's
+//      own figure said 4:26 used of 4:15.) A refused report is one the phone
+//      will not make again, so none of them may be the end of the matter.
 //   2. Between two and three minutes on, when the burst has arrived in full, a timer of its own
 //      (`REARM_ACTIVITY`) wakes the extension again. It forgets the burst,
 //      works out the guard for the reports to come from what was known before
@@ -44,7 +52,8 @@
 // `plainlimitRearm`), and src/domain/__tests__/rearm.test.ts replays real days
 // through it.
 
-import { GUARD_MS, PACE_SLACK_MINUTES, believable, guardFor, judgedFrom, reReportsStart, type Guard, type Noted, type Pace } from './checkpoints';
+import { GUARD_MS, PACE_SLACK_MINUTES, believable, guardFor, judgedFrom, keepsPace, reReportsStart, type Guard, type Mark, type Noted, type Pace } from './checkpoints';
+import { SETTLE_MS } from './tally';
 import { earliestTrue } from './monitorPlan';
 
 /** The timer that wakes the monitor extension to set counting up again. Names must not contain "_". */
@@ -89,6 +98,8 @@ export const REARM_ENDS_KEY = 'plainlimit_rearm_ends';
 export const REARM_ASKED_KEY = 'plainlimit_rearm_asked';
 export const REARM_DONE_KEY = 'plainlimit_rearm_done';
 export const REARM_LOG_KEY = 'plainlimit_rearm_log';
+/** When the extension last said it could not do the work, and sent the notice (`asks`). */
+export const REARM_SAID_KEY = 'plainlimit_rearm_said';
 
 /** A pace rule as the phone keeps it: at least `ms` after the report saved under `key`. */
 export interface TripRule {
@@ -113,9 +124,31 @@ export function impossible(minutes: number, now: number, dayStart: number, rules
   });
 }
 
-/** Whether an impossible report at `now` asks for anything: not while an earlier request stands. */
-export function asks(now: number, askedAt: number): boolean {
-  return !(askedAt > 0 && now >= askedAt && now - askedAt < REARM_STANDS_MS);
+/**
+ * The same for a rung, which carries no rules of its own (they would be most
+ * of a megabyte): it is paced against today's reports of its own timer, as
+ * the phone keeps them in one list (screenTime.ts, `tally`; the library
+ * patch, `plainlimitOutOfPace`). Not in the settling after a registration:
+ * the phone reports the day afresh then, in no order, and a rung can come
+ * before the reports it would be paced against have their new times. The
+ * guard judges those.
+ */
+export function rungImpossible(minutes: number, now: number, dayStart: number, earlier: readonly Mark[], registeredAt: number, reReportsFrom: number, guard: Guard | null = null): boolean {
+  if (now < earliestTrue(judgedFrom(new Date(dayStart), guard, new Date(now)), minutes).getTime()) return true;
+  if (registeredAt > 0 && now >= registeredAt && now <= registeredAt + SETTLE_MS) return false;
+  return !keepsPace(minutes, now, earlier, registeredAt, PACE_SLACK_MINUTES, reReportsFrom);
+}
+
+/**
+ * Whether an impossible report at `now` asks for anything: not while an
+ * earlier request stands. Nor once the extension has said today that it
+ * cannot do the work (`saidAt`: three times done already, or no way to do
+ * it) and the app has not registered the day since: every refused rung asks,
+ * and the notice that brings the person to the app must not come with each.
+ */
+export function asks(now: number, askedAt: number, saidAt = 0, registeredAt = 0, dayStart = 0): boolean {
+  if (askedAt > 0 && now >= askedAt && now - askedAt < REARM_STANDS_MS) return false;
+  return !(saidAt > registeredAt && saidAt <= now && saidAt >= dayStart);
 }
 
 /**

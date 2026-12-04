@@ -4,7 +4,7 @@ import * as DeviceActivity from 'react-native-device-activity';
 import type { Action, ShieldAction, ShieldActions, ShieldConfiguration } from 'react-native-device-activity';
 
 import { GUARD_MS, PICKS_QUIET_MS, guardFor, paceRules, reReportsStart, roundName, splitName, mostByNow, type Noted } from '@/domain/checkpoints';
-import { countDay, doubtful, everythingCounted, keptCounted, miscounted, miscountedSince, roundSettled, roundStanding, withFloor, type DayInput, type Report, type Rounds } from '@/domain/reports';
+import { countDay, doubtful, everythingCounted, keptCounted, miscounted, miscountedSince, refusedSummary, roundSettled, roundStanding, withFloor, type DayInput, type Report, type Rounds } from '@/domain/reports';
 import { nextRecharge, periodStart as periodStartOf } from '@/domain/day';
 import { essentialsAtRecharge, withApps, withEssentials, type AppsChange, type EssentialsChange, type Lists } from '@/domain/essentials';
 import { LADDER, SETTLE_MS, figureSure, overRungs, type Tally } from '@/domain/tally';
@@ -1136,6 +1136,12 @@ function writeCheckpointActions(plan: Plan, settings: Settings, now: Date) {
   const rearming = rearmParts();
   const trip = (minutes: number, rules: { name: string; ms: number }[]): PacedAction =>
     ({ type: 'plainlimitRearmSoon', trip: { minutes, after: rules.map((r) => ({ key: r.name, ms: r.ms })) }, ...rearming, ...(held > now.getTime() ? { neverTriggerBefore: new Date(held) } : {}) }) as unknown as PacedAction;
+  // The same for a rung, which carries no rules of its own: the extension paces it against its timer's reports as the
+  // one list in `tally` has them (`plainlimitOutOfPace`). Every rung asks, not only the farthest. (3 December, build
+  // 203: the phone's count ran steadily ahead of the clock, and every rung from the 22nd past the goal on was refused,
+  // the one that locks among them. The farthest three were hours off, so nothing asked and nothing locked.)
+  const rungTrip = (minutes: number, list: 'everything' | 'kept'): PacedAction =>
+    ({ type: 'plainlimitRearmSoon', trip: { minutes, list }, ...rearming, ...(held > now.getTime() ? { neverTriggerBefore: new Date(held) } : {}) }) as unknown as PacedAction;
   // The timer the extension sets for it: at its end counting is set up again, and the timer stopped.
   DeviceActivity.configureActions({
     activityName: REARM_ACTIVITY,
@@ -1166,24 +1172,28 @@ function writeCheckpointActions(plan: Plan, settings: Settings, now: Date) {
   }
   // The rungs past the goal. Their pace is checked from the one list in `tally` (`minutes` asks for it): a list with
   // each of their actions would be most of a megabyte in the settings the monitor extension has to load.
-  // The farthest of them also ask for counting to be set up again when they cannot be true (monitorPlan.ts,
-  // `TRIP_WIRES`): past the goal the day's own checkpoints have all been reported, and a burst takes every rung
-  // there is. Those few are paced against the day's start and every checkpoint of the everything timer, the burst's
-  // own lower rungs among them: several hours' worth of rungs inside a minute cannot be true on any day.
+  // Each of them also asks for counting to be set up again when it cannot be true (`rungTrip`). The farthest
+  // (monitorPlan.ts, `TRIP_WIRES`) carry their rules with them instead: past the goal the day's own checkpoints have
+  // all been reported, and a burst takes every rung there is. Those few are paced against the day's start and every
+  // checkpoint of the everything timer, the burst's own lower rungs among them: several hours' worth of rungs inside
+  // a minute cannot be true on any day.
   const dayStarted = { name: `events_${plan.activity}_intervalDidStart`, minutes: 0 };
   const wires = new Set(tripWires(plan.over).map((x) => x.name));
   const anchors = [dayStarted, ...all];
   for (const event of plan.over) {
     const notBefore = new Date(Math.max(lockNotBefore(dayStart, guard, event.minutes).getTime(), held));
     const actions: PacedAction[] = event.actions.map((a) => ({ ...toAction(a), neverTriggerBefore: notBefore, guardMinutes: event.minutes, ...(a.tally ? { tally: { ...a.tally, minutes: event.minutes } } : {}) }));
-    if (wires.has(event.name)) actions.push(trip(event.minutes, paceRules(event.minutes, anchors)));
+    actions.push(wires.has(event.name) ? trip(event.minutes, paceRules(event.minutes, anchors)) : rungTrip(event.minutes, 'everything'));
     DeviceActivity.configureActions({ activityName: event.activity, callbackName: 'eventDidReachThreshold', eventName: roundName(event.name, named), actions: actions as Action[] });
   }
-  // The essentials' own rungs carry nothing else, but their farthest ask too, paced against the day's start and the
-  // rungs below: a burst that took only their timer would leave the essentials' minutes unknown, and no room to lock.
+  // The essentials' own rungs carry nothing else, but they ask too, paced against the rungs below (the farthest
+  // against the day's start as well): a rung of theirs that is refused leaves the essentials' minutes short of what
+  // they are, and those minutes would then use the battery.
   const keptAnchors = [dayStarted, ...plan.kept.map((k) => ({ name: eventKey(k.activity, roundName(k.name, named)), minutes: k.minutes }))];
-  for (const event of tripWires(plan.kept)) {
-    DeviceActivity.configureActions({ activityName: event.activity, callbackName: 'eventDidReachThreshold', eventName: roundName(event.name, named), actions: [trip(event.minutes, paceRules(event.minutes, keptAnchors))] as Action[] });
+  const keptWires = new Set(tripWires(plan.kept).map((k) => k.name));
+  for (const event of plan.kept) {
+    const asks = keptWires.has(event.name) ? trip(event.minutes, paceRules(event.minutes, keptAnchors)) : rungTrip(event.minutes, 'kept');
+    DeviceActivity.configureActions({ activityName: event.activity, callbackName: 'eventDidReachThreshold', eventName: roundName(event.name, named), actions: [asks] as Action[] });
   }
   if (plan.kept.length === 0) {
     forget('tally');
@@ -1714,7 +1724,10 @@ export async function countAgain(settings: Settings, topUpsSoFar: number, period
       for (const report of wrong) {
         for (const activity of COUNTING) DeviceActivity.userDefaultsRemove(`events_${activity}_eventDidReachThreshold_${report.name}`);
       }
-      // In the same record the extension keeps of the times it did this by itself, for the readout.
+      // In the same record the extension keeps of the times it did this by itself, for the readout. Which reports they
+      // were, and when they came, goes with them: once forgotten nothing else says (3 December: sixty were forgotten,
+      // and how fast the phone had counted that last hour went with them).
+      if (wrong.length > 0) rearmNote(`refused: ${refusedSummary(wrong)}`);
       rearmNote(`done by the app: ${wrong.length} reports forgotten, iOS ${String(Platform.Version)}`);
     } catch (error) {
       note('counting again', error);

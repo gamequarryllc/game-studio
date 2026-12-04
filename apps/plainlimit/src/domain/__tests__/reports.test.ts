@@ -122,8 +122,10 @@ describe('keeping pace with the clock', () => {
   it('gives the phone, for each checkpoint, how long after each lower one it may first act', () => {
     const all = [...checkpointsFor(120), ...minuteTicksFor(120)].map((c) => ({ name: c.id, minutes: c.minutes }));
     const rules = paceRules(120, all);
-    expect(rules).toContainEqual({ name: 'cell-3', ms: 40 * minute });
-    expect(rules).toContainEqual({ name: 'cell-1', ms: 80 * minute });
+    // Up to fifty minutes below, all but twenty of them; farther below, three fifths of them (paceGap; 3 December).
+    expect(rules).toContainEqual({ name: 'cell-4', ms: 20 * minute });
+    expect(rules).toContainEqual({ name: 'cell-3', ms: 36 * minute });
+    expect(rules).toContainEqual({ name: 'cell-1', ms: 60 * minute });
     // Twenty minutes below or closer says nothing.
     expect(rules.find((r) => r.name === 'cell-5')).toBeUndefined();
     expect(rules.find((r) => r.name === 'empty')).toBeUndefined();

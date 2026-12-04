@@ -148,7 +148,9 @@ export interface Guard {
  */
 export function guardFor(noted: Noted | null, registeredAt: number, dayStart: Date, guardMs = GUARD_MS): Guard | null {
   if (!noted || !(registeredAt > 0) || noted.at > registeredAt || noted.at < dayStart.getTime()) return null;
-  return { from: Math.max(dayStart.getTime(), noted.at - noted.most * 60000), opens: registeredAt, closes: registeredAt + guardMs };
+  // The phone's count may have run ahead of the clock since the figure was noted (`catchUpMinutes`).
+  const most = noted.most + catchUpMinutes((registeredAt - noted.at) / 60000);
+  return { from: Math.max(dayStart.getTime(), noted.at - most * 60000), opens: registeredAt, closes: registeredAt + guardMs };
 }
 
 /** A guard as read back from the phone, or null if it isn't one. */
@@ -183,6 +185,50 @@ export function guardFrom(dayStart: Date, guard: Guard | null): Date {
  * twenty minutes `mostByNow` allows.
  */
 export const PACE_SLACK_MINUTES = 20;
+
+/**
+ * Over a longer stretch, the least share of the minutes between two reports
+ * that must pass on the clock: three fifths, so the phone's count may run at
+ * up to one and two thirds of the clock's speed. It does run ahead of the
+ * clock, steadily, for an hour and more at a time. (3 December, build 203,
+ * goal 4:15 with essentials: the 212-minute mark came at 9:27:42 PM, empty at
+ * 9:53:43, the 21st rung past the goal, 276 minutes, at 10:11:36: 63 minutes
+ * counted in 44, one report after another, nothing like a burst. With twenty
+ * minutes' room and no more, every report from 10:11:40 PM on was too soon
+ * after the one at 9:27, the rung that locks among them. The phone reports a
+ * checkpoint once, so nothing locked; at 11:16 PM its own figure said 4:26
+ * used of 4:15. When the app counted again the phone reported the same
+ * figures afresh, 365 minutes and more: its count really stood there.) Whether
+ * that is the phone catching up after reporting late, or counting two things
+ * at once, cannot be told from here. Either way it is the count the locks are
+ * given to go by. A burst is still far outside it: on 24 November, 60 minutes
+ * in 17; on 1 December, hours in a minute.
+ */
+export const PACE_SHARE = 0.6;
+
+/**
+ * How many minutes must pass between two reports `minutesApart` apart in what
+ * they stand for: that many less the allowance for a slow phone, or the share
+ * of them above, whichever is less. Reports up to fifty minutes apart are
+ * held to the first, as they always were; beyond that the share is the
+ * lesser.
+ */
+export function paceGap(minutesApart: number, slackMinutes = PACE_SLACK_MINUTES): number {
+  return Math.min(minutesApart - slackMinutes, minutesApart * PACE_SHARE);
+}
+
+/**
+ * How many minutes more than the clock's (and the allowance) the phone's
+ * count may have gained over `minutes` of the clock, by the same rule: none
+ * in the first half hour. The guard after a registration allows for it
+ * (`guardFor`), or the phone's own figures, reported afresh, would be refused
+ * a second time. (3 December: counted again at 11:16 PM from a figure an hour
+ * old, the app took the phone's 365 minutes for a wrong reading, and the red
+ * "Not counting" card followed the lock.)
+ */
+export function catchUpMinutes(minutes: number, slackMinutes = PACE_SLACK_MINUTES): number {
+  return Math.max(0, minutes / PACE_SHARE - minutes - slackMinutes);
+}
 
 /** A report of a checkpoint today, with the minutes it stands for: what later reports are paced against. */
 export interface Mark {
@@ -225,7 +271,8 @@ function pacedBy(earlier: Mark, minutes: number, arrivedAt: number, registeredAt
 /**
  * Whether a report keeps pace with the clock. Nobody uses minutes faster than
  * they pass, so a report for M minutes cannot come sooner than M - L minutes
- * after an earlier one for L, less the allowance for a slow phone. (24
+ * after an earlier one for L, less the allowance for a slow phone; nor, over
+ * a longer stretch, sooner than three fifths of them (`paceGap`). (24
  * November, build 150: the 60-minute mark came at 2:11 PM; at 2:27 the 100,
  * 113 and 120-minute marks came within two seconds of each other, with the
  * phone on its charger, and the battery emptied with 1:15 of 2:00 used. iOS 26
@@ -236,7 +283,7 @@ function pacedBy(earlier: Mark, minutes: number, arrivedAt: number, registeredAt
  * report can be used; only a late one could, which is what the allowance is for.
  */
 export function keepsPace(minutes: number, arrivedAt: number, earlier: readonly Mark[], registeredAt: number, slackMinutes = PACE_SLACK_MINUTES, reReportsFrom = 0): boolean {
-  return earlier.every((mark) => !pacedBy(mark, minutes, arrivedAt, registeredAt, reReportsFrom) || arrivedAt >= mark.at + (minutes - mark.minutes - slackMinutes) * 60000);
+  return earlier.every((mark) => !pacedBy(mark, minutes, arrivedAt, registeredAt, reReportsFrom) || arrivedAt >= mark.at + paceGap(minutes - mark.minutes, slackMinutes) * 60000);
 }
 
 /**
@@ -247,7 +294,7 @@ export function keepsPace(minutes: number, arrivedAt: number, earlier: readonly 
  * library patch in patches/ checks them.)
  */
 export function paceRules<T extends { name: string; minutes: number }>(minutes: number, all: readonly T[], slackMinutes = PACE_SLACK_MINUTES): { name: string; ms: number }[] {
-  return all.filter((c) => minutes - c.minutes - slackMinutes > 0).map((c) => ({ name: c.name, ms: Math.round((minutes - c.minutes - slackMinutes) * 60000) }));
+  return all.filter((c) => paceGap(minutes - c.minutes, slackMinutes) > 0).map((c) => ({ name: c.name, ms: Math.round(paceGap(minutes - c.minutes, slackMinutes) * 60000) }));
 }
 
 /** What a report is paced against: the day's earlier reports, when the day was last registered, and when today's re-reporting began (`reReportsStart`). */

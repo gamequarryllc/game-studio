@@ -238,6 +238,23 @@ export function miscountedSince(reports: readonly Report[], goalMinutes: number,
   return wrong.length > 0 ? Math.min(...wrong.map((r) => r.at)) : null;
 }
 
+/**
+ * Reports about to be forgotten, in a line for the test build's readout: how
+ * many, and up to `samples` of them in the order they came (the first and the
+ * last always), each with its time of day. Once forgotten, nothing else says
+ * which they were or how fast they came.
+ */
+export function refusedSummary(reports: readonly Report[], samples = 8): string {
+  const sorted = [...reports].sort((a, b) => a.at - b.at);
+  const picked = sorted.length <= samples ? sorted : Array.from({ length: samples }, (_, i) => sorted[Math.round((i * (sorted.length - 1)) / (samples - 1))]);
+  const two = (n: number) => String(n).padStart(2, '0');
+  const clock = (at: number) => {
+    const d = new Date(at);
+    return `${d.getHours()}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+  };
+  return `${sorted.length}: ${picked.map((r) => `${splitName(r.name).id} ${clock(r.at)}`).join(', ')}`;
+}
+
 /** Whether the phone has miscounted the day: a checkpoint that matters for the lock came too soon to be true (see `doubtful`). */
 export function miscounted(reports: readonly Report[], goalMinutes: number, round: string, dayStart: Date, guard: Guard | null, registeredAt = 0, reReportsFrom = 0): boolean {
   return doubtful(reports, goalMinutes, round, dayStart, guard, registeredAt, reReportsFrom).length > 0;

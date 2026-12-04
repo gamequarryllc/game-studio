@@ -270,6 +270,39 @@ describe("the essentials' ladder on the phone", () => {
     await st.applyPlan(settings(), 0);
     for (const activity of [...KEPT_ACTIVITIES, ...OVER_ACTIVITIES]) expect(running.has(activity)).toBe(false);
   });
+
+  // 3 December, build 203: the rungs the phone refused were the 22nd to the 120th past the goal, and only the last
+  // three of the ladder could ask for counting to be set up again. Nothing asked, and nothing locked.
+  it('every rung of both ladders asks for counting to be set up again when it cannot be true', async () => {
+    const { st, running, actions } = load(['Maps', 'Messages']);
+    jest.setSystemTime(at(9, 0));
+    expect(await st.applyPlan(settings(), 0)).toBe(true);
+    const asking = (timers: readonly string[]) =>
+      timers.flatMap((activity) =>
+        (running.get(activity) ?? []).map((event) => {
+          const list = (actions.get(`actions_for_${activity}_eventDidReachThreshold_${event.eventName}`) ?? []) as (FakeAction & { trip?: { minutes: number; list?: string; after?: unknown[] }; activities?: string[] })[];
+          return list.filter((a) => a.type === 'plainlimitRearmSoon');
+        }),
+      );
+    for (const [timers, list] of [[OVER_ACTIVITIES, 'everything'], [KEPT_ACTIVITIES, 'kept']] as const) {
+      const asks = asking(timers);
+      expect(asks).toHaveLength(KEPT_MINUTES.length);
+      // One request each, with the day's timers to register again.
+      for (const rung of asks) {
+        expect(rung).toHaveLength(1);
+        expect(rung[0].activities).toEqual([...KEPT_ACTIVITIES, ACTIVITY, 'plmin', ...OVER_ACTIVITIES]);
+      }
+      // All but the farthest three are paced from the one list the phone keeps; those three carry their own rules.
+      const byList = asks.filter((rung) => rung[0].trip?.list === list);
+      expect(byList).toHaveLength(KEPT_MINUTES.length - 3);
+      for (const rung of byList) expect(rung[0].trip?.after).toBeUndefined();
+      expect(asks.filter((rung) => Array.isArray(rung[0].trip?.after))).toHaveLength(3);
+    }
+    // A rung of the essentials' asks by its own minutes; one past the goal by the goal's and its own.
+    const minutes = (timers: readonly string[]) => asking(timers).map((rung) => rung[0].trip?.minutes).sort((a, b) => (a ?? 0) - (b ?? 0));
+    expect(minutes(KEPT_ACTIVITIES)).toEqual([...KEPT_MINUTES]);
+    expect(minutes(OVER_ACTIVITIES)).toEqual(KEPT_MINUTES.map((m) => 150 + m));
+  });
 });
 
 describe('"Keep going" on a covering screen (2 December, build 203)', () => {

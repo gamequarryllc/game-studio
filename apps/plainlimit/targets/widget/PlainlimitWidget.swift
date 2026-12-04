@@ -25,6 +25,11 @@ let slackMinutes = 2.0
 /// checkpoints.ts: PACE_SLACK_MINUTES and GUARD_MS.
 let paceSlackMinutes = 20.0
 let guardMs = 600_000.0
+/// checkpoints.ts: PACE_SHARE and paceGap. Over a longer stretch the phone's count may run ahead of the clock, up to one and two thirds of its speed.
+let paceShare = 0.6
+func paceGap(_ apart: Double) -> Double {
+  return min(apart - paceSlackMinutes, apart * paceShare)
+}
 /// tally.ts: SETTLE_MS.
 let settleMs = 60_000.0
 
@@ -206,7 +211,7 @@ func readState(now: Date) -> BatteryState {
     for mark in earlier {
       let reReported = registeredAt > 0 && mark.at >= reReportsFrom && mark.at <= registeredAt + guardMs
       if reReported || mark.at >= at || mark.minutes >= minutes { continue }
-      if at < mark.at + (minutes - mark.minutes - paceSlackMinutes) * 60_000 { return false }
+      if at < mark.at + paceGap(minutes - mark.minutes) * 60_000 { return false }
     }
     return true
   }

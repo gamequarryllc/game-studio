@@ -45,7 +45,7 @@ index 8aee1f2..b15ef2e 100644
          // Deprecated iOS 15 API - uses completion handler
          try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
 diff --git a/node_modules/react-native-device-activity/ios/Shared.swift b/node_modules/react-native-device-activity/ios/Shared.swift
-index 4839430..fbf4555 100644
+index 4839430..ee61471 100644
 --- a/node_modules/react-native-device-activity/ios/Shared.swift
 +++ b/node_modules/react-native-device-activity/ios/Shared.swift
 @@ -110,10 +110,85 @@ func executeGenericAction(
@@ -167,7 +167,7 @@ index 4839430..fbf4555 100644
    if type == "blockSelection" {
      if let familyActivitySelectionId = action["familyActivitySelectionId"] as? String {
        if let activitySelection = getFamilyActivitySelectionById(id: familyActivitySelectionId) {
-@@ -296,6 +397,579 @@ func executeGenericAction(
+@@ -296,6 +397,646 @@ func executeGenericAction(
    }
  }
  
@@ -290,10 +290,11 @@ index 4839430..fbf4555 100644
 +  logger.log("plainlimit rearm: \(line, privacy: .public)")
 +}
 +
-+/// Plainlimit: whether a report cannot be true (rearm.ts, `impossible`): it
-+/// came sooner than its minutes into the day (judged from the guard's start
-+/// while the guard after a registration is open), or sooner after an earlier
-+/// report than the pace rule allows.
++/// Plainlimit: whether a report cannot be true (rearm.ts, `impossible` and
++/// `rungImpossible`): it came sooner than its minutes into the day (judged
++/// from the guard's start while the guard after a registration is open), or
++/// sooner after an earlier report than the pace rule allows: by the rules it
++/// carries (`after`), or for a rung by its timer's list (`list`).
 +func plainlimitImpossible(trip: [String: Any]) -> Bool {
 +  CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
 +  let date = Date()
@@ -305,6 +306,14 @@ index 4839430..fbf4555 100644
 +      if date.timeIntervalSince1970 * 1000 < start + max(0, minutes - 2) * 60_000 { return true }
 +    }
 +    if plainlimitGuarded(minutes: minutes) { return true }
++    // A rung carries no rules of its own: it is paced against its timer's
++    // reports as the one list has them. (3 December: every rung from the 22nd
++    // past the goal came too soon after a report 44 minutes before, the one
++    // that locks among them. Only the farthest three could ask then, and
++    // they were hours off: nothing asked, and nothing locked.)
++    if let list = trip["list"] as? String, plainlimitOutOfPace(minutes: minutes, list: list) {
++      return true
++    }
 +  }
 +  return plainlimitTooSoon(pace: trip)
 +}
@@ -326,6 +335,15 @@ index 4839430..fbf4555 100644
 +  if asked > 0 && now >= asked && now - asked < plainlimitRearmStandsMs { return }
 +  let registeredAt =
 +    (userDefaults?.object(forKey: "plainlimit_registered_at") as? NSNumber)?.doubleValue ?? 0
++  // Nor when it has said today that it cannot do the work, and the app has
++  // not registered the day since (rearm.ts, asks): every refused rung asks,
++  // and the notice must not come with each of them.
++  let said = (userDefaults?.object(forKey: "plainlimit_rearm_said") as? NSNumber)?.doubleValue ?? 0
++  if said > registeredAt && said <= now {
++    let plan = userDefaults?.dictionary(forKey: "plainlimit_plan")
++    let rechargeMinute = (plan?["rechargeMinute"] as? NSNumber)?.intValue ?? 360
++    if said >= plainlimitDayStart(rechargeMinute: rechargeMinute, countFrom: 0, now: Date()) { return }
++  }
 +  let at = max(
 +    now + plainlimitRearmWaitMs, registeredAt > 0 ? registeredAt + plainlimitGuardMs + 60_000 : 0)
 +  userDefaults?.set(now, forKey: "plainlimit_rearm_asked")
@@ -372,6 +390,8 @@ index 4839430..fbf4555 100644
 +
 +  func giveUp(_ why: String) {
 +    plainlimitRearmLog("not done: \(why)")
++    // Noted, so that nothing asks again today until the app has registered the day (plainlimitRearmSoon).
++    userDefaults?.set(now, forKey: "plainlimit_rearm_said")
 +    if let notice = action["notice"] as? [String: Any] {
 +      sendNotification(contents: notice, placeholders: placeholders)
 +    }
@@ -478,7 +498,7 @@ index 4839430..fbf4555 100644
 +      let afresh =
 +        registeredAt > 0 && earlier.at >= afreshFrom && earlier.at <= registeredAt + plainlimitGuardMs
 +      if afresh || earlier.at >= mark.at || earlier.minutes >= mark.minutes { continue }
-+      if mark.at < earlier.at + (mark.minutes - earlier.minutes - plainlimitPaceSlackMinutes) * 60_000 {
++      if mark.at < earlier.at + plainlimitPaceGap(mark.minutes - earlier.minutes) * 60_000 {
 +        paced = false
 +        break
 +      }
@@ -500,13 +520,16 @@ index 4839430..fbf4555 100644
 +    let note: [String: Any] = ["at": cutoff, "most": next + plainlimitPaceSlackMinutes]
 +    userDefaults?.set(note, forKey: "plainlimit_known")
 +  }
-+  // The guard (checkpoints.ts, guardFor).
++  // The guard (checkpoints.ts, guardFor), with room for the phone's count
++  // having run ahead of the clock since the figure was noted (catchUpMinutes).
 +  let noted = userDefaults?.dictionary(forKey: "plainlimit_known")
 +  let notedAt = (noted?["at"] as? NSNumber)?.doubleValue ?? 0
 +  let notedMost = (noted?["most"] as? NSNumber)?.doubleValue ?? 0
 +  if noted?["most"] is NSNumber && notedAt > 0 && notedAt <= now && notedAt >= start {
++    let notedAgo = (now - notedAt) / 60_000
++    let catchUp = max(0, notedAgo / plainlimitPaceShare - notedAgo - plainlimitPaceSlackMinutes)
 +    let guardRecord: [String: Any] = [
-+      "from": max(start, notedAt - notedMost * 60_000),
++      "from": max(start, notedAt - (notedMost + catchUp) * 60_000),
 +      "opens": now,
 +      "closes": now + plainlimitGuardMs
 +    ]
@@ -612,6 +635,50 @@ index 4839430..fbf4555 100644
 +/// Plainlimit: checkpoints.ts, PACE_SLACK_MINUTES and GUARD_MS.
 +let plainlimitPaceSlackMinutes = 20.0
 +let plainlimitGuardMs = 600_000.0
++/// Plainlimit: checkpoints.ts, PACE_SHARE: over a longer stretch, the least
++/// share of the minutes between two reports that must pass on the clock. The
++/// phone's count does run ahead of the clock steadily for an hour at a time
++/// (3 December: 63 minutes counted in 44), which is not a burst.
++let plainlimitPaceShare = 0.6
++
++/// Plainlimit: how many minutes must pass between two reports `apart` minutes
++/// apart in what they stand for (checkpoints.ts, paceGap): that many less the
++/// allowance for a slow phone, or the share of them, whichever is less.
++func plainlimitPaceGap(_ apart: Double) -> Double {
++  return min(apart - plainlimitPaceSlackMinutes, apart * plainlimitPaceShare)
++}
++
++/// Plainlimit: whether a report for `minutes`, arriving now, comes sooner
++/// after one of today's earlier reports of the same timer than the pace rule
++/// allows (checkpoints.ts, keepsPace). For the rungs, which carry no rules of
++/// their own: read from the one list the app saves under "plainlimit_tally"
++/// (`list` is "everything" or "kept"). Not in the settling after a
++/// registration: the phone reports the day afresh then, in no order, and a
++/// rung can come before the reports it would be paced against have their new
++/// times. The guard judges those.
++func plainlimitOutOfPace(minutes: Double, list: String) -> Bool {
++  guard let record = userDefaults?.dictionary(forKey: "plainlimit_tally") else { return false }
++  let date = Date()
++  let now = date.timeIntervalSince1970 * 1000
++  let registeredAt = (record["registeredAt"] as? NSNumber)?.doubleValue ?? 0
++  if registeredAt > 0 && now >= registeredAt && now <= registeredAt + plainlimitSettleMs { return false }
++  let rechargeMinute = (record["rechargeMinute"] as? NSNumber)?.intValue ?? 360
++  let countFrom = (record["countFrom"] as? NSNumber)?.doubleValue ?? 0
++  let start = plainlimitDayStart(rechargeMinute: rechargeMinute, countFrom: countFrom, now: date)
++  let reReportsFrom = min(registeredAt, (record["reReportsFrom"] as? NSNumber)?.doubleValue ?? registeredAt)
++  let entries: [[String: Any]] = (record[list] as? [[String: Any]]) ?? []
++  for entry in entries {
++    guard let key = entry["key"] as? String,
++      let below = (entry["minutes"] as? NSNumber)?.doubleValue,
++      let at = (userDefaults?.object(forKey: key) as? NSNumber)?.doubleValue,
++      at > 0, at >= start
++    else { continue }
++    let reReported = registeredAt > 0 && at >= reReportsFrom && at <= registeredAt + plainlimitGuardMs
++    if reReported || at >= now || below >= minutes { continue }
++    if now < at + plainlimitPaceGap(minutes - below) * 60_000 { return true }
++  }
++  return false
++}
 +
 +/// Plainlimit: when today's count began, in milliseconds: the last recharge,
 +/// or when counting was turned on if that was later.
@@ -698,7 +765,7 @@ index 4839430..fbf4555 100644
 +    for mark in earlier {
 +      let reReported = registeredAt > 0 && mark.at >= reReportsFrom && mark.at <= registeredAt + plainlimitGuardMs
 +      if reReported || mark.at >= at || mark.minutes >= minutes { continue }
-+      if at < mark.at + (minutes - mark.minutes - plainlimitPaceSlackMinutes) * 60_000 { return false }
++      if at < mark.at + plainlimitPaceGap(minutes - mark.minutes) * 60_000 { return false }
 +    }
 +    return true
 +  }
@@ -747,7 +814,7 @@ index 4839430..fbf4555 100644
  func sendNotification(contents: [String: Any], placeholders: [String: String?]) {
    let content = UNMutableNotificationContent()
  
-@@ -964,6 +1638,16 @@ func getActivitySelectionPrefixedConfigFromUserDefaults(
+@@ -964,6 +1705,16 @@ func getActivitySelectionPrefixedConfigFromUserDefaults(
    webDomainToken: WebDomainToken? = nil,
    categoryToken: ActivityCategoryToken? = nil
  ) -> [String: Any]? {
@@ -764,7 +831,7 @@ index 4839430..fbf4555 100644
    if let configKey = tryGetActivitySelectionIdConfigKey(
      keyPrefix: keyPrefix,
      applicationToken: applicationToken,
-@@ -978,6 +1662,33 @@ func getActivitySelectionPrefixedConfigFromUserDefaults(
+@@ -978,6 +1729,33 @@ func getActivitySelectionPrefixedConfigFromUserDefaults(
    return userDefaults?.dictionary(forKey: fallbackKey)
  }
  
@@ -798,7 +865,7 @@ index 4839430..fbf4555 100644
  @available(iOS 15.0, *)
  var center = DeviceActivityCenter()
  
-@@ -1452,9 +2163,17 @@ func updateBlockInternal(
+@@ -1452,9 +2230,17 @@ func updateBlockInternal(
      store.shield.applicationCategories = .all(
        except: currentWhitelist.applicationTokens
      )
