@@ -1,5 +1,5 @@
 {
- "updated": 1796356122466,
+ "updated": 1796356522750,
  "cities": [
   {
    "id": "tampa",
@@ -15,67 +15,9 @@
      "count": 0
     },
     {
-     "name": "Tampa Volunteers",
-     "ok": true,
-     "count": 0
-    },
-    {
-     "name": "Bay Soundings: volunteering",
-     "ok": true,
-     "count": 0
-    },
-    {
-     "name": "Keep Tampa Bay Beautiful",
-     "ok": false,
-     "count": 0,
-     "error": "HTTP 404"
-    },
-    {
-     "name": "Tampa Bay Watch",
-     "ok": false,
-     "count": 0,
-     "error": "HTTP 404"
-    },
-    {
-     "name": "Armature Works",
-     "ok": false,
-     "count": 0,
-     "error": "HTTP 403"
-    },
-    {
-     "name": "Sparkman Wharf",
-     "ok": false,
-     "count": 0,
-     "error": "HTTP 404"
-    },
-    {
-     "name": "Ybor City",
-     "ok": false,
-     "count": 0,
-     "error": "HTTP 404"
-    },
-    {
-     "name": "Tampa Theatre",
-     "ok": false,
-     "count": 0,
-     "error": "HTTP 404"
-    },
-    {
-     "name": "Seminole Heights",
-     "ok": false,
-     "count": 0,
-     "error": "fetch failed"
-    },
-    {
      "name": "Tampa Bay History Center",
      "ok": true,
      "count": 6
-    },
-    {
-     "name": "Tampa Riverwalk",
-     "ok": false,
-     "count": 0,
-     "error": "not a calendar file"
     },
     {
      "name": "Tampa Bay Swing (Meetup)",
