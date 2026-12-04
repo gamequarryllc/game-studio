@@ -1,0 +1,36 @@
+{
+ "updated": 1796355978880,
+ "cities": [
+  {
+   "id": "tampa",
+   "name": "Tampa",
+   "lat": 27.9506,
+   "lng": -82.4572,
+   "radiusKm": 40,
+   "count": 0,
+   "sources": [
+    {
+     "name": "Tampa Bay Dancing",
+     "ok": true,
+     "count": 0
+    },
+    {
+     "name": "Tampa Volunteers",
+     "ok": true,
+     "count": 0
+    },
+    {
+     "name": "Bay Soundings: volunteering",
+     "ok": true,
+     "count": 0
+    },
+    {
+     "name": "Tampa Riverwalk",
+     "ok": false,
+     "count": 0,
+     "error": "not a calendar file"
+    }
+   ]
+  }
+ ]
+}
