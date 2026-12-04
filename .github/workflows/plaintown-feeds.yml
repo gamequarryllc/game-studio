@@ -1,0 +1,62 @@
+name: Plaintown city feeds
+
+# Every night, reads the public calendars listed in apps/plaintown/feeds/sources.json
+# and writes one events file per city to the plaintown-feeds branch, which the
+# Plaintown app reads from raw.githubusercontent.com. Free (public repo), and no
+# server: the branch is the "database". main is never touched, so no other
+# workflow runs because of it.
+
+on:
+  schedule:
+    - cron: "17 9 * * *" # early morning in the US
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "apps/plaintown/feeds/**"
+      - "apps/plaintown/src/domain/**"
+      - ".github/workflows/plaintown-feeds.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: plaintown-feeds
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check out the feeds branch (or start it)
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --heads origin plaintown-feeds >/dev/null; then
+            git fetch --depth 1 origin plaintown-feeds
+            git worktree add out FETCH_HEAD
+          else
+            git worktree add --detach out
+            (cd out && git checkout --orphan plaintown-feeds && git rm -rfq . && git clean -fdq)
+          fi
+
+      - name: Read the calendars
+        run: npx --yes tsx@4 apps/plaintown/feeds/build.ts --out out
+
+      - name: Publish
+        run: |
+          set -euo pipefail
+          cd out
+          git config user.name "Claude"
+          git config user.email "noreply@anthropic.com"
+          git add -A
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
+          git commit -qm "City feeds $(date -u +%Y-%m-%d)"
+          git push origin HEAD:refs/heads/plaintown-feeds

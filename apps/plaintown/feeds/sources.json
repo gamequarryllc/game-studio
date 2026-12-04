@@ -1,0 +1,19 @@
+{
+  "_about": "Public calendars the nightly job (build.ts) reads for each city. Only sources that publish a calendar feed or a public events API meant to be read: no page scraping. type: ics (an .ics / webcal / Meetup group calendar link) or wordpress (a site running The Events Calendar). category, when set, is used for events whose own words do not give their kind away. A source that fails is skipped and reported in the run log and in index.json.",
+  "cities": [
+    {
+      "id": "tampa",
+      "name": "Tampa",
+      "lat": 27.9506,
+      "lng": -82.4572,
+      "radiusKm": 40,
+      "tz": "America/New_York",
+      "sources": [
+        { "name": "Tampa Bay Dancing", "type": "ics", "url": "https://www.meetup.com/tampa-bay-dancing/events/ical/", "category": "dance" },
+        { "name": "Tampa Volunteers", "type": "ics", "url": "https://www.meetup.com/tampa-volunteers/events/ical/", "category": "volunteer" },
+        { "name": "Bay Soundings: volunteering", "type": "wordpress", "url": "https://baysoundings.com/wp-json/tribe/events/v1/events", "query": "categories=volunteering", "category": "volunteer" },
+        { "name": "Tampa Riverwalk", "type": "ics", "url": "https://thetampariverwalk.com/events/event-calendar.html/ical" }
+      ]
+    }
+  ]
+}
