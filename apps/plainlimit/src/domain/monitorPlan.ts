@@ -192,7 +192,7 @@ export const TOO_SOON_NOTICE = {
  * essentials on top of the goal. A few, not one, since they come in no order
  * and the notification is the same one each time.
  *
- * Since build 204 every rung asks when it is refused (rearm.ts,
+ * Since build 205 every rung asks when it is refused (rearm.ts,
  * `rungImpossible`): on 3 December the rungs that were refused were nowhere
  * near the farthest. These few still carry their rules with them, the day's
  * start among them, which the others are not paced against.

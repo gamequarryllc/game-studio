@@ -1027,7 +1027,9 @@ Why: the library shows a list's own screen (and runs its buttons) for any app on
 
 **Only a phone can show:** that the lock screen's extension reads "everything is covered" as soon as the monitor's extension has set it (the screen is drawn by another process, and iOS sometimes keeps a screen it drew a moment before).
 
-### Build 204: a count that runs steadily ahead of the clock locks, and any refused rung starts the recovery (the owner, 2026-12-03: "I see it didn't lock again")
+### Build 205: a count that runs steadily ahead of the clock locks, and any refused rung starts the recovery (the owner, 2026-12-03: "I see it didn't lock again")
+
+(Number 204 went to a check build that another app's push started; nothing of Plainlimit was uploaded under it.)
 
 Build 203 on the owner's phone, goal 4:15 with essentials, installed again that afternoon (the day registered at 4:12 PM, counting from the recharge). At 11:16 PM Today said "4:26 used of 4:15" and nothing was covered. The readout: "Background recovery: nothing asked"; one line under wrong readings, "done by the app: 60 reports forgotten" at 11:16:15 PM, when the app was opened and counted again by itself; then the battery went to Empty, and a moment later the red "Not counting" card came up.
 
