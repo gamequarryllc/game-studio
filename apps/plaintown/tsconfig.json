@@ -24,6 +24,7 @@
     "node_modules",
     "dist",
     "dist-ios",
-    "e2e"
+    "e2e",
+    "feeds"
   ]
 }

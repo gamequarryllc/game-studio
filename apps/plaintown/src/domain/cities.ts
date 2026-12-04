@@ -1,6 +1,8 @@
 // Big cities to jump to from Find, for the web preview (which has no
 // geocoder) and as suggestions on the iPhone before anything is typed.
 
+import { distanceKm } from './geo';
+
 export interface City {
   name: string;
   region: string;
@@ -35,4 +37,18 @@ export function matchCities(text: string): City[] {
   const q = text.trim().toLowerCase();
   if (!q) return CITIES;
   return CITIES.filter((c) => c.name.toLowerCase().startsWith(q) || c.region.toLowerCase().startsWith(q) || c.name.toLowerCase().includes(q));
+}
+
+/** The big city nearest a point, if one is within reach; names the area on the web preview, which has no geocoder. */
+export function nearestCity(lat: number, lng: number, maxKm = 45): City | null {
+  let best: City | null = null;
+  let bestKm = maxKm;
+  for (const c of CITIES) {
+    const km = distanceKm({ lat, lng }, c);
+    if (km <= bestKm) {
+      best = c;
+      bestKm = km;
+    }
+  }
+  return best;
 }

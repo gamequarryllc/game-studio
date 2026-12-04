@@ -54,7 +54,7 @@ export default function Welcome() {
         <View style={styles.columnHead}>
           <Text style={[type.stamp, { color: c.ink }]}>Tonight</Text>
           <View style={[styles.marquee, { backgroundColor: c.marquee }]}>
-            <Text style={[type.stamp, { color: c.onMarquee, fontSize: 12 }]}>4 near you</Text>
+            <Text style={[type.stamp, { color: c.onMarquee, fontSize: 12 }]}>4 on</Text>
           </View>
         </View>
         {COLUMN.map(([time, cat, title, where], i) => (

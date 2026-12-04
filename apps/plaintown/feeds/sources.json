@@ -16,80 +16,15 @@
           "category": "dance"
         },
         {
-          "name": "Tampa Volunteers",
-          "type": "ics",
-          "url": "https://www.meetup.com/tampa-volunteers/events/ical/",
-          "category": "volunteer"
-        },
-        {
-          "name": "Bay Soundings: volunteering",
-          "type": "wordpress",
-          "url": "https://baysoundings.com/wp-json/tribe/events/v1/events",
-          "query": "categories=volunteering",
-          "category": "volunteer"
-        },
-        {
-          "name": "Keep Tampa Bay Beautiful",
-          "type": "wordpress",
-          "url": "https://keeptampabaybeautiful.org/wp-json/tribe/events/v1/events",
-          "trial": true,
-          "category": "volunteer"
-        },
-        {
-          "name": "Tampa Bay Watch",
-          "type": "wordpress",
-          "url": "https://tampabaywatch.org/wp-json/tribe/events/v1/events",
-          "trial": true,
-          "category": "volunteer"
-        },
-        {
-          "name": "Armature Works",
-          "type": "wordpress",
-          "url": "https://armatureworks.com/wp-json/tribe/events/v1/events",
-          "trial": true
-        },
-        {
-          "name": "Sparkman Wharf",
-          "type": "wordpress",
-          "url": "https://sparkmanwharf.com/wp-json/tribe/events/v1/events",
-          "trial": true
-        },
-        {
-          "name": "Ybor City",
-          "type": "wordpress",
-          "url": "https://ybor.org/wp-json/tribe/events/v1/events",
-          "trial": true
-        },
-        {
-          "name": "Tampa Theatre",
-          "type": "wordpress",
-          "url": "https://tampatheatre.org/wp-json/tribe/events/v1/events",
-          "trial": true
-        },
-        {
-          "name": "Seminole Heights",
-          "type": "wordpress",
-          "url": "https://seminoleheights.org/wp-json/tribe/events/v1/events",
-          "trial": true
-        },
-        {
           "name": "Tampa Bay History Center",
           "type": "wordpress",
           "url": "https://tampabayhistorycenter.org/wp-json/tribe/events/v1/events",
-          "trial": true,
           "category": "arts"
-        },
-        {
-          "name": "Tampa Riverwalk",
-          "type": "ics",
-          "url": "https://thetampariverwalk.com/events/event-calendar.html/ical/",
-          "trial": true
         },
         {
           "name": "Tampa Bay Swing (Meetup)",
           "type": "ics",
           "url": "https://www.meetup.com/swing-out-south-florida/events/ical/",
-          "trial": true,
           "category": "dance"
         }
       ]

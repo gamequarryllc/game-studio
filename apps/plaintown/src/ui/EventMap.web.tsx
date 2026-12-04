@@ -21,15 +21,26 @@ if (typeof document !== 'undefined' && !document.getElementById('pt-map-style'))
     .pt-dark.leaflet-container { background: #0F1114; }
     .pt-pin { background: none; border: none; }
     .leaflet-container { font-family: -apple-system, system-ui, sans-serif; }
+    /* The credit sits just above the folded listing, clear of the tab bar. */
+    .leaflet-bottom.leaflet-right { bottom: 156px; }
+    .leaflet-control-attribution { font-size: 9px; opacity: 0.75; background: transparent !important; }
   `;
   document.head.appendChild(tag);
+}
+
+/** Dark text on a light pin, white on a dark one, so a group's count can always be read. */
+function textOn(hex: string): string {
+  const n = parseInt(hex.replace('#', '').slice(0, 6), 16);
+  if (!Number.isFinite(n)) return '#fff';
+  const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.6 ? '#141519' : '#fff';
 }
 
 function pinHtml(color: string, count: number | undefined, selected: boolean, dark: boolean): string {
   const ring = dark ? '#0F1114' : '#FFFFFF';
   if (count && count > 1) {
     const size = count > 9 ? 34 : 30;
-    return `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${color};border:2.5px solid ${ring};box-shadow:0 1px 4px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;color:#fff;font:700 14px/1 -apple-system,system-ui,sans-serif;${selected ? 'transform:scale(1.15);' : ''}">${count > 99 ? '99+' : count}</div>`;
+    return `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${color};border:2.5px solid ${ring};box-shadow:0 1px 4px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;color:${textOn(color)};font:700 14px/1 -apple-system,system-ui,sans-serif;${selected ? 'transform:scale(1.15);' : ''}">${count > 99 ? '99+' : count}</div>`;
   }
   const s = selected ? 1.18 : 1;
   return `<div style="transform:scale(${s});transform-origin:50% 100%;width:30px;height:38px;position:relative">

@@ -46,7 +46,7 @@ export default function SettingsScreen() {
   const city = status('Local calendars');
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.page }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 130 }} testID="settings-screen">
+    <ScrollView style={{ flex: 1, backgroundColor: c.page }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 140 }} testID="settings-screen">
       <Text accessibilityRole="header" style={[type.display, { color: c.ink, marginHorizontal: PAD }]}>
         Settings
       </Text>
@@ -77,7 +77,7 @@ export default function SettingsScreen() {
                 ? city.reason
                 : city?.state === 'ok'
                   ? `${city.count} ${city.count === 1 ? 'event' : 'events'} in the last area looked up`
-                  : 'Dance nights, volunteering, library and parks events, gathered each night from public calendars.'
+                  : 'Dance nights, volunteering and city events, gathered nightly from public calendars.'
           }
           value={s.useCityFeeds}
           onChange={(v) => change({ useCityFeeds: v })}
@@ -104,7 +104,7 @@ export default function SettingsScreen() {
           />
         ))}
         <Row title="Add a calendar link" icon="add" chevron onPress={() => router.push('/add-feed')} testID="add-feed" last />
-        <Note>A dance club, a volunteer group or a brewery that posts its events: paste the link to its calendar or its events page, and its events join the map. Links stay on this phone.</Note>
+        <Note>Paste the calendar or events page of a dance club, volunteer group or brewery. Its events join the map. Links stay on this phone.</Note>
       </Section>
 
       <Section title="Navigate opens">
@@ -128,7 +128,7 @@ export default function SettingsScreen() {
         <Row title="Privacy" icon="hand" chevron onPress={() => void openLink(`${SITE}/apps/privacy/`)} />
         <Row title="Help and support" icon="help" chevron onPress={() => void openLink(`${SITE}/apps/support/`)} last />
         <Note>
-          No account and no tracking. To look an area up, the app asks each source for events around the middle of the map; nothing else about you is sent. Map data is Apple&apos;s on iPhone and OpenStreetMap&apos;s on the web.
+          No account and no tracking. Sources are only told the middle of the map. Maps by Apple on iPhone and OpenStreetMap on the web.
         </Note>
       </Section>
 

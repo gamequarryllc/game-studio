@@ -42,7 +42,7 @@ The hard part of this app is data, at $0 and with no server.
 
 - **The nightly city job** (`feeds/build.ts`, `.github/workflows/plaintown-feeds.yml`) runs on GitHub Actions every morning. For each city in `feeds/sources.json` it reads the listed calendars with the app's own parsing code, looks addresses up on OpenStreetMap's Nominatim (one a second, as its policy asks, all answers cached), drops duplicates and pushes `index.json` and `cities/<id>.json` to the `plaintown-feeds` branch. The app fetches those from raw.githubusercontent.com. Free on a public repo; no server; `main` is never touched.
 - Adding a city is adding an entry with its calendars to `sources.json`. Tampa is the first. The owner's other test city is kept out of this public file until the owner says it may go in (it is on the private term list).
-- The sources in `sources.json` are a first guess that could not be checked from the workspace (it cannot reach those sites); the first Actions run reports which ones load. Prune or replace the ones that fail.
+- First runs (2026-12-04): of 13 trial sources only three answered: Tampa Bay Dancing (Meetup, empty this week), Tampa Bay Swing (Meetup, one event whose address could not be placed) and the Tampa Bay History Center (6 events). The rest were 404s, a 403, a dead site, or a page that was not a calendar, and were removed. Tampa needs more real calendars before it looks lively; the workspace cannot browse those sites to find them.
 - Meetup group calendars are Meetup's own "subscribe" export. If the owner would rather not lean on them in the shared job, drop those lines; people can still add them under "Your calendars".
 
 ## Privacy
@@ -68,6 +68,8 @@ Who would use it: someone just landed in a city for work or a trip; a new reside
 | Notifications for saved events | everyone | medium | small | later | free |
 
 ## QA
+
+- Design critic, round 1: "almost". Fixed: the headline said "on on"; the map now names the area under the headline (Apple's geocoder on iPhone, nearest big city on the web); group counts were unreadable in dark mode; the map credit hid under the tab bar; the key field fell back to a serif on web; the event card lost its redundant info button and source line; the empty listing has one line and a "Show this week" button; settings copy trimmed. Kept: one colour per kind of event (rainbow pins) as the art direction asks.
 
 - 93 unit tests: calendar parsing (repeats, time zones and clock changes, moved and cancelled times, all-day, damaged files), time windows and wording, kind classifier, Ticketmaster / WordPress / city-file readers, pasted-link handling, duplicate merging, pin grouping, the saved document, directions links, map geometry, the sample town, and the source loaders with a pretend network.
 - Browser run (`e2e/run.cjs`): 18 steps at iPhone 17 in light and iPhone SE in dark, from a fresh install through the sample town, the city file, an event page, Navigate (Google and Apple), saving, pins and groups, every time filter, a kind filter, a bad and a good calendar link, a refused Ticketmaster key, removing a calendar, Find a city, zooming out too far, reload and Start over. Every outside service is answered by the script. No console errors.

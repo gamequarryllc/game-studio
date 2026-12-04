@@ -48,7 +48,7 @@ export function EventRow({ event, now, onPress, last, testID }: { event: Event; 
         </Text>
         <View style={styles.meta}>
           <CategoryIcon category={event.category} size={12} color={ink} />
-          <Text style={[type.footnote, { color: c.ink2, flexShrink: 1 }]} numberOfLines={1}>
+          <Text style={[type.footnote, { color: c.ink2, flexShrink: 1 }]} numberOfLines={2}>
             {[event.venue || event.address, event.price].filter(Boolean).join(' · ') || CATEGORY_INFO[event.category].label}
           </Text>
         </View>

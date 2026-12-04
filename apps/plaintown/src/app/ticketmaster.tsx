@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { setSettings } from '@/domain/doc';
 import { openLink } from '@/platform/navigate';
@@ -59,5 +59,5 @@ export default function TicketmasterScreen() {
 }
 
 const styles = StyleSheet.create({
-  input: { height: 50, borderRadius: 12, paddingHorizontal: 14, fontFamily: 'Menlo' },
+  input: { height: 50, borderRadius: 12, paddingHorizontal: 14, fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }) },
 });

@@ -4,13 +4,14 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, u
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CATEGORY_INFO, CATEGORY_ORDER } from '@/domain/categories';
+import { nearestCity } from '@/domain/cities';
 import { isSaved, toggleSaved } from '@/domain/doc';
 import { movedFar, zoomForLngDelta } from '@/domain/geo';
 import { applyFilter, countByCategory, groupPins, inView, oneSpot, type PinSpot } from '@/domain/merge';
 import { SAMPLE_CENTRE } from '@/domain/sample';
-import { dayChip, nextDays, shortWhen, when, windowFor, type WindowKind } from '@/domain/time';
+import { dayChip, nextDays, when, windowFor, type WindowKind } from '@/domain/time';
 import type { Camera, Category, Event, Region } from '@/domain/types';
-import { locate } from '@/platform/geo';
+import { describe, locate } from '@/platform/geo';
 import { success, tap } from '@/platform/haptics';
 import { navigate } from '@/platform/navigate';
 import { useNow } from '@/state/clock';
@@ -36,7 +37,7 @@ const TIME_CHIPS: { kind: WindowKind; label: string }[] = [
   { kind: 'day', label: 'Pick a day' },
 ];
 
-const WINDOW_WORDS: Record<WindowKind, string> = { tonight: 'tonight', tomorrow: 'tomorrow', weekend: 'this weekend', week: 'in the next 7 days', day: '' };
+const WINDOW_WORDS: Record<WindowKind, string> = { tonight: 'tonight', tomorrow: 'tomorrow', weekend: 'this weekend', week: 'this week', day: '' };
 
 /** Wider than this (degrees of longitude) the map is showing more than a metro area, and lookups wait for a closer view. */
 const MAX_LOOKUP_WIDTH = 1.6;
@@ -86,6 +87,24 @@ export default function MapScreen() {
   }, []);
 
   const tooWide = region ? region.lngDelta > MAX_LOOKUP_WIDTH : false;
+
+  // The name of the area last looked up, shown under the headline so you know where the map is.
+  const [place, setPlace] = useState<{ key: string; name: string } | null>(null);
+  const placeKey = ev.region ? `${ev.region.lat.toFixed(2)},${ev.region.lng.toFixed(2)}` : '';
+  useEffect(() => {
+    if (!ev.region || !placeKey) return;
+    const { lat, lng } = ev.region;
+    let live = true;
+    void describe(lat, lng).then((w) => {
+      const city = nearestCity(lat, lng);
+      const name = w?.locality || (city ? `${city.name}, ${city.region}` : '');
+      if (live) setPlace({ key: placeKey, name });
+    });
+    return () => {
+      live = false;
+    };
+  }, [placeKey, ev.region]);
+  const placeName = place && place.key === placeKey ? place.name : '';
 
   // Look up an area when the map settles somewhere new, or after a source changed.
   useEffect(() => {
@@ -154,12 +173,14 @@ export default function MapScreen() {
   const failed = ev.sources.filter((s) => s.state === 'failed');
   const nothingSetUp = !doc.settings.sample && !doc.settings.ticketmasterKey && doc.feeds.length === 0;
   const whenWords = kind === 'day' ? `on ${dayChip(day, now) === 'Today' ? 'today' : dayChip(day, now)}` : WINDOW_WORDS[kind];
+  // "on tonight" reads as a listing; a picked day already carries its own "on".
+  const onWords = kind === 'tonight' || kind === 'tomorrow' ? `on ${whenWords}` : whenWords;
 
   let headline: string;
   if (!region || (ev.loading && !ev.events.length)) headline = 'Looking around…';
   else if (tooWide) headline = 'Zoom in on a city';
   else if (visible.length === 0) headline = `Nothing found ${whenWords}`;
-  else headline = `${visible.length} ${visible.length === 1 ? 'thing' : 'things'} on ${whenWords}`;
+  else headline = `${visible.length} ${visible.length === 1 ? 'thing' : 'things'} ${onWords}`;
 
   const topPad = insets.top + (Platform.OS === 'web' ? 10 : 4);
   const bottomPad = Platform.OS === 'web' ? 84 : insets.bottom + 56;
@@ -273,11 +294,8 @@ export default function MapScreen() {
                         ? 'Add a source in Settings to fill the map'
                         : failed.length
                           ? `${failed.map((f) => f.name).join(', ')} could not load`
-                          : visible.length
-                            ? cats.length
-                              ? cats.map((x) => CATEGORY_INFO[x].label).join(', ')
-                              : 'Every kind of thing'
-                            : 'Try another day or a wider view'}
+                          : [placeName, cats.length ? cats.map((x) => CATEGORY_INFO[x].label).join(', ') : ''].filter(Boolean).join(' · ') ||
+                            (visible.length ? 'Tap a pin for directions' : 'Try another day or a wider view')}
                 </Text>
               </View>
               {ev.loading ? <ActivityIndicator color={c.ink2} /> : <Icon name={spot ? 'close' : listOpen ? 'down' : 'up'} size={16} color={c.ink2} />}
@@ -287,7 +305,9 @@ export default function MapScreen() {
                 {(spot ? spot.events : visible).map((e, i, arr) => (
                   <EventRow key={e.id} testID={`row-${e.id}`} event={e} now={now} last={i === arr.length - 1} onPress={() => openEvent(e)} />
                 ))}
-                {!spot && visible.length === 0 && !tooWide ? <EmptyNote nothingSetUp={nothingSetUp} onSettings={() => router.push('/settings')} /> : null}
+                {!spot && visible.length === 0 && !tooWide ? (
+                  <EmptyNote nothingSetUp={nothingSetUp} canWiden={kind !== 'week'} onSettings={() => router.push('/settings')} onWiden={() => setKind('week')} />
+                ) : null}
               </ScrollView>
             ) : null}
           </View>
@@ -297,18 +317,17 @@ export default function MapScreen() {
   );
 }
 
-function EmptyNote({ nothingSetUp, onSettings }: { nothingSetUp: boolean; onSettings: () => void }) {
+function EmptyNote({ nothingSetUp, canWiden, onSettings, onWiden }: { nothingSetUp: boolean; canWiden: boolean; onSettings: () => void; onWiden: () => void }) {
   const { c } = useTheme();
+  const action = nothingSetUp ? { label: 'Set up sources', onPress: onSettings, id: 'empty-settings' } : canWiden ? { label: 'Show this week', onPress: onWiden, id: 'empty-widen' } : null;
   return (
     <View style={{ paddingVertical: 14, gap: 6 }}>
       <Text style={[type.subhead, { color: c.ink2 }]}>
-        {nothingSetUp
-          ? 'The map fills from Ticketmaster (a free key), the nightly city calendars, and calendar links you add. None are set up yet.'
-          : 'Nothing listed here for that time. Pick another day, clear a kind, or zoom out a little.'}
+        {nothingSetUp ? 'Add a free Ticketmaster key or a calendar link to fill the map.' : 'Zoom out a little, or clear a kind.'}
       </Text>
-      {nothingSetUp ? (
-        <Pressable accessibilityRole="button" onPress={onSettings} testID="empty-settings">
-          <Text style={[type.subhead, { color: c.link, fontWeight: '600' }]}>Set up sources</Text>
+      {action ? (
+        <Pressable accessibilityRole="button" onPress={action.onPress} testID={action.id}>
+          <Text style={[type.subhead, { color: c.link, fontWeight: '600' }]}>{action.label}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -348,7 +367,7 @@ function EventCard({
         <Text style={[type.subhead, { color: c.ink, marginTop: 4, fontWeight: '600' }]} numberOfLines={1}>
           {when(event, now)}
         </Text>
-        <Text style={[type.footnote, { color: c.ink2, marginTop: 2 }]} numberOfLines={1}>
+        <Text style={[type.footnote, { color: c.ink2, marginTop: 2 }]} numberOfLines={2}>
           {[event.venue || event.address, event.price].filter(Boolean).join(' · ')}
         </Text>
       </Pressable>
@@ -365,13 +384,7 @@ function EventCard({
           style={({ pressed }) => [styles.squareButton, { backgroundColor: c.sunk, opacity: pressed ? 0.7 : 1 }]}>
           <Icon name={saved ? 'bookmarkFill' : 'bookmark'} size={19} color={c.ink} />
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Details" testID="event-card-details" onPress={onOpen} style={({ pressed }) => [styles.squareButton, { backgroundColor: c.sunk, opacity: pressed ? 0.7 : 1 }]}>
-          <Icon name="info" size={19} color={c.ink} />
-        </Pressable>
       </View>
-      <Text style={[type.caption, { color: c.ink3, marginTop: 8 }]} numberOfLines={1}>
-        {shortWhen(event, now) === 'Now' ? 'On now. ' : ''}From {event.sourceName}
-      </Text>
     </View>
   );
 }

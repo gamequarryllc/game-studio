@@ -231,7 +231,7 @@ async function run(size, scheme, { shots }) {
       await tid('when-week').click();
       await settle();
       const week = await headline();
-      expect(/in the next 7 days/.test(week), `week headline: ${week}`);
+      expect(/things? this week/.test(week), `week headline: ${week}`);
       const n = (s) => Number((s.match(/^(\d+)/) ?? [0, 0])[1]);
       expect(n(week) >= n(tonight), `week ${n(week)} < tonight ${n(tonight)}`);
       await tid('when-weekend').click();
@@ -244,7 +244,7 @@ async function run(size, scheme, { shots }) {
       await tid('day-strip').waitFor();
       await page.locator('[data-testid^="day-"]').nth(3).click();
       await settle();
-      expect(/ on (Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d+/.test(await headline()), `day headline: ${await headline()}`);
+      expect(/things? on (Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d+|Nothing found on (Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d+/.test(await headline()), `day headline: ${await headline()}`);
       await shot('07-pick-a-day');
       await tid('when-tonight').click();
       await settle();
