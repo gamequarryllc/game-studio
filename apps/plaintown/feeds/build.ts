@@ -99,11 +99,16 @@ async function readIcs(src: Source, city: City, from: number, to: number): Promi
   const text = await get(target?.url ?? src.url, 'text/calendar, text/plain, */*');
   if (!/BEGIN:VCALENDAR/i.test(text.slice(0, 2000))) throw new Error('not a calendar file');
   const out: Event[] = [];
-  for (const item of parseIcs(text, from, to)) {
+  const items = parseIcs(text, from, to);
+  let noPlace = 0;
+  for (const item of items) {
     const where = item.geo ? null : item.location ? await geocode(item.location, city) : null;
     const ev = fromIcs(item, { id: slug(src.name), name: src.name }, where);
     if (ev) out.push(ev);
+    else noPlace++;
   }
+  const total = (text.match(/BEGIN:VEVENT/gi) ?? []).length;
+  console.log(`  ${src.name}: ${total} events in the file, ${items.length} in the next ${DAYS} days, ${noPlace} with no place found`);
   return out;
 }
 
