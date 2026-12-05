@@ -159,6 +159,16 @@ export function restyle(rng, q, style, slots) {
  * the round 7 judge saw the owner retype most typos; to be tuned.
  */
 export const TYPO_RETRY = 0.6;
+/**
+ * Round 7: about 12% of persona searches carried a typo and the judge found
+ * them far more frequent than the owner's. 10-15% (Cucerzan & Brill 2004)
+ * counts every misspelt query in a log, rare words included; typos a person
+ * leaves in their own history look rarer. Halved, then scaled by the user's
+ * own retyped-typo share.
+ */
+export const TYPO_SCALE = 0.5;
+/** Names are lowercased at this share of the user's lowercase rate. */
+export const NAME_LOWER = 0.6;
 /** Share of specialising steps that add a suffix instead of a narrower search. */
 export const SPECIALIZE_SUFFIX = 0.3;
 /** Share of one-word searches still made from topic nouns when no names are known. */
@@ -321,7 +331,9 @@ export function planSession(persona, data, rng, opts = {}) {
       q = !rng.chance(SPECIALIZE_SUFFIX) || !natural(more, baseSlots) ? take(pools.narrower) : more;
     } else if (t === 'generalize') {
       const words = prev.split(' ');
-      q = words.length > 2 && rng.chance(0.6) ? words.slice(0, -1).join(' ') : take(pools.broader);
+      // Drop a leading modifier, never the head noun at the end (round 7: the
+      // judge saw "sheet pan chicken" -> "sheet pan" as backwards refinement).
+      q = words.length > 2 && PREFIXES.includes(words[0].toLowerCase()) && rng.chance(0.6) ? words.slice(1).join(' ') : take(pools.broader);
     } else q = take(switchPool);
     if (!q || isBlocked(q, blocked)) q = take(pools.current);
     if (!q || isBlocked(q, blocked)) break;
@@ -333,7 +345,9 @@ export function planSession(persona, data, rng, opts = {}) {
   const oneWordRate = Math.min(0.7, target.oneWord * (0.6 + Math.max(0, (style.shorten ?? 0.42) - 0.3) * 3.2));
   const lowerRate = Math.min(1, Math.max(0, target.lower + ((style.dropWord ?? 0.1) - 0.1) * 0.5));
   const worded = queries.map((q, i) => {
-    if (named.has(i)) return rng.chance(lowerRate) ? q.toLowerCase() : q;
+    // Names keep their capitals more often than other searches (round 7:
+    // "every flagged line is all lowercase", even "ina garten").
+    if (named.has(i)) return rng.chance(lowerRate * NAME_LOWER) ? q.toLowerCase() : q;
     let r = restyle(rng, q, { ...style, question: 0 }, baseSlots);
     // One-word searches are names of things (round 5: last words of
     // templates gave "thick", "care", "beginners"): the topic's own nouns.
@@ -345,7 +359,7 @@ export function planSession(persona, data, rng, opts = {}) {
       const hs = heads.filter((x) => ok || !seen(x));
       if (short.length && rng.chance(LEARN.shortFromNames)) {
         const t = rng.weighted(short, (x) => x.n + 1).term;
-        return rng.chance(lowerRate) ? t.toLowerCase() : t;
+        return rng.chance(lowerRate * NAME_LOWER) ? t.toLowerCase() : t;
       }
       // Without names, a bare category noun ("wine", "feeder") only half as
       // often: the judge read them as catalogue words, not a person's (round 7).
@@ -360,7 +374,7 @@ export function planSession(persona, data, rng, opts = {}) {
   });
   // Typos left in follow the user's own rate of retyped typos (round 7),
   // around the persona's typing habits.
-  const typoRate = Math.min(0.3, typingHabits(persona).typoRate * Math.max(0.25, Math.min(1.5, target.fix / POP_FIX)));
+  const typoRate = Math.min(0.3, TYPO_SCALE * typingHabits(persona).typoRate * Math.max(0.25, Math.min(1.5, target.fix / POP_FIX)));
   // The same search twice in one session only as a typo retry ("yoga" three
   // times in two minutes, round 7): repeats fall back to the planned search.
   const finals = new Set();

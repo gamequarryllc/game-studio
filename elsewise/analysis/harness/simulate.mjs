@@ -31,6 +31,8 @@ const userStyle = args['user-style'] ? JSON.parse(readFileSync(args['user-style'
 const userTopics = userStyle?.topics || [];
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone; // run with TZ=<zone>
 // --tier-share near=0.8,medium=0.2,far=0: research only, to weigh how close personas stay.
+// --camouflage 1: research only. Personas may take the user's own topics.
+if (args.camouflage) ALT_SELF.camouflage = true;
 if (args['tier-share']) for (const kv of args['tier-share'].split(',')) { const [k, v] = kv.split('='); ALT_SELF.tierShare[k] = +v; }
 
 const data = makeData({ population: json('population.json'), topics: json('topics.json'), arcs: json('arcs.json'), slots: json('slots.json'), guardrails: json('guardrails.json'), engines: json('engines.json') });

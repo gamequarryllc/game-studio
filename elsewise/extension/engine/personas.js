@@ -35,6 +35,7 @@ export function regionCities(pop, timeZone) {
 }
 
 const shares = (a, b) => (a.areas || []).some((x) => (b.areas || []).includes(x));
+const closeTo = (a, b) => (a.areas?.[0] && a.areas[0] === b.areas?.[0]) || (a.areas || []).filter((x) => (b.areas || []).includes(x)).length >= 2;
 
 /**
  * Tier of every topic relative to the user's own topics: 'own' (never given
@@ -49,7 +50,11 @@ export function topicTiers(topics, ownIds = []) {
     for (const t of topics) tiers.set(t.id, 'medium');
     return tiers;
   }
-  for (const t of topics) tiers.set(t.id, ownIds.includes(t.id) ? 'own' : own.some((o) => shares(o, t)) ? 'near' : null);
+  // Round 7: "near" was any shared area, so a tech user's near tier held
+  // guitar, books and cooking via broad areas like "making" or "media". Near
+  // now means the same main (first) area, or two areas in common.
+  // ALT_SELF.camouflage (research only, simulator flag): the user's own topics count as near.
+  for (const t of topics) tiers.set(t.id, ownIds.includes(t.id) ? (ALT_SELF.camouflage ? 'near' : 'own') : own.some((o) => closeTo(o, t)) ? 'near' : null);
   const near = topics.filter((t) => tiers.get(t.id) === 'near');
   for (const t of topics) if (!tiers.get(t.id)) tiers.set(t.id, near.some((n) => shares(n, t)) ? 'medium' : 'far');
   return tiers;
