@@ -5,6 +5,7 @@
 import { MODEL, sampleQueryCount, sampleTransition, addTypo } from './behavior.js';
 import { typingHabits } from './personas.js';
 import { fillTemplate, isBlocked } from './text.js';
+import { targetStyle, headWord } from './userStyle.js';
 
 const MIN = 60 * 1000;
 const HOUR_BUCKETS = { morning: [5, 12], afternoon: [12, 17], evening: [17, 22], night: [21, 27] };
@@ -161,8 +162,19 @@ export function planSession(persona, data, rng, opts = {}) {
     if (!q || isBlocked(q, blocked)) q = take(pools.current);
     queries.push(q);
   }
-  const worded = queries.map((q, k) => {
-    const r = restyle(rng, q, persona.habits.style, baseSlots);
+  // Question forms, one-word searches and capitals follow how the user
+  // types (userStyle.js), with each persona a little above or below.
+  const style = persona.habits.style || {};
+  const target = targetStyle(opts.userStyle);
+  const askRate = Math.min(0.5, target.question * (0.5 + (style.question ?? 0.15) / 0.3));
+  const oneWordRate = Math.min(0.7, target.oneWord * (0.6 + Math.max(0, (style.shorten ?? 0.42) - 0.3) * 3.2));
+  const lowerRate = Math.min(1, Math.max(0, target.lower + ((style.dropWord ?? 0.1) - 0.1) * 0.5));
+  const worded = queries.map((q) => {
+    let r = restyle(rng, q, { ...style, question: 0 }, baseSlots);
+    const head = rng.chance(oneWordRate) ? headWord(r) : null;
+    if (head) r = head;
+    else if (rng.chance(askRate) && r.split(' ').length <= 4) r = fillTemplate(rng.pick(QUESTIONS), { ...baseSlots, q: r });
+    if (rng.chance(lowerRate)) r = r.toLowerCase();
     return isBlocked(r, blocked) ? q : r;
   });
   const { typoRate } = typingHabits(persona);

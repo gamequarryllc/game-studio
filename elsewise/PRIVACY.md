@@ -7,6 +7,7 @@ Elsewise collects nothing about you and sends nothing anywhere.
 - **Your tabs are off-limits.** The extension only runs scripts in its own noise window. It never reads, opens or changes tabs in your windows.
 - **What it does read.** In its own window it reads the pages the personas visit (to pick the next link and note which ads are shown) and, once a week, your Google and Meta ad-profile pages (to measure whether the noise works). Those results stay on your computer.
 - **History.** Noise pages stay in your browser history by default. "Remove noise from my history" (off by default) deletes them after each session; pages you visited yourself are never removed. If Chrome Sync includes history, Chrome applies those deletions to the synced copy in your Google account too, which would show which visits were noise, so leave it off unless history sync is off.
+- **How you word searches.** Once a month the extension reads the search URLs in your own browser history from before you installed it and keeps four averages (share of one-word searches, all-lowercase searches, questions, and average length), so persona searches are worded the way you word yours. The searches themselves are not kept, and nothing is sent anywhere.
 - **Export and delete.** The dashboard can export everything as a JSON file. Removing the extension deletes its storage.
 
 Searches and visits made by the personas do reach the websites involved, from your connection and with your normal browser identity. That is the point: they become part of the profile those companies keep.

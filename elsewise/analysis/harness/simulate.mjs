@@ -3,7 +3,7 @@
 // engine code as the extension (personas, storylines, day plans, sessions,
 // wording, clicks and dwell); only the browser is missing.
 //
-//   node analysis/harness/simulate.mjs --installs 40 --days 56 --out personas.jsonl
+//   node analysis/harness/simulate.mjs --installs 40 --days 56 --out personas.jsonl [--user-style style.json]
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -23,6 +23,8 @@ const days = +(args.days || 56);
 const seed0 = +(args.seed || 1);
 const out = args.out || 'personas.jsonl';
 const start = Date.parse(args.start || '2026-01-05T00:00:00');
+// --user-style FILE: the four averages from userStyle.measureStyle, as the extension measures them from history.
+const userStyle = args['user-style'] ? JSON.parse(readFileSync(args['user-style'], 'utf8')) : null;
 
 const data = makeData({ population: json('population.json'), topics: json('topics.json'), arcs: json('arcs.json'), slots: json('slots.json'), guardrails: json('guardrails.json'), engines: json('engines.json') });
 const blocked = blockedTermList(data.guardrails, []);
@@ -45,7 +47,7 @@ for (let k = 0; k < installs; k++) {
     for (const p of personas) {
       let searchesLeft = data.guardrails.limits.maxSearchesPerPersonaPerDay;
       for (const at of planDay(p, dayStart, rng, { intensity, isWeekend })) {
-        const plan = planSession(p, data, rng, { now: at, blocked, searchesLeft });
+        const plan = planSession(p, data, rng, { now: at, blocked, searchesLeft, userStyle });
         if (!plan) continue;
         let t = at + rng.int(0, 20000);
         const session = `${install}:${p.id}:${at}`;

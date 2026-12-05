@@ -1,0 +1,64 @@
+// How the user words searches, measured on this computer from their own
+// browser history from before Elsewise was installed, so persona searches
+// look like the same person typed them (red team round 3: persona searches
+// were easy to tell apart from a real user's by length, one-word searches,
+// capitals and question forms). Only four averages are kept; the searches
+// themselves are never stored or sent anywhere.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+const QUESTION = /^(how|what|why|when|where|which|who|is|are|can|do|does|should)\b/i;
+
+/** Population defaults, used until the user's own history says otherwise. */
+export const POPULATION_STYLE = {
+  oneWord: 0.31, // Jansen, Spink & Saracevic 2000: about one in three queries had one term
+  lower: 0.85, // assumption: most people don't capitalise searches; replaced by the user's own share
+  question: 0.032, // White, Richardson & Yih 2015: 3.2% of queries are plainly questions
+};
+
+/** Shrink the user's numbers toward the population when there are few searches. */
+const PRIOR_N = 60;
+
+const SEARCH_HOSTS = [/(^|\.)google\.[a-z.]+$/, /(^|\.)bing\.com$/, /(^|\.)duckduckgo\.com$/, /(^|\.)search\.brave\.com$/];
+
+/** The search text in a results-page URL, or null. */
+export function queryFromUrl(url) {
+  let u;
+  try { u = new URL(url); } catch { return null; }
+  if (!SEARCH_HOSTS.some((re) => re.test(u.hostname))) return null;
+  if (!/^\/(search)?$/.test(u.pathname) && u.pathname !== '/html/') return null;
+  const q = u.searchParams.get('q');
+  return q && q.trim() ? q.trim() : null;
+}
+
+const words = (q) => q.split(/\s+/).filter(Boolean);
+
+/** Four averages over a list of search strings. Repeats count once. */
+export function measureStyle(queries) {
+  const uniq = [...new Set(queries.map((q) => q.trim()).filter(Boolean))];
+  const n = uniq.length;
+  if (!n) return { n: 0 };
+  const share = (f) => uniq.filter(f).length / n;
+  return {
+    n,
+    oneWord: share((q) => words(q).length === 1),
+    lower: share((q) => q === q.toLowerCase()),
+    question: share((q) => QUESTION.test(q) || q.endsWith('?')),
+    meanWords: uniq.reduce((s, q) => s + words(q).length, 0) / n,
+  };
+}
+
+/** Blend the user's measured style with the population defaults. */
+export function targetStyle(user) {
+  const w = user?.n ? user.n / (user.n + PRIOR_N) : 0;
+  const mix = (k) => (w ? w * user[k] + (1 - w) * POPULATION_STYLE[k] : POPULATION_STYLE[k]);
+  return { oneWord: mix('oneWord'), lower: mix('lower'), question: mix('question'), basedOn: user?.n || 0 };
+}
+
+const FILLER = new Set(['best', 'cheap', 'top', 'good', 'affordable', 'budget', 'easy', 'new', 'used', 'review', 'reviews', 'price', 'cost', 'near', 'me', 'for', 'in', 'the', 'a', 'to', 'of', 'and', 'vs', 'how', 'what', 'is', 'are', 'tips', 'ideas', 'guide', 'worth', 'it', 'options', 'deals', 'list', 'reddit']);
+
+/** The one word a person would type for this search: the most specific one. */
+export function headWord(q) {
+  const ws = words(q).filter((w) => !FILLER.has(w.toLowerCase()) && !/^\d+$/.test(w));
+  if (!ws.length) return null;
+  return ws.reduce((a, b) => (b.length > a.length ? b : a));
+}

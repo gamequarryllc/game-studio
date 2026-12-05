@@ -8,7 +8,7 @@ import { api } from './api.js';
 import { loadData } from './data.js';
 import { getSettings, updateState, updateMeasurement, read, emptyState, emptyMeasurement, log, localDate, bumpDaily, INTENSITY } from './store.js';
 import { ensureNoiseWindow, getNoise, navigateNoise, showIdle, IDLE_URL } from './noiseWindow.js';
-import { cleanHistory } from './history.js';
+import { cleanHistory, measureUserStyle } from './history.js';
 import { makeRng, randomSeed } from '../engine/rng.js';
 import { MODEL, sampleDwellSeconds, scrollPlan, sampleSerpClicks } from '../engine/behavior.js';
 import { generatePersona, evolvePersona, isRetired, describePersona, typingHabits } from '../engine/personas.js';
@@ -35,7 +35,7 @@ export function pauseReasons(state, now = Date.now()) {
   const c = state.conditions || {};
   if (!c.native || now - c.at > 3 * MIN) return [];
   const r = [];
-  if (c.onBattery) r.push('On battery');
+  if (c.onBattery) r.push('Battery low (20% or less)');
   if (c.metered) r.push('Metered connection');
   if (c.cpuHigh) r.push('Computer is busy');
   if (c.fullscreen) r.push('A full-screen app is open');
@@ -189,7 +189,9 @@ export async function tick(opts = {}) {
   const searchesLeft = Math.min(limits.maxSearchesPerPersonaPerDay - usedPersona, limits.maxSearchesPerDayTotal - usedTotal);
   const engineRest = state.backoff?.[persona.habits.engine] > now;
 
-  const plan = engineRest ? null : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft });
+  const userStyle = await measureUserStyle(state.installedAt, state.userStyle, now);
+  if (userStyle && userStyle !== state.userStyle) await updateState((s) => { s.userStyle = userStyle; });
+  const plan = engineRest ? null : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle });
   await updateState((s) => {
     const it = s.dayPlan.items.find((i) => i.personaId === item.personaId && i.at === item.at);
     if (it) it.done = true;

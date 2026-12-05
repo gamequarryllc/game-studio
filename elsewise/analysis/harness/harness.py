@@ -60,8 +60,13 @@ def load_personas(path):
     return rows
 
 
-def load_takeout(path, user="takeout"):
-    """Google Takeout My Activity (Search) JSON: items titled 'Searched for ...'."""
+def load_takeout(path, user="takeout", after=None, before=None):
+    """Google Takeout My Activity (Search) JSON: items titled 'Searched for ...'.
+
+    One person's file is one user, so for cross-validation their searches are
+    grouped by calendar quarter (each quarter is held out whole, like an
+    install). `before` drops searches from the day Elsewise was installed on,
+    so its own noise is never counted as real."""
     with open(path) as f:
         items = json.load(f)
     rows = []
@@ -74,7 +79,11 @@ def load_takeout(path, user="takeout"):
             ts = int(datetime.fromisoformat(it["time"].replace("Z", "+00:00")).timestamp())
         except (KeyError, ValueError):
             continue
-        rows.append({"source": "real", "user": user, "install": user, "session": None, "ts": ts, "query": q})
+        day = it["time"][:10]
+        if (before and day >= before) or (after and day < after):
+            continue
+        quarter = f"{it['time'][:4]}q{(int(it['time'][5:7]) - 1) // 3 + 1}"
+        rows.append({"source": "real", "user": user, "install": f"{user}:{quarter}", "session": None, "ts": ts, "query": q})
     return sessionize(rows)
 
 
@@ -348,12 +357,14 @@ def main(argv=None):
     ap.add_argument("--personas", required=True)
     ap.add_argument("--takeout")
     ap.add_argument("--aol")
+    ap.add_argument("--real-after", help="YYYY-MM-DD: only real searches from this day on")
+    ap.add_argument("--real-before", help="YYYY-MM-DD: drop real searches from this day on (use your Elsewise install day)")
     ap.add_argument("--out", default="harness-out")
     a = ap.parse_args(argv)
     personas = load_personas(a.personas)
     real, real_source = [], None
     if a.takeout:
-        real, real_source = load_takeout(a.takeout), "Google Takeout"
+        real, real_source = load_takeout(a.takeout, after=a.real_after, before=a.real_before), "Google Takeout"
     elif a.aol:
         real, real_source = load_aol(a.aol), "AOL-format TSV"
     vocab = sorted({t for r in personas for t in tokenize(r["query"])})

@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { api } from './api.js';
+import { queryFromUrl, measureStyle } from '../engine/userStyle.js';
 
 export async function cleanHistory(urls, sessionStartedAt) {
   if (!api.history) return 0;
@@ -21,4 +22,23 @@ export async function cleanHistory(urls, sessionStartedAt) {
     }
   }
   return removed;
+}
+
+const STYLE_REFRESH_MS = 30 * 864e5;
+
+/**
+ * Measure how you word searches (userStyle.js) from your own history from
+ * before Elsewise was installed, so none of its noise is counted. Keeps only
+ * four averages; the searches themselves are not stored.
+ */
+export async function measureUserStyle(installedAt, previous, now = Date.now()) {
+  if (previous && now - previous.at < STYLE_REFRESH_MS) return previous;
+  if (!api.history) return previous || null;
+  try {
+    const items = await api.history.search({ text: '', startTime: 0, endTime: installedAt, maxResults: 20000 });
+    const queries = items.map((i) => queryFromUrl(i.url)).filter(Boolean);
+    return { ...measureStyle(queries), at: now };
+  } catch {
+    return previous || null;
+  }
 }

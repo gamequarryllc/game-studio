@@ -48,7 +48,7 @@
       ],
       "verified": "cited",
       "added": "2026-12-05",
-      "notes": "Our mean (3.6) is above the study's 2.8 because of per-install restyling. Open item."
+      "notes": "Our mean was 3.6 (above 2.8) because of per-install restyling; one-word searches (round 3) bring it down. Open item."
     },
     {
       "id": "reformulation-moves",
@@ -746,6 +746,105 @@
       "verified": "n/a",
       "added": "2026-12-05",
       "notes": "Alex asked 2026-12-05 to use the portable laptop on battery; earlier it rested on any battery use."
+    },
+    {
+      "id": "one-word-searches",
+      "area": "Search behaviour",
+      "finding": "About one in three queries had a single term (15,854 of 51,473 Excite queries, 31%); mean 2.21 terms.",
+      "ourValue": "Population default: about 31% of persona searches shrink to their most specific word, scaled per persona (0.6-1.4x), then pulled toward the user's own share.",
+      "kind": "study",
+      "sources": [
+        {
+          "cite": "Jansen, Spink & Saracevic (2000), Real life, real users, and real needs, IP&M 36(2), Table 6",
+          "url": "https://faculty.ist.psu.edu/jjansen/academic/pubs/ipm98/ipm98.html"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "POPULATION_STYLE"
+        },
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "headWord"
+        }
+      ],
+      "verified": "checked 2026-12-05",
+      "added": "2026-12-05",
+      "notes": "Red team round 3: personas had no one-word searches at all, a strong tell against a real history."
+    },
+    {
+      "id": "question-searches",
+      "area": "Search behaviour",
+      "finding": "3.2% of queries are plainly questions (question word first or ending in '?'), up from 2.3% a year earlier.",
+      "ourValue": "Population default 3.2% question forms, scaled per persona (0.5-1.5x), then pulled toward the user's own share.",
+      "kind": "study",
+      "sources": [
+        {
+          "cite": "White, Richardson & Yih (2015), Questions vs. queries in informational search tasks, WWW Companion, Table 1",
+          "url": "https://scottyih.org/files/QvQ_MSRTR.pdf"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "POPULATION_STYLE"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "askRate"
+        }
+      ],
+      "verified": "checked 2026-12-05",
+      "added": "2026-12-05",
+      "notes": "Individuals differ a lot from this average, which is why the user's own share wins when there is enough history."
+    },
+    {
+      "id": "lowercase-searches",
+      "area": "Search behaviour",
+      "finding": "No published share found; most people type searches without capitals.",
+      "ourValue": "Population default 85% all-lowercase, then pulled toward the user's own share.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "POPULATION_STYLE"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "lowerRate"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Red team round 3: persona searches had more capitals than a real user's (place names in templates)."
+    },
+    {
+      "id": "user-style-matching",
+      "area": "Detection resistance",
+      "finding": "An attacker with years of the user's own searches can train on them. In red team round 3 a detector trained on one real user's history separated persona searches by length, one-word share, capitals and question forms.",
+      "ourValue": "The extension measures four averages (one-word, lowercase, question share, mean words) from the user's own search URLs in local history from before install, never stored or sent, and blends them with the population (weight n/(n+60)). Refreshed every 30 days.",
+      "kind": "derived",
+      "sources": [
+        {
+          "cite": "Elsewise red team round 3 (adversary harness vs one real Takeout history)",
+          "url": "https://claude.ai/artifact/PFFbjwZfufrrF7KKAiyD2g"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "targetStyle"
+        },
+        {
+          "file": "extension/runtime/history.js",
+          "symbol": "measureUserStyle"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Only history from before installedAt is read, so Elsewise's own searches are never counted. Chrome keeps about 90 days of local history, so the blend leans on the population for light searchers."
     }
   ]
 }
