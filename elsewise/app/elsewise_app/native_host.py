@@ -12,7 +12,7 @@ import threading
 import time
 from typing import Any, BinaryIO, Dict, Optional
 
-from . import conditions, ipc
+from . import conditions, ipc, paths
 
 CONDITIONS_EVERY = 30.0
 COMMAND_POLL = 2.0
@@ -36,6 +36,15 @@ def encode_message(msg: Dict[str, Any]) -> bytes:
     return struct.pack("<I", len(data)) + data
 
 
+def current_conditions() -> Dict[str, bool]:
+    """Inside a Flatpak sandbox the host can't see battery, network or other
+    apps, so it uses what the tray app shares. Otherwise it looks itself."""
+    if paths.in_sandbox():
+        shared = ipc.read_conditions()
+        return shared if shared is not None else dict(conditions.UNKNOWN)
+    return conditions.snapshot()
+
+
 class Host:
     def __init__(self, inp: BinaryIO, out: BinaryIO) -> None:
         self.inp = inp
@@ -54,7 +63,7 @@ class Host:
         if t == "hello":
             self.last_status = {"extensionVersion": msg.get("version"), "connectedAt": time.time()}
             ipc.write_status(self.last_status)
-            self.send({"type": "conditions", **conditions.snapshot()})
+            self.send({"type": "conditions", **current_conditions()})
         elif t == "status":
             self.last_status.update({k: v for k, v in msg.items() if k != "type"})
             ipc.write_status(self.last_status)
@@ -76,7 +85,7 @@ class Host:
             for cmd in ipc.take_commands():
                 self.send(cmd)
             if time.time() >= next_conditions:
-                self.send({"type": "conditions", **conditions.snapshot()})
+                self.send({"type": "conditions", **current_conditions()})
                 ipc.write_status(self.last_status)  # heartbeat
                 next_conditions = time.time() + CONDITIONS_EVERY
             time.sleep(COMMAND_POLL)

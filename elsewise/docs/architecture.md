@@ -33,7 +33,7 @@ Python 3.9+, standard library only (tray icon via optional `pystray` and `Pillow
 - **Conditions** (`conditions.py`): battery (sysfs), metered network (NetworkManager), CPU (`/proc/stat`), microphone in use (ALSA capture state, a sign of a call) and full-screen windows (X11). Each check returns "no" when it can't tell.
 - **Install** (`install.py`, `autostart.py`): registers the host for each browser and adds the login item (Linux autostart entry, a Windows Run key or a Mac LaunchAgent).
 
-The tray app and the native host talk through files in the data folder (`status.json` and a `commands/` folder), written atomically.
+The tray app and the native host talk through files in the data folder (`status.json` and a `commands/` folder), written atomically. A Flatpak browser runs the host inside its sandbox, where it can only see the browser's own folder, so that host keeps these files in `~/.var/app/<id>/data/elsewise/state/`. The tray app reads status from every such folder, writes commands to all of them, and also writes `conditions.json` there, because a sandboxed host can't see the battery, network or other apps itself.
 
 ## Design rules
 

@@ -5,6 +5,10 @@ The browser starts the native host; the tray app runs separately from login.
 They share two things in the data folder:
   status.json   written by the host: the extension's latest status + heartbeat
   commands/     one small JSON file per command from the tray (pause, resume...)
+  conditions.json  written by the tray app: battery, metered, CPU and so on,
+                   for a host inside a Flatpak sandbox that can't see them itself
+A Flatpak browser's host keeps these files in a folder inside the browser's
+own area (paths.shared_dirs), so the browser's sandbox stays closed.
 Every write is atomic (write a temp file, then rename), so no locking is needed.
 """
 import json
@@ -37,7 +41,13 @@ def write_status(status: Dict[str, Any]) -> None:
 
 
 def read_status() -> Optional[Dict[str, Any]]:
-    return read_json(paths.status_path())
+    """The freshest status among every host folder."""
+    best = None
+    for d in paths.shared_dirs():
+        st = read_json(d / "status.json")
+        if isinstance(st, dict) and (best is None or float(st.get("heartbeat", 0)) > float(best.get("heartbeat", 0))):
+            best = st
+    return best
 
 
 def heartbeat_age(now: Optional[float] = None) -> float:
@@ -50,8 +60,30 @@ def heartbeat_age(now: Optional[float] = None) -> float:
 def send_command(cmd: str, **args: Any) -> str:
     cid = uuid.uuid4().hex[:12]
     body = {"type": "command", "id": cid, "cmd": cmd, "at": time.time(), **args}
-    write_json_atomic(paths.commands_dir() / f"{int(time.time() * 1000)}-{cid}.json", body)
+    name = f"{int(time.time() * 1000)}-{cid}.json"
+    for d in paths.shared_dirs():  # whichever host is running picks it up
+        cdir = d / "commands"
+        cdir.mkdir(parents=True, exist_ok=True)
+        write_json_atomic(cdir / name, body)
     return cid
+
+
+CONDITIONS_FRESH = 180  # seconds
+
+
+def write_conditions(cond: Dict[str, Any]) -> None:
+    """Tray app: share what it sees with sandboxed hosts."""
+    body = {**cond, "at": time.time()}
+    for d in paths.shared_dirs()[1:]:
+        write_json_atomic(d / "conditions.json", body)
+
+
+def read_conditions(now: Optional[float] = None) -> Optional[Dict[str, bool]]:
+    """Host: the tray app's latest conditions, if fresh."""
+    body = read_json(paths.data_dir() / "conditions.json")
+    if not isinstance(body, dict) or (now or time.time()) - float(body.get("at", 0)) > CONDITIONS_FRESH:
+        return None
+    return {k: bool(v) for k, v in body.items() if k != "at"}
 
 
 def take_commands(max_age: float = 600) -> List[Dict[str, Any]]:

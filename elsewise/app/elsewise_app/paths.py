@@ -43,3 +43,30 @@ def commands_dir() -> Path:
 
 def log_path() -> Path:
     return data_dir() / "app.log"
+
+
+FLATPAK_IDS = ["com.google.Chrome", "org.chromium.Chromium", "com.brave.Browser", "com.microsoft.Edge", "org.mozilla.firefox"]
+
+
+def in_sandbox() -> bool:
+    """True when this process is the native host running inside a Flatpak browser."""
+    return os.environ.get("ELSEWISE_SANDBOX") == "1"
+
+
+def flatpak_state_dir(flatpak_root: Path) -> Path:
+    """Folder inside a Flatpak browser's own area that both the sandboxed host
+    and the tray app can reach. The sandbox sees it at the same path."""
+    return flatpak_root / "data" / "elsewise" / "state"
+
+
+def shared_dirs() -> list:
+    """Every folder a native host may be using: ours, plus one per Flatpak
+    browser that has Elsewise installed. The sandboxed host only knows its own."""
+    dirs = [data_dir()]
+    if in_sandbox() or platform() != "linux":
+        return dirs
+    for fid in FLATPAK_IDS:
+        d = flatpak_state_dir(Path.home() / ".var" / "app" / fid)
+        if d.is_dir():
+            dirs.append(d)
+    return dirs

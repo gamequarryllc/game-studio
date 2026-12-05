@@ -101,7 +101,9 @@ class Daemon:
         now = time.time()
         local = dt.datetime.now()
         hb = ipc.heartbeat_age(now)
-        cond = {"onBattery": conditions.on_battery(), "metered": conditions.metered()}
+        full = conditions.snapshot()
+        ipc.write_conditions(full)  # for hosts inside a Flatpak sandbox
+        cond = {"onBattery": full["onBattery"], "metered": full["metered"]}
         running = browsers.is_running(b) if b else False
         verdict = decide(now, local.hour, hb, running, cfg, cond, self.state, local.date().isoformat())
         if verdict == "launch" and b:

@@ -210,10 +210,11 @@ def test_cli_status_and_pause(capsys):
     assert "seconds_since_heartbeat" in capsys.readouterr().out
 
 
-def test_flatpak_browser_gets_sandbox_launcher(home):
+def test_flatpak_browser_gets_sandboxed_host(home, monkeypatch):
     if sys.platform.startswith("win") or sys.platform == "darwin":
         pytest.skip("Linux only")
     import importlib
+    import subprocess
 
     flat = Path(os.environ["HOME"]) / ".var" / "app" / "com.google.Chrome"
     flat.mkdir(parents=True)
@@ -221,13 +222,48 @@ def test_flatpak_browser_gets_sandbox_launcher(home):
 
     importlib.reload(browsers)
     importlib.reload(install)
+    monkeypatch.setattr(install, "sandbox_has_python", lambda b: True)
     report = install.install(["chrome"], with_autostart=False)
     files = report["browsers"]["chrome (flatpak)"]
+    assert report["flatpak"] == [{"id": "com.google.Chrome", "python": True}]
     manifest = json.loads(Path(files[0]).read_text())
     assert files[0].startswith(str(flat / "config" / "google-chrome" / "NativeMessagingHosts"))
     shim = Path(manifest["path"])
     assert str(shim).startswith(str(flat)) and os.access(shim, os.X_OK)
-    assert f'flatpak-spawn --host "{report["launcher"]}"' in shim.read_text()
-    assert report["flatpak_commands"] == ["flatpak override --user --talk-name=org.freedesktop.Flatpak com.google.Chrome"]
+    text = shim.read_text()
+    assert "ELSEWISE_SANDBOX=1" in text and "override" not in report
+    app = flat / "data" / "elsewise" / "app"
+    state = flat / "data" / "elsewise" / "state"
+    assert (app / "elsewise_app" / "native_host.py").exists()
+
+    # Run the shim as the browser would, but with ELSEWISE_HOME of the tray app
+    # unset, and talk to it: the status must land in the shared state folder.
+    from elsewise_app import ipc, native_host
+
+    env = {k: v for k, v in os.environ.items() if k != "ELSEWISE_HOME"}
+    ipc.write_json_atomic(state / "conditions.json", {"onBattery": True, "metered": False, "at": time.time()})
+    proc = subprocess.Popen([str(shim), "chrome-extension://x/"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env)
+    proc.stdin.write(native_host.encode_message({"type": "hello", "version": "9.9"}))
+    proc.stdin.flush()
+    first = native_host.read_message(proc.stdout)
+    proc.stdin.close()
+    proc.wait(timeout=10)
+    assert first["type"] == "conditions" and first["onBattery"] is True
+    assert json.loads((state / "status.json").read_text())["extensionVersion"] == "9.9"
+
+    # The tray app sees that host and reaches it.
+    assert ipc.read_status()["extensionVersion"] == "9.9"
+    ipc.send_command("pause", minutes=5)
+    assert len(list((state / "commands").glob("*.json"))) == 1
+    ipc.write_conditions({"onBattery": False, "metered": True})
+    assert json.loads((state / "conditions.json").read_text())["metered"] is True
+
     install.uninstall()
-    assert not Path(files[0]).exists() and not shim.exists()
+    assert not Path(files[0]).exists() and not (flat / "data" / "elsewise").exists()
+
+
+def test_sandboxed_host_without_shared_conditions_assumes_nothing(monkeypatch):
+    from elsewise_app import native_host
+
+    monkeypatch.setenv("ELSEWISE_SANDBOX", "1")
+    assert native_host.current_conditions() == {"onBattery": False, "metered": False, "cpuHigh": False, "fullscreen": False, "inCall": False}

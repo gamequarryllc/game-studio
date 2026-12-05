@@ -19,7 +19,8 @@ rm -rf "$DEST/app/tests"
 
 cd "$DEST/app"
 REPORT=$(PYTHONPATH="$DEST/app" python3 -m elsewise_app install "$@")
-FLATPAK_CMDS=$(printf '%s' "$REPORT" | python3 -c 'import json,sys; print("\n".join(json.load(sys.stdin).get("flatpak_commands", [])))')
+FLATPAK_OK=$(printf '%s' "$REPORT" | python3 -c 'import json,sys; print(" ".join(f["id"] for f in json.load(sys.stdin).get("flatpak", []) if f["python"] is not False))')
+FLATPAK_NOPY=$(printf '%s' "$REPORT" | python3 -c 'import json,sys; print(" ".join(f["id"] for f in json.load(sys.stdin).get("flatpak", []) if f["python"] is False))')
 
 echo
 echo "Elsewise is installed."
@@ -30,12 +31,16 @@ echo "    1. Open chrome://extensions and turn on Developer mode (top right)."
 echo "    2. Click 'Load unpacked' and choose: $DEST/extension"
 echo "  Firefox: see docs/install-linux.md (Firefox needs a signed build)."
 echo
-if [ -n "$FLATPAK_CMDS" ]; then
-  echo "Your browser is a Flatpak. To let it talk to the background app, run this"
-  echo "once, then fully quit and reopen the browser:"
-  printf '%s\n' "$FLATPAK_CMDS" | sed 's/^/    /'
-  echo "(This lets the browser start programs outside its sandbox. Without it,"
-  echo " the extension still works; only the background app link is missing.)"
+if [ -n "$FLATPAK_OK" ]; then
+  echo "Flatpak browser found ($FLATPAK_OK). The link to the background app runs"
+  echo "inside the browser's sandbox, so it needs no extra permissions. Fully quit"
+  echo "and reopen the browser once."
+  echo
+fi
+if [ -n "$FLATPAK_NOPY" ]; then
+  echo "Flatpak browser found ($FLATPAK_NOPY), but its sandbox has no Python, so the"
+  echo "link to the background app can't run inside it. The extension still works"
+  echo "without the link. See 'Flatpak browsers' in docs/install-linux.md."
   echo
 fi
 if ! python3 -c 'import pystray, PIL' >/dev/null 2>&1; then

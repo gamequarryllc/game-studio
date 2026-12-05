@@ -160,6 +160,9 @@ def fullscreen_app() -> bool:
 _cpu = CpuSampler()
 
 
+UNKNOWN = {"onBattery": False, "metered": False, "cpuHigh": False, "fullscreen": False, "inCall": False}
+
+
 def snapshot() -> Dict[str, bool]:
     fake = os.environ.get("ELSEWISE_FAKE_CONDITIONS")  # used by the end-to-end test
     if fake:

@@ -3,7 +3,9 @@
 login item. Run: python3 -m elsewise_app install [--browser chrome ...]"""
 import json
 import os
+import shutil
 import stat
+import subprocess
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -59,23 +61,60 @@ def register(b: browsers.Browser, launcher: Path, extra_chrome_ids: Optional[Lis
 FLATPAK_LAUNCHER = "elsewise-native-host-flatpak"
 
 
-def flatpak_override_command(b: browsers.Browser) -> str:
-    return f"flatpak override --user --talk-name=org.freedesktop.Flatpak {b.flatpak_id}"
+def copy_app(dest: Path) -> None:
+    """Put a copy of the app's Python code where a sandboxed browser can read it."""
+    src = Path(__file__).resolve().parent
+    target = dest / "elsewise_app"
+    if target.exists():
+        shutil.rmtree(target)
+    shutil.copytree(src, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+
+
+def flatpak_shim(state: Path, app: Path, launcher: Path) -> str:
+    return (
+        "#!/bin/sh\n"
+        "# Elsewise native host for a Flatpak browser. It runs inside the\n"
+        "# browser's sandbox with the sandbox's own Python, and talks to the tray\n"
+        "# app through files in this folder, so the browser needs no extra\n"
+        "# permissions.\n"
+        "if command -v python3 >/dev/null 2>&1; then\n"
+        f'  ELSEWISE_SANDBOX=1 ELSEWISE_HOME="{state}" PYTHONPATH="{app}" exec python3 -m elsewise_app native-host "$@"\n'
+        "fi\n"
+        "# No Python in this sandbox: start the host outside it. That only works\n"
+        "# if you have given the browser the org.freedesktop.Flatpak permission.\n"
+        f'exec flatpak-spawn --host "{launcher}" "$@"\n'
+    )
+
+
+def sandbox_has_python(b: browsers.Browser) -> Optional[bool]:
+    """Ask the Flatpak runtime whether it ships Python 3 (the usual Flathub
+    runtime does). None if we can't tell."""
+    if not shutil.which("flatpak"):
+        return None
+    try:
+        r = subprocess.run(["flatpak", "run", "--command=python3", b.flatpak_id, "--version"],
+                           capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.returncode == 0
 
 
 def register_flatpak(b: browsers.Browser, launcher: Path, extra_chrome_ids: Optional[List[str]] = None) -> List[str]:
     """A Flatpak browser is sandboxed: it reads host registrations from its own
-    folder and can only start programs outside the sandbox through
-    flatpak-spawn --host. We put a small launcher inside its folder that does
-    exactly that, and register it there. (The browser also needs permission
-    to use flatpak-spawn; see flatpak_override_command.)"""
+    folder and runs the host inside its sandbox, where it can only see that
+    folder. So we put a copy of the host's code there, plus a state folder
+    that the tray app also watches (paths.shared_dirs)."""
     root = b.flatpak_dir()
     if not root or not b.flatpak_native_dir:
         return []
     inner = root / "data" / "elsewise"
-    inner.mkdir(parents=True, exist_ok=True)
+    app = inner / "app"
+    state = paths.flatpak_state_dir(root)
+    app.mkdir(parents=True, exist_ok=True)
+    (state / "commands").mkdir(parents=True, exist_ok=True)
+    copy_app(app)
     shim = inner / FLATPAK_LAUNCHER
-    shim.write_text(f'#!/bin/sh\nexec flatpak-spawn --host "{launcher}" "$@"\n')
+    shim.write_text(flatpak_shim(state, app, launcher))
     shim.chmod(shim.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     d = root / b.flatpak_native_dir
     d.mkdir(parents=True, exist_ok=True)
@@ -90,7 +129,7 @@ def unregister(b: browsers.Browser) -> None:
     root = b.flatpak_dir()
     if root and b.flatpak_native_dir:
         (root / b.flatpak_native_dir / f"{NATIVE_HOST_NAME}.json").unlink(missing_ok=True)
-        (root / "data" / "elsewise" / FLATPAK_LAUNCHER).unlink(missing_ok=True)
+        shutil.rmtree(root / "data" / "elsewise", ignore_errors=True)
 
 
 def install(selected: Optional[List[str]] = None, extra_chrome_ids: Optional[List[str]] = None, with_autostart: bool = True) -> Dict:
@@ -100,13 +139,13 @@ def install(selected: Optional[List[str]] = None, extra_chrome_ids: Optional[Lis
     targets = [t for t in targets if t]
     if not targets:  # nothing found: register for all, harmless
         targets = list(browsers.BROWSERS)
-    report = {"launcher": str(launcher), "browsers": {}, "autostart": None, "flatpak_commands": []}
+    report = {"launcher": str(launcher), "browsers": {}, "autostart": None, "flatpak": []}
     for b in targets:
         report["browsers"][b.id] = register(b, launcher, extra_chrome_ids)
         flat = register_flatpak(b, launcher, extra_chrome_ids)
         if flat:
             report["browsers"][f"{b.id} (flatpak)"] = flat
-            report["flatpak_commands"].append(flatpak_override_command(b))
+            report["flatpak"].append({"id": b.flatpak_id, "python": sandbox_has_python(b)})
     cfg = config.load()
     cfg["browsers"] = [b.id for b in targets]
     config.save(cfg)
