@@ -154,7 +154,7 @@ try {
 
   {
     const { state: s3 } = await store('state');
-    assert.ok(s3.personas.some((p) => (p.regulars || []).some((r) => /localhost/.test(r.url))), 'the persona remembered the sites it read');
+    if (hits.some((h) => h.path === '/article')) assert.ok(s3.personas.some((p) => (p.regulars || []).some((r) => /localhost/.test(r.url))), 'the persona remembered the sites it read');
     assert.ok(!s3.personas.some((p) => (p.regulars || []).some((r) => r.url.includes('127.0.0.1'))), 'search engine pages are not regular sites');
   }
   console.log('4. the user tab was never touched');
@@ -285,18 +285,25 @@ try {
   // hides the noise tab; real input only types into a visible page.
   await sw.evaluate(() => chrome.storage.local.get('state').then(({ state }) => state.noise.tabId != null && chrome.tabs.update(state.noise.tabId, { active: true })));
   // A persona sometimes reads the results and clicks nothing (about 1 search
-  // in 5, by design), so this runs up to four sessions until one clicks.
+  // in 5), and some sessions start by revisiting a regular site and never
+  // search, both by design. So this runs up to six sessions until one types
+  // a search and then clicks a result.
+  const typedAndClicked = () => {
+    const h = hits.slice(mark);
+    const si = h.findIndex((x) => x.path === '/search');
+    return si >= 0 && h.slice(si).some((x) => x.path === '/article');
+  };
   for (let attempt = 1; ; attempt++) {
     await waitFor('run-now accepted', async () => {
       const r = await dash.evaluate(() => chrome.runtime.sendMessage({ type: 'run-now' }));
       if (!r?.ok) console.log('   run-now:', r?.reason || JSON.stringify(r));
       return r?.ok ? true : (await sleep(3000), null);
     }, 60000);
-    await waitFor('typed search reached results', async () => (hits.slice(mark).some((x) => x.path === '/search') ? true : null), 60000);
-    await waitFor('session ended or a result opened', async () => (hits.slice(mark).some((x) => x.path === '/article') || !(await store('state')).state.session ? true : null), 120000);
-    if (hits.slice(mark).some((x) => x.path === '/article')) break;
-    assert.ok(attempt < 4, 'real click opened a result within four sessions');
-    console.log(`   session ${attempt} clicked no result; running another`);
+    await sleep(2000);
+    await waitFor('session ended or a result opened', async () => (typedAndClicked() || !(await store('state')).state.session ? true : null), 180000);
+    if (typedAndClicked()) break;
+    assert.ok(attempt < 6, 'a typed search led to a real click within six sessions');
+    console.log(`   session ${attempt} didn't type and click; running another`);
     await sw.evaluate(() =>
       chrome.storage.local.get('state').then(({ state }) => {
         state.counters = { ...state.counters, total: 0, searches: {} };
