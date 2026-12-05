@@ -68,7 +68,7 @@ The extension works on its own. The background app adds two things: it opens you
 ```sh
 npm test                                   # engine and metrics (Node 20+)
 python3 -m pytest app/tests                # background app
-npm i --no-save puppeteer-core && CHROME_PATH=$(which google-chrome) node tests/e2e/run.mjs   # end to end
+npm i --no-save puppeteer-core && CHROME_PATH=/path/to/chromium node tests/e2e/run.mjs   # end to end (Chromium or Chrome for Testing)
 ```
 
 ## What's next

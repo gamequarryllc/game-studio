@@ -34,6 +34,9 @@ jobs:
       - name: Firefox lint
         run: npx --yes web-ext@8 lint --source-dir extension --self-hosted
       - name: End-to-end test in Chrome
+        # Branded Chrome (137+) ignores --load-extension, so use Chrome for Testing.
         run: |
           npm i --no-save puppeteer-core@23
-          CHROME_PATH=$(which google-chrome) node tests/e2e/run.mjs
+          CHROME_PATH=$(npx --yes @puppeteer/browsers install chrome@stable --path "$RUNNER_TEMP/cft" | tail -1 | cut -d' ' -f2-)
+          echo "Using $CHROME_PATH"
+          CHROME_PATH="$CHROME_PATH" node tests/e2e/run.mjs

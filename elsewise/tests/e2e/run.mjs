@@ -64,7 +64,11 @@ const browser = await puppeteer.launch({
 
 let failed = false;
 try {
-  const swTarget = await browser.waitForTarget((t) => t.type() === 'service_worker' && t.url().endsWith('background.js'), { timeout: 20000 });
+  const swTarget = await browser
+    .waitForTarget((t) => t.type() === 'service_worker' && t.url().endsWith('background.js'), { timeout: 30000 })
+    .catch(() => {
+      throw new Error('The extension did not load. Branded Google Chrome 137+ ignores --load-extension; use Chromium or Chrome for Testing (npx @puppeteer/browsers install chrome@stable).');
+    });
   const sw = await swTarget.worker();
   const store = (keys) => sw.evaluate((k) => chrome.storage.local.get(k), keys);
   const waitFor = async (what, fn, ms) => {
