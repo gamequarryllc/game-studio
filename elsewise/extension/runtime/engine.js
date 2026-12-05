@@ -15,6 +15,7 @@ import { generatePersona, evolvePersona, isRetired, describePersona } from '../e
 import { planDay, planSession, searchUrl } from '../engine/planner.js';
 import { blockedTermList, urlMatches, isBlocked, tokens } from '../engine/text.js';
 import { sampleAdsInFrame } from '../content/ads.js';
+import { trustedAvailable, click as trustedClick, wheel as trustedWheel, type as trustedType, detach as trustedDetach } from './trustedInput.js';
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
@@ -244,10 +245,13 @@ async function search(session, data) {
   if (current.session?.id !== session.id) return; // ended (paused, closed) meanwhile
   const q = session.queries[session.qi];
   const url = searchUrl(data.engines, session.engineId, q);
+  // Real-input mode types the query on the engine's home page instead.
+  const engine = data.engines.find((e) => e.id === session.engineId);
+  const typed = engine?.home && (await trustedAvailable());
   await updateState((s) => {
     if (!s.session || s.session.id !== session.id) return;
-    s.session.step = 'serp';
-    s.session.serpUrl = url;
+    s.session.step = typed ? 'home' : 'serp';
+    s.session.serpUrl = typed ? null : url;
     s.session.serpClicksLeft = sampleSerpClicks(rng);
     s.session.awaitingPage = true;
     s.session.lastProgressAt = Date.now();
@@ -256,8 +260,8 @@ async function search(session, data) {
     s.counters.total++;
     bumpDaily(s, 'searches');
   });
-  await log({ type: 'search', personaId: session.personaId, text: `${session.personaName} searched "${q}"`, url });
-  await navigateIfCurrent(session.id, session.tabId, url);
+  await log({ type: 'search', personaId: session.personaId, text: `${session.personaName} ${typed ? 'typed' : 'searched'} "${q}"`, url });
+  await navigateIfCurrent(session.id, session.tabId, typed ? engine.home : url);
 }
 
 /** A page in the noise tab finished loading. */
@@ -272,10 +276,15 @@ export async function onTabComplete(tabId, url) {
   const tk = token();
   let task;
   let waitMs;
+  const trusted = s.kind === 'noise' && (await trustedAvailable());
   if (s.kind === 'measure') {
     const reader = data.readers.readers.find((r) => r.id === s.readerId);
     task = { kind: 'reader', token: tk, waitSeconds: 5, reader };
     waitMs = 60 * 1000;
+  } else if (s.step === 'home') {
+    const engine = data.engines.find((e) => e.id === s.engineId);
+    task = { kind: 'home', token: tk, box: engine?.box || [], guard: { captcha: data.guardrails.captcha } };
+    waitMs = 20 * 1000;
   } else {
     let dwell = sampleDwellSeconds(rng, { speed: persona?.habits.readSpeed ?? 1 });
     if (s.step === 'serp') dwell = Math.max(3, Math.round(dwell * 0.35)); // results pages are scanned, not read
@@ -287,6 +296,7 @@ export async function onTabComplete(tabId, url) {
     task = {
       kind: s.step,
       token: tk,
+      trusted,
       plan,
       pick: wantsLink,
       keywords: [...tokens(s.queries[s.qi] || ''), ...tokens(s.label || '')],
@@ -307,6 +317,7 @@ export async function onTabComplete(tabId, url) {
     st.session.awaitingPage = false;
     st.session.token = tk;
     st.session.currentUrl = url;
+    if (st.session.step === 'serp' && !st.session.serpUrl) st.session.serpUrl = url; // typed search landed
     st.session.lastProgressAt = Date.now();
     st.session.timeoutMs = waitMs + 2 * MIN;
     st.session.waitUntil = null;
@@ -348,6 +359,76 @@ async function sampleFrames(tabId, data) {
   } catch {
     return [];
   }
+}
+
+// Real-input mode: the engine's home page reported its search box. Click it
+// and type the query; the results page then continues as usual. Without a
+// box (page changed), fall back to the address template.
+async function afterHome(result, s, data, tabId) {
+  const q = s.queries[s.qi];
+  const fallback = searchUrl(data.engines, s.engineId, q);
+  await updateState((st) => {
+    if (st.session?.id !== s.id) return;
+    Object.assign(st.session, { step: 'serp', awaitingPage: true, lastProgressAt: Date.now() });
+    if (!result.box) st.session.serpUrl = fallback;
+  });
+  if (!result.box || !(await trustedAvailable())) {
+    setTimeout(() => navigateIfCurrent(s.id, s.tabId, fallback), 500 + Math.random() * 1500);
+    return { action: 'none' };
+  }
+  (async () => {
+    try {
+      await trustedClick(tabId, result.box, result.view);
+      await trustedType(tabId, q, { enter: true });
+    } catch (e) {
+      await log({ type: 'session', personaId: s.personaId, text: `Real input failed (${e?.message || e}); searching the normal way` });
+      await updateState((st) => {
+        if (st.session?.id === s.id) st.session.serpUrl = fallback;
+      });
+      await navigateIfCurrent(s.id, s.tabId, fallback);
+    }
+  })();
+  return { action: 'none' };
+}
+
+/** Real input requested by the page script in the noise tab (wheel or click). */
+export async function onInput(msg, sender) {
+  const state = await read('state', emptyState);
+  const s = state.session;
+  const tabId = sender?.tab?.id;
+  if (!s || s.kind !== 'noise' || tabId !== s.tabId || !(await trustedAvailable())) return { ok: false };
+  const view = { w: Math.max(1, Number(msg.view?.w) || 1), h: Math.max(1, Number(msg.view?.h) || 1) };
+  try {
+    if (msg.op === 'wheel') await trustedWheel(tabId, Math.max(-5000, Math.min(5000, Number(msg.dy) || 0)), view);
+    else if (msg.op === 'click' && msg.box) {
+      // Only links that already passed the guardrails get here: the click
+      // target is the URL afterPage approved, rechecked by the page script.
+      await trustedClick(tabId, { x: +msg.box.x, y: +msg.box.y, w: +msg.box.w, h: +msg.box.h }, view);
+    } else return { ok: false };
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: String(e?.message || e) };
+  }
+}
+
+/**
+ * Every address the noise tab reaches is checked, not only the ones we
+ * navigate to: a click or a redirect that lands on an ad-click or
+ * never-follow address stops the session and counts as a safety incident.
+ */
+export async function onNoiseUrl(tabId, url) {
+  const state = await read('state', emptyState);
+  const s = state.session;
+  if (!s || s.kind !== 'noise' || tabId !== s.tabId || !/^https?:/.test(url || '')) return;
+  const data = await loadData();
+  const g = data.guardrails;
+  const ad = urlMatches(url, g.adClickUrl.patterns);
+  if (!ad && !urlMatches(url, g.neverFollowUrl.patterns)) return;
+  await updateState((st) => {
+    st.safety.incidents = [...(st.safety.incidents || []), { at: Date.now(), kind: ad ? 'ad-click address' : 'blocked address', url }].slice(-100);
+  });
+  await log({ type: 'safety', personaId: s.personaId, text: `Landed on a ${ad ? 'ad-click' : 'blocked'} address; stopped the session`, url });
+  await endSession('guardrail');
 }
 
 async function afterPage(result, tabId) {
@@ -398,6 +479,8 @@ async function afterPage(result, tabId) {
     return { action: 'none' };
   }
 
+  if (s.step === 'home') return afterHome(result, s, data, tabId);
+
   const picked = result.picked?.url;
   const g = data.guardrails;
   const safe = (u) => {
@@ -424,13 +507,13 @@ async function afterPage(result, tabId) {
         st.session.pagesLeft--;
         st.session.openedHosts.push(hostOf(picked));
       });
-      return { action: 'go', url: picked };
+      return { action: (await trustedAvailable()) ? 'click' : 'go', url: picked };
     } else if (cur.step === 'read' && cur.pagesLeft > 0 && cur.depth < MODEL.maxLinkDepth) {
       await updateState((st) => {
         Object.assign(st.session, { depth: st.session.depth + 1, awaitingPage: true, lastProgressAt: Date.now() });
         st.session.pagesLeft--;
       });
-      return { action: 'go', url: picked };
+      return { action: (await trustedAvailable()) ? 'click' : 'go', url: picked };
     }
   }
 
@@ -470,6 +553,7 @@ export async function endSession(reason) {
     st.session = null;
   });
   if (!ended) return;
+  if (ended.tabId != null) await trustedDetach(ended.tabId);
   let removed = 0;
   if (settings.cleanHistory && ended.visited.length) {
     const urls = [...ended.visited];

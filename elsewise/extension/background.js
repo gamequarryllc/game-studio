@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { api } from './runtime/api.js';
-import { tick, onTabComplete, onPageDone, onNoiseTabClosed, vetoPersona, correctLabel, runMeasurementNow, runSessionNow, cleanStoredReads, statusSummary, endSession } from './runtime/engine.js';
+import { tick, onTabComplete, onPageDone, onNoiseTabClosed, vetoPersona, correctLabel, runMeasurementNow, runSessionNow, cleanStoredReads, statusSummary, endSession, onInput, onNoiseUrl } from './runtime/engine.js';
 import { read, emptyState, updateState, getSettings, log, DEFAULT_SETTINGS } from './runtime/store.js';
 import { applyWatchMode, adoptIdleTab } from './runtime/noiseWindow.js';
 import { connectNative, sendNative, setNativeHandlers } from './runtime/native.js';
@@ -38,6 +38,7 @@ api.alarms.onAlarm.addListener(async (alarm) => {
 });
 
 api.tabs.onUpdated.addListener((tabId, info, tab) => {
+  if (info.url) onNoiseUrl(tabId, info.url).catch(() => {});
   if (info.status === 'complete') onTabComplete(tabId, tab.url).catch(() => {});
 });
 
@@ -74,6 +75,8 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   switch (msg?.type) {
     case 'page-done':
       return reply(onPageDone(msg, sender));
+    case 'input':
+      return reply(onInput(msg, sender));
     case 'veto-persona':
       return reply(vetoPersona(msg.personaId).then(() => ({ ok: true })));
     case 'correct-label':

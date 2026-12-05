@@ -30,7 +30,7 @@ const patchJson = (name, fn) => {
 };
 patchJson('engines.json', (j) => {
   j.engines = [
-    { id: 'google', weight: 1, url: `${base}/search?q={q}`, host: '127.0.0.1' },
+    { id: 'google', weight: 1, url: `${base}/search?q={q}`, host: '127.0.0.1', home: `${base}/home`, box: ['input[name=q]'] },
     { id: 'bing', weight: 0, url: `${base}/captcha?q={q}`, host: '127.0.0.1' },
   ];
   j.resultHostsToSkip = ['127.0.0.1'];
@@ -41,6 +41,14 @@ patchJson('readers.json', (j) => {
   j.readers[1].url = `${base}/adtopics`;
   j.readers[1].expectHosts = ['127.0.0.1'];
 });
+// The real-input check needs the optional "debugger" permission; a test
+// can't click the permission prompt, so this copy requests it up front.
+{
+  const mp = join(ext, 'manifest.json');
+  const m = JSON.parse(readFileSync(mp, 'utf8'));
+  m.permissions.push('debugger');
+  writeFileSync(mp, JSON.stringify(m, null, 2));
+}
 // Fast dwell times for the test only.
 const bp = join(ext, 'engine', 'behavior.js');
 writeFileSync(bp, readFileSync(bp, 'utf8').replace('dwell: { shape: 0.75, scaleSeconds: 40, minSeconds: 4, maxSeconds: 600 }', 'dwell: { shape: 0.75, scaleSeconds: 2, minSeconds: 1, maxSeconds: 4 }'));
@@ -235,6 +243,32 @@ try {
   await waitFor('run-now session', async () => ((await store('state')).state.session?.kind === 'noise' ? true : null), 20000);
   const { state: s10 } = await store('state');
   assert.ok(!s10.dayPlan.items.some((i) => !i.done && i.at > Date.now() + 3600 * 1000), 'the planned session was moved, not duplicated');
+
+  console.log('11. real-input mode types, scrolls and clicks with trusted events (our own pages only)');
+  await waitFor('no session', async () => ((await store('state')).state.session ? null : true), 120000);
+  await sw.evaluate(() => chrome.storage.local.get('settings').then(({ settings }) => chrome.storage.local.set({ settings: { ...settings, trustedInput: true } })));
+  await sw.evaluate(() =>
+    chrome.storage.local.get('state').then(({ state }) => {
+      state.counters = { ...state.counters, total: 0, searches: {} };
+      state.dayPlan.items = state.dayPlan.items.filter((i) => i.done).concat([{ personaId: state.personas[0].id, at: Date.now() + 3 * 3600 * 1000, done: false }]);
+      return chrome.storage.local.set({ state });
+    }),
+  );
+  const mark = hits.length;
+  await dash.goto(`chrome-extension://${extId}/ui/dashboard.html#status`);
+  await sleep(500);
+  await dash.click('#st-run');
+  await waitFor('typed search reached results', async () => (hits.slice(mark).some((x) => x.path === '/search') ? true : null), 60000);
+  await waitFor('real click opened a result', async () => (hits.slice(mark).some((x) => x.path === '/article') ? true : null), 90000);
+  const trust = hits.slice(mark).filter((x) => x.path === '/trust').map((x) => Object.fromEntries(new URLSearchParams(x.search)));
+  const seen = (ev) => trust.filter((x) => x.ev === ev);
+  assert.ok(seen('keydown').length >= 3, 'keystrokes were typed');
+  assert.ok(seen('click').length >= 1, 'a link was clicked');
+  assert.deepEqual(trust.filter((x) => x.t !== '1'), [], 'every input event was trusted');
+  assert.ok(hits.slice(mark).findIndex((x) => x.path === '/home') < hits.slice(mark).findIndex((x) => x.path === '/search'), 'search started from the home page');
+  const { state: s11 } = await store('state');
+  assert.equal(s11.safety.blockedNavigations, 0);
+  assert.deepEqual(s11.safety.incidents, []);
 
   console.log(`\nAll end-to-end checks passed. Screenshots in ${work}`);
 } catch (e) {

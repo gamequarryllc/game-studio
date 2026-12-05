@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS = {
   extraBlocked: [],
   pausedUntil: 0,
   adClicks: false, // v1: always off, the switch is disabled in the UI
+  trustedInput: false, // experimental real-input mode (proof of concept), opt-in
 };
 
 export const INTENSITY = { low: 0.5, medium: 1, high: 1.5 };

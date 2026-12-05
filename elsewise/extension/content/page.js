@@ -1,7 +1,9 @@
 // Runs only inside the noise tab (the background injects it there and
 // nowhere else). It reads the page like a person would: waits, scrolls,
-// then reports which ordinary link it would open next. It never types,
-// never submits forms and never clicks ads.
+// then reports which ordinary link it would open next. It never clicks ads.
+// In the opt-in real-input mode it asks the background for real wheel and
+// click input on this tab (and reports where the search box is); otherwise
+// it scrolls with script and the background navigates.
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* global chrome, browser */
 (() => {
@@ -22,8 +24,28 @@
     return Math.max(1, Math.round(h / Math.max(1, window.innerHeight)));
   }
 
-  async function readPage(plan) {
+  const view = () => ({ w: window.innerWidth, h: window.innerHeight });
+
+  // Real input from the background (noise tab only). False if unavailable.
+  async function input(op, args) {
+    try {
+      const r = await api.runtime.sendMessage({ type: 'input', op, view: view(), ...args });
+      return !!r?.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  async function readPage(plan, trusted) {
     for (const step of plan) {
+      if (trusted && step.screen > 0) {
+        const target = step.screen * window.innerHeight * (0.85 + Math.random() * 0.25);
+        if (await input('wheel', { dy: target - window.scrollY })) {
+          await sleep(step.seconds * 1000);
+          continue;
+        }
+        trusted = false; // fall back for the rest of this page
+      }
       const target = step.screen * window.innerHeight * (0.85 + Math.random() * 0.25);
       if (step.screen > 0) {
         // Scroll in a few uneven steps, like a wheel or trackpad.
@@ -74,7 +96,7 @@
       const href = url.href;
       const text = (a.innerText || a.getAttribute('aria-label') || '').trim().slice(0, 200);
       if (text.length < 3 || !visible(a)) continue;
-      if (a.target === '_blank' && task.kind === 'read' && url.hostname !== here) continue;
+      if (a.target === '_blank' && (task.trusted || (task.kind === 'read' && url.hostname !== here))) continue;
       if (has(href, g.adClick) || inAdContainer(a, g.adAttributes) || lower(a.rel).includes('sponsored')) continue;
       if (has(href, g.neverFollow) || blocked(`${text} ${href}`, g.blocked)) continue;
       if (task.kind === 'serp') {
@@ -87,7 +109,7 @@
         if (seen.has(href)) continue;
         seen.add(href);
       }
-      out.push({ url: href, text, host: url.hostname });
+      out.push({ url: href, text, host: url.hostname, el: a });
     }
     return out;
   }
@@ -121,6 +143,38 @@
     const good = scored.filter((x) => x.s > 0);
     if (!good.length) return null;
     return good[pickWeighted(good.map((x) => x.s))].c;
+  }
+
+  function box(el) {
+    const r = el.getBoundingClientRect();
+    return { x: r.left, y: r.top, w: r.width, h: r.height };
+  }
+
+  // Real-input mode: bring the approved link into view with the wheel, make
+  // sure nothing else (an overlay, an ad) sits on top of it, then click it.
+  async function clickLink(el, url) {
+    if (!el || !el.isConnected || el.href !== url) return false;
+    for (let i = 0; i < 6; i++) {
+      const r = el.getBoundingClientRect();
+      if (r.top >= 60 && r.bottom <= window.innerHeight - 40) break;
+      const dy = r.top - window.innerHeight * (0.3 + Math.random() * 0.3);
+      if (!(await input('wheel', { dy }))) return false;
+      await sleep(400 + Math.random() * 600);
+    }
+    const b = box(el);
+    if (b.y < 0 || b.y + b.h > window.innerHeight) return false;
+    const hit = document.elementFromPoint(b.x + b.w / 2, b.y + b.h / 2);
+    if (!hit || !(hit === el || el.contains(hit) || hit.closest?.('a') === el)) return false;
+    return input('click', { box: b });
+  }
+
+  function findBox(selectors) {
+    const ok = (el) => el && /^(INPUT|TEXTAREA)$/.test(el.tagName) && visible(el);
+    if (ok(document.activeElement)) return document.activeElement;
+    for (const sel of selectors) {
+      for (const el of document.querySelectorAll(sel)) if (ok(el)) return el;
+    }
+    return null;
   }
 
   function sampleAds(adPatterns) {
@@ -206,9 +260,20 @@
   }
 
   async function run(task) {
+    let chosen = null;
     const result = { kind: task.kind, url: location.href, title: document.title.slice(0, 160), screens: screens() };
     try {
-      if (task.kind === 'reader') {
+      if (task.kind === 'home') {
+        await sleep(800 + Math.random() * 1700);
+        if (captcha(task)) result.captcha = true;
+        else {
+          const el = findBox(task.box);
+          if (el) {
+            result.box = box(el);
+            result.view = view();
+          }
+        }
+      } else if (task.kind === 'reader') {
         await sleep(task.waitSeconds * 1000);
         // Scroll to the end in steps so lazy lists load.
         for (let i = 1; i <= 6; i++) {
@@ -221,11 +286,14 @@
           // Never try to solve or get around a bot check: stop and report.
           result.captcha = true;
         } else {
-          await readPage(task.plan);
+          await readPage(task.plan, task.trusted);
           result.ads = sampleAds(task.guard.adClick);
           if (task.pick) {
             const c = choose(task);
-            if (c) result.picked = c;
+            if (c) {
+              chosen = c.el;
+              result.picked = { url: c.url, text: c.text, host: c.host };
+            }
           }
         }
       }
@@ -234,8 +302,11 @@
       result.error = String(e?.message || e);
     }
     const next = await api.runtime.sendMessage({ type: 'page-done', token: task.token, result });
-    if (next?.action === 'go' && typeof next.url === 'string' && /^https?:/.test(next.url)) {
+    if ((next?.action === 'go' || next?.action === 'click') && typeof next.url === 'string' && /^https?:/.test(next.url)) {
       await sleep(300 + Math.random() * 900);
+      if (next.action === 'click' && (await clickLink(chosen, next.url))) {
+        await sleep(6000); // the click navigates; if it didn't, go the normal way
+      }
       location.assign(next.url); // a normal navigation, so the referrer is natural
     }
   }
