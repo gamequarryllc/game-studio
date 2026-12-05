@@ -41,6 +41,7 @@ const time = (ts) => new Date(ts).toLocaleString([], { month: 'short', day: 'num
 let data = null;
 let S = null; // { settings, state, measurement, log }
 let logFilter = 'all';
+let actMode = 'stories';
 let topicReader = null;
 
 async function loadDataFiles() {
@@ -50,12 +51,13 @@ async function loadDataFiles() {
 }
 
 async function loadAll() {
-  const got = await api.storage.local.get(['settings', 'state', 'measurement', 'log']);
+  const got = await api.storage.local.get(['settings', 'state', 'measurement', 'log', 'thumbs']);
   S = {
     settings: { ...DEFAULT_SETTINGS, ...(got.settings || {}) },
     state: got.state || emptyState(),
     measurement: got.measurement || emptyMeasurement(),
     log: got.log || [],
+    thumbs: got.thumbs || [],
   };
 }
 
@@ -250,8 +252,90 @@ const fmtH = (x) => `${String(Math.floor(x) % 24).padStart(2, '0')}:${String(Mat
 
 const LOG_TYPES = [['all', 'All'], ['search', 'Searches'], ['page', 'Pages'], ['persona', 'Personas'], ['measure', 'Measurement'], ['safety', 'Safety'], ['captcha', 'Bot checks']];
 
+const ACT_MODES = [
+  ['stories', 'Sessions', 'Each session as a little story: what the persona searched and the pages it read. Pictures are taken in the noise window and stay on this computer.'],
+  ['ads', 'Ads it saw', 'Ads shown to the personas in the last 30 days, newest first. None were clicked. Over the weeks these should drift toward the personas\' interests.'],
+  ['log', 'Full log', 'Every action the noise took, newest first. This is also the safety audit trail.'],
+];
+const PALETTE = ['#0f6e5a', '#4b3a86', '#a3542a', '#1f5f8b', '#7a3b69', '#5b6b1f'];
+
 function renderActivity() {
-  fill($('log-filters'), LOG_TYPES.map(([id, label]) => h('button', { class: `btn small ${logFilter === id ? 'pri' : ''}`, type: 'button', onclick: () => { logFilter = id; renderActivity(); } }, label)));
+  fill($('act-modes'), ACT_MODES.map(([id, label]) => h('button', { class: `btn small ${actMode === id ? 'pri' : ''}`, type: 'button', onclick: () => { actMode = id; renderActivity(); } }, label)));
+  $('act-sub').textContent = ACT_MODES.find((m) => m[0] === actMode)[2];
+  for (const id of ['stories', 'ads', 'log']) $(`act-${id}`).style.display = actMode === id ? '' : 'none';
+  if (actMode === 'stories') return renderStories();
+  if (actMode === 'ads') return renderAdWall();
+  renderLog();
+}
+
+function personaInfo() {
+  const all = [...S.state.personas, ...S.state.retired];
+  return Object.fromEntries(all.map((p, i) => [p.id, { name: p.name, color: PALETTE[i % PALETTE.length] }]));
+}
+
+function renderStories() {
+  const who = personaInfo();
+  const sessions = new Map();
+  for (const e of S.log) {
+    if (!e.sessionId) continue;
+    const s = sessions.get(e.sessionId) || { id: e.sessionId, at: e.at, personaId: e.personaId, label: '', steps: [] };
+    if (e.type === 'session' && e.label) s.label = e.label;
+    if (e.type === 'search') s.steps.push({ kind: 'search', at: e.at, text: e.query || e.text });
+    sessions.set(e.sessionId, s);
+  }
+  for (const t of S.thumbs) {
+    const s = sessions.get(t.sessionId) || { id: t.sessionId, at: t.at, personaId: t.personaId, label: '', steps: [] };
+    s.steps.push({ kind: 'page', at: t.at, title: t.title, url: t.url, img: t.img, serp: t.kind === 'serp' });
+    sessions.set(t.sessionId, s);
+  }
+  const list = [...sessions.values()].filter((s) => s.steps.length).sort((a, b) => b.at - a.at).slice(0, 25);
+  if (!list.length) return fill($('act-stories'), h('div', { class: 'card empty' }, 'No sessions yet. Try "Run a session now" on the Status page.'));
+  const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+  fill(
+    $('act-stories'),
+    list.map((s) => {
+      const p = who[s.personaId] || { name: 'A persona', color: '#666' };
+      const steps = s.steps.sort((a, b) => a.at - b.at);
+      return h('div', { class: 'card story' },
+        h('div', { class: 'story-head' },
+          h('div', { class: 'avatar', style: `background:${p.color};color:#fff` }, p.name.slice(0, 2).toUpperCase()),
+          h('div', {}, h('div', { style: 'font-weight:600' }, `${p.name}${s.label ? ` · ${s.label}` : ''}`), h('div', { class: 'muted', style: 'font-size:13px' }, time(s.at)))),
+        h('div', { class: 'story-steps' },
+          steps.map((st) => st.kind === 'search'
+            ? h('div', { class: 'step search' }, h('div', { class: 'q' }, '🔍 ', st.text))
+            : h('figure', { class: 'step page', title: st.url },
+                st.img ? h('img', { src: st.img, alt: '', loading: 'lazy' }) : h('div', { class: 'noimg' }, host(st.url).slice(0, 1).toUpperCase()),
+                h('figcaption', {}, h('div', { class: 'tt' }, st.serp ? 'Search results' : st.title || host(st.url)), h('div', { class: 'muted' }, host(st.url))))),
+        ),
+      );
+    }),
+  );
+}
+
+function renderAdWall() {
+  const who = personaInfo();
+  const since = Date.now() - 30 * DAY;
+  const ads = S.measurement.adSamples.filter((a) => a.at >= since).reverse();
+  const seen = new Set();
+  const unique = ads.filter((a) => {
+    const k = `${a.domain}|${a.text}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  }).slice(0, 120);
+  if (!unique.length) return fill($('act-ads'), h('div', { class: 'card empty' }, 'No ads seen yet.'));
+  fill(
+    $('act-ads'),
+    h('div', { class: 'adwall' },
+      unique.map((a) => {
+        const p = who[a.personaId] || { name: '', color: '#666' };
+        return h('div', { class: 'ad', style: `border-top:4px solid ${p.color}` }, h('div', { class: 'ad-dom' }, a.domain || 'ad'), h('div', { class: 'ad-text' }, a.text || '(image ad)'), h('div', { class: 'muted', style: 'font-size:12px;margin-top:auto' }, `${p.name ? `seen by ${p.name} · ` : ''}${time(a.at)}`));
+      })),
+  );
+}
+
+function renderLog() {
+  fill($('log-filters'), LOG_TYPES.map(([id, label]) => h('button', { class: `btn small ${logFilter === id ? 'pri' : ''}`, type: 'button', onclick: () => { logFilter = id; renderLog(); } }, label)));
   const names = Object.fromEntries([...S.state.personas, ...S.state.retired].map((p) => [p.id, p.name]));
   const rows = [...S.log].reverse().filter((e) => logFilter === 'all' || e.type === logFilter || (logFilter === 'safety' && e.type === 'error')).slice(0, 400);
   if (!rows.length) return fill($('log-body'), h('tr', {}, h('td', { class: 'empty' }, 'Nothing here yet.')));

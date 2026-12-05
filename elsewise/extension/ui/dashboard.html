@@ -13,7 +13,7 @@
     <div class="brand"><img src="../icons/icon48.png" alt="">Elsewise</div>
     <a class="tab" href="#status" data-view="status">Status</a>
     <a class="tab" href="#personas" data-view="personas">Personas</a>
-    <a class="tab" href="#activity" data-view="activity">Activity log</a>
+    <a class="tab" href="#activity" data-view="activity">What it did</a>
     <a class="tab" href="#measurement" data-view="measurement">Measurement</a>
     <a class="tab" href="#settings" data-view="settings">Settings</a>
     <div class="local-note"><b>Everything stays on this computer</b>No account, no telemetry. Data lives in this browser's extension storage.</div>
@@ -59,10 +59,15 @@
 
     <section class="view" id="view-activity">
       <div class="row" style="align-items:end;justify-content:space-between">
-        <div><h2>Activity log</h2><p class="muted" style="margin:6px 0 0">Every action the noise took, newest first. This is also the safety audit trail.</p></div>
-        <div class="filters" id="log-filters"></div>
+        <div><h2>What it did</h2><p class="muted" style="margin:6px 0 0" id="act-sub"></p></div>
+        <div class="filters" id="act-modes"></div>
       </div>
-      <div class="card" style="padding:8px 12px"><table class="log"><tbody id="log-body"></tbody></table></div>
+      <div id="act-stories" class="stories"></div>
+      <div id="act-ads"></div>
+      <div id="act-log">
+        <div class="filters" id="log-filters" style="margin-bottom:10px"></div>
+        <div class="card" style="padding:8px 12px"><table class="log"><tbody id="log-body"></tbody></table></div>
+      </div>
     </section>
 
     <section class="view" id="view-measurement">

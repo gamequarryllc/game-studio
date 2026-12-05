@@ -15,6 +15,7 @@ import { generatePersona, evolvePersona, isRetired, describePersona } from '../e
 import { planDay, planSession, searchUrl } from '../engine/planner.js';
 import { blockedTermList, urlMatches, isBlocked, tokens } from '../engine/text.js';
 import { sampleAdsInFrame } from '../content/ads.js';
+import { captureThumb } from './thumbs.js';
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
@@ -244,7 +245,7 @@ async function startSession(plan, settings, data) {
     s.session = session;
     bumpDaily(s, 'sessions');
   });
-  await log({ type: 'session', personaId: plan.personaId, text: `${plan.personaName} woke up: ${plan.label}` });
+  await log({ type: 'session', personaId: plan.personaId, sessionId: session.id, label: plan.label, text: `${plan.personaName} woke up: ${plan.label}` });
   await search(session, data);
 }
 
@@ -273,7 +274,7 @@ async function search(session, data) {
     s.counters.total++;
     bumpDaily(s, 'searches');
   });
-  await log({ type: 'search', personaId: session.personaId, text: `${session.personaName} searched "${q}"`, url });
+  await log({ type: 'search', personaId: session.personaId, sessionId: session.id, query: q, text: `${session.personaName} searched "${q}"`, url });
   await navigateIfCurrent(session.id, session.tabId, url);
 }
 
@@ -328,6 +329,14 @@ export async function onTabComplete(tabId, url) {
     st.session.timeoutMs = waitMs + 2 * MIN;
     st.session.waitUntil = null;
   });
+  if (s.kind === 'noise' && (s.step === 'serp' || s.step === 'read')) {
+    // A small picture for "What it did", once the page has drawn.
+    const meta = { sessionId: s.id, personaId: s.personaId, url, kind: s.step, title: '' };
+    setTimeout(async () => {
+      const tab = await api.tabs.get(tabId).catch(() => null);
+      await captureThumb(tabId, state.noise.windowId, { ...meta, title: (tab?.title || '').slice(0, 160) });
+    }, 2500);
+  }
   try {
     await api.scripting.executeScript({ target: { tabId }, files: ['content/page.js'] });
     await api.scripting.executeScript({
@@ -398,7 +407,7 @@ async function afterPage(result, tabId) {
     if (result.bytes) bumpDaily(st, 'bytes', result.bytes);
   });
   if (result.kind === 'read' && result.url) {
-    await log({ type: 'page', personaId: s.personaId, text: `${s.personaName} read "${result.title || result.url}"`, url: result.url });
+    await log({ type: 'page', personaId: s.personaId, sessionId: s.id, title: result.title || '', text: `${s.personaName} read "${result.title || result.url}"`, url: result.url });
   }
 
   if (result.captcha) {

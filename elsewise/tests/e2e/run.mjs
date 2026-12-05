@@ -190,6 +190,11 @@ try {
   await dash.goto(`chrome-extension://${extId}/ui/dashboard.html#status`);
   await sleep(800);
   await dash.screenshot({ path: join(work, 'dashboard-status.png'), fullPage: true });
+  await dash.goto(`chrome-extension://${extId}/ui/dashboard.html#activity`);
+  await sleep(800);
+  await dash.screenshot({ path: join(work, 'dashboard-activity.png'), fullPage: true });
+  const { thumbs } = await store('thumbs');
+  console.log(`   ${thumbs?.length || 0} page pictures captured`);
   await dash.goto(`chrome-extension://${extId}/ui/dashboard.html#personas`);
   await sleep(800);
   await dash.screenshot({ path: join(work, 'dashboard-personas.png'), fullPage: true });
