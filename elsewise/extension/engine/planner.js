@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { MODEL, sampleQueryCount, sampleTransition, addTypo } from './behavior.js';
+import { typingHabits } from './personas.js';
 import { fillTemplate, isBlocked } from './text.js';
 
 const MIN = 60 * 1000;
@@ -164,7 +165,12 @@ export function planSession(persona, data, rng, opts = {}) {
     const r = restyle(rng, q, persona.habits.style, baseSlots);
     return isBlocked(r, blocked) ? q : r;
   });
-  const typed = worded.map((q) => (rng.chance(persona.habits.typoRate) ? addTypo(rng, q) : q));
+  const { typoRate } = typingHabits(persona);
+  const typed = worded.map((q) => {
+    if (!rng.chance(typoRate)) return q;
+    const t = addTypo(rng, q);
+    return isBlocked(t, blocked) ? q : t;
+  });
 
   const [pmin, pmax] = MODEL.pagesPerSession;
   return {

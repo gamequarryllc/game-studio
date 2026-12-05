@@ -80,20 +80,40 @@
     return r.width > 4 && r.height > 4;
   }
 
+  // Some engines send result clicks through their own redirect: Bing's
+  // /ck/a?...&u=a1<base64url target>, Google's /url?q=<target>. A person
+  // clicks the redirect and lands on the target, so we keep the link as it
+  // is for clicking but check and remember the real target.
+  function linkTarget(href) {
+    try {
+      const u = new URL(href, location.href);
+      if (/(^|\.)bing\.com$/.test(u.hostname) && u.pathname === '/ck/a') {
+        const enc = u.searchParams.get('u') || '';
+        if (!enc.startsWith('a1')) return null;
+        const b64 = enc.slice(2).replace(/-/g, '+').replace(/_/g, '/');
+        const t = new URL(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)));
+        return t.protocol === 'https:' || t.protocol === 'http:' ? t : null;
+      }
+      if (/(^|\.)google\.[a-z.]+$/.test(u.hostname) && u.pathname === '/url') {
+        const t = new URL(u.searchParams.get('q') || u.searchParams.get('url') || '');
+        return t.protocol === 'https:' || t.protocol === 'http:' ? t : null;
+      }
+      return u;
+    } catch {
+      return null;
+    }
+  }
+
   function candidates(task) {
     const g = task.guard;
     const out = [];
     const seen = new Set();
     const here = location.hostname;
     for (const a of document.querySelectorAll('a[href]')) {
-      let url;
-      try {
-        url = new URL(a.href, location.href);
-      } catch {
-        continue;
-      }
-      if (url.protocol !== 'https:' && url.protocol !== 'http:') continue;
+      const url = linkTarget(a.href);
+      if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')) continue;
       const href = url.href;
+      if (a.href !== href && has(a.href, g.adClick)) continue; // the redirect itself is an ad link
       const text = (a.innerText || a.getAttribute('aria-label') || '').trim().slice(0, 200);
       if (text.length < 3 || !visible(a)) continue;
       if (a.target === '_blank' && (task.trusted || (task.kind === 'read' && url.hostname !== here))) continue;
@@ -153,7 +173,7 @@
   // Real-input mode: bring the approved link into view with the wheel, make
   // sure nothing else (an overlay, an ad) sits on top of it, then click it.
   async function clickLink(el, url) {
-    if (!el || !el.isConnected || el.href !== url) return false;
+    if (!el || !el.isConnected || (el.href !== url && linkTarget(el.href)?.href !== url)) return false;
     for (let i = 0; i < 6; i++) {
       const r = el.getBoundingClientRect();
       if (r.top >= 60 && r.bottom <= window.innerHeight - 40) break;

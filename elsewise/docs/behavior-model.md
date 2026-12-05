@@ -4,6 +4,7 @@ Noise only works if a tracker can't filter it out, so personas behave like peopl
 
 | Behaviour | Research finding | How Elsewise uses it | Source |
 |---|---|---|---|
+| Typos left in searches | Roughly 10–15% of queries sent to search engines contain errors | Each persona sends a share of its searches with one typo left in: 12.5% on average, more for slow typists and fewer for fast ones (scaled by Dhakal et al.'s uncorrected-error rates, 1.78% slowest vs 0.71% fastest), kept within 3–30%. A typo is one of the four single-edit kinds (neighbouring key, letter left out, two letters swapped, letter doubled), never on the first letter, and never if it would spell a blocked word | Cucerzan & Brill (2004), "Spelling correction as an iterative process that exploits the collective knowledge of web users", *EMNLP*; Damerau (1964), *CACM* 7(3); Dhakal et al. (2018), CHI |
 | Queries per session | About 72% of search sessions have one query, 16% have two, 12% three or more | Most sessions are short; a storyline is researched in many short sessions over days | Jansen, Booth & Spink (2009), "Patterns of query reformulation during Web searching", *JASIST* 60(7) |
 | Query length | Mean of about 2.8 words | Query phrasing in the data files is kept short; a test checks the generated mean stays between 2.3 and 4 | Same |
 | Follow-up queries | Reformulation 23%, specialisation 16%, generalisation 7%, content change 12% | The next query in a session is one of these four types at these relative rates; specialisation moves a storyline toward its next stage | Same |
@@ -27,7 +28,7 @@ These come from the spec's starting pacing and are tuned against the detectabili
 - 2 to 15 pages per session; 0 to 3 results opened per results page (20% / 52% / 20% / 8%).
 - 30% chance of following one more link from an article, at most 2 deep.
 - At most 15 searches per persona and 60 in total per day.
-- A small typo rate per persona (0 to 4% of queries).
+- The four typo kinds' shares (40% neighbouring key, 25% left out, 20% swapped, 15% doubled).
 - The exact rank weights and the Weibull shape and scale.
 
 ## A known gap: mouse movement

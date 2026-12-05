@@ -38,6 +38,22 @@ It is free and open source (GPL-3.0). Version 0.1, Linux first. Windows and Mac 
 
 Full list: [docs/guardrails.md](docs/guardrails.md).
 
+## What Elsewise can't cover
+
+Elsewise adds noise only in the desktop browser it runs in. Everything else you are signed in to keeps sending clean data, and the biggest risk is that this clean data becomes a reference for spotting the noise.
+
+| Not covered | Why it matters | What helps outside Elsewise |
+|---|---|---|
+| Your phone, or any other device on the same account or home network | It gives platforms a clean reference profile, so laptop-only interests can be flagged as noise or as another person | Personas partly overlap real interests to blunt this. Resetting the phone's ad ID helps. An Android companion may come later; iOS can't run background browsing |
+| Purchases and payment cards | Real purchase data is the strongest signal brokers have, and noise never buys anything | A virtual or privacy card service |
+| Gmail and other email | Receipts, bookings and newsletters reveal real interests | A separate email provider |
+| YouTube watch history and Google Maps location | Rich, signed-in data, mostly from the phone or TV | Pausing watch and location history |
+| Phone apps (social, shopping, games) | App SDKs report to Meta, Google and brokers with a device ad ID | Resetting or deleting the ad ID |
+| Smart TVs and other household devices | TVs report what you watch and share your home IP | Turning off viewing data in the TV's settings |
+| Offline broker data (public records, loyalty cards, warranty cards, voter files) | Name, address, age, income and household come from offline sources | Nothing from noise. Elsewise doesn't send deletion requests |
+
+Elsewise doesn't hide your IP address or location either. A VPN is a separate tool.
+
 ## Install (Linux)
 
 ```sh

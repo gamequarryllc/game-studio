@@ -129,20 +129,38 @@ function keyInfo(key) {
   return { key, text: key };
 }
 
-async function press(tabId, key, hold) {
-  const k = keyInfo(key);
-  const { text, ...rest } = k;
-  await send(tabId, 'Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', ...rest, ...(text ? { text, unmodifiedText: text } : {}) });
-  await sleep(hold);
-  await send(tabId, 'Input.dispatchKeyEvent', { type: 'keyUp', ...rest });
+async function keyEvent(tabId, key, down) {
+  const { text, ...rest } = keyInfo(key);
+  if (!down) return send(tabId, 'Input.dispatchKeyEvent', { type: 'keyUp', ...rest });
+  return send(tabId, 'Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', ...rest, ...(text ? { text, unmodifiedText: text } : {}) });
 }
 
-/** Type text into whatever the page has focused, then optionally Enter. */
-export async function type(tabId, text, { enter = false } = {}) {
+async function press(tabId, key, hold) {
+  await keyEvent(tabId, key, true);
+  await sleep(hold);
+  await keyEvent(tabId, key, false);
+}
+
+/**
+ * Type text into whatever the page has focused, then optionally Enter.
+ * `typist` and `pace` come from the persona (engine/humanInput.js). Key
+ * downs and ups are played on one timeline, so keys can overlap (rollover).
+ */
+export async function type(tabId, text, { enter = false, typist, pace = 1 } = {}) {
   await ensureAttached(tabId);
-  for (const k of typingPlan(rng, text)) {
-    await sleep(k.delay);
-    await press(tabId, k.key, k.hold);
+  const events = [];
+  let t = 0;
+  for (const k of typingPlan(rng, text, typist, pace)) {
+    t += k.delay;
+    events.push({ t, key: k.key, down: true });
+    events.push({ t: t + k.hold, key: k.key, down: false });
+  }
+  events.sort((a, b) => a.t - b.t || (a.down ? 1 : -1));
+  let now = 0;
+  for (const e of events) {
+    await sleep(Math.max(0, e.t - now));
+    now = e.t;
+    await keyEvent(tabId, e.key, e.down);
   }
   if (enter) {
     await sleep(300 + rng.next() * 900); // a look at the box before submitting

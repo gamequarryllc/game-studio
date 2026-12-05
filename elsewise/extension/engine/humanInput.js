@@ -14,14 +14,12 @@ export const INPUT_MODEL = {
   // Paths bow slightly to one side instead of running straight.
   curvature: 0.12,
   sampleMs: 16, // ~60 Hz, a typical mouse report rate as seen by a page
-  // Inter-key intervals: Dhakal et al. (2018), 136M keystrokes, mean IKI 239 ms
-  // (~52 WPM). Modelled as log-normal around that mean.
-  ikiMedianMs: 210,
+  // Inter-key intervals: Dhakal et al. (2018), mean IKI 239 ms (SD 112) at
+  // ~52 WPM, floor ~60 ms. Log-normal; the mean comes from each persona's WPM.
   ikiSigma: 0.45,
   spaceFactor: 1.25, // a little slower across word boundaries
   holdMedianMs: 95, // key hold (down to up), log-normal, keystroke-dynamics studies
   holdSigma: 0.25,
-  correctedTypoRate: 0.03, // per letter: hit a neighbouring key, notice, backspace
   noticeMs: [250, 700],
   clickHoldMs: [55, 130],
   wheelNotchPx: 100,
@@ -94,26 +92,86 @@ function neighbour(rng, ch) {
   return null;
 }
 
+// Typist profiles from Dhakal et al. (2018), "Observations on Typing from
+// 136 Million Keystrokes" (CHI): 168,960 typists, mean 51.56 WPM (SD 20.20).
+// The slowest 10% (< ~26 WPM) correct 9.05% of keypresses, leave 1.78% of
+// characters wrong and roll over 7.6% of keys; the fastest 10% (> ~78 WPM)
+// correct 3.40%, leave 0.71% and roll over 49.9%. In between we interpolate
+// linearly (the paper reports a linear WPM-KSPC relation above ~30 WPM).
+export const TYPIST = {
+  wpmMean: 51.56,
+  wpmSd: 20.2,
+  wpmRange: [20, 120],
+  slow: { wpm: 26, corrections: 0.0905, uncorrected: 0.0178, rollover: 0.076 },
+  fast: { wpm: 78, corrections: 0.034, uncorrected: 0.0071, rollover: 0.499 },
+  meanUncorrected: 0.01167,
+  // Pace changes from query to query within a session. Log-normal spread is
+  // a tuning default (the paper reports between-person data only).
+  paceSigma: 0.15,
+  // Rushing costs accuracy (speed-accuracy trade-off; Wickelgren 1977, Acta
+  // Psychologica 41). Slip rate scales with pace^2: a modelling assumption.
+  paceErrorExponent: 2,
+};
+
+const lerp = (a, b, t) => a + (b - a) * t;
+
+/** A persona's typing profile from its words per minute. */
+export function typistFromWpm(wpm) {
+  const { slow, fast } = TYPIST;
+  const t = Math.min(1, Math.max(0, (wpm - slow.wpm) / (fast.wpm - slow.wpm)));
+  return {
+    wpm,
+    corrections: lerp(slow.corrections, fast.corrections, t),
+    uncorrected: lerp(slow.uncorrected, fast.uncorrected, t),
+    rollover: lerp(slow.rollover, fast.rollover, t),
+  };
+}
+
+export function sampleTypist(rng) {
+  const [lo, hi] = TYPIST.wpmRange;
+  return typistFromWpm(Math.round(Math.min(hi, Math.max(lo, rng.normal(TYPIST.wpmMean, TYPIST.wpmSd)))));
+}
+
+export const DEFAULT_TYPIST = typistFromWpm(52);
+
+/** This query's pace: 1 = the persona's usual speed, >1 = faster. */
+export function samplePace(rng) {
+  return Math.exp(rng.normal(0, TYPIST.paceSigma));
+}
+
 /**
- * Keystrokes for typing `text`, with a few corrected slips. Returns
- * [{key, delay, hold}]: wait `delay` ms after the previous key went up,
- * then hold this key for `hold` ms. key 'Backspace' deletes.
+ * Keystrokes for typing `text`, with corrected slips. Returns
+ * [{key, delay, hold}]: press this key `delay` ms after the previous key
+ * went down (keydown-to-keydown, as Dhakal et al. measure inter-key
+ * intervals) and release it `hold` ms later. When hold is longer than the
+ * next delay the keys overlap (rollover), as fast typists' do.
+ * key 'Backspace' deletes.
  */
-export function typingPlan(rng, text) {
+export function typingPlan(rng, text, typist = DEFAULT_TYPIST, pace = 1) {
   const m = INPUT_MODEL;
-  const out = [];
-  const iki = (ch) => logNormal(rng, m.ikiMedianMs, m.ikiSigma) * (ch === ' ' ? m.spaceFactor : 1);
-  const hold = () => Math.min(250, logNormal(rng, m.holdMedianMs, m.holdSigma));
+  // Mean IKI from WPM (5 characters per word); log-normal median from mean.
+  const meanIki = 12000 / typist.wpm / pace;
+  const median = meanIki / Math.exp((m.ikiSigma * m.ikiSigma) / 2);
+  const slipRate = Math.min(0.25, typist.corrections * Math.pow(pace, TYPIST.paceErrorExponent));
+  const iki = (ch) => Math.max(60, logNormal(rng, median, m.ikiSigma) * (ch === ' ' ? m.spaceFactor : 1));
+  const keys = [];
   for (const ch of text) {
-    const slip = /[a-z]/i.test(ch) && rng.chance(m.correctedTypoRate) ? neighbour(rng, ch) : null;
+    const slip = /[a-z]/i.test(ch) && rng.chance(slipRate) ? neighbour(rng, ch) : null;
     if (slip) {
-      out.push({ key: slip, delay: iki(slip), hold: hold() });
-      out.push({ key: 'Backspace', delay: m.noticeMs[0] + rng.next() * (m.noticeMs[1] - m.noticeMs[0]), hold: hold() });
+      keys.push({ key: slip, delay: iki(slip) });
+      keys.push({ key: 'Backspace', delay: m.noticeMs[0] + rng.next() * (m.noticeMs[1] - m.noticeMs[0]) });
     }
-    out.push({ key: ch, delay: iki(ch), hold: hold() });
+    keys.push({ key: ch, delay: iki(ch) });
   }
-  if (out.length) out[0].delay = 150 + rng.next() * 350; // settle after clicking the box
-  return out.map((k) => ({ ...k, delay: Math.round(k.delay), hold: Math.round(k.hold) }));
+  if (keys.length) keys[0].delay = 150 + rng.next() * 350; // settle after clicking the box
+  for (let i = 0; i < keys.length; i++) {
+    const next = keys[i + 1]?.delay ?? Infinity;
+    let hold = Math.min(250, logNormal(rng, m.holdMedianMs, m.holdSigma));
+    const sameKey = keys[i + 1]?.key.toLowerCase() === keys[i].key.toLowerCase(); // one finger can't overlap itself
+    if (next !== Infinity) hold = !sameKey && rng.chance(typist.rollover) ? Math.max(hold, next + 10 + rng.next() * 50) : Math.min(hold, Math.max(25, next - 8));
+    keys[i].hold = hold;
+  }
+  return keys.map((k) => ({ ...k, delay: Math.round(k.delay), hold: Math.round(k.hold) }));
 }
 
 /** Wheel notches for scrolling about `dy` pixels: [{delta, delay}]. */

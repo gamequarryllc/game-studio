@@ -4,8 +4,27 @@
 
 import { makeRng, randomSeed } from './rng.js';
 import { isBlocked, labelMatches, fillTemplate } from './text.js';
+import { sampleTypist, TYPIST } from './humanInput.js';
 
 const DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * How this persona types: words per minute, slips, rollover (Dhakal et al.
+ * 2018) and the share of searches sent with a typo left in. Derived from the
+ * persona's seed on its own random stream, so older personas get one too and
+ * it never shifts the rest of persona generation.
+ *
+ * Share of searches with an uncorrected typo: about 10-15% of web queries
+ * contain a spelling error (Cucerzan & Brill 2004, EMNLP). We centre on
+ * 12.5% and scale by the persona's uncorrected-error rate relative to the
+ * average typist, so slow typists leave more typos in.
+ */
+export function typingHabits(persona) {
+  const rng = makeRng((persona.seed ^ 0x7e57) >>> 0);
+  const typist = sampleTypist(rng);
+  const typoRate = Math.min(0.3, Math.max(0.03, 0.125 * (typist.uncorrected / TYPIST.meanUncorrected)));
+  return { typist, typoRate };
+}
 
 /** Bundle of data files the engine needs. */
 /**
@@ -74,7 +93,6 @@ export function generatePersona(data, opts = {}) {
   const engine = rng.weighted(data.engines).id;
   const habits = {
     engine,
-    typoRate: rng.range(0, 0.04),
     readSpeed: Math.exp(rng.normal(0, 0.25)),
     followChance: clamp(rng.normal(0.3, 0.08), 0.1, 0.5),
     style: makeStyle(rng),

@@ -11,7 +11,8 @@ import { ensureNoiseWindow, getNoise, navigateNoise, showIdle, IDLE_URL } from '
 import { cleanHistory } from './history.js';
 import { makeRng, randomSeed } from '../engine/rng.js';
 import { MODEL, sampleDwellSeconds, scrollPlan, sampleSerpClicks } from '../engine/behavior.js';
-import { generatePersona, evolvePersona, isRetired, describePersona } from '../engine/personas.js';
+import { generatePersona, evolvePersona, isRetired, describePersona, typingHabits } from '../engine/personas.js';
+import { samplePace } from '../engine/humanInput.js';
 import { planDay, planSession, searchUrl } from '../engine/planner.js';
 import { blockedTermList, urlMatches, isBlocked, tokens } from '../engine/text.js';
 import { sampleAdsInFrame } from '../content/ads.js';
@@ -412,7 +413,10 @@ async function afterHome(result, s, data, tabId) {
   (async () => {
     try {
       await trustedClick(tabId, result.box, result.view);
-      await trustedType(tabId, q, { enter: true });
+      // The persona's own typing speed, a little faster or slower this time.
+      const persona = (await read('state', emptyState)).personas.find((p) => p.id === s.personaId);
+      const typist = persona ? typingHabits(persona).typist : undefined;
+      await trustedType(tabId, q, { enter: true, typist, pace: samplePace(rng) });
     } catch (e) {
       await log({ type: 'session', personaId: s.personaId, text: `Real input failed (${e?.message || e}); searching the normal way` });
       await updateState((st) => {

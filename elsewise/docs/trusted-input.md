@@ -58,9 +58,14 @@ it can do:
 | Pointer movement time | Fitts' law, MT = a + b·log2(D/W + 1), a = 230 ms, b = 166 ms/bit, ±15% | MacKenzie (1992), "Fitts' law as a research and design tool in HCI", *Human–Computer Interaction* 7(1) |
 | Pointer trajectory | Minimum-jerk speed profile on a gently curved path, ~60 Hz samples, sub-pixel tremor | Flash & Hogan (1985), "The coordination of arm movements", *J. Neuroscience* 5(7) |
 | Landing | Primary movement 7% off target, then a corrective sub-movement (70% of moves) | Meyer et al. (1988), "Optimality in human motor performance", *Psychological Review* 95(3) |
-| Typing rhythm | Log-normal inter-key intervals, median 210 ms (mean ≈ 239 ms, ~52 WPM), slower at spaces | Dhakal, Feit, Kristensson & Oulasvirta (2018), "Observations on typing from 136 million keystrokes", CHI '18 |
+| Typing speed per persona | Each persona gets a words-per-minute speed drawn from the population: mean 51.56, SD 20.20, kept within 20–120 | Dhakal, Feit, Kristensson & Oulasvirta (2018), "Observations on typing from 136 million keystrokes", CHI '18 ([pdf](https://www.pokristensson.com/pubs/DhakalEtAlCHI2018.pdf)) |
+| Typing rhythm | Keydown-to-keydown intervals are log-normal (σ 0.45) with the mean set by the persona's WPM (12000 / WPM ms, ≈ 233 ms at 52 WPM; the paper reports 238.66 ms), floor 60 ms, slower at spaces | Same |
+| Pace from query to query | Each typed query is a little faster or slower than the persona's usual (log-normal, σ 0.15) | Tuning default: the paper reports differences between people only |
+| Rollover | Fast typists press the next key before letting go of the last one. Rollover share is interpolated from 7.6% (slowest 10%, < 26 WPM) to 49.9% (fastest 10%, > 78 WPM) | Dhakal et al. (2018) |
 | Key hold | Log-normal, median 95 ms | Killourhy & Maxion (2009), "Comparing anomaly-detection algorithms for keystroke dynamics", DSN '09 (benchmark data) |
-| Slips | 3% of letters hit a neighbouring key, noticed after 250–700 ms, fixed with Backspace | Dhakal et al. (2018), corrected-error rates |
+| Slips (fixed) | Wrong neighbouring key, noticed after 250–700 ms, fixed with Backspace. Rate per letter is interpolated from 9.05% (slowest) to 3.40% (fastest) corrections per keypress, so slower typists slip more | Dhakal et al. (2018); across typists, error corrections correlate with WPM at r = −0.36 |
+| Rushing | A faster-than-usual query slips more: slip rate × pace² | Speed–accuracy trade-off (Wickelgren 1977, *Acta Psychologica* 41); the exponent is a modelling assumption |
+| Typos left in | See behavior-model.md: about 10–15% of searches go out with a typo, in both input modes | Cucerzan & Brill (2004) |
 | Wheel | 100 px notches in flicks of 2–5, 35–110 ms apart, with rests between flicks | Typical mouse-wheel behaviour; to be checked against M4 |
 
 ## Guardrails (unchanged)

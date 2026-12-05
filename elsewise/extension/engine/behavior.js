@@ -122,14 +122,34 @@ export function pickRank(rng, n) {
   return rng.weighted(w.map((x, i) => [i, x]));
 }
 
-/** Introduce one realistic typo (adjacent swap or dropped letter). */
-export function addTypo(rng, text) {
+// One uncorrected typo, of the four single-edit kinds that make up about
+// 80% of misspellings (Damerau 1964, CACM 7(3)): a neighbouring key instead
+// of the right one, two letters swapped, a letter left out, a letter typed
+// twice. Shares are a tuning default; substitutions come first because they
+// are the most common error in Dhakal et al. (2018).
+export const TYPO_KINDS = [['neighbour', 0.4], ['omit', 0.25], ['swap', 0.2], ['double', 0.15]];
+const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+
+function nextKey(rng, ch) {
+  for (const row of ROWS) {
+    const i = row.indexOf(ch.toLowerCase());
+    if (i >= 0) return rng.pick([row[i - 1], row[i + 1]].filter(Boolean));
+  }
+  return null;
+}
+
+/** Introduce one realistic typo; returns the text unchanged if none fits. */
+export function addTypo(rng, text, kind = rng.weighted(TYPO_KINDS)) {
   const idx = [];
+  // Not the first letter of the query: people rarely miss that one.
   for (let i = 1; i < text.length - 1; i++) {
     if (/[a-z]/i.test(text[i]) && /[a-z]/i.test(text[i + 1])) idx.push(i);
   }
   if (!idx.length) return text;
   const i = rng.pick(idx);
-  if (rng.chance(0.6)) return text.slice(0, i) + text[i + 1] + text[i] + text.slice(i + 2);
-  return text.slice(0, i) + text.slice(i + 1);
+  if (kind === 'swap') return text.slice(0, i) + text[i + 1] + text[i] + text.slice(i + 2);
+  if (kind === 'omit') return text.slice(0, i) + text.slice(i + 1);
+  if (kind === 'double') return text.slice(0, i + 1) + text[i] + text.slice(i + 1);
+  const k = nextKey(rng, text[i]);
+  return k ? text.slice(0, i) + k + text.slice(i + 1) : text.slice(0, i) + text.slice(i + 1);
 }
