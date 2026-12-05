@@ -36,7 +36,7 @@ export function startServer() {
         </article><footer><a href="/privacy">Privacy</a></footer>`));
     }
     if (url.pathname === '/adcenter') {
-      return send(page('My Ad Center', `<h1>My Ad Center</h1><h2>Topics</h2><ul>${['Cycling', 'Jazz', 'Hiking Boots', 'Coffee Makers', 'Science Fiction Books'].map((t) => `<li>${t}</li>`).join('')}</ul><p>Learn more</p>`));
+      return send(page('My Ad Center', `<h1>My Ad Center</h1><nav><div>Privacy &amp; personalization</div><div>Filter by</div><div>Recent</div></nav><h2>Topics</h2><ul>${['Cycling', 'Jazz', 'Hiking Boots', 'Coffee Makers', 'Science Fiction Books'].map((t) => `<li><div>${t}</div><button>Fewer like this</button><button>More like this</button></li>`).join('')}</ul><p>Not seeing ads you expect?</p><p>Learn more</p>`));
     }
     if (url.pathname === '/adtopics') {
       return send(page('Ad preferences', `<h1>Ad preferences</h1><h2>Ad topics</h2><ul>${['Cycling', 'Photography', 'Travel Gear'].map((t) => `<li>${t}</li>`).join('')}</ul>`));

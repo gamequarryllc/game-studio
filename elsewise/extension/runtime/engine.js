@@ -546,6 +546,21 @@ async function startMeasurement(readerIds, settings) {
   await navigateNoise(noise.tabId, reader.url);
 }
 
+// Same normalisation as content/page.js.
+const readerNorm = (t) => String(t || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+
+// A day-0 snapshot taken before readers.json learned about some interface
+// label keeps that label as a "topic". Each read cleans it with the current
+// reader config, so a reader fix also fixes the stored baseline.
+export function dropInterfaceLabels(topics, cfg) {
+  const boiler = new Set((cfg.boilerplate || []).map(readerNorm));
+  const marks = (cfg.itemFollowedBy || []).map(readerNorm);
+  return (topics || []).filter((t) => {
+    const n = readerNorm(t);
+    return !boiler.has(n) && !marks.some((m) => n.startsWith(m));
+  });
+}
+
 async function afterReader(result, s, data) {
   const now = Date.now();
   const r = result.reader || { ok: false, status: 'no_result', note: result.error || 'The page did not load in time' };
@@ -557,6 +572,8 @@ async function afterReader(result, s, data) {
     m.snapshots.push({ readerId: s.readerId, at: now, ok: !!r.ok, status: r.status, note: r.note || '', topics: r.topics || [] });
     if (m.snapshots.length > 400) m.snapshots.splice(0, m.snapshots.length - 400);
     if (r.ok && !m.baseline[s.readerId]) m.baseline[s.readerId] = { at: now, topics: r.topics, lateStart: noiseHasRun };
+    const cfg = data.readers.readers.find((x) => x.id === s.readerId);
+    if (m.baseline[s.readerId] && cfg) m.baseline[s.readerId].topics = dropInterfaceLabels(m.baseline[s.readerId].topics, cfg);
   });
   await updateState((st) => {
     if (st.session?.id === s.id && result.url) st.session.visited.push(result.url);

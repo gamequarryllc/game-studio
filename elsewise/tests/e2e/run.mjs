@@ -184,6 +184,9 @@ try {
   await sleep(800);
   const mtext = await dash.evaluate(() => document.getElementById('m-readers').innerText);
   assert.ok(/Working/.test(mtext), 'readers show as working');
+  const { measurement: m7 } = await store('measurement');
+  const g7 = m7.snapshots.find((x) => x.readerId === 'google' && x.ok);
+  assert.deepEqual(g7.topics, ['Cycling', 'Jazz', 'Hiking Boots', 'Coffee Makers', 'Science Fiction Books'], 'reader keeps only topics');
   await dash.screenshot({ path: join(work, 'dashboard-measurement.png'), fullPage: true });
   await dash.goto(`chrome-extension://${extId}/ui/dashboard.html#status`);
   await sleep(800);

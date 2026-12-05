@@ -23,6 +23,7 @@ The dashboard shows the reader as "Unavailable" with the reason (unexpected page
 - `url` and `expectHosts`: where the page lives now.
 - `pageMarkers`: words that only appear on the right page.
 - `boilerplate`: interface words to drop from the topic list.
+- `itemFollowedBy` (optional): the button labels that sit under every topic (Google: "Fewer like this"). When set, only the line right before them is taken, which ignores menus and headings. If the labels change and fewer than `minTopics` match, the reader falls back to `boilerplate` filtering.
 
 **First live check (to do once):** sign in on a test account, click **Measure now**, then look at Measurement → Latest topics. Anything there that is an interface label rather than a topic belongs in `boilerplate`.
 

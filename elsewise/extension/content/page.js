@@ -177,19 +177,30 @@
       return { ok: false, status: 'page_changed', note: 'The page no longer looks like the one this reader knows' };
     }
     const boiler = new Set(cfg.boilerplate.map(norm));
-    const seen = new Set();
-    const topics = [];
-    for (const raw of text.split('\n')) {
-      const line = raw.trim();
+    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+    const looksLikeTopic = (line) => {
       const n = norm(line);
-      if (!n || n.length < 3 || line.length > 48) continue;
-      if (!/^[A-Za-z]/.test(line)) continue;
-      if (n.split(' ').length > cfg.maxWords) continue;
-      if (boiler.has(n) || seen.has(n)) continue;
-      seen.add(n);
-      topics.push(line);
-      if (topics.length >= 300) break;
-    }
+      return n && n.length >= 3 && line.length <= 48 && /^[A-Za-z]/.test(line) && n.split(' ').length <= cfg.maxWords && !boiler.has(n);
+    };
+    const collect = (pick) => {
+      const seen = new Set();
+      const out = [];
+      lines.forEach((line, i) => {
+        const n = norm(line);
+        if (out.length < 300 && !seen.has(n) && looksLikeTopic(line) && pick(i)) {
+          seen.add(n);
+          out.push(line);
+        }
+      });
+      return out;
+    };
+    // Precise mode: on pages where every topic carries the same controls
+    // (Google puts "Fewer like this" under each one), take only the line
+    // right before them. If the controls are renamed, fall back to taking
+    // every short line that isn't boilerplate.
+    const markers = new Set((cfg.itemFollowedBy || []).map(norm));
+    let topics = markers.size ? collect((i) => i + 1 < lines.length && [...markers].some((m) => norm(lines[i + 1]).startsWith(m))) : [];
+    if (topics.length < cfg.minTopics) topics = collect(() => true);
     if (topics.length < cfg.minTopics) return { ok: false, status: 'page_changed', note: `Found only ${topics.length} topics` };
     return { ok: true, status: 'ok', topics };
   }

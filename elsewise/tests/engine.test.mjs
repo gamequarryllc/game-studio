@@ -185,3 +185,9 @@ test('guardrail URL patterns catch sign-out and ad links', () => {
   assert.ok(urlMatches('https://www.googleadservices.com/pagead/aclk?sa=L', g.adClickUrl.patterns));
   assert.ok(!urlMatches('https://www.rei.com/learn/expert-advice/bike-fit.html', g.neverFollowUrl.patterns));
 });
+
+test('a reader fix also cleans interface labels out of the stored baseline', async () => {
+  const { dropInterfaceLabels } = await import('../extension/runtime/engine.js');
+  const cfg = { boilerplate: ['sort by', 'not seeing ads you expect?'], itemFollowedBy: ['fewer like this'] };
+  assert.deepEqual(dropInterfaceLabels(['Cooking', 'Sort by', 'Fewer like this', 'Not seeing ads you expect?', 'Footwear'], cfg), ['Cooking', 'Footwear']);
+});

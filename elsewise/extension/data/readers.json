@@ -5,25 +5,142 @@
       "id": "google",
       "label": "Google My Ad Center",
       "url": "https://myadcenter.google.com/customize",
-      "expectHosts": ["myadcenter.google.com"],
-      "signedOutHosts": ["accounts.google.com"],
-      "signedOutText": ["sign in to see", "sign in to manage", "sign in"],
-      "pageMarkers": ["ad center", "topics", "brands"],
+      "expectHosts": [
+        "myadcenter.google.com"
+      ],
+      "signedOutHosts": [
+        "accounts.google.com"
+      ],
+      "signedOutText": [
+        "sign in to see",
+        "sign in to manage",
+        "sign in"
+      ],
+      "pageMarkers": [
+        "ad center",
+        "topics",
+        "brands"
+      ],
       "minTopics": 3,
       "maxWords": 5,
-      "boilerplate": ["my ad center", "ad center", "customize ads", "manage privacy", "home", "customize", "topics", "brands", "sensitive", "personalized ads", "on", "off", "see all", "learn more", "privacy policy", "terms", "google", "help", "send feedback", "menu", "more", "back", "close", "search", "settings", "your ads", "ad activity", "manage", "show more", "show less", "recent ad topics", "recent ad brands", "things you added", "things you removed", "privacy", "turn off", "turn on", "remove", "add", "undo", "account", "you"]
+      "boilerplate": [
+        "my ad center",
+        "ad center",
+        "customize ads",
+        "manage privacy",
+        "home",
+        "customize",
+        "topics",
+        "brands",
+        "sensitive",
+        "personalized ads",
+        "on",
+        "off",
+        "see all",
+        "learn more",
+        "privacy policy",
+        "terms",
+        "google",
+        "help",
+        "send feedback",
+        "menu",
+        "more",
+        "back",
+        "close",
+        "search",
+        "settings",
+        "your ads",
+        "ad activity",
+        "manage",
+        "show more",
+        "show less",
+        "recent ad topics",
+        "recent ad brands",
+        "things you added",
+        "things you removed",
+        "privacy",
+        "turn off",
+        "turn on",
+        "remove",
+        "add",
+        "undo",
+        "account",
+        "you",
+        "fewer like this",
+        "more like this",
+        "filter by",
+        "sort by",
+        "recent",
+        "most recent",
+        "oldest",
+        "a-z",
+        "not seeing ads you expect?"
+      ],
+      "itemFollowedBy": [
+        "fewer like this",
+        "more like this"
+      ]
     },
     {
       "id": "meta",
       "label": "Meta ad preferences",
       "url": "https://www.facebook.com/adpreferences/ad_topics",
-      "expectHosts": ["facebook.com", "accountscenter.facebook.com", "accountscenter.meta.com"],
-      "signedOutHosts": ["facebook.com/login", "m.facebook.com/login"],
-      "signedOutText": ["log in to facebook", "log into facebook", "create new account"],
-      "pageMarkers": ["ad topics", "ad preferences", "accounts center"],
+      "expectHosts": [
+        "facebook.com",
+        "accountscenter.facebook.com",
+        "accountscenter.meta.com"
+      ],
+      "signedOutHosts": [
+        "facebook.com/login",
+        "m.facebook.com/login"
+      ],
+      "signedOutText": [
+        "log in to facebook",
+        "log into facebook",
+        "create new account"
+      ],
+      "pageMarkers": [
+        "ad topics",
+        "ad preferences",
+        "accounts center"
+      ],
       "minTopics": 3,
       "maxWords": 5,
-      "boilerplate": ["ad preferences", "ad topics", "accounts center", "meta", "facebook", "instagram", "see less", "see more", "show less", "show more", "manage topics", "view and manage topics", "settings", "privacy", "help", "back", "close", "search", "home", "menu", "ad settings", "advertisers", "ads", "learn more", "done", "save", "cancel", "more", "your information", "password and security", "personal details", "connected experiences", "accounts"]
+      "boilerplate": [
+        "ad preferences",
+        "ad topics",
+        "accounts center",
+        "meta",
+        "facebook",
+        "instagram",
+        "see less",
+        "see more",
+        "show less",
+        "show more",
+        "manage topics",
+        "view and manage topics",
+        "settings",
+        "privacy",
+        "help",
+        "back",
+        "close",
+        "search",
+        "home",
+        "menu",
+        "ad settings",
+        "advertisers",
+        "ads",
+        "learn more",
+        "done",
+        "save",
+        "cancel",
+        "more",
+        "your information",
+        "password and security",
+        "personal details",
+        "connected experiences",
+        "accounts"
+      ]
     }
   ],
   "scheduleDays": 7
