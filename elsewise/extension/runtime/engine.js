@@ -14,6 +14,7 @@ import { MODEL, sampleDwellSeconds, scrollPlan, sampleSerpClicks } from '../engi
 import { generatePersona, evolvePersona, isRetired, describePersona, typingHabits } from '../engine/personas.js';
 import { samplePace } from '../engine/humanInput.js';
 import { SUGGEST, suggestPrefix, pickSuggestion, readSuggestionsInPage } from '../engine/suggest.js';
+import { dailyBudget, drawDay, sessionChance } from '../engine/volume.js';
 import { planDay, planSession, searchUrl } from '../engine/planner.js';
 import { blockedTermList, urlMatches, isBlocked, tokens } from '../engine/text.js';
 import { sampleAdsInFrame } from '../content/ads.js';
@@ -140,7 +141,7 @@ export function rampFactor(ramp, now) {
   return 0.25 + 0.75 * t;
 }
 
-async function ensureDayPlan(settings, now) {
+async function ensureDayPlan(settings, now, limitsTotal = 60) {
   await updateState((s) => {
     if (!s.ramp) s.ramp = { start: now, days: rng.int(14, 28) };
     const today = localDate(now);
@@ -148,7 +149,11 @@ async function ensureDayPlan(settings, now) {
     midnight.setHours(0, 0, 0, 0);
     const isWeekend = [0, 6].includes(midnight.getDay());
     if (!s.dayPlan || s.dayPlan.date !== today) s.dayPlan = { date: today, items: [], planned: [] };
-    if (!s.counters || s.counters.date !== today) s.counters = { date: today, searches: {}, total: 0 };
+    if (!s.counters || s.counters.date !== today) {
+      // Today's search budget: grows from your own rate (engine/volume.js).
+      const mean = dailyBudget(settings.volume, s.userStyle?.perDay, s.installedAt, now, limitsTotal);
+      s.counters = { date: today, searches: {}, total: 0, budget: settings.volume === 'max' ? limitsTotal : drawDay(rng, mean), budgetMean: mean };
+    }
     const live = new Set(s.personas.map((p) => p.id));
     s.dayPlan.items = s.dayPlan.items.filter((i) => live.has(i.personaId));
     for (const p of s.personas) {
@@ -198,7 +203,7 @@ export async function tick(opts = {}) {
   if (measurement.baselineState !== 'done') return;
 
   await maintainPersonas(settings, data, now);
-  await ensureDayPlan(settings, now);
+  await ensureDayPlan(settings, now, data.guardrails.limits.maxSearchesPerDayTotal);
 
   state = await read('state', emptyState);
   const item = await nextDueItem(now);
@@ -212,11 +217,16 @@ export async function tick(opts = {}) {
   const limits = data.guardrails.limits;
   const usedPersona = state.counters?.searches?.[persona.id] || 0;
   const usedTotal = state.counters?.total || 0;
-  const searchesLeft = Math.min(limits.maxSearchesPerPersonaPerDay - usedPersona, limits.maxSearchesPerDayTotal - usedTotal);
+  const budget = state.counters?.budget ?? limits.maxSearchesPerDayTotal;
+  // "Run a session now" is your own request, so it isn't held to the volume budget.
+  const searchesLeft = Math.min(limits.maxSearchesPerPersonaPerDay - usedPersona, limits.maxSearchesPerDayTotal - usedTotal, opts.immediate ? Infinity : budget - usedTotal);
+  // Spread a small budget over the day instead of spending it on the first sessions.
+  const sessionsLeft = (state.dayPlan?.items || []).filter((i) => !i.done).length;
+  const skipForVolume = !opts.immediate && !rng.chance(sessionChance(budget - usedTotal, sessionsLeft));
   const engineRest = state.backoff?.[persona.habits.engine] > now;
 
   const userStyle = state.userStyle;
-  const plan = engineRest ? null : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle });
+  const plan = engineRest || skipForVolume ? null : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle });
   await updateState((s) => {
     const it = s.dayPlan.items.find((i) => i.personaId === item.personaId && i.at === item.at);
     if (it) it.done = true;
@@ -693,7 +703,7 @@ async function afterPage(result, tabId) {
   const limits = data.guardrails.limits;
   const usedTotal = state.counters?.total || 0;
   const usedPersona = state.counters?.searches?.[cur.personaId] || 0;
-  const more = cur.qi + 1 < cur.queries.length && cur.pagesLeft > 0 && usedTotal < limits.maxSearchesPerDayTotal && usedPersona < limits.maxSearchesPerPersonaPerDay;
+  const more = cur.qi + 1 < cur.queries.length && cur.pagesLeft > 0 && usedTotal < limits.maxSearchesPerDayTotal && usedTotal < (state.counters?.budget ?? Infinity) && usedPersona < limits.maxSearchesPerPersonaPerDay;
   if (more) {
     // Still on the results page: the next search is typed into its own box,
     // the way people refine a query, instead of starting from the home page.
@@ -796,7 +806,7 @@ export async function runSessionNow() {
   if (reasons.length) return { ok: false, reason: `Resting: ${reasons[0].toLowerCase()}` };
   if (state.session) return { ok: false, reason: 'A session is already running' };
   if (measurement.baselineState !== 'done') return { ok: false, reason: 'The day-0 snapshot has to finish first' };
-  await ensureDayPlan(settings, now);
+  await ensureDayPlan(settings, now, data.guardrails.limits.maxSearchesPerDayTotal);
   let name = null;
   await updateState((s) => {
     const items = (s.dayPlan?.items || []).filter((i) => !i.done).sort((a, b) => a.at - b.at);

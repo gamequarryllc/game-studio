@@ -968,6 +968,31 @@
       "verified": "n/a",
       "added": "2026-12-05",
       "notes": "Real histories never go to a hosted API from the harness: prompt files for data you own, or a local model via Ollama."
+    },
+    {
+      "id": "noise-volume",
+      "area": "Detection resistance",
+      "finding": "Round 5: going from a few searches a week to about 20 a day let an AI judge flag everything after install day (J 0.98).",
+      "ourValue": "Default 'Natural': daily persona searches start at the user's own rate (search-page visits per day in local history from before install, about 90 days) and grow linearly to 3x over 90 days. 'More': 3x to 10x over 60 days. 'Maximum': fixed caps from day one. Each day's count is a Poisson draw around the target, and sessions are thinned so the budget spreads across the day. 3 searches/day is assumed when there is no history. Daily caps (60 total, 15 per persona) always apply.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/volume.js",
+          "symbol": "VOLUME"
+        },
+        {
+          "file": "extension/engine/volume.js",
+          "symbol": "dailyBudget"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "skipForVolume"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Alex chose 2026-12-05: grow slowly from own rate by default, with a setting to ramp up. The setting says plainly that more noise is easier to spot. 3/day fallback is an assumption. Must be checked against M1: lower volume may move the ad profile too little."
     }
   ]
 }

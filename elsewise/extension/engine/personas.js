@@ -341,7 +341,8 @@ export function evolvePersona(persona, data, { now, rng, blocked = [], avoidLabe
       const own = userTopics;
       const linked = pool.filter((t) => !own.includes(t.id) && parents.some((p) => shares(p, t)));
       const t = rng.pick(linked.length ? linked : pool.filter((x) => !own.includes(x.id)).length ? pool.filter((x) => !own.includes(x.id)) : pool);
-      persona.interests.push({ topicId: t.id, weight: 0.08, tier: 'grown', startAt: now });
+      const parent = parents.find((p) => shares(p, t));
+      persona.interests.push({ topicId: t.id, weight: 0.08, tier: 'grown', startAt: now, from: parent?.id || null });
       events.push(`${persona.name} picked up a new interest: ${t.label.toLowerCase()}`);
     }
     normalizeWeights(persona.interests);

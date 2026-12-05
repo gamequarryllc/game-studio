@@ -7,6 +7,7 @@ import { api } from '../runtime/api.js';
 import { DEFAULT_SETTINGS, emptyState, emptyMeasurement, localDate } from '../runtime/store.js';
 import { labelTopics, realInterestShare, profileDrift, adRelevance, trend } from '../measure/metrics.js';
 import { normalize } from '../engine/text.js';
+import { treeLayout, RINGS } from './tree.js';
 
 const DONATE_URL = 'https://github.com/sponsors/'; // placeholder until a donation page exists
 const DAY = 86400000;
@@ -244,8 +245,48 @@ function renderPersonas() {
       }),
     );
   }
+  renderTree();
   const r = S.state.retired.slice(-12).reverse();
   $('retired').textContent = r.length ? r.map((p) => `${p.name}, ${p.age}`).join(' · ') : 'None yet.';
+}
+
+function svg(tag, attrs = {}, ...kids) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) if (v != null) el.setAttribute(k, v);
+  for (const kid of kids) if (kid != null) el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+
+function renderTree() {
+  const userTopics = S.state.userStyle?.topics || [];
+  const { nodes, edges, size } = treeLayout({ personas: S.state.personas, topics: data.topics, userTopics, now: Date.now(), size: 760 });
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const color = (n) => (n.kind === 'interest' ? PALETTE[n.persona % PALETTE.length] : n.kind === 'own' ? '#9aa6a0' : '#16201c');
+  const c = size / 2;
+  const root = svg('svg', { viewBox: `0 0 ${size} ${size}`, width: '100%', style: 'max-width:760px;height:auto', role: 'img', 'aria-label': 'Tree of persona interests growing out from you' });
+  for (const [name, r] of [['near', RINGS.near], ['medium', RINGS.medium], ['far', RINGS.far]]) {
+    root.append(svg('circle', { cx: c, cy: c, r, fill: 'none', stroke: '#dde3df', 'stroke-dasharray': '3 5' }));
+    root.append(svg('text', { x: c + 4, y: c - r - 4, 'font-size': 11, fill: '#5a6761' }, name));
+  }
+  for (const e of edges) {
+    const a = byId.get(e.from), b = byId.get(e.to);
+    if (!a || !b) continue;
+    const mx = (a.x + b.x) / 2 + (c - (a.x + b.x) / 2) * 0.15, my = (a.y + b.y) / 2 + (c - (a.y + b.y) / 2) * 0.15;
+    root.append(svg('path', { d: `M${a.x},${a.y} Q${mx},${my} ${b.x},${b.y}`, fill: 'none', stroke: color(b), 'stroke-opacity': b.started === false ? 0.25 : 0.55, 'stroke-width': e.kind === 'grown' ? 1.5 : 1, 'stroke-dasharray': b.started === false ? '4 4' : null }));
+  }
+  for (const n of nodes) {
+    const g = svg('g', {});
+    const title = n.kind === 'interest' ? `${n.personaName}: ${n.label} (${n.tier}${n.started ? `, ${Math.round(n.ramp * 100)}% grown in` : `, starts in ${n.startsIn} days`})` : n.label;
+    g.append(svg('title', {}, title));
+    g.append(svg('circle', { cx: n.x, cy: n.y, r: n.r, fill: n.started === false ? '#fff' : color(n), 'fill-opacity': n.kind === 'interest' ? 0.35 + 0.65 * (n.ramp || 0) : 1, stroke: color(n), 'stroke-dasharray': n.started === false ? '2 2' : null }));
+    {
+      const right = n.x >= c;
+      g.append(svg('text', { x: n.x + (right ? n.r + 4 : -n.r - 4), y: n.y + 4, 'font-size': n.kind === 'you' ? 13 : 11, 'text-anchor': n.kind === 'you' ? 'middle' : right ? 'start' : 'end', fill: n.kind === 'you' ? '#fff' : '#44514b', 'font-weight': n.kind === 'you' ? 600 : 400 }, n.kind === 'you' ? '' : n.label));
+    }
+    root.append(g);
+  }
+  root.append(svg('text', { x: c, y: c + 4, 'font-size': 12, 'text-anchor': 'middle', fill: '#fff', 'font-weight': 600 }, 'You'));
+  fill($('tree'), S.state.personas.length ? root : h('div', { class: 'muted' }, 'The tree appears once personas exist.'));
 }
 
 const fmtH = (x) => `${String(Math.floor(x) % 24).padStart(2, '0')}:${String(Math.round((x % 1) * 60)).padStart(2, '0')}`;
@@ -454,7 +495,7 @@ function renderSettings() {
     toggle('enabled', 'Make noise', 'The main switch.'),
     toggle('watchMode', 'Watch mode', 'Show the noise window so you can see it working. Turn off to keep it minimized.'),
     select('personaCount', 'Personas', 'How many storylines run at once. Changes take effect within a minute.', [[3, '3'], [4, '4'], [5, '5'], [6, '6']]),
-    select('intensity', 'Noise volume', 'How many sessions each persona has per day. Search caps always apply.', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']]),
+    select('volume', 'Noise volume', 'Natural starts at about your own search rate and grows to about 3 times it over 3 months. More noise shifts your ad profile faster, but it is also easier to spot: a sudden jump in searches stands out. Daily caps always apply.', [['natural', 'Natural (recommended)'], ['more', 'More (3 to 10 times your rate)'], ['max', 'Maximum (up to the daily caps from day one)']]),
     toggle('cleanHistory', 'Remove noise from my history', 'Off by default. Removes noise pages from your browser history after each session; pages you visited yourself are never removed. Warning: if Chrome Sync includes history, the deletions also reach your Google account and show exactly which visits were noise. Only turn this on if history sync is off.'),
     toggle('adClicks', 'Ad clicks', 'Always off in this version. Elsewise never clicks ads.', { disabled: true }),
     // Real input: the "debugger" permission is granted at install; this switch turns it off.

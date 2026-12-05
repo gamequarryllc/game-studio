@@ -9,7 +9,8 @@ export const DEFAULT_SETTINGS = {
   enabled: true,
   watchMode: true, // noise window visible
   personaCount: 4, // 3 to 6
-  intensity: 'medium', // low | medium | high
+  intensity: 'medium', // low | medium | high (sessions per day; internal)
+  volume: 'natural', // natural | more | max: searches grow from your own rate (red team round 5)
   // Off by default: with Chrome Sync on, history deletions also apply to the
   // synced copy in the Google account, which would mark exactly which
   // visits were noise (red team round 1, finding 1).
