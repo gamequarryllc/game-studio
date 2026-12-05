@@ -12,7 +12,7 @@ import { makeRng, hashString } from '../../extension/engine/rng.js';
 import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, regionCities } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
 import { planDay, planSession } from '../../extension/engine/planner.js';
-import { rememberNames, rememberSearches } from '../../extension/engine/learn.js';
+import { rememberNames, rememberSearches, LEARN } from '../../extension/engine/learn.js';
 import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL } from '../../extension/engine/behavior.js';
 import { blockedTermList } from '../../extension/engine/text.js';
 import { dailyBudget, drawDay, sessionChance } from '../../extension/engine/volume.js';
@@ -31,6 +31,10 @@ const userStyle = args['user-style'] ? JSON.parse(readFileSync(args['user-style'
 const userTopics = userStyle?.topics || [];
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone; // run with TZ=<zone>
 // --tier-share near=0.8,medium=0.2,far=0: research only, to weigh how close personas stay.
+// --names-first 1: research only. Most searches are names read on pages
+// (sites, products, places), templates only as a fallback; personas have read
+// a few pages per interest before their first search.
+if (args['names-first']) Object.assign(LEARN, { borrow: 0.85, openWith: 0.8, shortFromNames: 0.95 });
 // --camouflage 1: research only. Personas may take the user's own topics.
 if (args.camouflage) ALT_SELF.camouflage = true;
 if (args['tier-share']) for (const kv of args['tier-share'].split(',')) { const [k, v] = kv.split('='); ALT_SELF.tierShare[k] = +v; }
@@ -57,6 +61,12 @@ for (let k = 0; k < installs; k++) {
     personas = personas.filter((p) => !isRetired(p, dayStart));
     while (personas.length < count) personas.push(generatePersona(data, { now: dayStart, seed: rng.int(1, 2 ** 30), blocked, takenNames: personas.map((p) => p.name), timeZone, homeCity, userTopics, userAgeBand: args['age-band'] }));
     for (const p of personas) evolvePersona(p, data, { now: dayStart, rng, blocked, userTopics, takenArcIds: personas.filter((x) => x !== p && x.arc).map((x) => x.arc.arcId) });
+    if (args['names-first']) {
+      for (const p of personas) {
+        const keys = [...p.interests.map((i) => `topic:${i.topicId}`), ...(p.arc ? [`arc:${p.arc.arcId}`] : [])];
+        for (const k of keys) if (pageNames[k] && !(p.learned?.[k]?.length)) p.learned = rememberNames(p.learned, k, rng.shuffle(pageNames[k].filter((x) => hashString(`${install}:${x}`) % 2 === 0)).slice(0, 3), dayStart);
+      }
+    }
     const isWeekend = [0, 6].includes(new Date(dayStart).getDay());
     const intensity = 0.25 + 0.75 * Math.min(1, d / ramp);
     // Round 7: the product's own volume model (engine/volume.js), so the judge
@@ -85,7 +95,7 @@ for (let k = 0; k < installs; k++) {
           const clicks = sampleSerpClicks(rng);
           const ranks = Array.from({ length: clicks }, () => pickRank(rng, MODEL.rankWeights.length) + 1);
           const dwell = ranks.map(() => sampleDwellSeconds(rng, { speed: p.habits.readSpeed }));
-          lines.push(JSON.stringify({ source: 'persona', user: `${install}:${p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell }));
+          lines.push(JSON.stringify({ source: 'persona', user: `${install}:${p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell, label: plan.label, persona: `${p.name}, ${p.age}, ${p.lifeStage}`, names: (p.learned?.[plan.learnKey] || []).map((x) => x.term).slice(0, 6) }));
           // Same steps as the runtime: type the query, scan the results page
           // (engine.js: 35% of a dwell, at least 3 s), then for each click a
           // page load, the read, and Back.
