@@ -1,0 +1,65 @@
+// Run the real persona generator offline and write what it would search,
+// one JSON record per query, for the adversary harness. Uses the same
+// engine code as the extension (personas, storylines, day plans, sessions,
+// wording, clicks and dwell); only the browser is missing.
+//
+//   node analysis/harness/simulate.mjs --installs 40 --days 56 --out personas.jsonl
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { makeRng, hashString } from '../../extension/engine/rng.js';
+import { makeData, generatePersona, evolvePersona, isRetired } from '../../extension/engine/personas.js';
+import { planDay, planSession } from '../../extension/engine/planner.js';
+import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL } from '../../extension/engine/behavior.js';
+import { blockedTermList } from '../../extension/engine/text.js';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const dataDir = join(here, '..', '..', 'extension', 'data');
+const json = (n) => JSON.parse(readFileSync(join(dataDir, n), 'utf8'));
+const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, all) => (v.startsWith('--') ? [...a, [v.slice(2), all[i + 1]]] : a), []));
+const installs = +(args.installs || 40);
+const days = +(args.days || 56);
+const seed0 = +(args.seed || 1);
+const out = args.out || 'personas.jsonl';
+const start = Date.parse(args.start || '2026-01-05T00:00:00');
+
+const data = makeData({ population: json('population.json'), topics: json('topics.json'), arcs: json('arcs.json'), slots: json('slots.json'), guardrails: json('guardrails.json'), engines: json('engines.json') });
+const blocked = blockedTermList(data.guardrails, []);
+const DAY = 864e5;
+const lines = [];
+
+for (let k = 0; k < installs; k++) {
+  const install = `i${seed0 + k}`;
+  const rng = makeRng(hashString(`${install}:${seed0}`));
+  let personas = [];
+  const count = rng.int(3, 6);
+  const ramp = rng.int(14, 28);
+  for (let d = 0; d < days; d++) {
+    const dayStart = start + d * DAY;
+    personas = personas.filter((p) => !isRetired(p, dayStart));
+    while (personas.length < count) personas.push(generatePersona(data, { now: dayStart, seed: rng.int(1, 2 ** 30), blocked, takenNames: personas.map((p) => p.name) }));
+    for (const p of personas) evolvePersona(p, data, { now: dayStart, rng, blocked });
+    const isWeekend = [0, 6].includes(new Date(dayStart).getDay());
+    const intensity = 0.25 + 0.75 * Math.min(1, d / ramp);
+    for (const p of personas) {
+      let searchesLeft = data.guardrails.limits.maxSearchesPerPersonaPerDay;
+      for (const at of planDay(p, dayStart, rng, { intensity, isWeekend })) {
+        const plan = planSession(p, data, rng, { now: at, blocked, searchesLeft });
+        if (!plan) continue;
+        let t = at + rng.int(0, 20000);
+        const session = `${install}:${p.id}:${at}`;
+        for (const q of plan.queries) {
+          searchesLeft--;
+          const clicks = sampleSerpClicks(rng);
+          const ranks = Array.from({ length: clicks }, () => pickRank(rng, MODEL.rankWeights.length) + 1);
+          const dwell = ranks.map(() => sampleDwellSeconds(rng, { speed: p.habits.readSpeed }));
+          lines.push(JSON.stringify({ source: 'persona', user: `${install}:${p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell }));
+          t += (8 + dwell.reduce((a, b) => a + b, 0) + rng.int(5, 40)) * 1000;
+        }
+      }
+    }
+  }
+}
+writeFileSync(out, lines.join('\n') + '\n');
+console.log(`wrote ${lines.length} persona queries from ${installs} installs over ${days} days to ${out}`);
