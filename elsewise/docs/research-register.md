@@ -4,7 +4,7 @@
 
 Every behaviour number Elsewise uses, where it comes from and how strong the evidence is. The data lives in [`research/register.json`](../research/register.json); change it in the same commit as any behaviour number.
 
-**32 entries:** 8 study, 4 derived, 13 tuning, 5 assumption, 2 proposal.
+**33 entries:** 8 study, 4 derived, 14 tuning, 5 assumption, 2 proposal.
 
 **Kinds:** *study*: Number taken directly from a published study. *derived*: Computed from study numbers (interpolated, rescaled or combined). The method is in 'ourValue'. *tuning*: Our own starting value, informed by a study's direction but not its numbers. To be tuned against M4 and the adversary harness. *assumption*: A modelling choice with no direct data. Highest priority to test. *proposal*: A target or threshold we set for ourselves (metrics, gates). Pending sign-off or pre-registration.
 
@@ -21,6 +21,7 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 | **rank-bias** | Result clicks fall steeply with rank (position bias). | Rank weights 0.34, 0.20, 0.13, 0.09, 0.07, ... for ranks 1-10. | tuning | Joachims et al. (2005), "Accurately interpreting clickthrough data as implicit feedback", SIGIR | cited | `extension/engine/behavior.js` |
 | **serp-clicks**<br>Needs a published no-click rate to replace the 20%. | Some searches end with no click. | Results opened per results page: 0 (20%), 1 (52%), 2 (20%), 3 (8%). | tuning | _none_ | n/a | `extension/engine/behavior.js` |
 | **back-to-results**<br>Red team round 1, finding 6. | Returning to the results is done with Back, which restores the page from history. | Personas go back with history.go(-n); if that lands elsewhere or nothing loads within 8 s, the results address is loaded instead. | tuning | _none_ | n/a | `extension/runtime/engine.js` |
+| **refine-in-results-box**<br>Red team finding 5. Not yet exercised by the browser test. | Follow-up queries in a session are reformulations of the previous one, made from the results page. | When the next query starts while still on the results page, the persona scrolls back to the results box, selects all (Ctrl+A) and types the new query. From an article it still starts at the home page (round 2 open item: go Back first). | tuning | Jansen, Booth & Spink (2009), JASIST 60(7) | cited | `extension/runtime/engine.js`, `extension/runtime/trustedInput.js` |
 
 ## Reading
 
@@ -95,4 +96,4 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 ## To do
 
 - Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, reading-pointer.
-- Cited but not yet re-read in the original: 19 of 32.
+- Cited but not yet re-read in the original: 20 of 33.

@@ -25,6 +25,7 @@ export function startServer() {
       const results = Array.from({ length: 8 }, (_, i) => `<div class="r"><a href="http://site${i}.localhost:${port}/article?q=${encodeURIComponent(q)}">${words.join(' ')} guide part ${i + 1}</a><p>${'Snippet text. '.repeat(10)}</p></div>`).join('');
       return send(page(`${q} - Search`, `
         <header><a href="http://127.0.0.1:${port}/logout">Sign out</a> <a href="/settings">Settings</a></header>
+        <form action="/search"><input name="q" value="${q.replace(/"/g, '&quot;')}" style="width:400px"></form>
         <div data-text-ad="1"><a href="http://127.0.0.1:${port}/aclk?adurl=http://shop.localhost:${port}/">Sponsored ${words.join(' ')} deal</a></div>
         <a href="http://127.0.0.1:${port}/pagead/aclk?adurl=https://brand.example/">Ad: ${words[0] || ''} sale</a>
         <main>${results}</main>${para(4)}`));

@@ -135,6 +135,19 @@ function keyInfo(key) {
   return { key, text: key };
 }
 
+/** Select everything in the focused box (Ctrl+A), as people do before retyping. */
+async function selectAll(tabId) {
+  const mod = { modifiers: 2 }; // Ctrl
+  await send(tabId, 'Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Control', code: 'ControlLeft', windowsVirtualKeyCode: 17, ...mod });
+  await sleep(60 + rng.next() * 120);
+  await send(tabId, 'Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, commands: ['selectAll'], ...mod });
+  await sleep(70 + rng.next() * 60);
+  await send(tabId, 'Input.dispatchKeyEvent', { type: 'keyUp', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, ...mod });
+  await sleep(40 + rng.next() * 100);
+  await send(tabId, 'Input.dispatchKeyEvent', { type: 'keyUp', key: 'Control', code: 'ControlLeft', windowsVirtualKeyCode: 17 });
+  await sleep(150 + rng.next() * 300);
+}
+
 async function keyEvent(tabId, key, down) {
   const { text, ...rest } = keyInfo(key);
   if (!down) return send(tabId, 'Input.dispatchKeyEvent', { type: 'keyUp', ...rest });
@@ -152,8 +165,9 @@ async function press(tabId, key, hold) {
  * `typist` and `pace` come from the persona (engine/humanInput.js). Key
  * downs and ups are played on one timeline, so keys can overlap (rollover).
  */
-export async function type(tabId, text, { enter = false, typist, pace = 1 } = {}) {
+export async function type(tabId, text, { enter = false, typist, pace = 1, selectAll: replace = false } = {}) {
   await ensureAttached(tabId);
+  if (replace) await selectAll(tabId);
   const events = [];
   let t = 0;
   for (const k of typingPlan(rng, text, typist, pace)) {

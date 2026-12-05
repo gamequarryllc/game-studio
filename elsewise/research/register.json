@@ -662,6 +662,31 @@
       "verified": "checked 2026-12-05",
       "added": "2026-12-05",
       "notes": "Red team round 1, finding 1. Pending Alex's choice on the decision card."
+    },
+    {
+      "id": "refine-in-results-box",
+      "area": "Search behaviour",
+      "finding": "Follow-up queries in a session are reformulations of the previous one, made from the results page.",
+      "ourValue": "When the next query starts while still on the results page, the persona scrolls back to the results box, selects all (Ctrl+A) and types the new query. From an article it still starts at the home page (round 2 open item: go Back first).",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Jansen, Booth & Spink (2009), JASIST 60(7)"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "refineHere"
+        },
+        {
+          "file": "extension/runtime/trustedInput.js",
+          "symbol": "selectAll"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05",
+      "notes": "Red team finding 5. Not yet exercised by the browser test."
     }
   ]
 }

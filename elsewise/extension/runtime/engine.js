@@ -280,6 +280,11 @@ async function search(session, data) {
     bumpDaily(s, 'searches');
   });
   await log({ type: 'search', personaId: session.personaId, sessionId: session.id, query: q, text: `${session.personaName} ${typed ? 'typed' : 'searched'} "${q}"`, url });
+  if (typed && session.refineHere) {
+    // No navigation: run the search-box step on the results page we're on.
+    const tab = await api.tabs.get(session.tabId).catch(() => null);
+    if (tab?.url) return onTabComplete(session.tabId, tab.url);
+  }
   await navigateIfCurrent(session.id, session.tabId, typed ? engine.home : url);
 }
 
@@ -411,8 +416,7 @@ async function afterHome(result, s, data, tabId) {
   const fallback = searchUrl(data.engines, s.engineId, q);
   await updateState((st) => {
     if (st.session?.id !== s.id) return;
-    Object.assign(st.session, { step: 'serp', awaitingPage: true, lastProgressAt: Date.now() });
-    if (!result.box) st.session.serpUrl = fallback;
+    Object.assign(st.session, { step: 'serp', awaitingPage: true, lastProgressAt: Date.now(), refineHere: false, serpUrl: result.box ? null : fallback });
   });
   if (!result.box || !(await trustedAvailable())) {
     await log({ type: 'session', personaId: s.personaId, text: result.box ? 'Real input is off; searching the normal way' : 'Search box not typed into (page hidden or box not found); searching the normal way' });
@@ -425,7 +429,7 @@ async function afterHome(result, s, data, tabId) {
       // The persona's own typing speed, a little faster or slower this time.
       const persona = (await read('state', emptyState)).personas.find((p) => p.id === s.personaId);
       const typist = persona ? typingHabits(persona).typist : undefined;
-      await trustedType(tabId, q, { enter: true, typist, pace: samplePace(rng) });
+      await trustedType(tabId, q, { enter: true, typist, pace: samplePace(rng), selectAll: !!s.refineHere });
     } catch (e) {
       await log({ type: 'session', personaId: s.personaId, text: `Real input failed (${e?.message || e}); searching the normal way` });
       await updateState((st) => {
@@ -595,9 +599,13 @@ async function afterPage(result, tabId) {
   const usedPersona = state.counters?.searches?.[cur.personaId] || 0;
   const more = cur.qi + 1 < cur.queries.length && cur.pagesLeft > 0 && usedTotal < limits.maxSearchesPerDayTotal && usedPersona < limits.maxSearchesPerPersonaPerDay;
   if (more) {
+    // Still on the results page: the next search is typed into its own box,
+    // the way people refine a query, instead of starting from the home page.
+    const onSerp = cur.step === 'serp' && !!cur.serpUrl && hostOf(cur.currentUrl || '') === hostOf(cur.serpUrl);
     await updateState((st) => {
       st.session.qi++;
       st.session.awaitingPage = true;
+      st.session.refineHere = onSerp;
       st.session.lastProgressAt = Date.now();
     });
     const next = await read('state', emptyState);

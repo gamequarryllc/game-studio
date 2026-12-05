@@ -319,6 +319,11 @@
         if (captcha(task)) result.captcha = true;
         else {
           const el = pageVisible() ? findBox(task.box) : null;
+          // On a results page the box may be scrolled out of view: wheel back up.
+          if (el && el.getBoundingClientRect().top < 0) {
+            await input('wheel', { dy: el.getBoundingClientRect().top - 120 });
+            await sleep(500 + Math.random() * 600);
+          }
           if (el) {
             result.box = box(el);
             result.view = view();
