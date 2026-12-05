@@ -224,6 +224,9 @@ function renderActivity() {
 }
 
 function renderMeasurement() {
+  // Day 0 can be retaken until noise has run on more than one day.
+  const noiseDays = Object.entries(S.state.daily || {}).filter(([, d]) => d.sessions > 0).map(([k]) => k);
+  $('m-retake').style.display = noiseDays.length === 0 || (noiseDays.length === 1 && noiseDays[0] === localDate()) ? '' : 'none';
   const m = S.measurement;
   const hl = headline();
   const week = Date.now() - 7 * DAY;
@@ -377,6 +380,10 @@ async function main() {
       $('st-run').disabled = false;
       $('st-run').textContent = 'Run a session now';
     }, 6000);
+  };
+  $('m-retake').onclick = async () => {
+    const r = await api.runtime.sendMessage({ type: 'measure-now', retake: true });
+    $('m-retake').textContent = r?.ok ? 'Retaking in the noise window…' : 'Busy, try in a minute';
   };
   $('m-run').onclick = async () => {
     const r = await api.runtime.sendMessage({ type: 'measure-now' });

@@ -530,9 +530,39 @@ export async function runSessionNow() {
   return { ok: true, name };
 }
 
-export async function runMeasurementNow() {
+/** Noise has run on at most one calendar day (today), so day 0 can still be retaken. */
+export function canRetakeBaseline(state) {
+  const days = Object.entries(state.daily || {}).filter(([, d]) => d.sessions > 0).map(([k]) => k);
+  return days.length === 0 || (days.length === 1 && days[0] === localDate(Date.now()));
+}
+
+/**
+ * Clean interface labels out of every stored read with the current reader
+ * config (runs at startup, so a readers.json fix applies to old reads too).
+ */
+export async function cleanStoredReads() {
+  const data = await loadData();
+  const cfg = Object.fromEntries(data.readers.readers.map((r) => [r.id, r]));
+  await updateMeasurement((m) => {
+    for (const [id, b] of Object.entries(m.baseline || {})) if (cfg[id]) b.topics = dropInterfaceLabels(b.topics, cfg[id]);
+    for (const s of m.snapshots || []) if (cfg[s.readerId]) s.topics = dropInterfaceLabels(s.topics, cfg[s.readerId]);
+  });
+}
+
+export async function runMeasurementNow({ retake = false } = {}) {
   const state = await read('state', emptyState);
   if (state.session) return false;
+  if (retake) {
+    if (!canRetakeBaseline(state)) return false;
+    await updateMeasurement((m) => {
+      m.baseline = {};
+      m.snapshots = [];
+      m.lastRun = {};
+      m.readerStatus = {};
+      m.baselineState = 'pending';
+    });
+    await log({ type: 'measure', text: 'Retaking the day-0 snapshot' });
+  }
   const data = await loadData();
   await startMeasurement(data.readers.readers.map((r) => r.id), await getSettings());
   return true;

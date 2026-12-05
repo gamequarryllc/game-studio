@@ -183,3 +183,11 @@ test('a reader fix also cleans interface labels out of the stored baseline', asy
   const cfg = { boilerplate: ['sort by', 'not seeing ads you expect?'], itemFollowedBy: ['fewer like this'] };
   assert.deepEqual(dropInterfaceLabels(['Cooking', 'Sort by', 'Fewer like this', 'Not seeing ads you expect?', 'Footwear'], cfg), ['Cooking', 'Footwear']);
 });
+
+test('day 0 can be retaken only until noise has run on a second day', async () => {
+  const { canRetakeBaseline } = await import('../extension/runtime/engine.js');
+  const { localDate } = await import('../extension/runtime/store.js');
+  assert.equal(canRetakeBaseline({ daily: {} }), true);
+  assert.equal(canRetakeBaseline({ daily: { [localDate()]: { sessions: 2 } } }), true);
+  assert.equal(canRetakeBaseline({ daily: { '2026-01-01': { sessions: 1 }, [localDate()]: { sessions: 2 } } }), false);
+});

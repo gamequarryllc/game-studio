@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { api } from './runtime/api.js';
-import { tick, onTabComplete, onPageDone, onNoiseTabClosed, vetoPersona, correctLabel, runMeasurementNow, runSessionNow, statusSummary, endSession } from './runtime/engine.js';
+import { tick, onTabComplete, onPageDone, onNoiseTabClosed, vetoPersona, correctLabel, runMeasurementNow, runSessionNow, cleanStoredReads, statusSummary, endSession } from './runtime/engine.js';
 import { read, emptyState, updateState, getSettings, log, DEFAULT_SETTINGS } from './runtime/store.js';
 import { applyWatchMode, adoptIdleTab } from './runtime/noiseWindow.js';
 import { connectNative, sendNative, setNativeHandlers } from './runtime/native.js';
@@ -11,6 +11,7 @@ const TICK = 'elsewise-tick';
 
 async function setup() {
   await api.alarms.create(TICK, { periodInMinutes: 1, delayInMinutes: 0.1 });
+  await cleanStoredReads().catch(() => {});
   connectNative();
 }
 
@@ -80,7 +81,7 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     case 'run-now':
       return reply(runSessionNow());
     case 'measure-now':
-      return reply(runMeasurementNow().then((ok) => ({ ok })));
+      return reply(runMeasurementNow({ retake: !!msg.retake }).then((ok) => ({ ok })));
     case 'status':
       return reply(statusSummary());
     case 'idle-hello':
