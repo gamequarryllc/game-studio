@@ -46,7 +46,7 @@ let topicReader = null;
 async function loadDataFiles() {
   const get = (n) => fetch(api.runtime.getURL(`data/${n}.json`)).then((r) => r.json());
   const [topics, arcs, readers, categories] = await Promise.all(['topics', 'arcs', 'readers', 'categories'].map(get));
-  return { topics: topics.topics, arcs: arcs.arcs, readers: readers.readers, categories: categories.categories };
+  return { topics: topics.topics, arcs: arcs.arcs, readers: readers.readers, scheduleDays: readers.scheduleDays || 7, categories: categories.categories };
 }
 
 async function loadAll() {
@@ -85,6 +85,39 @@ function headline() {
     return { reader: r, base, last, baseShare, nowShare, drift: profileDrift(base.topics, last.topics) };
   }
   return null;
+}
+
+/** When the next weekly read (the first comparison) is due, or null. */
+function nextReadAt() {
+  const times = data.readers.filter((r) => S.measurement.baseline[r.id]).map((r) => (S.measurement.lastRun[r.id] || 0) + data.scheduleDays * DAY);
+  return times.length ? Math.min(...times) : null;
+}
+
+const dateOnly = (ts) => new Date(ts).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+
+/** "Your starting point": what each ad profile thought of you on day 0. */
+function startCard() {
+  const m = S.measurement;
+  if (m.baselineState !== 'done') {
+    return [h('div', { class: 'label' }, 'Your starting point'), h('p', { style: 'margin:8px 0 0' }, 'Reading your ad profiles for the first time. This is the "before" picture every score is compared to.')];
+  }
+  const rows = data.readers.map((r) => {
+    const b = m.baseline[r.id];
+    const st = m.readerStatus[r.id];
+    if (!b) {
+      const why = st?.status === 'signed_out' ? `not read: sign in to ${r.label.split(' ')[0]} in this browser and it is read next time` : 'not read yet';
+      return h('p', { style: 'margin:8px 0 0' }, h('strong', {}, `${r.label.split(' ')[0]}: `), h('span', { class: 'muted' }, why));
+    }
+    const shown = b.topics.slice(0, 8).join(', ');
+    const more = b.topics.length > 8 ? `, and ${b.topics.length - 8} more` : '';
+    return h('p', { style: 'margin:8px 0 0;line-height:1.5' }, h('strong', {}, `${r.label.split(' ')[0]} thinks you're into: `), `${shown}${more} (${b.topics.length} topics, ${dateOnly(b.at)})`);
+  });
+  const next = nextReadAt();
+  return [
+    h('div', { class: 'label' }, 'Your starting point · day 0'),
+    ...rows,
+    h('p', { class: 'muted', style: 'margin:10px 0 0' }, `Today this profile is 100% you. ${next ? `The first comparison is on ${dateOnly(next)}, ` : 'The first comparison comes '}after a week of noise; the goal is 30% or less (or half your starting share) by day 60.`),
+  ];
 }
 
 function incidents() {
@@ -164,12 +197,15 @@ function renderStatus() {
     stat('Data used today', `${mb} MB`, 'by the noise window'),
   );
 
+  fill($('st-start'), ...startCard());
   const hl = headline();
   const days = Math.max(0, Math.floor((now - (S.state.installedAt || now)) / DAY));
+  const next = nextReadAt();
+  const day0 = !hl && !baselinePending;
   fill(
     $('st-score'),
-    h('div', { style: 'flex:1 1 260px' }, h('div', { class: 'label' }, `Is it working? · day ${days}`), h('div', { style: 'font-size:17px;margin-top:6px;line-height:1.45' }, hl ? `Your real interests are now ${pct(hl.nowShare)} of what ${hl.reader.label.split(' ')[0]} thinks you like, down from ${pct(hl.baseShare)} on day 0.` : baselinePending ? 'Waiting for the day-0 snapshot.' : 'First score appears after the next weekly read, around week 2.')),
-    h('div', { style: 'display:flex;gap:28px' }, scoreBit(hl ? pct(hl.nowShare) : '–', 'Real-interest share (M1)'), scoreBit(hl?.drift != null ? hl.drift.toFixed(2) : '–', 'Profile drift (M2)'), scoreBit(String(incidents()), 'Safety incidents (M8)')),
+    h('div', { style: 'flex:1 1 260px' }, h('div', { class: 'label' }, `Is it working? · day ${days}`), h('div', { style: 'font-size:17px;margin-top:6px;line-height:1.45' }, hl ? `Your real interests are now ${pct(hl.nowShare)} of what ${hl.reader.label.split(' ')[0]} thinks you like, down from ${pct(hl.baseShare)} on day 0.` : baselinePending ? 'Waiting for the day-0 snapshot.' : `Day 0: your ad profile is 100% you. First comparison${next ? ` on ${dateOnly(next)}` : ' after a week'}.`)),
+    h('div', { style: 'display:flex;gap:28px' }, scoreBit(hl ? pct(hl.nowShare) : day0 ? '100%' : '–', 'Real-interest share (M1)'), scoreBit(hl?.drift != null ? hl.drift.toFixed(2) : '–', 'Profile drift (M2)'), scoreBit(String(incidents()), 'Safety incidents (M8)')),
   );
 }
 
@@ -224,6 +260,7 @@ function renderActivity() {
 }
 
 function renderMeasurement() {
+  fill($('m-start'), ...startCard());
   // Day 0 can be retaken until noise has run on more than one day.
   const noiseDays = Object.entries(S.state.daily || {}).filter(([, d]) => d.sessions > 0).map(([k]) => k);
   $('m-retake').style.display = noiseDays.length === 0 || (noiseDays.length === 1 && noiseDays[0] === localDate()) ? '' : 'none';
