@@ -218,6 +218,24 @@ try {
   const created = await sw.evaluate((id) => chrome.windows.create({ url: `chrome-extension://${id}/ui/idle.html` }).then((w) => w.tabs[0].id), new URL(swTarget.url()).host);
   await waitFor('adopted', async () => ((await store('state')).state.noise.tabId === created ? true : null), 15000);
 
+  console.log('10. "Run a session now" starts the next planned session');
+  await waitFor('no session', async () => ((await store('state')).state.session ? null : true), 120000);
+  await sw.evaluate(() => chrome.storage.local.get('settings').then(({ settings }) => chrome.storage.local.set({ settings: { ...settings, enabled: true, pausedUntil: 0 } })));
+  await sw.evaluate(() =>
+    chrome.storage.local.get('state').then(({ state }) => {
+      state.backoff = {};
+      for (const p of state.personas) p.habits.engine = 'google';
+      state.dayPlan.items = state.dayPlan.items.filter((i) => i.done).concat([{ personaId: state.personas[0].id, at: Date.now() + 3 * 3600 * 1000, done: false }]);
+      return chrome.storage.local.set({ state });
+    }),
+  );
+  await dash.goto(`chrome-extension://${extId}/ui/dashboard.html#status`);
+  await sleep(500);
+  await dash.click('#st-run');
+  await waitFor('run-now session', async () => ((await store('state')).state.session?.kind === 'noise' ? true : null), 20000);
+  const { state: s10 } = await store('state');
+  assert.ok(!s10.dayPlan.items.some((i) => !i.done && i.at > Date.now() + 3600 * 1000), 'the planned session was moved, not duplicated');
+
   console.log(`\nAll end-to-end checks passed. Screenshots in ${work}`);
 } catch (e) {
   failed = true;

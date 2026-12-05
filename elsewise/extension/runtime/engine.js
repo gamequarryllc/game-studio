@@ -498,6 +498,38 @@ function readersDue(data, m, now) {
   return data.readers.readers.filter((r) => !m.lastRun[r.id] || now - m.lastRun[r.id] >= every || (m.baselineState !== 'done' && !m.lastRun[r.id])).map((r) => r.id);
 }
 
+// "Run a session now": pulls today's next planned session forward rather
+// than adding one, so daily volume stays what the personas would do anyway.
+export async function runSessionNow() {
+  const now = Date.now();
+  const settings = await getSettings();
+  const state = await read('state', emptyState);
+  const measurement = await read('measurement', emptyMeasurement);
+  if (!settings.enabled || settings.pausedUntil > now) return { ok: false, reason: 'Elsewise is turned off or paused' };
+  const reasons = pauseReasons(state, now);
+  if (reasons.length) return { ok: false, reason: `Resting: ${reasons[0].toLowerCase()}` };
+  if (state.session) return { ok: false, reason: 'A session is already running' };
+  if (measurement.baselineState !== 'done') return { ok: false, reason: 'The day-0 snapshot has to finish first' };
+  await ensureDayPlan(settings, now);
+  let name = null;
+  await updateState((s) => {
+    const items = (s.dayPlan?.items || []).filter((i) => !i.done).sort((a, b) => a.at - b.at);
+    let it = items[0];
+    if (!it && s.personas.length) {
+      // Today's plan is used up: add one session for a random persona.
+      it = { personaId: rng.pick(s.personas).id, at: now, done: false };
+      s.dayPlan.items.push(it);
+    }
+    if (!it) return;
+    it.at = now - 1000;
+    name = s.personas.find((p) => p.id === it.personaId)?.name || 'a persona';
+  });
+  if (!name) return { ok: false, reason: 'No personas yet' };
+  await log({ type: 'session', text: `Run now: ${name}'s next session moved to now` });
+  await tick();
+  return { ok: true, name };
+}
+
 export async function runMeasurementNow() {
   const state = await read('state', emptyState);
   if (state.session) return false;

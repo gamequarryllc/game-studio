@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { api } from './runtime/api.js';
-import { tick, onTabComplete, onPageDone, onNoiseTabClosed, vetoPersona, correctLabel, runMeasurementNow, statusSummary, endSession } from './runtime/engine.js';
+import { tick, onTabComplete, onPageDone, onNoiseTabClosed, vetoPersona, correctLabel, runMeasurementNow, runSessionNow, statusSummary, endSession } from './runtime/engine.js';
 import { read, emptyState, updateState, getSettings, log, DEFAULT_SETTINGS } from './runtime/store.js';
 import { applyWatchMode, adoptIdleTab } from './runtime/noiseWindow.js';
 import { connectNative, sendNative, setNativeHandlers } from './runtime/native.js';
@@ -77,6 +77,8 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return reply(vetoPersona(msg.personaId).then(() => ({ ok: true })));
     case 'correct-label':
       return reply(correctLabel(msg.topicKey, msg.label).then(() => ({ ok: true })));
+    case 'run-now':
+      return reply(runSessionNow());
     case 'measure-now':
       return reply(runMeasurementNow().then((ok) => ({ ok })));
     case 'status':

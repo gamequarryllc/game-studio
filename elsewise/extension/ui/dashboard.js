@@ -369,6 +369,15 @@ async function main() {
     $('welcome').classList.remove('on');
     location.hash = '#status';
   };
+  $('st-run').onclick = async () => {
+    $('st-run').disabled = true;
+    const r = await api.runtime.sendMessage({ type: 'run-now' }).catch(() => null);
+    $('st-run').textContent = r?.ok ? `Starting ${r.name}…` : r?.reason || 'Could not start';
+    setTimeout(() => {
+      $('st-run').disabled = false;
+      $('st-run').textContent = 'Run a session now';
+    }, 6000);
+  };
   $('m-run').onclick = async () => {
     const r = await api.runtime.sendMessage({ type: 'measure-now' });
     $('m-run').textContent = r?.ok ? 'Started' : 'Busy, try in a minute';
