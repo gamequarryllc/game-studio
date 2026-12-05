@@ -12,6 +12,7 @@ import { makeRng, hashString } from '../../extension/engine/rng.js';
 import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
 import { planDay, planSession } from '../../extension/engine/planner.js';
+import { rememberNames, rememberSearches } from '../../extension/engine/learn.js';
 import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL } from '../../extension/engine/behavior.js';
 import { blockedTermList } from '../../extension/engine/text.js';
 
@@ -34,6 +35,11 @@ if (args['tier-share']) for (const kv of args['tier-share'].split(',')) { const 
 const data = makeData({ population: json('population.json'), topics: json('topics.json'), arcs: json('arcs.json'), slots: json('slots.json'), guardrails: json('guardrails.json'), engines: json('engines.json') });
 const blocked = blockedTermList(data.guardrails, []);
 const DAY = 864e5;
+// Round 6: personas pick up names from the pages they read (engine/learn.js).
+// The simulator can't load pages, so it draws from a hand-written stand-in
+// per interest, and each install sees a different subset, as different
+// search results would show. --no-learn turns it off for comparison.
+const pageNames = args['no-learn'] ? {} : JSON.parse(readFileSync(new URL('./fixtures/page_names.json', import.meta.url)));
 const lines = [];
 
 for (let k = 0; k < installs; k++) {
@@ -54,6 +60,7 @@ for (let k = 0; k < installs; k++) {
       for (const at of planDay(p, dayStart, rng, { intensity, isWeekend })) {
         const plan = planSession(p, data, rng, { now: at, blocked, searchesLeft, userStyle });
         if (!plan) continue;
+        p.recent = rememberSearches(p.recent, plan.searched, at);
         let t = at + rng.int(0, 20000);
         const session = `${install}:${p.id}:${at}`;
         for (const q of plan.queries) {
@@ -70,6 +77,14 @@ for (let k = 0; k < installs; k++) {
           const serpScan = Math.max(3, Math.round(sampleDwellSeconds(rng, { speed: p.habits.readSpeed }) * 0.35));
           const perClick = dwell.reduce((a, b) => a + b + rng.range(1, 3) + rng.range(1, 2), 0);
           t += typingMs + (rng.range(1, 3) + serpScan + perClick) * 1000;
+          const pool = pageNames[plan.learnKey];
+          if (pool) {
+            const seen = pool.filter((x) => hashString(`${install}:${x}`) % 2 === 0); // this install's search results
+            for (let c = 0; c < ranks.length; c++) {
+              const names = rng.shuffle(seen).slice(0, rng.int(0, 2));
+              if (names.length) p.learned = rememberNames(p.learned, plan.learnKey, names, t);
+            }
+          }
         }
       }
     }

@@ -19,9 +19,10 @@ test('search text is read only from results-page URLs', () => {
   assert.equal(queryFromUrl('not a url'), null);
 });
 
-test('style keeps only four averages, repeats count once', () => {
+test('style keeps only five averages, repeats count once', () => {
   const s = measureStyle(['Weather', 'weather', 'how to fix a bike', 'cheap flights denver', 'weather']);
-  assert.deepEqual(Object.keys(s).sort(), ['lower', 'meanWords', 'n', 'oneWord', 'question']);
+  assert.deepEqual(Object.keys(s).sort(), ['lower', 'meanWords', 'n', 'oneWord', 'question', 'repeat']);
+  assert.equal(s.repeat, 1 - 3 / 5); // "weather" three times
   assert.equal(s.n, 4);
   assert.equal(s.oneWord, 0.5);
   assert.equal(s.lower, 0.75);

@@ -6,6 +6,7 @@ import { MODEL, sampleQueryCount, sampleTransition, addTypo } from './behavior.j
 import { typingHabits, interestRamp, ALT_SELF } from './personas.js';
 import { fillTemplate, isBlocked } from './text.js';
 import { targetStyle } from './userStyle.js';
+import { LEARN, namedQuery } from './learn.js';
 
 const MIN = 60 * 1000;
 const HOUR_BUCKETS = { morning: [5, 12], afternoon: [12, 17], evening: [17, 22], night: [21, 27] };
@@ -49,11 +50,17 @@ function topicPool(topic, slots) {
   return topic.queries.map((q) => fillTemplate(q, slots));
 }
 
-const MODIFIERS = ['review', 'price', 'reddit', 'near me', 'for beginners', '{thisYear}', 'cheap', 'options'];
+const MODIFIERS = ['review', 'price', 'reddit', 'near me', 'for beginners', '{thisYear}', 'cheap'];
 const SUFFIXES = ['review', 'reviews', 'price', 'cost', 'reddit', 'near me', 'for beginners', '{thisYear}', 'cheap', 'ideas', 'tips', 'guide', 'worth it', 'pros and cons', 'deals', 'options', 'list'];
 const PREFIXES = ['best', 'cheap', 'top', 'good', 'affordable', 'budget', 'easy', 'new', 'used'];
 const SYNONYMS = [['cheap', 'affordable', 'budget', 'inexpensive'], ['best', 'top', 'good', 'top rated'], ['reviews', 'ratings', 'review'], ['guide', 'tips', 'advice'], ['price', 'cost', 'prices'], ['near me', 'nearby', 'local'], ['ideas', 'inspiration'], ['vs', 'or', 'versus']];
-const HEAD_STOP = new Set(['best', 'cheap', 'good', 'near', 'with', 'from', 'what', 'worth', 'review', 'reviews', 'price', 'cost', 'ideas', 'tips', 'guide', 'beginner', 'beginners', 'easy', 'vs', 'versus', 'list', 'options', 'deals', 'sale', 'free', 'online', 'local', 'nearby', 'reddit', 'this', 'that', 'your', 'when', 'where', 'much', 'basics', 'series', 'season', 'today', 'schedule', 'ranking', 'setup', 'plans', 'comparison', 'problems', 'size', 'limits', 'records', 'search']);
+const HEAD_STOP = new Set(['best', 'cheap', 'good', 'near', 'with', 'from', 'what', 'worth', 'review', 'reviews', 'price', 'cost', 'ideas', 'tips', 'guide', 'beginner', 'beginners', 'easy', 'vs', 'versus', 'list', 'options', 'deals', 'sale', 'free', 'online', 'local', 'nearby', 'reddit', 'this', 'that', 'your', 'when', 'where', 'much', 'basics', 'series', 'season', 'today', 'schedule', 'ranking', 'setup', 'plans', 'comparison', 'problems', 'size', 'limits', 'records', 'search', 'home', 'history', 'basics', 'checklist', 'recipe', 'interview', 'business', 'template', 'software', 'account', 'questions', 'app', 'cooking', 'gaming', 'games']);
+// The label's last word counts as a noun only if the topic's own searches
+// use it too ("fishing" yes; "basics" from "Investing basics" no).
+const labelHead = (t) => {
+  const w = String(t?.label || '').split(' ').pop().toLowerCase();
+  return w && !HEAD_STOP.has(w) && (t.queries || []).some((q) => q.toLowerCase().split(/\s+/).includes(w)) ? w : null;
+};
 const SAFE_SUFFIXES = ['reddit', 'reddit', '{thisYear}'];
 const QUESTIONS = ['is {q} worth it', 'how much is {q}', 'what is the best {q}', '{q} worth it?', 'how to choose {q}'];
 
@@ -95,7 +102,7 @@ export function restyle(rng, q, style, slots) {
 /** Reword at most this share of the persona's own rate (round 5). */
 const RESTYLE_DAMP = 0.6;
 const DANGLING = new Set(['in', 'for', 'to', 'of', 'the', 'a', 'an', 'vs', 'or', 'with', 'near', 'and', 'on', 'at', 'is', 'how', 'what', 'best', 'top', 'cheap', 'good']);
-const STARTS_BAD = new Set(['in', 'for', 'to', 'of', 'vs', 'versus', 'or', 'with', 'and', 'on', 'at', 'tips', 'ideas', 'guide', 'list', 'options', 'review', 'reviews', 'price', 'cost']);
+const STARTS_BAD = new Set(['this', 'that', 'these', 'those', 'in', 'for', 'to', 'of', 'vs', 'versus', 'or', 'with', 'and', 'on', 'at', 'tips', 'ideas', 'guide', 'list', 'options', 'review', 'reviews', 'price', 'cost']);
 
 /**
  * Does a reworded search still read like something a person types? Rejects
@@ -143,11 +150,13 @@ export function planSession(persona, data, rng, opts = {}) {
 
   let label;
   let kind;
+  let learnKey;
   let pools; // { current, narrower, broader }
   let switchPool;
   if (useArc) {
     kind = 'arc';
     label = persona.arc.label;
+    learnKey = `arc:${persona.arc.arcId}`;
     const slots = { ...persona.arc.slots, ...baseSlots, city: persona.city };
     const st = ['broad', 'narrow', 'decision'];
     const i = st.indexOf(persona.arc.stage);
@@ -158,11 +167,12 @@ export function planSession(persona, data, rng, opts = {}) {
     const choice = rng.weighted(topics, (x) => x.i.weight * interestRamp(x.i, now) * hourBucketBoost(x.t, hour));
     if (!choice) return null;
     label = choice.t.label;
+    learnKey = `topic:${choice.t.id}`;
     pools = { current: topicPool(choice.t, baseSlots) };
     pools.narrower = pools.current;
     pools.broader = pools.current;
   }
-  const nouns = (list) => (list || []).map((x) => String(x).toLowerCase()).filter((x) => x && !/[&/]/.test(x) && x.split(' ').length <= 2 && !isBlocked(x, blocked));
+  const nouns = (list) => (list || []).filter(Boolean).map((x) => String(x).toLowerCase()).filter((x) => x && !/[&/]/.test(x) && x.split(' ').length <= 2 && !isBlocked(x, blocked));
   // Words a topic keeps coming back to (in two or more of its searches) are
   // its nouns: "bike", "sourdough", "tent". Not ad-category words
   // ("entertainment", "wellness"): nobody searches those.
@@ -175,7 +185,7 @@ export function planSession(persona, data, rng, opts = {}) {
   const topicDef = kind === 'interest' ? data.topics.find((t) => t.label === label) : null;
   const heads = kind === 'arc'
     ? nouns([...['car_model', 'dog_breed', 'destination'].map((k) => persona.arc.slots?.[k]).filter((v) => v && label.includes(v)), ...recurring(Object.values(arcDef.stages).flatMap((st) => st.queries))])
-    : nouns([String(topicDef?.label || '').split(' ').pop(), ...recurring(topicDef?.queries)]);
+    : nouns([labelHead(topicDef), ...recurring(topicDef?.queries)]);
   const others = topics.filter((x) => x.t.label !== label && interestRamp(x.i, now) > 0);
   switchPool = others.length ? topicPool(rng.weighted(others, (x) => x.i.weight * interestRamp(x.i, now)).t, baseSlots) : pools.current;
 
@@ -190,20 +200,42 @@ export function planSession(persona, data, rng, opts = {}) {
   const n = Math.min(sampleQueryCount(rng), max);
   if (n <= 0) return null;
 
+  // Names this persona read about on earlier pages of this interest (round 6).
+  const terms = (persona.learned?.[learnKey] || []).filter((x) => !isBlocked(x.term, blocked));
+  // Repeats: people search the same thing again only so often (the user's own
+  // share, userStyle.js). Without this a persona typed "kingsford" 49 times
+  // in 90 days (round 6). persona.recent holds what it searched lately.
+  const target = targetStyle(opts.userStyle);
+  const recent = persona.recent || {};
+  const seen = (q) => recent[String(q).toLowerCase()] != null;
+  const again = () => rng.chance(target.repeat);
+  const named = new Set(); // indexes of searches for a name: typed as read
   const queries = [];
   const used = new Set();
+  const borrow = () => {
+    const ok = again();
+    let q = null;
+    for (let k = 0; k < 6; k++) {
+      q = namedQuery(rng, terms);
+      if (ok || !seen(q)) break;
+    }
+    if (q) named.add(queries.length);
+    return q;
+  };
   const take = (pool) => {
-    const fresh = pool.filter((q) => !used.has(q));
-    const q = rng.pick(fresh.length ? fresh : pool);
+    const ok = again();
+    const fresh = pool.filter((q) => !used.has(q) && (ok || !seen(q)));
+    const q = rng.pick(fresh.length ? fresh : pool.filter((x) => !used.has(x)).length ? pool.filter((x) => !used.has(x)) : pool);
     used.add(q);
     return q;
   };
-  queries.push(take(pools.current));
+  queries.push((terms.length && rng.chance(LEARN.openWith) && borrow()) || take(pools.current));
   while (queries.length < n) {
     const prev = queries[queries.length - 1];
     const t = sampleTransition(rng);
     let q;
-    if (t === 'reformulate') q = take(pools.current);
+    if (terms.length && t !== 'switchTopic' && rng.chance(LEARN.borrow)) q = borrow();
+    else if (t === 'reformulate') q = take(pools.current);
     else if (t === 'specialize') {
       const more = `${prev} ${fillTemplate(rng.pick(MODIFIERS), baseSlots)}`;
       q = (kind === 'arc' && rng.chance(0.5)) || !natural(more, baseSlots) ? take(pools.narrower) : more;
@@ -217,14 +249,26 @@ export function planSession(persona, data, rng, opts = {}) {
   // Question forms, one-word searches and capitals follow how the user
   // types (userStyle.js), with each persona a little above or below.
   const style = persona.habits.style || {};
-  const target = targetStyle(opts.userStyle);
   const oneWordRate = Math.min(0.7, target.oneWord * (0.6 + Math.max(0, (style.shorten ?? 0.42) - 0.3) * 3.2));
   const lowerRate = Math.min(1, Math.max(0, target.lower + ((style.dropWord ?? 0.1) - 0.1) * 0.5));
-  const worded = queries.map((q) => {
+  const worded = queries.map((q, i) => {
+    if (named.has(i)) return rng.chance(lowerRate) ? q.toLowerCase() : q;
     let r = restyle(rng, q, { ...style, question: 0 }, baseSlots);
     // One-word searches are names of things (round 5: last words of
     // templates gave "thick", "care", "beginners"): the topic's own nouns.
-    if (rng.chance(oneWordRate) && heads.length) r = rng.pick(heads);
+    // Round 6: a real person's shortest searches are mostly names (a show, a
+    // product, a site), so they come from names read on pages when there are any.
+    if (rng.chance(oneWordRate)) {
+      const ok = again();
+      const short = terms.filter((x) => x.term.split(' ').length <= 2 && (ok || !seen(x.term)));
+      const hs = heads.filter((x) => ok || !seen(x));
+      if (short.length && rng.chance(LEARN.shortFromNames)) {
+        const t = rng.weighted(short, (x) => x.n + 1).term;
+        return rng.chance(lowerRate) ? t.toLowerCase() : t;
+      }
+      if (hs.length) r = rng.pick(hs);
+      else if (heads.length && ok) r = rng.pick(heads);
+    }
     if (rng.chance(lowerRate)) r = r.toLowerCase();
     if (!natural(r, { ...baseSlots, city2: persona.arc?.slots?.city2 })) r = natural(q, baseSlots) ? q : r;
     return isBlocked(r, blocked) ? q : r;
@@ -242,6 +286,8 @@ export function planSession(persona, data, rng, opts = {}) {
     personaName: persona.name,
     kind,
     label,
+    learnKey,
+    searched: [...new Set([...queries, ...typed].map((q) => q.toLowerCase()))],
     stage: kind === 'arc' ? persona.arc.stage : null,
     engineId: persona.habits.engine,
     queries: typed,

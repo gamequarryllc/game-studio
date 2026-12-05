@@ -820,7 +820,7 @@
       "id": "user-style-matching",
       "area": "Detection resistance",
       "finding": "An attacker with years of the user's own searches can train on them. In red team round 3 a detector trained on one real user's history separated persona searches by length, one-word share, capitals and question forms.",
-      "ourValue": "The extension measures four averages (one-word, lowercase, question share, mean words) from the user's own search URLs in local history from before install, never stored or sent, and blends them with the population (weight n/(n+60)). Refreshed every 30 days.",
+      "ourValue": "The extension measures five averages (one-word, lowercase, question share, mean words, repeat share) from the user's own search URLs in local history from before install, never stored or sent, and blends them with the population (weight n/(n+60)). Refreshed every 30 days.",
       "kind": "derived",
       "sources": [
         {
@@ -993,6 +993,95 @@
       "verified": "n/a",
       "added": "2026-12-05",
       "notes": "Alex chose 2026-12-05: grow slowly from own rate by default, with a setting to ramp up. The setting says plainly that more noise is easier to spot. 3/day fallback is an assumption. Must be checked against M1: lower volume may move the ad profile too little."
+    },
+    {
+      "id": "names-from-pages",
+      "area": "Search behavior",
+      "finding": "In query logs, 43% of terms people add when they reformulate a search had appeared on a page or results page seen earlier in the same session; eye tracking shows 21% had actually been looked at before reuse.",
+      "ourValue": "Personas pick up names (capitalised 1-4 word phrases, model numbers included, that repeat mid-sentence on an article page) from the pages they read, up to 4 per page and 10 per interest, forgotten after 60 days unseen. Later searches in a session on that interest reuse a name 30% of the time (between 21% and 43%). Products (names with a number) get the name alone, plus review/reddit/price, or 'A vs B'; other names stand alone or with 'reddit'. Generic page words (Privacy Policy, Read More, the site's own name) are dropped.",
+      "kind": "derived",
+      "sources": [
+        {
+          "cite": "Eickhoff, Dungs & Tran (2015), An Eye-Tracking Study of Query Reformulation, SIGIR (43% of added terms seen in the session's pages/SERPs, log-based; 21% fixated)",
+          "url": "https://health-nlp.com/files/pubs/sigir15a.pdf"
+        },
+        {
+          "cite": "Eickhoff, Teevan, White & Dumais (2014), Lessons from the Journey: A Query Log Analysis of Within-Session Learning, WSDM (users' query vocabulary moves toward terms of pages they read)",
+          "url": "https://www.microsoft.com/en-us/research/publication/lessons-from-the-journey-a-query-log-analysis-of-within-session-learning/"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/learn.js",
+          "symbol": "borrow: 0.3"
+        },
+        {
+          "file": "extension/engine/learn.js",
+          "symbol": "extractNames"
+        },
+        {
+          "file": "extension/content/page.js",
+          "symbol": "pageText"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "namedQuery"
+        }
+      ],
+      "verified": "checked",
+      "added": "2026-12-05",
+      "notes": "Red team round 6: the AI judge read persona searches as generic catalogue entries next to a real person's specific ones. Per-page and per-interest caps and the 60-day forgetting are tuning values. The simulator can't load pages, so it uses a hand-written stand-in list (analysis/harness/fixtures/page_names.json), which is never shipped."
+    },
+    {
+      "id": "named-session-openers",
+      "area": "Search behavior",
+      "finding": "No direct data on how often a later session on an interest opens with a name read about before, or how often a person's shortest searches are names.",
+      "ourValue": "20% of interest sessions open with a remembered name (going back to a thing read about). When a persona makes a one- or two-word search and has names for the interest, it is a name 60% of the time.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/learn.js",
+          "symbol": "openWith: 0.2"
+        },
+        {
+          "file": "extension/engine/learn.js",
+          "symbol": "shortFromNames: 0.6"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Tune against the LLM judge and A1. Based on how short searches in real histories look, not on a study."
+    },
+    {
+      "id": "repeat-searches",
+      "area": "Search behavior",
+      "finding": "As many as 40% of queries in Yahoo's logs were re-finding queries (Teevan et al. 2007). In round 6 a persona at full volume repeated 60-69% of its searches (one name 49 times in 90 days); the volunteer's own history repeated about 13% over a year.",
+      "ourValue": "The user's own repeat share (1 - distinct searches / searches, from local history before install) is blended with a population value of 25% (weight n/(n+60)). Each persona remembers what it searched in the last 90 days (max 600) and, except at that repeat rate, prefers searches it hasn't made.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Teevan, Adar, Jones & Potts (2007), Information Re-Retrieval: Repeat Queries in Yahoo's Logs, SIGIR (abstract: as many as 40% of queries are re-finding queries)",
+          "url": "https://www.microsoft.com/en-us/research/publication/information-re-retrieval-repeat-queries-yahoos-logs/"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "repeat: 0.25"
+        },
+        {
+          "file": "extension/engine/learn.js",
+          "symbol": "rememberSearches"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "target.repeat"
+        }
+      ],
+      "verified": "checked",
+      "added": "2026-12-05",
+      "notes": "25% is below the 40% upper bound because that figure includes re-finding with different wording. Small topic pools still force repeats at full volume; names from pages add variety."
     }
   ]
 }

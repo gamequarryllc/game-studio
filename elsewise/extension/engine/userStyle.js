@@ -2,7 +2,7 @@
 // browser history from before Elsewise was installed, so persona searches
 // look like the same person typed them (red team round 3: persona searches
 // were easy to tell apart from a real user's by length, one-word searches,
-// capitals and question forms). Only four averages are kept; the searches
+// capitals and question forms). Only five averages are kept; the searches
 // themselves are never stored or sent anywhere.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -13,6 +13,7 @@ export const POPULATION_STYLE = {
   oneWord: 0.31, // Jansen, Spink & Saracevic 2000: about one in three queries had one term
   lower: 0.85, // assumption: most people don't capitalise searches; replaced by the user's own share
   question: 0.032, // White, Richardson & Yih 2015: 3.2% of queries are plainly questions
+  repeat: 0.25, // assumption under Teevan et al. 2007 ("as many as 40%" of queries re-find); replaced by the user's own share
 };
 
 /** Shrink the user's numbers toward the population when there are few searches. */
@@ -32,9 +33,14 @@ export function queryFromUrl(url) {
 
 const words = (q) => q.split(/\s+/).filter(Boolean);
 
-/** Four averages over a list of search strings. Repeats count once. */
+/**
+ * Averages over a list of search strings. Repeats count once, except in
+ * `repeat`: the share of searches that repeat an earlier one (each list entry
+ * is one search on one occasion).
+ */
 export function measureStyle(queries) {
-  const uniq = [...new Set(queries.map((q) => q.trim()).filter(Boolean))];
+  const all = queries.map((q) => q.trim()).filter(Boolean);
+  const uniq = [...new Set(all)];
   const n = uniq.length;
   if (!n) return { n: 0 };
   const share = (f) => uniq.filter(f).length / n;
@@ -44,6 +50,7 @@ export function measureStyle(queries) {
     lower: share((q) => q === q.toLowerCase()),
     question: share((q) => QUESTION.test(q) || q.endsWith('?')),
     meanWords: uniq.reduce((s, q) => s + words(q).length, 0) / n,
+    repeat: 1 - new Set(all.map((q) => q.toLowerCase())).size / all.length,
   };
 }
 
@@ -51,7 +58,8 @@ export function measureStyle(queries) {
 export function targetStyle(user) {
   const w = user?.n ? user.n / (user.n + PRIOR_N) : 0;
   const mix = (k) => (w ? w * user[k] + (1 - w) * POPULATION_STYLE[k] : POPULATION_STYLE[k]);
-  return { oneWord: mix('oneWord'), lower: mix('lower'), question: mix('question'), basedOn: user?.n || 0 };
+  const repeat = user?.repeat != null ? mix('repeat') : POPULATION_STYLE.repeat;
+  return { oneWord: mix('oneWord'), lower: mix('lower'), question: mix('question'), repeat, basedOn: user?.n || 0 };
 }
 
 const FILLER = new Set(['best', 'cheap', 'top', 'good', 'affordable', 'budget', 'easy', 'new', 'used', 'review', 'reviews', 'price', 'cost', 'near', 'me', 'for', 'in', 'the', 'a', 'to', 'of', 'and', 'vs', 'how', 'what', 'is', 'are', 'tips', 'ideas', 'guide', 'worth', 'it', 'options', 'deals', 'list', 'reddit']);

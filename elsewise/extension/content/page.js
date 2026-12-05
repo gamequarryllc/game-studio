@@ -310,6 +310,15 @@
     return { ok: true, status: 'ok', topics };
   }
 
+  // The article's headings and text, for the names it keeps mentioning
+  // (engine/learn.js). Read once, kept only as a few names, never sent anywhere.
+  function pageText() {
+    const root = document.querySelector('article') || document.querySelector('main') || document.body;
+    if (!root) return null;
+    const headings = [...root.querySelectorAll('h1, h2, h3')].slice(0, 40).map((h) => (h.innerText || '').trim().slice(0, 120));
+    return { headings, text: (root.innerText || '').slice(0, 30000) };
+  }
+
   async function run(task) {
     let chosen = null;
     const result = { kind: task.kind, url: location.href, title: document.title.slice(0, 160), screens: screens() };
@@ -344,6 +353,7 @@
         } else {
           await readPage(task.plan, task.trusted);
           result.ads = sampleAds(task.guard.adClick);
+          if (task.kind === 'read') result.page = pageText();
           if (task.pick) {
             const c = choose(task);
             if (c) {

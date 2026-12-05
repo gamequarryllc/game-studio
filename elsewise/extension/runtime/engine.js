@@ -6,6 +6,7 @@
 
 import { api } from './api.js';
 import { loadData } from './data.js';
+import { extractNames, rememberNames, rememberSearches } from '../engine/learn.js';
 import { getSettings, updateState, updateMeasurement, read, emptyState, emptyMeasurement, log, localDate, bumpDaily, INTENSITY } from './store.js';
 import { ensureNoiseWindow, getNoise, navigateNoise, showIdle, IDLE_URL } from './noiseWindow.js';
 import { cleanHistory, measureUserStyle } from './history.js';
@@ -232,6 +233,10 @@ export async function tick(opts = {}) {
     if (it) it.done = true;
   });
   if (!plan) return;
+  await updateState((s) => {
+    const p = s.personas.find((x) => x.id === plan.personaId);
+    if (p) p.recent = rememberSearches(p.recent, plan.searched, now);
+  });
   // The alarm fires on the minute; start a few seconds later so session
   // starts don't line up with a fixed period (rule T1).
   if (!opts.immediate) await new Promise((r) => setTimeout(r, rng.int(0, 20000)));
@@ -264,6 +269,7 @@ async function startSession(plan, settings, data) {
     personaId: plan.personaId,
     personaName: plan.personaName,
     label: plan.label,
+    learnKey: plan.learnKey || null,
     queries: plan.queries,
     engineId: plan.engineId,
     qi: 0,
@@ -618,6 +624,16 @@ async function afterPage(result, tabId) {
     bumpDaily(st, 'pages');
     if (result.bytes) bumpDaily(st, 'bytes', result.bytes);
   });
+  if (result.kind === 'read' && result.page && s.learnKey) {
+    // Round 6: remember the names this page keeps mentioning, to search later.
+    const names = extractNames({ ...result.page, host: hostOf(result.url) }, blockedFor(data, settings));
+    if (names.length) {
+      await updateState((st) => {
+        const p = st.personas.find((x) => x.id === s.personaId);
+        if (p) p.learned = rememberNames(p.learned, s.learnKey, names, Date.now());
+      });
+    }
+  }
   if (result.kind === 'read' && result.url) {
     await log({ type: 'page', personaId: s.personaId, sessionId: s.id, title: result.title || '', text: `${s.personaName} read "${result.title || result.url}"`, url: result.url });
   }

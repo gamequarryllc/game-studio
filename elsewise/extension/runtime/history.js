@@ -29,7 +29,7 @@ const STYLE_REFRESH_MS = 30 * 864e5;
 /**
  * Measure how you word searches (userStyle.js) from your own history from
  * before Elsewise was installed, so none of its noise is counted. Keeps only
- * four averages and the ids of catalogue topics your searches touch; the
+ * five averages and the ids of catalogue topics your searches touch; the
  * searches themselves are not stored.
  */
 export async function measureUserStyle(installedAt, previous, now = Date.now(), topics = []) {
