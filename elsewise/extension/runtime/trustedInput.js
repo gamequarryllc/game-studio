@@ -110,6 +110,12 @@ export async function click(tabId, box, view) {
   await send(tabId, 'Input.dispatchMouseEvent', { ...base, type: 'mouseReleased', buttons: 0 });
 }
 
+/** Move the pointer to somewhere in a box and leave it there (no click). */
+export async function hover(tabId, box, view) {
+  await ensureAttached(tabId);
+  await moveTo(tabId, box, view);
+}
+
 /** Scroll about dy pixels with wheel notches, pointer over the page. */
 export async function wheel(tabId, dy, view) {
   await ensureAttached(tabId);

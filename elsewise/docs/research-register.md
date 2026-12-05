@@ -4,7 +4,7 @@
 
 Every behaviour number Elsewise uses, where it comes from and how strong the evidence is. The data lives in [`research/register.json`](../research/register.json); change it in the same commit as any behaviour number.
 
-**28 entries:** 8 study, 3 derived, 11 tuning, 4 assumption, 2 proposal.
+**32 entries:** 8 study, 4 derived, 13 tuning, 5 assumption, 2 proposal.
 
 **Kinds:** *study*: Number taken directly from a published study. *derived*: Computed from study numbers (interpolated, rescaled or combined). The method is in 'ourValue'. *tuning*: Our own starting value, informed by a study's direction but not its numbers. To be tuned against M4 and the adversary harness. *assumption*: A modelling choice with no direct data. Highest priority to test. *proposal*: A target or threshold we set for ourselves (metrics, gates). Pending sign-off or pre-registration.
 
@@ -20,6 +20,7 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 | **session-gap** | Search sessions are separated by inactivity gaps. | At least 30 minutes between two sessions of the same persona. | tuning | Jansen, Spink, Blakely & Koshman (2007), "Defining a session on Web search engines", JASIST 58(6) | cited | `extension/engine/behavior.js` |
 | **rank-bias** | Result clicks fall steeply with rank (position bias). | Rank weights 0.34, 0.20, 0.13, 0.09, 0.07, ... for ranks 1-10. | tuning | Joachims et al. (2005), "Accurately interpreting clickthrough data as implicit feedback", SIGIR | cited | `extension/engine/behavior.js` |
 | **serp-clicks**<br>Needs a published no-click rate to replace the 20%. | Some searches end with no click. | Results opened per results page: 0 (20%), 1 (52%), 2 (20%), 3 (8%). | tuning | _none_ | n/a | `extension/engine/behavior.js` |
+| **back-to-results**<br>Red team round 1, finding 6. | Returning to the results is done with Back, which restores the page from history. | Personas go back with history.go(-n); if that lands elsewhere or nothing loads within 8 s, the results address is loaded instead. | tuning | _none_ | n/a | `extension/runtime/engine.js` |
 
 ## Reading
 
@@ -53,6 +54,8 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 |---|---|---|---|---|---|---|
 | **wording-per-install**<br>Rule C5. Currently above target. | Detectors that knew TrackMeNot's query sources raised precision from 62% to 87%; a fixed URL list was trivially detected. | Per-install wording style (synonyms, dropped words, shorter forms, questions, place names). Two installs share 9-14% of exact queries over 30 days; target under 5%. | derived | Petit et al. (2016), SimAttack; Zhang et al. (2022), Harpo, NDSS | cited | `extension/engine/personas.js`, `extension/engine/planner.js` |
 | **gradual-onset** | A profile that changes overnight stands out. | Noise starts at 25% of the chosen volume and ramps to 100% over 14-28 days, drawn per install. | assumption | Elsewise detection research review, rule P3 | n/a | `extension/runtime/engine.js` |
+| **visible-only-input**<br>Red team round 1, finding 7. A logical constraint, not a study. | A person cannot type into or click a page that is hidden (minimized window or background tab). | Real input is used only when the page reports document.visibilityState 'visible'; otherwise the normal method. | tuning | _none_ | n/a | `extension/content/page.js` |
+| **history-cleaning-off**<br>Red team round 1, finding 1. Pending Alex's choice on the decision card. | Chrome history deletions made through the extension API apply to synced data as well as local data. | History cleaning is off by default; installs from before are switched off once, with a log entry. | derived | [Chromium extensions group, "Upcoming changes to the chrome.history API" (Chrome DevRel answer: removals affect on-device and remote copies)](https://groups.google.com/a/chromium.org/g/chromium-extensions/c/lBpRw_Te4tw/m/jwRxMBBaAAAJ) | checked 2026-12-05 | `extension/runtime/store.js` |
 
 ## Personas
 
@@ -80,6 +83,7 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 | **pointer-path**<br>Curvature (0.12) and tremor size are tuning defaults. | Arm movements follow a minimum-jerk (bell-shaped) speed profile. | Minimum-jerk profile on a gently curved path, ~60 Hz samples, sub-pixel tremor. | study | Flash & Hogan (1985), "The coordination of arm movements", J. Neuroscience 5(7) | cited | `extension/engine/humanInput.js` |
 | **pointer-correction** | Aimed movements end with a corrective sub-movement after a primary movement that lands short or long. | Primary movement off by ~7%, then a correction in 70% of moves. | tuning | Meyer et al. (1988), "Optimality in human motor performance", Psychological Review 95(3) | cited | `extension/engine/humanInput.js` |
 | **wheel**<br>Needs a published source or our own recordings. | Typical mouse-wheel behaviour. | 100 px notches in flicks of 2-5, 35-110 ms apart, with rests between flicks. | assumption | _none_ | n/a | `extension/engine/humanInput.js` |
+| **reading-pointer**<br>Red team round 1, finding 8. The rates are ours; the study shows the pointer often follows reading. | People often move and rest the pointer near the text they are reading; it is not still for a whole page. | While reading in real-input mode: rest 1.5-7.5 s, then 45% of the time drift the pointer to a visible block of text. | assumption | Rodden, Fu, Aula & Spiro (2008), "Eye-mouse coordination patterns on web search results pages", CHI EA | cited | `extension/content/page.js` |
 
 ## Measurement
 
@@ -90,5 +94,5 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 
 ## To do
 
-- Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel.
-- Cited but not yet re-read in the original: 18 of 28.
+- Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, reading-pointer.
+- Cited but not yet re-read in the original: 19 of 32.

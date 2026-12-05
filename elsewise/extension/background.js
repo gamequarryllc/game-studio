@@ -9,7 +9,16 @@ import { connectNative, sendNative, setNativeHandlers } from './runtime/native.j
 
 const TICK = 'elsewise-tick';
 
+// Once: installs from before history cleaning became opt-in switch it off.
+async function migrateSettings() {
+  const { settings } = await api.storage.local.get('settings');
+  if (!settings || settings.historyDefaultV2) return;
+  await api.storage.local.set({ settings: { ...settings, cleanHistory: false, historyDefaultV2: true } });
+  await log({ type: 'safety', text: 'History cleaning is now off by default: with Chrome Sync on, deleting noise from history would tell Google which visits were noise. You can turn it back on in Settings.' });
+}
+
 async function setup() {
+  await migrateSettings().catch(() => {});
   await api.alarms.create(TICK, { periodInMinutes: 1, delayInMinutes: 0.1 });
   await cleanStoredReads().catch(() => {});
   connectNative();

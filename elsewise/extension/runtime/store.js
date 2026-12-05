@@ -10,7 +10,11 @@ export const DEFAULT_SETTINGS = {
   watchMode: true, // noise window visible
   personaCount: 4, // 3 to 6
   intensity: 'medium', // low | medium | high
-  cleanHistory: true,
+  // Off by default: with Chrome Sync on, history deletions also apply to the
+  // synced copy in the Google account, which would mark exactly which
+  // visits were noise (red team round 1, finding 1).
+  cleanHistory: false,
+  historyDefaultV2: true,
   extraBlocked: [],
   pausedUntil: 0,
   adClicks: false, // v1: always off, the switch is disabled in the UI

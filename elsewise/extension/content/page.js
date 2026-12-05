@@ -27,7 +27,13 @@
   const view = () => ({ w: window.innerWidth, h: window.innerHeight });
 
   // Real input from the background (noise tab only). False if unavailable.
+  // Real input only reaches a page a person could see. A hidden page
+  // (minimized or covered window) getting keystrokes or clicks would be
+  // impossible for a person, so the caller falls back to the normal way.
+  const pageVisible = () => document.visibilityState === 'visible';
+
   async function input(op, args) {
+    if (!pageVisible()) return false;
     try {
       const r = await api.runtime.sendMessage({ type: 'input', op, view: view(), ...args });
       return !!r?.ok;
@@ -36,12 +42,37 @@
     }
   }
 
+  // While reading, people move and rest the pointer: it drifts to a line
+  // they are reading, sits still, moves again. Pick a visible block of text.
+  function readingSpot() {
+    const els = [...document.querySelectorAll('p, li, h2, h3, a, td')].filter((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 30 && r.height > 8 && r.top > 0 && r.bottom < window.innerHeight;
+    });
+    if (!els.length) return null;
+    const r = els[Math.floor(Math.random() * els.length)].getBoundingClientRect();
+    return { x: r.left, y: r.top, w: Math.min(r.width, 400), h: Math.min(r.height, 40) };
+  }
+
+  async function dwell(ms, trusted) {
+    if (!trusted) return sleep(ms);
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      // Rest for a while, then sometimes drift the pointer (pointer-as-reading-aid).
+      await sleep(Math.min(end - Date.now(), 1500 + Math.random() * 6000));
+      if (Date.now() < end && Math.random() < 0.45) {
+        const spot = readingSpot();
+        if (spot) await input('hover', { box: spot });
+      }
+    }
+  }
+
   async function readPage(plan, trusted) {
     for (const step of plan) {
       if (trusted && step.screen > 0) {
         const target = step.screen * window.innerHeight * (0.85 + Math.random() * 0.25);
         if (await input('wheel', { dy: target - window.scrollY })) {
-          await sleep(step.seconds * 1000);
+          await dwell(step.seconds * 1000, true);
           continue;
         }
         trusted = false; // fall back for the rest of this page
@@ -56,7 +87,7 @@
           await sleep(120 + Math.random() * 380);
         }
       }
-      await sleep(step.seconds * 1000);
+      await dwell(step.seconds * 1000, trusted);
     }
   }
 
@@ -287,7 +318,7 @@
         await sleep(800 + Math.random() * 1700);
         if (captcha(task)) result.captcha = true;
         else {
-          const el = findBox(task.box);
+          const el = pageVisible() ? findBox(task.box) : null;
           if (el) {
             result.box = box(el);
             result.view = view();

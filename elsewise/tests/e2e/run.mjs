@@ -125,6 +125,8 @@ try {
   for (const p of state.personas) for (const i of p.interests) assert.notEqual(i.topicId, 'cycling', `${p.name} has the user's real interest`);
 
   console.log('3. a noise session runs in its own window and respects guardrails');
+  // History cleaning is off by default; turn it on to test it (step 5).
+  await sw.evaluate(() => chrome.storage.local.get('settings').then(({ settings }) => chrome.storage.local.set({ settings: { ...settings, cleanHistory: true } })));
   // Headless Chrome can report the user as "active"; make starts deterministic.
   await sw.evaluate(() =>
     chrome.storage.local.get('state').then(({ state }) => {
@@ -274,6 +276,9 @@ try {
   dash = await openPage();
   await dash.goto(`chrome-extension://${extId}/ui/dashboard.html#status`);
   await sleep(500);
+  // The dashboard page may have opened as a tab in the noise window, which
+  // hides the noise tab; real input only types into a visible page.
+  await sw.evaluate(() => chrome.storage.local.get('state').then(({ state }) => state.noise.tabId != null && chrome.tabs.update(state.noise.tabId, { active: true })));
   // A persona sometimes reads the results and clicks nothing (about 1 search
   // in 5, by design), so this runs up to four sessions until one clicks.
   for (let attempt = 1; ; attempt++) {

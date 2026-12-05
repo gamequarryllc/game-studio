@@ -13,7 +13,7 @@ Elsewise only reads and browses. Every rule below is enforced in code and, where
 | Doesn't get in your way | Opens its window behind yours without taking focus, and keeps its own pace whether or not you are using the computer, so persona timing never depends on you. The noise tab is muted. Pop-ups from noise pages are closed |
 | Rests when it should | With the background app: pauses on battery, metered connections, CPU above 60%, full-screen apps (X11) and when the microphone is in use |
 | Real input stays in its tab | Real-input mode (on by default in Chrome-based browsers, off with one switch) sends input only to the noise tab through `chrome.debugger`, using only the Input and Emulation domains. It is not tuned against third-party bot detectors and is never described as undetectable. Same caps and the same hard stop at any challenge. See [trusted-input.md](trusted-input.md) |
-| Clean history | Noise visits are removed from local history after each session, except pages you had visited yourself. Nothing is deleted on any server |
+| History | Noise stays in your history by default. Optional cleaning removes noise visits after each session, except pages you had visited yourself. With Chrome Sync on, Chrome applies deletions to the synced copy too, which would label the noise, so cleaning is off by default |
 | No deletion or opt-out requests | They would confirm which data is real |
 | Transparent | Every action is in the local activity log. One click turns it off |
 | No telemetry | Nothing is sent anywhere |

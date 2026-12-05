@@ -16,7 +16,7 @@ import { samplePace } from '../engine/humanInput.js';
 import { planDay, planSession, searchUrl } from '../engine/planner.js';
 import { blockedTermList, urlMatches, isBlocked, tokens } from '../engine/text.js';
 import { sampleAdsInFrame } from '../content/ads.js';
-import { trustedAvailable, click as trustedClick, wheel as trustedWheel, type as trustedType, detach as trustedDetach } from './trustedInput.js';
+import { trustedAvailable, click as trustedClick, wheel as trustedWheel, hover as trustedHover, type as trustedType, detach as trustedDetach } from './trustedInput.js';
 import { captureThumb } from './thumbs.js';
 
 const MIN = 60 * 1000;
@@ -289,6 +289,14 @@ export async function onTabComplete(tabId, url) {
   const s = state.session;
   if (!s || tabId !== s.tabId || !s.awaitingPage) return;
   if (!url || url.startsWith(IDLE_URL()) || url === 'about:blank') return;
+  if (s.expectSerp) {
+    // Coming back with Back: only the results page counts. A redirect hop
+    // or anything else means Back didn't work; load the results instead.
+    if (s.serpUrl && hostOf(url) !== hostOf(s.serpUrl)) return navigateIfCurrent(s.id, s.tabId, s.serpUrl);
+    await updateState((st) => {
+      if (st.session?.id === s.id) st.session.expectSerp = false;
+    });
+  }
   const data = await loadData();
   const settings = await getSettings();
   const persona = state.personas.find((p) => p.id === s.personaId);
@@ -407,6 +415,7 @@ async function afterHome(result, s, data, tabId) {
     if (!result.box) st.session.serpUrl = fallback;
   });
   if (!result.box || !(await trustedAvailable())) {
+    await log({ type: 'session', personaId: s.personaId, text: result.box ? 'Real input is off; searching the normal way' : 'Search box not typed into (page hidden or box not found); searching the normal way' });
     setTimeout(() => navigateIfCurrent(s.id, s.tabId, fallback), 500 + Math.random() * 1500);
     return { action: 'none' };
   }
@@ -436,7 +445,8 @@ export async function onInput(msg, sender) {
   if (!s || s.kind !== 'noise' || tabId !== s.tabId || !(await trustedAvailable())) return { ok: false };
   const view = { w: Math.max(1, Number(msg.view?.w) || 1), h: Math.max(1, Number(msg.view?.h) || 1) };
   try {
-    if (msg.op === 'wheel') await trustedWheel(tabId, Math.max(-5000, Math.min(5000, Number(msg.dy) || 0)), view);
+    if (msg.op === 'hover' && msg.box) await trustedHover(tabId, { x: +msg.box.x, y: +msg.box.y, w: +msg.box.w, h: +msg.box.h }, view);
+    else if (msg.op === 'wheel') await trustedWheel(tabId, Math.max(-5000, Math.min(5000, Number(msg.dy) || 0)), view);
     else if (msg.op === 'click' && msg.box) {
       // Only links that already passed the guardrails get here: the click
       // target is the URL afterPage approved, rechecked by the page script.
@@ -556,10 +566,26 @@ async function afterPage(result, tabId) {
 
   // Back to the results for another click?
   if (cur.step === 'read' && cur.serpClicksLeft > 0 && cur.pagesLeft > 0 && cur.serpUrl) {
+    // People press Back to return to the results (the page comes back from
+    // history), they don't load the results again. If Back lands anywhere
+    // else, or nothing happens, fall back to loading the results address.
+    const steps = (cur.depth || 0) + 1;
     await updateState((st) => {
-      Object.assign(st.session, { step: 'serp', awaitingPage: true, lastProgressAt: Date.now(), waitUntil: null });
+      Object.assign(st.session, { step: 'serp', awaitingPage: true, expectSerp: true, lastProgressAt: Date.now(), waitUntil: null });
     });
-    setTimeout(() => navigateIfCurrent(cur.id, cur.tabId, cur.serpUrl), 800 + Math.random() * 2000);
+    setTimeout(async () => {
+      const st = await read('state', emptyState);
+      if (st.session?.id !== cur.id) return;
+      const ok = await api.scripting
+        .executeScript({ target: { tabId: cur.tabId }, func: (n) => history.go(-n), args: [steps] })
+        .then(() => true)
+        .catch(() => false);
+      if (!ok) return navigateIfCurrent(cur.id, cur.tabId, cur.serpUrl);
+      setTimeout(async () => {
+        const st2 = await read('state', emptyState);
+        if (st2.session?.id === cur.id && st2.session.expectSerp && st2.session.awaitingPage) navigateIfCurrent(cur.id, cur.tabId, cur.serpUrl);
+      }, 8000);
+    }, 800 + Math.random() * 2000);
     return { action: 'none' };
   }
 
