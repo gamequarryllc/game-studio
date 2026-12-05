@@ -331,7 +331,7 @@ function renderSettings() {
     toggle('watchMode', 'Watch mode', 'Show the noise window so you can see it working. Turn off to keep it minimized.'),
     select('personaCount', 'Personas', 'How many storylines run at once. Changes take effect within a minute.', [[3, '3'], [4, '4'], [5, '5'], [6, '6']]),
     select('intensity', 'Noise volume', 'How many sessions each persona has per day. Search caps always apply.', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']]),
-    toggle('slowWhenActive', 'Slow down while I use the computer', 'Fewer, slower sessions while you are active, and no new window pops up in front of you.'),
+    toggle('slowWhenActive', 'Slow down while I use the computer', 'Sessions start a little later and read at half pace while you are active. The window opens behind yours.'),
     toggle('cleanHistory', 'Keep my history clean', 'Removes noise pages from your local browser history after each session. Pages you visited yourself are never removed. Nothing is deleted on any server.'),
     toggle('adClicks', 'Ad clicks', 'Always off in this version. Elsewise never clicks ads.', { disabled: true }),
     h('div', { class: 'setting' }, h('div', {}, h('div', { style: 'font-weight:600' }, 'Extra blocked words'), h('div', { class: 'd' }, 'Comma-separated. No search is made and no link is opened if it contains one of these. Adult, illegal, violent, drug, gambling and sensitive personal topics are already blocked.')), h('div', { style: 'display:flex;gap:8px' }, words, h('button', { class: 'btn small', type: 'button', onclick: () => saveSettings({ extraBlocked: words.value.split(',').map((w) => w.trim()).filter(Boolean) }) }, 'Save'))),

@@ -170,10 +170,10 @@ export async function tick() {
   if (!item) return;
 
   if (settings.slowWhenActive && (await userIsActive())) {
-    // While you are using the computer: do not open a window in your face,
-    // and start fewer sessions (it slows down rather than stopping).
-    const hasWindow = !!(await getNoise());
-    if (!hasWindow || !rng.chance(0.35)) return;
+    // While you are using the computer it keeps going, just slower: a due
+    // session may start a few minutes late, pages are read at half pace,
+    // and the window opens behind yours without taking focus.
+    if (!rng.chance(0.35)) return;
   }
 
   const persona = state.personas.find((p) => p.id === item.personaId);
