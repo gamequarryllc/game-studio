@@ -13,7 +13,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, Optional
 
-from . import browsers, conditions, config, ipc, paths
+from . import browsers, conditions, config, idle, ipc, paths
 
 HEARTBEAT_FRESH = 3 * 60  # seconds
 LAUNCH_GRACE = 4 * 60  # time for the extension to say hello after a launch
@@ -123,7 +123,21 @@ class Daemon:
             self.on_change(text)
         return verdict
 
+    def idle_loop(self) -> None:
+        """Sandboxed (Flatpak) hosts can't read input idle time themselves, so
+        the tray shares it once a second. Only the idle time, never keys."""
+        while not self.stop.is_set():
+            if len(paths.shared_dirs()) > 1:
+                try:
+                    ipc.write_idle(idle.input_idle_ms())
+                except Exception:  # noqa: BLE001
+                    log.exception("idle share failed")
+                self.stop.wait(1)
+            else:
+                self.stop.wait(60)
+
     def loop(self) -> None:
+        threading.Thread(target=self.idle_loop, daemon=True).start()
         while not self.stop.is_set():
             try:
                 self.step()

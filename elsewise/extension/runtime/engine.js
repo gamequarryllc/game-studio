@@ -18,6 +18,7 @@ import { blockedTermList, urlMatches, isBlocked, tokens } from '../engine/text.j
 import { sampleAdsInFrame } from '../content/ads.js';
 import { trustedAvailable, click as trustedClick, wheel as trustedWheel, hover as trustedHover, type as trustedType, detach as trustedDetach } from './trustedInput.js';
 import { captureThumb } from './thumbs.js';
+import { userIdleMs } from './native.js';
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
@@ -422,6 +423,25 @@ async function sampleFrames(tabId, data) {
   }
 }
 
+// Two people typing on one account at the same moment can't be one person
+// (red team finding 9). Before typing, wait until the user has left the
+// keyboard and mouse alone for a few seconds. Everything else keeps its
+// pace. If the background app can't tell (no app, or a desktop that doesn't
+// report idle time), don't wait.
+export const QUIET = { needMs: 3000, maxWaitMs: 60000 };
+
+async function waitForUserQuiet(s) {
+  const until = Date.now() + QUIET.maxWaitMs;
+  let waited = false;
+  while (Date.now() < until) {
+    const ms = await userIdleMs();
+    if (ms == null || ms >= QUIET.needMs) break;
+    waited = true;
+    await new Promise((r) => setTimeout(r, QUIET.needMs - ms + rng.int(200, 1500)));
+  }
+  if (waited) await log({ type: 'session', personaId: s.personaId, text: 'Waited for you to stop typing before typing the search' });
+}
+
 // Real-input mode: the engine's home page reported its search box. Click it
 // and type the query; the results page then continues as usual. Without a
 // box (page changed), fall back to the address template.
@@ -443,6 +463,7 @@ async function afterHome(result, s, data, tabId) {
       // The persona's own typing speed, a little faster or slower this time.
       const persona = (await read('state', emptyState)).personas.find((p) => p.id === s.personaId);
       const typist = persona ? typingHabits(persona).typist : undefined;
+      await waitForUserQuiet(s);
       await trustedType(tabId, q, { enter: true, typist, pace: samplePace(rng), selectAll: !!s.refineHere });
     } catch (e) {
       await log({ type: 'session', personaId: s.personaId, text: `Real input failed (${e?.message || e}); searching the normal way` });

@@ -267,3 +267,29 @@ def test_sandboxed_host_without_shared_conditions_assumes_nothing(monkeypatch):
 
     monkeypatch.setenv("ELSEWISE_SANDBOX", "1")
     assert native_host.current_conditions() == {"onBattery": False, "metered": False, "cpuHigh": False, "fullscreen": False, "inCall": False}
+
+
+def test_host_answers_idle_requests(monkeypatch):
+    from elsewise_app import native_host
+
+    monkeypatch.setattr(native_host.idle, "input_idle_ms", lambda: 4200)
+    out = io.BytesIO()
+    native_host.Host(io.BytesIO(native_host.encode_message({"type": "idle", "id": 7})), out).reader()
+    assert native_host.read_message(io.BytesIO(out.getvalue())) == {"type": "idle", "id": 7, "ms": 4200}
+
+
+def test_idle_shared_for_sandboxed_hosts_ages_and_expires(monkeypatch, tmp_path):
+    from elsewise_app import ipc, paths
+
+    ipc.write_json_atomic(paths.data_dir() / "idle.json", {"ms": 1000, "at": 100.0})
+    assert ipc.read_idle(now=101.5) == 2500  # still idle: time keeps adding up
+    assert ipc.read_idle(now=110.0) is None  # stale: the tray stopped sharing
+    ipc.write_json_atomic(paths.data_dir() / "idle.json", {"ms": None, "at": 100.0})
+    assert ipc.read_idle(now=100.5) is None  # desktop doesn't report idle
+
+
+def test_gdbus_idle_parsing():
+    from elsewise_app.idle import parse_gdbus_uint64
+
+    assert parse_gdbus_uint64("(uint64 15234,)\n") == 15234
+    assert parse_gdbus_uint64("Error: no such name") is None

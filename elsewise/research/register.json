@@ -708,6 +708,27 @@
       "verified": "cited",
       "added": "2026-12-05",
       "notes": "Red team finding 3. Tauscher & Greenberg report a high recurrence rate (about 58% of visits are revisits); our 30% and 8 sites are ours."
+    },
+    {
+      "id": "quiet-before-typing",
+      "area": "Detection resistance",
+      "finding": "One person can't type in two places at once; overlapping keystroke streams on one account mark one of them as not the user.",
+      "ourValue": "Before a persona types a search, it waits until the user has not touched keyboard or mouse for 3 s (checked again after each wait, up to 60 s). Unknown idle time (no background app, or a desktop that doesn't report it) means no wait.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "QUIET"
+        },
+        {
+          "file": "app/elsewise_app/idle.py",
+          "symbol": "input_idle_ms"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Red team finding 9; Alex agreed 2026-12-05. Only typing waits; sessions keep their pace. Idle time via X11 XScreenSaver, GNOME Mutter IdleMonitor, or Windows GetLastInputInfo."
     }
   ]
 }

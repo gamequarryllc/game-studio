@@ -12,7 +12,7 @@ import threading
 import time
 from typing import Any, BinaryIO, Dict, Optional
 
-from . import conditions, ipc, paths
+from . import conditions, idle, ipc, paths
 
 CONDITIONS_EVERY = 30.0
 COMMAND_POLL = 2.0
@@ -64,6 +64,10 @@ class Host:
             self.last_status = {"extensionVersion": msg.get("version"), "connectedAt": time.time()}
             ipc.write_status(self.last_status)
             self.send({"type": "conditions", **current_conditions()})
+        elif t == "idle":
+            # Only how long since the last keyboard or mouse input; never which keys.
+            ms = ipc.read_idle() if paths.in_sandbox() else idle.input_idle_ms()
+            self.send({"type": "idle", "id": msg.get("id"), "ms": ms})
         elif t == "status":
             self.last_status.update({k: v for k, v in msg.items() if k != "type"})
             ipc.write_status(self.last_status)

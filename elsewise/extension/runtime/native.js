@@ -31,7 +31,10 @@ export function connectNative() {
     return false;
   }
   port.onMessage.addListener((msg) => {
-    if (msg?.type === 'conditions') handlers.onConditions(msg);
+    if (msg?.type === 'idle' && pending.has(msg.id)) {
+      pending.get(msg.id)(msg.ms ?? null);
+      pending.delete(msg.id);
+    } else if (msg?.type === 'conditions') handlers.onConditions(msg);
     else if (msg?.type === 'command') handlers.onCommand(msg);
   });
   port.onDisconnect.addListener(() => {
@@ -39,6 +42,25 @@ export function connectNative() {
   });
   port.postMessage({ type: 'hello', version: api.runtime.getManifest().version });
   return true;
+}
+
+const pending = new Map();
+let nextId = 1;
+
+/**
+ * Milliseconds since the user last used the keyboard or mouse, from the
+ * background app, or null if unknown (no app, or the desktop doesn't say).
+ */
+export function userIdleMs(timeoutMs = 800) {
+  if (!port) return Promise.resolve(null);
+  const id = nextId++;
+  return new Promise((resolve) => {
+    pending.set(id, resolve);
+    sendNative({ type: 'idle', id });
+    setTimeout(() => {
+      if (pending.delete(id)) resolve(null);
+    }, timeoutMs);
+  });
 }
 
 export function sendNative(msg) {

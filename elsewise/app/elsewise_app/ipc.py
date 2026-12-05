@@ -86,6 +86,25 @@ def read_conditions(now: Optional[float] = None) -> Optional[Dict[str, bool]]:
     return {k: bool(v) for k, v in body.items() if k != "at"}
 
 
+IDLE_FRESH = 5  # seconds
+
+
+def write_idle(ms: Optional[int]) -> None:
+    """Tray app: share the input idle time with sandboxed hosts."""
+    body = {"ms": ms, "at": time.time()}
+    for d in paths.shared_dirs()[1:]:
+        write_json_atomic(d / "idle.json", body)
+
+
+def read_idle(now: Optional[float] = None) -> Optional[int]:
+    """Host: idle ms now, from the tray app's last reading (or None)."""
+    body = read_json(paths.data_dir() / "idle.json")
+    now = now or time.time()
+    if not isinstance(body, dict) or body.get("ms") is None or now - float(body.get("at", 0)) > IDLE_FRESH:
+        return None
+    return int(body["ms"] + (now - float(body["at"])) * 1000)
+
+
 def take_commands(max_age: float = 600) -> List[Dict[str, Any]]:
     """Read and remove pending commands, oldest first. Stale ones are dropped."""
     out = []

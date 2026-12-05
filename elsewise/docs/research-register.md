@@ -4,7 +4,7 @@
 
 Every behaviour number Elsewise uses, where it comes from and how strong the evidence is. The data lives in [`research/register.json`](../research/register.json); change it in the same commit as any behaviour number.
 
-**34 entries:** 8 study, 4 derived, 15 tuning, 5 assumption, 2 proposal.
+**35 entries:** 8 study, 4 derived, 16 tuning, 5 assumption, 2 proposal.
 
 **Kinds:** *study*: Number taken directly from a published study. *derived*: Computed from study numbers (interpolated, rescaled or combined). The method is in 'ourValue'. *tuning*: Our own starting value, informed by a study's direction but not its numbers. To be tuned against M4 and the adversary harness. *assumption*: A modelling choice with no direct data. Highest priority to test. *proposal*: A target or threshold we set for ourselves (metrics, gates). Pending sign-off or pre-registration.
 
@@ -58,6 +58,7 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 | **gradual-onset** | A profile that changes overnight stands out. | Noise starts at 25% of the chosen volume and ramps to 100% over 14-28 days, drawn per install. | assumption | Elsewise detection research review, rule P3 | n/a | `extension/runtime/engine.js` |
 | **visible-only-input**<br>Red team round 1, finding 7. A logical constraint, not a study. | A person cannot type into or click a page that is hidden (minimized window or background tab). | Real input is used only when the page reports document.visibilityState 'visible'; otherwise the normal method. | tuning | _none_ | n/a | `extension/content/page.js` |
 | **history-cleaning-off**<br>Red team round 1, finding 1. Pending Alex's choice on the decision card. | Chrome history deletions made through the extension API apply to synced data as well as local data. | History cleaning is off by default; installs from before are switched off once, with a log entry. | derived | [Chromium extensions group, "Upcoming changes to the chrome.history API" (Chrome DevRel answer: removals affect on-device and remote copies)](https://groups.google.com/a/chromium.org/g/chromium-extensions/c/lBpRw_Te4tw/m/jwRxMBBaAAAJ) | checked 2026-12-05 | `extension/runtime/store.js` |
+| **quiet-before-typing**<br>Red team finding 9; Alex agreed 2026-12-05. Only typing waits; sessions keep their pace. Idle time via X11 XScreenSaver, GNOME Mutter IdleMonitor, or Windows GetLastInputInfo. | One person can't type in two places at once; overlapping keystroke streams on one account mark one of them as not the user. | Before a persona types a search, it waits until the user has not touched keyboard or mouse for 3 s (checked again after each wait, up to 60 s). Unknown idle time (no background app, or a desktop that doesn't report it) means no wait. | tuning | _none_ | n/a | `extension/runtime/engine.js`, `app/elsewise_app/idle.py` |
 
 ## Personas
 
@@ -97,4 +98,4 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 ## To do
 
 - Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, reading-pointer.
-- Cited but not yet re-read in the original: 21 of 34.
+- Cited but not yet re-read in the original: 21 of 35.
