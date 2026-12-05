@@ -134,7 +134,7 @@ function renderStatus() {
   const paused = !s.enabled || s.pausedUntil > now;
   const c = st.conditions || {};
   const fresh = c.native && now - c.at < 3 * 60000;
-  const reasons = fresh ? [c.onBattery && 'On battery', c.metered && 'Metered connection', c.cpuHigh && 'Computer is busy', c.fullscreen && 'A full-screen app is open', c.inCall && 'Microphone in use (call?)'].filter(Boolean) : [];
+  const reasons = fresh ? [c.onBattery && 'Battery low (20% or less)', c.metered && 'Metered connection', c.cpuHigh && 'Computer is busy', c.fullscreen && 'A full-screen app is open', c.inCall && 'Microphone in use (call?)'].filter(Boolean) : [];
   const baselinePending = S.measurement.baselineState !== 'done';
 
   let tone = 'ok';
@@ -176,7 +176,7 @@ function renderStatus() {
   const rule = (label, hit, known) => h('div', { style: 'display:flex;justify-content:space-between;align-items:center;font-size:14px;min-height:28px' }, h('span', {}, label), h('span', { class: `pill ${!known ? 'grey' : hit ? 'warn' : ''}` }, !known ? 'Needs app' : hit ? 'Paused' : 'OK'));
   fill(
     $('st-rules'),
-    rule('On battery', fresh && c.onBattery, fresh),
+    rule('Battery low (20% or less)', fresh && c.onBattery, fresh),
     rule('Metered connection', fresh && c.metered, fresh),
     rule('Computer is busy', fresh && c.cpuHigh, fresh),
     rule('Full-screen app or call', fresh && (c.fullscreen || c.inCall), fresh),

@@ -729,6 +729,23 @@
       "verified": "n/a",
       "added": "2026-12-05",
       "notes": "Red team finding 9; Alex agreed 2026-12-05. Only typing waits; sessions keep their pace. Idle time via X11 XScreenSaver, GNOME Mutter IdleMonitor, or Windows GetLastInputInfo."
+    },
+    {
+      "id": "low-battery-rest",
+      "area": "Resource use",
+      "finding": "Noise should not drain a laptop that is running low, but resting on any battery use stops it on portable laptops.",
+      "ourValue": "Rests only when unplugged and the battery is at or below 20% (Linux sysfs capacity, Windows BatteryLifePercent, macOS pmset). Unknown level means keep running.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/conditions.py",
+          "symbol": "LOW_BATTERY_PCT"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Alex asked 2026-12-05 to use the portable laptop on battery; earlier it rested on any battery use."
     }
   ]
 }

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The tray app. Starts at login, shows status, and opens your browser (with
 your normal profile) when it is closed, so the extension can run its
-sessions. It never opens a browser while you are on battery or a metered
+sessions. It never opens a browser while your battery is low (20% or less, unplugged) or on a metered
 connection, outside the configured hours, or when the extension is not
 answering (so a missing extension cannot make it relaunch in a loop).
 """
@@ -70,7 +70,7 @@ MESSAGES = {
     "launch": "Opening your browser for the next session",
     "wait": "Waiting for the extension",
     "outside_hours": "Resting outside active hours",
-    "resting": "Resting (battery or metered connection)",
+    "resting": "Resting (low battery or metered connection)",
     "no_extension": "The extension is not answering. Is it installed and turned on?",
     "gave_up": "The extension did not start after 3 tries today",
     "disabled": "Running (browser auto-open is off)",

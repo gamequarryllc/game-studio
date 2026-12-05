@@ -4,7 +4,7 @@
 
 Every behaviour number Elsewise uses, where it comes from and how strong the evidence is. The data lives in [`research/register.json`](../research/register.json); change it in the same commit as any behaviour number.
 
-**35 entries:** 8 study, 4 derived, 16 tuning, 5 assumption, 2 proposal.
+**36 entries:** 8 study, 4 derived, 17 tuning, 5 assumption, 2 proposal.
 
 **Kinds:** *study*: Number taken directly from a published study. *derived*: Computed from study numbers (interpolated, rescaled or combined). The method is in 'ourValue'. *tuning*: Our own starting value, informed by a study's direction but not its numbers. To be tuned against M4 and the adversary harness. *assumption*: A modelling choice with no direct data. Highest priority to test. *proposal*: A target or threshold we set for ourselves (metrics, gates). Pending sign-off or pre-registration.
 
@@ -95,7 +95,13 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 | **metric-m1-target** | Headline success metric. | Real-interest share (M1) at 30% or less, or half of day 0, by day 60. | proposal | Elsewise design spec v0.1, accepted by Alex 2026-12-05 | n/a | `docs/measurement.md` |
 | **adversary-gate**<br>First-guess thresholds. Harness built 2026-12-05 (docs/adversary-harness.md); sanity checks pass, real-data runs need Alex's Takeout. A5 target (<5%) needs re-basing on the real cross-user share: 39% of persona searches appear in another install. | Published attacks caught obfuscation noise through incoherent fakes, copyable pools, unusual wording and machine timing. | Gate: detector AUC <= 0.60; <= 10% of persona activity caught at 1% false positives; real-cluster purity <= 0.60. Sanity: TrackMeNot-style fakes AUC > 0.90; real vs real 0.45-0.55. | proposal | Elsewise detection research review (Petit et al. 2016; Zhang et al. 2022; Peddinti & Saxena 2010) | n/a | `analysis/harness/harness.py` |
 
+## Resource use
+
+| What | Finding | Elsewise uses | Kind | Source | Verified | Code |
+|---|---|---|---|---|---|---|
+| **low-battery-rest**<br>Alex asked 2026-12-05 to use the portable laptop on battery; earlier it rested on any battery use. | Noise should not drain a laptop that is running low, but resting on any battery use stops it on portable laptops. | Rests only when unplugged and the battery is at or below 20% (Linux sysfs capacity, Windows BatteryLifePercent, macOS pmset). Unknown level means keep running. | tuning | _none_ | n/a | `app/elsewise_app/conditions.py` |
+
 ## To do
 
 - Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, reading-pointer.
-- Cited but not yet re-read in the original: 21 of 35.
+- Cited but not yet re-read in the original: 21 of 36.

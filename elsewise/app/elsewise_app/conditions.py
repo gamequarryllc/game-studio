@@ -7,6 +7,7 @@ have the simpler checks.
 """
 import glob
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -37,29 +38,44 @@ def _run(cmd, timeout=3) -> str:
 
 
 # ------------------------------------------------------------------ battery
+# Noise rests only when the laptop is unplugged AND the battery is at or
+# below this level (Alex, 2026-12-05: "I want to be able to use my portable
+# laptop"). The key stays "onBattery" for compatibility; it means "low battery".
+LOW_BATTERY_PCT = 20
+
+
 def on_battery() -> bool:
+    """True when running on a low battery (unplugged and <= LOW_BATTERY_PCT)."""
     p = platform()
     if p == "linux":
         return _linux_on_battery(SYS / "class" / "power_supply")
     if p == "windows":
         return _windows_on_battery()
-    out = _run(["pmset", "-g", "batt"])
-    return "Battery Power" in out
+    return _mac_low_battery(_run(["pmset", "-g", "batt"]))
+
+
+def _mac_low_battery(out: str) -> bool:
+    if "Battery Power" not in out:
+        return False
+    m = re.search(r"(\d+)%", out)
+    return bool(m) and int(m.group(1)) <= LOW_BATTERY_PCT
 
 
 def _linux_on_battery(root: Path) -> bool:
-
+    low = False
     for supply in root.glob("*"):
         kind = _read(supply / "type")
         if kind == "Battery":
             if _read(supply / "scope") == "Device":
                 continue  # a mouse or headset battery, not the computer's
-
             if _read(supply / "status") == "Discharging":
-                return True
+                cap = _read(supply / "capacity")
+                # Unknown level: keep running rather than guess low.
+                if cap.isdigit() and int(cap) <= LOW_BATTERY_PCT:
+                    low = True
         elif kind in ("Mains", "USB", "USB_C", "USB_PD") and _read(supply / "online") == "1":
             return False
-    return False
+    return low
 
 
 def _windows_on_battery() -> bool:
@@ -72,7 +88,8 @@ def _windows_on_battery() -> bool:
 
         s = SPS()
         if ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(s)):
-            return s.ACLineStatus == 0
+            pct = s.BatteryLifePercent & 0xFF  # 255 = unknown
+            return s.ACLineStatus == 0 and pct <= LOW_BATTERY_PCT
     except Exception:  # noqa: BLE001 - best effort
         pass
     return False

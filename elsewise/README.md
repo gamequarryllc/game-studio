@@ -64,7 +64,7 @@ cd game-studio/elsewise
 
 Then add the extension: open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick `~/.local/share/elsewise/extension`. Details, Firefox and troubleshooting: [docs/install-linux.md](docs/install-linux.md).
 
-The extension works on its own. The background app adds two things: it opens your browser when it is closed (so sessions can run), and it pauses the noise on battery, metered connections, high CPU, full-screen apps and calls.
+The extension works on its own. The background app adds two things: it opens your browser when it is closed (so sessions can run), and it pauses the noise when the battery is low (unplugged at 20% or less), on metered connections, high CPU, full-screen apps and calls.
 
 ## Repository layout
 

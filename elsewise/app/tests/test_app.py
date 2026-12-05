@@ -64,11 +64,25 @@ def _supply(root, name, **files):
         (d / k).write_text(v)
 
 
+def test_mac_low_battery():
+    from elsewise_app.conditions import _mac_low_battery
+
+    assert _mac_low_battery("Now drawing from 'Battery Power'\n -InternalBattery-0 18%; discharging") is True
+    assert _mac_low_battery("Now drawing from 'Battery Power'\n -InternalBattery-0 80%; discharging") is False
+    assert _mac_low_battery("Now drawing from 'AC Power'\n -InternalBattery-0 10%; charging") is False
+
+
 def test_battery_detection(tmp_path):
     from elsewise_app.conditions import _linux_on_battery
 
     r = tmp_path / "ps1"
-    _supply(r, "BAT0", type="Battery", status="Discharging")
+    _supply(r, "BAT0", type="Battery", status="Discharging", capacity="15")
+    assert _linux_on_battery(r) is True
+    r = tmp_path / "ps1b"
+    _supply(r, "BAT0", type="Battery", status="Discharging", capacity="64")
+    assert _linux_on_battery(r) is False  # unplugged but not low: keep going
+    r = tmp_path / "ps1c"
+    _supply(r, "BAT0", type="Battery", status="Discharging", capacity="20")
     assert _linux_on_battery(r) is True
     r = tmp_path / "ps2"
     _supply(r, "AC", type="Mains", online="1")
