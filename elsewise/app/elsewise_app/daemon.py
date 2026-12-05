@@ -8,6 +8,8 @@ answering (so a missing extension cannot make it relaunch in a loop).
 import datetime as dt
 import logging
 import logging.handlers
+import os
+import sys
 import threading
 import time
 from dataclasses import dataclass, field
@@ -20,6 +22,17 @@ LAUNCH_GRACE = 4 * 60  # time for the extension to say hello after a launch
 MAX_FAILURES = 3
 
 log = logging.getLogger("elsewise")
+PKG = os.path.dirname(os.path.abspath(__file__))
+
+
+def code_stamp(pkg: str = PKG) -> float:
+    """Newest change time of the app's own .py files. When ./install.sh
+    replaces them, the running tray app restarts itself so an update never
+    leaves old code running (Alex 2026-12-05: a stale tray kept an old rule)."""
+    try:
+        return max(os.stat(os.path.join(pkg, f)).st_mtime for f in os.listdir(pkg) if f.endswith(".py"))
+    except (OSError, ValueError):
+        return 0.0
 
 
 @dataclass
@@ -136,9 +149,17 @@ class Daemon:
             else:
                 self.stop.wait(60)
 
+    def restart_if_updated(self, started: float) -> None:
+        now = code_stamp()
+        if started and now > started:
+            log.info("app updated on disk, restarting")
+            os.execv(sys.executable, [sys.executable, "-m", "elsewise_app", "run"])
+
     def loop(self) -> None:
         threading.Thread(target=self.idle_loop, daemon=True).start()
+        started = code_stamp()
         while not self.stop.is_set():
+            self.restart_if_updated(started)
             try:
                 self.step()
             except Exception:  # noqa: BLE001 - keep the tray alive

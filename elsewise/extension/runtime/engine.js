@@ -806,6 +806,7 @@ export async function runSessionNow() {
   if (reasons.length) return { ok: false, reason: `Resting: ${reasons[0].toLowerCase()}` };
   if (state.session) return { ok: false, reason: 'A session is already running' };
   if (measurement.baselineState !== 'done') return { ok: false, reason: 'The day-0 snapshot has to finish first' };
+  const data = await loadData();
   await ensureDayPlan(settings, now, data.guardrails.limits.maxSearchesPerDayTotal);
   let name = null;
   await updateState((s) => {

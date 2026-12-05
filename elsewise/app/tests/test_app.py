@@ -307,3 +307,15 @@ def test_gdbus_idle_parsing():
 
     assert parse_gdbus_uint64("(uint64 15234,)\n") == 15234
     assert parse_gdbus_uint64("Error: no such name") is None
+
+
+def test_code_stamp_sees_updates(tmp_path):
+    import os
+    from elsewise_app import daemon
+    f = tmp_path / "a.py"
+    f.write_text("x")
+    os.utime(f, (100, 100))
+    first = daemon.code_stamp(str(tmp_path))
+    os.utime(f, (200, 200))
+    assert daemon.code_stamp(str(tmp_path)) > first
+    assert daemon.code_stamp(str(tmp_path / "missing")) == 0.0

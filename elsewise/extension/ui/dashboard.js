@@ -77,12 +77,16 @@ function latestOk(readerId) {
   return [...S.measurement.snapshots].reverse().find((s) => s.readerId === readerId && s.ok);
 }
 
+const MIN_COMPARE_DAYS = 6;
+
 function headline() {
   // M1 on the first reader that has both a baseline and a later snapshot.
   for (const r of data.readers) {
     const base = S.measurement.baseline[r.id];
     const last = latestOk(r.id);
-    if (!base || !last || last.at <= base.at) continue; // needs a read after day 0
+    // A read only hours after day 0 differs by the ad platform's own churn, not
+    // by anything the personas did, so wait for the first weekly read.
+    if (!base || !last || last.at - base.at < MIN_COMPARE_DAYS * DAY) continue;
     const baseShare = realInterestShare(labelTopics(base.topics, base.topics, injected(), S.measurement.corrections));
     const nowShare = realInterestShare(labelTopics(last.topics, base.topics, injected(), S.measurement.corrections));
     return { reader: r, base, last, baseShare, nowShare, drift: profileDrift(base.topics, last.topics) };
