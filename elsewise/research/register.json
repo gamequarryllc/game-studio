@@ -845,6 +845,61 @@
       "verified": "n/a",
       "added": "2026-12-05",
       "notes": "Only history from before installedAt is read, so Elsewise's own searches are never counted. Chrome keeps about 90 days of local history, so the blend leans on the population for light searchers."
+    },
+    {
+      "id": "search-suggestions",
+      "area": "Search behaviour",
+      "finding": "Auto-completion use peaks after slightly more than half the query is typed; ~38% of uses come right after a word's last letter and ~15% after the following space; within a word, after its first 3 characters. The second suggestion gets under 40% of the first's use; ~75% of clicks are in the top two.",
+      "ourValue": "When a persona looks for a suggestion it types 40-75% of the search (snapped to a word end 38% of the time, after the space 15%, else at least 3 letters into a word), looks 0.5-1.5 s, then picks a suggestion that continues what it typed, weighted 1, 0.38, 0.2, 0.12 ... by rank. Blocked words are never picked; option links to other pages are skipped.",
+      "kind": "study",
+      "sources": [
+        {
+          "cite": "Mitra, Shokouhi, Radlinski & Hofmann (2014), On user interactions with query auto-completion, SIGIR, Figs 1, 3, 5",
+          "url": "https://microsoft.com/en-us/research/wp-content/uploads/2014/07/sigirsp190-mitra.pdf"
+        },
+        {
+          "cite": "Li, Dong, Wang, Deng, Chang & Zhai (2014), A two-dimensional click model for query auto-completion, SIGIR, Sec. 3.2",
+          "url": "https://www.cs.virginia.edu/~hw5x/paper/Li_fp084.pdf"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/suggest.js",
+          "symbol": "SUGGEST"
+        },
+        {
+          "file": "extension/engine/suggest.js",
+          "symbol": "suggestPrefix"
+        },
+        {
+          "file": "extension/engine/suggest.js",
+          "symbol": "pickSuggestion"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "pickFromSuggestions"
+        }
+      ],
+      "verified": "checked 2026-12-05",
+      "added": "2026-12-05",
+      "notes": "Red team finding 19: suggestions bring in wording real people use that is not in the public topic list. Read generically from ARIA listbox options, no site code."
+    },
+    {
+      "id": "suggestion-rate",
+      "area": "Search behaviour",
+      "finding": "No published share of searches submitted by picking a suggestion was found (Mitra et al. 2014 withhold absolute rates).",
+      "ourValue": "A persona looks for a suggestion on 25% of typed searches; if none fits, it finishes typing.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/suggest.js",
+          "symbol": "SUGGEST"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Measure: can't be simulated offline (needs real suggestion lists); check in the activity log and the next real-data harness run."
     }
   ]
 }

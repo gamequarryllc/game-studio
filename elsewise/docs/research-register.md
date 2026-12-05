@@ -4,7 +4,7 @@
 
 Every behaviour number Elsewise uses, where it comes from and how strong the evidence is. The data lives in [`research/register.json`](../research/register.json); change it in the same commit as any behaviour number.
 
-**40 entries:** 10 study, 5 derived, 17 tuning, 6 assumption, 2 proposal.
+**42 entries:** 11 study, 5 derived, 17 tuning, 7 assumption, 2 proposal.
 
 **Kinds:** *study*: Number taken directly from a published study. *derived*: Computed from study numbers (interpolated, rescaled or combined). The method is in 'ourValue'. *tuning*: Our own starting value, informed by a study's direction but not its numbers. To be tuned against M4 and the adversary harness. *assumption*: A modelling choice with no direct data. Highest priority to test. *proposal*: A target or threshold we set for ourselves (metrics, gates). Pending sign-off or pre-registration.
 
@@ -26,6 +26,8 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 | **one-word-searches**<br>Red team round 3: personas had no one-word searches at all, a strong tell against a real history. | About one in three queries had a single term (15,854 of 51,473 Excite queries, 31%); mean 2.21 terms. | Population default: about 31% of persona searches shrink to their most specific word, scaled per persona (0.6-1.4x), then pulled toward the user's own share. | study | [Jansen, Spink & Saracevic (2000), Real life, real users, and real needs, IP&M 36(2), Table 6](https://faculty.ist.psu.edu/jjansen/academic/pubs/ipm98/ipm98.html) | checked 2026-12-05 | `extension/engine/userStyle.js`, `extension/engine/userStyle.js` |
 | **question-searches**<br>Individuals differ a lot from this average, which is why the user's own share wins when there is enough history. | 3.2% of queries are plainly questions (question word first or ending in '?'), up from 2.3% a year earlier. | Population default 3.2% question forms, scaled per persona (0.5-1.5x), then pulled toward the user's own share. | study | [White, Richardson & Yih (2015), Questions vs. queries in informational search tasks, WWW Companion, Table 1](https://scottyih.org/files/QvQ_MSRTR.pdf) | checked 2026-12-05 | `extension/engine/userStyle.js`, `extension/engine/planner.js` |
 | **lowercase-searches**<br>Red team round 3: persona searches had more capitals than a real user's (place names in templates). | No published share found; most people type searches without capitals. | Population default 85% all-lowercase, then pulled toward the user's own share. | assumption | _none_ | n/a | `extension/engine/userStyle.js`, `extension/engine/planner.js` |
+| **search-suggestions**<br>Red team finding 19: suggestions bring in wording real people use that is not in the public topic list. Read generically from ARIA listbox options, no site code. | Auto-completion use peaks after slightly more than half the query is typed; ~38% of uses come right after a word's last letter and ~15% after the following space; within a word, after its first 3 characters. The second suggestion gets under 40% of the first's use; ~75% of clicks are in the top two. | When a persona looks for a suggestion it types 40-75% of the search (snapped to a word end 38% of the time, after the space 15%, else at least 3 letters into a word), looks 0.5-1.5 s, then picks a suggestion that continues what it typed, weighted 1, 0.38, 0.2, 0.12 ... by rank. Blocked words are never picked; option links to other pages are skipped. | study | [Mitra, Shokouhi, Radlinski & Hofmann (2014), On user interactions with query auto-completion, SIGIR, Figs 1, 3, 5](https://microsoft.com/en-us/research/wp-content/uploads/2014/07/sigirsp190-mitra.pdf); [Li, Dong, Wang, Deng, Chang & Zhai (2014), A two-dimensional click model for query auto-completion, SIGIR, Sec. 3.2](https://www.cs.virginia.edu/~hw5x/paper/Li_fp084.pdf) | checked 2026-12-05 | `extension/engine/suggest.js`, `extension/engine/suggest.js`, `extension/engine/suggest.js`, `extension/runtime/engine.js` |
+| **suggestion-rate**<br>Measure: can't be simulated offline (needs real suggestion lists); check in the activity log and the next real-data harness run. | No published share of searches submitted by picking a suggestion was found (Mitra et al. 2014 withhold absolute rates). | A persona looks for a suggestion on 25% of typed searches; if none fits, it finishes typing. | assumption | _none_ | n/a | `extension/engine/suggest.js` |
 
 ## Reading
 
@@ -107,5 +109,5 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 
 ## To do
 
-- Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, reading-pointer, lowercase-searches.
-- Cited but not yet re-read in the original: 21 of 40.
+- Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, reading-pointer, lowercase-searches, suggestion-rate.
+- Cited but not yet re-read in the original: 21 of 42.

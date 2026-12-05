@@ -50,7 +50,24 @@ export function startServer() {
       return res.end();
     }
     if (url.pathname === '/home') {
-      return send(page('Search home', `<h1>Search</h1><form action="/search"><input name="q" autofocus style="width:400px;font-size:18px"></form>${para(1)}`));
+      return send(page('Search home', `<h1>Search</h1><form action="/search"><input name="q" autofocus autocomplete="off" style="width:400px;font-size:18px"><ul role="listbox" id="sg" style="list-style:none;padding:0;margin:0;width:400px"></ul></form>
+        <script>
+          // Suggestions like a real engine's: an ARIA listbox under the box.
+          const box = document.querySelector('input[name=q]'), sg = document.getElementById('sg');
+          box.addEventListener('input', () => {
+            const v = box.value.trim();
+            sg.innerHTML = '';
+            if (v.length < 3) return;
+            for (const t of [v + ' near me', v + ' reviews', v + ' price']) {
+              const li = document.createElement('li');
+              li.setAttribute('role', 'option');
+              li.textContent = t;
+              li.style.cssText = 'padding:6px;cursor:pointer';
+              li.addEventListener('mousedown', () => { location.href = '/search?q=' + encodeURIComponent(t); });
+              sg.appendChild(li);
+            }
+          });
+        </script>${para(1)}`));
     }
     if (url.pathname === '/captcha') {
       return send(page('Sorry', '<h1>Our systems have detected unusual traffic from your computer network.</h1>'));

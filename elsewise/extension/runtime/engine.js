@@ -13,6 +13,7 @@ import { makeRng, randomSeed } from '../engine/rng.js';
 import { MODEL, sampleDwellSeconds, scrollPlan, sampleSerpClicks } from '../engine/behavior.js';
 import { generatePersona, evolvePersona, isRetired, describePersona, typingHabits } from '../engine/personas.js';
 import { samplePace } from '../engine/humanInput.js';
+import { SUGGEST, suggestPrefix, pickSuggestion, readSuggestionsInPage } from '../engine/suggest.js';
 import { planDay, planSession, searchUrl } from '../engine/planner.js';
 import { blockedTermList, urlMatches, isBlocked, tokens } from '../engine/text.js';
 import { sampleAdsInFrame } from '../content/ads.js';
@@ -466,7 +467,16 @@ async function afterHome(result, s, data, tabId) {
       const persona = (await read('state', emptyState)).personas.find((p) => p.id === s.personaId);
       const typist = persona ? typingHabits(persona).typist : undefined;
       await waitForUserQuiet(s);
-      await trustedType(tabId, q, { enter: true, typist, pace: samplePace(rng), selectAll: !!s.refineHere });
+      const pace = samplePace(rng);
+      const prefix = rng.chance(SUGGEST.rate) ? suggestPrefix(rng, q) : null;
+      if (prefix) {
+        // Type part of it, look at the box's suggestions, maybe pick one.
+        await trustedType(tabId, prefix, { enter: false, typist, pace, selectAll: !!s.refineHere });
+        const picked = await pickFromSuggestions(tabId, prefix, s);
+        if (!picked) await trustedType(tabId, q.slice(prefix.length), { enter: true, typist, pace });
+      } else {
+        await trustedType(tabId, q, { enter: true, typist, pace, selectAll: !!s.refineHere });
+      }
     } catch (e) {
       await log({ type: 'session', personaId: s.personaId, text: `Real input failed (${e?.message || e}); searching the normal way` });
       await updateState((st) => {
@@ -476,6 +486,31 @@ async function afterHome(result, s, data, tabId) {
     }
   })();
   return { action: 'none' };
+}
+
+// After typing part of a search: read the box's suggestion list (generic
+// ARIA listbox), pick one that continues what was typed and isn't blocked,
+// and click it. Returns false to keep typing instead.
+async function pickFromSuggestions(tabId, prefix, s) {
+  await new Promise((r) => setTimeout(r, rng.int(...SUGGEST.lookMs)));
+  let found;
+  try {
+    const [res] = await api.scripting.executeScript({ target: { tabId }, func: readSuggestionsInPage });
+    found = res?.result;
+  } catch {
+    return false;
+  }
+  const settings = await getSettings();
+  const data = await loadData();
+  const blocked = blockedFor(data, settings);
+  const pick = pickSuggestion(rng, found?.options, prefix, (t) => isBlocked(t, blocked));
+  if (!pick) return false;
+  await trustedClick(tabId, pick.box, found.view);
+  await updateState((st) => {
+    if (st.session?.id === s.id) st.session.queries[st.session.qi] = pick.text;
+  });
+  await log({ type: 'session', personaId: s.personaId, text: `Picked a search suggestion (#${pick.rank + 1}): ${pick.text}` });
+  return true;
 }
 
 /** Real input requested by the page script in the noise tab (wheel or click). */
