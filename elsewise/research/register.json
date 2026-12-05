@@ -687,6 +687,27 @@
       "verified": "cited",
       "added": "2026-12-05",
       "notes": "Red team finding 5. Not yet exercised by the browser test."
+    },
+    {
+      "id": "regular-sites",
+      "area": "Search behaviour",
+      "finding": "Most page visits are revisits: people return to a small set of sites again and again.",
+      "ourValue": "Each persona remembers up to 8 sites it read (origins, not search engines), weighted by visits. 30% of sessions start by going straight back to one; half of those then search, half end after reading.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Tauscher & Greenberg (1997), \"How people revisit web pages: empirical findings and implications for the design of history systems\", International Journal of Human-Computer Studies 47(1)"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "REGULARS"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05",
+      "notes": "Red team finding 3. Tauscher & Greenberg report a high recurrence rate (about 58% of visits are revisits); our 30% and 8 sites are ours."
     }
   ]
 }

@@ -152,6 +152,11 @@ try {
   assert.equal(after.state.safety.blockedNavigations, 0);
   assert.ok(after.measurement.adSamples.length >= 1, 'ads were sampled without clicking');
 
+  {
+    const { state: s3 } = await store('state');
+    assert.ok(s3.personas.some((p) => (p.regulars || []).some((r) => /localhost/.test(r.url))), 'the persona remembered the sites it read');
+    assert.ok(!s3.personas.some((p) => (p.regulars || []).some((r) => r.url.includes('127.0.0.1'))), 'search engine pages are not regular sites');
+  }
   console.log('4. the user tab was never touched');
   assert.equal(userTab.url(), `${base}/?mine=1`);
   assert.equal(await userTab.evaluate(() => typeof window.__elsewise), 'undefined');

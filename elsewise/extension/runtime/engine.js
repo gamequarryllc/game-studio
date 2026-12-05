@@ -248,6 +248,20 @@ async function startSession(plan, settings, data) {
     bumpDaily(s, 'sessions');
   });
   await log({ type: 'session', personaId: plan.personaId, sessionId: session.id, label: plan.label, text: `${plan.personaName} woke up: ${plan.label}` });
+  const persona = (await read('state', emptyState)).personas.find((p) => p.id === plan.personaId);
+  const regs = (persona?.regulars || []).filter((r) => !isBlocked(r.url, blockedFor(data, settings)) && !urlMatches(r.url, data.guardrails.neverFollowUrl.patterns));
+  if (regs.length && rng.chance(REGULARS.visitChance)) {
+    const visit = rng.weighted(regs, (r) => r.n);
+    // Read the site first; the session's searches come after it, or not at all.
+    await updateState((s) => {
+      if (s.session?.id !== session.id) return;
+      Object.assign(s.session, { step: 'read', depth: 0, qi: -1, pagesLeft: Math.max(1, s.session.pagesLeft - 1), awaitingPage: true });
+      if (!rng.chance(REGULARS.searchAfterVisit)) s.session.queries = [];
+    });
+    await log({ type: 'session', personaId: plan.personaId, sessionId: session.id, text: `${plan.personaName} went back to ${hostOf(visit.url)}`, url: visit.url });
+    await navigateIfCurrent(session.id, session.tabId, visit.url);
+    return;
+  }
   await search(session, data);
 }
 
@@ -616,6 +630,40 @@ async function afterPage(result, tabId) {
   return { action: 'none' };
 }
 
+// Persona "regular sites" (red team finding 3): real interests come with
+// sites people return to for weeks. Each persona remembers the sites it
+// read (not search engines) and sometimes starts a session by going
+// straight back to one.
+export const REGULARS = { keep: 8, visitChance: 0.3, searchAfterVisit: 0.5 };
+
+export function addRegulars(list, urls, skips, now) {
+  const out = (list || []).map((r) => ({ ...r }));
+  for (const u of urls) {
+    let origin;
+    try {
+      const x = new URL(u);
+      if (!/^https?:$/.test(x.protocol) || skips.some((k) => (x.hostname + x.pathname).includes(k))) continue;
+      origin = x.origin + '/';
+    } catch {
+      continue;
+    }
+    const r = out.find((e) => e.url === origin);
+    if (r) {
+      r.n++;
+      r.last = now;
+    } else out.push({ url: origin, n: 1, last: now });
+  }
+  return out.sort((a, b) => b.n - a.n || b.last - a.last).slice(0, REGULARS.keep);
+}
+
+async function rememberSites(ended) {
+  const data = await loadData();
+  await updateState((st) => {
+    const p = st.personas.find((x) => x.id === ended.personaId);
+    if (p) p.regulars = addRegulars(p.regulars, ended.visited, data.engineSkips, Date.now());
+  });
+}
+
 export async function endSession(reason) {
   const settings = await getSettings();
   let ended = null;
@@ -625,6 +673,7 @@ export async function endSession(reason) {
   });
   if (!ended) return;
   if (ended.tabId != null) await trustedDetach(ended.tabId);
+  if (ended.kind === 'noise') await rememberSites(ended).catch(() => {});
   let removed = 0;
   if (settings.cleanHistory && ended.visited.length) {
     const urls = [...ended.visited];

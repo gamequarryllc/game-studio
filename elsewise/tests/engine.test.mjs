@@ -250,3 +250,13 @@ test('noise ramps up over weeks, not overnight (P3)', async () => {
   assert.ok(Math.abs(rampFactor(ramp, 10 * 864e5) - 0.625) < 1e-9);
   assert.equal(rampFactor(ramp, 40 * 864e5), 1);
 });
+
+test('personas remember regular sites (origins, not search engines), most visited first', async () => {
+  const { addRegulars, REGULARS } = await import('../extension/runtime/engine.js');
+  const skips = ['google.', 'bing.com'];
+  let list = addRegulars([], ['https://www.google.com/search?q=x', 'https://www.reddit.com/r/wine/1', 'https://winefolly.com/a'], skips, 1);
+  list = addRegulars(list, ['https://www.reddit.com/r/wine/2', 'chrome://newtab/'], skips, 2);
+  assert.deepEqual(list.map((r) => [r.url, r.n]), [['https://www.reddit.com/', 2], ['https://winefolly.com/', 1]]);
+  const many = addRegulars([], Array.from({ length: 20 }, (_, i) => `https://s${i}.example/`), skips, 3);
+  assert.equal(many.length, REGULARS.keep);
+});
