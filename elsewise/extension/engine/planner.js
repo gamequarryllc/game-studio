@@ -47,7 +47,42 @@ function topicPool(topic, slots) {
   return topic.queries.map((q) => fillTemplate(q, slots));
 }
 
-const MODIFIERS = ['review', 'price', 'reddit', 'near me', 'for beginners', 'vs', '{thisYear}', 'cheap', 'best'];
+const MODIFIERS = ['review', 'price', 'reddit', 'near me', 'for beginners', '{thisYear}', 'cheap', 'options'];
+const SUFFIXES = ['review', 'reviews', 'price', 'cost', 'reddit', 'near me', 'for beginners', '{thisYear}', 'cheap', 'ideas', 'tips', 'guide', 'worth it', 'pros and cons', 'deals', 'options', 'list'];
+const PREFIXES = ['best', 'cheap', 'top', 'good', 'affordable', 'budget', 'easy', 'new', 'used'];
+const SYNONYMS = [['cheap', 'affordable', 'budget', 'inexpensive'], ['best', 'top', 'good', 'top rated'], ['reviews', 'ratings', 'review'], ['guide', 'tips', 'advice'], ['price', 'cost', 'prices'], ['near me', 'nearby', 'local'], ['ideas', 'inspiration'], ['vs', 'or', 'versus']];
+const QUESTIONS = ['is {q} worth it', 'how much is {q}', 'what is the best {q}', 'where to find {q}', '{q} worth it?', 'how to choose {q}'];
+
+/**
+ * Reword a template query the way this persona types (rule C5). Shipped
+ * templates are only starting points: per-install style, favourite words,
+ * dropped words and question forms make the actual searches differ between
+ * installs. The words come from common real query shapes, not headlines (C3).
+ */
+export function restyle(rng, q, style, slots) {
+  const st = { restyle: 0.75, shorten: 0.3, question: 0.1, dropWord: 0.1, local: 0.15, both: 0.1, favorites: [], ...(style || {}) };
+  if (!rng.chance(st.restyle)) return q;
+  let words = q.split(' ');
+  if (words.length > 3 && rng.chance(st.dropWord)) words.splice(rng.int(1, words.length - 1), 1);
+  // Shorter is common (mean query ~2.8 words): keep the core, sometimes add one word.
+  const short = words.length >= 3 && rng.chance(st.shorten);
+  if (short) words = words.slice(0, 2);
+  // Swap a word for a synonym people also use.
+  words = words.map((w) => {
+    const set = SYNONYMS.find((s) => s.includes(w.toLowerCase()));
+    return set && rng.chance(0.5) ? rng.pick(set) : w;
+  });
+  let out = words.join(' ');
+  if (short && rng.chance(0.5)) return out;
+  if (rng.chance(st.question) && words.length <= 4) return fillTemplate(rng.pick(QUESTIONS), { ...slots, q: out });
+  const place = slots.city2 || slots.city;
+  if (place && rng.chance(st.local) && !out.toLowerCase().includes(String(place).toLowerCase())) out = rng.chance(0.5) ? `${out} ${place}` : `${out} in ${place}`;
+  const fav = st.favorites?.length && rng.chance(0.5) ? fillTemplate(rng.pick(st.favorites), slots) : null;
+  const addPrefix = fav ? PREFIXES.includes(fav) || fav === 'best' : rng.chance(0.3);
+  if (addPrefix) out = `${fav || rng.pick(PREFIXES)} ${out}`;
+  if (!addPrefix || rng.chance(st.both)) out = `${out} ${fillTemplate(!addPrefix && fav ? fav : rng.pick(SUFFIXES), slots)}`;
+  return out.replace(/\s+/g, ' ').trim();
+}
 
 /**
  * Plan one session for a persona.
@@ -125,7 +160,11 @@ export function planSession(persona, data, rng, opts = {}) {
     if (!q || isBlocked(q, blocked)) q = take(pools.current);
     queries.push(q);
   }
-  const typed = queries.map((q) => (rng.chance(persona.habits.typoRate) ? addTypo(rng, q) : q));
+  const worded = queries.map((q, k) => {
+    const r = restyle(rng, q, persona.habits.style, baseSlots);
+    return isBlocked(r, blocked) ? q : r;
+  });
+  const typed = worded.map((q) => (rng.chance(persona.habits.typoRate) ? addTypo(rng, q) : q));
 
   const [pmin, pmax] = MODEL.pagesPerSession;
   return {

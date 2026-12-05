@@ -99,8 +99,20 @@ function slim(p) {
   return { id: p.id, name: p.name, age: p.age, lifeStage: p.lifeStage, createdAt: p.createdAt, retiredAt: Date.now(), injectedLabels: p.injectedLabels, pastArcs: p.pastArcs };
 }
 
+/**
+ * Gradual onset (rule P3): noise ramps from a quarter of the chosen volume
+ * to all of it over 14 to 28 days (drawn per install), so a profile never
+ * changes overnight. "Run a session now" is not affected.
+ */
+export function rampFactor(ramp, now) {
+  if (!ramp) return 1;
+  const t = Math.min(1, Math.max(0, (now - ramp.start) / (ramp.days * DAY)));
+  return 0.25 + 0.75 * t;
+}
+
 async function ensureDayPlan(settings, now) {
   await updateState((s) => {
+    if (!s.ramp) s.ramp = { start: now, days: rng.int(14, 28) };
     const today = localDate(now);
     const midnight = new Date(now);
     midnight.setHours(0, 0, 0, 0);
@@ -111,7 +123,7 @@ async function ensureDayPlan(settings, now) {
     s.dayPlan.items = s.dayPlan.items.filter((i) => live.has(i.personaId));
     for (const p of s.personas) {
       if (s.dayPlan.planned.includes(p.id)) continue;
-      const starts = planDay(p, midnight.getTime(), rng, { intensity: INTENSITY[settings.intensity] ?? 1, isWeekend });
+      const starts = planDay(p, midnight.getTime(), rng, { intensity: (INTENSITY[settings.intensity] ?? 1) * rampFactor(s.ramp, now), isWeekend });
       for (const at of starts) if (at > now) s.dayPlan.items.push({ personaId: p.id, at, done: false });
       s.dayPlan.planned.push(p.id);
     }
@@ -122,7 +134,7 @@ async function ensureDayPlan(settings, now) {
 // ---------------------------------------------------------------- tick
 
 /** Called every minute by an alarm. */
-export async function tick() {
+export async function tick(opts = {}) {
   const now = Date.now();
   const settings = await getSettings();
   const data = await loadData();
@@ -179,6 +191,11 @@ export async function tick() {
     if (it) it.done = true;
   });
   if (!plan) return;
+  // The alarm fires on the minute; start a few seconds later so session
+  // starts don't line up with a fixed period (rule T1).
+  if (!opts.immediate) await new Promise((r) => setTimeout(r, rng.int(0, 20000)));
+  const again = await read('state', emptyState);
+  if (again.session) return;
   await startSession(plan, settings, data);
 }
 
@@ -526,7 +543,7 @@ export async function runSessionNow() {
   });
   if (!name) return { ok: false, reason: 'No personas yet' };
   await log({ type: 'session', text: `Run now: ${name}'s next session moved to now` });
-  await tick();
+  await tick({ immediate: true });
   return { ok: true, name };
 }
 

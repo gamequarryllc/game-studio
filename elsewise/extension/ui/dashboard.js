@@ -161,6 +161,8 @@ function renderStatus() {
     const next = st.dayPlan?.items?.find((i) => !i.done && i.at > now);
     const p = next && st.personas.find((x) => x.id === next.personaId);
     body = next ? `Between sessions. Next: ${p?.name ?? 'a persona'} at ${new Date(next.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.` : 'Between sessions. Today\'s sessions are done; a new plan is made at midnight.';
+    const r = st.ramp;
+    if (r && now < r.start + r.days * DAY) body += ` Warming up: day ${Math.floor((now - r.start) / DAY) + 1} of ${r.days}, so there are fewer sessions for now (a profile that changes overnight stands out).`;
   }
   fill($('st-line'), h('span', { class: 'dot', style: `background:${tone === 'ok' ? '#12896f' : 'var(--warn)'};box-shadow:0 0 0 5px ${tone === 'ok' ? '#d5ede5' : 'var(--warn-soft)'}` }), h('span', { style: `color:${tone === 'ok' ? 'var(--accent-ink)' : 'var(--warn-ink)'}` }, paused || reasons.length ? 'Paused' : 'Running'));
   $('st-title').textContent = title;
