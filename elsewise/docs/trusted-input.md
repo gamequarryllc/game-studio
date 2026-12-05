@@ -53,6 +53,8 @@ it can do:
 
 ## Behaviour models (engine/humanInput.js)
 
+All of these are also logged in the [research register](research-register.md).
+
 | What | Model | Source |
 |---|---|---|
 | Pointer movement time | Fitts' law, MT = a + b·log2(D/W + 1), a = 230 ms, b = 166 ms/bit, ±15% | MacKenzie (1992), "Fitts' law as a research and design tool in HCI", *Human–Computer Interaction* 7(1) |

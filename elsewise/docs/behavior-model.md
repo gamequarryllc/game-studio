@@ -1,6 +1,6 @@
 # Behaviour model
 
-Noise only works if a tracker can't filter it out, so personas behave like people measured in published studies. Each parameter lives in [`extension/engine/behavior.js`](../extension/engine/behavior.js) next to its source, and the engine tests check the generated behaviour against these numbers.
+Noise only works if a tracker can't filter it out, so personas behave like people measured in published studies. Each parameter lives in [`extension/engine/behavior.js`](../extension/engine/behavior.js) next to its source, and the engine tests check the generated behaviour against these numbers. The full list of every number, its evidence level and verification status is the [research register](research-register.md).
 
 | Behaviour | Research finding | How Elsewise uses it | Source |
 |---|---|---|---|
