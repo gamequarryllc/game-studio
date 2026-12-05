@@ -12,7 +12,7 @@ import { ensureNoiseWindow, getNoise, navigateNoise, showIdle, IDLE_URL } from '
 import { cleanHistory, measureUserStyle } from './history.js';
 import { makeRng, randomSeed } from '../engine/rng.js';
 import { MODEL, sampleDwellSeconds, scrollPlan, sampleSerpClicks } from '../engine/behavior.js';
-import { generatePersona, evolvePersona, isRetired, describePersona, typingHabits } from '../engine/personas.js';
+import { generatePersona, evolvePersona, isRetired, describePersona, typingHabits, regionCities } from '../engine/personas.js';
 import { samplePace } from '../engine/humanInput.js';
 import { SUGGEST, suggestPrefix, pickSuggestion, readSuggestionsInPage } from '../engine/suggest.js';
 import { dailyBudget, drawDay, sessionChance } from '../engine/volume.js';
@@ -91,6 +91,11 @@ async function maintainPersonas(settings, data, now) {
         s.personas = [];
       }
     }
+    // Round 7: one account lives in one place. Personas each had their own
+    // city in the user's region, and an AI judge caught one account searching
+    // locally in four cities. All personas share one home area now.
+    if (!s.homeCity) s.homeCity = rng.weighted(regionCities(data.population, tz));
+    for (const p of s.personas) if (p.city !== s.homeCity) p.city = s.homeCity;
     const want = Math.min(6, Math.max(3, settings.personaCount | 0));
     for (const p of s.personas) {
       const takenArcIds = s.personas.filter((x) => x !== p && x.arc).map((x) => x.arc.arcId);
@@ -113,7 +118,9 @@ async function maintainPersonas(settings, data, now) {
       const p = generatePersona(data, {
         now,
         timeZone: tz,
+        homeCity: s.homeCity,
         userTopics,
+        userAgeBand: settings.ageBand || null,
         avoidLabels,
         blocked,
         takenNames: s.personas.map((x) => x.name),
@@ -153,13 +160,13 @@ async function ensureDayPlan(settings, now, limitsTotal = 60) {
     if (!s.counters || s.counters.date !== today) {
       // Today's search budget: grows from your own rate (engine/volume.js).
       const mean = dailyBudget(settings.volume, s.userStyle?.perDay, s.installedAt, now, limitsTotal);
-      s.counters = { date: today, searches: {}, total: 0, budget: settings.volume === 'max' ? limitsTotal : drawDay(rng, mean), budgetMean: mean };
+      s.counters = { date: today, searches: {}, total: 0, budget: settings.volume === 'max' ? limitsTotal : drawDay(rng, mean, s.userStyle?.dispersion), budgetMean: mean };
     }
     const live = new Set(s.personas.map((p) => p.id));
     s.dayPlan.items = s.dayPlan.items.filter((i) => live.has(i.personaId));
     for (const p of s.personas) {
       if (s.dayPlan.planned.includes(p.id)) continue;
-      const starts = planDay(p, midnight.getTime(), rng, { intensity: (INTENSITY[settings.intensity] ?? 1) * rampFactor(s.ramp, now), isWeekend });
+      const starts = planDay(p, midnight.getTime(), rng, { intensity: (INTENSITY[settings.intensity] ?? 1) * rampFactor(s.ramp, now), isWeekend, hours: s.userStyle?.hours });
       for (const at of starts) if (at > now) s.dayPlan.items.push({ personaId: p.id, at, done: false });
       s.dayPlan.planned.push(p.id);
     }
@@ -220,14 +227,17 @@ export async function tick(opts = {}) {
   const usedTotal = state.counters?.total || 0;
   const budget = state.counters?.budget ?? limits.maxSearchesPerDayTotal;
   // "Run a session now" is your own request, so it isn't held to the volume budget.
-  const searchesLeft = Math.min(limits.maxSearchesPerPersonaPerDay - usedPersona, limits.maxSearchesPerDayTotal - usedTotal, opts.immediate ? Infinity : budget - usedTotal);
+  // The budget decides whether a session starts, not how long it runs: a
+  // session cut to one search by the budget reads as a lone drip (round 7).
+  // A day that overshoots is rare and small (sessions average 1.5 searches).
+  const searchesLeft = Math.min(limits.maxSearchesPerPersonaPerDay - usedPersona, limits.maxSearchesPerDayTotal - usedTotal);
   // Spread a small budget over the day instead of spending it on the first sessions.
   const sessionsLeft = (state.dayPlan?.items || []).filter((i) => !i.done).length;
-  const skipForVolume = !opts.immediate && !rng.chance(sessionChance(budget - usedTotal, sessionsLeft));
+  const skipForVolume = !opts.immediate && !rng.chance(sessionChance(budget - usedTotal, sessionsLeft, budget / Math.max(1, state.counters?.budgetMean || 0)));
   const engineRest = state.backoff?.[persona.habits.engine] > now;
 
   const userStyle = state.userStyle;
-  const plan = engineRest || skipForVolume ? null : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle });
+  const plan = engineRest || skipForVolume ? null : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle, burst: (state.counters?.budget || 0) / Math.max(1, state.counters?.budgetMean || 0) });
   await updateState((s) => {
     const it = s.dayPlan.items.find((i) => i.personaId === item.personaId && i.at === item.at);
     if (it) it.done = true;
@@ -719,7 +729,7 @@ async function afterPage(result, tabId) {
   const limits = data.guardrails.limits;
   const usedTotal = state.counters?.total || 0;
   const usedPersona = state.counters?.searches?.[cur.personaId] || 0;
-  const more = cur.qi + 1 < cur.queries.length && cur.pagesLeft > 0 && usedTotal < limits.maxSearchesPerDayTotal && usedTotal < (state.counters?.budget ?? Infinity) && usedPersona < limits.maxSearchesPerPersonaPerDay;
+  const more = cur.qi + 1 < cur.queries.length && cur.pagesLeft > 0 && usedTotal < limits.maxSearchesPerDayTotal && usedPersona < limits.maxSearchesPerPersonaPerDay;
   if (more) {
     // Still on the results page: the next search is typed into its own box,
     // the way people refine a query, instead of starting from the home page.

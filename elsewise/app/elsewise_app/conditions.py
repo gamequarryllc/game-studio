@@ -18,7 +18,14 @@ from .paths import platform
 
 SYS = Path(os.environ.get("ELSEWISE_SYSFS", "/sys"))
 PROC = Path(os.environ.get("ELSEWISE_PROCFS", "/proc"))
-CPU_HIGH_PERCENT = 60.0
+# "Computer is busy" means sustained heavy load (a build, a game, a render),
+# not the bursts right after boot or while apps open (Alex 2026-12-05: paused
+# right after a reboot). Busy = average over the last CPU_WINDOW samples (one
+# a minute from the tray app) above CPU_HIGH_PERCENT, never in the first
+# BOOT_GRACE seconds after the computer starts.
+CPU_HIGH_PERCENT = 85.0
+CPU_WINDOW = 5
+BOOT_GRACE = 10 * 60
 
 
 def _read(p: Path) -> str:
@@ -175,6 +182,24 @@ def fullscreen_app() -> bool:
 
 
 _cpu = CpuSampler()
+_cpu_recent: list = []
+
+
+def uptime_seconds() -> Optional[float]:
+    try:
+        return float(_read(PROC / "uptime").split()[0])
+    except (ValueError, IndexError):
+        return None
+
+
+def cpu_busy(sample: Optional[float], recent: list, uptime: Optional[float]) -> bool:
+    """Sustained load: a full window of samples averaging above the limit."""
+    if sample is not None:
+        recent.append(sample)
+        del recent[:-CPU_WINDOW]
+    if uptime is not None and uptime < BOOT_GRACE:
+        return False
+    return len(recent) >= CPU_WINDOW and sum(recent) / len(recent) > CPU_HIGH_PERCENT
 
 
 UNKNOWN = {"onBattery": False, "metered": False, "cpuHigh": False, "fullscreen": False, "inCall": False}
@@ -190,7 +215,7 @@ def snapshot() -> Dict[str, bool]:
     return {
         "onBattery": on_battery(),
         "metered": metered(),
-        "cpuHigh": bool(cpu is not None and cpu > CPU_HIGH_PERCENT),
+        "cpuHigh": cpu_busy(cpu, _cpu_recent, uptime_seconds()),
         "fullscreen": fullscreen_app(),
         "inCall": mic_in_use(),
     }

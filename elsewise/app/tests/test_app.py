@@ -319,3 +319,16 @@ def test_code_stamp_sees_updates(tmp_path):
     os.utime(f, (200, 200))
     assert daemon.code_stamp(str(tmp_path)) > first
     assert daemon.code_stamp(str(tmp_path / "missing")) == 0.0
+
+
+def test_cpu_busy_needs_sustained_load_and_skips_boot():
+    from elsewise_app import conditions as c
+    recent = []
+    for _ in range(c.CPU_WINDOW - 1):
+        assert not c.cpu_busy(99.0, recent, 3600)  # one spike or a few minutes isn't busy
+    assert c.cpu_busy(99.0, recent, 3600)
+    assert not c.cpu_busy(99.0, recent, 120)  # just booted
+    recent2 = []
+    for v in [99, 99, 99, 99, 20]:
+        busy = c.cpu_busy(v, recent2, 3600)
+    assert not busy  # average 83% < 85%

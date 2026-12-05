@@ -9,12 +9,13 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
-import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF } from '../../extension/engine/personas.js';
+import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, regionCities } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
 import { planDay, planSession } from '../../extension/engine/planner.js';
 import { rememberNames, rememberSearches } from '../../extension/engine/learn.js';
 import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL } from '../../extension/engine/behavior.js';
 import { blockedTermList } from '../../extension/engine/text.js';
+import { dailyBudget, drawDay, sessionChance } from '../../extension/engine/volume.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dataDir = join(here, '..', '..', 'extension', 'data');
@@ -46,25 +47,39 @@ for (let k = 0; k < installs; k++) {
   const install = `i${seed0 + k}`;
   const rng = makeRng(hashString(`${install}:${seed0}`));
   let personas = [];
+  const homeCity = rng.weighted(regionCities(data.population, timeZone)); // engine.js: one home area per install
   const count = rng.int(3, 6);
   const ramp = rng.int(14, 28);
   for (let d = 0; d < days; d++) {
     const dayStart = start + d * DAY;
     personas = personas.filter((p) => !isRetired(p, dayStart));
-    while (personas.length < count) personas.push(generatePersona(data, { now: dayStart, seed: rng.int(1, 2 ** 30), blocked, takenNames: personas.map((p) => p.name), timeZone, userTopics }));
-    for (const p of personas) evolvePersona(p, data, { now: dayStart, rng, blocked, userTopics });
+    while (personas.length < count) personas.push(generatePersona(data, { now: dayStart, seed: rng.int(1, 2 ** 30), blocked, takenNames: personas.map((p) => p.name), timeZone, homeCity, userTopics, userAgeBand: args['age-band'] }));
+    for (const p of personas) evolvePersona(p, data, { now: dayStart, rng, blocked, userTopics, takenArcIds: personas.filter((x) => x !== p && x.arc).map((x) => x.arc.arcId) });
     const isWeekend = [0, 6].includes(new Date(dayStart).getDay());
     const intensity = 0.25 + 0.75 * Math.min(1, d / ramp);
-    for (const p of personas) {
-      let searchesLeft = data.guardrails.limits.maxSearchesPerPersonaPerDay;
-      for (const at of planDay(p, dayStart, rng, { intensity, isWeekend })) {
-        const plan = planSession(p, data, rng, { now: at, blocked, searchesLeft, userStyle });
-        if (!plan) continue;
+    // Round 7: the product's own volume model (engine/volume.js), so the judge
+    // sees whole sessions on the days the product would run them, instead of
+    // single searches thinned at random afterwards. --volume full = old behaviour.
+    const capTotal = data.guardrails.limits.maxSearchesPerDayTotal;
+    const level = args.volume || 'natural';
+    const mean = dailyBudget(level, userStyle?.perDay, start, dayStart, capTotal);
+    const budget = level === 'full' ? Infinity : drawDay(rng, mean, userStyle?.dispersion);
+    const burst = level === 'full' ? 1 : budget / Math.max(1, mean);
+    let usedTotal = 0;
+    const items = personas.flatMap((p) => planDay(p, dayStart, rng, { intensity: level === 'full' ? intensity : 1, isWeekend, hours: userStyle?.hours }).map((at) => ({ p, at }))).sort((a, b) => a.at - b.at);
+    const left = new Map(personas.map((p) => [p.id, data.guardrails.limits.maxSearchesPerPersonaPerDay]));
+    items.forEach(({ p, at }, idx) => {
+      {
+        if (level !== 'full' && !rng.chance(sessionChance(budget - usedTotal, items.length - idx, burst))) return;
+        const searchesLeft = Math.min(left.get(p.id), capTotal - usedTotal); // as engine.js: the budget gates starts only
+        const plan = planSession(p, data, rng, { now: at, blocked, searchesLeft, userStyle, burst });
+        if (!plan) return;
+        usedTotal += plan.queries.length;
+        left.set(p.id, left.get(p.id) - plan.queries.length);
         p.recent = rememberSearches(p.recent, plan.searched, at);
         let t = at + rng.int(0, 20000);
         const session = `${install}:${p.id}:${at}`;
         for (const q of plan.queries) {
-          searchesLeft--;
           const clicks = sampleSerpClicks(rng);
           const ranks = Array.from({ length: clicks }, () => pickRank(rng, MODEL.rankWeights.length) + 1);
           const dwell = ranks.map(() => sampleDwellSeconds(rng, { speed: p.habits.readSpeed }));
@@ -81,13 +96,13 @@ for (let k = 0; k < installs; k++) {
           if (pool) {
             const seen = pool.filter((x) => hashString(`${install}:${x}`) % 2 === 0); // this install's search results
             for (let c = 0; c < ranks.length; c++) {
-              const names = rng.shuffle(seen).slice(0, rng.int(0, 2));
+              const names = rng.shuffle(seen).slice(0, rng.int(1, 3)); // a page yields up to 4 (LEARN.perPage)
               if (names.length) p.learned = rememberNames(p.learned, plan.learnKey, names, t);
             }
           }
         }
       }
-    }
+    });
   }
 }
 writeFileSync(out, lines.join('\n') + '\n');

@@ -258,7 +258,7 @@
       ],
       "verified": "cited",
       "added": "2026-12-05",
-      "notes": "Rule C5. Round 5 cut generic rewording (prefixes, suffixes, place names, question forms) after an AI judge flagged the results as unnatural; same-storyline overlap rose to roughly 30-35% in the unit test (target was under 5%). Runtime suggestion picks add variety back. Open trade-off: naturalness first."
+      "notes": "Rule C5. Round 5 cut generic rewording (prefixes, suffixes, place names, question forms) after an AI judge flagged the results as unnatural; same-storyline overlap rose to roughly 30-35% in the unit test (target was under 5%). Runtime suggestion picks add variety back. Open trade-off: naturalness first. Round 7: typo retries (the clean search right after a typo) put back clean template searches, so the unit test now allows up to 45% (measured 44%). Names read on pages (round 6) add per-install variety at runtime that this test doesn't model."
     },
     {
       "id": "gradual-onset",
@@ -925,17 +925,21 @@
         {
           "file": "extension/engine/userStyle.js",
           "symbol": "matchTopics"
+        },
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "maxActiveArcs: 2"
         }
       ],
       "verified": "n/a",
       "added": "2026-12-05",
-      "notes": "Alex chose (2026-12-05) slow drift in chains of plausible steps, never full randomness. Success needs both the LLM-judge gate and M1 movement. Topic areas are a hand-made grouping in topics.json."
+      "notes": "Alex chose (2026-12-05) slow drift in chains of plausible steps, never full randomness. Success needs both the LLM-judge gate and M1 movement. Topic areas are a hand-made grouping in topics.json. Round 7: all personas share one home area (one account lives in one place); at most 2 storylines run at once across personas (maxActiveArcs); the catalog grew from 32 to 50 topics with 'keywords', and the user's own topics are matched on searches plus visited page titles (3+ titles), so light searchers still get near-tier personas."
     },
     {
       "id": "natural-wording",
       "area": "Detection resistance",
       "finding": "Round 5: the AI judge keyed on reworded searches no person types ('living in tips', 'cheap like succession in philadelphia', one-word 'thick').",
-      "ourValue": "Rewording runs at 60% of the persona's rate; shortening keeps the last two words (the head noun); no generic prefixes, place names or question forms glued on; only 'reddit' or the year as an add-on; a reworded search that ends or starts on a function word, stacks two add-ons, repeats a word or is only a place falls back to the original. One-word searches are the topic's own recurring head nouns.",
+      "ourValue": "Rewording runs at 60% of the persona's rate; shortening drops the place, leading modifiers and trailing add-ons and keeps the head noun (round 7; keeping the last two words dropped heads); no generic prefixes, place names or question forms glued on; only 'reddit', or the year after list-style searches, as an add-on; a reworded search that ends or starts on a function word, stacks two add-ons, repeats a word or is only a place falls back to the original. One-word searches are the topic's own recurring head nouns.",
       "kind": "tuning",
       "sources": [],
       "usedIn": [
@@ -973,7 +977,7 @@
       "id": "noise-volume",
       "area": "Detection resistance",
       "finding": "Round 5: going from a few searches a week to about 20 a day let an AI judge flag everything after install day (J 0.98).",
-      "ourValue": "Default 'Natural': daily persona searches start at the user's own rate (search-page visits per day in local history from before install, about 90 days) and grow linearly to 3x over 90 days. 'More': 3x to 10x over 60 days. 'Maximum': fixed caps from day one. Each day's count is a Poisson draw around the target, and sessions are thinned so the budget spreads across the day. 3 searches/day is assumed when there is no history. Daily caps (60 total, 15 per persona) always apply.",
+      "ourValue": "Default 'Natural': daily persona searches start at the user's own rate (search-page visits per day in local history from before install, about 90 days) and grow linearly to 3x over 90 days. 'More': 3x to 10x over 60 days. 'Maximum': fixed caps from day one. Each day's count is a Poisson draw around the target, and sessions are thinned so the budget spreads across the day. 3 searches/day is assumed when there is no history. Daily caps (60 total, 15 per persona) always apply. The budget decides whether a session starts, not how long it runs (round 7: sessions cut to one search read as a lone drip); a day can overshoot by a search or two.",
       "kind": "tuning",
       "sources": [],
       "usedIn": [
@@ -1082,6 +1086,148 @@
       "verified": "checked",
       "added": "2026-12-05",
       "notes": "25% is below the 40% upper bound because that figure includes re-finding with different wording. Small topic pools still force repeats at full volume; names from pages add variety."
+    },
+    {
+      "id": "bursty-days",
+      "area": "Timing",
+      "finding": "Round 7: an AI judge's strongest tell was a steady drip of about one persona search every 1-3 days from install day, next to the owner's bursts of searches within minutes and gaps of days or weeks. The volunteer's searches per day had a variance-to-mean ratio of 3.6 over 90 days and 5.6 over a year (Poisson is 1).",
+      "ourValue": "Each day's search budget is Poisson around a gamma-distributed rate (negative binomial) whose variance-to-mean ratio is the user's own, measured locally from search times in history from before install (needs 20+ searches), else 3; capped at 8.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/volume.js",
+          "symbol": "dispersion: 3"
+        },
+        {
+          "file": "extension/engine/volume.js",
+          "symbol": "export function drawDay"
+        },
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "dayDispersion"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "The fallback of 3 is an assumption informed by one volunteer, not a population study. The gamma sampler is Marsaglia & Tsang (2000)."
+    },
+    {
+      "id": "typo-retry",
+      "area": "Search behavior",
+      "finding": "Round 7: the AI judge noted persona typos stood alone 'as if planted', while the owner's typos usually got an immediate corrected retry.",
+      "ourValue": "60% of kept typos are followed straight away by the same search spelled right. The share of searches with a typo follows the user's own share of retyped typos (searches retyped within 3 minutes with an edit distance of 1-2, from local history before install), relative to a population value of 7.5% (12.5% typos x 60% retried), scaled 0.25x-1.5x around the persona's typing habits.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "TYPO_RETRY = 0.6"
+        },
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "fixShare"
+        },
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "fix: 0.075"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Search engines often fix the spelling themselves, so not every typo needs a retry. Tune against the judge."
+    },
+    {
+      "id": "life-stage-fit",
+      "area": "Personas",
+      "finding": "Round 7: an AI judge flagged retirement planning and puppy shopping as a poor fit for a working-age owner. Personas meant as plausible alternative selves must share the user's stage of life.",
+      "ourValue": "Optional setting 'Your age range' (stays local). When set, a new persona's age band is the user's own (weight 1) or a neighbouring band (0.35), never further; storylines and interests already filter by persona age. Not set: the population age mix.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "LIFE_STAGE"
+        },
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "lifeStageFit"
+        },
+        {
+          "file": "extension/runtime/store.js",
+          "symbol": "ageBand"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Later: read the age range Google itself infers on the day-0 snapshot, so nobody has to set it."
+    },
+    {
+      "id": "burst-sessions",
+      "area": "Timing",
+      "finding": "Round 7: on a busy day the product ran many unrelated one-search sessions across personas; a real burst is one chain of related searches.",
+      "ourValue": "On a day whose budget is above its mean, each session's sampled search count is stretched by a random factor between 1 and budget/mean, capped at 3x. Without names read on pages, one-word searches from topic nouns happen only a quarter as often. Fewer sessions start on such a day (sessionChance divides by the longer expected session).",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "BURST_MAX = 3"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "HEADS_WITHOUT_NAMES = 0.25"
+        },
+        {
+          "file": "extension/engine/volume.js",
+          "symbol": "sessionChance(budgetLeft, sessionsLeft, burst"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Base session lengths still follow Jansen et al. (sampleQueryCount)."
+    },
+    {
+      "id": "near-me",
+      "area": "Search behavior",
+      "finding": "Round 7: persona searches named cities ('board game cafe philadelphia', 'campgrounds near new york') while the owner's history pointed to one region; an AI judge read it as one person in several places. Search engines localise by IP, so people often type 'near me' instead of a city.",
+      "ourValue": "70% of templates with the user's city become 'near me' ('golf courses {city}' -> 'golf courses near me'); moves between cities ({city2}) and 'X vs Y' comparisons keep the names. All personas share one home city in the user's region (chosen once per install).",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "NEAR_ME = 0.7"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "homeCity"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Share of local searches typed as 'near me' vs a place name not measured; 70% is a starting value."
+    },
+    {
+      "id": "fewer-template-suffixes",
+      "area": "Search behavior",
+      "finding": "Round 7: a search followed by the same search plus 'reddit', and the year after any search ('fish tank cycling 2026'), read as a template.",
+      "ourValue": "A specialising step adds a suffix 30% of the time (otherwise a narrower search); the suffix is 'reddit', or the year only after list-style searches starting with best/top.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "SPECIALIZE_SUFFIX = 0.3"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "withYear"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": ""
     }
   ]
 }

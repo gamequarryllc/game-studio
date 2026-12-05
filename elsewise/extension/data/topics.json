@@ -1,69 +1,1760 @@
 {
-  "_about": "Everyday interests a persona can hold. 'adLabels' are words ad platforms tend to use for the same interest; they let measurement tell injected topics from real ones. 'ages' lists the age bands the interest is common in (empty = all). 'hours' is the part of the day people tend to read about it (Curious Rhythms, ICWSM 2024 found strong topic-by-hour patterns). Queries are kept short on purpose: real queries average about 2.8 words (Jansen, Booth and Spink 2009). 'areas' group topics that sit near each other: personas start next to the user's own topics and branch out through shared areas.",
+  "_about": "Everyday interests a persona can hold. 'adLabels' are words ad platforms tend to use for the same interest; they let measurement tell injected topics from real ones. 'ages' lists the age bands the interest is common in (empty = all). 'hours' is the part of the day people tend to read about it (Curious Rhythms, ICWSM 2024 found strong topic-by-hour patterns). Queries are kept short on purpose: real queries average about 2.8 words (Jansen, Booth and Spink 2009). 'areas' group topics that sit near each other: personas start next to the user's own topics and branch out through shared areas. 'keywords' are words a person's own searches use for the interest; only the extension, on your computer, compares them with your history to find your own topics (and so the topics next to them).",
   "topics": [
-    { "id": "cycling", "label": "Road cycling", "adLabels": ["cycling", "bicycles", "bike"], "ages": ["18-24","25-34","35-44","45-54","55-64"], "hours": "evening", "areas": ["outdoors","fitness"],
-      "queries": ["road bike sizing", "best bike lights", "carbon vs aluminum frame", "cycling shoes clipless", "{city} cycling routes", "bike chain lube", "indoor bike trainer", "cycling jersey sale", "tubeless tires worth it", "group rides {city}"] },
-    { "id": "home-cooking", "label": "Home cooking", "adLabels": ["cooking", "recipes", "food", "kitchen"], "ages": [], "hours": "afternoon", "areas": ["food","home"],
-      "queries": ["easy weeknight dinners", "sheet pan chicken", "sourdough starter", "best chef knife", "cast iron care", "slow cooker chili", "meal prep ideas", "homemade pasta dough", "air fryer recipes", "dutch oven bread"] },
-    { "id": "kpop", "label": "K-pop", "adLabels": ["k-pop", "music", "concerts", "korean"], "ages": ["18-24","25-34"], "hours": "night", "areas": ["music","media"],
-      "queries": ["kpop comeback schedule", "kpop concert tickets {city}", "lightstick", "kpop albums ranking", "korean variety shows", "kpop dance tutorial", "learn korean app"] },
-    { "id": "fishing", "label": "Freshwater fishing", "adLabels": ["fishing", "outdoors", "boats"], "ages": ["35-44","45-54","55-64","65+"], "hours": "morning", "areas": ["outdoors"],
-      "queries": ["bass fishing lures", "fishing license {state}", "spinning reel review", "best fishing kayak", "fly fishing beginner", "ice fishing gear", "fishing spots near {city}"] },
-    { "id": "gardening", "label": "Vegetable gardening", "adLabels": ["gardening", "home & garden", "plants"], "ages": ["35-44","45-54","55-64","65+"], "hours": "morning", "areas": ["home","outdoors"],
-      "queries": ["raised bed garden", "when to plant tomatoes", "companion planting", "drip irrigation kit", "compost bin", "garden zone {state}", "seed starting indoors", "best garden hose"] },
-    { "id": "pc-gaming", "label": "PC gaming", "adLabels": ["video games", "gaming", "computer hardware"], "ages": ["18-24","25-34","35-44"], "hours": "night", "areas": ["tech","games"],
-      "queries": ["best graphics card", "gaming monitor 1440p", "mechanical keyboard", "pc build guide", "gaming headset", "steam sale", "budget gaming pc", "ssd vs nvme"] },
-    { "id": "running", "label": "Running", "adLabels": ["running", "fitness", "athletic shoes"], "ages": ["18-24","25-34","35-44","45-54"], "hours": "morning", "areas": ["fitness","outdoors"],
-      "queries": ["best running shoes", "couch to 5k", "running watch gps", "shin splints", "5k races {city}", "running belt", "tempo run pace"] },
-    { "id": "home-diy", "label": "Home DIY", "adLabels": ["home improvement", "tools", "hardware"], "ages": ["25-34","35-44","45-54","55-64"], "hours": "evening", "areas": ["home","making"],
-      "queries": ["cordless drill review", "how to patch drywall", "paint sprayer", "stud finder", "replace faucet", "tile saw rental", "wood stain colors", "workbench plans"] },
-    { "id": "coffee", "label": "Specialty coffee", "adLabels": ["coffee", "beverages", "kitchen appliances"], "ages": ["18-24","25-34","35-44","45-54"], "hours": "morning", "areas": ["food","everyday"],
-      "queries": ["burr coffee grinder", "pour over ratio", "espresso machine home", "light roast beans", "cold brew recipe", "coffee scale", "aeropress recipe"] },
-    { "id": "birdwatching", "label": "Birdwatching", "adLabels": ["birds", "outdoors", "nature"], "ages": ["45-54","55-64","65+"], "hours": "morning", "areas": ["outdoors","nature"],
-      "queries": ["binoculars for birding", "bird feeder squirrel proof", "bird id app", "{state} birds", "hummingbird feeder", "birding trails {city}"] },
-    { "id": "streaming-tv", "label": "TV series", "adLabels": ["tv shows", "streaming", "entertainment"], "ages": [], "hours": "night", "areas": ["media","everyday"],
-      "queries": ["new shows this week", "best crime series", "streaming price comparison", "limited series", "tv shows like succession", "docuseries"] },
-    { "id": "nba", "label": "Basketball", "adLabels": ["basketball", "sports", "nba"], "ages": ["18-24","25-34","35-44","45-54"], "hours": "night", "areas": ["sports"],
-      "queries": ["nba scores", "nba trade rumors", "fantasy basketball", "basketball shoes", "nba standings", "{city} basketball tickets"] },
-    { "id": "golf", "label": "Golf", "adLabels": ["golf", "sports", "golf equipment"], "ages": ["35-44","45-54","55-64","65+"], "hours": "afternoon", "areas": ["sports","outdoors"],
-      "queries": ["golf driver review", "golf courses {city}", "golf rangefinder", "fix golf slice", "golf balls compared", "golf lessons {city}"] },
-    { "id": "photography", "label": "Photography", "adLabels": ["photography", "cameras", "electronics"], "ages": ["25-34","35-44","45-54","55-64"], "hours": "evening", "areas": ["making","tech","travel"],
-      "queries": ["mirrorless camera beginner", "50mm lens", "camera tripod", "lightroom presets", "street photography tips", "camera bag", "used camera lenses"] },
-    { "id": "board-games", "label": "Board games", "adLabels": ["board games", "toys & games", "hobbies"], "ages": ["18-24","25-34","35-44"], "hours": "evening", "areas": ["games","social"],
-      "queries": ["best board games 2 players", "cooperative board games", "board game cafe {city}", "strategy board games", "party games adults"] },
-    { "id": "knitting", "label": "Knitting", "adLabels": ["knitting", "crafts", "hobbies"], "ages": ["35-44","45-54","55-64","65+"], "hours": "evening", "areas": ["making","crafts"],
-      "queries": ["beginner knitting patterns", "merino yarn", "circular needles", "sweater pattern", "knitting stitches", "yarn store {city}"] },
-    { "id": "camping", "label": "Camping", "adLabels": ["camping", "outdoors", "travel"], "ages": ["18-24","25-34","35-44","45-54"], "hours": "evening", "areas": ["outdoors","travel"],
-      "queries": ["4 person tent", "sleeping pad", "campgrounds near {city}", "camp stove", "backpacking checklist", "national park camping", "rooftop tent"] },
-    { "id": "classic-cars", "label": "Classic cars", "adLabels": ["classic cars", "automotive", "car parts"], "ages": ["45-54","55-64","65+"], "hours": "evening", "areas": ["cars","making"],
-      "queries": ["classic car auction", "restore old mustang", "car show {city}", "classic truck parts", "car detailing products"] },
-    { "id": "personal-finance", "label": "Investing basics", "adLabels": ["investing", "finance", "banking"], "ages": ["25-34","35-44","45-54","55-64"], "hours": "evening", "areas": ["money","everyday"],
-      "queries": ["index fund vs etf", "high yield savings", "roth ira limits", "brokerage account compare", "dividend stocks", "budget app"] },
-    { "id": "yoga", "label": "Yoga", "adLabels": ["yoga", "fitness", "wellness"], "ages": ["18-24","25-34","35-44","45-54","55-64"], "hours": "morning", "areas": ["fitness","wellness"],
-      "queries": ["yoga mat thick", "yoga for beginners", "yoga studio {city}", "yoga blocks", "hot yoga", "morning yoga routine"] },
-    { "id": "wine", "label": "Wine", "adLabels": ["wine", "food & drink", "alcoholic beverages"], "ages": ["25-34","35-44","45-54","55-64","65+"], "hours": "evening", "areas": ["food","travel","social"],
-      "queries": ["pinot noir under 20", "wine fridge", "wine tasting {city}", "natural wine", "wine pairing steak", "napa vs sonoma"] },
-    { "id": "smart-home", "label": "Smart home", "adLabels": ["smart home", "electronics", "home automation"], "ages": ["25-34","35-44","45-54"], "hours": "evening", "areas": ["tech","home"],
-      "queries": ["smart thermostat", "video doorbell", "smart plugs", "mesh wifi", "smart lights", "home assistant setup"] },
-    { "id": "baking", "label": "Baking", "adLabels": ["baking", "recipes", "food"], "ages": [], "hours": "afternoon", "areas": ["food","crafts"],
-      "queries": ["chocolate chip cookies", "stand mixer", "banana bread", "pie crust", "cake decorating", "bread flour vs all purpose"] },
-    { "id": "aquarium", "label": "Aquariums", "adLabels": ["aquariums", "pets", "fish"], "ages": ["18-24","25-34","35-44","45-54"], "hours": "evening", "areas": ["pets","nature"],
-      "queries": ["planted aquarium", "aquarium filter", "betta fish tank", "aquarium heater", "fish tank cycling", "shrimp tank"] },
-    { "id": "true-crime", "label": "True crime podcasts", "adLabels": ["podcasts", "entertainment", "books"], "ages": ["18-24","25-34","35-44","45-54"], "hours": "night", "areas": ["media"],
-      "queries": ["true crime podcasts", "best podcast app", "unsolved mysteries books", "podcast recommendations"] },
-    { "id": "soccer", "label": "Soccer", "adLabels": ["soccer", "football", "sports"], "ages": ["18-24","25-34","35-44"], "hours": "afternoon", "areas": ["sports"],
-      "queries": ["premier league table", "soccer cleats", "mls tickets {city}", "champions league schedule", "soccer jersey"] },
-    { "id": "cruises", "label": "Cruises", "adLabels": ["cruises", "travel", "vacations"], "ages": ["45-54","55-64","65+"], "hours": "afternoon", "areas": ["travel"],
-      "queries": ["alaska cruise", "caribbean cruise deals", "cruise packing list", "river cruise europe", "best cruise line"] },
-    { "id": "woodworking", "label": "Woodworking", "adLabels": ["woodworking", "tools", "hobbies"], "ages": ["35-44","45-54","55-64","65+"], "hours": "evening", "areas": ["making","home"],
-      "queries": ["table saw", "hand plane", "woodworking projects", "wood glue", "router table", "dovetail jig"] },
-    { "id": "anime", "label": "Anime", "adLabels": ["anime", "animation", "entertainment"], "ages": ["18-24","25-34"], "hours": "night", "areas": ["media","games"],
-      "queries": ["anime this season", "manga recommendations", "anime figures", "best anime movies", "anime streaming"] },
-    { "id": "skincare", "label": "Skincare", "adLabels": ["skin care", "beauty", "cosmetics"], "ages": ["18-24","25-34","35-44","45-54"], "hours": "night", "areas": ["wellness"],
-      "queries": ["sunscreen face", "retinol serum", "moisturizer dry skin", "skincare routine", "vitamin c serum"] },
-    { "id": "grilling", "label": "Grilling and BBQ", "adLabels": ["grilling", "bbq", "outdoor cooking"], "ages": ["25-34","35-44","45-54","55-64"], "hours": "afternoon", "areas": ["food","outdoors","social"],
-      "queries": ["pellet grill", "smoked brisket", "charcoal vs gas grill", "meat thermometer", "bbq rub recipe", "griddle"] },
-    { "id": "genealogy", "label": "Family history", "adLabels": ["genealogy", "history", "dna"], "ages": ["55-64","65+"], "hours": "afternoon", "areas": ["history","family"],
-      "queries": ["family tree template", "census records search", "old photo restoration", "genealogy websites"] }
+    {
+      "id": "cycling",
+      "label": "Road cycling",
+      "adLabels": [
+        "cycling",
+        "bicycles",
+        "bike"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64"
+      ],
+      "hours": "evening",
+      "areas": [
+        "outdoors",
+        "fitness"
+      ],
+      "queries": [
+        "road bike sizing",
+        "best bike lights",
+        "carbon vs aluminum frame",
+        "cycling shoes clipless",
+        "{city} cycling routes",
+        "bike chain lube",
+        "indoor bike trainer",
+        "cycling jersey sale",
+        "tubeless tires worth it",
+        "group rides {city}"
+      ],
+      "keywords": [
+        "bike",
+        "cycling",
+        "strava",
+        "peloton"
+      ]
+    },
+    {
+      "id": "home-cooking",
+      "label": "Home cooking",
+      "adLabels": [
+        "cooking",
+        "recipes",
+        "food",
+        "kitchen"
+      ],
+      "ages": [],
+      "hours": "afternoon",
+      "areas": [
+        "food",
+        "home"
+      ],
+      "queries": [
+        "easy weeknight dinners",
+        "sheet pan chicken",
+        "sourdough starter",
+        "best chef knife",
+        "cast iron care",
+        "slow cooker chili",
+        "meal prep ideas",
+        "homemade pasta dough",
+        "air fryer recipes",
+        "dutch oven bread"
+      ],
+      "keywords": [
+        "recipe",
+        "recipes",
+        "instant pot",
+        "air fryer"
+      ]
+    },
+    {
+      "id": "kpop",
+      "label": "K-pop",
+      "adLabels": [
+        "k-pop",
+        "music",
+        "concerts",
+        "korean"
+      ],
+      "ages": [
+        "18-24",
+        "25-34"
+      ],
+      "hours": "night",
+      "areas": [
+        "music",
+        "media"
+      ],
+      "queries": [
+        "kpop comeback schedule",
+        "kpop concert tickets {city}",
+        "lightstick",
+        "kpop albums ranking",
+        "korean variety shows",
+        "kpop dance tutorial",
+        "learn korean app"
+      ],
+      "keywords": [
+        "kpop",
+        "bts",
+        "blackpink"
+      ]
+    },
+    {
+      "id": "fishing",
+      "label": "Freshwater fishing",
+      "adLabels": [
+        "fishing",
+        "outdoors",
+        "boats"
+      ],
+      "ages": [
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "morning",
+      "areas": [
+        "outdoors"
+      ],
+      "queries": [
+        "bass fishing lures",
+        "fishing license {state}",
+        "spinning reel review",
+        "best fishing kayak",
+        "fly fishing beginner",
+        "ice fishing gear",
+        "fishing spots near {city}"
+      ],
+      "keywords": [
+        "fishing",
+        "lure",
+        "bass"
+      ]
+    },
+    {
+      "id": "gardening",
+      "label": "Vegetable gardening",
+      "adLabels": [
+        "gardening",
+        "home & garden",
+        "plants"
+      ],
+      "ages": [
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "morning",
+      "areas": [
+        "home",
+        "outdoors"
+      ],
+      "queries": [
+        "raised bed garden",
+        "when to plant tomatoes",
+        "companion planting",
+        "drip irrigation kit",
+        "compost bin",
+        "garden zone {state}",
+        "seed starting indoors",
+        "best garden hose"
+      ],
+      "keywords": [
+        "garden",
+        "tomato",
+        "seeds"
+      ]
+    },
+    {
+      "id": "pc-gaming",
+      "label": "PC gaming",
+      "adLabels": [
+        "video games",
+        "gaming",
+        "computer hardware"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44"
+      ],
+      "hours": "night",
+      "areas": [
+        "tech",
+        "games"
+      ],
+      "queries": [
+        "best graphics card",
+        "gaming monitor 1440p",
+        "mechanical keyboard",
+        "pc build guide",
+        "gaming headset",
+        "steam sale",
+        "budget gaming pc",
+        "ssd vs nvme"
+      ],
+      "keywords": [
+        "steam",
+        "gpu",
+        "nvidia",
+        "rtx",
+        "gaming"
+      ]
+    },
+    {
+      "id": "running",
+      "label": "Running",
+      "adLabels": [
+        "running",
+        "fitness",
+        "athletic shoes"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "morning",
+      "areas": [
+        "fitness",
+        "outdoors"
+      ],
+      "queries": [
+        "best running shoes",
+        "couch to 5k",
+        "running watch gps",
+        "shin splints",
+        "5k races {city}",
+        "running belt",
+        "tempo run pace"
+      ],
+      "keywords": [
+        "running",
+        "marathon",
+        "5k"
+      ]
+    },
+    {
+      "id": "home-diy",
+      "label": "Home DIY",
+      "adLabels": [
+        "home improvement",
+        "tools",
+        "hardware"
+      ],
+      "ages": [
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64"
+      ],
+      "hours": "evening",
+      "areas": [
+        "home",
+        "making"
+      ],
+      "queries": [
+        "cordless drill review",
+        "how to patch drywall",
+        "paint sprayer",
+        "stud finder",
+        "replace faucet",
+        "tile saw rental",
+        "wood stain colors",
+        "workbench plans"
+      ],
+      "keywords": [
+        "drill",
+        "drywall",
+        "diy"
+      ]
+    },
+    {
+      "id": "coffee",
+      "label": "Specialty coffee",
+      "adLabels": [
+        "coffee",
+        "beverages",
+        "kitchen appliances"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "morning",
+      "areas": [
+        "food",
+        "everyday"
+      ],
+      "queries": [
+        "burr coffee grinder",
+        "pour over ratio",
+        "espresso machine home",
+        "light roast beans",
+        "cold brew recipe",
+        "coffee scale",
+        "aeropress recipe"
+      ],
+      "keywords": [
+        "coffee",
+        "espresso"
+      ]
+    },
+    {
+      "id": "birdwatching",
+      "label": "Birdwatching",
+      "adLabels": [
+        "birds",
+        "outdoors",
+        "nature"
+      ],
+      "ages": [
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "morning",
+      "areas": [
+        "outdoors",
+        "nature"
+      ],
+      "queries": [
+        "binoculars for birding",
+        "bird feeder squirrel proof",
+        "bird id app",
+        "{state} birds",
+        "hummingbird feeder",
+        "birding trails {city}"
+      ],
+      "keywords": [
+        "bird",
+        "birding"
+      ]
+    },
+    {
+      "id": "streaming-tv",
+      "label": "TV series",
+      "adLabels": [
+        "tv shows",
+        "streaming",
+        "entertainment"
+      ],
+      "ages": [],
+      "hours": "night",
+      "areas": [
+        "media",
+        "everyday"
+      ],
+      "queries": [
+        "new shows this week",
+        "best crime series",
+        "streaming price comparison",
+        "limited series",
+        "tv shows like succession",
+        "docuseries"
+      ],
+      "keywords": [
+        "netflix",
+        "hulu",
+        "season",
+        "episode"
+      ]
+    },
+    {
+      "id": "nba",
+      "label": "Basketball",
+      "adLabels": [
+        "basketball",
+        "sports",
+        "nba"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "night",
+      "areas": [
+        "sports"
+      ],
+      "queries": [
+        "nba scores",
+        "nba trade rumors",
+        "fantasy basketball",
+        "basketball shoes",
+        "nba standings",
+        "{city} basketball tickets"
+      ],
+      "keywords": [
+        "nba",
+        "basketball"
+      ]
+    },
+    {
+      "id": "golf",
+      "label": "Golf",
+      "adLabels": [
+        "golf",
+        "sports",
+        "golf equipment"
+      ],
+      "ages": [
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "sports",
+        "outdoors"
+      ],
+      "queries": [
+        "golf driver review",
+        "golf courses {city}",
+        "golf rangefinder",
+        "fix golf slice",
+        "golf balls compared",
+        "golf lessons {city}"
+      ],
+      "keywords": [
+        "golf"
+      ]
+    },
+    {
+      "id": "photography",
+      "label": "Photography",
+      "adLabels": [
+        "photography",
+        "cameras",
+        "electronics"
+      ],
+      "ages": [
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64"
+      ],
+      "hours": "evening",
+      "areas": [
+        "making",
+        "tech",
+        "travel"
+      ],
+      "queries": [
+        "mirrorless camera beginner",
+        "50mm lens",
+        "camera tripod",
+        "lightroom presets",
+        "street photography tips",
+        "camera bag",
+        "used camera lenses"
+      ],
+      "keywords": [
+        "camera",
+        "lens",
+        "photography"
+      ]
+    },
+    {
+      "id": "board-games",
+      "label": "Board games",
+      "adLabels": [
+        "board games",
+        "toys & games",
+        "hobbies"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44"
+      ],
+      "hours": "evening",
+      "areas": [
+        "games",
+        "social"
+      ],
+      "queries": [
+        "best board games 2 players",
+        "cooperative board games",
+        "board game cafe {city}",
+        "strategy board games",
+        "party games adults"
+      ],
+      "keywords": [
+        "board game",
+        "catan"
+      ]
+    },
+    {
+      "id": "knitting",
+      "label": "Knitting",
+      "adLabels": [
+        "knitting",
+        "crafts",
+        "hobbies"
+      ],
+      "ages": [
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "making",
+        "crafts"
+      ],
+      "queries": [
+        "beginner knitting patterns",
+        "merino yarn",
+        "circular needles",
+        "sweater pattern",
+        "knitting stitches",
+        "yarn store {city}"
+      ],
+      "keywords": [
+        "knit",
+        "yarn",
+        "crochet"
+      ]
+    },
+    {
+      "id": "camping",
+      "label": "Camping",
+      "adLabels": [
+        "camping",
+        "outdoors",
+        "travel"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "evening",
+      "areas": [
+        "outdoors",
+        "travel"
+      ],
+      "queries": [
+        "4 person tent",
+        "sleeping pad",
+        "campgrounds near {city}",
+        "camp stove",
+        "backpacking checklist",
+        "national park camping",
+        "rooftop tent"
+      ],
+      "keywords": [
+        "camping",
+        "tent",
+        "campground"
+      ]
+    },
+    {
+      "id": "classic-cars",
+      "label": "Classic cars",
+      "adLabels": [
+        "classic cars",
+        "automotive",
+        "car parts"
+      ],
+      "ages": [
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "cars",
+        "making"
+      ],
+      "queries": [
+        "classic car auction",
+        "restore old mustang",
+        "car show {city}",
+        "classic truck parts",
+        "car detailing products"
+      ],
+      "keywords": [
+        "mustang",
+        "classic car"
+      ]
+    },
+    {
+      "id": "personal-finance",
+      "label": "Investing basics",
+      "adLabels": [
+        "investing",
+        "finance",
+        "banking"
+      ],
+      "ages": [
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64"
+      ],
+      "hours": "evening",
+      "areas": [
+        "money",
+        "everyday"
+      ],
+      "queries": [
+        "index fund vs etf",
+        "high yield savings",
+        "roth ira limits",
+        "brokerage account compare",
+        "dividend stocks",
+        "budget app"
+      ],
+      "keywords": [
+        "ira",
+        "401k",
+        "etf",
+        "index fund",
+        "stocks"
+      ]
+    },
+    {
+      "id": "yoga",
+      "label": "Yoga",
+      "adLabels": [
+        "yoga",
+        "fitness",
+        "wellness"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64"
+      ],
+      "hours": "morning",
+      "areas": [
+        "fitness",
+        "wellness"
+      ],
+      "queries": [
+        "yoga mat thick",
+        "yoga for beginners",
+        "yoga studio {city}",
+        "yoga blocks",
+        "hot yoga",
+        "morning yoga routine"
+      ],
+      "keywords": [
+        "yoga"
+      ]
+    },
+    {
+      "id": "wine",
+      "label": "Wine",
+      "adLabels": [
+        "wine",
+        "food & drink",
+        "alcoholic beverages"
+      ],
+      "ages": [
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "food",
+        "travel",
+        "social"
+      ],
+      "queries": [
+        "pinot noir under 20",
+        "wine fridge",
+        "wine tasting {city}",
+        "natural wine",
+        "wine pairing steak",
+        "napa vs sonoma"
+      ],
+      "keywords": [
+        "wine"
+      ]
+    },
+    {
+      "id": "smart-home",
+      "label": "Smart home",
+      "adLabels": [
+        "smart home",
+        "electronics",
+        "home automation"
+      ],
+      "ages": [
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "evening",
+      "areas": [
+        "tech",
+        "home"
+      ],
+      "queries": [
+        "smart thermostat",
+        "video doorbell",
+        "smart plugs",
+        "mesh wifi",
+        "smart lights",
+        "home assistant setup"
+      ],
+      "keywords": [
+        "smart home",
+        "alexa",
+        "thermostat",
+        "home assistant"
+      ]
+    },
+    {
+      "id": "baking",
+      "label": "Baking",
+      "adLabels": [
+        "baking",
+        "recipes",
+        "food"
+      ],
+      "ages": [],
+      "hours": "afternoon",
+      "areas": [
+        "food",
+        "crafts"
+      ],
+      "queries": [
+        "chocolate chip cookies",
+        "stand mixer",
+        "banana bread",
+        "pie crust",
+        "cake decorating",
+        "bread flour vs all purpose"
+      ],
+      "keywords": [
+        "baking",
+        "bread",
+        "cookies"
+      ]
+    },
+    {
+      "id": "aquarium",
+      "label": "Aquariums",
+      "adLabels": [
+        "aquariums",
+        "pets",
+        "fish"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "evening",
+      "areas": [
+        "pets",
+        "nature"
+      ],
+      "queries": [
+        "planted aquarium",
+        "aquarium filter",
+        "betta fish tank",
+        "aquarium heater",
+        "fish tank cycling",
+        "shrimp tank"
+      ],
+      "keywords": [
+        "aquarium",
+        "fish tank"
+      ]
+    },
+    {
+      "id": "true-crime",
+      "label": "True crime podcasts",
+      "adLabels": [
+        "podcasts",
+        "entertainment",
+        "books"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "night",
+      "areas": [
+        "media"
+      ],
+      "queries": [
+        "true crime podcasts",
+        "best podcast app",
+        "unsolved mysteries books",
+        "podcast recommendations"
+      ],
+      "keywords": [
+        "true crime"
+      ]
+    },
+    {
+      "id": "soccer",
+      "label": "Soccer",
+      "adLabels": [
+        "soccer",
+        "football",
+        "sports"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "sports"
+      ],
+      "queries": [
+        "premier league table",
+        "soccer cleats",
+        "mls tickets {city}",
+        "champions league schedule",
+        "soccer jersey"
+      ],
+      "keywords": [
+        "soccer",
+        "premier league",
+        "fifa"
+      ]
+    },
+    {
+      "id": "cruises",
+      "label": "Cruises",
+      "adLabels": [
+        "cruises",
+        "travel",
+        "vacations"
+      ],
+      "ages": [
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "travel"
+      ],
+      "queries": [
+        "alaska cruise",
+        "caribbean cruise deals",
+        "cruise packing list",
+        "river cruise europe",
+        "best cruise line"
+      ],
+      "keywords": [
+        "cruise"
+      ]
+    },
+    {
+      "id": "woodworking",
+      "label": "Woodworking",
+      "adLabels": [
+        "woodworking",
+        "tools",
+        "hobbies"
+      ],
+      "ages": [
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "making",
+        "home"
+      ],
+      "queries": [
+        "table saw",
+        "hand plane",
+        "woodworking projects",
+        "wood glue",
+        "router table",
+        "dovetail jig"
+      ],
+      "keywords": [
+        "woodworking",
+        "table saw"
+      ]
+    },
+    {
+      "id": "anime",
+      "label": "Anime",
+      "adLabels": [
+        "anime",
+        "animation",
+        "entertainment"
+      ],
+      "ages": [
+        "18-24",
+        "25-34"
+      ],
+      "hours": "night",
+      "areas": [
+        "media",
+        "games"
+      ],
+      "queries": [
+        "anime this season",
+        "manga recommendations",
+        "anime figures",
+        "best anime movies",
+        "anime streaming"
+      ],
+      "keywords": [
+        "anime",
+        "manga"
+      ]
+    },
+    {
+      "id": "skincare",
+      "label": "Skincare",
+      "adLabels": [
+        "skin care",
+        "beauty",
+        "cosmetics"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "night",
+      "areas": [
+        "wellness"
+      ],
+      "queries": [
+        "sunscreen face",
+        "retinol serum",
+        "moisturizer dry skin",
+        "skincare routine",
+        "vitamin c serum"
+      ],
+      "keywords": [
+        "skincare",
+        "retinol",
+        "moisturizer"
+      ]
+    },
+    {
+      "id": "grilling",
+      "label": "Grilling and BBQ",
+      "adLabels": [
+        "grilling",
+        "bbq",
+        "outdoor cooking"
+      ],
+      "ages": [
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "food",
+        "outdoors",
+        "social"
+      ],
+      "queries": [
+        "pellet grill",
+        "smoked brisket",
+        "charcoal vs gas grill",
+        "meat thermometer",
+        "bbq rub recipe",
+        "griddle"
+      ],
+      "keywords": [
+        "grill",
+        "bbq",
+        "smoker"
+      ]
+    },
+    {
+      "id": "genealogy",
+      "label": "Family history",
+      "adLabels": [
+        "genealogy",
+        "history",
+        "dna"
+      ],
+      "ages": [
+        "55-64",
+        "65+"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "history",
+        "family"
+      ],
+      "queries": [
+        "family tree template",
+        "census records search",
+        "old photo restoration",
+        "genealogy websites"
+      ],
+      "keywords": [
+        "ancestry",
+        "genealogy"
+      ]
+    },
+    {
+      "id": "programming",
+      "label": "Programming",
+      "adLabels": [
+        "programming",
+        "software development",
+        "developer tools"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "evening",
+      "areas": [
+        "tech",
+        "making"
+      ],
+      "queries": [
+        "python list comprehension",
+        "vs code extensions",
+        "git rebase vs merge",
+        "javascript map vs foreach",
+        "learn rust",
+        "docker compose example",
+        "regex cheat sheet",
+        "leetcode easy problems",
+        "typescript generics",
+        "github copilot"
+      ],
+      "keywords": [
+        "python",
+        "javascript",
+        "github",
+        "docker",
+        "coding",
+        "programming",
+        "rust",
+        "typescript",
+        "api",
+        "linux"
+      ]
+    },
+    {
+      "id": "home-network",
+      "label": "Home networking",
+      "adLabels": [
+        "networking equipment",
+        "routers",
+        "home servers"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64"
+      ],
+      "hours": "evening",
+      "areas": [
+        "tech",
+        "home"
+      ],
+      "queries": [
+        "mesh wifi system",
+        "best router 2026",
+        "wifi 7 router",
+        "nas for home",
+        "raspberry pi projects",
+        "ethernet vs wifi",
+        "static ip address",
+        "pihole setup",
+        "network switch",
+        "home server build"
+      ],
+      "keywords": [
+        "router",
+        "wifi",
+        "nas",
+        "raspberry",
+        "ethernet",
+        "server",
+        "network",
+        "homelab",
+        "modem",
+        "vpn"
+      ]
+    },
+    {
+      "id": "smartphones",
+      "label": "Smartphones",
+      "adLabels": [
+        "mobile phones",
+        "smartphones",
+        "mobile accessories"
+      ],
+      "ages": [],
+      "hours": "evening",
+      "areas": [
+        "tech",
+        "everyday"
+      ],
+      "queries": [
+        "iphone vs pixel",
+        "phone battery life",
+        "best phone case",
+        "esim setup",
+        "phone camera comparison",
+        "trade in phone value",
+        "fast charger",
+        "screen protector",
+        "android 16 features",
+        "refurbished phone"
+      ],
+      "keywords": [
+        "iphone",
+        "pixel",
+        "android",
+        "samsung",
+        "galaxy",
+        "phone",
+        "esim",
+        "ios"
+      ]
+    },
+    {
+      "id": "ai-tools",
+      "label": "AI tools",
+      "adLabels": [
+        "artificial intelligence",
+        "software",
+        "productivity tools"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "tech",
+        "everyday"
+      ],
+      "queries": [
+        "ai image generator",
+        "ai note taking app",
+        "local llm",
+        "prompt tips",
+        "ai for spreadsheets",
+        "best ai writing tool",
+        "ai meeting notes",
+        "run llm on laptop",
+        "ai photo editor",
+        "ai coding assistant"
+      ],
+      "keywords": [
+        "chatgpt",
+        "llm",
+        "openai",
+        "gemini",
+        "copilot",
+        "midjourney",
+        "ollama",
+        "ai"
+      ]
+    },
+    {
+      "id": "3d-printing",
+      "label": "3D printing",
+      "adLabels": [
+        "3d printers",
+        "maker tools",
+        "hobbies"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "evening",
+      "areas": [
+        "tech",
+        "making"
+      ],
+      "queries": [
+        "best 3d printer for beginners",
+        "pla vs petg",
+        "bed leveling",
+        "3d printer enclosure",
+        "stl files",
+        "resin printer",
+        "bambu lab",
+        "3d print stringing",
+        "filament dryer",
+        "cura settings"
+      ],
+      "keywords": [
+        "3d print",
+        "filament",
+        "pla",
+        "petg",
+        "bambu",
+        "prusa",
+        "ender",
+        "resin",
+        "stl"
+      ]
+    },
+    {
+      "id": "tech-careers",
+      "label": "Tech careers",
+      "adLabels": [
+        "careers",
+        "professional development",
+        "online courses"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "tech",
+        "money"
+      ],
+      "queries": [
+        "comptia a+",
+        "aws certification",
+        "it support salary",
+        "sysadmin jobs",
+        "cloud engineer roadmap",
+        "ccna study guide",
+        "linkedin learning",
+        "remote it jobs",
+        "tech resume tips",
+        "help desk interview questions"
+      ],
+      "keywords": [
+        "comptia",
+        "certification",
+        "ccna",
+        "aws",
+        "azure",
+        "sysadmin",
+        "help desk",
+        "it support",
+        "cissp",
+        "security+"
+      ]
+    },
+    {
+      "id": "ev-cars",
+      "label": "Electric cars",
+      "adLabels": [
+        "electric vehicles",
+        "autos & vehicles",
+        "ev charging"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64"
+      ],
+      "hours": "evening",
+      "areas": [
+        "cars",
+        "tech"
+      ],
+      "queries": [
+        "ev tax credit",
+        "home ev charger",
+        "tesla model 3 range",
+        "ev road trip",
+        "used ev prices",
+        "level 2 charger install",
+        "hybrid vs ev",
+        "ev winter range",
+        "charging stations map",
+        "ev insurance cost"
+      ],
+      "keywords": [
+        "tesla",
+        "ev",
+        "electric car",
+        "charger",
+        "hybrid",
+        "rivian",
+        "ioniq",
+        "model 3",
+        "model y"
+      ]
+    },
+    {
+      "id": "hiking",
+      "label": "Hiking",
+      "adLabels": [
+        "hiking",
+        "outdoor recreation",
+        "outdoor gear"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64"
+      ],
+      "hours": "morning",
+      "areas": [
+        "outdoors",
+        "fitness",
+        "travel"
+      ],
+      "queries": [
+        "hiking boots",
+        "day hike checklist",
+        "trail running shoes",
+        "hiking trails near me",
+        "trekking poles",
+        "alltrails pro",
+        "waterproof jacket",
+        "hiking backpack 30l",
+        "blister prevention",
+        "national park passes"
+      ],
+      "keywords": [
+        "hike",
+        "hiking",
+        "trail",
+        "alltrails",
+        "trekking",
+        "backpack"
+      ]
+    },
+    {
+      "id": "guitar",
+      "label": "Guitar",
+      "adLabels": [
+        "musical instruments",
+        "guitars",
+        "music lessons"
+      ],
+      "ages": [],
+      "hours": "evening",
+      "areas": [
+        "music",
+        "making"
+      ],
+      "queries": [
+        "beginner acoustic guitar",
+        "guitar chords chart",
+        "fender vs squier",
+        "guitar strings",
+        "learn guitar app",
+        "capo",
+        "guitar amp",
+        "fingerpicking patterns",
+        "guitar tabs",
+        "electric guitar setup"
+      ],
+      "keywords": [
+        "guitar",
+        "chords",
+        "fender",
+        "gibson",
+        "amp",
+        "ukulele"
+      ]
+    },
+    {
+      "id": "motorcycles",
+      "label": "Motorcycles",
+      "adLabels": [
+        "motorcycles",
+        "powersports",
+        "autos & vehicles"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "cars",
+        "outdoors"
+      ],
+      "queries": [
+        "beginner motorcycle",
+        "motorcycle helmet",
+        "msf course",
+        "motorcycle insurance",
+        "adventure bike",
+        "riding jacket",
+        "motorcycle gloves",
+        "sport touring",
+        "dirt bike",
+        "used motorcycle prices"
+      ],
+      "keywords": [
+        "motorcycle",
+        "helmet",
+        "harley",
+        "yamaha",
+        "kawasaki",
+        "ducati",
+        "dirt bike"
+      ]
+    },
+    {
+      "id": "formula-1",
+      "label": "Formula 1",
+      "adLabels": [
+        "motor sports",
+        "formula 1",
+        "sports"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64"
+      ],
+      "hours": "morning",
+      "areas": [
+        "sports",
+        "cars"
+      ],
+      "queries": [
+        "f1 standings",
+        "f1 schedule",
+        "f1 qualifying results",
+        "drive to survive",
+        "f1 tv",
+        "constructors championship",
+        "f1 sprint format",
+        "f1 tickets",
+        "f1 2026 cars",
+        "f1 fantasy"
+      ],
+      "keywords": [
+        "f1",
+        "formula 1",
+        "grand prix",
+        "verstappen",
+        "hamilton",
+        "ferrari",
+        "mclaren"
+      ]
+    },
+    {
+      "id": "chess",
+      "label": "Chess",
+      "adLabels": [
+        "chess",
+        "board games",
+        "hobbies"
+      ],
+      "ages": [],
+      "hours": "evening",
+      "areas": [
+        "games",
+        "social"
+      ],
+      "queries": [
+        "chess openings for beginners",
+        "chess puzzles",
+        "london system",
+        "chess rating",
+        "chess.com vs lichess",
+        "chess clock",
+        "endgame practice",
+        "sicilian defense",
+        "chess tournament near me",
+        "chess books"
+      ],
+      "keywords": [
+        "chess",
+        "lichess",
+        "gambit",
+        "elo"
+      ]
+    },
+    {
+      "id": "scifi-books",
+      "label": "Sci-fi and fantasy books",
+      "adLabels": [
+        "books & literature",
+        "science fiction",
+        "fantasy"
+      ],
+      "ages": [],
+      "hours": "night",
+      "areas": [
+        "media",
+        "everyday"
+      ],
+      "queries": [
+        "best sci fi books",
+        "brandon sanderson reading order",
+        "kindle paperwhite",
+        "libby app",
+        "audiobook subscription",
+        "fantasy series recommendations",
+        "goodreads alternatives",
+        "hugo award winners",
+        "book club books",
+        "kobo vs kindle"
+      ],
+      "keywords": [
+        "kindle",
+        "audiobook",
+        "sanderson",
+        "fantasy",
+        "sci fi",
+        "novel",
+        "goodreads",
+        "libby"
+      ]
+    },
+    {
+      "id": "travel-points",
+      "label": "Travel rewards",
+      "adLabels": [
+        "travel",
+        "credit cards",
+        "airlines"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64"
+      ],
+      "hours": "evening",
+      "areas": [
+        "travel",
+        "money"
+      ],
+      "queries": [
+        "best travel credit card",
+        "airline miles value",
+        "lounge access",
+        "transfer partners",
+        "tsa precheck",
+        "points guy",
+        "hotel points",
+        "credit card sign up bonus",
+        "award flights",
+        "priority pass"
+      ],
+      "keywords": [
+        "miles",
+        "lounge",
+        "precheck",
+        "amex",
+        "sapphire"
+      ]
+    },
+    {
+      "id": "houseplants",
+      "label": "Houseplants",
+      "adLabels": [
+        "houseplants",
+        "gardening",
+        "home & garden"
+      ],
+      "ages": [],
+      "hours": "morning",
+      "areas": [
+        "home",
+        "nature"
+      ],
+      "queries": [
+        "monstera care",
+        "pothos varieties",
+        "grow light",
+        "snake plant",
+        "repotting",
+        "fungus gnats",
+        "humidifier for plants",
+        "fiddle leaf fig",
+        "plant shelf",
+        "self watering pot"
+      ],
+      "keywords": [
+        "monstera",
+        "pothos",
+        "houseplant",
+        "succulent",
+        "philodendron",
+        "grow light"
+      ]
+    },
+    {
+      "id": "fantasy-football",
+      "label": "Fantasy football",
+      "adLabels": [
+        "american football",
+        "fantasy sports",
+        "sports"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "evening",
+      "areas": [
+        "sports",
+        "social"
+      ],
+      "queries": [
+        "fantasy football rankings",
+        "waiver wire",
+        "start sit",
+        "nfl injury report",
+        "ppr rankings",
+        "trade analyzer",
+        "fantasy draft strategy",
+        "nfl scores",
+        "defense rankings",
+        "sleeper app"
+      ],
+      "keywords": [
+        "fantasy",
+        "nfl",
+        "waiver",
+        "ppr",
+        "quarterback",
+        "touchdown",
+        "sleeper"
+      ]
+    },
+    {
+      "id": "video-editing",
+      "label": "Video editing",
+      "adLabels": [
+        "video software",
+        "content creation",
+        "cameras"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "evening",
+      "areas": [
+        "tech",
+        "making",
+        "media"
+      ],
+      "queries": [
+        "davinci resolve tutorial",
+        "premiere vs final cut",
+        "color grading",
+        "youtube thumbnail",
+        "b roll ideas",
+        "lav mic",
+        "4k export settings",
+        "video editing laptop",
+        "capcut",
+        "lut pack"
+      ],
+      "keywords": [
+        "davinci",
+        "premiere",
+        "final cut",
+        "editing",
+        "capcut"
+      ]
+    },
+    {
+      "id": "drones",
+      "label": "Drones",
+      "adLabels": [
+        "drones",
+        "cameras",
+        "hobbies"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "tech",
+        "outdoors"
+      ],
+      "queries": [
+        "dji mini 4 pro",
+        "drone license",
+        "faa part 107",
+        "drone no fly zones",
+        "fpv drone",
+        "drone batteries",
+        "drone photography tips",
+        "drone for beginners",
+        "nd filters",
+        "drone registration"
+      ],
+      "keywords": [
+        "drone",
+        "dji",
+        "fpv",
+        "part 107",
+        "quadcopter"
+      ]
+    }
   ]
 }

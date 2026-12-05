@@ -18,6 +18,7 @@ const DAY = 24 * 60 * 60 * 1000;
  */
 export const ALT_SELF = {
   tierShare: { near: 0.4, medium: 0.4, far: 0.2 },
+  maxActiveArcs: 2, // storylines running at once across all personas (round 7, tuning)
   // Days after creation an interest of each tier starts.
   startDays: { near: [0, 4], medium: [4, 21], far: [14, 45] },
   rampDays: 14, // an interest grows from a trickle to full weight over two weeks
@@ -116,8 +117,25 @@ function itemBlocked(item, blocked) {
 }
 
 /**
+ * Round 7: personas are alternative selves at the user's own stage of life.
+ * An AI judge flagged retirement planning and puppy shopping as a poor fit
+ * for a working-age owner. With the user's age range (optional setting) a
+ * persona is in the same band (weight 1) or a neighbouring one (0.35), never
+ * further away. Without it, the population mix.
+ */
+export const LIFE_STAGE = { sameBand: 1, nextBand: 0.35 };
+export function lifeStageFit(bands, id, userBand) {
+  if (!userBand) return 1;
+  const i = bands.findIndex((b) => b.id === id);
+  const u = bands.findIndex((b) => b.id === userBand);
+  if (u < 0) return 1;
+  const d = Math.abs(i - u);
+  return d === 0 ? LIFE_STAGE.sameBand : d === 1 ? LIFE_STAGE.nextBand : 0;
+}
+
+/**
  * Create a new persona.
- * opts: { now, seed, avoidLabels, blocked, takenNames, takenArcIds }
+ * opts: { now, seed, avoidLabels, blocked, takenNames, takenArcIds, timeZone, userTopics, userAgeBand }
  */
 export function generatePersona(data, opts = {}) {
   const now = opts.now ?? Date.now();
@@ -125,11 +143,12 @@ export function generatePersona(data, opts = {}) {
   const rng = makeRng(seed);
   const pop = data.population;
 
-  const band = rng.weighted(pop.ageBands);
+  const band = rng.weighted(pop.ageBands, (b) => b.weight * lifeStageFit(pop.ageBands, b.id, opts.userAgeBand));
   const age = rng.int(band.min, band.max);
   const lifeStage = rng.weighted(pop.lifeStages[band.id]);
   const employed = pop.employedStages.includes(lifeStage);
-  const city = rng.weighted(regionCities(pop, opts.timeZone));
+  const regionPick = rng.weighted(regionCities(pop, opts.timeZone)); // drawn either way, so seeds stay stable
+  const city = opts.homeCity || regionPick;
   const names = pop.firstNames.filter((n) => !(opts.takenNames || []).includes(n));
   const name = rng.pick(names.length ? names : pop.firstNames);
 
@@ -212,6 +231,13 @@ function topInterestLabel(persona, data) {
 
 export function maybeStartArc(persona, data, { now, rng, blocked = [], avoidLabels = [], takenArcIds = [], force = false }) {
   if (persona.arc || (!force && now < persona.nextArcAt)) return false;
+  // Round 7: one account rarely lives through more than a couple of big life
+  // events at once; five personas each buying a house, adopting a dog and
+  // training for a marathon read as a stock young adult, not the owner.
+  if (!force && takenArcIds.length >= ALT_SELF.maxActiveArcs) {
+    persona.nextArcAt = now + rng.int(7, 21) * DAY;
+    return false;
+  }
   // Not everyone is always in the middle of a life event.
   if (!force && !rng.chance(0.7)) {
     persona.nextArcAt = now + rng.int(3, 10) * DAY;

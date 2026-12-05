@@ -13,6 +13,7 @@ export const POPULATION_STYLE = {
   oneWord: 0.31, // Jansen, Spink & Saracevic 2000: about one in three queries had one term
   lower: 0.85, // assumption: most people don't capitalise searches; replaced by the user's own share
   question: 0.032, // White, Richardson & Yih 2015: 3.2% of queries are plainly questions
+  fix: 0.075, // assumption: 12.5% of searches carry a typo (Cucerzan & Brill 2004) x 60% retried (planner TYPO_RETRY)
   repeat: 0.25, // assumption under Teevan et al. 2007 ("as many as 40%" of queries re-find); replaced by the user's own share
 };
 
@@ -54,12 +55,73 @@ export function measureStyle(queries) {
   };
 }
 
+/**
+ * Share of activity in each local hour of the day (24 numbers summing to 1),
+ * from visit times in history before install. Null with under 50 visits.
+ * Only the 24 shares are kept.
+ */
+export function hourProfile(times, hourOf = (t) => new Date(t).getHours()) {
+  const list = (times || []).filter(Boolean);
+  if (list.length < 50) return null;
+  const c = new Array(24).fill(0);
+  for (const t of list) c[hourOf(t)]++;
+  return c.map((x) => Math.round((x / list.length) * 1000) / 1000);
+}
+
+/** Levenshtein distance, stopping early above `max`. */
+function editDistance(a, b, max = 3) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/**
+ * Share of the user's searches that were retyped within 3 minutes with a
+ * small spelling change (a typo fixed by searching again). timed: [{ q, t }].
+ * Round 7: persona typos looked "planted" next to the owner's.
+ */
+export function fixShare(timed) {
+  const list = (timed || []).filter((x) => x.q && x.t).sort((a, b) => a.t - b.t);
+  if (list.length < 20) return null;
+  let fixes = 0;
+  for (let i = 1; i < list.length; i++) {
+    const a = list[i - 1].q.toLowerCase();
+    const b = list[i].q.toLowerCase();
+    if (a !== b && list[i].t - list[i - 1].t < 3 * 60000 && a.length >= 4 && editDistance(a, b, 2) <= 2) fixes++;
+  }
+  return fixes / list.length;
+}
+
+/**
+ * How bursty the user's searching is: variance over mean of searches per
+ * calendar day across the span (1 = steady Poisson; real people are higher).
+ * times: ms of each search. Null with fewer than 20 searches.
+ */
+export function dayDispersion(times, spanDays) {
+  if (!times?.length || times.length < 20 || !(spanDays >= 7)) return null;
+  const end = Math.max(...times);
+  const counts = new Array(Math.ceil(spanDays)).fill(0);
+  for (const t of times) {
+    const d = Math.floor((end - t) / 864e5);
+    if (d < counts.length) counts[d]++;
+  }
+  const m = counts.reduce((a, b) => a + b, 0) / counts.length;
+  const v = counts.reduce((a, c) => a + (c - m) ** 2, 0) / counts.length;
+  return m > 0 ? v / m : null;
+}
+
 /** Blend the user's measured style with the population defaults. */
 export function targetStyle(user) {
   const w = user?.n ? user.n / (user.n + PRIOR_N) : 0;
   const mix = (k) => (w ? w * user[k] + (1 - w) * POPULATION_STYLE[k] : POPULATION_STYLE[k]);
   const repeat = user?.repeat != null ? mix('repeat') : POPULATION_STYLE.repeat;
-  return { oneWord: mix('oneWord'), lower: mix('lower'), question: mix('question'), repeat, basedOn: user?.n || 0 };
+  const fix = user?.fix != null ? mix('fix') : POPULATION_STYLE.fix;
+  return { oneWord: mix('oneWord'), lower: mix('lower'), question: mix('question'), repeat, fix, basedOn: user?.n || 0 };
 }
 
 const FILLER = new Set(['best', 'cheap', 'top', 'good', 'affordable', 'budget', 'easy', 'new', 'used', 'review', 'reviews', 'price', 'cost', 'near', 'me', 'for', 'in', 'the', 'a', 'to', 'of', 'and', 'vs', 'how', 'what', 'is', 'are', 'tips', 'ideas', 'guide', 'worth', 'it', 'options', 'deals', 'list', 'reddit']);
@@ -87,9 +149,14 @@ export function matchTopics(queries, topics, min = 2) {
   const uniq = [...new Set(queries.map((q) => q.toLowerCase()))];
   const out = [];
   for (const t of topics) {
-    const keys = [...new Set([t.label, ...(t.adLabels || [])].join(' ').toLowerCase().split(/[^a-z0-9-]+/))].filter((w) => w.length >= 4 && !GENERIC.has(w));
-    if (!keys.length) continue;
-    const re = new RegExp(`\\b(${keys.map((k) => k.replace(/[-]/g, '\\-')).join('|')})`, 'i');
+    const words = [...new Set([t.label, ...(t.adLabels || [])].join(' ').toLowerCase().split(/[^a-z0-9-]+/))].filter((w) => w.length >= 4 && !GENERIC.has(w));
+    // Round 7: 'keywords' are the words people actually type for the interest
+    // ("router", "nas"), whole words only, so short ones are safe.
+    const kw = (t.keywords || []).map((k) => k.toLowerCase());
+    const esc = (k) => k.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
+    const parts = [...words.map((w) => `\\b${esc(w)}`), ...kw.map((k) => `\\b${esc(k)}\\b`)];
+    if (!parts.length) continue;
+    const re = new RegExp(`(${parts.join('|')})`, 'i');
     const n = uniq.filter((q) => re.test(q)).length;
     if (n >= min) out.push({ id: t.id, n });
   }

@@ -5,7 +5,8 @@
 import { MODEL, sampleQueryCount, sampleTransition, addTypo } from './behavior.js';
 import { typingHabits, interestRamp, ALT_SELF } from './personas.js';
 import { fillTemplate, isBlocked } from './text.js';
-import { targetStyle } from './userStyle.js';
+import { targetStyle, POPULATION_STYLE } from './userStyle.js';
+const POP_FIX = POPULATION_STYLE.fix;
 import { LEARN, namedQuery } from './learn.js';
 
 const MIN = 60 * 1000;
@@ -15,7 +16,7 @@ const HOUR_BUCKETS = { morning: [5, 12], afternoon: [12, 17], evening: [17, 22],
  * Session start times for one persona on one local day.
  * dayStart: local midnight in ms. intensity: 0.5 (low) .. 1.5 (high).
  */
-export function planDay(persona, dayStart, rng, { intensity = 1, isWeekend = false } = {}) {
+export function planDay(persona, dayStart, rng, { intensity = 1, isWeekend = false, hours = null } = {}) {
   const [lo, hi] = MODEL.sessionsPerPersonaPerDay;
   let count = rng.int(lo, hi) * intensity * (isWeekend ? persona.rhythm.weekendFactor : 1);
   count = Math.max(1, Math.min(8, Math.round(count)));
@@ -27,6 +28,7 @@ export function planDay(persona, dayStart, rng, { intensity = 1, isWeekend = fal
     if (!isWeekend && workStart != null && h >= workStart && h < workEnd) w = 0.4; // fewer at work
     if (h >= 12 && h < 13) w *= 1.3; // lunch break bump
     if (h >= 19 && h < 22.5) w *= 1.4; // evening peak
+    w *= hourFit(hours, h);
     slots.push([h, w]);
   }
   const gap = MODEL.minSessionGapMinutes / 60;
@@ -39,6 +41,22 @@ export function planDay(persona, dayStart, rng, { intensity = 1, isWeekend = fal
   return picked.sort((a, b) => a - b).map((h) => Math.round(dayStart + h * 60 * MIN));
 }
 
+/**
+ * Round 7: searches at hours the user is never online gave personas away
+ * (an AI judge spotted 5-7 am searches from a late riser). With the user's
+ * own hour-of-day profile (userStyle.hourProfile, from local history before
+ * install), each slot is weighted by how active the user is then, smoothed
+ * over neighbouring hours, with a small floor so no hour is impossible.
+ */
+export const HOUR_FIT = { floor: 0.05 };
+export function hourFit(hours, h) {
+  if (!Array.isArray(hours) || hours.length !== 24) return 1;
+  const max = Math.max(...hours) || 1;
+  const i = Math.floor(h) % 24;
+  const v = (hours[(i + 23) % 24] + 2 * hours[i] + hours[(i + 1) % 24]) / 4;
+  return HOUR_FIT.floor + (1 - HOUR_FIT.floor) * Math.min(1, v / max);
+}
+
 function hourBucketBoost(topic, hour) {
   const b = HOUR_BUCKETS[topic.hours];
   if (!b) return 1;
@@ -46,8 +64,22 @@ function hourBucketBoost(topic, hour) {
   return h >= b[0] && h < b[1] ? 1.6 : 1;
 }
 
-function topicPool(topic, slots) {
-  return topic.queries.map((q) => fillTemplate(q, slots));
+function topicPool(topic, slots, rng) {
+  return topic.queries.map((q) => fillTemplate(rng ? nearMe(q, rng) : q, slots));
+}
+
+/**
+ * Round 7: search engines know roughly where you are, so people mostly type
+ * "near me" rather than their own city; persona searches named cities, which
+ * pinned the account to places. "{city}" becomes "near me" NEAR_ME of the time:
+ * "golf courses {city}" -> "golf courses near me", "{city} cycling routes" ->
+ * "cycling routes near me", "things to do in {city}" -> "things to do near me".
+ */
+export const NEAR_ME = 0.7;
+export function nearMe(template, rng) {
+  if (!template.includes('{city}') || template.includes('{city2}') || /\bvs\b/.test(template) || !rng.chance(NEAR_ME)) return template;
+  const t = template.replace(/\s*\b(in|near|around)\s+\{city\}/i, ' ').replace(/\{city\}/, ' ').replace(/\s+/g, ' ').trim();
+  return /\bnear me\b/.test(t) ? t : `${t} near me`;
 }
 
 const MODIFIERS = ['review', 'price', 'reddit', 'near me', 'for beginners', '{thisYear}', 'cheap'];
@@ -61,7 +93,9 @@ const labelHead = (t) => {
   const w = String(t?.label || '').split(' ').pop().toLowerCase();
   return w && !HEAD_STOP.has(w) && (t.queries || []).some((q) => q.toLowerCase().split(/\s+/).includes(w)) ? w : null;
 };
-const SAFE_SUFFIXES = ['reddit', 'reddit', '{thisYear}'];
+const SAFE_SUFFIXES = ['reddit'];
+// The year fits only list-style searches ("best tents 2026"), not "fish tank cycling 2026".
+const withYear = (q, slots) => (/^(best|top)\b/i.test(q) ? `${q} ${slots.thisYear}` : `${q} reddit`);
 const QUESTIONS = ['is {q} worth it', 'how much is {q}', 'what is the best {q}', '{q} worth it?', 'how to choose {q}'];
 
 /**
@@ -77,11 +111,31 @@ export function restyle(rng, q, style, slots) {
   // keep a rewording only if it still reads like a real search.
   if (!rng.chance(st.restyle * RESTYLE_DAMP)) return q;
   let words = q.split(' ');
-  if (words.length > 3 && rng.chance(st.dropWord)) words.splice(rng.int(1, words.length - 1), 1);
+  // Drop an inner word, never the last (the head noun) or part of a place
+  // ("board game cafe new" from "... new york", round 7).
+  const placeWords = new Set([slots.city, slots.city2, slots.state].filter(Boolean).join(' ').toLowerCase().split(/\s+/));
+  // Only filler words go: dropping "game" from "board game cafe" breaks a compound.
+  if (words.length > 3 && rng.chance(st.dropWord)) {
+    const i = rng.int(1, words.length - 2);
+    const w = words[i].toLowerCase();
+    if (!placeWords.has(w) && (PREFIXES.includes(w) || SUFFIXES.includes(w) || ['for', 'the', 'a', 'to', 'of', 'in', 'with', 'and'].includes(w))) words.splice(i, 1);
+  }
   // Shorter is common (mean query ~2.8 words). People drop modifiers and keep
   // the head noun, which comes last in English: keep the last two words.
+  // Round 7: keeping the last two words dropped the head ("tasting
+  // philadelphia"). Drop what people leave out instead: the place, leading
+  // modifiers ("best", "cheap") and trailing add-ons ("review", "tips").
   const short = words.length >= 3 && rng.chance(st.shorten);
-  if (short) words = words.slice(-2);
+  if (short) {
+    const place = String(slots.city2 || slots.city || '').toLowerCase();
+    let w2 = words.join(' ');
+    if (place && w2.toLowerCase().includes(place)) w2 = w2.replace(new RegExp(`\\s*\\b(in |near )?${place.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i'), '');
+    let ws = w2.split(' ').filter(Boolean);
+    while (ws.length > 1 && PREFIXES.includes(ws[0].toLowerCase())) ws.shift();
+    while (ws.length > 1 && SUFFIXES.includes(ws[ws.length - 1].toLowerCase())) ws.pop();
+    const filler = (x) => PREFIXES.includes(x.toLowerCase()) || SUFFIXES.includes(x.toLowerCase()) || SYNONYMS.some((set) => set.includes(x.toLowerCase()));
+    if (ws.length && ws.length < words.length && !ws.every(filler)) words = ws;
+  }
   // Swap a word for a synonym people also use.
   words = words.map((w) => {
     const set = SYNONYMS.find((s) => s.includes(w.toLowerCase()));
@@ -95,14 +149,27 @@ export function restyle(rng, q, style, slots) {
   // Round 5: generic place names, prefixes and suffixes glued onto any search
   // produced things no one types ("cheap like succession in philadelphia",
   // "anime this season ideas"). Only add-ons that fit nearly any search stay.
-  if (rng.chance(st.both)) out = `${out} ${fillTemplate(rng.pick(SAFE_SUFFIXES), slots)}`;
+  if (rng.chance(st.both)) out = rng.chance(0.5) ? withYear(out, slots) : `${out} reddit`;
   return keep(out);
 }
+
+/**
+ * Share of kept typos followed by the same search spelled right. Assumption:
+ * the engine often corrects the spelling itself ("Showing results for"), but
+ * the round 7 judge saw the owner retype most typos; to be tuned.
+ */
+export const TYPO_RETRY = 0.6;
+/** Share of specialising steps that add a suffix instead of a narrower search. */
+export const SPECIALIZE_SUFFIX = 0.3;
+/** Share of one-word searches still made from topic nouns when no names are known. */
+export const HEADS_WITHOUT_NAMES = 0.25;
+/** Longest stretch of a session on a busy day (round 7, tuning). */
+export const BURST_MAX = 3;
 
 /** Reword at most this share of the persona's own rate (round 5). */
 const RESTYLE_DAMP = 0.6;
 const DANGLING = new Set(['in', 'for', 'to', 'of', 'the', 'a', 'an', 'vs', 'or', 'with', 'near', 'and', 'on', 'at', 'is', 'how', 'what', 'best', 'top', 'cheap', 'good']);
-const STARTS_BAD = new Set(['this', 'that', 'these', 'those', 'in', 'for', 'to', 'of', 'vs', 'versus', 'or', 'with', 'and', 'on', 'at', 'tips', 'ideas', 'guide', 'list', 'options', 'review', 'reviews', 'price', 'cost']);
+const STARTS_BAD = new Set(['this', 'that', 'these', 'those', 'near', 'like', 'in', 'for', 'to', 'of', 'vs', 'versus', 'or', 'with', 'and', 'on', 'at', 'tips', 'ideas', 'guide', 'list', 'options', 'review', 'reviews', 'price', 'cost']);
 
 /**
  * Does a reworded search still read like something a person types? Rejects
@@ -160,7 +227,7 @@ export function planSession(persona, data, rng, opts = {}) {
     const slots = { ...persona.arc.slots, ...baseSlots, city: persona.city };
     const st = ['broad', 'narrow', 'decision'];
     const i = st.indexOf(persona.arc.stage);
-    const poolFor = (k) => (arcDef.stages[k] ? arcDef.stages[k].queries.map((q) => fillTemplate(q, slots)) : null);
+    const poolFor = (k) => (arcDef.stages[k] ? arcDef.stages[k].queries.map((q) => fillTemplate(nearMe(q, rng), slots)) : null);
     pools = { current: poolFor(st[i]), narrower: poolFor(st[i + 1]) || poolFor(st[i]), broader: poolFor(st[i - 1]) || poolFor(st[i]) };
   } else {
     kind = 'interest';
@@ -168,7 +235,7 @@ export function planSession(persona, data, rng, opts = {}) {
     if (!choice) return null;
     label = choice.t.label;
     learnKey = `topic:${choice.t.id}`;
-    pools = { current: topicPool(choice.t, baseSlots) };
+    pools = { current: topicPool(choice.t, baseSlots, rng) };
     pools.narrower = pools.current;
     pools.broader = pools.current;
   }
@@ -187,7 +254,7 @@ export function planSession(persona, data, rng, opts = {}) {
     ? nouns([...['car_model', 'dog_breed', 'destination'].map((k) => persona.arc.slots?.[k]).filter((v) => v && label.includes(v)), ...recurring(Object.values(arcDef.stages).flatMap((st) => st.queries))])
     : nouns([labelHead(topicDef), ...recurring(topicDef?.queries)]);
   const others = topics.filter((x) => x.t.label !== label && interestRamp(x.i, now) > 0);
-  switchPool = others.length ? topicPool(rng.weighted(others, (x) => x.i.weight * interestRamp(x.i, now)).t, baseSlots) : pools.current;
+  switchPool = others.length ? topicPool(rng.weighted(others, (x) => x.i.weight * interestRamp(x.i, now)).t, baseSlots, rng) : pools.current;
 
   const clean = (list) => (list || []).filter((q) => q && !isBlocked(q, blocked));
   pools.current = clean(pools.current);
@@ -197,7 +264,10 @@ export function planSession(persona, data, rng, opts = {}) {
   if (!pools.current.length) return null;
 
   const max = Math.max(0, opts.searchesLeft ?? Infinity);
-  const n = Math.min(sampleQueryCount(rng), max);
+  // On a busy day (budget well above its mean) sessions run longer, so a
+  // burst is one chain of searches, not many unrelated one-search sessions.
+  const burst = Math.max(1, Math.min(BURST_MAX, opts.burst || 1));
+  const n = Math.min(Math.round(sampleQueryCount(rng) * (burst > 1 ? rng.range(1, burst) : 1)), max);
   if (n <= 0) return null;
 
   // Names this persona read about on earlier pages of this interest (round 6).
@@ -222,14 +292,20 @@ export function planSession(persona, data, rng, opts = {}) {
     if (q) named.add(queries.length);
     return q;
   };
+  // Out of fresh searches: null, and the session ends early instead of
+  // retyping a phrase it already searched (round 7: "anime streaming" five
+  // times in a month).
   const take = (pool) => {
     const ok = again();
     const fresh = pool.filter((q) => !used.has(q) && (ok || !seen(q)));
-    const q = rng.pick(fresh.length ? fresh : pool.filter((x) => !used.has(x)).length ? pool.filter((x) => !used.has(x)) : pool);
+    if (!fresh.length) return terms.length ? borrow() : null;
+    const q = rng.pick(fresh);
     used.add(q);
     return q;
   };
-  queries.push((terms.length && rng.chance(LEARN.openWith) && borrow()) || take(pools.current));
+  const first = (terms.length && rng.chance(LEARN.openWith) && borrow()) || take(pools.current);
+  if (!first) return null;
+  queries.push(first);
   while (queries.length < n) {
     const prev = queries[queries.length - 1];
     const t = sampleTransition(rng);
@@ -237,13 +313,18 @@ export function planSession(persona, data, rng, opts = {}) {
     if (terms.length && t !== 'switchTopic' && rng.chance(LEARN.borrow)) q = borrow();
     else if (t === 'reformulate') q = take(pools.current);
     else if (t === 'specialize') {
-      const more = `${prev} ${fillTemplate(rng.pick(MODIFIERS), baseSlots)}`;
-      q = (kind === 'arc' && rng.chance(0.5)) || !natural(more, baseSlots) ? take(pools.narrower) : more;
+      // Round 7: add-ons glued to any search gave "premier league table price".
+      // Only add-ons that fit nearly anything; otherwise a narrower search.
+      const more = rng.chance(0.5) ? withYear(prev, baseSlots) : `${prev} reddit`;
+      // "... reddit" on a third of specialising steps at most: the judge read a
+      // search followed by the same search plus "reddit" as a template (round 7).
+      q = !rng.chance(SPECIALIZE_SUFFIX) || !natural(more, baseSlots) ? take(pools.narrower) : more;
     } else if (t === 'generalize') {
       const words = prev.split(' ');
       q = words.length > 2 && rng.chance(0.6) ? words.slice(0, -1).join(' ') : take(pools.broader);
     } else q = take(switchPool);
     if (!q || isBlocked(q, blocked)) q = take(pools.current);
+    if (!q || isBlocked(q, blocked)) break;
     queries.push(q);
   }
   // Question forms, one-word searches and capitals follow how the user
@@ -266,19 +347,45 @@ export function planSession(persona, data, rng, opts = {}) {
         const t = rng.weighted(short, (x) => x.n + 1).term;
         return rng.chance(lowerRate) ? t.toLowerCase() : t;
       }
-      if (hs.length) r = rng.pick(hs);
-      else if (heads.length && ok) r = rng.pick(heads);
+      // Without names, a bare category noun ("wine", "feeder") only half as
+      // often: the judge read them as catalogue words, not a person's (round 7).
+      else if (rng.chance(HEADS_WITHOUT_NAMES)) {
+        if (hs.length) r = rng.pick(hs);
+        else if (heads.length && ok) r = rng.pick(heads);
+      }
     }
     if (rng.chance(lowerRate)) r = r.toLowerCase();
     if (!natural(r, { ...baseSlots, city2: persona.arc?.slots?.city2 })) r = natural(q, baseSlots) ? q : r;
     return isBlocked(r, blocked) ? q : r;
   });
-  const { typoRate } = typingHabits(persona);
-  const typed = worded.map((q) => {
-    if (!q.includes(' ') || !rng.chance(typoRate)) return q; // a one-word typo gets fixed before Enter
+  // Typos left in follow the user's own rate of retyped typos (round 7),
+  // around the persona's typing habits.
+  const typoRate = Math.min(0.3, typingHabits(persona).typoRate * Math.max(0.25, Math.min(1.5, target.fix / POP_FIX)));
+  // The same search twice in one session only as a typo retry ("yoga" three
+  // times in two minutes, round 7): repeats fall back to the planned search.
+  const finals = new Set();
+  for (let i = 0; i < worded.length; i++) {
+    const k = worded[i].toLowerCase();
+    if (finals.has(k) && !finals.has(queries[i].toLowerCase())) worded[i] = queries[i];
+    finals.add(worded[i].toLowerCase());
+  }
+  const typed = [];
+  for (const q of worded) {
+    if (!q.includes(' ') || !rng.chance(typoRate)) { // a one-word typo gets fixed before Enter
+      typed.push(q);
+      continue;
+    }
     const t = addTypo(rng, q);
-    return isBlocked(t, blocked) ? q : t;
-  });
+    if (isBlocked(t, blocked)) { typed.push(q); continue; }
+    typed.push(t);
+    // Round 7: real typos usually get a quick retry, spelled right; persona
+    // typos stood alone, "as if planted".
+    if (rng.chance(TYPO_RETRY) && typed.length < max) typed.push(q);
+  }
+  if (typed.length > n) typed.length = n; // a retry takes the place of a later search
+  // A long session can run out of fresh searches: drop exact repeats rather
+  // than type the same thing three times ("cura settings" x3, round 7).
+  for (let i = typed.length - 1; i > 0; i--) if (typed.slice(0, i).some((x) => x.toLowerCase() === typed[i].toLowerCase())) typed.splice(i, 1);
 
   const [pmin, pmax] = MODEL.pagesPerSession;
   return {

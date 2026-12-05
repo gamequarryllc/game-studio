@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS = {
   watchMode: true, // noise window visible
   personaCount: 4, // 3 to 6
   intensity: 'medium', // low | medium | high (sessions per day; internal)
+  ageBand: '', // optional, stays on this computer: personas keep to your stage of life (round 7)
   volume: 'natural', // natural | more | max: searches grow from your own rate (red team round 5)
   // Off by default: with Chrome Sync on, history deletions also apply to the
   // synced copy in the Google account, which would mark exactly which
