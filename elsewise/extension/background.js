@@ -48,15 +48,37 @@ api.tabs.onRemoved.addListener((tabId) => {
 
 // Pages in the noise tab sometimes open pop-ups or new tabs. Those were
 // opened by the noise, so they are closed; tabs you open are never touched.
+// Chrome can also mark a tab you open (Ctrl+T, or a tab made by another
+// program) as "opened by" whichever tab was active, so a tab only counts as a
+// pop-up when it loads a web page: straight away, or within a few seconds if
+// it starts blank the way window.open() does. New-tab and extension pages
+// never count.
+const popupWatch = new Map(); // tabId -> deadline
+const isWeb = (u) => /^https?:/i.test(u || '');
+
+async function closePopup(tabId) {
+  popupWatch.delete(tabId);
+  await api.tabs.remove(tabId).catch(() => {});
+  await log({ type: 'safety', text: 'Closed a pop-up opened by a noise page' });
+}
+
 api.tabs.onCreated.addListener(async (tab) => {
   const state = await read('state', emptyState);
   const n = state.noise;
-  if (n.tabId == null || tab.id === n.tabId) return;
-  if (tab.openerTabId === n.tabId) {
-    await api.tabs.remove(tab.id).catch(() => {});
-    await log({ type: 'safety', text: 'Closed a pop-up opened by a noise page' });
-  }
+  if (n.tabId == null || tab.id === n.tabId || tab.openerTabId !== n.tabId) return;
+  const url = tab.pendingUrl || tab.url || '';
+  if (isWeb(url)) return closePopup(tab.id);
+  if (url === '' || url === 'about:blank') popupWatch.set(tab.id, Date.now() + 5000);
 });
+
+api.tabs.onUpdated.addListener((tabId, info) => {
+  const until = popupWatch.get(tabId);
+  if (until == null || !info.url) return;
+  if (Date.now() > until || !isWeb(info.url)) popupWatch.delete(tabId);
+  else closePopup(tabId).catch(() => {});
+});
+
+api.tabs.onRemoved.addListener((tabId) => popupWatch.delete(tabId));
 
 api.storage.onChanged.addListener(async (changes, area) => {
   if (area !== 'local' || !changes.settings) return;

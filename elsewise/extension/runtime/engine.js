@@ -304,6 +304,13 @@ export async function onTabComplete(tabId, url) {
     task = { kind: 'home', token: tk, box: engine?.box || [], guard: { captcha: data.guardrails.captcha } };
     waitMs = 20 * 1000;
   } else {
+    // A typed search lands on a results address we didn't build; remember it
+    // so the persona can come back to the results for another click.
+    if (s.step === 'serp' && !s.serpUrl && /^https?:/.test(url)) {
+      await updateState((st) => {
+        if (st.session?.id === s.id && !st.session.serpUrl) st.session.serpUrl = url;
+      });
+    }
     let dwell = sampleDwellSeconds(rng, { speed: persona?.habits.readSpeed ?? 1 });
     if (s.step === 'serp') dwell = Math.max(3, Math.round(dwell * 0.35)); // results pages are scanned, not read
     const plan = scrollPlan(rng, dwell, 8);

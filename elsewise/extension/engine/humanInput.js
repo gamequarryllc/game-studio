@@ -1,5 +1,5 @@
 // Models of human pointer movement, typing and wheel scrolling, used by the
-// opt-in "real input" mode (runtime/trustedInput.js). Pure functions: given
+// "real input" mode (runtime/trustedInput.js). Pure functions: given
 // an rng they return timed event plans, so they are testable without a
 // browser. Parameter sources are listed in docs/behavior-model.md.
 // SPDX-License-Identifier: GPL-3.0-or-later

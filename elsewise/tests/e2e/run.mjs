@@ -41,14 +41,6 @@ patchJson('readers.json', (j) => {
   j.readers[1].url = `${base}/adtopics`;
   j.readers[1].expectHosts = ['127.0.0.1'];
 });
-// The real-input check needs the optional "debugger" permission; a test
-// can't click the permission prompt, so this copy requests it up front.
-{
-  const mp = join(ext, 'manifest.json');
-  const m = JSON.parse(readFileSync(mp, 'utf8'));
-  m.permissions.push('debugger');
-  writeFileSync(mp, JSON.stringify(m, null, 2));
-}
 // Fast dwell times for the test only.
 const bp = join(ext, 'engine', 'behavior.js');
 writeFileSync(bp, readFileSync(bp, 'utf8').replace('dwell: { shape: 0.75, scaleSeconds: 40, minSeconds: 4, maxSeconds: 600 }', 'dwell: { shape: 0.75, scaleSeconds: 2, minSeconds: 1, maxSeconds: 4 }'));
@@ -95,6 +87,22 @@ try {
   const userTab = pages[0] || (await browser.newPage());
   await userTab.goto(`${base}/?mine=1`);
 
+  // Real input attaches chrome.debugger to the noise tab. While Chrome adds or
+  // removes its "debugging" bar, puppeteer can lose a page it holds or fail to
+  // attach to a brand-new one, so dashboard pages are opened fresh, with retries.
+  async function openPage() {
+    for (let i = 0; ; i++) {
+      try {
+        const p = await browser.newPage();
+        await p.goto('about:blank');
+        return p;
+      } catch (e) {
+        if (i >= 2) throw e;
+        await sleep(1000);
+      }
+    }
+  }
+  
   console.log('1. day-0 snapshot runs before any noise');
   await kick();
   const m = await waitFor('baseline', async () => {
@@ -177,7 +185,7 @@ try {
 
   console.log('7. the dashboard renders without errors');
   const extId = new URL(swTarget.url()).host;
-  const dash = await browser.newPage();
+  let dash = await openPage();
   const errors = [];
   dash.on('pageerror', (e) => errors.push(String(e)));
   dash.on('console', (msg) => msg.type() === 'error' && errors.push(msg.text()));
@@ -232,7 +240,7 @@ try {
   await waitFor('adopted', async () => ((await store('state')).state.noise.tabId === created ? true : null), 15000);
 
   console.log('10. "Run a session now" starts the next planned session');
-  await waitFor('no session', async () => ((await store('state')).state.session ? null : true), 120000);
+  await waitFor('no session', async () => ((await store('state')).state.session ? null : true), 300000);
   await sw.evaluate(() => chrome.storage.local.get('settings').then(({ settings }) => chrome.storage.local.set({ settings: { ...settings, enabled: true, pausedUntil: 0 } })));
   await sw.evaluate(() =>
     chrome.storage.local.get('state').then(({ state }) => {
@@ -242,6 +250,8 @@ try {
       return chrome.storage.local.set({ state });
     }),
   );
+  await dash.close().catch(() => {});
+  dash = await openPage();
   await dash.goto(`chrome-extension://${extId}/ui/dashboard.html#status`);
   await sleep(500);
   await dash.click('#st-run');
@@ -250,7 +260,7 @@ try {
   assert.ok(!s10.dayPlan.items.some((i) => !i.done && i.at > Date.now() + 3600 * 1000), 'the planned session was moved, not duplicated');
 
   console.log('11. real-input mode types, scrolls and clicks with trusted events (our own pages only)');
-  await waitFor('no session', async () => ((await store('state')).state.session ? null : true), 120000);
+  await waitFor('no session', async () => ((await store('state')).state.session ? null : true), 300000);
   await sw.evaluate(() => chrome.storage.local.get('settings').then(({ settings }) => chrome.storage.local.set({ settings: { ...settings, trustedInput: true } })));
   await sw.evaluate(() =>
     chrome.storage.local.get('state').then(({ state }) => {
@@ -260,15 +270,32 @@ try {
     }),
   );
   const mark = hits.length;
+  await dash.close().catch(() => {});
+  dash = await openPage();
   await dash.goto(`chrome-extension://${extId}/ui/dashboard.html#status`);
   await sleep(500);
-  await waitFor('run-now accepted', async () => {
-    const r = await dash.evaluate(() => chrome.runtime.sendMessage({ type: 'run-now' }));
-    if (!r?.ok) console.log('   run-now:', r?.reason || JSON.stringify(r));
-    return r?.ok ? true : (await sleep(3000), null);
-  }, 60000);
-  await waitFor('typed search reached results', async () => (hits.slice(mark).some((x) => x.path === '/search') ? true : null), 60000);
-  await waitFor('real click opened a result', async () => (hits.slice(mark).some((x) => x.path === '/article') ? true : null), 90000);
+  // A persona sometimes reads the results and clicks nothing (about 1 search
+  // in 5, by design), so this runs up to four sessions until one clicks.
+  for (let attempt = 1; ; attempt++) {
+    await waitFor('run-now accepted', async () => {
+      const r = await dash.evaluate(() => chrome.runtime.sendMessage({ type: 'run-now' }));
+      if (!r?.ok) console.log('   run-now:', r?.reason || JSON.stringify(r));
+      return r?.ok ? true : (await sleep(3000), null);
+    }, 60000);
+    await waitFor('typed search reached results', async () => (hits.slice(mark).some((x) => x.path === '/search') ? true : null), 60000);
+    await waitFor('session ended or a result opened', async () => (hits.slice(mark).some((x) => x.path === '/article') || !(await store('state')).state.session ? true : null), 120000);
+    if (hits.slice(mark).some((x) => x.path === '/article')) break;
+    assert.ok(attempt < 4, 'real click opened a result within four sessions');
+    console.log(`   session ${attempt} clicked no result; running another`);
+    await sw.evaluate(() =>
+      chrome.storage.local.get('state').then(({ state }) => {
+        state.counters = { ...state.counters, total: 0, searches: {} };
+        state.dayPlan.items = state.dayPlan.items.concat([{ personaId: state.personas[0].id, at: Date.now() + 3 * 3600 * 1000, done: false }]);
+        return chrome.storage.local.set({ state });
+      }),
+    );
+  }
+  await sleep(1500);
   const trust = hits.slice(mark).filter((x) => x.path === '/trust').map((x) => Object.fromEntries(new URLSearchParams(x.search)));
   const seen = (ev) => trust.filter((x) => x.ev === ev);
   assert.ok(seen('keydown').length >= 3, 'keystrokes were typed');

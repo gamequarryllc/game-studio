@@ -1,7 +1,7 @@
 // Runs only inside the noise tab (the background injects it there and
 // nowhere else). It reads the page like a person would: waits, scrolls,
 // then reports which ordinary link it would open next. It never clicks ads.
-// In the opt-in real-input mode it asks the background for real wheel and
+// In real-input mode it asks the background for real wheel and
 // click input on this tab (and reports where the search box is); otherwise
 // it scrolls with script and the background navigates.
 // SPDX-License-Identifier: GPL-3.0-or-later

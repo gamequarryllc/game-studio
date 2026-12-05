@@ -1,4 +1,4 @@
-// Opt-in "real input" mode (proof of concept, off by default).
+// "Real input" mode (on by default, switch in Settings).
 //
 // Ordinary extension scripts can only fake input: their scrolls and clicks
 // carry isTrusted=false, and a search typed by setting a box's value leaves

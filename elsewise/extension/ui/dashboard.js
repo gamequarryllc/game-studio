@@ -457,15 +457,8 @@ function renderSettings() {
     select('intensity', 'Noise volume', 'How many sessions each persona has per day. Search caps always apply.', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']]),
     toggle('cleanHistory', 'Keep my history clean', 'Removes noise pages from your local browser history after each session. Pages you visited yourself are never removed. Nothing is deleted on any server.'),
     toggle('adClicks', 'Ad clicks', 'Always off in this version. Elsewise never clicks ads.', { disabled: true }),
-    // Experimental (proof of concept): needs the optional "debugger" permission, asked for here.
-    h('div', { class: 'setting' }, h('div', {}, h('div', { style: 'font-weight:600' }, 'Real input (experimental)'), h('div', { class: 'd' }, 'Personas type searches, scroll with the wheel and click links with real browser input in their own tab, instead of script. It never moves your pointer or types into your windows. Chrome shows a "debugging this browser" bar while it runs; cancelling it switches back. Chrome-based browsers only. Same caps and bot-check stops as always.')), h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: !!s.trustedInput, disabled: !navigator.userAgent.includes('Chrome'), 'aria-label': 'Real input (experimental)', onchange: async (e) => {
-      if (e.target.checked) {
-        const ok = await api.permissions.request({ permissions: ['debugger'] }).catch(() => false);
-        if (!ok) {
-          e.target.checked = false;
-          return;
-        }
-      }
+    // Real input: the "debugger" permission is granted at install; this switch turns it off.
+    h('div', { class: 'setting' }, h('div', {}, h('div', { style: 'font-weight:600' }, 'Real input'), h('div', { class: 'd' }, 'Personas type searches, scroll with the wheel and click links with real browser input in their own tab, instead of script. It never moves your pointer or types into your windows. Chrome shows a "debugging this browser" bar while it runs; cancelling it switches back. Chrome-based browsers only. Same caps and bot-check stops as always.')), h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: !!s.trustedInput, disabled: !navigator.userAgent.includes('Chrome'), 'aria-label': 'Real input', onchange: async (e) => {
       await saveSettings({ trustedInput: e.target.checked });
     } }), h('span', {}))),
     h('div', { class: 'setting' }, h('div', {}, h('div', { style: 'font-weight:600' }, 'Extra blocked words'), h('div', { class: 'd' }, 'Comma-separated. No search is made and no link is opened if it contains one of these. Adult, illegal, violent, drug, gambling and sensitive personal topics are already blocked.')), h('div', { style: 'display:flex;gap:8px' }, words, h('button', { class: 'btn small', type: 'button', onclick: () => saveSettings({ extraBlocked: words.value.split(',').map((w) => w.trim()).filter(Boolean) }) }, 'Save'))),

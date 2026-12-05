@@ -1,7 +1,10 @@
-# Real input mode (proof of concept)
+# Real input mode
 
-**Status:** experimental, off by default, on its own branch. Not merged into
-the default build while the legal review of this feature is open.
+**Status:** on by default in Chrome-based browsers (owner's decision,
+2026-12-05, after reading the legal review). Turn it off in **Settings → Real
+input**. The `debugger` permission is requested at install, so Chrome lists
+"Access the page debugger backend" among the extension's permissions.
+Firefox has no `chrome.debugger` and always uses the normal method.
 
 ## What it changes
 
@@ -11,7 +14,7 @@ results address. All of that is visible to any page: script-made events
 carry `isTrusted = false`, a search that arrives without anyone typing
 leaves no keystrokes, and nothing ever clicks.
 
-With **Settings → Real input (experimental)** turned on:
+With **Settings → Real input** on (the default):
 
 - **Searches** open the engine's home page. The pointer moves to the search
   box, clicks it and types the query key by key, with occasional slips that
