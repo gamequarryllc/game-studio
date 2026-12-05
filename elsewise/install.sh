@@ -11,24 +11,45 @@ DEST="${XDG_DATA_HOME:-$HOME/.local/share}/elsewise"
 command -v python3 >/dev/null 2>&1 || { echo "Elsewise needs Python 3.9 or newer (sudo apt install python3)."; exit 1; }
 python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' || { echo "Elsewise needs Python 3.9 or newer."; exit 1; }
 
+# Update a folder's contents in place. The folder itself is kept, because
+# a browser that loaded it as an unpacked extension (and a Flatpak
+# browser's sandbox shortcut to it) breaks if the folder is replaced.
+sync_dir() {
+  mkdir -p "$2"
+  find "$2" -mindepth 1 -delete
+  cp -R "$1/." "$2/"
+}
+
 mkdir -p "$DEST"
-rm -rf "$DEST/extension" "$DEST/app"
-cp -R "$HERE/extension" "$DEST/extension"
+rm -rf "$DEST/app"
+sync_dir "$HERE/extension" "$DEST/extension"
 cp -R "$HERE/app" "$DEST/app"
 rm -rf "$DEST/app/tests"
 
 cd "$DEST/app"
 REPORT=$(PYTHONPATH="$DEST/app" python3 -m elsewise_app install "$@")
 FLATPAK_OK=$(printf '%s' "$REPORT" | python3 -c 'import json,sys; print(" ".join(f["id"] for f in json.load(sys.stdin).get("flatpak", []) if f["python"] is not False))')
+FLATPAK_ALL=$(printf '%s' "$REPORT" | python3 -c 'import json,sys; print(" ".join(f["id"] for f in json.load(sys.stdin).get("flatpak", [])))')
 FLATPAK_NOPY=$(printf '%s' "$REPORT" | python3 -c 'import json,sys; print(" ".join(f["id"] for f in json.load(sys.stdin).get("flatpak", []) if f["python"] is False))')
+
+# A Flatpak browser can't see ~/.local/share, only its own folder, so it
+# gets its own copy of the extension there.
+for id in $FLATPAK_ALL; do
+  sync_dir "$HERE/extension" "$HOME/.var/app/$id/data/elsewise/extension"
+done
 
 echo
 echo "Elsewise is installed."
 echo
-echo "Last step, add the extension to your browser:"
+echo "Last step, add the extension to your browser (only the first time; after"
+echo "an update, just click the reload arrow on Elsewise in chrome://extensions):"
 echo "  Chrome, Brave, Edge or Chromium:"
 echo "    1. Open chrome://extensions and turn on Developer mode (top right)."
-echo "    2. Click 'Load unpacked' and choose: $DEST/extension"
+for id in $FLATPAK_ALL; do
+  echo "    2. ($id, a Flatpak) Click 'Load unpacked', press Ctrl+L and paste:"
+  echo "         $HOME/.var/app/$id/data/elsewise/extension"
+done
+echo "    2. Otherwise: click 'Load unpacked' and choose: $DEST/extension"
 echo "  Firefox: see docs/install-linux.md (Firefox needs a signed build)."
 echo
 if [ -n "$FLATPAK_OK" ]; then
