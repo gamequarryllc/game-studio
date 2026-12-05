@@ -9,7 +9,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
-import { makeData, generatePersona, evolvePersona, isRetired } from '../../extension/engine/personas.js';
+import { makeData, generatePersona, evolvePersona, isRetired, typingHabits } from '../../extension/engine/personas.js';
+import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
 import { planDay, planSession } from '../../extension/engine/planner.js';
 import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL } from '../../extension/engine/behavior.js';
 import { blockedTermList } from '../../extension/engine/text.js';
@@ -57,7 +58,14 @@ for (let k = 0; k < installs; k++) {
           const ranks = Array.from({ length: clicks }, () => pickRank(rng, MODEL.rankWeights.length) + 1);
           const dwell = ranks.map(() => sampleDwellSeconds(rng, { speed: p.habits.readSpeed }));
           lines.push(JSON.stringify({ source: 'persona', user: `${install}:${p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell }));
-          t += (8 + dwell.reduce((a, b) => a + b, 0) + rng.int(5, 40)) * 1000;
+          // Same steps as the runtime: type the query, scan the results page
+          // (engine.js: 35% of a dwell, at least 3 s), then for each click a
+          // page load, the read, and Back.
+          const { typist } = typingHabits(p);
+          const typingMs = typingPlan(rng, q, typist, samplePace(rng)).reduce((a, k) => a + k.delay, 0) + 300 + rng.next() * 900;
+          const serpScan = Math.max(3, Math.round(sampleDwellSeconds(rng, { speed: p.habits.readSpeed }) * 0.35));
+          const perClick = dwell.reduce((a, b) => a + b + rng.range(1, 3) + rng.range(1, 2), 0);
+          t += typingMs + (rng.range(1, 3) + serpScan + perClick) * 1000;
         }
       }
     }
