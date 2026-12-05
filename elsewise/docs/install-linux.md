@@ -43,7 +43,8 @@ PYTHONPATH=~/.local/share/elsewise/app python3 -m elsewise_app status
 
 - **"Background app not connected".** Run the status command. If there is no heartbeat, check the host is registered: `ls ~/.config/google-chrome/NativeMessagingHosts/` should list `elsewise.native_host.json`. Re-run `./install.sh` after moving the extension folder.
 - **The browser keeps not opening when closed.** The app only opens it between 08:00 and 23:00, not on battery or metered connections, and gives up for the day after 3 tries if the extension doesn't answer. Settings are in `~/.local/share/elsewise/config.json`; the log is `~/.local/share/elsewise/app.log`.
-- **Flatpak or Snap browsers.** Sandboxed browsers may not be allowed to start native hosts. The extension still works on its own; only the auto-open and the pause checks need the app.
+- **Flatpak browsers** (the Pop!_OS Shop and Flathub install these). The installer spots them and registers the app inside the browser's own folder. A sandboxed browser also needs permission to start programs outside its sandbox; the installer prints the one command for it, for example `flatpak override --user --talk-name=org.freedesktop.Flatpak com.google.Chrome`. Run it once, then fully quit and reopen the browser. Check with `flatpak list --app` if you're not sure which kind you have.
+- **Snap browsers** can't start native hosts. The extension still works on its own; only the auto-open and the pause checks need the app.
 
 ## Uninstall
 

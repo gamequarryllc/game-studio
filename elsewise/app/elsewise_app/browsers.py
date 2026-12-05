@@ -23,6 +23,15 @@ class Browser:
     windows_reg: Optional[str] = None  # registry path for native hosts
     mac_app: Optional[str] = None
     windows_exe: List[str] = field(default_factory=list)
+    flatpak_id: Optional[str] = None
+    flatpak_native_dir: Optional[str] = None  # inside ~/.var/app/<id>/
+
+    def flatpak_dir(self) -> Optional[Path]:
+        """The Flatpak's own folder, if this browser is installed as a Flatpak."""
+        if platform() != "linux" or not self.flatpak_id:
+            return None
+        d = HOME / ".var" / "app" / self.flatpak_id
+        return d if d.is_dir() else None
 
     def find_command(self) -> Optional[List[str]]:
         p = platform()
@@ -63,22 +72,26 @@ BROWSERS: List[Browser] = [
     Browser("chrome", "Google Chrome", "chromium", ["google-chrome", "google-chrome-stable"], ["chrome", "google-chrome"],
             {"linux": [_cfg("google-chrome", "NativeMessagingHosts")], "mac": [MAC_SUPPORT / "Google" / "Chrome" / "NativeMessagingHosts"]},
             r"Software\Google\Chrome\NativeMessagingHosts", "Google Chrome",
-            [r"%ProgramFiles%\Google\Chrome\Application\chrome.exe", r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"]),
+            [r"%ProgramFiles%\Google\Chrome\Application\chrome.exe", r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"],
+            "com.google.Chrome", "config/google-chrome/NativeMessagingHosts"),
     Browser("chromium", "Chromium", "chromium", ["chromium", "chromium-browser"], ["chromium", "chromium-browser"],
             {"linux": [_cfg("chromium", "NativeMessagingHosts")], "mac": [MAC_SUPPORT / "Chromium" / "NativeMessagingHosts"]},
-            r"Software\Chromium\NativeMessagingHosts", "Chromium"),
+            r"Software\Chromium\NativeMessagingHosts", "Chromium", [], "org.chromium.Chromium", "config/chromium/NativeMessagingHosts"),
     Browser("brave", "Brave", "chromium", ["brave-browser", "brave"], ["brave", "brave-browser"],
             {"linux": [_cfg("BraveSoftware", "Brave-Browser", "NativeMessagingHosts")], "mac": [MAC_SUPPORT / "BraveSoftware" / "Brave-Browser" / "NativeMessagingHosts"]},
             r"Software\BraveSoftware\Brave-Browser\NativeMessagingHosts", "Brave Browser",
-            [r"%ProgramFiles%\BraveSoftware\Brave-Browser\Application\brave.exe"]),
+            [r"%ProgramFiles%\BraveSoftware\Brave-Browser\Application\brave.exe"],
+            "com.brave.Browser", "config/BraveSoftware/Brave-Browser/NativeMessagingHosts"),
     Browser("edge", "Microsoft Edge", "chromium", ["microsoft-edge", "microsoft-edge-stable"], ["msedge", "microsoft-edge"],
             {"linux": [_cfg("microsoft-edge", "NativeMessagingHosts")], "mac": [MAC_SUPPORT / "Microsoft Edge" / "NativeMessagingHosts"]},
             r"Software\Microsoft\Edge\NativeMessagingHosts", "Microsoft Edge",
-            [r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"]),
+            [r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"],
+            "com.microsoft.Edge", "config/microsoft-edge/NativeMessagingHosts"),
     Browser("firefox", "Firefox", "firefox", ["firefox", "firefox-esr"], ["firefox", "firefox-esr", "firefox-bin"],
             {"linux": [HOME / ".mozilla" / "native-messaging-hosts"], "mac": [MAC_SUPPORT / "Mozilla" / "NativeMessagingHosts"]},
             r"Software\Mozilla\NativeMessagingHosts", "Firefox",
-            [r"%ProgramFiles%\Mozilla Firefox\firefox.exe"]),
+            [r"%ProgramFiles%\Mozilla Firefox\firefox.exe"],
+            "org.mozilla.firefox", ".mozilla/native-messaging-hosts"),
 ]
 
 

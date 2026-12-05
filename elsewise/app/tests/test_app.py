@@ -208,3 +208,26 @@ def test_cli_status_and_pause(capsys):
     assert ipc.take_commands()[0]["minutes"] == 15
     main(["status"])
     assert "seconds_since_heartbeat" in capsys.readouterr().out
+
+
+def test_flatpak_browser_gets_sandbox_launcher(home):
+    if sys.platform.startswith("win") or sys.platform == "darwin":
+        pytest.skip("Linux only")
+    import importlib
+
+    flat = Path(os.environ["HOME"]) / ".var" / "app" / "com.google.Chrome"
+    flat.mkdir(parents=True)
+    from elsewise_app import browsers, install
+
+    importlib.reload(browsers)
+    importlib.reload(install)
+    report = install.install(["chrome"], with_autostart=False)
+    files = report["browsers"]["chrome (flatpak)"]
+    manifest = json.loads(Path(files[0]).read_text())
+    assert files[0].startswith(str(flat / "config" / "google-chrome" / "NativeMessagingHosts"))
+    shim = Path(manifest["path"])
+    assert str(shim).startswith(str(flat)) and os.access(shim, os.X_OK)
+    assert f'flatpak-spawn --host "{report["launcher"]}"' in shim.read_text()
+    assert report["flatpak_commands"] == ["flatpak override --user --talk-name=org.freedesktop.Flatpak com.google.Chrome"]
+    install.uninstall()
+    assert not Path(files[0]).exists() and not shim.exists()

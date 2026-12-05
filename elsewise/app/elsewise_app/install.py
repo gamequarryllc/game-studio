@@ -56,21 +56,57 @@ def register(b: browsers.Browser, launcher: Path, extra_chrome_ids: Optional[Lis
     return written
 
 
+FLATPAK_LAUNCHER = "elsewise-native-host-flatpak"
+
+
+def flatpak_override_command(b: browsers.Browser) -> str:
+    return f"flatpak override --user --talk-name=org.freedesktop.Flatpak {b.flatpak_id}"
+
+
+def register_flatpak(b: browsers.Browser, launcher: Path, extra_chrome_ids: Optional[List[str]] = None) -> List[str]:
+    """A Flatpak browser is sandboxed: it reads host registrations from its own
+    folder and can only start programs outside the sandbox through
+    flatpak-spawn --host. We put a small launcher inside its folder that does
+    exactly that, and register it there. (The browser also needs permission
+    to use flatpak-spawn; see flatpak_override_command.)"""
+    root = b.flatpak_dir()
+    if not root or not b.flatpak_native_dir:
+        return []
+    inner = root / "data" / "elsewise"
+    inner.mkdir(parents=True, exist_ok=True)
+    shim = inner / FLATPAK_LAUNCHER
+    shim.write_text(f'#!/bin/sh\nexec flatpak-spawn --host "{launcher}" "$@"\n')
+    shim.chmod(shim.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    d = root / b.flatpak_native_dir
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / f"{NATIVE_HOST_NAME}.json"
+    f.write_text(json.dumps(host_manifest(b.kind, str(shim), extra_chrome_ids), indent=2))
+    return [str(f)]
+
+
 def unregister(b: browsers.Browser) -> None:
     for d in b.native_dirs.get(platform(), []):
         (d / f"{NATIVE_HOST_NAME}.json").unlink(missing_ok=True)
+    root = b.flatpak_dir()
+    if root and b.flatpak_native_dir:
+        (root / b.flatpak_native_dir / f"{NATIVE_HOST_NAME}.json").unlink(missing_ok=True)
+        (root / "data" / "elsewise" / FLATPAK_LAUNCHER).unlink(missing_ok=True)
 
 
 def install(selected: Optional[List[str]] = None, extra_chrome_ids: Optional[List[str]] = None, with_autostart: bool = True) -> Dict:
     pythonpath = str(Path(__file__).resolve().parent.parent)
     launcher = write_host_launcher(pythonpath)
-    targets = [browsers.by_id(i) for i in selected] if selected else browsers.installed()
+    targets = [browsers.by_id(i) for i in selected] if selected else [b for b in browsers.BROWSERS if b.find_command() or b.flatpak_dir()]
     targets = [t for t in targets if t]
     if not targets:  # nothing found: register for all, harmless
         targets = list(browsers.BROWSERS)
-    report = {"launcher": str(launcher), "browsers": {}, "autostart": None}
+    report = {"launcher": str(launcher), "browsers": {}, "autostart": None, "flatpak_commands": []}
     for b in targets:
         report["browsers"][b.id] = register(b, launcher, extra_chrome_ids)
+        flat = register_flatpak(b, launcher, extra_chrome_ids)
+        if flat:
+            report["browsers"][f"{b.id} (flatpak)"] = flat
+            report["flatpak_commands"].append(flatpak_override_command(b))
     cfg = config.load()
     cfg["browsers"] = [b.id for b in targets]
     config.save(cfg)
