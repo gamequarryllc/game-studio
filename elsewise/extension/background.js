@@ -11,11 +11,6 @@ const TICK = 'elsewise-tick';
 
 async function setup() {
   await api.alarms.create(TICK, { periodInMinutes: 1, delayInMinutes: 0.1 });
-  try {
-    api.idle.setDetectionInterval(60);
-  } catch {
-    /* not supported everywhere */
-  }
   connectNative();
 }
 

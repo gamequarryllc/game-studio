@@ -37,14 +37,6 @@ test('dwell times are Weibull with negative aging: many quick leaves, a long tai
   assert.ok(xs[0] >= MODEL.dwell.minSeconds && xs[xs.length - 1] <= MODEL.dwell.maxSeconds);
 });
 
-test('slowdown stretches dwell time', () => {
-  const a = makeRng(3);
-  const b = makeRng(3);
-  const fast = sampleDwellSeconds(a, { slowdown: 1 });
-  const slow = sampleDwellSeconds(b, { slowdown: 2 });
-  assert.ok(slow >= fast);
-});
-
 test('scroll plan puts most time on the first screen', () => {
   const rng = makeRng(4);
   let first = 0;

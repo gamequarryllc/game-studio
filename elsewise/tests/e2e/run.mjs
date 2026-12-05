@@ -110,7 +110,6 @@ try {
 
   console.log('3. a noise session runs in its own window and respects guardrails');
   // Headless Chrome can report the user as "active"; make starts deterministic.
-  await sw.evaluate(() => chrome.storage.local.get('settings').then(({ settings }) => chrome.storage.local.set({ settings: { ...settings, slowWhenActive: false } })));
   await sw.evaluate(() =>
     chrome.storage.local.get('state').then(({ state }) => {
       const p = state.personas[0];

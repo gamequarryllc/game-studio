@@ -10,7 +10,7 @@ Elsewise only reads and browses. Every rule below is enforced in code and, where
 | Never commits you to anything | It never types, submits forms or clicks buttons. Links to sign-out, sign-in, account, settings, checkout, cart, sign-up, share, delete, payment and downloads are never opened |
 | Topic blocklist | Adult, illegal, violent, drug, self-harm, gambling and sensitive personal topics (health, pregnancy, sexuality, religion, politics, debt, legal trouble) are blocked in generated queries and in links. You can add words in Settings |
 | Polite volume | At most 15 searches per persona and 60 in total per day; low pacing; quiet hours |
-| Doesn't get in your way | Slows down while you use the computer and never opens a window in front of you then. The noise tab is muted. Pop-ups from noise pages are closed |
+| Doesn't get in your way | Opens its window behind yours without taking focus, and keeps its own pace whether or not you are using the computer, so persona timing never depends on you. The noise tab is muted. Pop-ups from noise pages are closed |
 | Rests when it should | With the background app: pauses on battery, metered connections, CPU above 60%, full-screen apps (X11) and when the microphone is in use |
 | Clean history | Noise visits are removed from local history after each session, except pages you had visited yourself. Nothing is deleted on any server |
 | No deletion or opt-out requests | They would confirm which data is real |

@@ -25,13 +25,6 @@ function token() {
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
-async function userIsActive() {
-  try {
-    return (await api.idle.queryState(60)) === 'active';
-  } catch {
-    return false;
-  }
-}
 
 /** Reasons the computer says we should rest (from the background app). */
 export function pauseReasons(state, now = Date.now()) {
@@ -169,12 +162,8 @@ export async function tick() {
   const item = await nextDueItem(now);
   if (!item) return;
 
-  if (settings.slowWhenActive && (await userIsActive())) {
-    // While you are using the computer it keeps going, just slower: a due
-    // session may start a few minutes late, pages are read at half pace,
-    // and the window opens behind yours without taking focus.
-    if (!rng.chance(0.35)) return;
-  }
+  // Your own activity changes nothing: personas keep their own pace, so
+  // their timing doesn't depend on you. The window opens behind yours.
 
   const persona = state.personas.find((p) => p.id === item.personaId);
   if (!persona) return;
@@ -280,7 +269,6 @@ export async function onTabComplete(tabId, url) {
   const data = await loadData();
   const settings = await getSettings();
   const persona = state.personas.find((p) => p.id === s.personaId);
-  const active = settings.slowWhenActive && (await userIsActive());
   const tk = token();
   let task;
   let waitMs;
@@ -289,8 +277,7 @@ export async function onTabComplete(tabId, url) {
     task = { kind: 'reader', token: tk, waitSeconds: 5, reader };
     waitMs = 60 * 1000;
   } else {
-    const slowdown = active ? 2 : 1;
-    let dwell = sampleDwellSeconds(rng, { speed: persona?.habits.readSpeed ?? 1, slowdown });
+    let dwell = sampleDwellSeconds(rng, { speed: persona?.habits.readSpeed ?? 1 });
     if (s.step === 'serp') dwell = Math.max(3, Math.round(dwell * 0.35)); // results pages are scanned, not read
     const plan = scrollPlan(rng, dwell, 8);
     const wantsLink =

@@ -11,7 +11,6 @@ export const DEFAULT_SETTINGS = {
   personaCount: 4, // 3 to 6
   intensity: 'medium', // low | medium | high
   cleanHistory: true,
-  slowWhenActive: true,
   extraBlocked: [],
   pausedUntil: 0,
   adClicks: false, // v1: always off, the switch is disabled in the UI

@@ -122,7 +122,7 @@ function renderStatus() {
     body = 'Before any noise, Elsewise reads your Google and Meta ad profiles once in its own window. That is the "before" picture every score is compared to.';
   } else if (st.session) {
     title = st.session.kind === 'measure' ? 'Reading your ad profiles' : 'Making noise';
-    body = `A persona is browsing in the separate Elsewise window${s.watchMode ? ' (you can watch it)' : ' (hidden)'}. Your own tabs are never read or touched, and it slows down while you use the computer.`;
+    body = `A persona is browsing in the separate Elsewise window${s.watchMode ? ' (you can watch it)' : ' (hidden)'}. Your own tabs are never read or touched.`;
   } else {
     title = 'Running';
     const next = st.dayPlan?.items?.find((i) => !i.done && i.at > now);
@@ -139,13 +139,11 @@ function renderStatus() {
   const rule = (label, hit, known) => h('div', { style: 'display:flex;justify-content:space-between;align-items:center;font-size:14px;min-height:28px' }, h('span', {}, label), h('span', { class: `pill ${!known ? 'grey' : hit ? 'warn' : ''}` }, !known ? 'Needs app' : hit ? 'Paused' : 'OK'));
   fill(
     $('st-rules'),
-    rule('You use the computer', false, true),
     rule('On battery', fresh && c.onBattery, fresh),
     rule('Metered connection', fresh && c.metered, fresh),
     rule('Computer is busy', fresh && c.cpuHigh, fresh),
     rule('Full-screen app or call', fresh && (c.fullscreen || c.inCall), fresh),
   );
-  $('st-rules').firstChild.lastChild.textContent = 'Slows down';
   $('st-app').textContent = fresh ? 'Background app connected.' : 'Background app not connected. Install it to pause on battery and calls, and to run when the browser is closed.';
 
   const ses = st.session;
@@ -331,7 +329,6 @@ function renderSettings() {
     toggle('watchMode', 'Watch mode', 'Show the noise window so you can see it working. Turn off to keep it minimized.'),
     select('personaCount', 'Personas', 'How many storylines run at once. Changes take effect within a minute.', [[3, '3'], [4, '4'], [5, '5'], [6, '6']]),
     select('intensity', 'Noise volume', 'How many sessions each persona has per day. Search caps always apply.', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']]),
-    toggle('slowWhenActive', 'Slow down while I use the computer', 'Sessions start a little later and read at half pace while you are active. The window opens behind yours.'),
     toggle('cleanHistory', 'Keep my history clean', 'Removes noise pages from your local browser history after each session. Pages you visited yourself are never removed. Nothing is deleted on any server.'),
     toggle('adClicks', 'Ad clicks', 'Always off in this version. Elsewise never clicks ads.', { disabled: true }),
     h('div', { class: 'setting' }, h('div', {}, h('div', { style: 'font-weight:600' }, 'Extra blocked words'), h('div', { class: 'd' }, 'Comma-separated. No search is made and no link is opened if it contains one of these. Adult, illegal, violent, drug, gambling and sensitive personal topics are already blocked.')), h('div', { style: 'display:flex;gap:8px' }, words, h('button', { class: 'btn small', type: 'button', onclick: () => saveSettings({ extraBlocked: words.value.split(',').map((w) => w.trim()).filter(Boolean) }) }, 'Save'))),

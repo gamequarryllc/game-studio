@@ -80,12 +80,11 @@ export function weibull(rng, shape, scale) {
 
 /**
  * Seconds to stay on a page. `speed` > 1 reads faster (persona habit),
- * `slowdown` > 1 stretches everything (user is active).
  */
-export function sampleDwellSeconds(rng, { speed = 1, slowdown = 1 } = {}) {
+export function sampleDwellSeconds(rng, { speed = 1 } = {}) {
   const d = MODEL.dwell;
-  const s = (weibull(rng, d.shape, d.scaleSeconds) / speed) * slowdown;
-  return Math.round(Math.min(d.maxSeconds * slowdown, Math.max(d.minSeconds, s)));
+  const s = weibull(rng, d.shape, d.scaleSeconds) / speed;
+  return Math.round(Math.min(d.maxSeconds, Math.max(d.minSeconds, s)));
 }
 
 /**
