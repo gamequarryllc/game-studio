@@ -3,7 +3,10 @@
 // bot-check page and a fake ad-profile page.
 import http from 'node:http';
 
-const page = (title, body) => `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title></head><body style="font:16px sans-serif;max-width:760px;margin:auto">${body}</body></html>`;
+// Every page reports whether keyboard, wheel and click events were real
+// (isTrusted), so the real-input check can confirm it on our own pages.
+const recorder = `<script>for (const t of ['keydown', 'wheel', 'click']) addEventListener(t, (e) => fetch('/trust?ev=' + t + '&t=' + (e.isTrusted ? 1 : 0), { keepalive: true }), true);</script>`;
+const page = (title, body) => `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>${recorder}</head><body style="font:16px sans-serif;max-width:760px;margin:auto">${body}</body></html>`;
 const para = (n) => Array.from({ length: n }, (_, i) => `<p>Paragraph ${i + 1}. ${'Lorem ipsum dolor sit amet. '.repeat(30)}</p>`).join('');
 
 export function startServer() {
@@ -40,6 +43,13 @@ export function startServer() {
     }
     if (url.pathname === '/adtopics') {
       return send(page('Ad preferences', `<h1>Ad preferences</h1><h2>Ad topics</h2><ul>${['Cycling', 'Photography', 'Travel Gear'].map((t) => `<li>${t}</li>`).join('')}</ul>`));
+    }
+    if (url.pathname === '/trust') {
+      res.writeHead(204);
+      return res.end();
+    }
+    if (url.pathname === '/home') {
+      return send(page('Search home', `<h1>Search</h1><form action="/search"><input name="q" autofocus style="width:400px;font-size:18px"></form>${para(1)}`));
     }
     if (url.pathname === '/captcha') {
       return send(page('Sorry', '<h1>Our systems have detected unusual traffic from your computer network.</h1>'));
