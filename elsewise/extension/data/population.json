@@ -29,5 +29,6 @@
     "Nadia", "Carl", "Ruth", "Jamal", "Ivy", "Mateo", "Dana", "Rosa", "Pete", "Aiyana",
     "Lucas", "Mei", "Frances", "Andre", "Tess", "Raj", "Bonnie", "Eli", "Yusuf", "June",
     "Hector", "Molly", "Darnell", "Sofia", "Glen", "Anika", "Walt", "Bianca", "Kofi", "Edie"
-  ]
+  ],
+  "cityTimeZones": {"New York": "America/New_York", "Los Angeles": "America/Los_Angeles", "Chicago": "America/Chicago", "Dallas": "America/Chicago", "Houston": "America/Chicago", "Atlanta": "America/New_York", "Washington DC": "America/New_York", "Philadelphia": "America/New_York", "Miami": "America/New_York", "Phoenix": "America/Phoenix", "Boston": "America/New_York", "Seattle": "America/Los_Angeles", "Minneapolis": "America/Chicago", "San Diego": "America/Los_Angeles", "Denver": "America/Denver", "Tampa": "America/New_York", "Charlotte": "America/New_York", "Portland": "America/Los_Angeles", "Austin": "America/Chicago", "Nashville": "America/Chicago", "Columbus": "America/New_York", "Raleigh": "America/New_York", "Salt Lake City": "America/Denver", "Kansas City": "America/Chicago", "Pittsburgh": "America/New_York"}
 }

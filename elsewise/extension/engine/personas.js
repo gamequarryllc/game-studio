@@ -9,6 +9,59 @@ import { sampleTypist, TYPIST } from './humanInput.js';
 const DAY = 24 * 60 * 60 * 1000;
 
 /**
+ * "Plausible alternative selves" (red team round 5). An AI given one real
+ * history plus a day of noise picked out every persona search: unrelated
+ * one-off topics, a home city on the other coast. So personas now live in
+ * the user's own region, start next to the user's own topics, take on
+ * medium and far interests only later and gradually, and every new
+ * interest grows out of one the persona already has.
+ */
+export const ALT_SELF = {
+  tierShare: { near: 0.4, medium: 0.4, far: 0.2 },
+  // Days after creation an interest of each tier starts.
+  startDays: { near: [0, 4], medium: [4, 21], far: [14, 45] },
+  rampDays: 14, // an interest grows from a trickle to full weight over two weeks
+  rampFloor: 0.15,
+  firstArcDays: [10, 25], // no life event on day one
+  travelChance: 0.05, // local searches sometimes name another city
+};
+
+/** Cities in the user's region (same IANA time zone), else the whole list. */
+export function regionCities(pop, timeZone) {
+  const m = pop.cityTimeZones || {};
+  const own = timeZone ? pop.cities.filter(([n]) => m[n] === timeZone) : [];
+  return own.length ? own : pop.cities;
+}
+
+const shares = (a, b) => (a.areas || []).some((x) => (b.areas || []).includes(x));
+
+/**
+ * Tier of every topic relative to the user's own topics: 'own' (never given
+ * to a persona, it would only reinforce the real profile), 'near' (shares an
+ * area with an own topic), 'medium' (shares an area with a near one), 'far'.
+ * With no known user topics everything is 'medium'.
+ */
+export function topicTiers(topics, ownIds = []) {
+  const tiers = new Map();
+  const own = topics.filter((t) => ownIds.includes(t.id));
+  if (!own.length) {
+    for (const t of topics) tiers.set(t.id, 'medium');
+    return tiers;
+  }
+  for (const t of topics) tiers.set(t.id, ownIds.includes(t.id) ? 'own' : own.some((o) => shares(o, t)) ? 'near' : null);
+  const near = topics.filter((t) => tiers.get(t.id) === 'near');
+  for (const t of topics) if (!tiers.get(t.id)) tiers.set(t.id, near.some((n) => shares(n, t)) ? 'medium' : 'far');
+  return tiers;
+}
+
+/** How much of its weight an interest has right now (0 before it starts). */
+export function interestRamp(it, now) {
+  if (it.startAt == null) return 1; // interests from before round 5
+  if (now < it.startAt) return 0;
+  return Math.min(1, Math.max(ALT_SELF.rampFloor, (now - it.startAt) / (ALT_SELF.rampDays * DAY)));
+}
+
+/**
  * How this persona types: words per minute, slips, rollover (Dhakal et al.
  * 2018) and the share of searches sent with a typo left in. Derived from the
  * persona's seed on its own random stream, so older personas get one too and
@@ -76,7 +129,7 @@ export function generatePersona(data, opts = {}) {
   const age = rng.int(band.min, band.max);
   const lifeStage = rng.weighted(pop.lifeStages[band.id]);
   const employed = pop.employedStages.includes(lifeStage);
-  const city = rng.weighted(pop.cities);
+  const city = rng.weighted(regionCities(pop, opts.timeZone));
   const names = pop.firstNames.filter((n) => !(opts.takenNames || []).includes(n));
   const name = rng.pick(names.length ? names : pop.firstNames);
 
@@ -100,11 +153,24 @@ export function generatePersona(data, opts = {}) {
 
   const blocked = opts.blocked || [];
   const pool = data.topics.filter((t) => eligible(t, band.id) && !overlapsReal(t, opts.avoidLabels) && !itemBlocked(t, blocked));
-  const nInterests = Math.min(pool.length, rng.int(5, 12));
-  const interests = rng
-    .shuffle(pool)
-    .slice(0, nInterests)
-    .map((t) => ({ topicId: t.id, weight: rng.range(0.2, 1) }));
+  const tiers = topicTiers(data.topics, opts.userTopics || []);
+  const byTier = { near: [], medium: [], far: [] };
+  for (const t of rng.shuffle(pool)) byTier[tiers.get(t.id)]?.push(t);
+  const nInterests = Math.min(pool.length - (pool.filter((t) => tiers.get(t.id) === 'own').length), rng.int(5, 12));
+  const want = { near: Math.round(nInterests * ALT_SELF.tierShare.near), far: nInterests >= 6 ? Math.max(1, Math.round(nInterests * ALT_SELF.tierShare.far)) : 0 };
+  want.medium = nInterests - want.near - want.far;
+  const chosen = [];
+  for (const tier of ['near', 'medium', 'far']) {
+    for (const t of byTier[tier].slice(0, want[tier])) chosen.push({ t, tier });
+  }
+  // Top up from any tier if one ran short (small catalogue, few eligible topics).
+  for (const tier of ['medium', 'near', 'far']) {
+    for (const t of byTier[tier]) if (chosen.length < nInterests && !chosen.some((c) => c.t === t)) chosen.push({ t, tier });
+  }
+  const interests = chosen.map(({ t, tier }) => ({ topicId: t.id, weight: rng.range(0.2, 1), tier, startAt: now + rng.int(...ALT_SELF.startDays[tier]) * DAY }));
+  // Something to search on day one: the earliest interest starts now.
+  const first = interests.reduce((a, b) => (b.startAt < a.startAt ? b : a), interests[0]);
+  if (first) first.startAt = now;
   normalizeWeights(interests);
 
   const persona = {
@@ -125,11 +191,10 @@ export function generatePersona(data, opts = {}) {
     lastDriftAt: now,
     lastMonthlyAt: now,
     arc: null,
-    nextArcAt: now + rng.int(0, 3) * DAY,
+    nextArcAt: now + rng.int(...ALT_SELF.firstArcDays) * DAY,
     pastArcs: [],
     injectedLabels: [],
   };
-  maybeStartArc(persona, data, { now, rng, blocked, avoidLabels: opts.avoidLabels, takenArcIds: opts.takenArcIds, force: true });
   recordLabels(persona, data);
   return persona;
 }
@@ -213,7 +278,7 @@ export function nextArcStage(stage, transitions, rng) {
  * Move the persona forward in time: arc stages, weekly interest drift,
  * monthly topic swap. Returns a list of human-readable events for the log.
  */
-export function evolvePersona(persona, data, { now, rng, blocked = [], avoidLabels = [], takenArcIds = [] }) {
+export function evolvePersona(persona, data, { now, rng, blocked = [], avoidLabels = [], takenArcIds = [], userTopics = [] }) {
   const events = [];
   // A real interest learned later (for example a late day-0 snapshot) is
   // dropped from personas, so noise never doubles up on what is really yours.
@@ -270,8 +335,13 @@ export function evolvePersona(persona, data, { now, rng, blocked = [], avoidLabe
       persona.interests = persona.interests.filter((i) => i !== lowest);
       events.push(`${persona.name} lost interest in ${labelOf(data, lowest.topicId)}`);
     } else if (pool.length && persona.interests.length < 12) {
-      const t = rng.pick(pool);
-      persona.interests.push({ topicId: t.id, weight: 0.08 });
+      // A new interest grows out of one the persona already has (a chain of
+      // plausible steps), so coverage spreads over months but each step makes sense.
+      const parents = persona.interests.map((i) => data.topics.find((t) => t.id === i.topicId)).filter(Boolean);
+      const own = userTopics;
+      const linked = pool.filter((t) => !own.includes(t.id) && parents.some((p) => shares(p, t)));
+      const t = rng.pick(linked.length ? linked : pool.filter((x) => !own.includes(x.id)).length ? pool.filter((x) => !own.includes(x.id)) : pool);
+      persona.interests.push({ topicId: t.id, weight: 0.08, tier: 'grown', startAt: now });
       events.push(`${persona.name} picked up a new interest: ${t.label.toLowerCase()}`);
     }
     normalizeWeights(persona.interests);

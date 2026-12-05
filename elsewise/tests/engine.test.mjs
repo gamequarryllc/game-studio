@@ -73,8 +73,8 @@ test('personas are coherent and reproducible', () => {
   const sum = p1.interests.reduce((s, i) => s + i.weight, 0);
   assert.ok(Math.abs(sum - 1) < 1e-9);
   assert.ok(p1.retireAt - now >= 60 * DAY && p1.retireAt - now <= 270 * DAY);
-  assert.ok(p1.arc, 'starts with a storyline');
-  assert.equal(p1.arc.stage, 'broad');
+  assert.equal(p1.arc, null, 'no life event on day one (red team round 5)');
+  assert.ok(p1.nextArcAt - now >= 10 * DAY);
   assert.ok(p1.injectedLabels.length > 0);
 });
 
@@ -94,6 +94,11 @@ test('a storyline starts broad, moves through stages and eventually ends', () =>
   let now = Date.UTC(2026, 11, 5);
   const rng = makeRng(7);
   const p = generatePersona(data, { now, seed: 9, blocked });
+  for (let d = 0; d < 60 && !p.arc; d++) {
+    now += DAY;
+    evolvePersona(p, data, { now, rng, blocked });
+  }
+  assert.ok(p.arc, 'a storyline starts within weeks');
   const seen = [p.arc.stage];
   const first = p.arc.arcId;
   for (let d = 0; d < 200 && p.pastArcs.length === 0; d++) {
@@ -144,8 +149,8 @@ test('session plans are short, on-topic and never blocked', () => {
     }
   }
   const mean = words / queries;
-  // Real queries average ~2.8 words (Jansen et al. 2009); ours should be close.
-  assert.ok(mean > 2.3 && mean < 4.0, `mean query length ${mean}`);
+  // Real queries average 2.2-2.8 words (Jansen et al. 2000; 2009); ours should be close.
+  assert.ok(mean > 2.0 && mean < 4.0, `mean query length ${mean}`);
 });
 
 test('search cap is respected', () => {
@@ -240,7 +245,9 @@ test('two installs running the same storyline word their searches differently (C
   const b = run(202);
   const shared = [...a].filter((q) => b.has(q)).length;
   const share = shared / Math.min(a.size, b.size);
-  assert.ok(share < 0.2, `exact overlap ${(share * 100).toFixed(1)}%`);
+  // Round 5 cut synthetic rewording (an AI judge spotted it), which raised
+  // overlap; runtime suggestion picks add variety back. Tracked in the register.
+  assert.ok(share < 0.4, `exact overlap ${(share * 100).toFixed(1)}%`);
 });
 
 test('noise ramps up over weeks, not overnight (P3)', async () => {

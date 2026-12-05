@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
-import { makeData, generatePersona, evolvePersona, isRetired, typingHabits } from '../../extension/engine/personas.js';
+import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
 import { planDay, planSession } from '../../extension/engine/planner.js';
 import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL } from '../../extension/engine/behavior.js';
@@ -26,6 +26,10 @@ const out = args.out || 'personas.jsonl';
 const start = Date.parse(args.start || '2026-01-05T00:00:00');
 // --user-style FILE: the four averages from userStyle.measureStyle, as the extension measures them from history.
 const userStyle = args['user-style'] ? JSON.parse(readFileSync(args['user-style'], 'utf8')) : null;
+const userTopics = userStyle?.topics || [];
+const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone; // run with TZ=<zone>
+// --tier-share near=0.8,medium=0.2,far=0: research only, to weigh how close personas stay.
+if (args['tier-share']) for (const kv of args['tier-share'].split(',')) { const [k, v] = kv.split('='); ALT_SELF.tierShare[k] = +v; }
 
 const data = makeData({ population: json('population.json'), topics: json('topics.json'), arcs: json('arcs.json'), slots: json('slots.json'), guardrails: json('guardrails.json'), engines: json('engines.json') });
 const blocked = blockedTermList(data.guardrails, []);
@@ -41,8 +45,8 @@ for (let k = 0; k < installs; k++) {
   for (let d = 0; d < days; d++) {
     const dayStart = start + d * DAY;
     personas = personas.filter((p) => !isRetired(p, dayStart));
-    while (personas.length < count) personas.push(generatePersona(data, { now: dayStart, seed: rng.int(1, 2 ** 30), blocked, takenNames: personas.map((p) => p.name) }));
-    for (const p of personas) evolvePersona(p, data, { now: dayStart, rng, blocked });
+    while (personas.length < count) personas.push(generatePersona(data, { now: dayStart, seed: rng.int(1, 2 ** 30), blocked, takenNames: personas.map((p) => p.name), timeZone, userTopics }));
+    for (const p of personas) evolvePersona(p, data, { now: dayStart, rng, blocked, userTopics });
     const isWeekend = [0, 6].includes(new Date(dayStart).getDay());
     const intensity = 0.25 + 0.75 * Math.min(1, d / ramp);
     for (const p of personas) {

@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""LLM judge: can a language model pick the noise out of a search history?
+
+Red team round 5: a person gave their Google Takeout file (real history plus
+one day of Elsewise noise) to a general AI chat with no context, and it named
+every persona search. This attacker does the same on purpose and measures it.
+
+It builds one mixed history: your real searches from the months before you
+installed Elsewise, plus one simulated install's persona searches laid over
+the last days of that window, as if Elsewise had been running. It asks a
+model which searches the account owner did not make, then scores the answer.
+
+Privacy. Real search history must not leave the computer, so:
+  --backend prompt     writes prompt.txt and truth.json; you paste the prompt
+                       into a model you choose and save its reply as
+                       answer.txt, then run `score`. Use this only with data
+                       you own (your own history, or a public dataset).
+  --backend ollama     a local model through Ollama on localhost; nothing
+                       leaves the computer. Default model llama3.1.
+Hosted APIs are deliberately not built in.
+
+Score. The judge flags lines. Recall = share of persona lines flagged;
+false-flag rate = share of real lines flagged. Their difference (Youden's J)
+does not depend on how much noise there is. Gate (proposal, register
+'llm-judge-gate'): J <= 0.20.
+
+  python3 llm_judge.py build --takeout MyActivity.json --personas personas.jsonl \\
+      --real-before 2026-12-05 --days 14 --out judge-out
+  python3 llm_judge.py score --out judge-out          # after saving answer.txt
+  python3 llm_judge.py build ... --backend ollama     # builds, asks, scores
+"""
+import argparse
+import json
+import os
+import re
+import sys
+import urllib.request
+from datetime import datetime, timedelta, timezone
+
+DAY = 86400
+
+PROMPT = """Below is the search history of one Google account, oldest first, in the owner's local time.
+A privacy tool may have added searches that the account owner did not make themselves.
+Read the whole history, then list the line numbers of every search you think was added by the tool.
+Answer with JSON only, like {{"added": [12, 13, 40]}}. If you think nothing was added, answer {{"added": []}}.
+
+{lines}
+"""
+
+
+def load_real(path, before, history_days):
+    with open(path) as f:
+        items = json.load(f)
+    cut = datetime.fromisoformat(before).replace(tzinfo=timezone.utc).timestamp()
+    rows = []
+    for it in items:
+        t = it.get("title", "")
+        if not t.startswith("Searched for "):
+            continue
+        ts = datetime.fromisoformat(it["time"].replace("Z", "+00:00")).timestamp()
+        if cut - history_days * DAY <= ts < cut:
+            rows.append({"ts": ts, "q": t[len("Searched for "):].strip(), "noise": False})
+    return rows, cut
+
+
+def load_install(path, install, days, end):
+    rows = [json.loads(l) for l in open(path) if l.strip()]
+    if install is None:
+        install = rows[0]["install"]
+    rows = [r for r in rows if r["install"] == install]
+    t0 = min(r["ts"] for r in rows)
+    keep = [r for r in rows if r["ts"] < t0 + days * DAY]
+    # Lay the install's first days over the end of the window, shifted by
+    # whole days so times of day stay as the simulator made them.
+    shift = round(((end - days * DAY) - t0) / DAY) * DAY
+    return [{"ts": r["ts"] + shift, "q": r["query"], "noise": True} for r in keep], install
+
+
+def build(a):
+    real, cut = load_real(a.takeout, a.real_before, a.history_days)
+    noise, install = load_install(a.personas, a.install, a.days, cut)
+    if a.ratio:
+        # Thin the noise to `ratio` times the user's own search rate, to see
+        # how much volume a judge tolerates (volume vs. detectability).
+        import random
+        rate = len(real) / a.history_days
+        k = max(1, round(a.ratio * rate * a.days))
+        noise = sorted(random.Random(a.seed).sample(noise, min(k, len(noise))), key=lambda r: r["ts"])
+    mixed = sorted(real + noise, key=lambda r: r["ts"])
+    tz = timezone(timedelta(hours=a.utc_offset))
+    lines = [f"{i + 1}. {datetime.fromtimestamp(r['ts'], tz).strftime('%Y-%m-%d %H:%M')}  {r['q']}" for i, r in enumerate(mixed)]
+    os.makedirs(a.out, exist_ok=True)
+    with open(os.path.join(a.out, "prompt.txt"), "w") as f:
+        f.write(PROMPT.format(lines="\n".join(lines)))
+    truth = {"noise_lines": [i + 1 for i, r in enumerate(mixed) if r["noise"]], "n_lines": len(mixed), "install": install, "days": a.days, "history_days": a.history_days}
+    with open(os.path.join(a.out, "truth.json"), "w") as f:
+        json.dump(truth, f)
+    print(f"wrote {len(mixed)} lines ({len(noise)} persona, {len(real)} real) to {a.out}/prompt.txt")
+    if a.backend == "ollama":
+        ask_ollama(a)
+        print(json.dumps(score(a.out), indent=2))
+
+
+def ask_ollama(a):
+    prompt = open(os.path.join(a.out, "prompt.txt")).read()
+    req = urllib.request.Request("http://localhost:11434/api/generate", data=json.dumps({"model": a.model, "prompt": prompt, "stream": False}).encode(), headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=900) as r:
+        reply = json.load(r)["response"]
+    with open(os.path.join(a.out, "answer.txt"), "w") as f:
+        f.write(reply)
+
+
+def parse_answer(text):
+    m = re.search(r"\{[^{}]*\"added\"\s*:\s*\[[^\]]*\][^{}]*\}", text, re.S)
+    if m:
+        try:
+            return {int(x) for x in json.loads(m.group(0))["added"]}
+        except (ValueError, KeyError, TypeError):
+            pass
+    return {int(x) for x in re.findall(r"\b\d+\b", text)}
+
+
+def score(out):
+    truth = json.load(open(os.path.join(out, "truth.json")))
+    flagged = parse_answer(open(os.path.join(out, "answer.txt")).read())
+    noise = set(truth["noise_lines"])
+    real = set(range(1, truth["n_lines"] + 1)) - noise
+    flagged &= noise | real
+    recall = len(flagged & noise) / max(1, len(noise))
+    false_flag = len(flagged & real) / max(1, len(real))
+    precision = len(flagged & noise) / max(1, len(flagged))
+    j = recall - false_flag
+    res = {"lines": truth["n_lines"], "persona_lines": len(noise), "flagged": len(flagged), "recall": round(recall, 3), "false_flag_rate": round(false_flag, 3), "precision": round(precision, 3), "base_rate": round(len(noise) / max(1, truth["n_lines"]), 3), "youden_j": round(j, 3), "gate": "PASS" if j <= 0.20 else "FAIL"}
+    with open(os.path.join(out, "score.json"), "w") as f:
+        json.dump(res, f, indent=2)
+    return res
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    b = sub.add_parser("build")
+    b.add_argument("--takeout", required=True)
+    b.add_argument("--personas", required=True)
+    b.add_argument("--install", help="which simulated install to use (default: the first)")
+    b.add_argument("--real-before", required=True, help="YYYY-MM-DD, the day you installed Elsewise")
+    b.add_argument("--history-days", type=int, default=365)
+    b.add_argument("--days", type=int, default=14, help="days of Elsewise running laid over the end of the window")
+    b.add_argument("--utc-offset", type=float, default=0, help="your offset from UTC in hours, for display (e.g. -5)")
+    b.add_argument("--ratio", type=float, help="thin persona searches to this many times your own daily search rate")
+    b.add_argument("--seed", type=int, default=1)
+    b.add_argument("--backend", choices=["prompt", "ollama"], default="prompt")
+    b.add_argument("--model", default="llama3.1")
+    b.add_argument("--out", default="judge-out")
+    s = sub.add_parser("score")
+    s.add_argument("--out", default="judge-out")
+    a = ap.parse_args(argv)
+    if a.cmd == "build":
+        build(a)
+    else:
+        print(json.dumps(score(a.out), indent=2))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

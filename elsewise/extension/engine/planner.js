@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { MODEL, sampleQueryCount, sampleTransition, addTypo } from './behavior.js';
-import { typingHabits } from './personas.js';
+import { typingHabits, interestRamp, ALT_SELF } from './personas.js';
 import { fillTemplate, isBlocked } from './text.js';
-import { targetStyle, headWord } from './userStyle.js';
+import { targetStyle } from './userStyle.js';
 
 const MIN = 60 * 1000;
 const HOUR_BUCKETS = { morning: [5, 12], afternoon: [12, 17], evening: [17, 22], night: [21, 27] };
@@ -53,7 +53,9 @@ const MODIFIERS = ['review', 'price', 'reddit', 'near me', 'for beginners', '{th
 const SUFFIXES = ['review', 'reviews', 'price', 'cost', 'reddit', 'near me', 'for beginners', '{thisYear}', 'cheap', 'ideas', 'tips', 'guide', 'worth it', 'pros and cons', 'deals', 'options', 'list'];
 const PREFIXES = ['best', 'cheap', 'top', 'good', 'affordable', 'budget', 'easy', 'new', 'used'];
 const SYNONYMS = [['cheap', 'affordable', 'budget', 'inexpensive'], ['best', 'top', 'good', 'top rated'], ['reviews', 'ratings', 'review'], ['guide', 'tips', 'advice'], ['price', 'cost', 'prices'], ['near me', 'nearby', 'local'], ['ideas', 'inspiration'], ['vs', 'or', 'versus']];
-const QUESTIONS = ['is {q} worth it', 'how much is {q}', 'what is the best {q}', 'where to find {q}', '{q} worth it?', 'how to choose {q}'];
+const HEAD_STOP = new Set(['best', 'cheap', 'good', 'near', 'with', 'from', 'what', 'worth', 'review', 'reviews', 'price', 'cost', 'ideas', 'tips', 'guide', 'beginner', 'beginners', 'easy', 'vs', 'versus', 'list', 'options', 'deals', 'sale', 'free', 'online', 'local', 'nearby', 'reddit', 'this', 'that', 'your', 'when', 'where', 'much', 'basics', 'series', 'season', 'today', 'schedule', 'ranking', 'setup', 'plans', 'comparison', 'problems', 'size', 'limits', 'records', 'search']);
+const SAFE_SUFFIXES = ['reddit', 'reddit', '{thisYear}'];
+const QUESTIONS = ['is {q} worth it', 'how much is {q}', 'what is the best {q}', '{q} worth it?', 'how to choose {q}'];
 
 /**
  * Reword a template query the way this persona types (rule C5). Shipped
@@ -63,27 +65,60 @@ const QUESTIONS = ['is {q} worth it', 'how much is {q}', 'what is the best {q}',
  */
 export function restyle(rng, q, style, slots) {
   const st = { restyle: 0.75, shorten: 0.3, question: 0.1, dropWord: 0.1, local: 0.15, both: 0.1, favorites: [], ...(style || {}) };
-  if (!rng.chance(st.restyle)) return q;
+  // Round 5: an AI judge spotted reworded searches that no person would type
+  // ("living in tips", "mortgage rates today tips"). Reword less often, and
+  // keep a rewording only if it still reads like a real search.
+  if (!rng.chance(st.restyle * RESTYLE_DAMP)) return q;
   let words = q.split(' ');
   if (words.length > 3 && rng.chance(st.dropWord)) words.splice(rng.int(1, words.length - 1), 1);
-  // Shorter is common (mean query ~2.8 words): keep the core, sometimes add one word.
+  // Shorter is common (mean query ~2.8 words). People drop modifiers and keep
+  // the head noun, which comes last in English: keep the last two words.
   const short = words.length >= 3 && rng.chance(st.shorten);
-  if (short) words = words.slice(0, 2);
+  if (short) words = words.slice(-2);
   // Swap a word for a synonym people also use.
   words = words.map((w) => {
     const set = SYNONYMS.find((s) => s.includes(w.toLowerCase()));
     return set && rng.chance(0.5) ? rng.pick(set) : w;
   });
   let out = words.join(' ');
-  if (short && rng.chance(0.5)) return out;
-  if (rng.chance(st.question) && words.length <= 4) return fillTemplate(rng.pick(QUESTIONS), { ...slots, q: out });
   const place = slots.city2 || slots.city;
-  if (place && rng.chance(st.local) && !out.toLowerCase().includes(String(place).toLowerCase())) out = rng.chance(0.5) ? `${out} ${place}` : `${out} in ${place}`;
-  const fav = st.favorites?.length && rng.chance(0.5) ? fillTemplate(rng.pick(st.favorites), slots) : null;
-  const addPrefix = fav ? PREFIXES.includes(fav) || fav === 'best' : rng.chance(0.3);
-  if (addPrefix) out = `${fav || rng.pick(PREFIXES)} ${out}`;
-  if (!addPrefix || rng.chance(st.both)) out = `${out} ${fillTemplate(!addPrefix && fav ? fav : rng.pick(SUFFIXES), slots)}`;
-  return out.replace(/\s+/g, ' ').trim();
+  const hasPlace = (x) => place && x.toLowerCase().includes(String(place).toLowerCase());
+  const keep = (x) => (natural(x, slots) ? x.replace(/\s+/g, ' ').trim() : q);
+  if (short && rng.chance(0.5)) return keep(out);
+  // Round 5: generic place names, prefixes and suffixes glued onto any search
+  // produced things no one types ("cheap like succession in philadelphia",
+  // "anime this season ideas"). Only add-ons that fit nearly any search stay.
+  if (rng.chance(st.both)) out = `${out} ${fillTemplate(rng.pick(SAFE_SUFFIXES), slots)}`;
+  return keep(out);
+}
+
+/** Reword at most this share of the persona's own rate (round 5). */
+const RESTYLE_DAMP = 0.6;
+const DANGLING = new Set(['in', 'for', 'to', 'of', 'the', 'a', 'an', 'vs', 'or', 'with', 'near', 'and', 'on', 'at', 'is', 'how', 'what', 'best', 'top', 'cheap', 'good']);
+const STARTS_BAD = new Set(['in', 'for', 'to', 'of', 'vs', 'versus', 'or', 'with', 'and', 'on', 'at', 'tips', 'ideas', 'guide', 'list', 'options', 'review', 'reviews', 'price', 'cost']);
+
+/**
+ * Does a reworded search still read like something a person types? Rejects
+ * fragments that end on a function word, start with one, repeat a word,
+ * stack two modifiers on a bare number, or ask a question about a fragment.
+ */
+export function natural(q, slots = {}) {
+  const w = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!w.length) return false;
+  if (DANGLING.has(w[w.length - 1]) || STARTS_BAD.has(w[0])) return false;
+  if (/^\d+$/.test(w[0]) && w.length <= 2) return false;
+  if (new Set(w).size < w.length) return false;
+  // Only a place left ("new york" after shortening).
+  const places = [slots.city, slots.city2, slots.state].filter(Boolean).map((x) => String(x).toLowerCase());
+  if (places.includes(w.join(' '))) return false;
+  // Two add-ons stacked ("meal prep ideas review", "near me price").
+  const ADDON = new Set([...STARTS_BAD, 'cheap', 'reddit', 'me', 'deals', 'sale', 'beginners']);
+  if (w.length >= 3 && ADDON.has(w[w.length - 1]) && ADDON.has(w[w.length - 2])) return false;
+  if (w.includes('me') && w[w.length - 1] !== 'me') return false; // "near me" goes last
+  // "living in tips": a preposition with only a generic add-on after it.
+  if (w.length >= 2 && ['in', 'for', 'to', 'of', 'with', 'near'].includes(w[w.length - 2]) && STARTS_BAD.has(w[w.length - 1])) return false;
+  if (/^(is|how much is|what is the best|where to find|how to choose)\b/.test(w.join(' ')) && w.length > 7) return false;
+  return true;
 }
 
 /**
@@ -96,6 +131,8 @@ export function planSession(persona, data, rng, opts = {}) {
   const blocked = opts.blocked || [];
   const year = new Date(now).getFullYear();
   const baseSlots = { city: persona.city, state: persona.arc?.slots?.state, thisYear: String(year), nextYear: String(year + 1) };
+  // Mostly the persona's own (the user's) region; now and then a trip elsewhere.
+  if (data.population?.cities && rng.chance(ALT_SELF.travelChance)) baseSlots.city = rng.pick(data.population.cities.map((c) => c[0]).filter((c) => c !== persona.city));
 
   const topics = persona.interests
     .map((i) => ({ i, t: data.topics.find((t) => t.id === i.topicId) }))
@@ -118,15 +155,29 @@ export function planSession(persona, data, rng, opts = {}) {
     pools = { current: poolFor(st[i]), narrower: poolFor(st[i + 1]) || poolFor(st[i]), broader: poolFor(st[i - 1]) || poolFor(st[i]) };
   } else {
     kind = 'interest';
-    const choice = rng.weighted(topics, (x) => x.i.weight * hourBucketBoost(x.t, hour));
+    const choice = rng.weighted(topics, (x) => x.i.weight * interestRamp(x.i, now) * hourBucketBoost(x.t, hour));
     if (!choice) return null;
     label = choice.t.label;
     pools = { current: topicPool(choice.t, baseSlots) };
     pools.narrower = pools.current;
     pools.broader = pools.current;
   }
-  const others = topics.filter((x) => x.t.label !== label);
-  switchPool = others.length ? topicPool(rng.pick(others).t, baseSlots) : pools.current;
+  const nouns = (list) => (list || []).map((x) => String(x).toLowerCase()).filter((x) => x && !/[&/]/.test(x) && x.split(' ').length <= 2 && !isBlocked(x, blocked));
+  // Words a topic keeps coming back to (in two or more of its searches) are
+  // its nouns: "bike", "sourdough", "tent". Not ad-category words
+  // ("entertainment", "wellness"): nobody searches those.
+  const recurring = (qs) => {
+    const c = new Map();
+    for (const q of qs || []) for (const w of new Set(q.toLowerCase().split(/\s+/))) if (w.length >= 4 && !/[\d{}]/.test(w) && !HEAD_STOP.has(w)) c.set(w, (c.get(w) || 0) + 1);
+    const lastWords = new Set((qs || []).map((q) => q.toLowerCase().split(/\s+/).pop()));
+    return [...c].filter(([w, n]) => n >= 2 && lastWords.has(w)).map(([w]) => w);
+  };
+  const topicDef = kind === 'interest' ? data.topics.find((t) => t.label === label) : null;
+  const heads = kind === 'arc'
+    ? nouns([...['car_model', 'dog_breed', 'destination'].map((k) => persona.arc.slots?.[k]).filter((v) => v && label.includes(v)), ...recurring(Object.values(arcDef.stages).flatMap((st) => st.queries))])
+    : nouns([String(topicDef?.label || '').split(' ').pop(), ...recurring(topicDef?.queries)]);
+  const others = topics.filter((x) => x.t.label !== label && interestRamp(x.i, now) > 0);
+  switchPool = others.length ? topicPool(rng.weighted(others, (x) => x.i.weight * interestRamp(x.i, now)).t, baseSlots) : pools.current;
 
   const clean = (list) => (list || []).filter((q) => q && !isBlocked(q, blocked));
   pools.current = clean(pools.current);
@@ -154,7 +205,8 @@ export function planSession(persona, data, rng, opts = {}) {
     let q;
     if (t === 'reformulate') q = take(pools.current);
     else if (t === 'specialize') {
-      q = kind === 'arc' && rng.chance(0.5) ? take(pools.narrower) : `${prev} ${fillTemplate(rng.pick(MODIFIERS), baseSlots)}`;
+      const more = `${prev} ${fillTemplate(rng.pick(MODIFIERS), baseSlots)}`;
+      q = (kind === 'arc' && rng.chance(0.5)) || !natural(more, baseSlots) ? take(pools.narrower) : more;
     } else if (t === 'generalize') {
       const words = prev.split(' ');
       q = words.length > 2 && rng.chance(0.6) ? words.slice(0, -1).join(' ') : take(pools.broader);
@@ -166,20 +218,20 @@ export function planSession(persona, data, rng, opts = {}) {
   // types (userStyle.js), with each persona a little above or below.
   const style = persona.habits.style || {};
   const target = targetStyle(opts.userStyle);
-  const askRate = Math.min(0.5, target.question * (0.5 + (style.question ?? 0.15) / 0.3));
   const oneWordRate = Math.min(0.7, target.oneWord * (0.6 + Math.max(0, (style.shorten ?? 0.42) - 0.3) * 3.2));
   const lowerRate = Math.min(1, Math.max(0, target.lower + ((style.dropWord ?? 0.1) - 0.1) * 0.5));
   const worded = queries.map((q) => {
     let r = restyle(rng, q, { ...style, question: 0 }, baseSlots);
-    const head = rng.chance(oneWordRate) ? headWord(r) : null;
-    if (head) r = head;
-    else if (rng.chance(askRate) && r.split(' ').length <= 4) r = fillTemplate(rng.pick(QUESTIONS), { ...baseSlots, q: r });
+    // One-word searches are names of things (round 5: last words of
+    // templates gave "thick", "care", "beginners"): the topic's own nouns.
+    if (rng.chance(oneWordRate) && heads.length) r = rng.pick(heads);
     if (rng.chance(lowerRate)) r = r.toLowerCase();
+    if (!natural(r, { ...baseSlots, city2: persona.arc?.slots?.city2 })) r = natural(q, baseSlots) ? q : r;
     return isBlocked(r, blocked) ? q : r;
   });
   const { typoRate } = typingHabits(persona);
   const typed = worded.map((q) => {
-    if (!rng.chance(typoRate)) return q;
+    if (!q.includes(' ') || !rng.chance(typoRate)) return q; // a one-word typo gets fixed before Enter
     const t = addTypo(rng, q);
     return isBlocked(t, blocked) ? q : t;
   });

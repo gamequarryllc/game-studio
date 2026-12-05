@@ -57,8 +57,33 @@ export function targetStyle(user) {
 const FILLER = new Set(['best', 'cheap', 'top', 'good', 'affordable', 'budget', 'easy', 'new', 'used', 'review', 'reviews', 'price', 'cost', 'near', 'me', 'for', 'in', 'the', 'a', 'to', 'of', 'and', 'vs', 'how', 'what', 'is', 'are', 'tips', 'ideas', 'guide', 'worth', 'it', 'options', 'deals', 'list', 'reddit']);
 
 /** The one word a person would type for this search: the most specific one. */
-export function headWord(q) {
-  const ws = words(q).filter((w) => !FILLER.has(w.toLowerCase()) && !/^\d+$/.test(w));
+export function headWord(q, places = []) {
+  // Round 5: one-word searches must be a thing, never a place name, a number
+  // or a stray adjective ("Philadelphia", "4 person", "temperament").
+  const placeWords = new Set(places.flatMap((p) => String(p || '').toLowerCase().split(/\s+/)));
+  const ws = words(q).filter((w) => w.length >= 4 && !FILLER.has(w.toLowerCase()) && !/\d/.test(w) && !placeWords.has(w.toLowerCase()));
   if (!ws.length) return null;
-  return ws.reduce((a, b) => (b.length > a.length ? b : a));
+  // The head noun comes last in English noun phrases.
+  return ws[ws.length - 1];
+}
+
+const GENERIC = new Set(['music', 'food', 'outdoors', 'home', 'garden', 'plants', 'kitchen', 'recipes', 'travel', 'sports', 'games', 'tech', 'news', 'shopping', 'health', 'beauty', 'fashion', 'cooking']);
+
+/**
+ * Which catalogue topics the user's own searches touch: a topic counts when
+ * at least `min` distinct searches contain one of its specific words (label
+ * and ad-label words, generic ones left out). Kept on the computer only;
+ * personas use it to start next to the user's interests without copying them.
+ */
+export function matchTopics(queries, topics, min = 2) {
+  const uniq = [...new Set(queries.map((q) => q.toLowerCase()))];
+  const out = [];
+  for (const t of topics) {
+    const keys = [...new Set([t.label, ...(t.adLabels || [])].join(' ').toLowerCase().split(/[^a-z0-9-]+/))].filter((w) => w.length >= 4 && !GENERIC.has(w));
+    if (!keys.length) continue;
+    const re = new RegExp(`\\b(${keys.map((k) => k.replace(/[-]/g, '\\-')).join('|')})`, 'i');
+    const n = uniq.filter((q) => re.test(q)).length;
+    if (n >= min) out.push({ id: t.id, n });
+  }
+  return out.sort((a, b) => b.n - a.n);
 }

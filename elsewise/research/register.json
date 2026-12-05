@@ -258,7 +258,7 @@
       ],
       "verified": "cited",
       "added": "2026-12-05",
-      "notes": "Rule C5. Currently above target."
+      "notes": "Rule C5. Round 5 cut generic rewording (prefixes, suffixes, place names, question forms) after an AI judge flagged the results as unnatural; same-storyline overlap rose to roughly 30-35% in the unit test (target was under 5%). Runtime suggestion picks add variety back. Open trade-off: naturalness first."
     },
     {
       "id": "gradual-onset",
@@ -751,7 +751,7 @@
       "id": "one-word-searches",
       "area": "Search behaviour",
       "finding": "About one in three queries had a single term (15,854 of 51,473 Excite queries, 31%); mean 2.21 terms.",
-      "ourValue": "Population default: about 31% of persona searches shrink to their most specific word, scaled per persona (0.6-1.4x), then pulled toward the user's own share.",
+      "ourValue": "Population default about 31% of persona searches, scaled per persona and pulled toward the user's share. Since round 5 the one word is one of the topic's own nouns (words the topic's searches repeat, or the car, dog or place a storyline is about; never ad-category words), never the last word of a template, a place or a number.",
       "kind": "study",
       "sources": [
         {
@@ -765,8 +765,8 @@
           "symbol": "POPULATION_STYLE"
         },
         {
-          "file": "extension/engine/userStyle.js",
-          "symbol": "headWord"
+          "file": "extension/engine/planner.js",
+          "symbol": "recurring"
         }
       ],
       "verified": "checked 2026-12-05",
@@ -777,7 +777,7 @@
       "id": "question-searches",
       "area": "Search behaviour",
       "finding": "3.2% of queries are plainly questions (question word first or ending in '?'), up from 2.3% a year earlier.",
-      "ourValue": "Population default 3.2% question forms, scaled per persona (0.5-1.5x), then pulled toward the user's own share.",
+      "ourValue": "Population figure kept as the target. Round 5 removed synthetic question forms ('is X worth it' glued onto any search read as machine-made to an AI judge), so persona questions now come only from catalogue searches that are already questions (under 1%). Open item: add natural question searches to the catalogue.",
       "kind": "study",
       "sources": [
         {
@@ -789,10 +789,6 @@
         {
           "file": "extension/engine/userStyle.js",
           "symbol": "POPULATION_STYLE"
-        },
-        {
-          "file": "extension/engine/planner.js",
-          "symbol": "askRate"
         }
       ],
       "verified": "checked 2026-12-05",
@@ -900,6 +896,78 @@
       "verified": "n/a",
       "added": "2026-12-05",
       "notes": "Measure: can't be simulated offline (needs real suggestion lists); check in the activity log and the next real-data harness run."
+    },
+    {
+      "id": "alternative-selves",
+      "area": "Detection resistance",
+      "finding": "Red team round 5: a general AI chat given one real Takeout history with a day of Elsewise noise named every persona search (unrelated one-off topics, a home city on the other coast, a storyline on day one).",
+      "ourValue": "Personas live in the user's region (city from the computer's time zone). Interests are tiered against the user's own catalogue topics (measured locally, never stored as searches): about 40% near, 40% medium, 20% far. Near ones start in the first 4 days, medium after 4-21, far after 14-45. Each ramps from 15% to full weight over 14 days. No storyline in the first 10-25 days. Monthly new interests grow out of an existing one through shared topic areas. 5% of local searches name another city.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Elsewise red team round 5",
+          "url": "https://claude.ai/artifact/PFFbjwZfufrrF7KKAiyD2g"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "ALT_SELF"
+        },
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "topicTiers"
+        },
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "regionCities"
+        },
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "matchTopics"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Alex chose (2026-12-05) slow drift in chains of plausible steps, never full randomness. Success needs both the LLM-judge gate and M1 movement. Topic areas are a hand-made grouping in topics.json."
+    },
+    {
+      "id": "natural-wording",
+      "area": "Detection resistance",
+      "finding": "Round 5: the AI judge keyed on reworded searches no person types ('living in tips', 'cheap like succession in philadelphia', one-word 'thick').",
+      "ourValue": "Rewording runs at 60% of the persona's rate; shortening keeps the last two words (the head noun); no generic prefixes, place names or question forms glued on; only 'reddit' or the year as an add-on; a reworded search that ends or starts on a function word, stacks two add-ons, repeats a word or is only a place falls back to the original. One-word searches are the topic's own recurring head nouns.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "natural"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "RESTYLE_DAMP"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Trade-off: less per-install variety (see wording-per-install)."
+    },
+    {
+      "id": "llm-judge-gate",
+      "area": "Detection resistance",
+      "finding": "Strongest attacker so far: a language model that sees the user's earlier searches and is told noise may be present.",
+      "ourValue": "Release gate (proposal): Youden's J = recall minus false-flag rate <= 0.20, scored on a history built from the developer's own Takeout plus one simulated install. Round 5 runs (Claude as judge, 90 days at the user's own volume): J 0.95 before, 0.94 after the round 5 fixes, 0.95 with near-only personas. Fails.",
+      "kind": "proposal",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "analysis/harness/llm_judge.py",
+          "symbol": "youden_j"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Real histories never go to a hosted API from the harness: prompt files for data you own, or a local model via Ollama."
     }
   ]
 }

@@ -28,6 +28,12 @@ Training and testing are split by install (or by real user), so a detector can't
 
 The report lists the features each detector leaned on. Those map to generator rules in the [research register](research-register.md), which is where fixes go.
 
+## LLM judge (A6)
+
+The strongest attacker so far, added in round 5 after a general AI chat picked out a day of noise from a Takeout file. `analysis/harness/llm_judge.py build` mixes your real searches from the year before install with one simulated install laid over the last days, and asks a model which searches the owner did not make. `--ratio 1` thins the noise to your own search rate. Score with `llm_judge.py score`: recall, false-flag rate, and Youden's J (gate: J <= 0.20).
+
+Real history never goes to a hosted API from this script. Use `--backend prompt` (paste the prompt into a model yourself, only with data you own) or `--backend ollama` (a local model).
+
 ## Results log
 
 | Date | Persona data | Real data | Result |
@@ -35,3 +41,4 @@ The report lists the features each detector leaned on. Those map to generator ru
 | 2026-12-05 | 20 installs × 28 days, 11,348 searches | none yet | Sanity passed (A1 AUC 0.985, A2 1.0). A5: 39% of persona searches appear in another install, mostly short common searches. A1-A3 against real searches not run yet |
 | 2026-12-05 (round 3) | 20 installs × 28 days, ~11,300 searches | one volunteer's own search history, kept on their side; only detector scores recorded here | Fails. Query detector AUC 0.91-0.99, session detector 0.62-0.87; clustering passes. Persona wording didn't follow population habits (no one-word searches); fixed with population defaults plus on-device style matching. Main remaining tell: persona topics come from a public catalog |
 | 2026-12-05 (round 4) | 20 installs × 28 days, ~11,100 searches; simulator now times typing, results-page scanning, page loads and Back like the runtime | same volunteer, recent years | Query detector AUC 0.93 (suggestion picks can't be simulated offline, so not reflected), session detector 0.61 (gate 0.60), clustering passes. Rerun with the simulator in the volunteer's time zone: session detector 0.59, passes |
+| 2026-12-05 (round 5) | 1 install × 90 days, thinned to the volunteer's own search rate | same volunteer, year before install | LLM judge (Claude): J 0.95 before; 0.94 after region, alternative-selves and natural-wording fixes; 0.95 with near-only interests. Fails. At full product volume the judge simply cuts at the day volume jumps (J 0.98). Persona searches read as generic catalogue searches next to a real person's idiosyncratic ones |

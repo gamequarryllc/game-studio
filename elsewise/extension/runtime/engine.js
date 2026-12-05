@@ -60,16 +60,39 @@ function baselineLabels(measurement) {
 
 // ---------------------------------------------------------------- personas
 
+const timeZone = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return null;
+  }
+};
+
 async function maintainPersonas(settings, data, now) {
   const measurement = await read('measurement', emptyMeasurement);
   const avoidLabels = baselineLabels(measurement);
   const blocked = blockedFor(data, settings);
   const logs = [];
+  const st0 = await read('state', emptyState);
+  const userStyle = await measureUserStyle(st0.installedAt, st0.userStyle, now, data.topics);
+  const userTopics = userStyle?.topics || [];
+  const tz = timeZone();
   await updateState((s) => {
+    if (userStyle && userStyle !== s.userStyle) s.userStyle = userStyle;
+    // Round 5: personas made before "alternative selves" (unrelated lives,
+    // any city, a storyline on day one) are replaced once.
+    if (!s.personasV5) {
+      s.personasV5 = true;
+      if (s.personas.length) {
+        for (const p of s.personas) s.retired.push(slim(p));
+        logs.push({ type: 'persona', text: `Replaced ${s.personas.length} personas with ones that live in your region and start near your own interests` });
+        s.personas = [];
+      }
+    }
     const want = Math.min(6, Math.max(3, settings.personaCount | 0));
     for (const p of s.personas) {
       const takenArcIds = s.personas.filter((x) => x !== p && x.arc).map((x) => x.arc.arcId);
-      for (const e of evolvePersona(p, data, { now, rng, blocked, avoidLabels, takenArcIds })) logs.push({ type: 'persona', personaId: p.id, text: e });
+      for (const e of evolvePersona(p, data, { now, rng, blocked, avoidLabels, takenArcIds, userTopics })) logs.push({ type: 'persona', personaId: p.id, text: e });
     }
     const keep = [];
     for (const p of s.personas) {
@@ -87,6 +110,8 @@ async function maintainPersonas(settings, data, now) {
     while (s.personas.length < want) {
       const p = generatePersona(data, {
         now,
+        timeZone: tz,
+        userTopics,
         avoidLabels,
         blocked,
         takenNames: s.personas.map((x) => x.name),
@@ -190,8 +215,7 @@ export async function tick(opts = {}) {
   const searchesLeft = Math.min(limits.maxSearchesPerPersonaPerDay - usedPersona, limits.maxSearchesPerDayTotal - usedTotal);
   const engineRest = state.backoff?.[persona.habits.engine] > now;
 
-  const userStyle = await measureUserStyle(state.installedAt, state.userStyle, now);
-  if (userStyle && userStyle !== state.userStyle) await updateState((s) => { s.userStyle = userStyle; });
+  const userStyle = state.userStyle;
   const plan = engineRest ? null : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle });
   await updateState((s) => {
     const it = s.dayPlan.items.find((i) => i.personaId === item.personaId && i.at === item.at);
