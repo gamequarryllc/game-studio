@@ -198,6 +198,11 @@ try {
   await dash.goto(`chrome-extension://${extId}/ui/dashboard.html#status`);
   await sleep(800);
   await dash.screenshot({ path: join(work, 'dashboard-status.png'), fullPage: true });
+  await dash.goto(`chrome-extension://${extId}/ui/dashboard.html#activity`);
+  await sleep(800);
+  await dash.screenshot({ path: join(work, 'dashboard-activity.png'), fullPage: true });
+  const { thumbs } = await store('thumbs');
+  console.log(`   ${thumbs?.length || 0} page pictures captured`);
   await dash.goto(`chrome-extension://${extId}/ui/dashboard.html#personas`);
   await sleep(800);
   await dash.screenshot({ path: join(work, 'dashboard-personas.png'), fullPage: true });
@@ -257,7 +262,11 @@ try {
   const mark = hits.length;
   await dash.goto(`chrome-extension://${extId}/ui/dashboard.html#status`);
   await sleep(500);
-  await dash.click('#st-run');
+  await waitFor('run-now accepted', async () => {
+    const r = await dash.evaluate(() => chrome.runtime.sendMessage({ type: 'run-now' }));
+    if (!r?.ok) console.log('   run-now:', r?.reason || JSON.stringify(r));
+    return r?.ok ? true : (await sleep(3000), null);
+  }, 60000);
   await waitFor('typed search reached results', async () => (hits.slice(mark).some((x) => x.path === '/search') ? true : null), 60000);
   await waitFor('real click opened a result', async () => (hits.slice(mark).some((x) => x.path === '/article') ? true : null), 90000);
   const trust = hits.slice(mark).filter((x) => x.path === '/trust').map((x) => Object.fromEntries(new URLSearchParams(x.search)));

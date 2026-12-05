@@ -90,19 +90,19 @@ test('personas avoid topics that overlap the real profile', () => {
   }
 });
 
-test('arcs run broad -> narrow -> decision, then end', () => {
+test('a storyline starts broad, moves through stages and eventually ends', () => {
   let now = Date.UTC(2026, 11, 5);
   const rng = makeRng(7);
   const p = generatePersona(data, { now, seed: 9, blocked });
   const seen = [p.arc.stage];
   const first = p.arc.arcId;
-  for (let d = 0; d < 120 && p.pastArcs.length === 0; d++) {
+  for (let d = 0; d < 200 && p.pastArcs.length === 0; d++) {
     now += DAY;
     evolvePersona(p, data, { now, rng, blocked });
     if (p.arc && p.arc.arcId === first && seen[seen.length - 1] !== p.arc.stage) seen.push(p.arc.stage);
   }
-  assert.deepEqual(seen, ['broad', 'narrow', 'decision']);
-  assert.ok(p.pastArcs.includes(first));
+  assert.equal(seen[0], 'broad');
+  assert.ok(p.pastArcs.includes(first), 'ended (finished or gave up) within the 120-day cap');
 });
 
 test('personas retire', () => {
@@ -190,4 +190,63 @@ test('day 0 can be retaken only until noise has run on a second day', async () =
   assert.equal(canRetakeBaseline({ daily: {} }), true);
   assert.equal(canRetakeBaseline({ daily: { [localDate()]: { sessions: 2 } } }), true);
   assert.equal(canRetakeBaseline({ daily: { '2026-01-01': { sessions: 1 }, [localDate()]: { sessions: 2 } } }), false);
+});
+
+test('storylines loop, go back and sometimes give up instead of running straight through', async () => {
+  const { nextArcStage } = await import('../extension/engine/personas.js');
+  const data = loadData();
+  const rng = makeRng(21);
+  let finished = 0;
+  let abandoned = 0;
+  let loops = 0;
+  for (let n = 0; n < 2000; n++) {
+    let stage = 'broad';
+    let back = false;
+    for (let step = 0; step < 50; step++) {
+      const next = nextArcStage(stage, data.arcTransitions, rng);
+      if (next === 'finish') { finished++; break; }
+      if (next === 'abandon') { abandoned++; break; }
+      if (next !== 'repeat') {
+        if (['broad', 'narrow', 'decision'].indexOf(next) < ['broad', 'narrow', 'decision'].indexOf(stage)) back = true;
+        stage = next;
+      }
+    }
+    if (back) loops++;
+  }
+  assert.ok(abandoned > 600 && abandoned < 1400, `abandoned ${abandoned}`);
+  assert.ok(finished > 400, `finished ${finished}`);
+  assert.ok(loops > 400, `went back at least once in ${loops} of 2000`);
+});
+
+test('two installs running the same storyline word their searches differently (C5)', async () => {
+  const data = loadData();
+  const run = (seed) => {
+    const rng = makeRng(seed);
+    const p = generatePersona(data, { now: Date.UTC(2026, 11, 5), seed });
+    const arc = data.arcs.find((a) => a.id === 'moving');
+    p.arc = { arcId: arc.id, label: 'Moving to Denver', slots: { city2: 'Denver', city: 'Austin' }, stage: 'broad', startedAt: 0, stageEndsAt: Infinity };
+    p.city = 'Austin';
+    const out = new Set();
+    for (let d = 0; d < 30; d++) {
+      for (const st of ['broad', 'narrow', 'decision']) {
+        p.arc.stage = st;
+        const plan = planSession(p, data, rng, { now: Date.UTC(2026, 11, 5) + d * 864e5, hour: 20 });
+        plan?.queries.forEach((q) => out.add(q));
+      }
+    }
+    return out;
+  };
+  const a = run(101);
+  const b = run(202);
+  const shared = [...a].filter((q) => b.has(q)).length;
+  const share = shared / Math.min(a.size, b.size);
+  assert.ok(share < 0.2, `exact overlap ${(share * 100).toFixed(1)}%`);
+});
+
+test('noise ramps up over weeks, not overnight (P3)', async () => {
+  const { rampFactor } = await import('../extension/runtime/engine.js');
+  const ramp = { start: 0, days: 20 };
+  assert.equal(rampFactor(ramp, 0), 0.25);
+  assert.ok(Math.abs(rampFactor(ramp, 10 * 864e5) - 0.625) < 1e-9);
+  assert.equal(rampFactor(ramp, 40 * 864e5), 1);
 });

@@ -8,8 +8,25 @@ import { isBlocked, labelMatches, fillTemplate } from './text.js';
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Bundle of data files the engine needs. */
+/**
+ * How this persona phrases searches. Drawn per install, so two installs
+ * running the same storyline word their searches differently (rule C5: no
+ * copyable query pool).
+ */
+export function makeStyle(rng) {
+  return {
+    restyle: rng.range(0.5, 0.8), // share of searches reworded at all
+    shorten: rng.range(0.3, 0.55), // people often type fewer words than a template has
+    local: rng.range(0.05, 0.3), // adds a place name
+    both: rng.range(0, 0.12), // prefix and suffix together
+    question: rng.range(0, 0.3), // asks as a question now and then
+    dropWord: rng.range(0, 0.2),
+    favorites: rng.shuffle(['reddit', 'review', 'best', 'near me', 'cost', 'vs', 'tips', 'worth it', 'ideas', 'cheap', 'guide', '{thisYear}']).slice(0, 4),
+  };
+}
+
 export function makeData({ population, topics, arcs, slots, guardrails, engines }) {
-  return { population, topics: topics.topics, arcs: arcs.arcs, slots, guardrails, engines: engines.engines };
+  return { population, topics: topics.topics, arcs: arcs.arcs, arcTransitions: arcs.transitions, maxArcDays: arcs.maxArcDays || 120, slots, guardrails, engines: engines.engines };
 }
 
 function eligible(item, ageBand) {
@@ -60,6 +77,7 @@ export function generatePersona(data, opts = {}) {
     typoRate: rng.range(0, 0.04),
     readSpeed: Math.exp(rng.normal(0, 0.25)),
     followChance: clamp(rng.normal(0.3, 0.08), 0.1, 0.5),
+    style: makeStyle(rng),
   };
 
   const blocked = opts.blocked || [];
@@ -161,6 +179,18 @@ function arcSlots(persona, data, rng, now) {
 
 const STAGES = ['broad', 'narrow', 'decision'];
 
+const DEFAULT_TRANSITIONS = {
+  broad: { narrow: 0.55, repeat: 0.25, abandon: 0.2 },
+  narrow: { decision: 0.35, broad: 0.3, repeat: 0.2, abandon: 0.15 },
+  decision: { finish: 0.6, narrow: 0.3, abandon: 0.1 },
+};
+
+/** Where a storyline goes when a stage's time is up (see arcs.json _transitions). */
+export function nextArcStage(stage, transitions, rng) {
+  const row = (transitions || DEFAULT_TRANSITIONS)[stage] || DEFAULT_TRANSITIONS[stage] || { finish: 1 };
+  return rng.weighted(Object.entries(row), ([, p]) => p);
+}
+
 /**
  * Move the persona forward in time: arc stages, weekly interest drift,
  * monthly topic swap. Returns a list of human-readable events for the log.
@@ -179,17 +209,26 @@ export function evolvePersona(persona, data, { now, rng, blocked = [], avoidLabe
     events.push(`${persona.name} dropped ${clash.length} interest(s) that match your real profile`);
   }
   if (persona.arc && now >= persona.arc.stageEndsAt) {
-    const i = STAGES.indexOf(persona.arc.stage);
     const def = data.arcs.find((a) => a.id === persona.arc.arcId);
-    if (def && i < STAGES.length - 1) {
-      persona.arc.stage = STAGES[i + 1];
-      persona.arc.stageEndsAt = now + rng.int(...def.stages[persona.arc.stage].days) * DAY;
-      events.push(`${persona.name}'s storyline moved to the ${persona.arc.stage} stage`);
-    } else {
-      events.push(`${persona.name} finished "${persona.arc.label}"`);
+    const tooLong = now - (persona.arc.startedAt ?? now) > data.maxArcDays * DAY;
+    const next = !def ? 'finish' : tooLong ? 'abandon' : nextArcStage(persona.arc.stage, data.arcTransitions, rng);
+    const endArc = (verb) => {
+      events.push(`${persona.name} ${verb} "${persona.arc.label}"`);
       persona.pastArcs.push(persona.arc.arcId);
       persona.arc = null;
       persona.nextArcAt = now + rng.int(3, 21) * DAY;
+    };
+    if (next === 'finish') endArc('finished');
+    else if (next === 'abandon') endArc('gave up on');
+    else {
+      const stage = next === 'repeat' ? persona.arc.stage : next;
+      const [lo, hi] = def.stages[stage].days;
+      const days = next === 'repeat' ? rng.int(Math.max(2, Math.round(lo / 2)), Math.max(3, Math.round(hi / 2))) : rng.int(lo, hi);
+      const back = STAGES.indexOf(stage) < STAGES.indexOf(persona.arc.stage);
+      persona.arc.stage = stage;
+      persona.arc.stageEndsAt = now + days * DAY;
+      persona.arc.loops = (persona.arc.loops || 0) + (back ? 1 : 0);
+      if (next !== 'repeat') events.push(`${persona.name}'s storyline ${back ? 'went back to' : 'moved to'} the ${stage} stage`);
     }
   }
   if (!persona.arc && maybeStartArc(persona, data, { now, rng, blocked, avoidLabels, takenArcIds })) {

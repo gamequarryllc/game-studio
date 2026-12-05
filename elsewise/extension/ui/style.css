@@ -78,3 +78,19 @@ td { padding: 8px; border-bottom: 1px solid #eef1ef; vertical-align: top; }
 .welcome li { margin: 6px 0; line-height: 1.5; }
 svg.chart text { font-size: 11px; fill: #5a6761; font-family: Inter, sans-serif; }
 @media (max-width: 760px) { .shell { flex-direction: column; } nav.side { width: auto; flex-direction: row; flex-wrap: wrap; } .local-note, .ver { display: none; } main { padding: 18px; } }
+
+/* What it did: session stories and the ad wall */
+.stories { display: grid; gap: 14px; }
+.story-head { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+.story-steps { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; align-items: stretch; }
+.step { flex: 0 0 auto; margin: 0; }
+.step.search { display: flex; align-items: center; align-self: flex-start; max-width: 200px; background: #f1f4f2; border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+.step.page { width: 200px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+.step.page img, .step.page .noimg { display: block; width: 200px; height: 120px; object-fit: cover; object-position: top; }
+.step.page .noimg { display: grid; place-items: center; background: #e7ecea; font-size: 32px; color: var(--ink3); }
+.step.page figcaption { padding: 8px 10px; font-size: 12px; }
+.step.page .tt { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adwall { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.ad { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px; min-height: 110px; display: flex; flex-direction: column; gap: 6px; }
+.ad-dom { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+.ad-text { font-size: 13px; color: var(--ink2); }
