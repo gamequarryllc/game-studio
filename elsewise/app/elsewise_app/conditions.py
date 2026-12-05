@@ -1,0 +1,179 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""What the computer is doing right now, so the noise can rest.
+
+Each check is best effort and returns False when it cannot tell, so a missing
+tool never stops the noise by mistake. Linux is first-class; Windows and Mac
+have the simpler checks.
+"""
+import glob
+import os
+import shutil
+import subprocess
+import time
+from pathlib import Path
+from typing import Dict, Optional, Tuple
+
+from .paths import platform
+
+SYS = Path(os.environ.get("ELSEWISE_SYSFS", "/sys"))
+PROC = Path(os.environ.get("ELSEWISE_PROCFS", "/proc"))
+CPU_HIGH_PERCENT = 60.0
+
+
+def _read(p: Path) -> str:
+    try:
+        return p.read_text().strip()
+    except OSError:
+        return ""
+
+
+def _run(cmd, timeout=3) -> str:
+    if not shutil.which(cmd[0]):
+        return ""
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+# ------------------------------------------------------------------ battery
+def on_battery() -> bool:
+    p = platform()
+    if p == "linux":
+        return _linux_on_battery(SYS / "class" / "power_supply")
+    if p == "windows":
+        return _windows_on_battery()
+    out = _run(["pmset", "-g", "batt"])
+    return "Battery Power" in out
+
+
+def _linux_on_battery(root: Path) -> bool:
+
+    for supply in root.glob("*"):
+        kind = _read(supply / "type")
+        if kind == "Battery":
+            if _read(supply / "scope") == "Device":
+                continue  # a mouse or headset battery, not the computer's
+
+            if _read(supply / "status") == "Discharging":
+                return True
+        elif kind in ("Mains", "USB", "USB_C", "USB_PD") and _read(supply / "online") == "1":
+            return False
+    return False
+
+
+def _windows_on_battery() -> bool:
+    try:
+        import ctypes
+
+        class SPS(ctypes.Structure):
+            _fields_ = [("ACLineStatus", ctypes.c_byte), ("BatteryFlag", ctypes.c_byte), ("BatteryLifePercent", ctypes.c_byte),
+                        ("SystemStatusFlag", ctypes.c_byte), ("BatteryLifeTime", ctypes.c_ulong), ("BatteryFullLifeTime", ctypes.c_ulong)]
+
+        s = SPS()
+        if ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(s)):
+            return s.ACLineStatus == 0
+    except Exception:  # noqa: BLE001 - best effort
+        pass
+    return False
+
+
+# ------------------------------------------------------------------ network
+def metered() -> bool:
+    if platform() != "linux":
+        return False
+    out = _run(["nmcli", "-t", "-f", "GENERAL.STATE,GENERAL.METERED", "device", "show"])
+    return parse_nmcli_metered(out)
+
+
+def parse_nmcli_metered(out: str) -> bool:
+    """True if any connected device is metered ('yes' or 'yes (guessed)')."""
+    state = ""
+    for line in out.splitlines():
+        if line.startswith("GENERAL.STATE:"):
+            state = line.split(":", 1)[1]
+        elif line.startswith("GENERAL.METERED:"):
+            val = line.split(":", 1)[1].strip().lower()
+            if "connected" in state and "disconnected" not in state and val.startswith("yes"):
+                return True
+    return False
+
+
+# ------------------------------------------------------------------ cpu
+class CpuSampler:
+    """Busy share of all CPUs between two calls (Linux /proc/stat)."""
+
+    def __init__(self) -> None:
+        self.prev: Optional[Tuple[int, int]] = None
+
+    def _snap(self) -> Optional[Tuple[int, int]]:
+        line = _read(PROC / "stat").splitlines()[:1]
+        if not line or not line[0].startswith("cpu "):
+            return None
+        nums = [int(x) for x in line[0].split()[1:]]
+        idle = nums[3] + (nums[4] if len(nums) > 4 else 0)
+        return idle, sum(nums)
+
+    def percent(self) -> Optional[float]:
+        snap = self._snap()
+        if snap is None:
+            try:
+                return min(100.0, os.getloadavg()[0] / (os.cpu_count() or 1) * 100)
+            except (OSError, AttributeError):
+                return None
+        if self.prev is None:
+            self.prev = snap
+            time.sleep(0.5)
+            snap = self._snap()
+        idle0, total0 = self.prev
+        idle1, total1 = snap
+        self.prev = snap
+        dt = total1 - total0
+        return None if dt <= 0 else 100.0 * (1 - (idle1 - idle0) / dt)
+
+
+# ------------------------------------------------------------------ calls
+def mic_in_use() -> bool:
+    """A capture stream is running on any sound card (a call, usually)."""
+    if platform() != "linux":
+        return False
+    for status in glob.glob(str(PROC / "asound" / "card*" / "pcm*c" / "sub*" / "status")):
+        if "RUNNING" in _read(Path(status)):
+            return True
+    return False
+
+
+# ------------------------------------------------------------------ fullscreen
+def fullscreen_app() -> bool:
+    """X11 only (Wayland does not let apps ask this; returns False there)."""
+    if platform() != "linux" or not os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
+        return False
+    active = _run(["xprop", "-root", "_NET_ACTIVE_WINDOW"])
+    if "#" not in active:
+        return False
+    wid = active.split("#", 1)[1].strip().split(",")[0]
+    if not wid or wid == "0x0":
+        return False
+    return "_NET_WM_STATE_FULLSCREEN" in _run(["xprop", "-id", wid, "_NET_WM_STATE"])
+
+
+_cpu = CpuSampler()
+
+
+UNKNOWN = {"onBattery": False, "metered": False, "cpuHigh": False, "fullscreen": False, "inCall": False}
+
+
+def snapshot() -> Dict[str, bool]:
+    fake = os.environ.get("ELSEWISE_FAKE_CONDITIONS")  # used by the end-to-end test
+    if fake:
+        import json
+
+        return {k: bool(v) for k, v in json.loads(fake).items()}
+    cpu = _cpu.percent()
+    return {
+        "onBattery": on_battery(),
+        "metered": metered(),
+        "cpuHigh": bool(cpu is not None and cpu > CPU_HIGH_PERCENT),
+        "fullscreen": fullscreen_app(),
+        "inCall": mic_in_use(),
+    }

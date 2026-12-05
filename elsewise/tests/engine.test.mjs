@@ -1,0 +1,252 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeRng } from '../extension/engine/rng.js';
+import { MODEL, sampleQueryCount, sampleDwellSeconds, scrollPlan, pickRank, sampleTransition } from '../extension/engine/behavior.js';
+import { generatePersona, evolvePersona, isRetired } from '../extension/engine/personas.js';
+import { planDay, planSession, searchUrl } from '../extension/engine/planner.js';
+import { blockedTermList, isBlocked, wordCount, urlMatches, labelMatches } from '../extension/engine/text.js';
+import { loadData, readJson } from './helpers.mjs';
+
+const DAY = 86400000;
+const data = loadData();
+const blocked = blockedTermList(data.guardrails);
+
+test('queries per session follow Jansen et al. (72% / 16% / 12%)', () => {
+  const rng = makeRng(1);
+  const N = 20000;
+  const c = { 1: 0, 2: 0, 3: 0 };
+  for (let i = 0; i < N; i++) {
+    const n = sampleQueryCount(rng);
+    c[Math.min(n, 3)]++;
+    assert.ok(n >= 1 && n <= MODEL.queriesPerSession.maxQueries);
+  }
+  assert.ok(Math.abs(c[1] / N - 0.72) < 0.02);
+  assert.ok(Math.abs(c[2] / N - 0.16) < 0.02);
+  assert.ok(Math.abs(c[3] / N - 0.12) < 0.02);
+});
+
+test('dwell times are Weibull with negative aging: many quick leaves, a long tail', () => {
+  const rng = makeRng(2);
+  const xs = Array.from({ length: 20000 }, () => sampleDwellSeconds(rng)).sort((a, b) => a - b);
+  const median = xs[xs.length / 2];
+  const under20 = xs.filter((x) => x <= 20).length / xs.length;
+  const over120 = xs.filter((x) => x >= 120).length / xs.length;
+  assert.ok(median > 15 && median < 35, `median ${median}`);
+  assert.ok(under20 > 0.35, `share under 20s ${under20}`);
+  assert.ok(over120 > 0.05, `long tail ${over120}`);
+  assert.ok(xs[0] >= MODEL.dwell.minSeconds && xs[xs.length - 1] <= MODEL.dwell.maxSeconds);
+});
+
+test('scroll plan puts most time on the first screen', () => {
+  const rng = makeRng(4);
+  let first = 0;
+  let total = 0;
+  for (let i = 0; i < 2000; i++) {
+    const plan = scrollPlan(rng, 120, 8);
+    first += plan[0].seconds;
+    total += plan.reduce((s, p) => s + p.seconds, 0);
+  }
+  const share = first / total;
+  assert.ok(share > 0.5 && share < 0.85, `first-screen share ${share}`);
+});
+
+test('rank picks are biased to the top', () => {
+  const rng = makeRng(5);
+  const c = new Array(10).fill(0);
+  for (let i = 0; i < 10000; i++) c[pickRank(rng, 10)]++;
+  assert.ok(c[0] > c[1] && c[1] > c[4] && c[4] > c[9]);
+  assert.equal(pickRank(rng, 0), -1);
+});
+
+test('transitions are one of the four Jansen types', () => {
+  const rng = makeRng(6);
+  for (let i = 0; i < 200; i++) assert.ok(['reformulate', 'specialize', 'generalize', 'switchTopic'].includes(sampleTransition(rng)));
+});
+
+test('personas are coherent and reproducible', () => {
+  const now = Date.UTC(2026, 11, 5);
+  const p1 = generatePersona(data, { now, seed: 42, blocked });
+  const p2 = generatePersona(data, { now, seed: 42, blocked });
+  assert.deepEqual(p1, p2);
+  assert.ok(p1.age >= 18);
+  assert.ok(p1.interests.length >= 5 && p1.interests.length <= 12);
+  const sum = p1.interests.reduce((s, i) => s + i.weight, 0);
+  assert.ok(Math.abs(sum - 1) < 1e-9);
+  assert.ok(p1.retireAt - now >= 60 * DAY && p1.retireAt - now <= 270 * DAY);
+  assert.ok(p1.arc, 'starts with a storyline');
+  assert.equal(p1.arc.stage, 'broad');
+  assert.ok(p1.injectedLabels.length > 0);
+});
+
+test('personas avoid topics that overlap the real profile', () => {
+  const now = Date.UTC(2026, 11, 5);
+  for (let s = 0; s < 50; s++) {
+    const p = generatePersona(data, { now, seed: s, blocked, avoidLabels: ['Cycling', 'Travel'] });
+    for (const it of p.interests) {
+      const t = data.topics.find((x) => x.id === it.topicId);
+      assert.ok(!labelMatches('Cycling', t.adLabels) && !labelMatches('Travel', t.adLabels), t.id);
+    }
+    if (p.arc) assert.notEqual(p.arc.arcId, 'big-trip');
+  }
+});
+
+test('a storyline starts broad, moves through stages and eventually ends', () => {
+  let now = Date.UTC(2026, 11, 5);
+  const rng = makeRng(7);
+  const p = generatePersona(data, { now, seed: 9, blocked });
+  const seen = [p.arc.stage];
+  const first = p.arc.arcId;
+  for (let d = 0; d < 200 && p.pastArcs.length === 0; d++) {
+    now += DAY;
+    evolvePersona(p, data, { now, rng, blocked });
+    if (p.arc && p.arc.arcId === first && seen[seen.length - 1] !== p.arc.stage) seen.push(p.arc.stage);
+  }
+  assert.equal(seen[0], 'broad');
+  assert.ok(p.pastArcs.includes(first), 'ended (finished or gave up) within the 120-day cap');
+});
+
+test('personas retire', () => {
+  const now = Date.UTC(2026, 11, 5);
+  const p = generatePersona(data, { now, seed: 11, blocked });
+  assert.equal(isRetired(p, now), false);
+  assert.equal(isRetired(p, now + 300 * DAY), true);
+});
+
+test('day plans stay inside waking hours with 30-minute gaps', () => {
+  const day = new Date(2026, 11, 7).getTime(); // a Monday, local midnight
+  for (let s = 0; s < 40; s++) {
+    const p = generatePersona(data, { now: day, seed: 100 + s, blocked });
+    const starts = planDay(p, day, makeRng(s), { intensity: 1 });
+    assert.ok(starts.length >= 1 && starts.length <= 8);
+    for (let i = 0; i < starts.length; i++) {
+      const h = (starts[i] - day) / 3600000;
+      assert.ok(h >= p.rhythm.wake && h <= p.rhythm.sleep + 0.25, `hour ${h}`);
+      if (i) assert.ok(starts[i] - starts[i - 1] >= 30 * 60000);
+    }
+  }
+});
+
+test('session plans are short, on-topic and never blocked', () => {
+  const now = Date.UTC(2026, 11, 5, 18);
+  let words = 0;
+  let queries = 0;
+  for (let s = 0; s < 300; s++) {
+    const p = generatePersona(data, { now, seed: 500 + s, blocked });
+    const plan = planSession(p, data, makeRng(s), { now, blocked, searchesLeft: 15 });
+    assert.ok(plan);
+    assert.ok(plan.queries.length >= 1 && plan.queries.length <= 6);
+    assert.ok(plan.maxPages >= 2 && plan.maxPages <= 15);
+    for (const q of plan.queries) {
+      assert.ok(!/[{}]/.test(q), `unfilled slot in "${q}"`);
+      assert.ok(!isBlocked(q, blocked), `blocked: ${q}`);
+      words += wordCount(q);
+      queries++;
+    }
+  }
+  const mean = words / queries;
+  // Real queries average ~2.8 words (Jansen et al. 2009); ours should be close.
+  assert.ok(mean > 2.3 && mean < 4.0, `mean query length ${mean}`);
+});
+
+test('search cap is respected', () => {
+  const now = Date.UTC(2026, 11, 5, 18);
+  const p = generatePersona(data, { now, seed: 3, blocked });
+  assert.equal(planSession(p, data, makeRng(1), { now, blocked, searchesLeft: 0 }), null);
+  for (let s = 0; s < 50; s++) {
+    const plan = planSession(p, data, makeRng(s), { now, blocked, searchesLeft: 1 });
+    assert.equal(plan.queries.length, 1);
+  }
+});
+
+test('search URLs come from the engine templates', () => {
+  assert.equal(searchUrl(data.engines, 'google', 'road bike sizing'), 'https://www.google.com/search?q=road+bike+sizing');
+  assert.ok(searchUrl(data.engines, 'nope', 'x').startsWith('https://www.google.com/'));
+});
+
+test('every query template in the data files passes the blocklist', () => {
+  const topics = readJson('topics.json').topics;
+  const arcs = readJson('arcs.json').arcs;
+  const all = [...topics.flatMap((t) => t.queries), ...arcs.flatMap((a) => Object.values(a.stages).flatMap((s) => s.queries))];
+  for (const q of all) assert.ok(!isBlocked(q, blocked), q);
+});
+
+test('guardrail URL patterns catch sign-out and ad links', () => {
+  const g = data.guardrails;
+  assert.ok(urlMatches('https://accounts.google.com/Logout?continue=x', g.neverFollowUrl.patterns));
+  assert.ok(urlMatches('https://www.amazon.com/gp/cart/view.html', g.neverFollowUrl.patterns));
+  assert.ok(urlMatches('https://www.googleadservices.com/pagead/aclk?sa=L', g.adClickUrl.patterns));
+  assert.ok(!urlMatches('https://www.rei.com/learn/expert-advice/bike-fit.html', g.neverFollowUrl.patterns));
+});
+
+test('a reader fix also cleans interface labels out of the stored baseline', async () => {
+  const { dropInterfaceLabels } = await import('../extension/runtime/engine.js');
+  const cfg = { boilerplate: ['sort by', 'not seeing ads you expect?'], itemFollowedBy: ['fewer like this'] };
+  assert.deepEqual(dropInterfaceLabels(['Cooking', 'Sort by', 'Fewer like this', 'Not seeing ads you expect?', 'Footwear'], cfg), ['Cooking', 'Footwear']);
+});
+
+test('day 0 can be retaken only until noise has run on a second day', async () => {
+  const { canRetakeBaseline } = await import('../extension/runtime/engine.js');
+  const { localDate } = await import('../extension/runtime/store.js');
+  assert.equal(canRetakeBaseline({ daily: {} }), true);
+  assert.equal(canRetakeBaseline({ daily: { [localDate()]: { sessions: 2 } } }), true);
+  assert.equal(canRetakeBaseline({ daily: { '2026-01-01': { sessions: 1 }, [localDate()]: { sessions: 2 } } }), false);
+});
+
+test('storylines loop, go back and sometimes give up instead of running straight through', async () => {
+  const { nextArcStage } = await import('../extension/engine/personas.js');
+  const data = loadData();
+  const rng = makeRng(21);
+  let finished = 0;
+  let abandoned = 0;
+  let loops = 0;
+  for (let n = 0; n < 2000; n++) {
+    let stage = 'broad';
+    let back = false;
+    for (let step = 0; step < 50; step++) {
+      const next = nextArcStage(stage, data.arcTransitions, rng);
+      if (next === 'finish') { finished++; break; }
+      if (next === 'abandon') { abandoned++; break; }
+      if (next !== 'repeat') {
+        if (['broad', 'narrow', 'decision'].indexOf(next) < ['broad', 'narrow', 'decision'].indexOf(stage)) back = true;
+        stage = next;
+      }
+    }
+    if (back) loops++;
+  }
+  assert.ok(abandoned > 600 && abandoned < 1400, `abandoned ${abandoned}`);
+  assert.ok(finished > 400, `finished ${finished}`);
+  assert.ok(loops > 400, `went back at least once in ${loops} of 2000`);
+});
+
+test('two installs running the same storyline word their searches differently (C5)', async () => {
+  const data = loadData();
+  const run = (seed) => {
+    const rng = makeRng(seed);
+    const p = generatePersona(data, { now: Date.UTC(2026, 11, 5), seed });
+    const arc = data.arcs.find((a) => a.id === 'moving');
+    p.arc = { arcId: arc.id, label: 'Moving to Denver', slots: { city2: 'Denver', city: 'Austin' }, stage: 'broad', startedAt: 0, stageEndsAt: Infinity };
+    p.city = 'Austin';
+    const out = new Set();
+    for (let d = 0; d < 30; d++) {
+      for (const st of ['broad', 'narrow', 'decision']) {
+        p.arc.stage = st;
+        const plan = planSession(p, data, rng, { now: Date.UTC(2026, 11, 5) + d * 864e5, hour: 20 });
+        plan?.queries.forEach((q) => out.add(q));
+      }
+    }
+    return out;
+  };
+  const a = run(101);
+  const b = run(202);
+  const shared = [...a].filter((q) => b.has(q)).length;
+  const share = shared / Math.min(a.size, b.size);
+  assert.ok(share < 0.2, `exact overlap ${(share * 100).toFixed(1)}%`);
+});
+
+test('noise ramps up over weeks, not overnight (P3)', async () => {
+  const { rampFactor } = await import('../extension/runtime/engine.js');
+  const ramp = { start: 0, days: 20 };
+  assert.equal(rampFactor(ramp, 0), 0.25);
+  assert.ok(Math.abs(rampFactor(ramp, 10 * 864e5) - 0.625) < 1e-9);
+  assert.equal(rampFactor(ramp, 40 * 864e5), 1);
+});

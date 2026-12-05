@@ -1,0 +1,725 @@
+// The runner: decides when a persona is awake, runs its session in the noise
+// window, and runs the measurement readers on schedule. Runs inside the
+// extension's background worker; all state is persisted after every step so
+// the worker can be stopped and restarted at any time.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { api } from './api.js';
+import { loadData } from './data.js';
+import { getSettings, updateState, updateMeasurement, read, emptyState, emptyMeasurement, log, localDate, bumpDaily, INTENSITY } from './store.js';
+import { ensureNoiseWindow, getNoise, navigateNoise, showIdle, IDLE_URL } from './noiseWindow.js';
+import { cleanHistory } from './history.js';
+import { makeRng, randomSeed } from '../engine/rng.js';
+import { MODEL, sampleDwellSeconds, scrollPlan, sampleSerpClicks } from '../engine/behavior.js';
+import { generatePersona, evolvePersona, isRetired, describePersona } from '../engine/personas.js';
+import { planDay, planSession, searchUrl } from '../engine/planner.js';
+import { blockedTermList, urlMatches, isBlocked, tokens } from '../engine/text.js';
+import { sampleAdsInFrame } from '../content/ads.js';
+import { captureThumb } from './thumbs.js';
+
+const MIN = 60 * 1000;
+const HOUR = 60 * MIN;
+const DAY = 24 * HOUR;
+const rng = makeRng(randomSeed());
+
+function token() {
+  return Math.random().toString(36).slice(2) + Date.now().toString(36);
+}
+
+
+/** Reasons the computer says we should rest (from the background app). */
+export function pauseReasons(state, now = Date.now()) {
+  const c = state.conditions || {};
+  if (!c.native || now - c.at > 3 * MIN) return [];
+  const r = [];
+  if (c.onBattery) r.push('On battery');
+  if (c.metered) r.push('Metered connection');
+  if (c.cpuHigh) r.push('Computer is busy');
+  if (c.fullscreen) r.push('A full-screen app is open');
+  if (c.inCall) r.push('Microphone in use (call?)');
+  return r;
+}
+
+function blockedFor(data, settings) {
+  return blockedTermList(data.guardrails, settings.extraBlocked);
+}
+
+function allInjectedLabels(state) {
+  const set = new Set();
+  for (const p of [...state.personas, ...state.retired]) (p.injectedLabels || []).forEach((l) => set.add(l));
+  return [...set];
+}
+
+function baselineLabels(measurement) {
+  return Object.values(measurement.baseline || {}).flatMap((b) => b.topics || []);
+}
+
+// ---------------------------------------------------------------- personas
+
+async function maintainPersonas(settings, data, now) {
+  const measurement = await read('measurement', emptyMeasurement);
+  const avoidLabels = baselineLabels(measurement);
+  const blocked = blockedFor(data, settings);
+  const logs = [];
+  await updateState((s) => {
+    const want = Math.min(6, Math.max(3, settings.personaCount | 0));
+    for (const p of s.personas) {
+      const takenArcIds = s.personas.filter((x) => x !== p && x.arc).map((x) => x.arc.arcId);
+      for (const e of evolvePersona(p, data, { now, rng, blocked, avoidLabels, takenArcIds })) logs.push({ type: 'persona', personaId: p.id, text: e });
+    }
+    const keep = [];
+    for (const p of s.personas) {
+      if (isRetired(p, now)) {
+        s.retired.push(slim(p));
+        logs.push({ type: 'persona', personaId: p.id, text: `${p.name} retired after ${Math.round((now - p.createdAt) / DAY)} days` });
+      } else keep.push(p);
+    }
+    s.personas = keep;
+    while (s.personas.length > want) {
+      const p = s.personas.pop();
+      s.retired.push(slim(p));
+      logs.push({ type: 'persona', personaId: p.id, text: `${p.name} retired (fewer personas in settings)` });
+    }
+    while (s.personas.length < want) {
+      const p = generatePersona(data, {
+        now,
+        avoidLabels,
+        blocked,
+        takenNames: s.personas.map((x) => x.name),
+        takenArcIds: s.personas.filter((x) => x.arc).map((x) => x.arc.arcId),
+      });
+      s.personas.push(p);
+      logs.push({ type: 'persona', personaId: p.id, text: `New persona: ${describePersona(p, data)}` });
+    }
+    if (s.retired.length > 200) s.retired.splice(0, s.retired.length - 200);
+  });
+  for (const l of logs) await log(l);
+}
+
+function slim(p) {
+  return { id: p.id, name: p.name, age: p.age, lifeStage: p.lifeStage, createdAt: p.createdAt, retiredAt: Date.now(), injectedLabels: p.injectedLabels, pastArcs: p.pastArcs };
+}
+
+/**
+ * Gradual onset (rule P3): noise ramps from a quarter of the chosen volume
+ * to all of it over 14 to 28 days (drawn per install), so a profile never
+ * changes overnight. "Run a session now" is not affected.
+ */
+export function rampFactor(ramp, now) {
+  if (!ramp) return 1;
+  const t = Math.min(1, Math.max(0, (now - ramp.start) / (ramp.days * DAY)));
+  return 0.25 + 0.75 * t;
+}
+
+async function ensureDayPlan(settings, now) {
+  await updateState((s) => {
+    if (!s.ramp) s.ramp = { start: now, days: rng.int(14, 28) };
+    const today = localDate(now);
+    const midnight = new Date(now);
+    midnight.setHours(0, 0, 0, 0);
+    const isWeekend = [0, 6].includes(midnight.getDay());
+    if (!s.dayPlan || s.dayPlan.date !== today) s.dayPlan = { date: today, items: [], planned: [] };
+    if (!s.counters || s.counters.date !== today) s.counters = { date: today, searches: {}, total: 0 };
+    const live = new Set(s.personas.map((p) => p.id));
+    s.dayPlan.items = s.dayPlan.items.filter((i) => live.has(i.personaId));
+    for (const p of s.personas) {
+      if (s.dayPlan.planned.includes(p.id)) continue;
+      const starts = planDay(p, midnight.getTime(), rng, { intensity: (INTENSITY[settings.intensity] ?? 1) * rampFactor(s.ramp, now), isWeekend });
+      for (const at of starts) if (at > now) s.dayPlan.items.push({ personaId: p.id, at, done: false });
+      s.dayPlan.planned.push(p.id);
+    }
+    s.dayPlan.items.sort((a, b) => a.at - b.at);
+  });
+}
+
+// ---------------------------------------------------------------- tick
+
+/** Called every minute by an alarm. */
+export async function tick(opts = {}) {
+  const now = Date.now();
+  const settings = await getSettings();
+  const data = await loadData();
+  let state = await read('state', emptyState);
+
+  const paused = !settings.enabled || settings.pausedUntil > now;
+  const reasons = pauseReasons(state, now);
+  if (paused || reasons.length) {
+    if (state.session) await endSession(paused ? 'paused' : reasons[0]);
+    return;
+  }
+
+  if (state.session) {
+    const s = state.session;
+    if (s.waitUntil && now >= s.waitUntil) await afterPage({ kind: s.step, url: s.currentUrl }, null);
+    else if (now - s.lastProgressAt > s.timeoutMs) {
+      await log({ type: 'session', personaId: s.personaId, text: 'A page did not finish in time; moving on' });
+      await afterPage({ kind: s.step, url: s.currentUrl }, null);
+    }
+    return;
+  }
+
+  // The day-0 snapshot comes first: no persona exists and no noise is made
+  // before it, so personas can steer clear of your real interests.
+  const measurement = await read('measurement', emptyMeasurement);
+  const due = readersDue(data, measurement, now);
+  if (due.length) {
+    await startMeasurement(due, settings);
+    return;
+  }
+  if (measurement.baselineState !== 'done') return;
+
+  await maintainPersonas(settings, data, now);
+  await ensureDayPlan(settings, now);
+
+  state = await read('state', emptyState);
+  const item = await nextDueItem(now);
+  if (!item) return;
+
+  // Your own activity changes nothing: personas keep their own pace, so
+  // their timing doesn't depend on you. The window opens behind yours.
+
+  const persona = state.personas.find((p) => p.id === item.personaId);
+  if (!persona) return;
+  const limits = data.guardrails.limits;
+  const usedPersona = state.counters?.searches?.[persona.id] || 0;
+  const usedTotal = state.counters?.total || 0;
+  const searchesLeft = Math.min(limits.maxSearchesPerPersonaPerDay - usedPersona, limits.maxSearchesPerDayTotal - usedTotal);
+  const engineRest = state.backoff?.[persona.habits.engine] > now;
+
+  const plan = engineRest ? null : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft });
+  await updateState((s) => {
+    const it = s.dayPlan.items.find((i) => i.personaId === item.personaId && i.at === item.at);
+    if (it) it.done = true;
+  });
+  if (!plan) return;
+  // The alarm fires on the minute; start a few seconds later so session
+  // starts don't line up with a fixed period (rule T1).
+  if (!opts.immediate) await new Promise((r) => setTimeout(r, rng.int(0, 20000)));
+  const again = await read('state', emptyState);
+  if (again.session) return;
+  await startSession(plan, settings, data);
+}
+
+async function nextDueItem(now) {
+  let found = null;
+  await updateState((s) => {
+    if (!s.dayPlan) return;
+    for (const it of s.dayPlan.items) {
+      if (it.done) continue;
+      if (it.at < now - 90 * MIN) it.done = true; // missed (computer asleep): skip
+      else if (it.at <= now && !found) found = { ...it };
+    }
+  });
+  return found;
+}
+
+// ---------------------------------------------------------------- sessions
+
+async function startSession(plan, settings, data) {
+  const noise = await ensureNoiseWindow(settings.watchMode);
+  const now = Date.now();
+  const session = {
+    id: token(),
+    kind: 'noise',
+    personaId: plan.personaId,
+    personaName: plan.personaName,
+    label: plan.label,
+    queries: plan.queries,
+    engineId: plan.engineId,
+    qi: 0,
+    pagesLeft: plan.maxPages,
+    serpClicksLeft: 0,
+    step: 'serp',
+    depth: 0,
+    serpUrl: null,
+    openedHosts: [],
+    tabId: noise.tabId,
+    token: null,
+    awaitingPage: true,
+    startedAt: now,
+    lastProgressAt: now,
+    timeoutMs: 4 * MIN,
+    visited: [],
+  };
+  await updateState((s) => {
+    s.session = session;
+    bumpDaily(s, 'sessions');
+  });
+  await log({ type: 'session', personaId: plan.personaId, sessionId: session.id, label: plan.label, text: `${plan.personaName} woke up: ${plan.label}` });
+  await search(session, data);
+}
+
+/** Navigate only if this session is still the running one. */
+async function navigateIfCurrent(sessionId, tabId, url) {
+  const st = await read('state', emptyState);
+  if (st.session?.id !== sessionId) return false;
+  return navigateNoise(tabId, url);
+}
+
+async function search(session, data) {
+  if (!session) return;
+  const current = await read('state', emptyState);
+  if (current.session?.id !== session.id) return; // ended (paused, closed) meanwhile
+  const q = session.queries[session.qi];
+  const url = searchUrl(data.engines, session.engineId, q);
+  await updateState((s) => {
+    if (!s.session || s.session.id !== session.id) return;
+    s.session.step = 'serp';
+    s.session.serpUrl = url;
+    s.session.serpClicksLeft = sampleSerpClicks(rng);
+    s.session.awaitingPage = true;
+    s.session.lastProgressAt = Date.now();
+    s.session.waitUntil = null;
+    s.counters.searches[session.personaId] = (s.counters.searches[session.personaId] || 0) + 1;
+    s.counters.total++;
+    bumpDaily(s, 'searches');
+  });
+  await log({ type: 'search', personaId: session.personaId, sessionId: session.id, query: q, text: `${session.personaName} searched "${q}"`, url });
+  await navigateIfCurrent(session.id, session.tabId, url);
+}
+
+/** A page in the noise tab finished loading. */
+export async function onTabComplete(tabId, url) {
+  const state = await read('state', emptyState);
+  const s = state.session;
+  if (!s || tabId !== s.tabId || !s.awaitingPage) return;
+  if (!url || url.startsWith(IDLE_URL()) || url === 'about:blank') return;
+  const data = await loadData();
+  const settings = await getSettings();
+  const persona = state.personas.find((p) => p.id === s.personaId);
+  const tk = token();
+  let task;
+  let waitMs;
+  if (s.kind === 'measure') {
+    const reader = data.readers.readers.find((r) => r.id === s.readerId);
+    task = { kind: 'reader', token: tk, waitSeconds: 5, reader };
+    waitMs = 60 * 1000;
+  } else {
+    let dwell = sampleDwellSeconds(rng, { speed: persona?.habits.readSpeed ?? 1 });
+    if (s.step === 'serp') dwell = Math.max(3, Math.round(dwell * 0.35)); // results pages are scanned, not read
+    const plan = scrollPlan(rng, dwell, 8);
+    const wantsLink =
+      s.step === 'serp'
+        ? s.serpClicksLeft > 0 && s.pagesLeft > 0
+        : s.pagesLeft > 0 && s.depth < MODEL.maxLinkDepth && rng.chance(persona?.habits.followChance ?? MODEL.followLinkChance);
+    task = {
+      kind: s.step,
+      token: tk,
+      plan,
+      pick: wantsLink,
+      keywords: [...tokens(s.queries[s.qi] || ''), ...tokens(s.label || '')],
+      rankWeights: MODEL.rankWeights,
+      guard: {
+        adClick: data.guardrails.adClickUrl.patterns,
+        adAttributes: data.guardrails.adAttributes,
+        neverFollow: data.guardrails.neverFollowUrl.patterns,
+        blocked: blockedFor(data, settings),
+        engineSkips: [...data.engineSkips, ...(s.step === 'serp' ? s.openedHosts : [])],
+        captcha: data.guardrails.captcha,
+      },
+    };
+    waitMs = plan.reduce((a, p) => a + p.seconds, 0) * 1000;
+  }
+  await updateState((st) => {
+    if (!st.session || st.session.id !== s.id) return;
+    st.session.awaitingPage = false;
+    st.session.token = tk;
+    st.session.currentUrl = url;
+    st.session.lastProgressAt = Date.now();
+    st.session.timeoutMs = waitMs + 2 * MIN;
+    st.session.waitUntil = null;
+  });
+  if (s.kind === 'noise' && (s.step === 'serp' || s.step === 'read')) {
+    // A small picture for "What it did", once the page has drawn.
+    const meta = { sessionId: s.id, personaId: s.personaId, url, kind: s.step, title: '' };
+    setTimeout(async () => {
+      const tab = await api.tabs.get(tabId).catch(() => null);
+      await captureThumb(tabId, state.noise.windowId, { ...meta, title: (tab?.title || '').slice(0, 160) });
+    }, 2500);
+  }
+  try {
+    await api.scripting.executeScript({ target: { tabId }, files: ['content/page.js'] });
+    await api.scripting.executeScript({
+      target: { tabId },
+      func: (t) => {
+        window.__elsewise.run(t);
+        return true;
+      },
+      args: [task],
+    });
+  } catch {
+    // Pages scripts cannot run on (PDFs, error pages): just "read" for the
+    // dwell time, then move on.
+    await updateState((st) => {
+      if (st.session?.id === s.id) st.session.waitUntil = Date.now() + waitMs;
+    });
+  }
+}
+
+/** The page script reports back. Returns what it should do next. */
+export async function onPageDone(msg, sender) {
+  const state = await read('state', emptyState);
+  const s = state.session;
+  if (!s || sender?.tab?.id !== s.tabId || msg.token !== s.token) return { action: 'none' };
+  await updateState((st) => {
+    if (st.session?.id === s.id) st.session.token = null;
+  });
+  return afterPage(msg.result || {}, sender.tab.id);
+}
+
+async function sampleFrames(tabId, data) {
+  try {
+    const res = await api.scripting.executeScript({ target: { tabId, allFrames: true }, func: sampleAdsInFrame, args: [data.guardrails.adClickUrl.patterns] });
+    return res.flatMap((r) => r.result || []);
+  } catch {
+    return [];
+  }
+}
+
+async function afterPage(result, tabId) {
+  const data = await loadData();
+  const settings = await getSettings();
+  let state = await read('state', emptyState);
+  const s = state.session;
+  if (!s) return { action: 'none' };
+
+  if (s.kind === 'measure') return afterReader(result, s, data);
+
+  const ads = [...(result.ads || []), ...(tabId != null ? await sampleFrames(tabId, data) : [])];
+  const seen = new Set();
+  const uniqueAds = ads.filter((a) => {
+    const k = `${a.domain}|${a.text}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  if (uniqueAds.length) {
+    await updateMeasurement((m) => {
+      for (const a of uniqueAds) m.adSamples.push({ at: Date.now(), text: a.text, domain: a.domain, personaId: s.personaId });
+      if (m.adSamples.length > 5000) m.adSamples.splice(0, m.adSamples.length - 5000);
+    });
+  }
+  await updateState((st) => {
+    if (st.session?.id !== s.id) return;
+    if (result.url) st.session.visited.push(result.url);
+    st.session.lastProgressAt = Date.now();
+    bumpDaily(st, 'pages');
+    if (result.bytes) bumpDaily(st, 'bytes', result.bytes);
+  });
+  if (result.kind === 'read' && result.url) {
+    await log({ type: 'page', personaId: s.personaId, sessionId: s.id, title: result.title || '', text: `${s.personaName} read "${result.title || result.url}"`, url: result.url });
+  }
+
+  if (result.captcha) {
+    // Never solve or evade a bot check: stop, log it, rest the engine a day.
+    await updateMeasurement((m) => {
+      m.captchas.push({ at: Date.now(), engine: s.engineId, url: result.url });
+    });
+    await updateState((st) => {
+      st.backoff[s.engineId] = Date.now() + DAY;
+      bumpDaily(st, 'captchas');
+    });
+    await log({ type: 'captcha', personaId: s.personaId, text: `Bot check on ${hostOf(result.url)}. Stopped and resting ${s.engineId} for a day.`, url: result.url });
+    await endSession('bot check');
+    return { action: 'none' };
+  }
+
+  const picked = result.picked?.url;
+  const g = data.guardrails;
+  const safe = (u) => {
+    if (urlMatches(u, g.adClickUrl.patterns)) return 'ad';
+    if (urlMatches(u, g.neverFollowUrl.patterns) || isBlocked(`${u} ${result.picked?.text || ''}`, blockedFor(data, settings))) return 'guard';
+    return 'ok';
+  };
+
+  state = await read('state', emptyState);
+  const cur = state.session;
+  if (!cur || cur.id !== s.id) return { action: 'none' };
+
+  if (picked) {
+    const verdict = safe(picked);
+    if (verdict !== 'ok') {
+      await updateState((st) => {
+        if (verdict === 'ad') st.safety.adLinksRefused++;
+        else st.safety.guardrailSkips++;
+      });
+    } else if (cur.step === 'serp' && cur.serpClicksLeft > 0 && cur.pagesLeft > 0) {
+      await updateState((st) => {
+        Object.assign(st.session, { step: 'read', depth: 0, awaitingPage: true, lastProgressAt: Date.now() });
+        st.session.serpClicksLeft--;
+        st.session.pagesLeft--;
+        st.session.openedHosts.push(hostOf(picked));
+      });
+      return { action: 'go', url: picked };
+    } else if (cur.step === 'read' && cur.pagesLeft > 0 && cur.depth < MODEL.maxLinkDepth) {
+      await updateState((st) => {
+        Object.assign(st.session, { depth: st.session.depth + 1, awaitingPage: true, lastProgressAt: Date.now() });
+        st.session.pagesLeft--;
+      });
+      return { action: 'go', url: picked };
+    }
+  }
+
+  // Back to the results for another click?
+  if (cur.step === 'read' && cur.serpClicksLeft > 0 && cur.pagesLeft > 0 && cur.serpUrl) {
+    await updateState((st) => {
+      Object.assign(st.session, { step: 'serp', awaitingPage: true, lastProgressAt: Date.now(), waitUntil: null });
+    });
+    setTimeout(() => navigateIfCurrent(cur.id, cur.tabId, cur.serpUrl), 800 + Math.random() * 2000);
+    return { action: 'none' };
+  }
+
+  // Next query, or done.
+  const limits = data.guardrails.limits;
+  const usedTotal = state.counters?.total || 0;
+  const usedPersona = state.counters?.searches?.[cur.personaId] || 0;
+  const more = cur.qi + 1 < cur.queries.length && cur.pagesLeft > 0 && usedTotal < limits.maxSearchesPerDayTotal && usedPersona < limits.maxSearchesPerPersonaPerDay;
+  if (more) {
+    await updateState((st) => {
+      st.session.qi++;
+      st.session.awaitingPage = true;
+      st.session.lastProgressAt = Date.now();
+    });
+    const next = await read('state', emptyState);
+    setTimeout(() => search(next.session, data), 2000 + Math.random() * 6000);
+    return { action: 'none' };
+  }
+  await endSession('done');
+  return { action: 'none' };
+}
+
+export async function endSession(reason) {
+  const settings = await getSettings();
+  let ended = null;
+  await updateState((st) => {
+    ended = st.session;
+    st.session = null;
+  });
+  if (!ended) return;
+  let removed = 0;
+  if (settings.cleanHistory && ended.visited.length) {
+    const urls = [...ended.visited];
+    if (ended.serpUrl) urls.push(ended.serpUrl);
+    removed = await cleanHistory(urls, ended.startedAt);
+  }
+  await showIdle();
+  const who = ended.kind === 'measure' ? 'Measurement' : `${ended.personaName}'s session`;
+  const extra = removed ? `; removed ${removed} noise pages from local history` : '';
+  await log({ type: 'session', personaId: ended.personaId, text: `${who} ended (${reason})${extra}` });
+}
+
+export async function onNoiseTabClosed(tabId) {
+  const state = await read('state', emptyState);
+  if (tabId !== state.noise.tabId) return;
+  await updateState((st) => {
+    st.noise = { windowId: null, tabId: null };
+  });
+  if (state.session) await endSession('noise window closed');
+}
+
+// ---------------------------------------------------------------- measurement
+
+function readersDue(data, m, now) {
+  const every = (data.readers.scheduleDays || 7) * DAY;
+  return data.readers.readers.filter((r) => !m.lastRun[r.id] || now - m.lastRun[r.id] >= every || (m.baselineState !== 'done' && !m.lastRun[r.id])).map((r) => r.id);
+}
+
+// "Run a session now": pulls today's next planned session forward rather
+// than adding one, so daily volume stays what the personas would do anyway.
+export async function runSessionNow() {
+  const now = Date.now();
+  const settings = await getSettings();
+  const state = await read('state', emptyState);
+  const measurement = await read('measurement', emptyMeasurement);
+  if (!settings.enabled || settings.pausedUntil > now) return { ok: false, reason: 'Elsewise is turned off or paused' };
+  const reasons = pauseReasons(state, now);
+  if (reasons.length) return { ok: false, reason: `Resting: ${reasons[0].toLowerCase()}` };
+  if (state.session) return { ok: false, reason: 'A session is already running' };
+  if (measurement.baselineState !== 'done') return { ok: false, reason: 'The day-0 snapshot has to finish first' };
+  await ensureDayPlan(settings, now);
+  let name = null;
+  await updateState((s) => {
+    const items = (s.dayPlan?.items || []).filter((i) => !i.done).sort((a, b) => a.at - b.at);
+    let it = items[0];
+    if (!it && s.personas.length) {
+      // Today's plan is used up: add one session for a random persona.
+      it = { personaId: rng.pick(s.personas).id, at: now, done: false };
+      s.dayPlan.items.push(it);
+    }
+    if (!it) return;
+    it.at = now - 1000;
+    name = s.personas.find((p) => p.id === it.personaId)?.name || 'a persona';
+  });
+  if (!name) return { ok: false, reason: 'No personas yet' };
+  await log({ type: 'session', text: `Run now: ${name}'s next session moved to now` });
+  await tick({ immediate: true });
+  return { ok: true, name };
+}
+
+/** Noise has run on at most one calendar day (today), so day 0 can still be retaken. */
+export function canRetakeBaseline(state) {
+  const days = Object.entries(state.daily || {}).filter(([, d]) => d.sessions > 0).map(([k]) => k);
+  return days.length === 0 || (days.length === 1 && days[0] === localDate(Date.now()));
+}
+
+/**
+ * Clean interface labels out of every stored read with the current reader
+ * config (runs at startup, so a readers.json fix applies to old reads too).
+ */
+export async function cleanStoredReads() {
+  const data = await loadData();
+  const cfg = Object.fromEntries(data.readers.readers.map((r) => [r.id, r]));
+  await updateMeasurement((m) => {
+    for (const [id, b] of Object.entries(m.baseline || {})) if (cfg[id]) b.topics = dropInterfaceLabels(b.topics, cfg[id]);
+    for (const s of m.snapshots || []) if (cfg[s.readerId]) s.topics = dropInterfaceLabels(s.topics, cfg[s.readerId]);
+  });
+}
+
+export async function runMeasurementNow({ retake = false } = {}) {
+  const state = await read('state', emptyState);
+  if (state.session) return false;
+  if (retake) {
+    if (!canRetakeBaseline(state)) return false;
+    await updateMeasurement((m) => {
+      m.baseline = {};
+      m.snapshots = [];
+      m.lastRun = {};
+      m.readerStatus = {};
+      m.baselineState = 'pending';
+    });
+    await log({ type: 'measure', text: 'Retaking the day-0 snapshot' });
+  }
+  const data = await loadData();
+  await startMeasurement(data.readers.readers.map((r) => r.id), await getSettings());
+  return true;
+}
+
+async function startMeasurement(readerIds, settings) {
+  const data = await loadData();
+  const noise = await ensureNoiseWindow(settings.watchMode);
+  const now = Date.now();
+  const session = {
+    id: token(),
+    kind: 'measure',
+    personaName: 'Measurement',
+    queue: readerIds.slice(1),
+    readerId: readerIds[0],
+    step: 'reader',
+    tabId: noise.tabId,
+    token: null,
+    awaitingPage: true,
+    startedAt: now,
+    lastProgressAt: now,
+    timeoutMs: 3 * MIN,
+    visited: [],
+  };
+  await updateState((s) => {
+    s.session = session;
+  });
+  await log({ type: 'measure', text: 'Reading your ad profiles (runs in the noise window)' });
+  const reader = data.readers.readers.find((r) => r.id === session.readerId);
+  await navigateNoise(noise.tabId, reader.url);
+}
+
+// Same normalisation as content/page.js.
+const readerNorm = (t) => String(t || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+
+// A day-0 snapshot taken before readers.json learned about some interface
+// label keeps that label as a "topic". Each read cleans it with the current
+// reader config, so a reader fix also fixes the stored baseline.
+export function dropInterfaceLabels(topics, cfg) {
+  const boiler = new Set((cfg.boilerplate || []).map(readerNorm));
+  const marks = (cfg.itemFollowedBy || []).map(readerNorm);
+  return (topics || []).filter((t) => {
+    const n = readerNorm(t);
+    return !boiler.has(n) && !marks.some((m) => n.startsWith(m));
+  });
+}
+
+async function afterReader(result, s, data) {
+  const now = Date.now();
+  const r = result.reader || { ok: false, status: 'no_result', note: result.error || 'The page did not load in time' };
+  const state = await read('state', emptyState);
+  const noiseHasRun = Object.values(state.daily || {}).some((d) => d.sessions > 0);
+  await updateMeasurement((m) => {
+    m.lastRun[s.readerId] = now;
+    m.readerStatus[s.readerId] = { status: r.status, note: r.note || '', at: now };
+    m.snapshots.push({ readerId: s.readerId, at: now, ok: !!r.ok, status: r.status, note: r.note || '', topics: r.topics || [] });
+    if (m.snapshots.length > 400) m.snapshots.splice(0, m.snapshots.length - 400);
+    if (r.ok && !m.baseline[s.readerId]) m.baseline[s.readerId] = { at: now, topics: r.topics, lateStart: noiseHasRun };
+    const cfg = data.readers.readers.find((x) => x.id === s.readerId);
+    if (m.baseline[s.readerId] && cfg) m.baseline[s.readerId].topics = dropInterfaceLabels(m.baseline[s.readerId].topics, cfg);
+  });
+  await updateState((st) => {
+    if (st.session?.id === s.id && result.url) st.session.visited.push(result.url);
+  });
+  const label = data.readers.readers.find((x) => x.id === s.readerId)?.label || s.readerId;
+  await log({ type: 'measure', text: r.ok ? `${label}: read ${r.topics.length} topics` : `${label}: not available (${r.note || r.status})` });
+
+  if (s.queue.length) {
+    const nextId = s.queue[0];
+    await updateState((st) => {
+      Object.assign(st.session, { readerId: nextId, queue: s.queue.slice(1), awaitingPage: true, lastProgressAt: Date.now() });
+    });
+    const reader = data.readers.readers.find((x) => x.id === nextId);
+    setTimeout(() => navigateIfCurrent(s.id, s.tabId, reader.url), 1500);
+    return { action: 'none' };
+  }
+  await updateMeasurement((m) => {
+    m.baselineState = 'done';
+  });
+  await endSession('done');
+  return { action: 'none' };
+}
+
+// ---------------------------------------------------------------- dashboard requests
+
+export async function vetoPersona(personaId) {
+  await updateState((s) => {
+    const p = s.personas.find((x) => x.id === personaId);
+    if (!p) return;
+    s.personas = s.personas.filter((x) => x.id !== personaId);
+    s.retired.push(slim(p));
+    if (s.dayPlan) s.dayPlan.items = s.dayPlan.items.filter((i) => i.personaId !== personaId);
+  });
+  await log({ type: 'persona', personaId, text: 'You replaced a persona; a new one will be generated' });
+  const state = await read('state', emptyState);
+  if (state.session?.personaId === personaId) await endSession('persona replaced');
+  await maintainPersonas(await getSettings(), await loadData(), Date.now());
+}
+
+export async function correctLabel(topicKey, label) {
+  await updateMeasurement((m) => {
+    if (label === 'auto') delete m.corrections[topicKey];
+    else m.corrections[topicKey] = label;
+  });
+}
+
+export async function statusSummary() {
+  const state = await read('state', emptyState);
+  const settings = await getSettings();
+  const now = Date.now();
+  const today = state.daily?.[localDate(now)] || {};
+  const reasons = pauseReasons(state, now);
+  return {
+    type: 'status',
+    running: !!state.session,
+    activity: state.session ? `${state.session.personaName}: ${state.session.label || 'measuring'}` : null,
+    paused: !settings.enabled || settings.pausedUntil > now || reasons.length > 0,
+    pauseReason: !settings.enabled ? 'Turned off' : settings.pausedUntil > now ? 'Paused by you' : reasons[0] || null,
+    personas: state.personas.length,
+    pagesToday: today.pages || 0,
+    searchesToday: today.searches || 0,
+    at: now,
+  };
+}
+
+export { allInjectedLabels, baselineLabels };
+
+function hostOf(u) {
+  try {
+    return new URL(u).hostname;
+  } catch {
+    return '';
+  }
+}

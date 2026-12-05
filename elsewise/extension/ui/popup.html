@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Elsewise</title>
+<link rel="stylesheet" href="style.css">
+<style>
+body { width: 300px; background: #f7f8f6; }
+.wrap { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand" style="padding:0"><img src="../icons/icon48.png" alt="" style="width:24px;height:24px">Elsewise</div>
+  <div class="status-line" id="line"></div>
+  <div id="what" style="font-size:14px;line-height:1.45;color:var(--ink2)"></div>
+  <div class="muted" id="today"></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn pri" id="toggle" type="button"></button>
+    <button class="btn" id="pause" type="button">Pause 1 hour</button>
+  </div>
+  <a href="#" id="open" style="font-weight:600;font-size:14px">Open dashboard</a>
+</div>
+<script type="module" src="popup.js"></script>
+</body>
+</html>

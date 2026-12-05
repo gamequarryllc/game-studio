@@ -1,0 +1,10 @@
+{
+  "_about": "Search engines as plain address templates. Weights approximate US desktop market share (StatCounter). The engine never parses a results page with site-specific code: it reads ordinary links.",
+  "engines": [
+    { "id": "google", "weight": 0.85, "url": "https://www.google.com/search?q={q}", "host": "google." },
+    { "id": "bing", "weight": 0.10, "url": "https://www.bing.com/search?q={q}", "host": "bing.com" },
+    { "id": "duckduckgo", "weight": 0.05, "url": "https://duckduckgo.com/?q={q}", "host": "duckduckgo.com" }
+  ],
+  "_resultHostsToSkip": "Links back into the engine itself (images tab, maps, more results) are not treated as results.",
+  "resultHostsToSkip": ["google.", "gstatic.com", "googleusercontent.com", "bing.com", "microsoft.com/en-us/bing", "duckduckgo.com", "youtube.com/redirect", "webcache.", "translate.google"]
+}
