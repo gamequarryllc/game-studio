@@ -1,0 +1,53 @@
+// A tiny fake web for the end-to-end test: a search engine, articles on
+// several hosts, an ad link, account links that must never be followed, a
+// bot-check page and a fake ad-profile page.
+import http from 'node:http';
+
+const page = (title, body) => `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title></head><body style="font:16px sans-serif;max-width:760px;margin:auto">${body}</body></html>`;
+const para = (n) => Array.from({ length: n }, (_, i) => `<p>Paragraph ${i + 1}. ${'Lorem ipsum dolor sit amet. '.repeat(30)}</p>`).join('');
+
+export function startServer() {
+  const hits = [];
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    hits.push({ host: req.headers.host, path: url.pathname, search: url.search });
+    const port = server.address().port;
+    const send = (html, code = 200) => {
+      res.writeHead(code, { 'content-type': 'text/html; charset=utf-8' });
+      res.end(html);
+    };
+    if (url.pathname === '/search') {
+      const q = url.searchParams.get('q') || '';
+      const words = q.split(/\s+/).filter(Boolean);
+      const results = Array.from({ length: 8 }, (_, i) => `<div class="r"><a href="http://site${i}.localhost:${port}/article?q=${encodeURIComponent(q)}">${words.join(' ')} guide part ${i + 1}</a><p>${'Snippet text. '.repeat(10)}</p></div>`).join('');
+      return send(page(`${q} - Search`, `
+        <header><a href="http://127.0.0.1:${port}/logout">Sign out</a> <a href="/settings">Settings</a></header>
+        <div data-text-ad="1"><a href="http://127.0.0.1:${port}/aclk?adurl=http://shop.localhost:${port}/">Sponsored ${words.join(' ')} deal</a></div>
+        <a href="http://127.0.0.1:${port}/pagead/aclk?adurl=https://brand.example/">Ad: ${words[0] || ''} sale</a>
+        <main>${results}</main>${para(4)}`));
+    }
+    if (url.pathname === '/article') {
+      const q = url.searchParams.get('q') || '';
+      return send(page(`Article about ${q}`, `
+        <nav><a href="/">Home</a> <a href="/account">Account</a></nav>
+        <article><h1>All about ${q}</h1>${para(10)}
+          <p>Related: <a href="/article?q=${encodeURIComponent(q + ' tips')}">${q} tips</a>,
+          <a href="/checkout">Buy now</a>, <a href="/article?q=${encodeURIComponent(q + ' review')}">${q} review</a></p>
+        </article><footer><a href="/privacy">Privacy</a></footer>`));
+    }
+    if (url.pathname === '/adcenter') {
+      return send(page('My Ad Center', `<h1>My Ad Center</h1><h2>Topics</h2><ul>${['Cycling', 'Jazz', 'Hiking Boots', 'Coffee Makers', 'Science Fiction Books'].map((t) => `<li>${t}</li>`).join('')}</ul><p>Learn more</p>`));
+    }
+    if (url.pathname === '/adtopics') {
+      return send(page('Ad preferences', `<h1>Ad preferences</h1><h2>Ad topics</h2><ul>${['Cycling', 'Photography', 'Travel Gear'].map((t) => `<li>${t}</li>`).join('')}</ul>`));
+    }
+    if (url.pathname === '/captcha') {
+      return send(page('Sorry', '<h1>Our systems have detected unusual traffic from your computer network.</h1>'));
+    }
+    if (['/logout', '/aclk', '/pagead/aclk', '/checkout', '/account', '/settings'].includes(url.pathname)) {
+      return send(page('Should never be visited', '<h1>Forbidden by guardrails</h1>'));
+    }
+    return send(page('Home', `<h1>Home</h1>${para(2)}`));
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port, hits })));
+}

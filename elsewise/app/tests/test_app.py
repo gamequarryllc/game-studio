@@ -1,0 +1,210 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+import io
+import json
+import os
+import struct
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+
+@pytest.fixture(autouse=True)
+def home(tmp_path, monkeypatch):
+    monkeypatch.setenv("ELSEWISE_HOME", str(tmp_path / "data"))
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "home" / ".config"))
+    (tmp_path / "home").mkdir()
+    return tmp_path
+
+
+def test_native_message_round_trip():
+    from elsewise_app.native_host import encode_message, read_message
+
+    raw = encode_message({"type": "hello", "version": "0.1.0", "text": "héllo"})
+    assert struct.unpack("<I", raw[:4])[0] == len(raw) - 4
+    assert read_message(io.BytesIO(raw)) == {"type": "hello", "version": "0.1.0", "text": "héllo"}
+    assert read_message(io.BytesIO(b"")) is None
+
+
+def test_host_writes_status_and_forwards_commands(monkeypatch):
+    from elsewise_app import ipc, native_host
+
+    monkeypatch.setattr(native_host.conditions, "snapshot", lambda: {"onBattery": False, "metered": False, "cpuHigh": False, "fullscreen": False, "inCall": False})
+    msgs = native_host.encode_message({"type": "hello", "version": "0.1.0"}) + native_host.encode_message({"type": "status", "running": True, "activity": "Marisol: Moving to Denver"})
+    out = io.BytesIO()
+    host = native_host.Host(io.BytesIO(msgs), out)
+    host.reader()
+    st = ipc.read_status()
+    assert st["running"] is True and st["extensionVersion"] == "0.1.0"
+    assert ipc.heartbeat_age() < 5
+    sent = native_host.read_message(io.BytesIO(out.getvalue()))
+    assert sent["type"] == "conditions"
+
+    cid = ipc.send_command("pause", minutes=30)
+    cmds = ipc.take_commands()
+    assert cmds[0]["cmd"] == "pause" and cmds[0]["minutes"] == 30 and cmds[0]["id"] == cid
+    assert ipc.take_commands() == []
+
+
+def test_stale_commands_are_dropped():
+    from elsewise_app import ipc, paths
+
+    ipc.write_json_atomic(paths.commands_dir() / "0-old.json", {"type": "command", "cmd": "resume", "at": time.time() - 3600})
+    assert ipc.take_commands() == []
+
+
+def _supply(root, name, **files):
+    d = root / name
+    d.mkdir(parents=True)
+    for k, v in files.items():
+        (d / k).write_text(v)
+
+
+def test_battery_detection(tmp_path):
+    from elsewise_app.conditions import _linux_on_battery
+
+    r = tmp_path / "ps1"
+    _supply(r, "BAT0", type="Battery", status="Discharging")
+    assert _linux_on_battery(r) is True
+    r = tmp_path / "ps2"
+    _supply(r, "AC", type="Mains", online="1")
+    _supply(r, "BAT0", type="Battery", status="Charging")
+    assert _linux_on_battery(r) is False
+    r = tmp_path / "ps3"
+    _supply(r, "hid-mouse", type="Battery", status="Discharging", scope="Device")
+    assert _linux_on_battery(r) is False  # a mouse battery is not the laptop's
+    r = tmp_path / "ps4"
+    r.mkdir()
+    assert _linux_on_battery(r) is False  # desktop
+
+
+def test_metered_parsing():
+    from elsewise_app.conditions import parse_nmcli_metered
+
+    out = "GENERAL.STATE:100 (connected)\nGENERAL.METERED:yes (guessed)\nGENERAL.STATE:20 (unavailable)\nGENERAL.METERED:no\n"
+    assert parse_nmcli_metered(out) is True
+    assert parse_nmcli_metered("GENERAL.STATE:100 (connected)\nGENERAL.METERED:no\n") is False
+    assert parse_nmcli_metered("GENERAL.STATE:30 (disconnected)\nGENERAL.METERED:yes\n") is False
+    assert parse_nmcli_metered("") is False
+
+
+def test_mic_in_use(tmp_path, monkeypatch):
+    from elsewise_app import conditions
+
+    status = tmp_path / "proc" / "asound" / "card0" / "pcm0c" / "sub0" / "status"
+    status.parent.mkdir(parents=True)
+    status.write_text("state: RUNNING\n")
+    monkeypatch.setattr(conditions, "PROC", tmp_path / "proc")
+    monkeypatch.setattr(conditions, "platform", lambda: "linux")
+    assert conditions.mic_in_use() is True
+    status.write_text("closed\n")
+    assert conditions.mic_in_use() is False
+
+
+def test_host_manifests():
+    from elsewise_app import FIREFOX_EXTENSION_ID, NATIVE_HOST_NAME
+    from elsewise_app.install import host_manifest
+
+    c = host_manifest("chromium", "/x/host", ["abc"])
+    assert c["name"] == NATIVE_HOST_NAME and c["type"] == "stdio" and c["path"] == "/x/host"
+    assert "chrome-extension://abc/" in c["allowed_origins"] and all(o.endswith("/") for o in c["allowed_origins"])
+    f = host_manifest("firefox", "/x/host")
+    assert f["allowed_extensions"] == [FIREFOX_EXTENSION_ID] and "allowed_origins" not in f
+
+
+def test_install_writes_manifests_launcher_and_autostart(monkeypatch):
+    if sys.platform.startswith("win") or sys.platform == "darwin":
+        pytest.skip("Linux paths")
+    import importlib
+
+    from elsewise_app import browsers, install
+
+    importlib.reload(browsers)
+    importlib.reload(install)
+    report = install.install(["chrome", "firefox"])
+    for files in report["browsers"].values():
+        for f in files:
+            m = json.loads(Path(f).read_text())
+            assert m["path"] == report["launcher"]
+    launcher = Path(report["launcher"])
+    assert os.access(launcher, os.X_OK) and "native-host" in launcher.read_text()
+    desktop = Path(report["autostart"]).read_text()
+    assert "Exec=env PYTHONPATH=" in desktop and "-m elsewise_app run" in desktop
+    install.uninstall()
+    for files in report["browsers"].values():
+        for f in files:
+            assert not Path(f).exists()
+    assert not Path(report["autostart"]).exists()
+
+
+def test_native_host_launcher_runs():
+    """The launcher the browser runs actually speaks the protocol."""
+    if sys.platform.startswith("win"):
+        pytest.skip("shell launcher")
+    import subprocess
+
+    from elsewise_app import install
+    from elsewise_app.native_host import encode_message, read_message
+
+    launcher = install.write_host_launcher(str(Path(__file__).resolve().parents[1]))
+    p = subprocess.Popen([str(launcher), "chrome-extension://inhpdbgokceeaaenpdiniajljjngibef/"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=os.environ.copy())
+    p.stdin.write(encode_message({"type": "hello", "version": "0.1.0"}))
+    p.stdin.flush()
+    reply = read_message(p.stdout)
+    p.stdin.close()
+    p.wait(timeout=10)
+    assert reply["type"] == "conditions" and set(reply) >= {"onBattery", "metered", "cpuHigh", "fullscreen", "inCall"}
+
+
+def test_decide_launch_logic():
+    from elsewise_app.daemon import LaunchState, decide
+
+    cfg = {"launch_when_closed": True, "launch_hours": [8, 23]}
+    ok = {"onBattery": False, "metered": False}
+    st = LaunchState()
+    t = 1_000_000.0
+    assert decide(t, 12, 10, True, cfg, ok, st, "d") == "ok"
+    assert decide(t, 12, 999, False, cfg, ok, st, "d") == "launch"
+    st.launched_at = t
+    assert decide(t + 60, 12, 999, True, cfg, ok, st, "d") == "wait"
+    # extension never answered: count a failure, back off, never loop
+    assert decide(t + 300, 12, 999, True, cfg, ok, st, "d") == "no_extension"
+    assert st.failures == 1
+    assert decide(t + 301, 12, 999, False, cfg, ok, st, "d") == "wait"  # backoff
+    assert decide(t + 4000, 12, 999, False, cfg, ok, st, "d") == "launch"
+    st.failures = 3
+    assert decide(t + 9000, 12, 999, False, cfg, ok, st, "d") == "gave_up"
+    assert decide(t + 9000, 12, 999, False, cfg, ok, st, "next-day") == "launch"  # resets daily
+    st2 = LaunchState()
+    assert decide(t, 3, 999, False, cfg, ok, st2, "d") == "outside_hours"
+    assert decide(t, 12, 999, False, cfg, {"onBattery": True}, st2, "d") == "resting"
+    assert decide(t, 12, 999, False, {**cfg, "launch_when_closed": False}, ok, st2, "d") == "disabled"
+
+
+def test_process_name_matching():
+    from elsewise_app.browsers import by_id, is_running
+
+    assert is_running(by_id("chrome"), ["bash", "chrome"])
+    assert is_running(by_id("firefox"), ["firefox-bin"])
+    assert not is_running(by_id("brave"), ["chrome"])
+
+
+def test_chromium_launch_opens_the_idle_page():
+    from elsewise_app.browsers import by_id
+
+    assert by_id("chrome").launch_args(["abc"]) == ["chrome-extension://abc/ui/idle.html"]
+    assert by_id("firefox").launch_args(["abc"]) == []
+
+
+def test_cli_status_and_pause(capsys):
+    from elsewise_app import ipc
+    from elsewise_app.__main__ import main
+
+    main(["pause", "15"])
+    assert ipc.take_commands()[0]["minutes"] == 15
+    main(["status"])
+    assert "seconds_since_heartbeat" in capsys.readouterr().out

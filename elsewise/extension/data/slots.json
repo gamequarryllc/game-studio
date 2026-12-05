@@ -1,0 +1,10 @@
+{
+  "_about": "Words that fill {slots} in query templates. {city} is the persona's home city from population.json.",
+  "car_model": ["Toyota RAV4", "Honda CR-V", "Ford F-150", "Subaru Outback", "Mazda CX-5", "Hyundai Tucson", "Kia Telluride", "Toyota Camry", "Honda Civic", "Tesla Model Y", "Chevy Silverado", "Jeep Wrangler"],
+  "dog_breed": ["golden retriever", "labrador", "beagle", "border collie", "corgi", "dachshund", "french bulldog", "poodle", "boxer", "australian shepherd"],
+  "destination": ["Japan", "Portugal", "Iceland", "Mexico City", "Costa Rica", "Italy", "Hawaii", "Banff", "Vietnam", "Ireland", "Greece", "New Zealand"],
+  "job_title": ["data analyst", "nurse", "project manager", "electrician", "teacher", "ux designer", "accountant", "web developer", "dental hygienist", "sales manager"],
+  "degree": ["mba", "nursing degree", "masters in education", "computer science degree", "accounting degree"],
+  "state": ["Texas", "Ohio", "Colorado", "Florida", "Georgia", "Michigan", "Arizona", "Oregon", "Tennessee", "North Carolina"],
+  "year": ["{thisYear}", "{nextYear}"]
+}

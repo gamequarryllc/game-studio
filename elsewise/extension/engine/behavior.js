@@ -1,0 +1,136 @@
+// Behaviour model. Every number that comes from research says where it came
+// from; numbers that are our own tuning defaults say so too.
+// Full table with links: docs/behavior-model.md
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+export const MODEL = {
+  // Jansen, Booth & Spink (2009), "Patterns of query reformulation during Web
+  // searching", JASIST 60(7). About 72% of sessions have one query, 16% two,
+  // and the rest three or more.
+  queriesPerSession: { one: 0.72, two: 0.16, threePlus: 0.12, maxQueries: 6 },
+
+  // Same study: mean query length of about 2.8 words. Used to check the
+  // generated phrasing, not to cut queries.
+  meanQueryWords: 2.8,
+
+  // Same study: shares of follow-up queries by type. Reformulation 23%,
+  // specialisation 16%, generalisation 7%, content change 12%. We normalise
+  // over these four (the rest of their categories are new sessions/repeats).
+  transitions: { reformulate: 0.23, specialize: 0.16, generalize: 0.07, switchTopic: 0.12 },
+
+  // Jansen, Spink, Blakely & Koshman (2007), "Defining a session on Web search
+  // engines", JASIST 58(6). Session boundaries come from inactivity gaps; we
+  // keep at least 30 minutes between two sessions of the same persona so each
+  // one reads as a separate session.
+  minSessionGapMinutes: 30,
+
+  // Liu, White & Dumais (2010), "Understanding web browsing behaviors through
+  // Weibull analysis of dwell time", SIGIR. Dwell time follows a Weibull
+  // distribution with shape < 1 ("negative aging") on 99% of pages: most
+  // leaves happen in the first 10-20 s, survivors past 30 s often stay
+  // minutes. Shape 0.75 and scale 40 s give a median of about 25 s and a mean
+  // of about 48 s; the exact fit is a tuning default checked against M4.
+  dwell: { shape: 0.75, scaleSeconds: 40, minSeconds: 4, maxSeconds: 600 },
+
+  // Nielsen Norman Group (2018), "Scrolling and attention": 57% of viewing
+  // time is above the fold, 74% within the first two screenfuls.
+  attentionByScreen: [0.57, 0.17],
+
+  // Tuning defaults from the spec's starting pacing (to be tuned against M4):
+  sessionsPerPersonaPerDay: [2, 6],
+  pagesPerSession: [2, 15],
+  // Probability of opening 0..3 results from one results page. Tuning default.
+  serpClicks: [[0, 0.2], [1, 0.52], [2, 0.2], [3, 0.08]],
+  // Click probability falls steeply with result rank (strong position bias;
+  // Joachims et al. 2005, "Accurately interpreting clickthrough data as
+  // implicit feedback", SIGIR). The exact weights are a tuning default.
+  rankWeights: [0.34, 0.2, 0.13, 0.09, 0.07, 0.05, 0.04, 0.03, 0.03, 0.02],
+  // Chance of following one more in-page link from an article. Tuning default.
+  followLinkChance: 0.3,
+  maxLinkDepth: 2,
+};
+
+/** Number of queries in a session: 1 (72%), 2 (16%), 3+ (12%, geometric). */
+export function sampleQueryCount(rng) {
+  const q = MODEL.queriesPerSession;
+  const r = rng.next();
+  if (r < q.one) return 1;
+  if (r < q.one + q.two) return 2;
+  let n = 3;
+  while (n < q.maxQueries && rng.chance(0.4)) n++;
+  return n;
+}
+
+/** Type of the next query within a session. */
+export function sampleTransition(rng) {
+  const t = MODEL.transitions;
+  return rng.weighted([
+    ['reformulate', t.reformulate],
+    ['specialize', t.specialize],
+    ['generalize', t.generalize],
+    ['switchTopic', t.switchTopic],
+  ]);
+}
+
+/** Weibull sample via inverse transform. */
+export function weibull(rng, shape, scale) {
+  const u = Math.min(rng.next(), 1 - 1e-12);
+  return scale * Math.pow(-Math.log(1 - u), 1 / shape);
+}
+
+/**
+ * Seconds to stay on a page. `speed` > 1 reads faster (persona habit),
+ * `slowdown` > 1 stretches everything (user is active).
+ */
+export function sampleDwellSeconds(rng, { speed = 1, slowdown = 1 } = {}) {
+  const d = MODEL.dwell;
+  const s = (weibull(rng, d.shape, d.scaleSeconds) / speed) * slowdown;
+  return Math.round(Math.min(d.maxSeconds * slowdown, Math.max(d.minSeconds, s)));
+}
+
+/**
+ * How the dwell time is spread over the page, by screenful. Returns a list of
+ * { screen, seconds } in reading order. Follows the NN/g attention falloff:
+ * the first screen gets ~57%, the second ~17%, the rest decays.
+ */
+export function scrollPlan(rng, dwellSeconds, screens) {
+  const n = Math.max(1, Math.floor(screens));
+  // Short visits rarely scroll far: depth grows with dwell.
+  const reach = Math.max(1, Math.min(n, Math.round(1 + Math.log2(1 + dwellSeconds / 15) * rng.range(0.6, 1.4))));
+  const [a0, a1] = MODEL.attentionByScreen;
+  const weights = [];
+  for (let i = 0; i < reach; i++) {
+    if (i === 0) weights.push(a0);
+    else if (i === 1) weights.push(a1);
+    else weights.push((1 - a0 - a1) * Math.pow(0.6, i - 2) * 0.4);
+  }
+  const total = weights.reduce((s, w) => s + w, 0);
+  return weights.map((w, i) => ({
+    screen: i,
+    seconds: Math.max(1, Math.round((dwellSeconds * w * rng.range(0.8, 1.2)) / total)),
+  }));
+}
+
+export function sampleSerpClicks(rng) {
+  return rng.weighted(MODEL.serpClicks);
+}
+
+/** Index into a list of n results, biased toward the top. */
+export function pickRank(rng, n) {
+  if (n <= 0) return -1;
+  const w = MODEL.rankWeights.slice(0, n);
+  while (w.length < n) w.push(0.01);
+  return rng.weighted(w.map((x, i) => [i, x]));
+}
+
+/** Introduce one realistic typo (adjacent swap or dropped letter). */
+export function addTypo(rng, text) {
+  const idx = [];
+  for (let i = 1; i < text.length - 1; i++) {
+    if (/[a-z]/i.test(text[i]) && /[a-z]/i.test(text[i + 1])) idx.push(i);
+  }
+  if (!idx.length) return text;
+  const i = rng.pick(idx);
+  if (rng.chance(0.6)) return text.slice(0, i) + text[i + 1] + text[i] + text.slice(i + 2);
+  return text.slice(0, i) + text.slice(i + 1);
+}

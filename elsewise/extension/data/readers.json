@@ -1,0 +1,30 @@
+{
+  "_about": "Measurement page readers. These are the only site-specific parts of Elsewise, and they live here as data. Each reader opens one page in the noise window, checks it is really that page and that you are signed in, then reads the topic names as plain text. If a check fails, the metric is hidden with a note and the noise keeps running. If a site changes its page, update this file.",
+  "readers": [
+    {
+      "id": "google",
+      "label": "Google My Ad Center",
+      "url": "https://myadcenter.google.com/customize",
+      "expectHosts": ["myadcenter.google.com"],
+      "signedOutHosts": ["accounts.google.com"],
+      "signedOutText": ["sign in to see", "sign in to manage", "sign in"],
+      "pageMarkers": ["ad center", "topics", "brands"],
+      "minTopics": 3,
+      "maxWords": 5,
+      "boilerplate": ["my ad center", "ad center", "customize ads", "manage privacy", "home", "customize", "topics", "brands", "sensitive", "personalized ads", "on", "off", "see all", "learn more", "privacy policy", "terms", "google", "help", "send feedback", "menu", "more", "back", "close", "search", "settings", "your ads", "ad activity", "manage", "show more", "show less", "recent ad topics", "recent ad brands", "things you added", "things you removed", "privacy", "turn off", "turn on", "remove", "add", "undo", "account", "you"]
+    },
+    {
+      "id": "meta",
+      "label": "Meta ad preferences",
+      "url": "https://www.facebook.com/adpreferences/ad_topics",
+      "expectHosts": ["facebook.com", "accountscenter.facebook.com", "accountscenter.meta.com"],
+      "signedOutHosts": ["facebook.com/login", "m.facebook.com/login"],
+      "signedOutText": ["log in to facebook", "log into facebook", "create new account"],
+      "pageMarkers": ["ad topics", "ad preferences", "accounts center"],
+      "minTopics": 3,
+      "maxWords": 5,
+      "boilerplate": ["ad preferences", "ad topics", "accounts center", "meta", "facebook", "instagram", "see less", "see more", "show less", "show more", "manage topics", "view and manage topics", "settings", "privacy", "help", "back", "close", "search", "home", "menu", "ad settings", "advertisers", "ads", "learn more", "done", "save", "cancel", "more", "your information", "password and security", "personal details", "connected experiences", "accounts"]
+    }
+  ],
+  "scheduleDays": 7
+}
