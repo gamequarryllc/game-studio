@@ -578,13 +578,13 @@
       ],
       "usedIn": [
         {
-          "file": "analysis/harness/simulate.mjs",
-          "symbol": "persona"
+          "file": "analysis/harness/harness.py",
+          "symbol": "GATE"
         }
       ],
       "verified": "n/a",
       "added": "2026-12-05",
-      "notes": "First-guess thresholds. Harness in progress."
+      "notes": "First-guess thresholds. Harness built 2026-12-05 (docs/adversary-harness.md); sanity checks pass, real-data runs need Alex's Takeout. A5 target (<5%) needs re-basing on the real cross-user share: 39% of persona searches appear in another install."
     },
     {
       "id": "reading-pointer",
