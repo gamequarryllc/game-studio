@@ -78,7 +78,7 @@ The extension works on its own. The background app adds two things: it opens you
 | `app/` | The background app (Python 3.9+, standard library; tray icon optional) |
 | `tests/` | Engine tests and the end-to-end test in a real Chrome |
 | `analysis/` | Script for the 60-day controlled test |
-| `docs/` | Architecture, behaviour model, measurement, guardrails, test plan, maintenance |
+| `docs/` | Architecture, behaviour model, measurement, guardrails, test plan, maintenance, and [decisions and why](docs/decisions.md) |
 
 ## Run the tests
 
