@@ -47,7 +47,8 @@ export const ALT_SELF = {
   // whichever persona lives them (Infinity = no cap). Round 22's year-long
   // judges named stock life events (wedding, home buying, remodel, a new
   // dog) as decoy material in almost every explanation; a year of sims had
-  // about 10 of them per account. Swept by simulate --arcs-per-year.
+  // about 10 of them per account. Round 23 swept it (no cap, 2, none): fewer
+  // storylines made the fakes easier to spot (hide 6/8, 4/8, 2/8), mask flat. Kept.
   arcsPerYear: Infinity,
 };
 

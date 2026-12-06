@@ -114,3 +114,18 @@ Every arm ran on the same commit, beside a baseline rerun, with one knob changed
   - persona searches at night hours the owner never uses (9)
 - Typo-then-fix pairs now appear in real and fake topics alike, and most judges said they gave them no weight.
 - Next (round 23): batch the tell fixes between rounds, freeze a new commit, rerun the baseline beside one-knob arms aimed at the two biggest tells (stock life events, and themes that stop dead instead of fading).
+
+### Round 23 (2026-12-06, frozen at cd9f50b): life events per year, 12-month view
+One knob: how many life-event storylines (moving, a wedding, buying a home, a new job...) an account may start in a year. With no cap the baseline skeletons are byte-identical to round 22's, so round 22's baseline stands as this round's baseline. Same setup otherwise: 2 personas, 67% fake share, user A and user B, draws 3 and 5, 16 judges per arm.
+
+| Life events per account per year | Hide | Mask | Mask, stricter rule | Hide A / B | Mask A / B |
+|---|---|---|---|---|---|
+| No cap (about 10 in a year; baseline) | 6 of 8 | 4 of 8 | 2 of 8 | 2/4, 4/4 | 3/4, 1/4 |
+| At most 2 | 4 of 8 | 4 of 8 | 2 of 8 | 1/4, 3/4 | 0/4, 4/4 |
+| None | 2 of 8 | 3 of 8 | 1 of 8 | 0/4, 2/4 | 2/4, 1/4 |
+
+- Decision: no cap (unchanged). Round 22's judges named stock life events as decoy material, but taking them away made the fakes easier to spot: without storylines the strict judges caught user A's fakes every time (J 0.82-0.91). Life events give the fake interests depth that reads as a person. Masking didn't move.
+- Checked before this round and dropped: lone capitalised words (the owner types them too), persona night hours (already follow the user's own local hours), fading interests and fewer interests per persona (no longer-running themes in the simulator).
+- Tells the judges named this round: made-up product versions and future model years (a camera "iv", a phone "vii" then "viii", tax software for next year), a service only sold in another country, an out-of-date model name, one persona's repeated doubled-letter slip, and a steady fake stream that keeps going in months when the owner barely searches. Analyst judges kept anchoring on the owner's own odd searches (half-typed words, plain-language questions, work troubleshooting).
+- Next (round 24): writer fixes for made-up versions and future years, batched between rounds, then a baseline rerun on the new commit.
+

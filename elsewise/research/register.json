@@ -1860,9 +1860,9 @@
     {
       "id": "arcs-per-year",
       "area": "Personas",
-      "finding": "No study gives how many life-event storylines (moving, a wedding, buying a home, a remodel, a new dog, going back to school) one account should show in a year. Round 22's year-long judges named stock life events as decoy material in almost every one of 64 explanations; a year of sims at 2 personas had about 10 per account.",
-      "ourValue": "No cap in the app yet (ALT_SELF.arcsPerYear = Infinity): storylines are limited only by at most 2 at once and each at most once a year. Round 23 tests a cap of 2 and of 0 per account per 365 days on a 12-month view against the round 22 baseline before any change ships.",
-      "kind": "assumption",
+      "finding": "No study gives how many life-event storylines (moving, a wedding, buying a home, a remodel, a new dog, going back to school) one account should show in a year. Round 22's year-long judges named stock life events as decoy material in almost every one of 64 explanations; a year of sims at 2 personas had about 10 per account. Round 23 (12-month view, 2 personas, 67% fake share, frozen commit cd9f50b, styles t90 and chrome, seeds 3 and 5, 16 judges per arm): no cap hide 6/8, mask 4/8 (stricter rule 2/8); at most 2 a year hide 4/8, mask 4/8 (2/8); none hide 2/8, mask 3/8 (1/8). Without storylines the strict judges caught the fakes far more often.",
+      "ourValue": "No cap (ALT_SELF.arcsPerYear = Infinity): storylines are limited only by at most 2 at once and each at most once a year per account. Kept after round 23.",
+      "kind": "tuning",
       "sources": [],
       "usedIn": [
         {
@@ -1874,7 +1874,7 @@
           "symbol": "--arcs-per-year N"
         }
       ],
-      "verified": "n/a",
+      "verified": "checked 2026-12-06 (round 23 judges, 12-month view, commit cd9f50b)",
       "added": "2026-12-06"
     },
     {

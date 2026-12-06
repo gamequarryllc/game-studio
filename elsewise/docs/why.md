@@ -194,3 +194,13 @@ At 90 days drift speed made no clear difference (round 21). Over a year, persona
 **Still unproven.** Over a year, mask is 4 of 8, short of the ship gate's 4 of 5. Judges still recognise stock life events (weddings, remodels, home buying) as decoy material, and spot themes that stop dead while real interests keep coming back. Those are the next fixes.
 
 **Safe to say today:** "We tested how fast fake interests should change and how long each alternative self should last over a full year, and kept the settings that hid real interests best."
+
+## 19. Life events stay (2026-12-06, round 23)
+
+**Problem.** Over a year, each account's personas lived through about ten life events (moving, a wedding, buying a home, a new dog, going back to school). Round 22's judges named these stock storylines as decoy material in almost every explanation, so they looked like the next thing to cut.
+
+**Evidence.** Round 23 changed only that, on a frozen commit, against the same baseline: no cap hid 6 of 8 and masked 4 of 8; at most 2 a year hid 4 of 8 and masked 4 of 8; none hid only 2 of 8 and masked 3 of 8. Without storylines the strict judges caught the fakes almost every time.
+
+**Choice.** No cap. Storylines give fake interests the depth of a person doing something (looking, narrowing down, deciding), and that matters more than the judges' complaint about which storylines they were.
+
+**Lesson.** What a judge names as suspicious is a lead, not a fix: we test each change before it ships, because the obvious fix can make things worse.
