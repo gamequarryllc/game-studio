@@ -238,3 +238,40 @@ details.faq summary::-webkit-details-marker { display: none; }
 details.faq summary::after { content: '+'; font-family: var(--mono); color: var(--signal-ink); }
 details.faq[open] summary::after { content: '−'; }
 details.faq p { margin: 10px 0 0; color: var(--ink2); line-height: 1.6; max-width: 72ch; font-size: 14px; }
+
+/* Needs you / heads up */
+.attention { display: grid; gap: 10px; }
+.att { border: 1px solid var(--rule); border-left: 3px solid var(--ink3); border-radius: 4px; background: var(--surface); padding: 12px 16px; }
+.att.needs { border-left-color: var(--signal); }
+.att.needs .label { color: var(--signal-ink); }
+.att .t { font-weight: 600; font-size: 15px; margin: 4px 0 2px; }
+.att .s { font-size: 13px; color: var(--ink2); line-height: 1.5; }
+.att code { font-family: var(--mono); font-size: 12px; background: var(--rule-soft); padding: 2px 6px; border-radius: 3px; margin-left: 6px; }
+
+.dayhead { display: flex; gap: 14px; align-items: baseline; margin: 10px 0 -4px; padding-bottom: 6px; border-bottom: 1px solid var(--ink); }
+.dayhead:first-child { margin-top: 0; }
+
+/* Spectrum: do nothing / Elsewise / full anonymity */
+.spectrum { margin: 14px 0 6px; }
+.sp-line { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); height: 14px; }
+.sp-line::before { content: ''; position: absolute; left: 16.6%; right: 16.6%; top: 6px; height: 2px; background: linear-gradient(90deg, var(--rule), var(--ink)); }
+.sp-line i { justify-self: center; width: 12px; height: 12px; border-radius: 2px; background: var(--surface); border: 2px solid var(--ink3); position: relative; z-index: 1; }
+.sp-line i.on { background: var(--signal); border-color: var(--signal); width: 14px; height: 14px; margin-top: -1px; }
+.sp-stops { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 10px; text-align: center; }
+.sp-stops .t { font-weight: 600; font-size: 14px; margin: 4px 0 2px; }
+.sp-stops .s { font-size: 12px; color: var(--ink3); line-height: 1.45; }
+.sp-stops .on .label { color: var(--signal-ink); }
+.sp-stops .on .t { color: var(--ink); }
+.note.honest { border-left: 3px solid var(--ink); padding-left: 12px; margin-top: 14px; }
+ul.cant { margin: 10px 0 0; padding-left: 18px; color: var(--ink2); font-size: 14px; line-height: 1.6; }
+#help-for details.faq { border-bottom: none; padding-bottom: 0; }
+
+/* benefits / trade-offs under each spectrum stop */
+ul.pc { list-style: none; margin: 10px 0 0; padding: 8px 0 0; border-top: 1px solid var(--rule); font-size: 12.5px; line-height: 1.45; }
+ul.pc li { position: relative; padding-left: 16px; margin: 3px 0; color: var(--ink2); }
+ul.pc li::before { position: absolute; left: 0; top: 0; font-family: var(--mono); font-weight: 600; }
+ul.pc li.pro::before { content: '+'; color: var(--ink); }
+ul.pc li.con::before { content: '\2013'; color: var(--ink3); }
+/* subgrid keeps title, blurb and the +/- lists lined up across the three stops */
+.sp-stops > div { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; align-content: start; }
+.sp-stops ul.pc { text-align: left; align-self: start; }

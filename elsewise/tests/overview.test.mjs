@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generatePersona, evolvePersona } from '../extension/engine/personas.js';
 import { makeRng } from '../extension/engine/rng.js';
-import { journey, planRows, drift, skipReason, countdown } from '../extension/ui/overview.js';
+import { journey, planRows, drift, skipReason, countdown, attention } from '../extension/ui/overview.js';
 import { loadData } from './helpers.mjs';
 
 const data = loadData();
@@ -64,4 +64,13 @@ test('journey: the first check counts as done once a weekly read exists, whateve
   const j = journey({ state: { ramp: { start: day0, days: 18 } }, measurement: { baselineState: 'done', baseline: { google: { at: day0 } }, snapshots: [{ ok: true, at: day0 + 7 * DAY }] }, now, firstReadAt: now + 3 * DAY });
   assert.deepEqual(j.steps.map((s) => s.state), ['done', 'done', 'done', 'done', 'done']);
   assert.equal(j.steps[2].at, day0 + 7 * DAY);
+});
+
+test('attention: signed-out reader and missing app need the user; a recent bot check is explained', () => {
+  const readers = [{ id: 'google', label: 'Google My Ad Center' }, { id: 'meta', label: 'Meta ad preferences' }];
+  const a = attention({ state: { conditions: {}, backoff: { bing: now + 3600e3 } }, measurement: { readerStatus: { google: { status: 'ok' }, meta: { status: 'signed_out' } }, captchas: [{ at: now - 3600e3, engine: 'bing' }] }, readers, now });
+  assert.deepEqual(a.map((x) => [x.id, x.tone]), [['signin-meta', 'needs'], ['app', 'needs'], ['captcha', 'info']]);
+  assert.match(a[2].title, /Bing/);
+  const ok = attention({ state: { conditions: { native: true, at: now - 60e3 } }, measurement: { readerStatus: { google: { status: 'ok' }, meta: { status: 'ok' } }, captchas: [{ at: now - 5 * DAY, engine: 'bing' }] }, readers, now });
+  assert.deepEqual(ok, []);
 });

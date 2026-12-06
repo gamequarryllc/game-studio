@@ -46,6 +46,7 @@
         <div class="active-now" id="st-active"></div>
         <div class="conditions" id="st-cond"><div id="st-rules"></div><div class="muted" id="st-app"></div></div>
       </div>
+      <div class="attention" id="ov-attention"></div>
       <div><div class="label" style="margin-bottom:8px">Where you are</div><div class="journey" id="ov-journey"></div></div>
       <div class="card" id="ov-plan"></div>
       <div class="stats" id="st-stats"></div>
@@ -99,6 +100,29 @@
 
     <section class="view" id="view-help">
       <div><h2>Help</h2><p class="muted" style="margin:6px 0 0">Plain answers to the questions people ask most.</p></div>
+      <div class="card" id="help-for">
+        <div class="label">What Elsewise is for</div>
+        <div class="headline">Bad data for data brokers, not anonymity.</div>
+        <p class="note">Elsewise lowers the accuracy and resale value of the profile brokers and ad networks keep about you, without asking you to rebuild your digital life.</p>
+        <div class="spectrum" role="img" aria-label="From doing nothing, to Elsewise, to full anonymity">
+        <div class="sp-line"><i></i><i class="on"></i><i></i></div>
+        <div class="sp-stops">
+          <div><div class="label">Do nothing</div><div class="t">Accurate profile</div><div class="s">Brokers know your real interests and sell them.</div><ul class="pc"><li class="pro">Zero effort</li><li class="pro">Nothing changes</li><li class="con">Your real interests are profiled accurately</li><li class="con">That profile is sold and resold</li></ul></div>
+          <div class="on"><div class="label">Elsewise</div><div class="t">Blurred profile</div><div class="s">Your profile fills with believable decoys. You stay signed in and browse normally. For everyday people.</div><ul class="pc"><li class="pro">Set it and forget it</li><li class="pro">Keep your accounts, sites and habits</li><li class="pro">Free and runs on your own computer</li><li class="con">Lowers accuracy, doesn't make you anonymous</li><li class="con">Can't touch your phone, purchases or email</li><li class="con">Decoys show up in your history and ads</li></ul></div>
+          <div><div class="label">Full anonymity</div><div class="t">No profile</div><div class="s">Tor, Qubes or Tails, de-Googled devices, VPNs, separate identities. For people facing a capable adversary.</div><ul class="pc"><li class="pro">Strongest protection</li><li class="pro">You can't be profiled or easily identified</li><li class="con">Lots of manual work to set up and keep up</li><li class="con">New habits and strict opsec in everything you do</li><li class="con">Some sites break, block you or need extra steps</li><li class="con">You give up convenience: saved logins, sync, personal recommendations</li></ul></div>
+        </div>
+      </div>
+        <p class="note honest"><b>If your safety depends on not being identified, don't rely on Elsewise.</b> Use the tools built for that, like Tor Browser, Tails or Qubes, and a trusted VPN. Elsewise doesn't hide who you are, where you are or what you do.</p>
+        <details class="faq"><summary>What Elsewise can't cover, and what helps</summary><ul class="cant">
+          <li><b>Your phone and other devices.</b> They send clean data. Reset your phone's advertising ID now and then.</li>
+          <li><b>Purchases.</b> Real purchases are the strongest signal. A virtual or privacy card service helps.</li>
+          <li><b>Email.</b> Receipts and newsletters reveal interests. Email aliases or a separate provider help.</li>
+          <li><b>YouTube and Maps history.</b> Pause watch and location history in your Google account.</li>
+          <li><b>Phone apps and smart TVs.</b> Reset ad IDs and turn off viewing data in the TV's settings.</li>
+          <li><b>Offline records</b> (loyalty cards, public records). Noise can't change those.</li>
+          <li><b>Your IP address and location.</b> A VPN is a separate tool.</li>
+        </ul></details>
+      </div>
       <div class="card">
         <details class="faq"><summary>Is this safe for my accounts?</summary><p>Personas only read public pages and search like a person would. They never sign up, buy, post, message or click ads, and they never get past a bot check: when one appears, Elsewise stops and rests that search engine for a day. The safety record on the Overview counts all of this.</p></details>
         <details class="faq"><summary>Why is there a window browsing by itself?</summary><p>That is the noise window, where personas browse. It never touches your own tabs or windows. You can minimize it, or turn off watch mode in Settings to keep it out of sight. If you close it, it comes back for the next session.</p></details>
@@ -124,6 +148,15 @@
     <div class="label">Welcome</div>
     <h1 id="w-title" style="font-size:30px;margin:8px 0 10px">Elsewise hides your real interests in a crowd of believable ones.</h1>
     <p style="line-height:1.55;color:var(--ink2);margin:0 0 14px">A few made-up personas browse in your own browser, so the profile ad networks and data brokers keep about you stops pointing at the real you.</p>
+    <div class="spectrum" role="img" aria-label="From doing nothing, to Elsewise, to full anonymity">
+        <div class="sp-line"><i></i><i class="on"></i><i></i></div>
+        <div class="sp-stops">
+          <div><div class="label">Do nothing</div><div class="t">Accurate profile</div><div class="s">Brokers know your real interests and sell them.</div><ul class="pc"><li class="pro">Zero effort</li><li class="con">Accurate profile, sold</li></ul></div>
+          <div class="on"><div class="label">Elsewise</div><div class="t">Blurred profile</div><div class="s">Your profile fills with believable decoys. You stay signed in and browse normally. For everyday people.</div><ul class="pc"><li class="pro">Set and forget, keep your habits</li><li class="con">Blurs, doesn't hide you</li></ul></div>
+          <div><div class="label">Full anonymity</div><div class="t">No profile</div><div class="s">Tor, Qubes or Tails, de-Googled devices, VPNs, separate identities. For people facing a capable adversary.</div><ul class="pc"><li class="pro">Strongest protection</li><li class="con">Lots of work and new habits</li></ul></div>
+        </div>
+      </div>
+    <p class="muted" style="margin:10px 0 16px">Not an anonymity tool. If your safety depends on not being identified, use Tor, Tails or Qubes instead. <a href="#help">More</a></p>
     <div class="w-grid">
       <div><div class="label">What you'll notice</div><ul>
         <li>A separate window that <b>browses by itself</b>. That's the personas. You can minimize it or hide it in Settings.</li>
