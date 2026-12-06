@@ -1,0 +1,114 @@
+// Overview helpers: the plain-language picture of what Elsewise is doing.
+// "Where you are" (warm-up and checkpoints), today's plan (what ran, what was
+// skipped and why), how far each persona has drifted from you, and the
+// safety record. Pure functions (no DOM) so they can be tested; dashboard.js
+// draws them.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { interestRamp } from '../engine/personas.js';
+
+const DAY = 86400000;
+export const GOAL_DAY = 60;
+
+/** Checkpoints from install to the day-60 goal check, each done / now / later. */
+export function journey({ state, measurement, now = Date.now(), firstReadAt = null }) {
+  const base = Object.values(measurement.baseline || {}).map((b) => b.at).filter(Boolean);
+  const day0 = base.length ? Math.min(...base) : null;
+  const r = state.ramp;
+  const rampEnd = r ? r.start + r.days * DAY : null;
+  const warmDay = r ? Math.min(r.days, Math.floor((now - r.start) / DAY) + 1) : null;
+  const firstCheck = firstReadAt;
+  const goal = day0 ? day0 + GOAL_DAY * DAY : null;
+  const steps = [
+    { id: 'before', title: 'Before picture', text: 'Reads what Google and Meta think you like, once, before any noise.', at: day0, done: measurement.baselineState === 'done' },
+    { id: 'warmup', title: 'Warm-up', text: 'Sessions grow from a quarter to full pace, so the change is gradual.', at: r?.start ?? null, done: rampEnd != null && now >= rampEnd, progress: warmDay != null ? `day ${warmDay} of ${r.days}` : null },
+    { id: 'first', title: 'First check', text: 'Your ad profiles are read again and compared with the before picture.', at: firstCheck, done: firstCheck != null && now >= firstCheck && (measurement.snapshots || []).some((s) => s.ok && day0 && s.at - day0 >= 6 * DAY) },
+    { id: 'full', title: 'Full pace', text: 'About as much browsing as you do yourself, never more.', at: rampEnd, done: rampEnd != null && now >= rampEnd },
+    { id: 'goal', title: `Goal check, day ${GOAL_DAY}`, text: 'Your real interests make up 30% or less of the profile.', at: goal, done: goal != null && now >= goal },
+  ];
+  // "Now" is the first step not done yet; the warm-up and the first check run side by side.
+  const nowIdx = steps.findIndex((s) => !s.done);
+  steps.forEach((s, i) => (s.state = s.done ? 'done' : i === nowIdx ? 'now' : 'later'));
+  return { steps, warmDay, rampDays: r?.days ?? null, warming: r != null && now < rampEnd, day0 };
+}
+
+/** Why a planned slot didn't run, in plain words. */
+export function skipReason(item) {
+  switch (item.outcome) {
+    case 'budget': return "today's time budget was used up";
+    case 'volume': return "spreading today's searches out";
+    case 'rest': return 'search engine resting after a bot check';
+    case 'paused': return `paused: ${String(item.heldBy || 'paused').toLowerCase()}`;
+    case 'missed': return 'computer asleep or browser closed';
+    case 'none': return 'nothing fitting to search right then';
+    default: return null;
+  }
+}
+
+/** One row per persona with its slots for today: ran, skipped, planned, or done (outcome unknown). */
+export function planRows({ state, now = Date.now() }) {
+  const items = state.dayPlan?.items || [];
+  const rows = state.personas.map((p, i) => ({ persona: p, index: i, slots: [] }));
+  const byId = new Map(rows.map((r) => [r.persona.id, r]));
+  const counts = { ran: 0, skipped: 0, planned: 0 };
+  for (const it of items) {
+    const row = byId.get(it.personaId);
+    if (!row) continue;
+    let kind;
+    if (!it.done) kind = 'planned';
+    else if (it.outcome === 'ran' || it.outcome === 'now') kind = 'ran';
+    else if (it.outcome) kind = 'skipped';
+    else kind = 'done';
+    if (kind === 'ran' || kind === 'done') counts.ran++;
+    else counts[kind]++;
+    row.slots.push({ at: it.at, kind, reason: kind === 'skipped' ? skipReason(it) : null, held: !it.done && it.heldBy ? it.heldBy : null });
+  }
+  for (const r of rows) r.slots.sort((a, b) => a.at - b.at);
+  const next = items.filter((i) => !i.done && i.at > now).sort((a, b) => a.at - b.at)[0] || null;
+  return { rows, counts, next, nextPersona: next ? state.personas.find((p) => p.id === next.personaId) : null };
+}
+
+const DIST = { own: 0, near: 1, medium: 2, far: 3 };
+
+/**
+ * How far a persona has drifted from you, 0 (on your own interests) to 1
+ * (only far interests): the weighted mean distance of what it is into right
+ * now. Also the topic it started from and the next interest it picks up.
+ */
+export function drift(persona, topics, now = Date.now()) {
+  const label = (id) => topics.find((t) => t.id === id)?.label || id;
+  let w = 0;
+  let d = 0;
+  for (const it of persona.interests || []) {
+    const r = interestRamp(it, now) * (it.weight ?? 1);
+    if (r <= 0) continue;
+    w += r;
+    d += r * (DIST[it.tier] ?? DIST.medium);
+  }
+  const from = (persona.interests || []).find((it) => it.tier === 'own');
+  const upcoming = (persona.interests || []).filter((it) => it.startAt && it.startAt > now).sort((a, b) => a.startAt - b.startAt)[0];
+  return {
+    position: w ? d / w / DIST.far : 0,
+    from: from ? label(from.topicId) : null,
+    next: upcoming ? { label: label(upcoming.topicId), inDays: Math.ceil((upcoming.startAt - now) / DAY) } : null,
+  };
+}
+
+/** All-time safety record from stored counters. */
+export function safetyRecord({ state, measurement }) {
+  const sf = state.safety || {};
+  return {
+    adClicks: 0,
+    tabsTouched: 0,
+    refused: (sf.adLinksRefused || 0) + (sf.blockedNavigations || 0),
+    botChecks: (measurement.captchas || []).length,
+  };
+}
+
+/** "42 min", "3 h 10 min". */
+export function countdown(ms) {
+  const m = Math.max(0, Math.round(ms / 60000));
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
+}

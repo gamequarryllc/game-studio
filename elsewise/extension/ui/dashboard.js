@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS, emptyState, emptyMeasurement, localDate } from '../ru
 import { labelTopics, realInterestShare, profileDrift, adRelevance, trend } from '../measure/metrics.js';
 import { normalize } from '../engine/text.js';
 import { treeLayout, RINGS } from './tree.js';
+import { journey, planRows, drift, safetyRecord, countdown, GOAL_DAY } from './overview.js';
 
 const DONATE_URL = 'https://github.com/sponsors/'; // placeholder until a donation page exists
 const DAY = 86400000;
@@ -164,7 +165,7 @@ function renderStatus() {
     title = st.session.kind === 'measure' ? 'Reading your ad profiles' : 'Making noise';
     body = `A persona is browsing in the separate Elsewise window${s.watchMode ? ' (you can watch it)' : ' (hidden)'}. Your own tabs are never read or touched.`;
   } else {
-    title = 'Running';
+    title = 'Working as planned.';
     const next = st.dayPlan?.items?.find((i) => !i.done && i.at > now);
     const p = next && st.personas.find((x) => x.id === next.personaId);
     // Say why the rest of the day is quiet: the day's budget (sized from your
@@ -174,9 +175,9 @@ function renderStatus() {
     const at = next && new Date(next.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     body = spent
       ? `Between sessions. Today's noise budget is used up (it is sized from your own browsing), so the rest of today stays quiet${next ? ` (planned slots like ${p?.name ?? 'a persona'}'s at ${at} are skipped)` : ''}. A new plan is made at midnight.`
-      : next ? `Between sessions. Next: ${p?.name ?? 'a persona'} at ${at}.` : 'Between sessions. Today\'s sessions are done; a new plan is made at midnight.';
+      : next ? 'Between sessions. Today\'s plan is below.' : 'Between sessions. Today\'s sessions are done; a new plan is made at midnight.';
     const r = st.ramp;
-    if (r && now < r.start + r.days * DAY) body += ` Warming up: day ${Math.floor((now - r.start) / DAY) + 1} of ${r.days}, so there are fewer sessions for now (a profile that changes overnight stands out).`;
+    if (r && now < r.start + r.days * DAY) body += ` Warming up, day ${Math.floor((now - r.start) / DAY) + 1} of ${r.days}: a few short sessions a day for now, so your profile changes slowly, the way a real person's does. A sudden jump would stand out.`;
   }
   fill($('st-line'), h('span', { class: `dot ${tone === 'ok' ? 'live' : 'warn'}` }), h('span', { class: tone === 'ok' ? '' : 'warn' }, paused || reasons.length ? 'Paused' : 'Running'));
   $('st-title').textContent = title;
@@ -209,31 +210,181 @@ function renderStatus() {
     $('st-stats'),
     stat('Pages read today', today.pages || 0, `across ${st.personas.length} personas`),
     stat('Searches today', today.searches || 0, 'capped at 15 per persona'),
-    stat('Persona time today', `${Math.round(today.minutes || 0)} min`, timeNote(st)),
     stat('Ad clicks', 0, 'always off'),
     stat('Data used today', `${mb} MB`, 'by the noise window'),
   );
 
-  fill($('st-start'), ...startCard());
-  const hl = headline();
-  const days = Math.max(0, Math.floor((now - (S.state.installedAt || now)) / DAY));
-  const next = nextReadAt();
-  const day0 = !hl && !baselinePending;
-  fill(
-    $('st-score'),
-    h('div', { style: 'flex:1 1 260px' }, h('div', { class: 'label' }, `Is it working? · day ${days}`), h('div', { style: 'font-size:17px;margin-top:6px;line-height:1.45' }, hl ? `Your real interests are now ${pct(hl.nowShare)} of what ${hl.reader.label.split(' ')[0]} thinks you like, down from ${pct(hl.baseShare)} on day 0.` : baselinePending ? 'Waiting for the day-0 snapshot.' : `Day 0: your ad profile is 100% you. First comparison${next ? ` on ${dateOnly(next)}` : ' after a week'}.`)),
-    h('div', { style: 'display:flex;gap:28px' }, scoreBit(hl ? pct(hl.nowShare) : day0 ? '100%' : '–', 'Real-interest share (M1)'), scoreBit(hl?.drift != null ? hl.drift.toFixed(2) : '–', 'Profile drift (M2)'), scoreBit(String(incidents()), 'Safety incidents (M8)')),
+  $('st-active').style.display = st.session ? '' : 'none';
+  $('st-cond').style.display = fresh && !reasons.length ? 'none' : '';
+  renderOverview(now);
+}
+
+// --------------------------------------------------------------- overview
+// Plain answers to what a new user wonders: where am I, what happens today,
+// why is it slow, is it working, is it safe (ui/overview.js has the logic).
+const clock = (ts) => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+function renderOverview(now) {
+  const st = S.state;
+  const m = S.measurement;
+  const paused = !S.settings.enabled || S.settings.pausedUntil > now;
+
+  // Next session countdown.
+  const plan = planRows({ state: st, now });
+  fill($('st-next'), plan.next && !paused
+    ? [h('div', { class: 'label' }, 'Next session'), h('div', { class: 'big' }, countdown(plan.next.at - now)), h('div', { class: 'muted' }, `${plan.nextPersona?.name ?? 'A persona'}, ${clock(plan.next.at)}`)]
+    : st.session ? [h('div', { class: 'label' }, 'Session'), h('div', { class: 'big' }, 'now')] : []);
+
+  // Where you are.
+  const j = journey({ state: st, measurement: m, now, firstReadAt: nextReadAt() });
+  fill($('ov-journey'), j.steps.map((x) => h('div', { class: `j ${x.state}` },
+    h('div', { class: 'label' }, x.state === 'done' ? `Done${x.at ? ` · ${shortDate(x.at)}` : ''}` : x.state === 'now' ? `Now${x.progress ? ` · ${x.progress}` : ''}` : x.at ? dateOnly(x.at) : 'Later'),
+    h('div', { class: 't' }, x.title),
+    h('div', { class: 's' }, x.text))));
+
+  renderPlan(plan, now);
+  renderWorking(now);
+  renderDrift(now);
+
+  const sr = safetyRecord({ state: st, measurement: m });
+  const cell = (v, t) => h('div', {}, h('div', { class: 'v' }, String(v)), h('div', { class: 'muted' }, t));
+  fill($('ov-safety'),
+    cell(sr.adClicks, 'ads clicked (never, by design)'),
+    cell(sr.tabsTouched, 'of your own tabs touched'),
+    cell(sr.refused, 'ad or risky links refused'),
+    cell(sr.botChecks, sr.botChecks ? `bot check${sr.botChecks > 1 ? 's' : ''} met: stopped, never solved` : 'bot checks met'));
+}
+
+const shortDate = (ts) => new Date(ts).toLocaleDateString([], { month: 'short', day: 'numeric' });
+
+function renderPlan(plan, now) {
+  const el = $('ov-plan');
+  if (S.measurement.baselineState !== 'done') return fill(el, h('div', { class: 'label' }, "Today's plan"), h('p', { class: 'muted', style: 'margin:8px 0 0' }, 'Personas and their daily plan are made right after the before picture.'));
+  if (!plan.rows.length) return fill(el, h('div', { class: 'label' }, "Today's plan"), h('p', { class: 'muted', style: 'margin:8px 0 0' }, 'Personas are being created. The plan appears within a minute.'));
+  // Axis: 6 AM to midnight, stretched to fit any slot outside it.
+  const day0 = new Date(now); day0.setHours(0, 0, 0, 0);
+  const hrs = (t) => (t - day0.getTime()) / 3600000;
+  const all = plan.rows.flatMap((r) => r.slots.map((x) => hrs(x.at)));
+  const lo = Math.max(0, Math.min(6, Math.floor(Math.min(...all, 24))));
+  const hi = Math.max(24, Math.ceil(Math.max(...all, 0)));
+  const x = (hh) => `${((hh - lo) / (hi - lo)) * 100}%`;
+  const tickHours = [];
+  for (let t = Math.ceil(lo / 3) * 3; t <= hi; t += 3) tickHours.push(t);
+  const tickName = (t) => (t % 24 === 0 ? 'midnight' : t % 24 === 12 ? 'noon' : `${((t % 12) || 12)}${t % 24 < 12 ? ' am' : ' pm'}`);
+  const c = plan.counts;
+  const skipped = plan.rows.flatMap((r) => r.slots.filter((s) => s.kind === 'skipped').map((s) => `${r.persona.name} ${clock(s.at)}, ${s.reason}`));
+  const held = plan.rows.flatMap((r) => r.slots.filter((s) => s.held).map((s) => `${r.persona.name} ${clock(s.at)}`));
+  const counters = S.state.counters?.date === localDate() ? S.state.counters : null;
+  const used = Math.round(counters?.minutesUsed || 0);
+  const budget = counters?.minutes != null ? Math.round(counters.minutes) : null;
+  const own = S.state.userStyle?.activity?.minutesPerDay;
+  const nowH = hrs(now);
+  fill(el,
+    h('div', { class: 'row', style: 'justify-content:space-between;align-items:baseline' }, h('div', { class: 'label' }, "Today's plan"), h('div', { class: 'muted' }, `${c.ran} ran · ${c.skipped} skipped · ${c.planned} to go`)),
+    h('div', { class: 'tl' },
+      h('div', { class: 'axis' }, h('div', {}), h('div', { class: 'ticks' }, tickHours.map((t) => h('span', { style: `left:${x(t)}` }, tickName(t))))),
+      h('div', { class: 'lanes' },
+        nowH >= lo && nowH <= hi ? h('div', { class: 'nowwrap' }, h('div', { class: 'nowline', style: `left:${x(nowH)}` }, h('span', {}, `now ${clock(now)}`))) : null,
+        plan.rows.map((r) => h('div', { class: 'tlrow' },
+          h('div', { class: 'nm' }, h('b', { style: `background:${PALETTE[r.index % PALETTE.length]}` }), r.persona.name),
+          h('div', { class: 'lane' }, r.slots.map((sl) => h('i', { class: `m ${sl.kind}${sl.held ? ' held' : ''}`, style: `left:${x(hrs(sl.at))}`, title: `${clock(sl.at)}: ${sl.kind === 'skipped' ? `skipped, ${sl.reason}` : sl.held ? `waiting (${sl.held.toLowerCase()})` : sl.kind === 'done' ? 'done' : sl.kind}` })))))),
+    ),
+    h('div', { class: 'legend' },
+      h('span', {}, h('i', { class: 'm ran' }), 'Ran'), h('span', {}, h('i', { class: 'm planned' }), 'Planned'), h('span', {}, h('i', { class: 'm skipped' }), 'Skipped'),
+      h('span', { class: 'why' }, skipped.length ? `Skipped: ${skipped.join(' · ')}` : held.length ? `Waiting for a pause to end: ${held.join(', ')}` : 'Times are drawn fresh every day, inside each persona\'s waking hours.')),
+    budget != null ? h('div', { class: 'budget' },
+      h('div', { class: 'row', style: 'justify-content:space-between;align-items:baseline' }, h('div', { class: 'label' }, 'Persona time today'), h('div', { class: 'mono' }, `${used} of ${budget} min`)),
+      h('div', { class: 'bar' }, h('i', { style: `width:${Math.min(100, (used / Math.max(1, budget)) * 100)}%` })),
+      h('div', { class: 'muted' }, `${own ? `You browse about ${countdown(own * 60000)} a day. ` : ''}The budget is sized from your own browsing${journeyWarm() ? ' and is smaller during warm-up' : ''}. When it's used up, the rest of the day stays quiet.`)) : null,
   );
 }
 
-// One activity budget (engine/budget.js): persona time next to your own, so
-// nobody has to guess whether the noise is taking over the computer.
-function timeNote(st) {
-  const own = st.userStyle?.activity?.minutesPerDay;
-  const c = st.counters?.date === localDate() ? st.counters : null;
-  if (c?.minutes == null) return 'only the daily search caps apply';
-  if (!own) return `today's budget about ${Math.round(c.minutes)} min, from typical use (yours isn't measured yet)`;
-  return `today's budget about ${Math.round(c.minutes)} min; you browse about ${Math.round(own)} min a day`;
+function journeyWarm() {
+  const r = S.state.ramp;
+  return r && Date.now() < r.start + r.days * DAY;
+}
+
+function renderWorking(now) {
+  const el = $('ov-working');
+  const hl = headline();
+  const next = nextReadAt();
+  const base = Object.values(S.measurement.baseline || {}).map((b) => b.at).filter(Boolean);
+  const day0 = base.length ? Math.min(...base) : null;
+  let title;
+  let note;
+  if (S.measurement.baselineState !== 'done') {
+    title = 'Taking the before picture first.';
+    note = 'Every result is compared with what your ad profiles say about you today.';
+  } else if (!hl) {
+    title = `Too early to tell. First check${next ? ` ${dateOnly(next)}` : ' in about a week'}.`;
+    note = 'Heads up: at first your profile may look more like you, not less. Personas start on your own interests and drift away over weeks. That is on purpose: a profile that suddenly fills with strangers\' hobbies is easy to spot.';
+  } else {
+    const met = hl.nowShare <= 0.3 || hl.nowShare <= hl.baseShare / 2;
+    const day = day0 ? Math.floor((now - day0) / DAY) : null;
+    title = `${hl.reader.label.split(' ')[0]}: ${pct(hl.nowShare)} of your profile is really you${met ? '. Goal met.' : '.'}`;
+    note = met
+      ? `Down from ${pct(hl.baseShare)} on day 0. The goal was 30% or less (or half) by day ${GOAL_DAY}.`
+      : hl.nowShare >= hl.baseShare && day != null && day < 28
+        ? `Same or higher than day 0 (${pct(hl.baseShare)}), which is expected in the first weeks while personas start on your interests. The goal is 30% or less by day ${GOAL_DAY}.`
+        : `Day 0 was ${pct(hl.baseShare)}. The goal is 30% or less (or half) by day ${GOAL_DAY}${day != null ? `; this is day ${day}` : ''}.`;
+  }
+  // Small chart: share that is really you, day 0 to 60, with the goal line.
+  const W = 420, H = 110, P = { l: 34, r: 8, t: 10, b: 20 };
+  const xs = (d) => P.l + (Math.min(GOAL_DAY, Math.max(0, d)) / GOAL_DAY) * (W - P.l - P.r);
+  const ys = (v) => P.t + (1 - v) * (H - P.t - P.b);
+  const chart = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', style: 'max-width:460px;margin-top:10px', role: 'img', 'aria-label': 'Share of your profile that is really you, day 0 to 60' });
+  chart.append(svg('line', { x1: P.l, x2: W - P.r, y1: ys(0), y2: ys(0), stroke: '#d9d4c8' }));
+  chart.append(svg('line', { x1: P.l, x2: W - P.r, y1: ys(0.3), y2: ys(0.3), stroke: '#e2461b', 'stroke-dasharray': '4 4' }));
+  chart.append(svg('text', { x: W - P.r - 52, y: ys(0.3) - 5, 'font-size': 10, fill: '#b3350f', 'font-family': 'Plex Mono, monospace' }, 'goal 30%'));
+  for (const [d, t] of [[0, 'DAY 0'], [30, 'DAY 30'], [60, 'DAY 60']]) chart.append(svg('text', { x: xs(d) - (d === 60 ? 40 : d ? 18 : 0), y: H - 4, 'font-size': 10, fill: '#6c675d', 'font-family': 'Plex Mono, monospace' }, t));
+  chart.append(svg('text', { x: 0, y: ys(1) + 4, 'font-size': 10, fill: '#6c675d', 'font-family': 'Plex Mono, monospace' }, '100%'));
+  const pts = [];
+  if (day0) {
+    for (const r of data.readers) {
+      const b = S.measurement.baseline[r.id];
+      if (!b) continue;
+      for (const p of trend(S.measurement.snapshots.filter((x) => x.readerId === r.id), b.topics, injected(), S.measurement.corrections)) if (p.m1 != null) pts.push([(p.at - day0) / DAY, p.m1]);
+      break;
+    }
+    if (!pts.length) pts.push([0, 1]);
+    chart.append(svg('polyline', { points: pts.map(([d, v]) => `${xs(d)},${ys(v)}`).join(' '), fill: 'none', stroke: '#1a1916', 'stroke-width': 2 }));
+    const [ld, lv] = pts[pts.length - 1];
+    chart.append(svg('circle', { cx: xs(ld), cy: ys(lv), r: 4, fill: '#e2461b' }));
+    const today = (now - day0) / DAY;
+    chart.append(svg('line', { x1: xs(today), x2: xs(today), y1: P.t, y2: ys(0), stroke: '#a8a294', 'stroke-dasharray': '2 3' }));
+    chart.append(svg('text', { x: Math.min(xs(today) + 4, W - 60), y: P.t + 8, 'font-size': 10, fill: '#47443d', 'font-family': 'Plex Mono, monospace' }, 'today'));
+  }
+  fill(el,
+    h('div', { class: 'label' }, 'Is it working?'),
+    h('div', { class: 'headline' }, title),
+    h('p', { class: 'note' }, note),
+    day0 ? chart : null,
+    day0 ? h('div', { class: 'muted' }, 'Share of your ad profile that is really you. Lower is better. Open for details.') : null,
+  );
+}
+
+function renderDrift(now) {
+  const el = $('ov-drift');
+  const list = S.state.personas;
+  if (!list.length) return fill(el, h('div', { class: 'label' }, 'Slow drift'), h('p', { class: 'muted' }, 'Appears once personas exist.'));
+  const rows = list.map((p, i) => ({ p, i, d: drift(p, data.topics, now) }));
+  const soon = rows.filter((r) => r.d.next).sort((a, b) => a.d.next.inDays - b.d.next.inDays)[0];
+  const stops = [['You', 0], ['Near', 1 / 3], ['Further', 2 / 3], ['Far', 1]];
+  fill(el,
+    h('div', { class: 'label' }, 'Slow drift'),
+    h('p', { class: 'note' }, 'Each persona starts next to your interests and wanders a little further from you each week, so the profile spreads out without a sudden jump.'),
+    rows.map(({ p, i, d }) => {
+      const col = PALETTE[i % PALETTE.length];
+      const at = `${4 + d.position * 92}%`;
+      return h('div', { class: 'drow' },
+        h('div', {}, h('b', {}, p.name), h('div', { class: 'muted' }, d.from ? `started on ${d.from}` : 'started near you')),
+        h('div', { class: 'path', title: `${Math.round(d.position * 100)}% of the way out` },
+          h('div', { class: 'ln' }), h('div', { class: 'done', style: `width:${d.position * 92}%;background:${col}` }),
+          stops.map(([n, v]) => h('span', { class: 'st', style: `left:${4 + v * 92}%` }, n)),
+          h('i', { class: 'dot', style: `left:${at};background:${col}` })));
+    }),
+    soon ? h('div', { class: 'muted', style: 'margin-top:8px' }, `${soon.p.name} picks up ${soon.d.next.label} in ${soon.d.next.inDays === 1 ? 'a day' : `about ${soon.d.next.inDays} days`}.`) : null,
+  );
 }
 
 const stat = (label, v, note) => h('div', { class: 'stat' }, h('div', { class: 'muted' }, label), h('div', { class: 'v' }, String(v)), h('div', { class: 'muted', style: 'font-size:12px;margin-top:2px' }, note));
@@ -426,12 +577,12 @@ function renderMeasurement() {
   const avgMb = days.length ? days.reduce((a, d) => a + (d.bytes || 0), 0) / days.length / 1e6 : 0;
   fill(
     $('m-stats'),
-    stat('M1 real-interest share', hl ? pct(hl.nowShare) : '–', hl ? `day 0: ${pct(hl.baseShare)} · target ≤30% or half` : 'needs day 0 + a later read'),
-    stat('M2 profile drift', hl?.drift != null ? hl.drift.toFixed(2) : '–', 'target ≥0.5 by day 30'),
-    stat('M3 ads matching you', rel.realShare != null ? pct(rel.realShare) : '–', `${rel.classified} of ${rel.samples} ads sorted (7 days)`),
-    stat('M4 bot checks', `${capt7}`, `${searches7 ? ((capt7 / searches7) * 100).toFixed(1) : '0'} per 100 searches (7 days)`),
-    stat('M7 data per day', `${avgMb < 10 ? avgMb.toFixed(1) : avgMb.toFixed(0)} MB`, 'budget under 1 GB'),
-    stat('M8 safety incidents', String(incidents()), `${S.state.safety?.adLinksRefused || 0} ad links and ${S.state.safety?.guardrailSkips || 0} risky links refused`),
+    stat('Really you', hl ? pct(hl.nowShare) : '–', hl ? `day 0: ${pct(hl.baseShare)} · target ≤30% or half` : 'needs the before picture and a weekly read'),
+    stat('Profile change', hl?.drift != null ? hl.drift.toFixed(2) : '–', '0 = unchanged, 1 = all new; target 0.5 by day 30'),
+    stat('Ads that match you', rel.realShare != null ? pct(rel.realShare) : '–', `${rel.classified} of ${rel.samples} ads sorted (7 days)`),
+    stat('Bot checks met', `${capt7}`, `${searches7 ? ((capt7 / searches7) * 100).toFixed(1) : '0'} per 100 searches (7 days)`),
+    stat('Data per day', `${avgMb < 10 ? avgMb.toFixed(1) : avgMb.toFixed(0)} MB`, 'budget under 1 GB'),
+    stat('Safety incidents', String(incidents()), `${S.state.safety?.adLinksRefused || 0} ad links and ${S.state.safety?.guardrailSkips || 0} risky links refused`),
   );
 
   renderChart();

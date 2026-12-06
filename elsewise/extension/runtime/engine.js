@@ -211,6 +211,14 @@ export async function tick(opts = {}) {
   const reasons = pauseReasons(state, now);
   if (paused || reasons.length) {
     if (state.session) await endSession(paused ? 'paused' : reasons[0]);
+    // Remember why due slots are waiting, for the dashboard's plan. Display
+    // only: a slot still runs if the pause ends within 90 minutes.
+    const why = !settings.enabled ? 'Turned off' : settings.pausedUntil > now ? 'Paused by you' : reasons[0];
+    if ((state.dayPlan?.items || []).some((i) => !i.done && i.at <= now && i.heldBy !== why)) {
+      await updateState((s) => {
+        for (const i of s.dayPlan?.items || []) if (!i.done && i.at <= now) i.heldBy = why;
+      });
+    }
     return;
   }
 
@@ -267,7 +275,11 @@ export async function tick(opts = {}) {
   const plan = engineRest || skipForVolume ? null : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle, writtenFor, burst: (state.counters?.budget || 0) / Math.max(1, state.counters?.budgetMean || 0) });
   await updateState((s) => {
     const it = s.dayPlan.items.find((i) => i.personaId === item.personaId && i.at === item.at);
-    if (it) it.done = true;
+    if (it) {
+      it.done = true;
+      // What became of the slot, for the dashboard's plan (display only).
+      it.outcome = plan ? 'ran' : skipForVolume ? (overMinutes ? 'budget' : 'volume') : engineRest ? 'rest' : 'none';
+    }
   });
   if (!plan) return;
   await updateState((s) => {
@@ -309,7 +321,10 @@ async function nextDueItem(now) {
     if (!s.dayPlan) return;
     for (const it of s.dayPlan.items) {
       if (it.done) continue;
-      if (it.at < now - 90 * MIN) it.done = true; // missed (computer asleep): skip
+      if (it.at < now - 90 * MIN) {
+        it.done = true; // missed (computer asleep, or paused too long): skip
+        it.outcome = it.heldBy ? 'paused' : 'missed';
+      }
       else if (it.at <= now && !found) found = { ...it };
     }
   });
