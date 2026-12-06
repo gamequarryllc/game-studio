@@ -33,26 +33,49 @@ const MAX_OWN_TOPICS = 8;
  * before Elsewise was installed, so none of its noise is counted. Keeps only
  * five averages and the ids of catalogue topics your searches touch; the
  * searches themselves are not stored.
+ *
+ * With little history from before install (a fresh browser, history cleared),
+ * it also counts your own searches since install, once a week has passed:
+ * every search a persona made is skipped (noise: the lowercased searches the
+ * personas made, which Elsewise remembers for 90 days), and only search pages
+ * count, so pages the personas read never do.
  */
-export async function measureUserStyle(installedAt, previous, now = Date.now(), topics = []) {
+export const OWN_MIN = 50; // searches from before install needed to skip the after-install pass
+
+export async function measureUserStyle(installedAt, previous, now = Date.now(), topics = [], noise = null) {
   if (previous && previous.topics && previous.perDay != null && 'dispersion' in previous && previous.v === 7 && now - previous.at < STYLE_REFRESH_MS) return previous;
   if (!api.history) return previous || null;
   try {
     const items = await api.history.search({ text: '', startTime: 0, endTime: installedAt, maxResults: 20000 });
-    const queries = items.map((i) => queryFromUrl(i.url)).filter(Boolean);
-    // Topic ids only (which catalogue topics your searches touch), no searches.
+    let searches = items.filter((i) => queryFromUrl(i.url));
+    let end = installedAt;
+    let afterInstall = false;
+    if (searches.length < OWN_MIN && noise && now - installedAt > 7 * 864e5) {
+      const later = await api.history.search({ text: '', startTime: installedAt, endTime: now, maxResults: 20000 });
+      const mine = later.filter((i) => {
+        const q = queryFromUrl(i.url);
+        return q && !noise.has(q.toLowerCase());
+      });
+      searches = searches.concat(mine);
+      end = now;
+      afterInstall = mine.length > 0;
+    }
+    const queries = searches.map((i) => queryFromUrl(i.url));
     // Your own searches per day over the history Chrome keeps (about 90 days).
-    const times = items.filter((i) => queryFromUrl(i.url)).map((i) => i.lastVisitTime || 0).filter(Boolean);
-    const spanDays = times.length ? Math.max(7, Math.min(90, (installedAt - Math.min(...times)) / 864e5)) : 0;
-    const visits = items.filter((i) => queryFromUrl(i.url)).reduce((n, i) => n + Math.max(1, i.visitCount || 1), 0);
-    // Topics: your searches plus the titles of pages you visited (round 7:
-    // light searchers have too few searches to show any interest). Only the
-    // matched topic ids are kept; titles are not stored.
+    const times = searches.map((i) => i.lastVisitTime || 0).filter(Boolean);
+    const spanDays = times.length ? Math.max(7, Math.min(90, (end - Math.min(...times)) / 864e5)) : 0;
+    const visits = searches.reduce((n, i) => n + Math.max(1, i.visitCount || 1), 0);
+    // Topics: your searches plus the titles of pages you visited before
+    // install (round 7: light searchers have too few searches to show any
+    // interest). Only the matched topic ids are kept; titles are not stored.
     const titles = items.filter((i) => !queryFromUrl(i.url) && i.title).map((i) => i.title);
     const fromQueries = matchTopics(queries, topics);
     const fromTitles = matchTopics(titles, topics, TITLE_MIN);
     const ids = [...new Set([...fromQueries, ...fromTitles].sort((a, b) => b.n - a.n).map((t) => t.id))].slice(0, MAX_OWN_TOPICS);
-    return { ...measureStyle(queries), perDay: spanDays ? visits / spanDays : 0, dispersion: dayDispersion(times, spanDays), fix: fixShare(items.map((i) => ({ q: queryFromUrl(i.url), t: i.lastVisitTime }))), hours: hourProfile(items.map((i) => i.lastVisitTime)), topics: ids, v: 7, at: now };
+    // Hours from every page you visited before install; after install only
+    // from your own search pages (persona pages are not told apart otherwise).
+    const hourTimes = afterInstall ? times : items.map((i) => i.lastVisitTime);
+    return { ...measureStyle(queries), perDay: spanDays ? visits / spanDays : 0, dispersion: dayDispersion(times, spanDays), fix: fixShare(searches.map((i) => ({ q: queryFromUrl(i.url), t: i.lastVisitTime }))), hours: hourProfile(hourTimes), topics: ids, afterInstall, v: 7, at: now };
   } catch {
     return previous || null;
   }

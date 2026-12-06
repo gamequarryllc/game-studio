@@ -1125,6 +1125,27 @@
       "notes": "Alex chose 2026-12-05: grow slowly from own rate by default, with a setting to ramp up. The setting says plainly that more noise is easier to spot. 3/day fallback is an assumption. Must be checked against M1: lower volume may move the ad profile too little."
     },
     {
+      "id": "pace-after-install",
+      "area": "Detection resistance",
+      "finding": "A user with little browser history (fresh browser, history cleared) got the 3-searches-a-day default forever: the pace was only measured from history before install.",
+      "ourValue": "When history from before install holds fewer than 50 searches, the monthly re-measure (once 7 days have passed) also counts the user's own search pages since install, skipping every search a persona made in the last 90 days (current and retired personas). Active hours then come from those search pages only, since pages the personas read can't be told apart.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/runtime/history.js",
+          "symbol": "OWN_MIN = 50"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "never counted as yours"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06",
+      "notes": "Alex asked how a new user's pace is known (2026-12-06)."
+    },
+    {
       "id": "names-from-pages",
       "area": "Search behavior",
       "finding": "In query logs, 43% of terms people add when they reformulate a search had appeared on a page or results page seen earlier in the same session; eye tracking shows 21% had actually been looked at before reuse.",

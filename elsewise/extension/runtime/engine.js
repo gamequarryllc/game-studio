@@ -78,7 +78,9 @@ async function maintainPersonas(settings, data, now) {
   const blocked = blockedFor(data, settings);
   const logs = [];
   const st0 = await read('state', emptyState);
-  const userStyle = await measureUserStyle(st0.installedAt, st0.userStyle, now, data.topics);
+  // Searches the personas made (lowercased, last 90 days): never counted as yours.
+  const noise = new Set([...st0.personas, ...st0.retired].flatMap((p) => Object.entries(p.recent || {}).filter(([, at]) => now - at < 90 * DAY).map(([q]) => q)));
+  const userStyle = await measureUserStyle(st0.installedAt, st0.userStyle, now, data.topics, noise);
   const userTopics = userStyle?.topics || [];
   const tz = timeZone();
   await updateState((s) => {
@@ -137,7 +139,9 @@ async function maintainPersonas(settings, data, now) {
 }
 
 function slim(p) {
-  return { id: p.id, name: p.name, age: p.age, lifeStage: p.lifeStage, createdAt: p.createdAt, retiredAt: Date.now(), injectedLabels: p.injectedLabels, pastArcs: p.pastArcs };
+  // Its searches from the last 90 days stay, so they are never counted as yours (history.js).
+  const recent = Object.fromEntries(Object.entries(p.recent || {}).filter(([, at]) => Date.now() - at < 90 * DAY));
+  return { id: p.id, name: p.name, age: p.age, lifeStage: p.lifeStage, createdAt: p.createdAt, retiredAt: Date.now(), injectedLabels: p.injectedLabels, pastArcs: p.pastArcs, recent };
 }
 
 /**
