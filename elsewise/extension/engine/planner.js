@@ -2,7 +2,7 @@
 // (what gets searched). Pure functions.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { MODEL, sampleQueryCount, sampleTransition, addTypo } from './behavior.js';
+import { MODEL, sampleQueryCount, meanQueryCount, sampleTransition, addTypo } from './behavior.js';
 import { typingHabits, interestRamp, ALT_SELF, TYPO_BASE } from './personas.js';
 import { fillTemplate, isBlocked } from './text.js';
 import { targetStyle, POPULATION_STYLE } from './userStyle.js';
@@ -10,6 +10,73 @@ const POP_FIX = POPULATION_STYLE.fix;
 import { LEARN, namedQuery } from './learn.js';
 
 const MIN = 60 * 1000;
+const DAY = 24 * 60 * MIN;
+
+// Re-finding (round 20): people look up again what they looked up before.
+// Teevan et al. 2007 (Yahoo logs): 33% of queries repeat an earlier query of
+// the same user; repeats within half an hour count as one, and an equal-query
+// repeat comes back about 20 days later on average. Sanderson & Dumais 2007
+// (MSN, 3.3 million queries over 94 days): about 80% of repeats are
+// navigational, the short "go to that site again" kind. The share follows the
+// user's own repeat share (userStyle.js). Round 20: personas had none at all,
+// and the analyst judges named specific searches coming back weeks apart as
+// the mark of the real person.
+export const REFIND = {
+  minGapDays: 2, // within a day or two a repeat is the same errand (Teevan et al. 2007)
+  shortWords: 2, // a navigational repeat is a name or two
+  shortShare: 0.8, // Sanderson & Dumais 2007: ~80% of repeats navigational
+};
+
+/**
+ * Now and then a session is one search this persona made on the interest days
+ * or weeks ago, looked up again. history: [[search, lastAt], ...] for the
+ * interest. The session chance is set so that re-finds make up `share` of all
+ * searches, given sessions of meanQueryCount(single) searches. null = no re-find.
+ */
+export function pickRefind(rng, history, now, share, single) {
+  const old = (history || []).filter(([q, at]) => q && Number.isFinite(at) && now - at >= REFIND.minGapDays * DAY);
+  if (!old.length) return null;
+  const r = Math.max(0, Math.min(0.9, Number(share) || 0));
+  const m = meanQueryCount(single);
+  if (!rng.chance((r * m) / (1 - r + r * m))) return null;
+  const short = old.filter(([q]) => String(q).trim().split(/\s+/).length <= REFIND.shortWords);
+  const pool = short.length && (short.length === old.length || rng.chance(REFIND.shortShare)) ? short : old;
+  return rng.pick(pool)[0];
+}
+// Focus (round 20): a persona is into two things at a time besides its
+// storyline, and stays with each for a few sessions before another takes its
+// place. With weights spread over 5-12 interests at a light user's volume,
+// about 30% of persona sessions in 90 days fell on an interest touched once
+// and never again (19 of 32 interests in run 9); every analyst judge set
+// those "clean one-off pairs that never return" aside as decoys and ranked
+// the interests that came back over weeks as real. People resume tasks over
+// several sessions (MacKay & Watters 2012, multisession web tasks); the
+// numbers below are tuning defaults. Depth, not calendar time, ends a focus,
+// so a heavier user's personas move on sooner and a light user's stay longer.
+export const FOCUS = {
+  size: 2, // interests in focus at once, besides the storyline
+  sessions: [3, 6], // sessions an interest stays in focus
+  stray: 0.15, // share of interest sessions on something outside the focus
+};
+
+/**
+ * The persona's focus after keeping what still applies and topping up from
+ * its started interests: [{ topicId, left }]. topics: [{ i, t }] as in
+ * planSession. Pure; the caller stores plan.focus on the persona.
+ */
+export function currentFocus(persona, topics, now, rng) {
+  const live = topics.filter((x) => interestRamp(x.i, now) > 0);
+  const keep = (persona.focus || []).filter((f) => f.left > 0 && live.some((x) => x.i.topicId === f.topicId));
+  const out = keep.slice(0, FOCUS.size).map((f) => ({ ...f }));
+  while (out.length < FOCUS.size) {
+    const rest = live.filter((x) => !out.some((f) => f.topicId === x.i.topicId));
+    const x = rng.weighted(rest, (y) => y.i.weight * interestRamp(y.i, now));
+    if (!x) break;
+    out.push({ topicId: x.i.topicId, left: rng.int(...FOCUS.sessions) });
+  }
+  return out;
+}
+
 const HOUR_BUCKETS = { morning: [5, 12], afternoon: [12, 17], evening: [17, 22], night: [21, 27] };
 
 /**
@@ -240,6 +307,7 @@ export function planSession(persona, data, rng, opts = {}) {
   let learnKey;
   let pools; // { current, narrower, broader }
   let switchPool;
+  let focus = persona.focus || null;
   if (useArc) {
     kind = 'arc';
     label = persona.arc.label;
@@ -251,8 +319,13 @@ export function planSession(persona, data, rng, opts = {}) {
     pools = { current: poolFor(st[i]), narrower: poolFor(st[i + 1]) || poolFor(st[i]), broader: poolFor(st[i - 1]) || poolFor(st[i]) };
   } else {
     kind = 'interest';
-    const choice = rng.weighted(topics, (x) => x.i.weight * interestRamp(x.i, now) * hourBucketBoost(x.t, hour));
+    focus = currentFocus(persona, topics, now, rng);
+    const inFocus = topics.filter((x) => focus.some((f) => f.topicId === x.i.topicId));
+    const stray = topics.filter((x) => !inFocus.includes(x));
+    const from = inFocus.length && (!stray.length || !rng.chance(FOCUS.stray)) ? inFocus : stray;
+    const choice = rng.weighted(from, (x) => x.i.weight * interestRamp(x.i, now) * hourBucketBoost(x.t, hour)) || rng.weighted(topics, (x) => x.i.weight * interestRamp(x.i, now) * hourBucketBoost(x.t, hour));
     if (!choice) return null;
+    focus = focus.map((f) => (f.topicId === choice.i.topicId ? { ...f, left: f.left - 1 } : f));
     label = choice.t.label;
     learnKey = `topic:${choice.t.id}`;
     pools = { current: topicPool(choice.t, baseSlots, rng) };
@@ -312,10 +385,14 @@ export function planSession(persona, data, rng, opts = {}) {
       label,
       learnKey,
       searched: [...new Set([...planned, ...typed].map((q) => q.toLowerCase()))],
+      // What was searched, spelled right: the persona's history on the
+      // interest (written.js rememberByKey), where re-finds come from.
+      clean: [...new Set(typed.filter((q) => !typos.has(q)).map((q) => q.toLowerCase()))],
       stage: kind === 'arc' ? persona.arc.stage : null,
       engineId: persona.habits.engine,
       queries: typed,
       maxPages: rng.int(pmin, pmax),
+      ...(focus ? { focus } : {}),
       ...extra,
     };
   };
@@ -334,6 +411,7 @@ export function planSession(persona, data, rng, opts = {}) {
   // tidier or messier than the user.
   const ownFix = opts.userStyle?.fix != null ? opts.userStyle.fix : POP_FIX;
   const writtenTypoRate = Math.min(0.3, (ownFix / TYPO_RETRY) * Math.min(1, typingHabits(persona).typoRate / TYPO_BASE));
+  const typos = new Set(); // what typeOut typed wrong, kept out of plan.clean
   const typeOut = (worded, limit, written = false) => {
     const typed = [];
     const rate = written ? writtenTypoRate : typoRate;
@@ -346,6 +424,7 @@ export function planSession(persona, data, rng, opts = {}) {
       const t = addTypo(rng, q);
       if (isBlocked(t, blocked)) { typed.push(q); continue; }
       typed.push(t);
+      typos.add(t);
       // Round 7: real typos usually get a quick retry, spelled right; persona
       // typos stood alone, "as if planted".
       if (rng.chance(TYPO_RETRY) && typed.length < max) typed.push(q);
@@ -357,6 +436,12 @@ export function planSession(persona, data, rng, opts = {}) {
   // interest, when one is ready (engine/written.js). No template restyling,
   // but typed with the same kept typos and retries as any other search:
   // round 10's judge called the small model's searches "too tidy".
+  // Re-finding (REFIND): the queued written session stays for later. Never
+  // above the user's own measured repeat share, like kept typos: blended up
+  // toward the population value it doubled the owner's share (round 20).
+  const refindShare = Math.min(target.repeat, opts.userStyle?.repeat ?? target.repeat);
+  const back = opts.refindFrom ? pickRefind(rng, opts.refindFrom(learnKey), now, refindShare, target.single) : null;
+  if (back && !isBlocked(back, blocked)) return finish([back], typeOut([back], 2, true), { refind: true });
   const w = opts.writtenFor?.(learnKey);
   if (w) {
     const qs = w.queries.filter((q) => !isBlocked(q, blocked) && (again() || !seen(q))).slice(0, Math.max(1, max));

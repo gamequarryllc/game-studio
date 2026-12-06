@@ -104,15 +104,15 @@ test('written searches the persona already made, or blocked ones, are not retype
   p.recent = { 'already done': now - DAY };
   let fresh = 0;
   let repeats = 0;
-  for (let s = 0; s < 60; s++) {
+  for (let s = 0; s < 400; s++) {
     const plan = planSession(p, data, makeRng(s), { now, blocked, searchesLeft: 15, userStyle: { n: 1000, repeat: 0, oneWord: 0.3, lower: 0.9, question: 0 }, writtenFor: () => session });
     if (plan?.written) {
       fresh++;
       if (plan.queries.includes('already done')) repeats++; // only at the user's own (here ~1%) repeat rate
     }
   }
-  assert.ok(fresh > 0);
-  assert.ok(repeats <= 2, `repeats ${repeats}`);
+  assert.ok(fresh > 300);
+  assert.ok(repeats / fresh <= 0.035, `repeats ${repeats} of ${fresh}`);
   assert.deepEqual(cleanQueries(['ok', 'x'.repeat(120), 'a b c d e f g h i j k l m', 'OK', 42], blocked), ['ok']);
 });
 

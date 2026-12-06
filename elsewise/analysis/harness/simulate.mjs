@@ -97,6 +97,7 @@ for (let k = 0; k < installs; k++) {
         usedTotal += plan.queries.length;
         left.set(p.id, left.get(p.id) - plan.queries.length);
         p.recent = rememberSearches(p.recent, plan.searched, at);
+        if (plan.focus) p.focus = plan.focus;
         let t = at + rng.int(0, 20000);
         const session = `${install}:${p.id}:${at}`;
         for (const q of plan.queries) {

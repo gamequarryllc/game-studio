@@ -23,7 +23,7 @@ import { sampleAdsInFrame } from '../content/ads.js';
 import { trustedAvailable, click as trustedClick, wheel as trustedWheel, hover as trustedHover, type as trustedType, detach as trustedDetach } from './trustedInput.js';
 import { captureThumb } from './thumbs.js';
 import { userIdleMs, nativeConnected, sendNative } from './native.js';
-import { writtenKey, peekWritten, dropWritten, wantedTasks, markPending, pruneWritten, rememberByKey } from '../engine/written.js';
+import { writtenKey, peekWritten, dropWritten, wantedTasks, markPending, pruneWritten, rememberByKey, refindHistory } from '../engine/written.js';
 import { targetStyle } from '../engine/userStyle.js';
 
 const MIN = 60 * 1000;
@@ -272,7 +272,8 @@ export async function tick(opts = {}) {
 
   const userStyle = state.userStyle;
   const writtenFor = settings.writer ? (learnKey) => peekWritten(state.written, writtenKey(persona.id, learnKey), now) : null;
-  const plan = engineRest || skipForVolume ? null : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle, writtenFor, burst: (state.counters?.budget || 0) / Math.max(1, state.counters?.budgetMean || 0) });
+  const refindFrom = (learnKey) => refindHistory(persona, learnKey);
+  const plan = engineRest || skipForVolume ? null : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle, writtenFor, refindFrom, burst: (state.counters?.budget || 0) / Math.max(1, state.counters?.budgetMean || 0) });
   await updateState((s) => {
     const it = s.dayPlan.items.find((i) => i.personaId === item.personaId && i.at === item.at);
     if (it) {
@@ -286,7 +287,8 @@ export async function tick(opts = {}) {
     const p = s.personas.find((x) => x.id === plan.personaId);
     if (p) {
       p.recent = rememberSearches(p.recent, plan.searched, now);
-      p.byKey = rememberByKey(p.byKey, plan.learnKey, plan.searched);
+      p.byKey = rememberByKey(p.byKey, plan.learnKey, plan.clean || plan.searched);
+      if (plan.focus) p.focus = plan.focus;
     }
     if (plan.written) s.written = dropWritten(s.written || {}, writtenKey(plan.personaId, plan.learnKey), plan.written);
   });

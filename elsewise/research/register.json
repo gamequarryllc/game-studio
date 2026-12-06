@@ -1667,6 +1667,73 @@
       "verified": "n/a",
       "added": "2026-12-06",
       "notes": "6 letters and the list length (top 1M) are first guesses; a real product name that has no site of its own is lost, which costs only that search."
+    },
+    {
+      "id": "refind-sessions",
+      "area": "Search behavior",
+      "finding": "33% of queries in a year of Yahoo logs (4,256 of 13,060) exactly repeated an earlier query of the same user; repeats within 30 minutes were counted as one, the chance of a repeat click climbs for gaps longer than a day or two, and equal-query repeats came back about 20 days later on average (Teevan et al. 2007). About 80% of 1.68 million repeat queries in 94 days of MSN logs were navigational (Sanderson & Dumais 2007). Round 20: in the volunteer's last 90 days 9% of searches repeated an earlier one, all a week or more apart; the personas' had none, and analyst judges named specific searches coming back weeks apart as the mark of the real person.",
+      "ourValue": "Now and then a session is a single search the persona made on the same interest at least 2 days earlier, looked up again (80% of the time a one- or two-word search when there is one). The session chance is set so re-finds make up the user's own repeat share of searches (never above the share measured on the device, like kept typos), given the mean session length. The queued written session stays for later, so the activity budget is unchanged.",
+      "kind": "derived",
+      "sources": [
+        {
+          "cite": "Teevan, Adar, Jones & Potts (2007), Information Re-Retrieval: Repeat Queries in Yahoo's Logs, SIGIR",
+          "url": "https://people.csail.mit.edu/teevan/work/publications/papers/sigir07.pdf"
+        },
+        {
+          "cite": "Sanderson & Dumais (2007), Examining Repetition in User Search Behavior, ECIR",
+          "url": "https://eprints.whiterose.ac.uk/id/eprint/4583/1/ECIR2007a.pdf"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "export const REFIND"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "export function pickRefind"
+        },
+        {
+          "file": "extension/engine/written.js",
+          "symbol": "export function refindHistory"
+        },
+        {
+          "file": "extension/engine/behavior.js",
+          "symbol": "export function meanQueryCount"
+        }
+      ],
+      "verified": "checked 2026-12-06 (study numbers read in both papers)",
+      "added": "2026-12-06",
+      "notes": "Alone it did not move the analyst judge (run 9 set at 67% fake share: mask 5/8 against 6/8 before, hide 4/4 both); kept because it closes a measured gap between personas and people."
+    },
+    {
+      "id": "persona-focus",
+      "area": "Personas",
+      "finding": "People resume tasks over several sessions and days (MacKay & Watters 2012, multisession web tasks: a week-long diary study and a month-long logged field study). Round 20: with weights spread over 5-12 interests at a light user's volume, about 30% of persona sessions in 90 days fell on an interest touched once (19 of 32 interests in run 9, similar in runs 11 and 12-month); every analyst judge set these 'clean one-off pairs that never return' aside as decoys and ranked interests that came back over weeks as genuine.",
+      "ourValue": "Besides its storyline a persona has 2 interests in focus at a time; 85% of its interest sessions go to them (weighted as before), 15% stray to its other interests. An interest leaves focus after 3-6 sessions on it (or when it fades), and another started interest, picked by weight, takes its place, so a light user's personas stay longer in calendar time and a heavy user's move on sooner. The writer is asked for the focus interests first. Simulator: one-off sessions 27-30% -> 11-16%, interests touched in 90 days 30-34 -> 23.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "MacKay & Watters (2012), An examination of multisession web tasks, JASIST 63(6)",
+          "url": "https://doi.org/10.1002/asi.22610"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "export const FOCUS"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "export function currentFocus"
+        },
+        {
+          "file": "extension/engine/written.js",
+          "symbol": "The interests in focus first"
+        }
+      ],
+      "verified": "cited (abstract only; the numbers are ours)",
+      "added": "2026-12-06"
     }
   ]
 }

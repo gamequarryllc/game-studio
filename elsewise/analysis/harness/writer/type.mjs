@@ -3,7 +3,7 @@
 // most retyped right after). Without this the bench judged searches no
 // installed copy would ever type.
 //
-//   node type.mjs filled.jsonl style.json out.jsonl [--pages page_names.json] [--seed S] [--no-typos]
+//   node type.mjs filled.jsonl style.json out.jsonl [--pages page_names.json] [--seed S] [--no-typos] [--no-refind]
 //
 // filled.jsonl comes from skeleton.py fill; style.json is the user style
 // (userStyle.js fields; fix is the share of searches retyped after a typo).
@@ -26,6 +26,8 @@ const seedAt = args.indexOf('--seed'); // varies only the typing draws, for repe
 const typeSeed = seedAt >= 0 ? args.splice(seedAt, 2)[1] : '';
 const noTyposAt = args.indexOf('--no-typos'); // control: page names only, no typing
 const noTypos = noTyposAt >= 0 && args.splice(noTyposAt, 1).length > 0;
+const noRefindAt = args.indexOf('--no-refind'); // control: no re-finding (before round 20)
+const noRefind = noRefindAt >= 0 && args.splice(noRefindAt, 1).length > 0;
 const [inFile, styleFile, outFile] = args;
 if (!outFile) {
   console.error('usage: node type.mjs filled.jsonl style.json out.jsonl');
@@ -48,6 +50,20 @@ let borrowed = 0;
 const topicId = (label) => data.topics.find((t) => t.label === label)?.id;
 const pageNamesFor = (label) => (pages && (pages[`topic:${topicId(label)}`] || pages[`label:${label}`])) || [];
 const history = new Map(); // persona -> searches so far
+// Re-finding (planner.js pickRefind): persona|label -> { search: last time in ms },
+// spelled right, as the extension keeps it (written.js refindHistory).
+const byLabel = new Map();
+const dropped = new Set(); // rows of a session that became one re-find
+let refinds = 0;
+const remember = (key, qs, at) => {
+  const m = byLabel.get(key) || new Map();
+  for (const q of qs) {
+    m.delete(q.toLowerCase());
+    m.set(q.toLowerCase(), at);
+  }
+  while (m.size > 12) m.delete(m.keys().next().value); // WRITTEN.history
+  byLabel.set(key, m);
+};
 for (const [sid, list] of [...sessions].sort((a, b) => a[1][0].ts - b[1][0].ts)) {
   if (pages) {
     const rng = makeRng(hash(`pages${sid}`));
@@ -66,11 +82,33 @@ for (const [sid, list] of [...sessions].sort((a, b) => a[1][0].ts - b[1][0].ts))
     for (const r of list) seenBy.add(r.query.toLowerCase());
     history.set(list[0].user, seenBy);
   }
-  if (noTypos) continue;
   const now = list[0].ts * 1000;
+  const key = `${list[0].user}|${list[0].label}`;
   const persona = generatePersona(data, { now: now - 40 * 86400000, seed: hash(list[0].user), blocked });
   const queries = list.map((r) => r.query);
-  const plan = planSession(persona, data, makeRng(hash(typeSeed + sid)), { now, blocked, searchesLeft: 50, userStyle: style, writtenFor: () => ({ queries, at: now }) });
+  const refindFrom = noRefind ? null : () => [...(byLabel.get(key) || new Map())];
+  const plan = planSession(persona, data, makeRng(hash(typeSeed + sid)), { now, blocked, searchesLeft: 50, userStyle: style, writtenFor: () => ({ queries, at: now }), refindFrom });
+  if (plan?.refind) {
+    // The session is one earlier search looked up again (and its retry, if
+    // typed wrong); the written searches stay queued in the extension, here
+    // they go.
+    refinds++;
+    const qs = noTypos ? plan.queries.slice(0, 1) : plan.queries;
+    qs.forEach((q, i) => {
+      if (!list[i]) {
+        const extra = { ...list[0], ts: list[0].ts + 6 + i * 4, clicks: [], dwell: [] };
+        rows.splice(rows.indexOf(list[i - 1]) + 1, 0, extra);
+        list.push(extra);
+      }
+      list[i].query = q;
+      list[i].refind = true;
+    });
+    for (const r of list.slice(qs.length)) dropped.add(r);
+    remember(key, plan.clean, now);
+    continue;
+  }
+  remember(key, queries, now);
+  if (noTypos) continue;
   if (!plan?.written || plan.queries.length !== queries.length) continue;
   plan.queries.forEach((q, i) => {
     total++;
@@ -78,5 +116,5 @@ for (const [sid, list] of [...sessions].sort((a, b) => a[1][0].ts - b[1][0].ts))
     list[i].query = q;
   });
 }
-writeFileSync(outFile, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
-console.log(`typed ${sessions.size} sessions, ${total} searches, ${typos} typed with a typo${pages ? `, ${borrowed} switched to a name read on a page` : ''}`);
+writeFileSync(outFile, rows.filter((r) => !dropped.has(r)).map((r) => JSON.stringify(r)).join('\n') + '\n');
+console.log(`typed ${sessions.size} sessions, ${total} searches, ${typos} typed with a typo${pages ? `, ${borrowed} switched to a name read on a page` : ''}, ${refinds} sessions re-found an earlier search`);

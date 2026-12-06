@@ -65,6 +65,20 @@ export function sampleQueryCount(rng, single = null) {
   return n;
 }
 
+/** Mean of sampleQueryCount for a share of one-search sessions. */
+export function meanQueryCount(single = null) {
+  const q = MODEL.queriesPerSession;
+  const one = Number.isFinite(single) ? Math.min(0.95, Math.max(0.2, single)) : q.one;
+  const two = (1 - one) * (q.two / (q.two + q.threePlus));
+  let more = 0;
+  let p = 1;
+  for (let n = 3; n <= q.maxQueries; n++) {
+    more += n * p * (n < q.maxQueries ? 0.6 : 1);
+    p *= 0.4;
+  }
+  return one + 2 * two + (1 - one - two) * more;
+}
+
 /** Type of the next query within a session. */
 export function sampleTransition(rng) {
   const t = MODEL.transitions;

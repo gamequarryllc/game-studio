@@ -47,6 +47,15 @@ export function rememberByKey(byKey, learnKey, searched) {
   return out;
 }
 
+/**
+ * The persona's earlier searches on one interest with when each was last
+ * searched, for re-finding (planner.js pickRefind): [[search, lastAt], ...].
+ */
+export function refindHistory(persona, learnKey) {
+  const recent = persona?.recent || {};
+  return (persona?.byKey?.[learnKey] || []).filter((q) => recent[q] != null).map((q) => [q, recent[q]]);
+}
+
 /** What to ask the app for: sessions for keys whose queue is running low. */
 export function wantedTasks(personas, data, rng, now, written = {}, opts = {}) {
   const single = targetStyle(opts.userStyle).single;
@@ -63,10 +72,12 @@ export function wantedTasks(personas, data, rng, now, written = {}, opts = {}) {
   for (const p of personas || []) {
     const keys = [];
     if (p.arc) keys.push({ learnKey: `arc:${p.arc.arcId}`, label: p.arc.label, stage: p.arc.stage || null });
+    // The interests in focus first (planner.js FOCUS): most sessions go there.
+    const focused = new Set((p.focus || []).filter((f) => f.left > 0).map((f) => f.topicId));
     const ranked = (p.interests || [])
       .map((i) => ({ i, t: data.topics.find((t) => t.id === i.topicId), w: i.weight * interestRamp(i, now) }))
       .filter((x) => x.t && x.w > 0)
-      .sort((a, b) => b.w - a.w);
+      .sort((a, b) => focused.has(b.i.topicId) - focused.has(a.i.topicId) || b.w - a.w);
     for (const x of ranked) {
       if (keys.length >= WRITTEN.keysPerPersona) break;
       keys.push({ learnKey: `topic:${x.t.id}`, label: x.t.label, stage: null });
