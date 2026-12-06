@@ -45,6 +45,7 @@ class WriterTest(unittest.TestCase):
         self.assertIn("is paperwhite waterproof", system)  # plain examples for a user who types 2.4 words
         terse, _ = writer.build_prompt(task, {"meanWords": 1.4, "oneWord": 0.76, "lower": 0.93, "question": 0})
         self.assertIn('"kobo clara bw"', terse)
+        self.assertIn("List the specific things", terse)
         self.assertIn("Today is", system)
         self.assertIn("exactly 3 strings", system)
         self.assertNotIn("Grace", user)
@@ -73,24 +74,19 @@ class WriterTest(unittest.TestCase):
         self.assertIn("22, early career", user)
         self.assertIn("exactly 4 strings", system)
 
-    def test_word_caps_follow_the_users_lengths(self) -> None:
-        import random as _r
-        caps = writer.word_caps(_r.Random(1), 4000, {"meanWords": 1.4, "oneWord": 0.76})
-        self.assertAlmostEqual(caps.count(1) / len(caps), 0.76, delta=0.03)
-        self.assertLessEqual(max(caps), writer.WRITER["maxWords"])
-        plain = writer.word_caps(_r.Random(1), 4000, {"meanWords": 3.0, "oneWord": 0.2})
-        self.assertGreater(sum(plain) / len(plain), sum(caps) / len(caps))
+    def test_terse_users_get_the_names_prompt(self) -> None:
+        task = {"persona": "Darnell, 22, early career", "interest": "Drones", "n": 2}
+        system, user = writer.build_prompt(task, {"meanWords": 1.4, "oneWord": 0.76}, 5)
+        self.assertIn("List the specific things", system)
+        self.assertIn("exactly 5 names", system)
+        self.assertIn("List 5 names.", user)
+        system, user = writer.build_prompt(task, {"meanWords": 2.8, "oneWord": 0.2}, 5)
+        self.assertIn("exactly 5 strings", system)
 
-    def test_schema_caps_words_per_position(self) -> None:
-        import re as _re
-        s = writer.schema_for(3, [1, 2, 3])
-        pats = [_re.compile(x["pattern"]) for x in s["prefixItems"]]
-        self.assertTrue(pats[0].match("dji"))
-        self.assertFalse(pats[0].match("dji neo"))
-        self.assertTrue(pats[1].match("dji neo"))
-        self.assertFalse(pats[1].match("dji neo 2"))
-        self.assertTrue(pats[2].match("dji neo 2"))
-        self.assertFalse(pats[2].match("google.com/x"))
+    def test_parse_drops_glued_underscored_non_ascii_and_long_names(self) -> None:
+        terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 0.0}
+        text = json.dumps(["smart_home", "best入门", "dji neo", "trek domane al 2 disc", "philips hue"])
+        self.assertEqual(writer.parse(text, 5, [], None, terse), ["dji neo", "philips hue"])
 
     def test_parse_drops_old_years_and_shopping_phrases_for_terse_users(self) -> None:
         import random as _r
@@ -100,13 +96,14 @@ class WriterTest(unittest.TestCase):
         plain = {"meanWords": 3.0, "oneWord": 0.2, "lower": 0.0}
         self.assertEqual(writer.parse(text, 6, [], None, plain, _r.Random(1), 2026), ["dji neo 2026", "drones near me", "dji neo", "Mini 5 Pro", "drone prices"])
 
-    def test_schema_fixes_the_count_and_rules_out_url_characters(self) -> None:
+    def test_schema_fixes_the_count_and_allows_only_plain_ascii(self) -> None:
         import re as _re
         s = writer.schema_for(4)
         self.assertEqual((s["minItems"], s["maxItems"]), (4, 4))
         pat = _re.compile(s["items"]["pattern"])
-        self.assertTrue(pat.match("dji mini 4 pro"))
-        for bad in ("google.com/search", "a:b", 'say "hi"', "q=1", "x" * 61):
+        for ok in ("dji mini 4 pro", "recreation.gov", "pla+", "ben & jerry's", "home-barista"):
+            self.assertTrue(pat.match(ok), ok)
+        for bad in ("google.com/search", "a:b", 'say "hi"', "q=1", "x" * 61, "smart_home", "入门", " lead"):
             self.assertFalse(pat.match(bad), bad)
 
     def test_download_refuses_unpinned_or_foreign_hosts(self) -> None:

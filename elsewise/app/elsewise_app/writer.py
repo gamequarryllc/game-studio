@@ -74,7 +74,7 @@ WRITER = {
     "topP": 0.8,
     "topK": 20,
     "presencePenalty": 1.5,
-    "extra": 2,               # ask for n + 2 searches, keep the first n that pass the filters
+    "extra": 3,               # ask for n + 3 searches, keep the first n that pass the filters
     "maxWords": 8,            # longer outputs are dropped
     "maxChars": 60,
     "historyPerInterest": 12, # earlier searches shown to the model
@@ -87,17 +87,28 @@ WRITER = {
 # models' searches: 3.6 to 3.9 words of consumer phrasing ("best road bike
 # under 500") against an owner who types 1.4 words, mostly names. The large
 # model that passed wrote 1.5 words, 57% single names ("dji neo", "printables").
-# So the model is asked for names of things, shown three examples, held to a
-# word count per search drawn from the user's own lengths (JSON schema), and
-# told the date (it wrote "2024" in late 2026).
-SYSTEM_PROMPT = """You recall what one person typed into Google during one sitting, in order. Today is {today}.
+# Run 3 held each search to a word cap in the JSON schema: the model glued
+# words together ("bestelectricguitarforbeginners") and slipped into Chinese.
+# So for users who type short searches the model is asked for the names of
+# the things looked up (which small models know), not for "searches"; the
+# schema only allows plain ASCII; length is left to the model and filters.
+PROMPT_NAMES = """List the specific things one person looked up on Google during one sitting, in order. Today is {today}.
 
-Most of what people type is just the name of the thing they want: a brand, a product model, a website or app, a shop, a local place, a show, a team or a person. Each search follows from the one before: the next model up, a rival brand, the shop or site that sells it, a part or accessory, a local place. Never write a URL, "google", "search", site: or quotation marks. No health, sexuality, religion, politics or money trouble.
+Each item is the short name they typed for one thing: a brand, a product model, a website or app, a shop, a local place, a show, a team or a person. Each one follows from the one before: the next model up, a rival brand, the shop or site that sells it, a part or accessory, a local place. Never a URL, a description, a question or a list of words. No health, sexuality, religion, politics or money trouble.
 
 Examples, for other people:
 {examples}
 
-Each search may have at most as many words as the answer format allows. Answer with a JSON array of exactly {k} strings."""
+Answer with a JSON array of exactly {k} names."""
+
+PROMPT_PHRASES = """You recall what one person typed into Google during one sitting, in order. Today is {today}.
+
+Many searches are just the name of the thing they want: a brand, a product model, a website or app, a shop, a local place. Others narrow it down: a model number, two specific products to compare, a place. Each search follows from the one before. Never write a URL, "google", "search", site: or quotation marks. No health, sexuality, religion, politics or money trouble.
+
+Examples, for other people:
+{examples}
+
+Answer with a JSON array of exactly {k} strings."""
 
 EXAMPLES_TERSE = [
     ("e-readers, just starting to look", ["kindle", "paperwhite", "kobo clara bw", "libby"]),
@@ -115,6 +126,8 @@ BANNED = re.compile(r"(?i)(https?:|www\.|\.com/|/|\bgoogle\b|\bsearch\b|site:|\"
 # (run 2): only dropped when the user's own searches are short.
 SHOPPY = re.compile(r"(?i)(\bbest\b|\bunder \$?\d+|\bnear me\b|\bcheap(est)?\b|\breviews?\b|\bprices?\b|\bcost\b)")
 YEAR = re.compile(r"\b(19|20)\d\d\b")
+TERSE_WORDS = 2.2  # users whose searches average fewer words get the names prompt
+NAME_MAX_WORDS = 4
 
 
 # ---------------------------------------------------------------- files
@@ -365,10 +378,10 @@ def persona_without_name(line: str) -> str:
 def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]], k: Optional[int] = None) -> Tuple[str, str]:
     n = int(task["n"])
     k = k or n
-    st = style_numbers(style)
-    ex = EXAMPLES_TERSE if st["meanWords"] < 2.2 else EXAMPLES_PLAIN
+    terse = is_terse(style)
+    ex = EXAMPLES_TERSE if terse else EXAMPLES_PLAIN
     examples = "\n".join(f"- Interest: {i}: {json.dumps(q)}" for i, q in ex)
-    system = SYSTEM_PROMPT.format(k=k, today=time.strftime("%B %Y", time.localtime(task.get("now") or time.time())), examples=examples)
+    system = (PROMPT_NAMES if terse else PROMPT_PHRASES).format(k=k, today=time.strftime("%B %Y", time.localtime(task.get("now") or time.time())), examples=examples)
     lines = [f"Person: {persona_without_name(task['persona'])}, lives in the US.", f"Interest this sitting: {task['interest']}."]
     stage = STAGES.get(task.get("stage") or "")
     if stage:
@@ -378,48 +391,25 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]], k: Optio
         lines.append("Names they read on pages about it earlier: " + ", ".join(names) + ".")
     earlier = [x for x in task.get("earlier") or [] if isinstance(x, str)][-WRITER["historyPerInterest"]:]
     if earlier:
-        lines.append("Their earlier searches on this interest, oldest first (don't repeat them; carry on from where they left off): " + "; ".join(earlier) + ".")
+        lines.append("What they already looked up on this interest, oldest first (don't repeat any; go further or sideways from where they left off): " + "; ".join(earlier) + ".")
     else:
-        lines.append("This is their first time searching about it.")
-    lines.append(f"Write {k} search{'es' if k != 1 else ''}.")
+        lines.append("This is their first time looking into it.")
+    lines.append(f"List {k} names." if terse else f"Write {k} search{'es' if k != 1 else ''}.")
     return system, "\n".join(lines)
 
 
 STAGES = {"broad": "just starting to look into it", "narrow": "comparing a few specific options", "decision": "about to decide"}
 
 
-WORD = "[^ /:\"=?&%]{1,30}"
+def is_terse(style: Optional[Dict[str, Any]]) -> bool:
+    return style_numbers(style)["meanWords"] < TERSE_WORDS
 
 
-def word_caps(rng: random.Random, k: int, style: Optional[Dict[str, Any]]) -> List[int]:
-    """Most words each search may have, drawn from the user's own lengths:
-    a one-word share of searches get 1, the rest average the remaining length."""
-    st = style_numbers(style)
-    one = st["oneWordPct"] / 100
-    rest = max(2.0, (st["meanWords"] - one) / max(0.05, 1 - one))
-    caps = []
-    for _ in range(k):
-        if rng.random() < one:
-            caps.append(1)
-        else:
-            extra, lam = 0, rest - 2  # 2 + Poisson(rest - 2), at most WRITER maxWords
-            p, l = rng.random(), pow(2.718281828, -max(0.0, lam))
-            acc = l
-            while p > acc and extra < WRITER["maxWords"] - 2:
-                extra += 1
-                l *= lam / extra
-                acc += l
-            caps.append(2 + extra)
-    return caps
-
-
-def schema_for(n: int, caps: Optional[List[int]] = None) -> Dict[str, Any]:
-    # No characters that only URLs, operators or quotes need; with caps, each
-    # search has at most that many words.
-    if caps:
-        items = [{"type": "string", "pattern": "^" + WORD + "( " + WORD + "){0," + str(c - 1) + "}$"} for c in caps[:n]]
-        return {"type": "array", "prefixItems": items, "minItems": n, "maxItems": n}
-    return {"type": "array", "items": {"type": "string", "pattern": "^[^/:\"=?&%]{1," + str(WRITER["maxChars"]) + "}$"}, "minItems": n, "maxItems": n}
+def schema_for(n: int) -> Dict[str, Any]:
+    # Plain ASCII only (run 3: the model slipped into Chinese) and no URL,
+    # operator or quote characters.
+    return {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9 .'&+-]{0," + str(WRITER["maxChars"] - 1) + "}$"},
+            "minItems": n, "maxItems": n}
 
 
 THINK = re.compile(r"<think>.*?</think>", re.S)
@@ -449,6 +439,7 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
     banned_names = {x.lower() for x in names or [] if x}
     st = style_numbers(style) if style else None
     terse = bool(st and st["meanWords"] < 2.5)
+    max_words = NAME_MAX_WORDS if st and st["meanWords"] < TERSE_WORDS else WRITER["maxWords"]
     year = year or int(time.strftime("%Y"))
     out: List[str] = []
     for q in _items(text):
@@ -456,7 +447,7 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
             continue
         q = " ".join(q.split()).strip(" \"'.,")
         low = q.lower()
-        if not q or len(q) > WRITER["maxChars"] or len(q.split()) > WRITER["maxWords"] or low in seen or BANNED.search(q):
+        if not q or len(q) > WRITER["maxChars"] or len(q.split()) > max_words or low in seen or BANNED.search(q) or "_" in q or not q.isascii():
             continue
         if banned_names & set(re.findall(r"[a-z]+", low)):
             continue
@@ -475,12 +466,11 @@ def write_session(server: Server, task: Dict[str, Any], style: Optional[Dict[str
     n = int(task["n"])
     k = n + WRITER["extra"]
     rng = random.Random(str(task.get("id", "")) + str(task.get("persona", "")) + str(task.get("interest", "")))
-    caps = word_caps(rng, k, style)
     system, user = build_prompt(task, style, k)
     timings: Dict[str, Any] = {}
     try:
-        text, timings = server.chat(system, user, schema_for(k, caps), max_tokens=40 + 16 * sum(caps))
-    except urllib.error.HTTPError:  # a runtime without these schema features: filters still apply
+        text, timings = server.chat(system, user, schema_for(k), max_tokens=40 + 24 * k)
+    except urllib.error.HTTPError:  # a runtime without regex patterns in schemas: filters still apply
         plain = {"type": "array", "items": {"type": "string", "maxLength": WRITER["maxChars"]}, "minItems": k, "maxItems": k}
         text, timings = server.chat(system, user, plain, max_tokens=40 + 24 * k)
         timings = dict(timings, fallback=True)

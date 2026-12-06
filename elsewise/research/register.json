@@ -1002,7 +1002,7 @@
       "id": "on-device-writer",
       "area": "Detection resistance",
       "finding": "Round 8/8b: the same sessions with searches written by a language model passed both the tuning judge (J -0.06) and the held-out profile judge (J 0.00, profile pollution 0.62), where templates failed (J 0.95 and 0.93).",
-      "ourValue": "A small open model (candidates Qwen 3.5 0.8B and 2B, Apache-2.0, Q4_K_M) run by llama.cpp's llama-server inside the tray app: pinned URLs and SHA-256 digests, 127.0.0.1 only with a random key, lowest CPU priority, at most 4 threads (half the cores), started per batch and stopped after. The model sees persona, interest, names read on earlier pages, the persona's own earlier searches on the interest (last 12) and five aggregate style numbers; never the user's searches. The model never sees the persona's name (laptop run 1: the 2B model put it in searches). The prompt shows the style once on an unrelated topic. It asks for n + 2 searches as a JSON array whose strings can't contain URL or operator characters, and keeps the first n that pass filters: no URLs, \"google\", \"search\", site:, quotes, listicle words (for beginners, tips, ideas, guide, top N), the persona's name, the style example, more than 8 words or 60 characters, or repeats of earlier searches.",
+      "ourValue": "A small open model (candidates Qwen 3.5 0.8B and 2B, Apache-2.0, Q4_K_M) run by llama.cpp's llama-server inside the tray app: pinned URLs and SHA-256 digests, 127.0.0.1 only with a random key, lowest CPU priority, at most 4 threads (half the cores), started per batch and stopped after. The model sees persona, interest, names read on earlier pages, the persona's own earlier searches on the interest (last 12) and five aggregate style numbers; never the user's searches. The model never sees the persona's name (laptop run 1: the 2B model put it in searches). The prompt shows the style once on an unrelated topic. It asks for n + 3 searches as a JSON array whose strings can't contain URL or operator characters, and keeps the first n that pass filters: no URLs, \"google\", \"search\", site:, quotes, listicle words (for beginners, tips, ideas, guide, top N), the persona's name, the style example, more than 8 words or 60 characters, or repeats of earlier searches.",
       "kind": "proposal",
       "sources": [],
       "usedIn": [
@@ -1012,7 +1012,7 @@
         },
         {
           "file": "app/elsewise_app/writer.py",
-          "symbol": "SYSTEM_PROMPT"
+          "symbol": "PROMPT_PHRASES"
         },
         {
           "file": "app/elsewise_app/writer.py",
@@ -1046,16 +1046,20 @@
       "notes": "To be tuned against the judge."
     },
     {
-      "id": "writer-word-caps",
+      "id": "writer-names-for-terse-users",
       "area": "Detection resistance",
-      "finding": "Round 9: small models ignored length instructions and wrote 3.6-3.9-word shopping phrases for an owner who types 1.4 words; the AI judge named 'two distinct voices' as its strongest tell.",
-      "ourValue": "Each written search gets a word cap enforced by the JSON schema: 1 word with the user's own one-word share, otherwise 2 + Poisson so the rest average the user's remaining length (at most 8). For users whose searches average under 2.5 words, consumer-guide words (best, under $N, near me, cheap, review, price, cost) are dropped; under 2.2 words the prompt's examples are terse names. Years other than this one and next are dropped. Lowercased at the user's own lowercase share.",
+      "finding": "Round 9: small models wrote 3.6-3.9-word shopping phrases for an owner who types 1.4 words, mostly names; the judge's strongest tell was 'two distinct voices'. Laptop run 3: hard word caps in the JSON schema made the 4B glue words together ('bestelectricguitarforbeginners') and slip into Chinese.",
+      "ourValue": "Users whose searches average under 2.2 words get a different request: list the names of the things looked up (brand, model, site, app, shop, place, show, team, person), with terse examples; names over 4 words are dropped. Others get the phrase prompt with plain examples. The schema allows plain ASCII letters, digits, space and . ' & + - only. For users under 2.5 words, consumer-guide words (best, under $N, near me, cheap, review, price, cost) are dropped. Years other than this one and next are dropped. Lowercased at the user's own lowercase share. The model is asked for n + 3 and the first n that pass are kept.",
       "kind": "tuning",
       "sources": [],
       "usedIn": [
         {
           "file": "app/elsewise_app/writer.py",
-          "symbol": "def word_caps"
+          "symbol": "PROMPT_NAMES"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "TERSE_WORDS = 2.2"
         },
         {
           "file": "app/elsewise_app/writer.py",
@@ -1068,7 +1072,7 @@
       ],
       "verified": "n/a",
       "added": "2026-12-06",
-      "notes": "The 2.5 and 2.2 word thresholds are first guesses."
+      "notes": "The 2.2 and 2.5 word thresholds and the 4-word name limit are first guesses."
     },
     {
       "id": "written-session-queue",
