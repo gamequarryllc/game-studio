@@ -168,6 +168,15 @@ class WriterTest(unittest.TestCase):
             kinds |= caps
         self.assertEqual(kinds, {True, False})
 
+    def test_gpu_runtime_key_and_assets(self) -> None:
+        import re
+        from unittest import mock
+        with mock.patch.object(writer.paths, "platform", return_value="windows"), mock.patch.object(writer._platform, "machine", return_value="AMD64"):
+            self.assertEqual(writer.platform_key(), "windows-x64")
+            self.assertEqual(writer.platform_key(True), "windows-x64-vulkan")
+        name = "llama-b13023-bin-win-vulkan-x64.zip"
+        self.assertEqual([k for k, ps in writer.ASSET_PATTERNS.items() if any(re.search(x, name) for x in ps)], ["windows-x64-vulkan"])
+
     def test_model_sampling_overrides(self) -> None:
         self.assertEqual(writer.sampling_for("qwen3.5-4b")["presencePenalty"], writer.WRITER["presencePenalty"])
         self.assertEqual(writer.sampling_for("ministral3-3b")["temperature"], 0.5)

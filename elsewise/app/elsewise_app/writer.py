@@ -53,6 +53,9 @@ ASSET_PATTERNS = {
     "windows-arm64": [r"-bin-win-cpu-arm64\.zip$"],
     "mac-arm64": [r"-bin-macos-arm64\.(zip|tar\.gz)$"],
     "mac-x64": [r"-bin-macos-x64\.(zip|tar\.gz)$"],
+    # GPU builds, for the bench only (bigger-model diagnostics on a desktop GPU).
+    "windows-x64-vulkan": [r"-bin-win-vulkan-x64\.zip$"],
+    "linux-x64-vulkan": [r"-bin-ubuntu-vulkan-x64\.(zip|tar\.gz)$"],
 }
 # Candidate models: small, Apache-2.0, instruction-tuned. The first repo that
 # has a Q4_K_M file wins (the model maker's own repo first).
@@ -66,6 +69,11 @@ MODELS = {
     "ministral3-3b": {"repos": ["mistralai/Ministral-3-3B-Instruct-2512-GGUF", "unsloth/Ministral-3-3B-Instruct-2512-GGUF",
                                 "ggml-org/Ministral-3-3B-Instruct-2512-GGUF"], "license": "Apache-2.0",
                       "sampling": {"temperature": 0.5, "topP": 0.95, "topK": 40}},
+    # Diagnostics on a 16 GB desktop GPU (round 15): do much bigger models pass?
+    "ministral3-14b": {"repos": ["mistralai/Ministral-3-14B-Instruct-2512-GGUF", "unsloth/Ministral-3-14B-Instruct-2512-GGUF"],
+                       "license": "Apache-2.0", "sampling": {"temperature": 0.5, "topP": 0.95, "topK": 40}},
+    "mistral-small-3.2-24b": {"repos": ["unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF", "lmstudio-community/Mistral-Small-3.2-24B-Instruct-2506-GGUF"],
+                              "license": "Apache-2.0", "sampling": {"temperature": 0.5, "topP": 0.95, "topK": 40}},
 }
 QUANT = re.compile(r"(?i)q4_k_m\.gguf$")
 ALLOWED_HOSTS = ("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com",
@@ -156,10 +164,10 @@ def writer_dir() -> Path:
     return d
 
 
-def platform_key() -> str:
+def platform_key(gpu: bool = False) -> str:
     m = _platform.machine().lower()
     arch = "arm64" if m in ("arm64", "aarch64") else "x64"
-    return {"windows": "windows", "mac": "mac"}.get(paths.platform(), "linux") + "-" + arch
+    return {"windows": "windows", "mac": "mac"}.get(paths.platform(), "linux") + "-" + arch + ("-vulkan" if gpu else "")
 
 
 SHIPPED_MANIFEST = Path(__file__).with_name("writer_manifest.json")
@@ -253,8 +261,8 @@ def server_binary(base: Path) -> Optional[Path]:
     return found[0] if found else None
 
 
-def ensure_runtime(manifest: Dict[str, Any], progress=None) -> Path:
-    key = platform_key()
+def ensure_runtime(manifest: Dict[str, Any], progress=None, gpu: bool = False) -> Path:
+    key = platform_key(gpu)
     spec = (manifest.get("runtime") or {}).get(key)
     if not spec:
         raise RuntimeError(f"no pinned runtime for {key}")
@@ -301,8 +309,8 @@ def threads() -> int:
 class Server:
     """llama-server on 127.0.0.1 for the length of one batch."""
 
-    def __init__(self, binary: Path, model: Path, sampling: Optional[Dict[str, float]] = None) -> None:
-        self.binary, self.model = binary, model
+    def __init__(self, binary: Path, model: Path, sampling: Optional[Dict[str, float]] = None, gpu: bool = False) -> None:
+        self.binary, self.model, self.gpu = binary, model, gpu
         self.sampling = dict(sampling or sampling_for(""))
         self.last_scores: Dict[str, float] = {}
         self.port = _free_port()
@@ -320,6 +328,8 @@ class Server:
     def start(self) -> None:
         cmd = [str(self.binary), "-m", str(self.model), "--host", "127.0.0.1", "--port", str(self.port),
                "-c", str(WRITER["contextTokens"]), "-t", str(threads()), "-np", "1", "--api-key", self.key]
+        if self.gpu:
+            cmd += ["-ngl", "999"]  # every layer on the GPU
         env = dict(os.environ)
         libdir = str(self.binary.parent)
         for var in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"):
@@ -809,13 +819,13 @@ def _battery_watts() -> Optional[float]:
     return None
 
 
-def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]] = None, log=print) -> Dict[str, Any]:
+def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]] = None, log=print, gpu: bool = False) -> Dict[str, Any]:
     """Write every session of a skeleton file in order, like the product would
     (each session sees the persona's own earlier searches on that interest),
     and measure what it costs."""
     manifest = load_manifest()
     t0 = time.time()
-    binary = ensure_runtime(manifest)
+    binary = ensure_runtime(manifest, gpu=gpu)
     mpath = ensure_model(manifest, model)
     fetched = time.time() - t0
     tasks = [json.loads(l) for l in skeleton.read_text().splitlines() if l.strip()]
@@ -828,7 +838,7 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
         time.sleep(1)
     history: Dict[Tuple[str, str], List[str]] = {}
     rows, raws, gen_tok, gen_ms, pr_tok, pr_ms, short, watts, fallbacks = [], [], 0, 0.0, 0, 0.0, 0, [], 0
-    with Server(binary, mpath, sampling_for(model)) as srv:
+    with Server(binary, mpath, sampling_for(model), gpu=gpu) as srv:
         t1 = time.time()
         for task in tasks:
             key = (task["persona"], task["interest"])
@@ -861,8 +871,8 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
              "out_lower": round(sum(1 for q in qs_all if q == q.lower()) / max(1, len(qs_all)), 2),
              "target": style_numbers(style)}
     result = {
-        "model": model, "file": spec["file"], "model_mb": round(spec["size"] / 1e6), "runtime": manifest["runtime"][platform_key()]["asset"],
-        "runtime_mb": round(manifest["runtime"][platform_key()]["size"] / 1e6), "download_and_check_s": round(fetched, 1),
+        "model": model, "file": spec["file"], "model_mb": round(spec["size"] / 1e6), "runtime": manifest["runtime"][platform_key(gpu)]["asset"],
+        "runtime_mb": round(manifest["runtime"][platform_key(gpu)]["size"] / 1e6), "gpu": gpu, "download_and_check_s": round(fetched, 1),
         "threads": threads(), "cpu_count": os.cpu_count(), "load_s": round(load, 1), "sessions": len(tasks),
         "searches": sum(len(r["queries"]) for r in rows), "short_sessions": short, "schema_fallbacks": fallbacks, "write_s": round(wall, 1),
         "s_per_session": round(wall / max(1, len(tasks)), 2), "gen_tok_per_s": round(gen_tok / (gen_ms / 1000), 1) if gen_ms else None,
@@ -887,6 +897,7 @@ def cli(argv: List[str]) -> int:
     pb.add_argument("--skeleton", required=True, type=Path)
     pb.add_argument("--out", required=True, type=Path)
     pb.add_argument("--style", type=Path, help="JSON with meanWords, oneWord, lower, question")
+    pb.add_argument("--gpu", action="store_true", help="use the pinned Vulkan build with every layer on the GPU (diagnostics)")
     sub.add_parser("clean", help="delete the downloaded runtime and models")
     a = p.parse_args(argv)
     if a.cmd == "pin":
@@ -894,7 +905,7 @@ def cli(argv: List[str]) -> int:
         print(json.dumps(m, indent=2))
     elif a.cmd == "bench":
         style = json.loads(a.style.read_text()) if a.style else None
-        bench(a.model, a.skeleton, a.out, style)
+        bench(a.model, a.skeleton, a.out, style, gpu=a.gpu)
     elif a.cmd == "clean":
         shutil.rmtree(writer_dir(), ignore_errors=True)
         print("Deleted", writer_dir())
