@@ -277,3 +277,11 @@ ul.pc li.con::before { content: '\2013'; color: var(--ink3); }
 .sp-stops ul.pc { text-align: left; align-self: start; }
 .sp-fig { width: 96px; height: 96px; justify-self: center; margin-bottom: 4px; }
 #welcome .sp-fig { width: 72px; height: 72px; }
+
+/* first-week "what's normal" card */
+.firstweek .fw-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.firstweek .t { font-weight: 600; font-size: 16px; margin-top: 4px; }
+ul.fw { margin: 12px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 28px; }
+ul.fw li { font-size: 13.5px; line-height: 1.5; color: var(--ink2); padding-top: 10px; border-top: 1px solid var(--rule-soft); }
+ul.fw li b { display: block; color: var(--ink); font-weight: 600; }
+@media (max-width: 760px) { ul.fw { grid-template-columns: 1fr; } }
