@@ -6,9 +6,9 @@
 import { api } from '../runtime/api.js';
 import { DEFAULT_SETTINGS, emptyState, emptyMeasurement, localDate } from '../runtime/store.js';
 import { labelTopics, realInterestShare, profileDrift, adRelevance, trend } from '../measure/metrics.js';
-import { normalize } from '../engine/text.js';
+import { normalize, labelMatches } from '../engine/text.js';
 import { treeLayout, RINGS } from './tree.js';
-import { journey, planRows, drift, safetyRecord, countdown, GOAL_DAY } from './overview.js';
+import { journey, planRows, drift, safetyRecord, countdown, GOAL_DAY, profileChanges } from './overview.js';
 
 const DONATE_URL = 'https://github.com/sponsors/'; // placeholder until a donation page exists
 const DAY = 86400000;
@@ -124,7 +124,7 @@ function startCard() {
   return [
     h('div', { class: 'label' }, 'Your starting point · day 0'),
     ...rows,
-    h('p', { class: 'muted', style: 'margin:10px 0 0' }, `Today this profile is 100% you. ${next ? `The first comparison is on ${dateOnly(next)}, ` : 'The first comparison comes '}after a week of noise; the goal is 30% or less (or half your starting share) by day 60.`),
+    h('p', { class: 'muted', style: 'margin:10px 0 0' }, headline() ? 'On day 0 this profile was 100% you. Everything below is compared with it; the goal is 30% or less (or half your starting share) by day 60.' : `Today this profile is 100% you. ${next ? `The first comparison is on ${dateOnly(next)}, ` : 'The first comparison comes '}after a week of noise; the goal is 30% or less (or half your starting share) by day 60.`),
   ];
 }
 
@@ -237,6 +237,9 @@ function renderOverview(now) {
 
   // Where you are.
   const j = journey({ state: st, measurement: m, now, firstReadAt: nextReadAt() });
+  const hl0 = headline();
+  const goal = j.steps.find((x) => x.id === 'goal');
+  if (goal.done && hl0) goal.text = hl0.nowShare <= 0.3 || hl0.nowShare <= hl0.baseShare / 2 ? `Met: ${pct(hl0.nowShare)} is really you. It keeps going; personas retire and new ones take over.` : `Not yet: ${pct(hl0.nowShare)} is really you. It keeps going at the same slow pace.`;
   fill($('ov-journey'), j.steps.map((x) => h('div', { class: `j ${x.state}` },
     h('div', { class: 'label' }, x.state === 'done' ? `Done${x.at ? ` · ${shortDate(x.at)}` : ''}` : x.state === 'now' ? `Now${x.progress ? ` · ${x.progress}` : ''}` : x.at ? dateOnly(x.at) : 'Later'),
     h('div', { class: 't' }, x.title),
@@ -346,7 +349,7 @@ function renderWorking(now) {
       for (const p of trend(S.measurement.snapshots.filter((x) => x.readerId === r.id), b.topics, injected(), S.measurement.corrections)) if (p.m1 != null) pts.push([(p.at - day0) / DAY, p.m1]);
       break;
     }
-    if (!pts.length) pts.push([0, 1]);
+    pts.unshift([0, 1]);
     chart.append(svg('polyline', { points: pts.map(([d, v]) => `${xs(d)},${ys(v)}`).join(' '), fill: 'none', stroke: '#1a1916', 'stroke-width': 2 }));
     const [ld, lv] = pts[pts.length - 1];
     chart.append(svg('circle', { cx: xs(ld), cy: ys(lv), r: 4, fill: '#e2461b' }));
@@ -560,6 +563,32 @@ function renderLog() {
   );
 }
 
+// "What changed": the proof a skeptical user wants. Which of your day-0
+// topics are still in the profile, which are gone, and which new ones came
+// from which persona.
+function renderChanges() {
+  const el = $('m-changes');
+  const m = S.measurement;
+  const r = data.readers.find((x) => m.baseline[x.id] && latestOk(x.id) && latestOk(x.id).at > m.baseline[x.id].at) || null;
+  if (!r) {
+    const any = data.readers.find((x) => m.baseline[x.id]);
+    return fill(el, h('div', { class: 'label' }, 'What changed'), h('p', { class: 'note' }, any ? `After the first weekly read you'll see here, topic by topic, what ${any.label.split(' ')[0]} still thinks you like, what dropped out, and which new topics each persona added.` : 'Appears after the before picture and the first weekly read.'));
+  }
+  const base = m.baseline[r.id];
+  const last = latestOk(r.id);
+  const labels = labelTopics(last.topics, base.topics, injected(), m.corrections);
+  const ch = profileChanges({ baseTopics: base.topics, nowTopics: last.topics, labels, personas: [...S.state.personas, ...S.state.retired], matches: labelMatches, norm: normalize });
+  const col = (title, note, items, cls) => h('div', { class: 'chg' }, h('div', { class: 'label' }, `${title} · ${items.length}`), h('div', { class: 'muted', style: 'margin:2px 0 8px' }, note), items.length ? h('div', { class: 'chips' }, items.map((x) => h('span', { class: `chip ${cls}`, title: x.persona ? `added by ${x.persona}` : '' }, typeof x === 'string' ? x : x.persona ? `${x.topic} · ${x.persona}` : x.topic))) : h('div', { class: 'muted' }, 'None'));
+  const name = r.label.split(' ')[0];
+  fill(el,
+    h('div', { class: 'row', style: 'justify-content:space-between;align-items:baseline' }, h('div', { class: 'label' }, `What changed in ${name}'s view of you`), h('div', { class: 'muted' }, `day 0 (${shortDate(base.at)}) vs ${shortDate(last.at)}`)),
+    h('div', { class: 'chgs' },
+      col('New, from personas', 'Decoys that are working', ch.fromPersona, 'decoy'),
+      col('Yours, still there', 'On your day-0 list and still listed', ch.kept, ''),
+      col('Yours, dropped out', 'On your day-0 list, gone now', ch.gone, 'gone'),
+      col('New, not from personas', 'Counted as probably yours. Fix the label below if not.', ch.other, '')));
+}
+
 function renderMeasurement() {
   fill($('m-start'), ...startCard());
   // Day 0 can be retaken until noise has run on more than one day.
@@ -580,12 +609,13 @@ function renderMeasurement() {
     stat('Really you', hl ? pct(hl.nowShare) : '–', hl ? `day 0: ${pct(hl.baseShare)} · target ≤30% or half` : 'needs the before picture and a weekly read'),
     stat('Profile change', hl?.drift != null ? hl.drift.toFixed(2) : '–', '0 = unchanged, 1 = all new; target 0.5 by day 30'),
     stat('Ads that match you', rel.realShare != null ? pct(rel.realShare) : '–', `${rel.classified} of ${rel.samples} ads sorted (7 days)`),
-    stat('Bot checks met', `${capt7}`, `${searches7 ? ((capt7 / searches7) * 100).toFixed(1) : '0'} per 100 searches (7 days)`),
+    stat('Bot checks met', `${capt7}`, `${searches7 ? ((capt7 / searches7) * 100).toFixed(1) : '0'} per 100 searches (7 days); it stops each time`),
     stat('Data per day', `${avgMb < 10 ? avgMb.toFixed(1) : avgMb.toFixed(0)} MB`, 'budget under 1 GB'),
     stat('Safety incidents', String(incidents()), `${S.state.safety?.adLinksRefused || 0} ad links and ${S.state.safety?.guardrailSkips || 0} risky links refused`),
   );
 
   renderChart();
+  renderChanges();
 
   fill(
     $('m-readers'),
@@ -710,7 +740,7 @@ function renderAll() {
 
 function route() {
   const hash = (location.hash || '#status').slice(1);
-  const view = ['status', 'personas', 'activity', 'measurement', 'settings'].includes(hash) ? hash : 'status';
+  const view = ['status', 'personas', 'activity', 'measurement', 'settings', 'help'].includes(hash) ? hash : 'status';
   for (const a of document.querySelectorAll('a.tab[data-view]')) a.classList.toggle('on', a.dataset.view === view);
   for (const v of document.querySelectorAll('section.view')) v.classList.toggle('on', v.id === `view-${view}`);
   if (hash === 'welcome') $('welcome').classList.add('on');

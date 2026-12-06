@@ -16,6 +16,7 @@
     <a class="tab" href="#activity" data-view="activity">What it did</a>
     <a class="tab" href="#measurement" data-view="measurement">Is it working?</a>
     <a class="tab" href="#settings" data-view="settings">Settings</a>
+    <a class="tab" href="#help" data-view="help">Help</a>
     <div class="local-note"><b>Everything stays on this computer</b>No account, no telemetry. Data lives in this browser's extension storage.</div>
     <a class="tab" id="donate" href="#" target="_blank" rel="noopener">Support the project</a>
     <div class="ver" id="ver"></div>
@@ -86,12 +87,29 @@
         <div class="row" style="gap:10px"><button class="btn" id="m-run" type="button">Measure now</button><button class="btn" id="m-retake" type="button" style="display:none">Retake day-0 snapshot</button><button class="btn" id="m-export" type="button">Export data</button></div>
       </div>
       <div class="stats" id="m-stats"></div>
+      <div class="card" id="m-changes"></div>
       <div class="card"><div class="label" style="margin-bottom:10px">Share of your profile that is really you (lower is better)</div><div id="m-chart"></div></div>
       <div class="card"><div class="label" style="margin-bottom:6px">Profile readers</div><table><thead><tr><th>Source</th><th>Status</th><th>Day 0</th><th>Last read</th></tr></thead><tbody id="m-readers"></tbody></table></div>
       <div class="card">
         <div class="row" style="justify-content:space-between;align-items:center"><div class="label">Latest topics and how they were labeled</div><select id="m-reader-pick" aria-label="Choose profile"></select></div>
         <p class="muted" style="margin:6px 0 10px">Day-0 topics are yours. Topics that match what a persona searched are noise. Anything else is counted as probably yours. Fix any label if it's wrong; you never have to.</p>
         <table><thead><tr><th>Topic</th><th>Label</th></tr></thead><tbody id="m-topics"></tbody></table>
+      </div>
+    </section>
+
+    <section class="view" id="view-help">
+      <div><h2>Help</h2><p class="muted" style="margin:6px 0 0">Plain answers to the questions people ask most.</p></div>
+      <div class="card">
+        <details class="faq"><summary>Is this safe for my accounts?</summary><p>Personas only read public pages and search like a person would. They never sign up, buy, post, message or click ads, and they never get past a bot check: when one appears, Elsewise stops and rests that search engine for a day. The safety record on the Overview counts all of this.</p></details>
+        <details class="faq"><summary>Why is there a window browsing by itself?</summary><p>That is the noise window, where personas browse. It never touches your own tabs or windows. You can minimize it, or turn off watch mode in Settings to keep it out of sight. If you close it, it comes back for the next session.</p></details>
+        <details class="faq"><summary>Why does Chrome say it is being debugged?</summary><p>With Real input on, personas type, scroll and click with real browser input in their own tab, which Chrome shows as a debugging bar. It only acts in the noise window. Cancel the bar, or turn Real input off in Settings, and Elsewise switches to a simpler mode.</p></details>
+        <details class="faq"><summary>Why are there strange things in my history and search suggestions?</summary><p>Noise stays in your browser history on purpose. Ad networks see your history through your Google account, so removing it would also remove the noise from what they see. You can turn on history cleaning in Settings, but if Chrome Sync is on, the deletions reach your Google account too and show exactly which visits were noise.</p></details>
+        <details class="faq"><summary>Why is so little happening?</summary><p>On purpose. A profile that changes overnight stands out, so Elsewise warms up over two to four weeks and then stays at about your own amount of browsing. The Overview shows the warm-up day and today's plan, including any session that was skipped and why.</p></details>
+        <details class="faq"><summary>How do I know it's working?</summary><p>Once a week Elsewise reads what Google and Meta think you like and compares it with the before picture from day 0. "Is it working?" shows the share that is really you, and which new topics came from which persona. Expect little change in the first weeks: personas start on your own interests and move away slowly.</p></details>
+        <details class="faq"><summary>Will it slow down my computer or use a lot of data?</summary><p>Sessions are short and run one at a time, roughly as much browsing as you do yourself. With the background app installed, it pauses when the battery is low, on metered connections, when the computer is busy, and during full-screen apps or calls. Data used is shown on the Overview.</p></details>
+        <details class="faq"><summary>Can I use my computer normally?</summary><p>Yes. Your own browsing is not changed, read or slowed down by personas, and they keep their own schedule whether or not you are at the computer.</p></details>
+        <details class="faq"><summary>Does anything leave this computer?</summary><p>No. There is no account and no telemetry. Everything Elsewise knows lives in this browser's extension storage, and the on-device search writer runs locally.</p></details>
+        <details class="faq"><summary>How do I stop or remove it?</summary><p>Turn it off on the Overview or in the toolbar popup at any time. To remove it, remove the extension in your browser's extensions page, and run ./uninstall.sh from the Elsewise folder if you installed the background app.</p></details>
       </div>
     </section>
 

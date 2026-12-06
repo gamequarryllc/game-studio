@@ -17,12 +17,13 @@ export function journey({ state, measurement, now = Date.now(), firstReadAt = nu
   const r = state.ramp;
   const rampEnd = r ? r.start + r.days * DAY : null;
   const warmDay = r ? Math.min(r.days, Math.floor((now - r.start) / DAY) + 1) : null;
-  const firstCheck = firstReadAt;
+  const firstSnap = day0 ? (measurement.snapshots || []).filter((s) => s.ok && s.at - day0 >= 6 * DAY).sort((a, b) => a.at - b.at)[0] : null;
+  const firstCheck = firstSnap ? firstSnap.at : firstReadAt;
   const goal = day0 ? day0 + GOAL_DAY * DAY : null;
   const steps = [
     { id: 'before', title: 'Before picture', text: 'Reads what Google and Meta think you like, once, before any noise.', at: day0, done: measurement.baselineState === 'done' },
-    { id: 'warmup', title: 'Warm-up', text: 'Sessions grow from a quarter to full pace, so the change is gradual.', at: r?.start ?? null, done: rampEnd != null && now >= rampEnd, progress: warmDay != null ? `day ${warmDay} of ${r.days}` : null },
-    { id: 'first', title: 'First check', text: 'Your ad profiles are read again and compared with the before picture.', at: firstCheck, done: firstCheck != null && now >= firstCheck && (measurement.snapshots || []).some((s) => s.ok && day0 && s.at - day0 >= 6 * DAY) },
+    { id: 'warmup', title: 'Warm-up', text: 'Sessions grow from a quarter to full pace, so the change is gradual.', at: rampEnd != null && now >= rampEnd ? rampEnd : r?.start ?? null, done: rampEnd != null && now >= rampEnd, progress: warmDay != null ? `day ${warmDay} of ${r.days}` : null },
+    { id: 'first', title: 'First check', text: 'Your ad profiles are read again and compared with the before picture.', at: firstCheck, done: !!firstSnap },
     { id: 'full', title: 'Full pace', text: 'About as much browsing as you do yourself, never more.', at: rampEnd, done: rampEnd != null && now >= rampEnd },
     { id: 'goal', title: `Goal check, day ${GOAL_DAY}`, text: 'Your real interests make up 30% or less of the profile.', at: goal, done: goal != null && now >= goal },
   ];
@@ -111,4 +112,25 @@ export function countdown(ms) {
   if (m < 60) return `${m} min`;
   const h = Math.floor(m / 60);
   return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
+}
+
+/**
+ * What changed in one ad profile since day 0, in four plain groups: your
+ * day-0 topics still there, your day-0 topics gone, new topics a persona
+ * caused (with its name), and other new topics (counted as probably yours).
+ * labelOf(topic) gives the label from measure/metrics.js labelTopics.
+ */
+export function profileChanges({ baseTopics, nowTopics, labels, personas, matches, norm }) {
+  const base = new Set(baseTopics.map(norm));
+  const now = new Set(nowTopics.map(norm));
+  const out = { kept: [], gone: [], fromPersona: [], other: [] };
+  for (const t of baseTopics) (now.has(norm(t)) ? out.kept : out.gone).push(t);
+  for (const { topic, label } of labels) {
+    if (base.has(norm(topic))) continue;
+    if (label === 'noise') {
+      const p = personas.find((x) => matches(topic, x.injectedLabels || []));
+      out.fromPersona.push({ topic, persona: p?.name || null });
+    } else out.other.push(topic);
+  }
+  return out;
 }
