@@ -1,8 +1,10 @@
 common_words.txt: the lowercase (everyday) words of the en_US Hunspell
 dictionary, version 2020.12.07 (SCOWL size 60), as packaged in the npm
-package dictionary-en 4.0.0. Capitalised entries (names) were left out, and
-so were lowercase words that also appear capitalised as a name (chase, apple,
-target), so the list holds everyday words only. Elsewise uses it to drop
+package dictionary-en 4.0.0, with every word form the dictionary's own affix
+rules make (round 19: "adaptable", "recipes", not only "adapt", "recipe").
+Capitalised entries (names) and all their forms were left out, and so were
+lowercase words that also appear capitalised as a name (chase, apple, target),
+so the list holds everyday words only. Elsewise uses it to drop
 persona searches made only of everyday words (round 18), never to read your
 own searches.
 

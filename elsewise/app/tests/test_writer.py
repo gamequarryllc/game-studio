@@ -96,7 +96,9 @@ class WriterTest(unittest.TestCase):
         self.assertEqual(writer.parse(text, 6, [], None, terse, _r.Random(1), 2026), ["dji neo 2026", "dji neo", "mini 5 pro"])
         plain = {"meanWords": 3.0, "oneWord": 0.2, "lower": 0.0}
         # A user who never types lowercase: a capital first letter, as phone keyboards type it
-        self.assertEqual(writer.parse(text, 6, [], None, plain, _r.Random(1), 2026), ["Dji neo 2026", "Drones near me", "Dji neo", "Mini 5 Pro", "Drone prices"])
+        # Round 19: one thing and one rival per sitting, so the third thing (Mini 5 Pro) goes;
+        # "drone prices" is two everyday words once the word list has every word form
+        self.assertEqual(writer.parse(text, 6, [], None, plain, _r.Random(1), 2026), ["Dji neo 2026", "Drones near me", "Dji neo"])
 
     def test_parse_drops_the_interest_word_on_its_own(self) -> None:
         self.assertTrue(writer.generic("guitar", "Guitar"))
@@ -142,7 +144,9 @@ class WriterTest(unittest.TestCase):
         terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 1.0, "question": 0}
         text = json.dumps(["bambu lab p2s", "makerworld", "prusa core one", "sunlu", "printables", "centauri carbon"])
         got = writer.parse(text, 3, [], None, terse, _r.Random(5))
-        self.assertGreaterEqual(sum(1 for q in got if " " not in q), 2)
+        # Six different things: two are kept (round 19), the one-word names first for a terse user
+        self.assertEqual(len(got), 2)
+        self.assertGreaterEqual(sum(1 for q in got if " " not in q), 1)
         st = writer.style_numbers({"meanWords": 3.6, "oneWord": 0.06, "lower": 0.9, "question": 0.04})
         self.assertEqual(writer.word_cap(st), 9)
         self.assertEqual(writer.word_cap(writer.style_numbers({"meanWords": 1.4})), writer.NAME_MAX_WORDS)
@@ -158,7 +162,24 @@ class WriterTest(unittest.TestCase):
         self.assertEqual(scores, {"strava": -0.05, "specialized dulgueone": -6.2, "road.cc": -0.4})
         self.assertEqual(writer.parse(text, 3, [], scores=scores), ["strava", "road.cc"])
         self.assertEqual(writer.item_scores(text, [("x", -1.0)]), {})  # tokens that don't add up: no scores, nothing dropped
-        self.assertEqual(writer.parse(text, 3, [], scores={}), ["strava", "specialized dulgueone", "road.cc"])
+        # No scores: nothing dropped for confidence, but three different things become two (round 19)
+        self.assertEqual(writer.parse(text, 3, [], scores={}), ["strava", "specialized dulgueone"])
+
+    def test_a_sitting_keeps_one_thing_and_one_rival(self) -> None:
+        # Round 19: rival-brand lists read as a generator; narrowing chains read as research
+        self.assertEqual(writer.coherent(["garmin fenix 7", "fitbit", "apple watch", "garmin connect", "wahoo"], 2),
+                         ["garmin fenix 7", "fitbit", "garmin connect"])
+        self.assertEqual(writer.coherent(["kia telluride", "kia telluride 2026", "edmunds kia telluride", "honda cr-v"], 2),
+                         ["kia telluride", "kia telluride 2026", "edmunds kia telluride", "honda cr-v"])
+        self.assertEqual(writer.parse('["coursera", "udemy", "skillshare", "khan academy"]', 4, []), ["coursera", "udemy"])
+
+    def test_an_answer_stuck_repeating_itself_is_dropped(self) -> None:
+        # Run 11: "springfield springs springs", "satellite" four times
+        self.assertEqual(writer.parse('["springfield", "springfield springs", "springfield springs springs"]', 2, []), [])
+        self.assertEqual(writer.parse('["satellite", "satellite", "satellite", "nasa"]', 2, []), [])
+        self.assertEqual(writer.parse('["goodreads", "netgalley", "goodreads"]', 2, []), ["goodreads", "netgalley"])
+        # Every word form counts as everyday now (run 11: "adaptable" got through as a stem-only list missed it)
+        self.assertTrue(writer.plain_words("adaptable", set()))
 
     def test_capitals_are_chosen_per_session(self) -> None:
         import random as _r

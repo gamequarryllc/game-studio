@@ -16,6 +16,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "app"))
 from elsewise_app import writer  # noqa: E402
 
 
+def split_answers(text):
+    """A saved answer, or a first answer and its retry, as separate texts."""
+    out, pos, dec = [], 0, json.JSONDecoder()
+    text = text.strip()
+    while pos < len(text):
+        try:
+            _, end = dec.raw_decode(text, pos)
+        except ValueError:
+            out.append(text[pos:])
+            break
+        out.append(text[pos:end])
+        pos = end
+        while pos < len(text) and text[pos].isspace():
+            pos += 1
+    return out or ["[]"]
+
+
 def replay(skeleton, style, raws):
     history, rows = {}, []
     for task in skeleton:
@@ -24,9 +41,16 @@ def replay(skeleton, style, raws):
         taken = [q for (p, i), qs in history.items() if i == task["interest"] and p != task["persona"] for q in qs]
         rng = random.Random(str(task.get("id", "")) + str(task.get("persona", "")) + str(task.get("interest", "")))
         first = str(task.get("persona", "")).split(",")[0].strip()
-        qs = writer.parse(raw.get("raw", "[]"), int(task["n"]), history.get(key, []), [first] if first else [], style, rng,
-                          interest=str(task.get("interest", "")), read=task.get("names_read_before") or [], taken=taken,
-                          scores=raw.get("scores") or {})
+        args = dict(interest=str(task.get("interest", "")), read=task.get("names_read_before") or [], taken=taken)
+        answers = split_answers(raw.get("raw", "[]"))
+        qs = writer.parse(answers[0], int(task["n"]), history.get(key, []), [first] if first else [], style, rng,
+                          scores=raw.get("scores") or {}, **args)
+        if not qs and len(answers) > 1:
+            # The bench retries an empty session once and saves both answers
+            # one after the other (write_session); runs before round 19 kept
+            # no scores for the retry, so none are applied to it.
+            qs = writer.parse(answers[1], int(task["n"]), history.get(key, []), [first] if first else [], style, rng,
+                              scores=raw.get("retry_scores") or {}, **args)
         history.setdefault(key, []).extend(qs)
         rows.append({"id": task["id"], "queries": qs})
     return rows

@@ -142,3 +142,11 @@ No ad clicks (that's ad fraud), no purchases, sign-ups or form filling, no solvi
 **Problem.** The first blocklist kept personas away from health, religion, politics, dating, money trouble, legal topics, gambling and hunting. Real people search all of these, so a profile that never touches them looks curated, and an analyst learns that whatever sensitive topics appear must be yours.
 
 **Choice.** Alex decided (2026-12-06) that anything believable is on the table and realism is the only filter. The list now keeps only what could be illegal (piracy, counterfeits, hard drugs), what could put the account into a keyword warrant or a crisis flag (explosives, extremism, self-harm), and adult content (the noise window is visible by default and the history syncs to the account). Street addresses are always blocked, so a persona never searches where a real person lives (threat map round 2). Your own extra words in Settings still apply.
+
+## 16. A persona looks at one thing per sitting, perhaps with one rival
+
+**Problem.** The small writer model tends to answer with a list of competing brands (four fitness watches, four course sites, three travel sites), and those got typed one after another in one sitting.
+
+**Evidence.** Round 19, fresh personas and a 12-month run at two-thirds fake share: strict judges named these rival lists as the clearest sign of a generator, and analyst judges took narrowing chains (a car model, then the same model's new year, then a review of it) as a real person researching. The same judges also caught bare dictionary words that slipped past a word list holding only word stems, and answers where the model got stuck repeating itself.
+
+**Choice.** A written sitting keeps one thing and at most one rival; a search joins a thing when it shares a name word with it, and anything further is left out, so the sitting is shorter. The everyday-word list now has every word form, and a stuck answer is thrown away and written again.

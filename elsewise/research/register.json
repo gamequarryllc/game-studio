@@ -1599,6 +1599,40 @@
       ],
       "verified": "n/a",
       "added": "2026-12-06"
+    },
+    {
+      "id": "writer-one-thing-per-sitting",
+      "area": "Detection resistance",
+      "finding": "Round 19 (fresh personas, run 11, and the 12-month run, 67% fake share): strict judges named lists of rival brands typed minutes apart in one sitting (garmin fenix 7, fitbit, apple watch, wahoo; coursera, udemy, skillshare, khan academy; skyscanner, expedia, momondo) as the mark of a generator, while analyst judges read narrowing chains (kia.com, then telluride 2026, then an edmunds review) as real research. Judges also caught bare dictionary words the old word list missed because it held stems only ('adaptable'), and answers where the model got stuck repeating itself ('springfield springs').",
+      "ourValue": "A written sitting keeps at most 2 things: a search that shares a name word (stemmed) with an earlier one in the sitting joins its thing; the first search that shares nothing starts the second thing; any further unrelated search is dropped, and the sitting is shorter instead. Of the random picks of good answers, the one keeping the most searches wins, then the closest to the user's style. Names read on pages only top up a sitting within the same limit. The everyday-word list now holds every word form of the Hunspell en_US dictionary (affixes expanded, 76,492 forms; names excluded as before). An answer with one item 3 or more times, or a word doubled inside an item, is dropped whole and retried.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Elsewise red team, search engine rounds 18-19",
+          "url": "https://claude.ai/artifact/PFFbjwZfufrrF7KKAiyD2g"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "\"thingsPerSession\": 2"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def coherent"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def degenerate"
+        },
+        {
+          "file": "app/elsewise_app/data/common_words.txt",
+          "symbol": "adaptable"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06",
+      "notes": "2 things per sitting is a first guess from the judges' reasons, not from measured sessions. Jansen's session lengths still come from the planner; long sittings now shrink when the model only offers rivals."
     }
   ]
 }

@@ -93,6 +93,7 @@ WRITER = {
     "presencePenalty": 0.0,
     "extra": 3,               # ask for n + 3 searches; n of those that pass the filters are kept
     "picks": 6,               # random n-subsets tried; the closest to the user's style is kept
+    "thingsPerSession": 2,    # one thing and at most one rival per sitting (round 19, coherent())
     # A name whose later tokens the model itself found unlikely is probably
     # made up (runs 5-6: "dulgueone", "superseat", "stratopen"; the judge
     # named invented products as a tell every round). Run 7 scores: at -3.5
@@ -486,7 +487,9 @@ def _items(text: str) -> List[Any]:
         # The first array only: the model sometimes writes a second one after
         # it (run 9: 4 answers), and the confidence scores belong to the first.
         items, _ = json.JSONDecoder().raw_decode(text)
-        return items if isinstance(items, list) else []
+        if not isinstance(items, list):
+            return []
+        return [] if degenerate(items) else items
     except ValueError:
         # A reply cut off by the token limit: keep the complete strings.
         out = []
@@ -668,26 +671,75 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
             continue
         seen.add(low)
         (again if low in prior else out).append(q)
+    things = WRITER["thingsPerSession"]
     if rng and len(out) > n:
         # The model's first answers are its most stock ones; a random n of the
         # good ones, in order, varies sessions on the same interest (round 11).
         # Of a few random picks, the one closest to the user's own style wins
         # (run 5: one-word share 0.33-0.39 against 0.76; questions 0.13 against 0.35).
-        picks = [sorted(rng.sample(range(len(out)), n)) for _ in range(WRITER["picks"])]
-        best = min(picks, key=lambda ix: style_gap([out[i] for i in ix], st)) if st else picks[0]
-        out = [out[i] for i in best]
+        # Round 19: a pick is first cut to one or two things (coherent), and
+        # the pick keeping the most searches wins before style decides.
+        picks = [coherent([out[i] for i in sorted(rng.sample(range(len(out)), n))], things) for _ in range(WRITER["picks"])]
+        out = min(picks, key=lambda qs: (-len(qs), style_gap(qs, st) if st else 0.0))
+    else:
+        out = coherent(out, things)
     for q in read or []:
         if len(out) >= n:
             break
         q = " ".join(str(q).split())
         if not q or len(q) > WRITER["maxChars"] or q.lower() in seen or q.lower() in prior or not q.isascii() or len(q.split()) > max_words or BANNED.search(q):
             continue
+        if len(coherent(out + [q], things)) <= len(out):
+            continue  # a third rival from the page: not this sitting
         seen.add(q.lower())
         out.append(q)
     if not out and again and repeat_allowed(earlier, style):
         out = again[:1]  # one search done before, rather than nothing
     phone = bool(st and rng and rng.random() >= st["lowerPct"] / 100)
     return [cased(q, st, phone) for q in out[:n]]
+
+
+def degenerate(items: List[Any]) -> bool:
+    """An answer where the model got stuck repeating itself: one item three
+    times or more, or a word doubled inside an item (run 11: "springfield
+    springs springs", "satellite" four times; the judge read the one that got
+    through, "springfield springs", as generated). The whole answer goes and
+    the session is retried."""
+    low = [" ".join(str(q).lower().split()) for q in items if isinstance(q, str)]
+    if any(low.count(q) >= 3 for q in set(low)):
+        return True
+    for q in low:
+        toks = re.findall(r"[a-z0-9]+", q)
+        if any(a == b for a, b in zip(toks, toks[1:])):
+            return True
+    return False
+
+
+def name_tokens(q: str) -> set:
+    return {_stem(t) for t in re.findall(r"[a-z0-9]+", q.lower()) if len(t) >= 3 and t not in GENERIC_FILLER}
+
+
+def coherent(qs: List[str], limit: int) -> List[str]:
+    """Keep a session to at most `limit` things (round 19). A search joins the
+    thing of an earlier one when they share a name word ("kia telluride 2026"
+    then "edmunds kia telluride"); one sharing nothing starts a new thing.
+    Judges in run 11 and the 12-month run read lists of rival brands in one
+    sitting (garmin fenix 7, fitbit, apple watch, wahoo; coursera, udemy,
+    skillshare) as a generator, and narrowing chains as real research. People
+    mostly look at one thing and perhaps one rival per sitting."""
+    groups: List[set] = []
+    out: List[str] = []
+    for q in qs:
+        toks = name_tokens(q)
+        hit = next((g for g in groups if g & toks), None)
+        if hit is not None:
+            hit |= toks
+        elif len(groups) < limit:
+            groups.append(set(toks))
+        else:
+            continue
+        out.append(q)
+    return out
 
 
 def glued(low: str, known: set) -> bool:
@@ -759,9 +811,10 @@ def write_session(server: Server, task: Dict[str, Any], style: Optional[Dict[str
     if not out:  # everything filtered (run 4: a whole session of repeats): one more try, a little hotter
         try:
             text2, t2 = server.chat(system, user, schema_for(k), max_tokens=40 + 24 * k, temperature=0.2)
-            out = parse(text2, n, task.get("earlier") or [], scores=getattr(server, "last_scores", {}), **args)
+            retry_scores = dict(getattr(server, "last_scores", {}) or {})
+            out = parse(text2, n, task.get("earlier") or [], scores=retry_scores, **args)
             text = text + "\n" + text2
-            timings = dict(timings, retry=True, retry_ms=t2.get("predicted_ms"))
+            timings = dict(timings, retry=True, retry_ms=t2.get("predicted_ms"), retry_scores=retry_scores)
         except urllib.error.HTTPError:
             pass
     return out, timings, text
@@ -946,7 +999,7 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
             taken = [q for (p, i), qs in history.items() if i == task["interest"] and p != task["persona"] for q in qs]
             task = dict(task, earlier=history.get(key, []), taken=taken)
             qs, tm, text = write_session(srv, task, style)
-            raws.append({"id": task["id"], "raw": text, "scores": tm.get("scores") or {}, "kept": qs})
+            raws.append({"id": task["id"], "raw": text, "scores": tm.get("scores") or {}, "retry_scores": tm.get("retry_scores") or {}, "kept": qs})
             if len(qs) < int(task["n"]):
                 short += 1
             history.setdefault(key, []).extend(qs)
