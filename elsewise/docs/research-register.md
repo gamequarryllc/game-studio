@@ -4,7 +4,7 @@
 
 Every behaviour number Elsewise uses, where it comes from and how strong the evidence is. The data lives in [`research/register.json`](../research/register.json); change it in the same commit as any behaviour number.
 
-**72 entries:** 12 study, 9 derived, 32 tuning, 12 assumption, 7 proposal.
+**73 entries:** 12 study, 10 derived, 32 tuning, 12 assumption, 7 proposal.
 
 **Kinds:** *study*: Number taken directly from a published study. *derived*: Computed from study numbers (interpolated, rescaled or combined). The method is in 'ourValue'. *tuning*: Our own starting value, informed by a study's direction but not its numbers. To be tuned against M4 and the adversary harness. *assumption*: A modelling choice with no direct data. Highest priority to test. *proposal*: A target or threshold we set for ourselves (metrics, gates). Pending sign-off or pre-registration.
 
@@ -34,7 +34,8 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 | What | Finding | Elsewise uses | Kind | Source | Verified | Code |
 |---|---|---|---|---|---|---|
 | **dwell-time**<br>Distribution family from the study; exact shape and scale are ours. | Dwell time follows a Weibull distribution with negative aging (shape < 1) on 99% of pages; most leaves in the first 10-20 s. | Weibull shape 0.75, scale 40 s (median ~25 s), clamped 4-600 s; results pages at ~35% of that. | tuning | Liu, White & Dumais (2010), "Understanding web browsing behaviors through Weibull analysis of dwell time", SIGIR | cited | `extension/engine/behavior.js` |
-| **scroll-attention** | 57% of viewing time is in the first screen, 74% within the first two. | Time on a page is spread over screens with that falloff. | study | Nielsen Norman Group (2018), "Scrolling and attention" | cited | `extension/engine/behavior.js` |
+| **scroll-attention** | 57% of viewing time is in the first screen, 74% within the first two. | Time on a results page is spread over screens with that falloff (article pages: article-scroll-depth). | study | Nielsen Norman Group (2018), "Scrolling and attention" | cited | `extension/engine/behavior.js` |
+| **article-scroll-depth**<br>Starting shapes from 2013-14 publisher averages. No public scroll-speed data; the wheel model is unchanged. | Chartbeat publisher data: 71% of visitors scrolled at all on normal articles; 55% spent under 15 s actively on a page; 66% of engaged time on media pages was below the fold (86% on Slate); about half of Slate readers reached the middle of a story (2013-14 averages, about 2 billion visits). | Article reads shorter than 10 s stay on the first screen (about 29% of visits under the dwell model). The rest scroll to a depth x of the page drawn as P(x <= q) = q^1.76, so half of all visits pass the middle and few reach the end; a quarter of a scroller's time is on the first screen, the rest spread over the screens below, each a little shorter (0.85 per screen). Results pages keep the NN/g falloff. | derived | Haile (2014), "What you think you know about the web is wrong", Time (Chartbeat data); Manjoo (2013), "You won't finish this article", Slate (Chartbeat data) | cited (habits thread evidence pass 4; industry data, not peer reviewed) | `extension/engine/behavior.js`, `extension/engine/behavior.js` |
 
 ## Volume
 
@@ -160,4 +161,4 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 ## To do
 
 - Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, lowercase-searches, suggestion-rate, written-session-queue, pace-after-install, named-session-openers, typo-retry, off-hours-when-user-active, writer-repeat-cap.
-- Cited but not yet re-read in the original: 21 of 72.
+- Cited but not yet re-read in the original: 21 of 73.

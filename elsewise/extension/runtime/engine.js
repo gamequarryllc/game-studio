@@ -463,7 +463,7 @@ export async function onTabComplete(tabId, url) {
     }
     let dwell = sampleDwellSeconds(rng, { speed: persona?.habits.readSpeed ?? 1 });
     if (s.step === 'serp') dwell = Math.max(3, Math.round(dwell * 0.35)); // results pages are scanned, not read
-    const plan = scrollPlan(rng, dwell, 8);
+    const plan = scrollPlan(rng, dwell, 8, s.step);
     const wantsLink =
       s.step === 'serp'
         ? s.serpClicksLeft > 0 && s.pagesLeft > 0

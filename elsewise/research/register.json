@@ -126,7 +126,7 @@
       "id": "scroll-attention",
       "area": "Reading",
       "finding": "57% of viewing time is in the first screen, 74% within the first two.",
-      "ourValue": "Time on a page is spread over screens with that falloff.",
+      "ourValue": "Time on a results page is spread over screens with that falloff (article pages: article-scroll-depth).",
       "kind": "study",
       "sources": [
         {
@@ -1754,6 +1754,34 @@
       ],
       "verified": "cited (abstract only; the numbers are ours)",
       "added": "2026-12-06"
+    },
+    {
+      "id": "article-scroll-depth",
+      "area": "Reading",
+      "finding": "Chartbeat publisher data: 71% of visitors scrolled at all on normal articles; 55% spent under 15 s actively on a page; 66% of engaged time on media pages was below the fold (86% on Slate); about half of Slate readers reached the middle of a story (2013-14 averages, about 2 billion visits).",
+      "ourValue": "Article reads shorter than 10 s stay on the first screen (about 29% of visits under the dwell model). The rest scroll to a depth x of the page drawn as P(x <= q) = q^1.76, so half of all visits pass the middle and few reach the end; a quarter of a scroller's time is on the first screen, the rest spread over the screens below, each a little shorter (0.85 per screen). Results pages keep the NN/g falloff.",
+      "kind": "derived",
+      "sources": [
+        {
+          "cite": "Haile (2014), \"What you think you know about the web is wrong\", Time (Chartbeat data)"
+        },
+        {
+          "cite": "Manjoo (2013), \"You won't finish this article\", Slate (Chartbeat data)"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/behavior.js",
+          "symbol": "articleScroll"
+        },
+        {
+          "file": "extension/engine/behavior.js",
+          "symbol": "export function articleScrollPlan"
+        }
+      ],
+      "verified": "cited (habits thread evidence pass 4; industry data, not peer reviewed)",
+      "added": "2026-12-06",
+      "notes": "Starting shapes from 2013-14 publisher averages. No public scroll-speed data; the wheel model is unchanged."
     }
   ]
 }

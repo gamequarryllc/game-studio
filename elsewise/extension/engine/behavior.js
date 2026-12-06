@@ -36,6 +36,17 @@ export const MODEL = {
   // time is above the fold, 74% within the first two screenfuls.
   attentionByScreen: [0.57, 0.17],
 
+  // Article pages. Chartbeat publisher data (Haile, Time 2014, about 2 billion
+  // visits; Manjoo, Slate 2013): 71% of visitors scroll at all on a normal
+  // article, about half of Slate readers reached the middle of a story, and
+  // 66% of engaged time on media pages is below the fold (86% on Slate); 55%
+  // of visitors spend under 15 s actively on a page. A visit shorter than 10 s
+  // stays on the first screen (about 29% of visits under the dwell model
+  // above); the rest stop at a depth that half of all visits pass the middle
+  // of; a quarter of a scroller's time goes to the first screen. Starting
+  // shapes from 2013-14 averages.
+  articleScroll: { noScrollUnderSeconds: 10, scrollShare: 0.71, middleShare: 0.5, firstScreenShare: 0.25 },
+
   // Tuning defaults from the spec's starting pacing (to be tuned against M4):
   sessionsPerPersonaPerDay: [2, 6],
   pagesPerSession: [2, 15],
@@ -110,8 +121,9 @@ export function sampleDwellSeconds(rng, { speed = 1 } = {}) {
  * { screen, seconds } in reading order. Follows the NN/g attention falloff:
  * the first screen gets ~57%, the second ~17%, the rest decays.
  */
-export function scrollPlan(rng, dwellSeconds, screens) {
+export function scrollPlan(rng, dwellSeconds, screens, kind = 'serp') {
   const n = Math.max(1, Math.floor(screens));
+  if (kind === 'read') return articleScrollPlan(rng, dwellSeconds, n);
   // Short visits rarely scroll far: depth grows with dwell.
   const reach = Math.max(1, Math.min(n, Math.round(1 + Math.log2(1 + dwellSeconds / 15) * rng.range(0.6, 1.4))));
   const [a0, a1] = MODEL.attentionByScreen;
@@ -126,6 +138,24 @@ export function scrollPlan(rng, dwellSeconds, screens) {
     screen: i,
     seconds: Math.max(1, Math.round((dwellSeconds * w * rng.range(0.8, 1.2)) / total)),
   }));
+}
+
+/**
+ * An article read (MODEL.articleScroll): short visits stay on the first
+ * screen; the rest scroll to a depth x of the page drawn as P(x <= q) = q^a,
+ * with a set so that half of all visits pass the middle; a quarter of the time
+ * on the first screen, the rest over the screens below, a little less each.
+ */
+export function articleScrollPlan(rng, dwellSeconds, screens) {
+  const m = MODEL.articleScroll;
+  if (dwellSeconds < m.noScrollUnderSeconds || screens < 2) return [{ screen: 0, seconds: Math.max(1, Math.round(dwellSeconds)) }];
+  const a = Math.log(1 - m.middleShare / m.scrollShare) / Math.log(0.5);
+  const depth = Math.pow(rng.next(), 1 / a);
+  const reach = Math.max(1, Math.round(depth * (screens - 1)));
+  const below = Array.from({ length: reach }, (_, i) => Math.pow(0.85, i) * rng.range(0.8, 1.2));
+  const sum = below.reduce((x, y) => x + y, 0);
+  const first = Math.max(1, Math.round(dwellSeconds * m.firstScreenShare));
+  return [{ screen: 0, seconds: first }, ...below.map((w, i) => ({ screen: i + 1, seconds: Math.max(1, Math.round(((dwellSeconds - first) * w) / sum)) }))];
 }
 
 export function sampleSerpClicks(rng) {

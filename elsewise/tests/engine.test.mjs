@@ -50,6 +50,27 @@ test('scroll plan puts most time on the first screen', () => {
   assert.ok(share > 0.5 && share < 0.85, `first-screen share ${share}`);
 });
 
+test('article reads: about 3 in 10 stay on the first screen, half pass the middle, most time below the fold', () => {
+  const rng = makeRng(9);
+  let still = 0;
+  let middle = 0;
+  let below = 0;
+  let total = 0;
+  const n = 4000;
+  for (let i = 0; i < n; i++) {
+    const dwell = sampleDwellSeconds(rng);
+    const plan = scrollPlan(rng, dwell, 8, 'read');
+    const reach = plan[plan.length - 1].screen;
+    if (reach === 0) still++;
+    if (reach >= 3.5) middle++;
+    total += plan.reduce((s, p) => s + p.seconds, 0);
+    below += plan.slice(1).reduce((s, p) => s + p.seconds, 0);
+  }
+  assert.ok(Math.abs(still / n - (1 - MODEL.articleScroll.scrollShare)) < 0.05, `no scroll ${still / n}`);
+  assert.ok(Math.abs(middle / n - MODEL.articleScroll.middleShare) < 0.06, `middle ${middle / n}`);
+  assert.ok(below / total > 0.6, `below the fold ${below / total}`);
+});
+
 test('rank picks are biased to the top', () => {
   const rng = makeRng(5);
   const c = new Array(10).fill(0);
