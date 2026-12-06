@@ -1763,10 +1763,12 @@
       "kind": "derived",
       "sources": [
         {
-          "cite": "Haile (2014), \"What you think you know about the web is wrong\", Time (Chartbeat data)"
+          "cite": "Haile (2014), \"What you think you know about the web is wrong\", Time (Chartbeat data: 55% under 15 s, 71% scroll, 66% below the fold)",
+          "url": "https://time.com/12933/what-you-think-you-know-about-the-web-is-wrong/"
         },
         {
-          "cite": "Manjoo (2013), \"You won't finish this article\", Slate (Chartbeat data)"
+          "cite": "Chartbeat (2013), \"Do people really read? The scoop on Chartbeat's feature in Slate\" (about half reach the midpoint, 86% of engaged time below the fold)",
+          "url": "https://chartbeat.com/resources/press/do-people-really-read-the-scoop-on-the-chartbeats-feature-in-slate/"
         }
       ],
       "usedIn": [
@@ -1779,7 +1781,7 @@
           "symbol": "export function articleScrollPlan"
         }
       ],
-      "verified": "cited (habits thread evidence pass 4; industry data, not peer reviewed)",
+      "verified": "cited (URLs read by the habits thread 2026-12-06; industry data, not peer reviewed)",
       "added": "2026-12-06",
       "notes": "Starting shapes from 2013-14 publisher averages. No public scroll-speed data; the wheel model is unchanged."
     }
