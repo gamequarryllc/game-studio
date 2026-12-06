@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
-import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, regionCities } from '../../extension/engine/personas.js';
+import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
 import { planDay, planSession } from '../../extension/engine/planner.js';
 import { rememberNames, rememberSearches, LEARN } from '../../extension/engine/learn.js';
@@ -40,6 +40,25 @@ if (args['names-first']) Object.assign(LEARN, { borrow: 0.85, openWith: 0.8, sho
 if (args.camouflage) ALT_SELF.camouflage = true;
 // --no-own-start 1: research only. Personas don't open on the user's own topics (the pre-round-16 start).
 if (args['no-own-start']) ALT_SELF.ownStart.perPersona = [0, 0];
+// --persona-count A-B: research only (mix-variable sweep). Personas per install
+// drawn from A..B instead of the app's 3-6. Same random draw, so the rest of
+// the run stays on the same stream.
+const personaRange = args['persona-count'] ? String(args['persona-count']).split('-').map(Number) : [3, 6];
+if (personaRange.length === 1) personaRange.push(personaRange[0]);
+// --drift X: research only. Stretches every drift clock by X (2 = half as
+// fast, 0.5 = twice as fast): how long personas stay on the user's own
+// interests, when near/medium/far interests start, how fast they ramp, the
+// monthly add/drop. The weekly weight wobble shrinks by sqrt(X), as a random
+// walk run X times slower would.
+if (args.drift) {
+  const x = +args.drift;
+  const scale = ([a, b]) => [Math.round(a * x), Math.round(b * x)];
+  ALT_SELF.ownStart.fadeDays = scale(ALT_SELF.ownStart.fadeDays);
+  for (const k of Object.keys(ALT_SELF.startDays)) ALT_SELF.startDays[k] = scale(ALT_SELF.startDays[k]);
+  ALT_SELF.rampDays = Math.max(1, Math.round(ALT_SELF.rampDays * x));
+  DRIFT.monthlyDays = Math.max(1, Math.round(DRIFT.monthlyDays * x));
+  DRIFT.weeklySigma = DRIFT.weeklySigma / Math.sqrt(x);
+}
 if (args['tier-share']) for (const kv of args['tier-share'].split(',')) { const [k, v] = kv.split('='); ALT_SELF.tierShare[k] = +v; }
 
 const data = makeData({ population: json('population.json'), topics: json('topics.json'), arcs: json('arcs.json'), slots: json('slots.json'), guardrails: json('guardrails.json'), engines: json('engines.json') });
@@ -58,7 +77,7 @@ for (let k = 0; k < installs; k++) {
   const rng = makeRng(hashString(`${install}:${seed0}`));
   let personas = [];
   const homeCity = rng.weighted(regionCities(data.population, timeZone)); // engine.js: one home area per install
-  const count = rng.int(3, 6);
+  const count = rng.int(...personaRange);
   const ramp = rng.int(14, 28);
   for (let d = 0; d < days; d++) {
     const dayStart = start + d * DAY;

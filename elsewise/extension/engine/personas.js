@@ -35,6 +35,15 @@ export const ALT_SELF = {
   travelChance: 0.05, // local searches sometimes name another city
 };
 
+/**
+ * How fast a persona's interests move once it runs (Alex 2026-12-06: define
+ * every mix variable and test it). Weights wobble weekly (log-normal step)
+ * and one interest is added or dropped per month, a new one growing out of
+ * an interest the persona already has. Assumption, swept by the simulator's
+ * --drift flag before the ship gate fixes it.
+ */
+export const DRIFT = { weeklySigma: 0.25, monthlyDays: 30 };
+
 /** Cities in the user's region (same IANA time zone), else the whole list. */
 export function regionCities(pop, timeZone) {
   const m = pop.cityTimeZones || {};
@@ -377,12 +386,12 @@ export function evolvePersona(persona, data, { now, rng, blocked = [], avoidLabe
   }
   // Interest weights drift weekly.
   if (now - persona.lastDriftAt >= 7 * DAY) {
-    for (const it of persona.interests) it.weight = Math.max(0.05, it.weight * Math.exp(rng.normal(0, 0.25)));
+    for (const it of persona.interests) it.weight = Math.max(0.05, it.weight * Math.exp(rng.normal(0, DRIFT.weeklySigma)));
     normalizeWeights(persona.interests);
     persona.lastDriftAt = now;
   }
-  // One topic may be added or dropped per month.
-  if (now - persona.lastMonthlyAt >= 30 * DAY) {
+  // One topic may be added or dropped per month (DRIFT.monthlyDays).
+  if (now - persona.lastMonthlyAt >= DRIFT.monthlyDays * DAY) {
     persona.lastMonthlyAt = now;
     const have = new Set(persona.interests.map((i) => i.topicId));
     const pool = data.topics.filter(

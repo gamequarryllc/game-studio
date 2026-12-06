@@ -1784,6 +1784,50 @@
       "verified": "cited (URLs read by the habits thread 2026-12-06; industry data, not peer reviewed)",
       "added": "2026-12-06",
       "notes": "Starting shapes from 2013-14 publisher averages. No public scroll-speed data; the wheel model is unchanged."
+    },
+    {
+      "id": "persona-count",
+      "area": "Personas",
+      "finding": "No study says how many alternative selves best hide one person's interests. Alex asked (2026-12-06) for every mix variable to be defined and tested instead of guessed.",
+      "ourValue": "3 to 6 personas per install, default 4 (the first spec's choice). All share one daily budget, so more personas means fewer searches each, not more noise. At most 2 life-event storylines run at once across all of them (ALT_SELF.maxActiveArcs). To be swept (1-2, 3-6, 8-10) at 67% fake share with the judges before the ship gate sets the default.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/runtime/store.js",
+          "symbol": "personaCount: 4"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--persona-count A-B"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06"
+    },
+    {
+      "id": "interest-drift",
+      "area": "Personas",
+      "finding": "No study gives how fast a person's interests shift week to week. Real interests come and go over months; a profile that jumps overnight stands out (rule P3).",
+      "ourValue": "Each week every interest weight is multiplied by exp(N(0, 0.25)); once a month one interest is dropped (if more than 5, half the time) or a new one grows out of an existing one (chains of plausible steps, decided 2026-12-05). Personas leave the user's own interests over 21-56 days; near, medium and far interests start on days 0-4, 4-21 and 14-45 and ramp up over 14 days. To be swept (half, current, double speed) with the judges before the ship gate sets it.",
+      "kind": "assumption",
+      "sources": [
+        {
+          "cite": "Elsewise detection research review, rule P3"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "export const DRIFT"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--drift X"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06"
     }
   ]
 }
