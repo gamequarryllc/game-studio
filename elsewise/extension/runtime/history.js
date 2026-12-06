@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { api } from './api.js';
-import { queryFromUrl, measureStyle, matchTopics, dayDispersion, fixShare, hourProfile } from '../engine/userStyle.js';
+import { queryFromUrl, measureStyle, matchTopics, dayDispersion, fixShare, hourProfile, singleShare } from '../engine/userStyle.js';
 
 export async function cleanHistory(urls, sessionStartedAt) {
   if (!api.history) return 0;
@@ -43,7 +43,7 @@ const MAX_OWN_TOPICS = 8;
 export const OWN_MIN = 50; // searches from before install needed to skip the after-install pass
 
 export async function measureUserStyle(installedAt, previous, now = Date.now(), topics = [], noise = null) {
-  if (previous && previous.topics && previous.perDay != null && 'dispersion' in previous && previous.v === 7 && now - previous.at < STYLE_REFRESH_MS) return previous;
+  if (previous && previous.topics && previous.perDay != null && 'dispersion' in previous && previous.v === 8 && now - previous.at < STYLE_REFRESH_MS) return previous;
   if (!api.history) return previous || null;
   try {
     const items = await api.history.search({ text: '', startTime: 0, endTime: installedAt, maxResults: 20000 });
@@ -75,7 +75,7 @@ export async function measureUserStyle(installedAt, previous, now = Date.now(), 
     // Hours from every page you visited before install; after install only
     // from your own search pages (persona pages are not told apart otherwise).
     const hourTimes = afterInstall ? times : items.map((i) => i.lastVisitTime);
-    return { ...measureStyle(queries), perDay: spanDays ? visits / spanDays : 0, dispersion: dayDispersion(times, spanDays), fix: fixShare(searches.map((i) => ({ q: queryFromUrl(i.url), t: i.lastVisitTime }))), hours: hourProfile(hourTimes), topics: ids, afterInstall, v: 7, at: now };
+    return { ...measureStyle(queries), perDay: spanDays ? visits / spanDays : 0, dispersion: dayDispersion(times, spanDays), fix: fixShare(searches.map((i) => ({ q: queryFromUrl(i.url), t: i.lastVisitTime }))), hours: hourProfile(hourTimes), single: singleShare(times), topics: ids, afterInstall, v: 8, at: now };
   } catch {
     return previous || null;
   }

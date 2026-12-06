@@ -15,6 +15,7 @@ export const POPULATION_STYLE = {
   question: 0.032, // White, Richardson & Yih 2015: 3.2% of queries are plainly questions
   fix: 0.075, // assumption: 12.5% of searches carry a typo (Cucerzan & Brill 2004) x 60% retried (planner TYPO_RETRY)
   repeat: 0.25, // assumption under Teevan et al. 2007 ("as many as 40%" of queries re-find); replaced by the user's own share
+  single: 0.72, // Jansen, Booth & Spink 2009: about 72% of sessions have one query (behavior.js queriesPerSession)
 };
 
 /** Shrink the user's numbers toward the population when there are few searches. */
@@ -81,6 +82,28 @@ function editDistance(a, b, max = 3) {
 }
 
 /**
+ * Share of the user's search sessions with a single search (a gap of 30
+ * minutes or more starts a new session). Round 16: personas ran 2-8 searches
+ * in a row far more often than the owner (35% single vs 65%), which an AI
+ * judge read as "a buyer's guide". times: ms of each search; null under 20.
+ */
+export const SESSION_GAP_MS = 30 * 60000;
+export function singleShare(times) {
+  const list = (times || []).filter(Boolean).sort((a, b) => a - b);
+  if (list.length < 20) return null;
+  let sessions = 0;
+  let single = 0;
+  let run = 1;
+  for (let i = 1; i <= list.length; i++) {
+    if (i < list.length && list[i] - list[i - 1] < SESSION_GAP_MS) { run++; continue; }
+    sessions++;
+    if (run === 1) single++;
+    run = 1;
+  }
+  return single / sessions;
+}
+
+/**
  * Share of the user's searches that were retyped within 3 minutes with a
  * small spelling change (a typo fixed by searching again). timed: [{ q, t }].
  * Round 7: persona typos looked "planted" next to the owner's.
@@ -121,7 +144,8 @@ export function targetStyle(user) {
   const mix = (k) => (w ? w * user[k] + (1 - w) * POPULATION_STYLE[k] : POPULATION_STYLE[k]);
   const repeat = user?.repeat != null ? mix('repeat') : POPULATION_STYLE.repeat;
   const fix = user?.fix != null ? mix('fix') : POPULATION_STYLE.fix;
-  return { oneWord: mix('oneWord'), lower: mix('lower'), question: mix('question'), repeat, fix, basedOn: user?.n || 0 };
+  const single = user?.single != null ? mix('single') : POPULATION_STYLE.single;
+  return { oneWord: mix('oneWord'), lower: mix('lower'), question: mix('question'), repeat, fix, single, basedOn: user?.n || 0 };
 }
 
 const FILLER = new Set(['best', 'cheap', 'top', 'good', 'affordable', 'budget', 'easy', 'new', 'used', 'review', 'reviews', 'price', 'cost', 'near', 'me', 'for', 'in', 'the', 'a', 'to', 'of', 'and', 'vs', 'how', 'what', 'is', 'are', 'tips', 'ideas', 'guide', 'worth', 'it', 'options', 'deals', 'list', 'reddit']);

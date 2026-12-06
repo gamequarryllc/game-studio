@@ -275,7 +275,7 @@ async function askWriter(settings, data, now) {
   if (!settings.writer || !nativeConnected() || !state.writerStatus?.available) return;
   if (now - (state.written?.lastAsk || 0) < ASK_EVERY) return;
   const written = pruneWritten(state.written || {}, state.personas.map((p) => p.id), now);
-  const tasks = wantedTasks(state.personas, data, rng, now, written).slice(0, 24);
+  const tasks = wantedTasks(state.personas, data, rng, now, written, { userStyle: state.userStyle }).slice(0, 24);
   const target = targetStyle(state.userStyle);
   const style = { oneWord: target.oneWord, lower: target.lower, question: target.question, ...(state.userStyle?.n ? { meanWords: state.userStyle.meanWords } : {}) };
   if (tasks.length) sendNative({ type: 'write', tasks, style });

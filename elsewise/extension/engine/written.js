@@ -10,6 +10,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { sampleQueryCount } from './behavior.js';
+import { targetStyle } from './userStyle.js';
 import { interestRamp } from './personas.js';
 import { isBlocked } from './text.js';
 
@@ -47,7 +48,8 @@ export function rememberByKey(byKey, learnKey, searched) {
 }
 
 /** What to ask the app for: sessions for keys whose queue is running low. */
-export function wantedTasks(personas, data, rng, now, written = {}) {
+export function wantedTasks(personas, data, rng, now, written = {}, opts = {}) {
+  const single = targetStyle(opts.userStyle).single;
   const queue = written.queue || {};
   const pending = written.pending || {};
   const tasks = [];
@@ -84,7 +86,7 @@ export function wantedTasks(personas, data, rng, now, written = {}) {
           names_read_before: (p.learned?.[k.learnKey] || []).slice().sort((a, b) => b.n - a.n).slice(0, WRITTEN.names).map((x) => x.term),
           earlier: [...(p.byKey?.[k.learnKey] || []), ...queued].slice(-WRITTEN.history),
           taken: taken(k.learnKey, p.id),
-          n: Math.max(1, sampleQueryCount(rng)),
+          n: Math.max(1, sampleQueryCount(rng, single)),
         });
       }
     }

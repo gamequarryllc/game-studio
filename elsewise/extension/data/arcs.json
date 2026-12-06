@@ -534,7 +534,7 @@
   },
   {
    "id": "back-to-school",
-   "label": "Going back for a {degree}",
+   "label": "Going back to school for {degree}",
    "adLabels": [
     "education",
     "online courses",

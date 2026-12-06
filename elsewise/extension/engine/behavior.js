@@ -51,11 +51,15 @@ export const MODEL = {
 };
 
 /** Number of queries in a session: 1 (72%), 2 (16%), 3+ (12%, geometric). */
-export function sampleQueryCount(rng) {
+export function sampleQueryCount(rng, single = null) {
   const q = MODEL.queriesPerSession;
+  // single: the user's own share of one-search sessions (userStyle), if known;
+  // two and three-plus keep the study's proportions between them.
+  const one = Number.isFinite(single) ? Math.min(0.95, Math.max(0.2, single)) : q.one;
+  const two = (1 - one) * (q.two / (q.two + q.threePlus));
   const r = rng.next();
-  if (r < q.one) return 1;
-  if (r < q.one + q.two) return 2;
+  if (r < one) return 1;
+  if (r < one + two) return 2;
   let n = 3;
   while (n < q.maxQueries && rng.chance(0.4)) n++;
   return n;

@@ -268,3 +268,48 @@ test('personas remember regular sites (origins, not search engines), most visite
   const many = addRegulars([], Array.from({ length: 20 }, (_, i) => `https://s${i}.example/`), skips, 3);
   assert.equal(many.length, REGULARS.keep);
 });
+
+test('session length follows the user\'s own single-search share; a busy day only lengthens multi-search sessions (round 16)', () => {
+  const share = (single) => {
+    const rng = makeRng(5);
+    let one = 0;
+    for (let i = 0; i < 4000; i++) if (sampleQueryCount(rng, single) === 1) one++;
+    return one / 4000;
+  };
+  assert.ok(Math.abs(share(null) - MODEL.queriesPerSession.one) < 0.03);
+  assert.ok(Math.abs(share(0.4) - 0.4) < 0.03);
+  const p = generatePersona(data, { now: Date.UTC(2026, 10, 1), seed: 31, blocked });
+  let single = 0;
+  let total = 0;
+  for (let s = 0; s < 300; s++) {
+    const plan = planSession(p, data, makeRng(s), { now: Date.UTC(2026, 10, 1, 15), blocked, searchesLeft: 20, burst: 3 });
+    if (!plan) continue;
+    total++;
+    if (plan.queries.length === 1) single++;
+  }
+  assert.ok(total > 100 && single / total > 0.55, `single ${single}/${total} on busy days`);
+});
+
+test('personas search at the user\'s active late hours only when the user is active then (round 16)', () => {
+  const p = generatePersona(data, { now: Date.UTC(2026, 10, 1), seed: 32, blocked });
+  const night = new Array(24).fill(0.01);
+  for (const h of [22, 23, 0]) night[h] = 0.15;
+  const day = new Array(24).fill(0);
+  for (const h of [9, 10, 11, 12, 13, 14, 15, 16, 17]) day[h] = 0.11;
+  const lateShare = (hours) => {
+    let late = 0;
+    let all = 0;
+    for (let d = 0; d < 200; d++) {
+      const start = Date.UTC(2026, 10, 1) + d * DAY;
+      for (const at of planDay(p, start, makeRng(d), { hours })) {
+        const h = ((at - start) / 3600e3);
+        all++;
+        if (h >= p.rhythm.sleep && h < p.rhythm.wake + 24) late++;
+      }
+    }
+    return late / all;
+  };
+  assert.equal(lateShare(null), 0, 'no hour profile: the persona keeps its own day');
+  assert.equal(lateShare(day), 0, 'a daytime user: no late sessions');
+  assert.ok(lateShare(night) > 0.05, 'a night owl user: some late sessions');
+});

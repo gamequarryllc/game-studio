@@ -4,7 +4,7 @@ import { makeRng } from '../extension/engine/rng.js';
 import { generatePersona } from '../extension/engine/personas.js';
 import { planSession } from '../extension/engine/planner.js';
 import { blockedTermList } from '../extension/engine/text.js';
-import { queryFromUrl, measureStyle, targetStyle, headWord, POPULATION_STYLE } from '../extension/engine/userStyle.js';
+import { queryFromUrl, measureStyle, targetStyle, headWord, POPULATION_STYLE, singleShare } from '../extension/engine/userStyle.js';
 import { loadData } from './helpers.mjs';
 
 const data = loadData();
@@ -66,4 +66,17 @@ test('persona searches follow the population, then the user (red team round 3)',
   const terse = shares({ n: 5000, oneWord: 0.6, lower: 0.98, question: 0.3 });
   const wordy = shares({ n: 5000, oneWord: 0.02, lower: 0.5, question: 0.3 });
   assert.ok(terse.oneWord > wordy.oneWord && terse.lower > wordy.lower);
+});
+
+test('single-search session share: a 30-minute gap starts a new session; blended toward the population (round 16)', () => {
+  const H = 3600e3;
+  assert.equal(singleShare([1, 2, 3]), null, 'too few searches');
+  // 16 lone searches a day apart, then two sessions of 2 searches (5 minutes apart)
+  const times = [];
+  for (let i = 1; i <= 16; i++) times.push(i * 24 * H);
+  times.push(20 * 24 * H, 20 * 24 * H + 5 * 60e3, 22 * 24 * H, 22 * 24 * H + 5 * 60e3);
+  assert.equal(singleShare(times), 16 / 18);
+  const t = targetStyle({ n: 60, oneWord: 0.5, lower: 0.9, question: 0, single: 0.9 });
+  assert.ok(t.single > POPULATION_STYLE.single && t.single < 0.9);
+  assert.equal(targetStyle(null).single, POPULATION_STYLE.single);
 });

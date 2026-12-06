@@ -13,7 +13,7 @@
       "id": "queries-per-session",
       "area": "Search behaviour",
       "finding": "About 72% of search sessions have one query, 16% two, 12% three or more.",
-      "ourValue": "Queries per session drawn 1 (72%), 2 (16%), 3+ (12%, geometric, max 6).",
+      "ourValue": "Queries per session drawn 1 (72%), 2 (16%), 3+ (12%, geometric, max 6). From round 16 the share of one-search sessions follows the user's own (sessions split at 30-minute gaps in local history before install, at least 20 searches, shrunk toward 72% with weight n/(n+60)); 2 and 3+ keep the study's 16:12 proportion.",
       "kind": "study",
       "sources": [
         {
@@ -24,6 +24,14 @@
         {
           "file": "extension/engine/behavior.js",
           "symbol": "queriesPerSession"
+        },
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "singleShare"
+        },
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "single: 0.72"
         }
       ],
       "verified": "cited",
@@ -1357,7 +1365,7 @@
       "id": "burst-sessions",
       "area": "Timing",
       "finding": "Round 7: on a busy day the product ran many unrelated one-search sessions across personas; a real burst is one chain of related searches.",
-      "ourValue": "On a day whose budget is above its mean, each session's sampled search count is stretched by a random factor between 1 and budget/mean, capped at 3x. Without names read on pages, one-word searches from topic nouns happen only a quarter as often. Fewer sessions start on such a day (sessionChance divides by the longer expected session).",
+      "ourValue": "On a day whose budget is above its mean, a session that already has 2 or more searches is stretched by a random factor between 1 and budget/mean, capped at 3x; one-search sessions stay single (round 16: stretching every session gave personas 35% one-search sessions against the owner's 65%, and the judge read the chains as 'a buyer's guide'). Without names read on pages, one-word searches from topic nouns happen only a quarter as often. Fewer sessions start on such a day (sessionChance divides by the longer expected session).",
       "kind": "tuning",
       "sources": [],
       "usedIn": [
@@ -1419,6 +1427,22 @@
       "verified": "n/a",
       "added": "2026-12-05",
       "notes": ""
+    },
+    {
+      "id": "off-hours-when-user-active",
+      "area": "Timing",
+      "finding": "Round 16: the owner searched late at night (about a fifth of their searches between 21:00 and 01:00); persona sessions never did, and an AI judge used 'nothing after 21:00' as a tell.",
+      "ourValue": "With the user's hour profile (from local history before install), hours outside a persona's usual waking day get a slot weight of 0.5 x the user's activity there (hourFit rescaled above its floor), and only where that activity is at least 25% of the user's busiest hour. Without an hour profile, or at hours the user is inactive, personas keep their own day.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "offDay: 0.5, offDayMin: 0.25"
+        }
+      ],
+      "verified": "tuning default",
+      "added": "2026-12-06"
     }
   ]
 }

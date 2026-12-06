@@ -31,6 +31,16 @@ export function planDay(persona, dayStart, rng, { intensity = 1, isWeekend = fal
     w *= hourFit(hours, h);
     slots.push([h, w]);
   }
+  // Round 16: the owner searched late at night and the personas never did
+  // ("nothing after 21:00"). Hours outside the persona's usual day get some
+  // weight when the user is clearly active then (well above the hourFit floor),
+  // never when they are not, and never without the user's hour profile.
+  if (Array.isArray(hours) && hours.length === 24) {
+    for (let h = sleep; h < wake + 24; h += 0.25) {
+      const fit = (hourFit(hours, h % 24) - HOUR_FIT.floor) / (1 - HOUR_FIT.floor);
+      if (fit >= HOUR_FIT.offDayMin) slots.push([h, HOUR_FIT.offDay * fit]);
+    }
+  }
   const gap = MODEL.minSessionGapMinutes / 60;
   const picked = [];
   let guard = 0;
@@ -48,7 +58,7 @@ export function planDay(persona, dayStart, rng, { intensity = 1, isWeekend = fal
  * install), each slot is weighted by how active the user is then, smoothed
  * over neighbouring hours, with a small floor so no hour is impossible.
  */
-export const HOUR_FIT = { floor: 0.05 };
+export const HOUR_FIT = { floor: 0.05, offDay: 0.5, offDayMin: 0.25 };
 export function hourFit(hours, h) {
   if (!Array.isArray(hours) || hours.length !== 24) return 1;
   const max = Math.max(...hours) || 1;
@@ -277,7 +287,11 @@ export function planSession(persona, data, rng, opts = {}) {
   // On a busy day (budget well above its mean) sessions run longer, so a
   // burst is one chain of searches, not many unrelated one-search sessions.
   const burst = Math.max(1, Math.min(BURST_MAX, opts.burst || 1));
-  const n = Math.min(Math.round(sampleQueryCount(rng) * (burst > 1 ? rng.range(1, burst) : 1)), max);
+  // Round 16: a busy day no longer stretches sessions into chains (personas
+  // ran 4-8 searches in a row three times as often as the owner, and the
+  // judge read them as "a buyer's guide"); it brings more sessions instead.
+  // The share of one-search sessions follows the user's own.
+  const n = Math.min(sampleQueryCount(rng, targetStyle(opts.userStyle).single), max);
   if (n <= 0) return null;
 
   // Names this persona read about on earlier pages of this interest (round 6).
