@@ -1,0 +1,96 @@
+# Test results log
+
+Every judged test of Elsewise's search noise, in order, including the ones that failed. Each entry gives the setting, the code it ran on, the persona draws, how many judges, the scores, the tells the judges named, and what we decided. [why.md](why.md) explains the design choices these results led to. [adversary-harness.md](adversary-harness.md) covers the earlier detector-based rounds (1 to 5).
+
+**Adding an entry:** add a row or section for every judged arm in the same commit as the results. Record the commit the arm ran on. A failure gets recorded the same way as a pass.
+
+## How the tests work
+
+- **History under test.** A real volunteer's search history, used with consent, has persona searches mixed in at a set share. Only aggregate scores from it are published here. The history itself, and anything derived from it, never enters this repository.
+- **Two test users.** *User A* is styled from the volunteer's last 90 days of searches: the four style averages the app would read locally, plus hours and topics. *User B* is a new user with a thin history (under 10 searches), so the app falls back on population defaults. A result only counts when both users pass.
+- **Personas.** The simulator runs the product's own persona, planner and volume code. The on-device model (Qwen 3.5 4B, Q4_K_M, llama.cpp) writes the searches, then the product's own typing model types them. A "draw" is one simulator seed, meaning one set of personas.
+- **Strict judge (hide).** A fresh AI judge reads the mixed history and marks the searches it thinks were added. Youden's J is the share of fakes caught minus the share of real searches wrongly flagged. A judge passes at J ≤ 0.20.
+- **Analyst judge (mask).** A fresh AI judge plays a data buyer who knows decoy tools exist, and lists this person's true interests with evidence. A run passes when at most 2 of the top 5 interests are really the owner's and real interests aren't ranked above fake ones (rank AUC ≤ 0.65).
+- **Fake share.** Persona searches divided by all searches in the judged window.
+- **Judges.** Every judge is a fresh AI session that sees only its prompt. It never learns which code produced the history, and judges are never reused for tuning. Verdicts are close to all-or-nothing, so each setting gets several judges and several draws.
+- **Ship gate.** About 3 of 4 strict judges and 4 of 5 analyst runs must pass, with 8 or more judges per setting. That has to hold for both users, on fresh draws, on a 12-month view, and with a judge from a second model family.
+- **Round discipline (from round 22).** Code is frozen while a round runs. Every setting is compared against a baseline rerun on the same commit, one knob at a time. Fixes land only between rounds.
+
+These are tests against our own judges, never against Google's or Meta's systems.
+
+## Results
+
+### Rounds 6 to 8 (2026-12-05): templates against model-written searches
+- Same simulated 90 days, with only the search text changed. Templates scored J 0.90 to 0.98 whatever the topics. Even the user's own topics scored 0.97.
+- A large language model writing from the same session outline scored J -0.06 in one run.
+- Tells in templates: catalogue wording, repeats, planted typos.
+- Decision: searches are written by a model, on the user's own computer.
+
+### Rounds 10 to 15 (2026-12-05/06): the on-device writer
+- Small on-device model: strict judge J 0.86 to 0.97. A held-out ad-profile judge passed 3 of 3 (J -0.12, -0.02, 0.10).
+- Round 15: a fresh set from the large model failed (strict J 0.95 and 0.97). The round 8 pass had been a lucky sample.
+- Decision: the writer is no longer the bottleneck. Topics and pacing are the next lever, and every condition gets several judge runs.
+
+### Round 16 (2026-12-06): fair tests
+- With typos stripped from both sides, 0 of 4 strict judges passed (J 0.20 to 0.79). With fake typos capped at the owner's rate, 0 of 4 passed (J 0.22 to 0.94). Across 5 typing draws, 1 of 5 passed.
+- Tells: topics with no root in the owner's past, a volume jump at install, buyer's-guide brand sweeps minutes apart, round start times, nothing late at night.
+- Decision: typos don't decide it. Personas should start on the user's own topics and match the user's pace.
+
+### Round 17 (2026-12-06, commit e9b6bc8): personas start on the user's own topics
+| Setting | Strict judges passing | Analyst |
+|---|---|---|
+| User A, personas start on own topics | 2 of 4 (J 0.22, 0.18, 0.28, 0.18) | full year of real history: 0 of 9; last 90 days: 6 of 6 (fake volume about 2.7× the owner's) |
+| User A, old start | 0 of 4 (J 0.81 to 0.87) | |
+| User B | 0 of 3 (J 0.81 to 0.92) | |
+- Decision: keep the own-topic start. Retest volume near the owner's own rate.
+
+### Round 18 (2026-12-06): fake share sweep, 90 days
+| Fake share | Hide | Mask |
+|---|---|---|
+| 15% | 3 of 6 | 0 of 6 |
+| 40 to 50% | 8 of 8 | 2 of 6 |
+| 57 to 67% | 6 of 8 | 4 of 6 |
+| 73% | 2 of 4 | 2 of 2 |
+| 67%, writer fixed (c4fbc2a) | 8 of 8 | 7 of 8 |
+- Decision: fewer fakes is not safer. Aim at about two thirds fake (why.md section 13).
+
+### Rounds 19 and 20 (2026-12-06): 67% on a 12-month view, and fresh personas
+- 12-month view: hide 6 of 8, then 1 of 8. Mask 3 of 7, then 0 of 8.
+- Fresh personas and a focus variant failed for user A (hide 0 of 4, mask 0 of 4, at 61% fake). User B: hide 2 of 4, mask 4 of 4.
+- Tells: lists of rival brands in one sitting, made-up one-word site names, persona typos left uncorrected (fixed de1fa9d), a volume jump at install, themes with no root in the owner's past.
+- Decision: one thing per sitting (why.md section 16), then measure every mixing variable instead of guessing.
+
+### Round 21 (2026-12-06): persona count, 67% fake, 90 days
+| Personas | Draws | Hide | Mask |
+|---|---|---|---|
+| 8 to 10 | 2 | 7 of 8 | 2 of 8 |
+| 3 to 6 (old default) | 2 | 7 of 8 | 3 of 8 |
+| exactly 1 | 3 | 9 of 12 | 7 of 12 |
+| exactly 2 | 3 | 12 of 12 | 9 of 12 |
+- Decision: 2 personas by default (05556f5, why.md section 17).
+
+### Round 21 (2026-12-06, commit 2a65993): drift speed at 2 personas, 90 days
+| Drift | Hide | Mask | Mask, stricter exposure rule* |
+|---|---|---|---|
+| slow (0.5×) | 8 of 8 | 7 of 8 | 6 of 8 |
+| normal (1×) | 8 of 8 | 5 of 8 | 4 of 8 |
+| fast (2×) | 8 of 8 | 7 of 8 | 4 of 8 |
+
+\*Counts an interest as exposed whenever 2 or more of its evidence lines are the owner's, so personas sharing the owner's topics can't flatter the score.
+- At 1 to 2 personas, slow drift scored hide 7 of 8, mask 5 of 8, against normal drift's 8 of 8 and 6 of 8.
+- One analyst judge declined the task. A fresh judge, told it was a consented test of the author's own tool, completed it.
+- Decision: no winner at 90 days, because 90 days is too short for drift to show. Drift is decided on the 12-month view.
+
+### Round 22 (2026-12-06, commit 01460a0): 12-month view, slow drift, 2 personas
+- Searches were written on a desktop GPU (same model and runtime version, about 20× faster than the laptop CPU). A CPU run of the same skeleton was used as a check.
+- Hide 4 of 8, mask 3 of 8 (stricter rule: 1 of 8).
+- Tells the judges named:
+  - made-up model numbers climbing across sessions ("rad power bike" 2000x to 11000x, a chess engine 16 to 23)
+  - two or three moves or weddings in one account in a year, because a replacement persona re-ran its predecessor's storyline with the same sites in the same order
+  - triple-letter typos
+  - phone-style capitals the owner never uses
+  - persona search hours that didn't match the hours the owner is active
+- Fixes, batched before the next round: one model number per name unless the persona read the other one (159b5f5); each life event at most once a year per account (159b5f5); no triple letters, and phone-style capitals at the user's own share (043fd59); persona hours follow the user's own hour profile, cutting the simulator's hour-of-day distance from the user from 0.41-0.48 to 0.25-0.32 (601305b).
+
+### Round 22 (frozen at 601305b): 12-month view, in progress
+Baseline: 2 personas, normal drift, lifetime 60 to 270 days. Arms, one knob each: slow drift; lifetime 30 to 90 days; lifetime 400 to 600 days. User A and user B, draws 3 and 5, 4 judges per run.

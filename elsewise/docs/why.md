@@ -6,6 +6,8 @@ A running log of the big design choices, the problem behind each one, and the ev
 
 Scores below come from the [adversary harness](adversary-harness.md): an AI judge reads a real person's search history with persona searches mixed in and tries to pick out the fakes. Youden's J is the share of fakes it catches minus the share of real searches it wrongly flags. 1.0 means every fake is caught, 0 means it is guessing. Our pass mark is 0.20 or lower. These are tests against our own judges, never against Google's or Meta's systems, so they show progress, not a guarantee. Elsewise never claims to be undetectable.
 
+Every judged test, including the failures, is logged with its setting, code version, judge counts and the tells found in [test-results.md](test-results.md).
+
 ## 1. Persona searches are written by a small AI on your own computer (2026-12-05, in testing)
 
 **Problem.** Template searches give themselves away. Each red-team round found another tell (no one-word searches, too many capitals, "best X for beginners", a year tacked on, cities the user doesn't live in), we fixed it, and the next judge found another. Templates follow a pattern, and a pattern can be learned and filtered out. If fake searches can be told apart, they can be thrown away and your real profile is untouched.
