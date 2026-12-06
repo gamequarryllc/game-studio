@@ -1826,6 +1826,26 @@
       "added": "2026-12-06"
     },
     {
+      "id": "persona-lifetime",
+      "area": "Personas",
+      "finding": "No study says how long an alternative self should last or how it should hand over. Alex asked (2026-12-06) whether personas ever stop and whether their lifetime is tested. Untested so far: a retiring persona stops on one day and a new one starts the same day, opening on the user's own interests again.",
+      "ourValue": "Each persona lives 60-270 days (ALT_SELF.lifetimeDays, the first spec's 2-9 months), then retires and is replaced the same day. To be swept on a 12-month view (short, current, no retirement in the year) at the chosen persona count before the ship gate fixes it.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "lifetimeDays: [60, 270]"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--lifetime A-B"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06"
+    },
+    {
       "id": "interest-drift",
       "area": "Personas",
       "finding": "No study gives how fast a person's interests shift week to week. Real interests come and go over months; a profile that jumps overnight stands out (rule P3).",

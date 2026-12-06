@@ -65,6 +65,8 @@ if (args['focus-sessions']) FOCUS.sessions = String(args['focus-sessions']).spli
 if (args.stray != null) FOCUS.stray = +args.stray;
 // --interests A-B: research only. Interests a persona starts with (app: 5-12).
 if (args.interests) ALT_SELF.interests = String(args.interests).split('-').map(Number);
+// --lifetime A-B: research only. Days a persona lives before it retires (app: 60-270).
+if (args.lifetime) ALT_SELF.lifetimeDays = String(args.lifetime).split('-').map(Number);
 if (args['tier-share']) for (const kv of args['tier-share'].split(',')) { const [k, v] = kv.split('='); ALT_SELF.tierShare[k] = +v; }
 
 const data = makeData({ population: json('population.json'), topics: json('topics.json'), arcs: json('arcs.json'), slots: json('slots.json'), guardrails: json('guardrails.json'), engines: json('engines.json') });

@@ -34,6 +34,9 @@ export const ALT_SELF = {
   firstArcDays: [10, 25], // no life event on day one
   travelChance: 0.05, // local searches sometimes name another city
   interests: [5, 12], // interests a persona starts with (assumption; --interests sweeps it)
+  // Days a persona lives before it retires and a new one takes its place the
+  // same day (spec: 2 to 9 months). Assumption; simulate --lifetime sweeps it.
+  lifetimeDays: [60, 270],
 };
 
 /**
@@ -237,8 +240,8 @@ export function generatePersona(data, opts = {}) {
     employed,
     city,
     createdAt: now,
-    // Spec: every persona retires after 2 to 9 months.
-    retireAt: now + rng.int(60, 270) * DAY,
+    // Spec: every persona retires after 2 to 9 months (ALT_SELF.lifetimeDays).
+    retireAt: now + rng.int(...ALT_SELF.lifetimeDays) * DAY,
     rhythm,
     habits,
     interests,
