@@ -154,6 +154,42 @@ test('a life event happens once a year per account, whichever persona lives it',
   assert.deepEqual(accountArcIds([], [{ retiredAt: 0, pastArcs: ['moving'] }], ALT_SELF.arcRepeatDays * DAY), []);
 });
 
+test('ALT_SELF.arcsPerYear caps life events per account (round 23 knob)', () => {
+  const run = () => {
+    const rng = makeRng(5);
+    let now = Date.UTC(2026, 0, 1);
+    let personas = [generatePersona(data, { now, seed: 21, blocked }), generatePersona(data, { now, seed: 22, blocked })];
+    const retired = [];
+    const starts = [];
+    for (let d = 0; d < 365; d++) {
+      now += DAY;
+      for (const p of personas) if (isRetired(p, now)) retired.push({ retiredAt: now, pastArcs: [...p.pastArcs, ...(p.arc ? [p.arc.arcId] : [])] });
+      personas = personas.filter((p) => !isRetired(p, now));
+      while (personas.length < 2) personas.push(generatePersona(data, { now, seed: 100 + d, blocked }));
+      for (const p of personas) {
+        const before = p.arc?.arcId;
+        evolvePersona(p, data, { now, rng, blocked, takenArcIds: personas.filter((x) => x !== p && x.arc).map((x) => x.arc.arcId), usedArcIds: accountArcIds(personas, retired, now) });
+        if (p.arc && p.arc.arcId !== before) starts.push(p.arc.arcId);
+      }
+    }
+    return starts;
+  };
+  const was = ALT_SELF.arcsPerYear;
+  try {
+    assert.equal(was, Infinity, 'the app has no cap until a round shows one helps');
+    const free = run().length;
+    ALT_SELF.arcsPerYear = 2;
+    const capped = run().length;
+    ALT_SELF.arcsPerYear = 0;
+    const none = run().length;
+    assert.ok(free > 2, `uncapped runs more than two: ${free}`);
+    assert.ok(capped <= 2, `at most two a year: ${capped}`);
+    assert.equal(none, 0);
+  } finally {
+    ALT_SELF.arcsPerYear = was;
+  }
+});
+
 test('personas retire', () => {
   const now = Date.UTC(2026, 11, 5);
   const p = generatePersona(data, { now, seed: 11, blocked });

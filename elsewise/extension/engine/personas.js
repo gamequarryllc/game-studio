@@ -43,6 +43,12 @@ export const ALT_SELF = {
   // back to school" runs in one account, after a retired persona's storyline
   // was picked again by its replacement. Assumption.
   arcRepeatDays: 365,
+  // Round 23 knob: life-event storylines started per account in any 365 days,
+  // whichever persona lives them (Infinity = no cap). Round 22's year-long
+  // judges named stock life events (wedding, home buying, remodel, a new
+  // dog) as decoy material in almost every explanation; a year of sims had
+  // about 10 of them per account. Swept by simulate --arcs-per-year.
+  arcsPerYear: Infinity,
 };
 
 /**
@@ -298,6 +304,10 @@ export function maybeStartArc(persona, data, { now, rng, blocked = [], avoidLabe
   // training for a marathon read as a stock young adult, not the owner.
   if (!force && takenArcIds.length >= ALT_SELF.maxActiveArcs) {
     persona.nextArcAt = now + rng.int(7, 21) * DAY;
+    return false;
+  }
+  if (!force && usedArcIds.length >= ALT_SELF.arcsPerYear) {
+    persona.nextArcAt = now + rng.int(14, 45) * DAY;
     return false;
   }
   // Not everyone is always in the middle of a life event.

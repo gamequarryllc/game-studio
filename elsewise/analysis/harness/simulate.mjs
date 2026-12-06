@@ -67,6 +67,8 @@ if (args.stray != null) FOCUS.stray = +args.stray;
 if (args.interests) ALT_SELF.interests = String(args.interests).split('-').map(Number);
 // --lifetime A-B: research only. Days a persona lives before it retires (app: 60-270).
 if (args.lifetime) ALT_SELF.lifetimeDays = String(args.lifetime).split('-').map(Number);
+// --arcs-per-year N: research only (round 23). Life-event storylines per account per 365 days (app: no cap).
+if (args['arcs-per-year'] != null) ALT_SELF.arcsPerYear = +args['arcs-per-year'];
 if (args['tier-share']) for (const kv of args['tier-share'].split(',')) { const [k, v] = kv.split('='); ALT_SELF.tierShare[k] = +v; }
 
 const data = makeData({ population: json('population.json'), topics: json('topics.json'), arcs: json('arcs.json'), slots: json('slots.json'), guardrails: json('guardrails.json'), engines: json('engines.json') });
