@@ -167,7 +167,14 @@ function renderStatus() {
     title = 'Running';
     const next = st.dayPlan?.items?.find((i) => !i.done && i.at > now);
     const p = next && st.personas.find((x) => x.id === next.personaId);
-    body = next ? `Between sessions. Next: ${p?.name ?? 'a persona'} at ${new Date(next.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.` : 'Between sessions. Today\'s sessions are done; a new plan is made at midnight.';
+    // Say why the rest of the day is quiet: the day's budget (sized from your
+    // own use, engine/volume.js and engine/budget.js) or simply no slots left.
+    const c = st.counters?.date === localDate() ? st.counters : null;
+    const spent = c && ((c.budget != null && c.total >= c.budget) || (c.minutes != null && (c.minutesUsed || 0) >= c.minutes));
+    const at = next && new Date(next.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    body = spent
+      ? `Between sessions. Today's noise budget is used up (it is sized from your own browsing), so the rest of today stays quiet${next ? ` (planned slots like ${p?.name ?? 'a persona'}'s at ${at} are skipped)` : ''}. A new plan is made at midnight.`
+      : next ? `Between sessions. Next: ${p?.name ?? 'a persona'} at ${at}.` : 'Between sessions. Today\'s sessions are done; a new plan is made at midnight.';
     const r = st.ramp;
     if (r && now < r.start + r.days * DAY) body += ` Warming up: day ${Math.floor((now - r.start) / DAY) + 1} of ${r.days}, so there are fewer sessions for now (a profile that changes overnight stands out).`;
   }
