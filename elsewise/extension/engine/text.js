@@ -36,7 +36,24 @@ export function blockedTermList(guardrails, extra = []) {
  */
 export function isBlocked(text, terms) {
   const t = ' ' + normalize(text) + ' ';
-  return terms.some((term) => t.includes(' ' + term));
+  return terms.some((term) => t.includes(' ' + term)) || looksLikeAddress(text);
+}
+
+// Threat map round 2: persona searches sit in the user's real search history,
+// and keyword warrants return everyone who searched a given string. A street
+// address (often someone's home) is never searched or followed.
+const ADDRESS = /\b\d{1,6}\s+(?:[nsew]\.?\s+)?((?:[a-z0-9'-]+\s+){1,3})(?:st|street|ave|avenue|rd|road|dr|drive|ln|lane|ct|court|blvd|boulevard|way|pl|place|ter|terrace|cir|circle|pkwy|parkway|hwy|highway|trl|trail)\b/gi;
+// "10 best road bikes", "100 mile trail", "2 lane highway" are lists and
+// distances, not addresses.
+const NOT_A_STREET = new Set(['best', 'top', 'cheap', 'cheapest', 'good', 'great', 'new', 'used', 'old', 'easy', 'fun', 'free',
+  'mile', 'miles', 'km', 'day', 'days', 'hour', 'hours', 'minute', 'minutes', 'year', 'years', 'lane', 'way', 'ways', 'things', 'places', 'people']);
+
+/** True for text holding a street address ("1423 Maple Ave", "52 N Oak Street"). */
+export function looksLikeAddress(text) {
+  for (const m of String(text || '').matchAll(ADDRESS)) {
+    if (!NOT_A_STREET.has(m[1].trim().split(/\s+/)[0].toLowerCase())) return true;
+  }
+  return false;
 }
 
 /** True if a URL contains any of the patterns (case-insensitive). */

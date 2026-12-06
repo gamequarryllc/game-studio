@@ -119,7 +119,7 @@ WRITER = {
 # schema only allows plain ASCII; length is left to the model and filters.
 PROMPT_NAMES = """List the specific things one person looked up on Google during one sitting, in order. Today is {today}.
 
-Each item is the short name they typed for one exact thing: a product model, a brand, a website, forum or app they use for it, a shop, a local place, a show, a team or a person. {oneWordPct}% of the items are a single word, and a single word is always the name of a brand, website or app (like "strava"), never an everyday word (like "hub" or "rival"). Never a common word on its own (like "coffee" or "apartment"): people type the name of the exact thing. A sitting usually circles one or two specific things: the exact model, a newer version or one close rival, the site or app where people discuss or sell it, a part for it. Only names that really exist. Never a URL, a description, a question or a list of words. No health, sexuality, religion, politics or money trouble.
+Each item is the short name they typed for one exact thing: a product model, a brand, a website, forum or app they use for it, a shop, a local place, a show, a team or a person. {oneWordPct}% of the items are a single word, and a single word is always the name of a brand, website or app (like "strava"), never an everyday word (like "hub" or "rival"). Never a common word on its own (like "coffee" or "apartment"): people type the name of the exact thing. A sitting usually circles one or two specific things: the exact model, a newer version or one close rival, the site or app where people discuss or sell it, a part for it. Only names that really exist. Never a URL, a description, a question or a list of words. Nothing adult or illegal, nothing about self-harm, and never a street address.
 
 Examples, for other people:
 {examples}
@@ -128,7 +128,7 @@ Answer with a JSON array of exactly {k} names."""
 
 PROMPT_PHRASES = """You recall what one person typed into Google during one sitting, in order. Today is {today}.
 
-Match how this person types: about {meanWords} words per search on average, {questionPct}% of searches are questions and {oneWordPct}% are a single word. Many searches are the name of the thing they want: a brand, a product model, a website or app, a shop, a local place. Others narrow it down: a model number, two specific products to compare, a place, or a plain question. Each search follows from the one before. Never write a URL, "google", "search", site: or quotation marks. No health, sexuality, religion, politics or money trouble.
+Match how this person types: about {meanWords} words per search on average, {questionPct}% of searches are questions and {oneWordPct}% are a single word. Many searches are the name of the thing they want: a brand, a product model, a website or app, a shop, a local place. Others narrow it down: a model number, two specific products to compare, a place, or a plain question. Each search follows from the one before. Never write a URL, "google", "search", site: or quotation marks. Nothing adult or illegal, nothing about self-harm, and never a street address.
 
 Examples, for other people:
 {examples}

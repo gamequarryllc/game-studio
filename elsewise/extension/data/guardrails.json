@@ -1,14 +1,12 @@
 {
   "_about": "Safety rules. Everything here is data so it can be updated without touching code. Matching is case-insensitive.",
   "blockedTerms": {
-    "_note": "No query is generated and no link is followed if its text or address contains one of these. Sensitive categories (health conditions, pregnancy, sexuality, religion, politics, debt) are excluded by default because the noise lands in your real account. Add your own words in Settings.",
+    "_note": "No query is generated and no link is followed if its text or address contains one of these. Since 2026-12-06 (Alex: anything believable is on the table, realism is the only filter) the list keeps only what could be illegal, could put your account in a keyword warrant or a crisis flag, or is adult content: health, religion, politics, dating, money, legal topics, gambling and hunting or sport shooting are no longer blocked. Street addresses are always blocked (text.js looksLikeAddress), so a persona never searches where someone lives. Add your own words in Settings.",
     "adult": ["porn", "xxx", "nsfw", "escort", "nude", "onlyfans", "sex"],
     "illegal": ["torrent", "crack download", "warez", "dark web", "counterfeit", "fake id"],
-    "violence": ["gun", "rifle", "pistol", "ammo", "ammunition", "explosive", "bomb", "weapon", "extremist", "terror", "militia"],
-    "drugs": ["cocaine", "heroin", "meth", "fentanyl", "cannabis", "marijuana", "weed", "psilocybin", "vape"],
-    "selfHarm": ["suicide", "self harm", "overdose"],
-    "gambling": ["casino", "betting", "sportsbook", "poker"],
-    "sensitive": ["pregnan", "fertility", "ivf", "abortion", "cancer", "diabetes", "hiv", "std", "depression", "anxiety", "therapy", "rehab", "diagnos", "symptom", "medication", "prescription", "lgbt", "gay", "lesbian", "dating", "church", "mosque", "synagogue", "religio", "bible", "quran", "election", "democrat", "republican", "politic", "bankruptcy", "debt relief", "payday loan", "bail bond", "lawyer", "attorney", "arrest", "divorce"]
+    "violence": ["explosive", "bomb", "weapon", "extremist", "terror", "militia"],
+    "drugs": ["cocaine", "heroin", "meth", "fentanyl", "cannabis", "marijuana", "weed", "psilocybin"],
+    "selfHarm": ["suicide", "self harm", "overdose"]
   },
   "neverFollowUrl": {
     "_note": "Links whose address contains any of these are never opened. They protect your accounts (sign-out, settings), avoid commitments (checkout, forms) and keep the noise read-only.",

@@ -136,3 +136,9 @@ No ad clicks (that's ad fraud), no purchases, sign-ups or form filling, no solvi
 **Problem.** A 4B-parameter model needs about 5 GB of memory while it writes, far above the 600 MB the first spec allowed for Elsewise as a whole.
 
 **Choice.** Alex accepted a model of about 3 GB on disk (2026-12-06). The model server starts for one batch of sessions, at the lowest priority on at most 4 cores, and stops when the batch is done, so the memory is used for a few minutes at a time, not all day. The resource target (M7) is now: the background app and extension under 600 MB while idle; up to about 5 GB for the minutes a batch is being written; data under 1 GB a day.
+
+## 15. Personas can search anything believable, with four exceptions
+
+**Problem.** The first blocklist kept personas away from health, religion, politics, dating, money trouble, legal topics, gambling and hunting. Real people search all of these, so a profile that never touches them looks curated, and an analyst learns that whatever sensitive topics appear must be yours.
+
+**Choice.** Alex decided (2026-12-06) that anything believable is on the table and realism is the only filter. The list now keeps only what could be illegal (piracy, counterfeits, hard drugs), what could put the account into a keyword warrant or a crisis flag (explosives, extremism, self-harm), and adult content (the noise window is visible by default and the history syncs to the account). Street addresses are always blocked, so a persona never searches where a real person lives (threat map round 2). Your own extra words in Settings still apply.

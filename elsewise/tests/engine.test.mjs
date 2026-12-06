@@ -334,3 +334,8 @@ test('reader report: counts and a sample from the latest good read, for the stat
   assert.equal(r.meta.lastTopics, null);
   assert.deepEqual(readerReport({}), {});
 });
+
+test('blocklist keeps illegal, adult, self-harm and street addresses, and nothing else believable (2026-12-06)', () => {
+  for (const q of ['1423 maple ave', 'apartments near 300 main st', 'warez keygen', 'suicide hotline', 'buy fentanyl']) assert.ok(isBlocked(q, blocked), q);
+  for (const q of ['10 best road bikes', '100 mile trail', 'route 66 diner', 'pregnancy pillow', 'church near me', 'personal injury lawyer', 'poker night snacks', 'deer rifle scope', 'dating apps 2026']) assert.ok(!isBlocked(q, blocked), q);
+});
