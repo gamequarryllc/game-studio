@@ -56,7 +56,7 @@ test('answers fill the queue; a planned session uses them as written, with the p
     if (!plan) continue;
     if (plan.written) {
       used++;
-      assert.ok(plan.queries.length <= plan.written.queries.length);
+      assert.ok(plan.queries.length <= plan.written.queries.length + 1); // a typo's retry may add one
       assert.ok(plan.queries.every((q) => plan.written.queries.some((w) => nearMiss(q, w))), plan.queries.join(' | '));
     } else assert.ok(!plan.queries.some((q) => q.startsWith('written')));
   }
@@ -157,4 +157,21 @@ test('written typos never exceed the user\'s own rate; one-word names can get on
   assert.ok(some.typos > 0, 'one-word names get typos too');
   // Share of searches with a typo stays at or under the user's own (fix / TYPO_RETRY = 10%).
   assert.ok(some.typos / some.total <= 0.1 + 0.02, `typos ${some.typos}/${some.total}`);
+});
+
+test('a typo in a one-search written session can get its quick retry (round 21)', () => {
+  const p = generatePersona(data, { now: now - 40 * DAY, seed: 77, blocked });
+  const style = { fix: 0.3, repeat: 0 }; // a user who retypes often, so typos are common
+  let typo = 0;
+  let fixed = 0;
+  for (let s = 0; s < 400; s++) {
+    const plan = planSession(p, data, makeRng(s), { now, blocked, searchesLeft: 15, userStyle: style, writtenFor: () => ({ queries: ['garmin forerunner'], at: now }) });
+    if (!plan?.written) continue;
+    if (plan.queries[0] !== 'garmin forerunner') {
+      typo++;
+      if (plan.queries[1] === 'garmin forerunner') fixed++;
+    }
+  }
+  assert.ok(typo > 10, `typos seen: ${typo}`);
+  assert.ok(fixed > typo * 0.3 && fixed < typo * 0.9, `retried ${fixed} of ${typo}`);
 });

@@ -117,12 +117,27 @@ for (const [sid, list] of [...sessions].sort((a, b) => a[1][0].ts - b[1][0].ts))
   }
   remember(key, queries, now);
   if (noTypos) continue;
-  if (!plan?.written || plan.queries.length !== queries.length) continue;
-  plan.queries.forEach((q, i) => {
+  if (!plan?.written || plan.queries.length < queries.length) continue;
+  // Typed searches map onto the session's rows in order; a typo's retry
+  // (round 21) is an extra row a few seconds after the typo.
+  let k = 0; // next row
+  let last = null; // the row typed last
+  for (let i = 0; i < plan.queries.length; i++) {
+    const q = plan.queries[i];
     total++;
     if (!queries.includes(q)) typos++; // a retry spelled right is not a typo
-    list[i].query = q;
-  });
+    const retry = i > 0 && last && !queries.includes(plan.queries[i - 1]) && q === queries[k - 1];
+    if (retry || k >= list.length) {
+      const extra = { ...last, ts: last.ts + makeRng(hash(`retry${sid}${i}`)).int(5, 20), clicks: [], dwell: [] };
+      rows.splice(rows.indexOf(last) + 1, 0, extra);
+      extra.query = q;
+      last = extra;
+      continue;
+    }
+    list[k].query = q;
+    last = list[k];
+    k++;
+  }
 }
 writeFileSync(outFile, rows.filter((r) => !dropped.has(r)).map((r) => JSON.stringify(r)).join('\n') + '\n');
 console.log(`typed ${sessions.size} sessions, ${total} searches, ${typos} typed with a typo${pages ? `, ${borrowed} switched to a name read on a page` : ''}, ${refinds} sessions re-found an earlier search`);

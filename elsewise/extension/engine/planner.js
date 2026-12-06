@@ -481,7 +481,10 @@ export function planSession(persona, data, rng, opts = {}) {
   const w = opts.writtenFor?.(learnKey);
   if (w) {
     const qs = w.queries.filter((q) => !isBlocked(q, blocked) && (again() || !seen(q))).slice(0, Math.max(1, max));
-    if (qs.length) return finish(qs, typeOut(qs, qs.length, true), { written: w });
+    // A typo's quick retry is one search more (round 21: capped at the
+    // written count, the retry of a one-search session was always cut, so
+    // every persona typo stood uncorrected while the user fixes theirs).
+    if (qs.length) return finish(qs, typeOut(qs, qs.length + 1, true), { written: w });
   }
   const named = new Set(); // indexes of searches for a name: typed as read
   const queries = [];
