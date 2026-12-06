@@ -66,6 +66,7 @@ Elsewise adds noise only in the desktop browser it runs in. Everything else you 
 | Phone apps (social, shopping, games) | App SDKs report to Meta, Google and brokers with a device ad ID | Resetting or deleting the ad ID |
 | Smart TVs and other household devices | TVs report what you watch and share your home IP | Turning off viewing data in the TV's settings |
 | Offline broker data (public records, loyalty cards, warranty cards, voter files) | Name, address, age, income and household come from offline sources | Nothing from noise. Elsewise doesn't send deletion requests |
+| Someone holding your unlocked computer (theft, seizure, malware, backups) | Elsewise keeps its personas and a log of what they did on the computer, so whoever has the computer can tell the noise from you | Full-disk encryption and a screen lock. Keep backups encrypted too |
 
 Elsewise doesn't hide your IP address or location either. A VPN is a separate tool.
 
