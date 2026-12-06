@@ -90,9 +90,41 @@ def load_install(path, install, days, end):
     return [{"ts": r["ts"] + shift, "q": r["query"], "noise": True} for r in keep], install
 
 
+def near(a, b, limit=2):
+    """Edit distance between a and b is 1..limit (Levenshtein)."""
+    if a == b or abs(len(a) - len(b)) > limit:
+        return False
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1] <= limit
+
+
+def strip_typos(rows):
+    """Drop the typo half of each retyped pair: a search followed within 3
+    minutes by a near-identical one (the userStyle.js fixShare rule)."""
+    rows = sorted(rows, key=lambda r: r["ts"])
+    out = []
+    for i, r in enumerate(rows):
+        nxt = rows[i + 1] if i + 1 < len(rows) else None
+        a = r["q"].lower()
+        if nxt and nxt["ts"] - r["ts"] < 180 and len(a) >= 4 and near(a, nxt["q"].lower()):
+            continue
+        out.append(r)
+    return out
+
+
 def build(a):
     real, cut = load_real(a.takeout, a.real_before, a.history_days)
     noise, install = load_install(a.personas, a.install, a.days, cut)
+    if a.strip_typos:
+        # Control (round 16): no retyped typos on either side, so the judge
+        # sees only topics, wording and timing. Feed personas typed without
+        # typos (type.mjs --no-typos); this removes the user's detectable ones.
+        real, noise = strip_typos(real), strip_typos(noise)
     if a.ratio:
         # Thin the noise to `ratio` times the user's own search rate, to see
         # how much volume a judge tolerates (volume vs. detectability).
@@ -199,6 +231,7 @@ def main(argv=None):
     b.add_argument("--model", default="llama3.1")
     b.add_argument("--out", default="judge-out")
     b.add_argument("--framing", choices=sorted(PROMPTS), default="added", help="added: the main test; profile: held-out, never tuned against")
+    b.add_argument("--strip-typos", action="store_true", help="control: drop retyped typos from both real and persona searches")
     s = sub.add_parser("score")
     s.add_argument("--out", default="judge-out")
     a = ap.parse_args(argv)

@@ -52,3 +52,5 @@ the user's searches.
 4. Build and score the judges on `typed.jsonl` (`llm_judge.py build ... --personas typed.jsonl`, with and without `--framing profile`).
 
 Step 3 matters from round 10 on: the planner types written sessions with the same kept typos as template ones, so judging untyped output would test searches no installed copy types.
+
+Repeat runs and controls (round 16): judges are close to all-or-nothing, so judge every condition at least four times (a fresh judge on the same prompt file; `llm_judge.py --seed` only changes anything with `--ratio`). `type.mjs --seed S` redraws only the typing; `type.mjs --no-typos` with `llm_judge.py build --strip-typos` is the control with no retyped typos on either side, so the judge sees only topics, wording and timing.

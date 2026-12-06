@@ -3,7 +3,7 @@
 // most retyped right after). Without this the bench judged searches no
 // installed copy would ever type.
 //
-//   node type.mjs filled.jsonl style.json out.jsonl [--pages page_names.json]
+//   node type.mjs filled.jsonl style.json out.jsonl [--pages page_names.json] [--seed S] [--no-typos]
 //
 // filled.jsonl comes from skeleton.py fill; style.json is the user style
 // (userStyle.js fields; fix is the share of searches retyped after a typo).
@@ -22,6 +22,10 @@ import { blockedTermList } from '../../../extension/engine/text.js';
 const args = process.argv.slice(2);
 const pagesAt = args.indexOf('--pages');
 const pages = pagesAt >= 0 ? JSON.parse(readFileSync(args.splice(pagesAt, 2)[1], 'utf8')) : null;
+const seedAt = args.indexOf('--seed'); // varies only the typing draws, for repeat runs
+const typeSeed = seedAt >= 0 ? args.splice(seedAt, 2)[1] : '';
+const noTyposAt = args.indexOf('--no-typos'); // control: page names only, no typing
+const noTypos = noTyposAt >= 0 && args.splice(noTyposAt, 1).length > 0;
 const [inFile, styleFile, outFile] = args;
 if (!outFile) {
   console.error('usage: node type.mjs filled.jsonl style.json out.jsonl');
@@ -62,16 +66,17 @@ for (const [sid, list] of [...sessions].sort((a, b) => a[1][0].ts - b[1][0].ts))
     for (const r of list) seenBy.add(r.query.toLowerCase());
     history.set(list[0].user, seenBy);
   }
+  if (noTypos) continue;
   const now = list[0].ts * 1000;
   const persona = generatePersona(data, { now: now - 40 * 86400000, seed: hash(list[0].user), blocked });
   const queries = list.map((r) => r.query);
-  const plan = planSession(persona, data, makeRng(hash(sid)), { now, blocked, searchesLeft: 50, userStyle: style, writtenFor: () => ({ queries, at: now }) });
+  const plan = planSession(persona, data, makeRng(hash(typeSeed + sid)), { now, blocked, searchesLeft: 50, userStyle: style, writtenFor: () => ({ queries, at: now }) });
   if (!plan?.written || plan.queries.length !== queries.length) continue;
   plan.queries.forEach((q, i) => {
     total++;
-    if (q !== list[i].query) typos++;
+    if (!queries.includes(q)) typos++; // a retry spelled right is not a typo
     list[i].query = q;
   });
 }
 writeFileSync(outFile, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
-console.log(`typed ${sessions.size} sessions, ${total} searches, ${typos} changed by typos${pages ? `, ${borrowed} switched to a name read on a page` : ''}`);
+console.log(`typed ${sessions.size} sessions, ${total} searches, ${typos} typed with a typo${pages ? `, ${borrowed} switched to a name read on a page` : ''}`);

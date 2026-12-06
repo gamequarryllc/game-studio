@@ -78,10 +78,11 @@ export function interestRamp(it, now) {
  * 12.5% and scale by the persona's uncorrected-error rate relative to the
  * average typist, so slow typists leave more typos in.
  */
+export const TYPO_BASE = 0.125;
 export function typingHabits(persona) {
   const rng = makeRng((persona.seed ^ 0x7e57) >>> 0);
   const typist = sampleTypist(rng);
-  const typoRate = Math.min(0.3, Math.max(0.03, 0.125 * (typist.uncorrected / TYPIST.meanUncorrected)));
+  const typoRate = Math.min(0.3, Math.max(0.03, TYPO_BASE * (typist.uncorrected / TYPIST.meanUncorrected)));
   return { typist, typoRate };
 }
 

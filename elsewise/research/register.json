@@ -1106,7 +1106,7 @@
       "id": "written-session-queue",
       "area": "Detection resistance",
       "finding": "A session must never wait on the model, and written sessions should develop an interest over weeks rather than repeat it.",
-      "ourValue": "The extension keeps 2 written sessions ready per persona interest (its arc plus its 4 strongest interests), asks the background app at most every 15 minutes, re-asks after 12 hours without an answer, and drops written sessions older than 21 days. Each request carries the persona's last 12 searches on the interest plus anything still queued, up to 6 names read on pages, and up to 12 searches other personas made or have queued on the same interest, which the writer is asked to avoid (round 11: personas sharing an interest wrote the same stock list). Session length n is drawn from the same queries-per-session distribution as template sessions. Written sessions get no template restyling, but are typed with the same kept typos as template searches (persona typing habits x the user's own retyped-typo share, most retyped right after; round 10's judge called untyped small-model searches 'too tidy'); repeats of earlier searches only at the user's own repeat rate.",
+      "ourValue": "The extension keeps 2 written sessions ready per persona interest (its arc plus its 4 strongest interests), asks the background app at most every 15 minutes, re-asks after 12 hours without an answer, and drops written sessions older than 21 days. Each request carries the persona's last 12 searches on the interest plus anything still queued, up to 6 names read on pages, and up to 12 searches other personas made or have queued on the same interest, which the writer is asked to avoid (round 11: personas sharing an interest wrote the same stock list). Session length n is drawn from the same queries-per-session distribution as template sessions. Written sessions get no template restyling, but are typed with kept typos at most at the user's own rate, one-word names included, most retyped right after (round 10's judge called untyped small-model searches 'too tidy'; round 16 capped the rate at the user's own); repeats of earlier searches only at the user's own repeat rate.",
       "kind": "assumption",
       "sources": [],
       "usedIn": [
@@ -1299,7 +1299,7 @@
       "id": "typo-retry",
       "area": "Search behavior",
       "finding": "Round 7: the AI judge noted persona typos stood alone 'as if planted', while the owner's typos usually got an immediate corrected retry.",
-      "ourValue": "60% of kept typos are followed straight away by the same search spelled right. The share of searches with a typo follows the user's own share of retyped typos (searches retyped within 3 minutes with an edit distance of 1-2, from local history before install), relative to a population value of 7.5% (12.5% typos x 60% retried), scaled 0.25x-1.5x around the persona's typing habits. Round 7c: the base share is halved (TYPO_SCALE 0.5); the judge still found persona typos far more frequent than the owner's.",
+      "ourValue": "60% of kept typos are followed straight away by the same search spelled right. The share of searches with a typo follows the user's own share of retyped typos (searches retyped within 3 minutes with an edit distance of 1-2, from local history before install), relative to a population value of 7.5% (12.5% typos x 60% retried), scaled 0.25x-1.5x around the persona's typing habits. Round 7c: the base share is halved (TYPO_SCALE 0.5); the judge still found persona typos far more frequent than the owner's. Written sessions (round 16) use their own rule: typos on any search of 4+ letters, one-word names included, at most at the user's own rate (their retyped-typo share / 0.6, measured on the device, never blended upward with the population value), lowered for careful typist personas, never raised. Round 16 showed typos don't decide the judge's verdict (typos stripped from both sides: 0 of 4 passed; capped at the owner's rate: 0 of 4); the rule only keeps fakes from being tidier or messier than the user.",
       "kind": "assumption",
       "sources": [],
       "usedIn": [
@@ -1318,6 +1318,10 @@
         {
           "file": "extension/engine/planner.js",
           "symbol": "TYPO_SCALE = 0.5"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "writtenTypoRate"
         }
       ],
       "verified": "n/a",

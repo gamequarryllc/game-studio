@@ -133,3 +133,28 @@ test('used and stale sessions leave the queue; history per interest is kept shor
   assert.equal(h['topic:x'].length, WRITTEN.history);
   assert.equal(h['topic:x'].at(-1), 'q5');
 });
+
+test('written typos never exceed the user\'s own rate; one-word names can get one; none for a user with none (round 16)', () => {
+  const session = { queries: ['strava', 'garmin', 'thingiverse', 'octoprint'], at: now };
+  const run = (fix) => {
+    let typos = 0;
+    let total = 0;
+    for (const seed of [79, 80, 81, 82, 83]) {
+      const p = generatePersona(data, { now: now - 40 * DAY, seed, blocked });
+      for (let s = 0; s < 300; s++) {
+        const plan = planSession(p, data, makeRng(s), { now, blocked, searchesLeft: 15, userStyle: { n: 1000, repeat: 1, fix, oneWord: 0.9, lower: 0.9, question: 0 }, writtenFor: () => session });
+        if (!plan?.written) continue;
+        total += plan.queries.length;
+        typos += plan.queries.filter((q) => !session.queries.includes(q)).length;
+      }
+    }
+    return { typos, total };
+  };
+  const none = run(0);
+  assert.ok(none.total > 200);
+  assert.equal(none.typos, 0, 'a user who never retypes a typo gets no persona typos');
+  const some = run(0.06);
+  assert.ok(some.typos > 0, 'one-word names get typos too');
+  // Share of searches with a typo stays at or under the user's own (fix / TYPO_RETRY = 10%).
+  assert.ok(some.typos / some.total <= 0.1 + 0.02, `typos ${some.typos}/${some.total}`);
+});

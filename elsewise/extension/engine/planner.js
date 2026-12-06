@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { MODEL, sampleQueryCount, sampleTransition, addTypo } from './behavior.js';
-import { typingHabits, interestRamp, ALT_SELF } from './personas.js';
+import { typingHabits, interestRamp, ALT_SELF, TYPO_BASE } from './personas.js';
 import { fillTemplate, isBlocked } from './text.js';
 import { targetStyle, POPULATION_STYLE } from './userStyle.js';
 const POP_FIX = POPULATION_STYLE.fix;
@@ -309,10 +309,23 @@ export function planSession(persona, data, rng, opts = {}) {
   // around the persona's typing habits. Only searches of two or more words:
   // a one-word typo gets fixed before Enter.
   const typoRate = Math.min(0.3, TYPO_SCALE * typingHabits(persona).typoRate * Math.max(0.25, Math.min(1.5, target.fix / POP_FIX)));
-  const typeOut = (worded, limit) => {
+  // Written sessions (round 16): typos on any search of 4+ letters, one-word
+  // names included (fixShare counts those too), at most at the user's own
+  // rate: their retyped-typo share / TYPO_RETRY, measured on the device, never
+  // blended upward with the population value; a careful typist persona goes
+  // lower, never higher. The template rule above, one-word searches exempt,
+  // left 1-2% of written searches with a typo. Typos are not what the judge
+  // keys on (round 16: 1 of 5 typing draws passed at about this rate, and the
+  // judge called the typos generated); this only keeps fakes from being
+  // tidier or messier than the user.
+  const ownFix = opts.userStyle?.fix != null ? opts.userStyle.fix : POP_FIX;
+  const writtenTypoRate = Math.min(0.3, (ownFix / TYPO_RETRY) * Math.min(1, typingHabits(persona).typoRate / TYPO_BASE));
+  const typeOut = (worded, limit, written = false) => {
     const typed = [];
+    const rate = written ? writtenTypoRate : typoRate;
     for (const q of worded) {
-      if (!q.includes(' ') || !rng.chance(typoRate)) {
+      const fits = written ? q.replace(/[^a-z]/gi, '').length >= 4 : q.includes(' ');
+      if (!fits || !rng.chance(rate)) {
         typed.push(q);
         continue;
       }
@@ -333,7 +346,7 @@ export function planSession(persona, data, rng, opts = {}) {
   const w = opts.writtenFor?.(learnKey);
   if (w) {
     const qs = w.queries.filter((q) => !isBlocked(q, blocked) && (again() || !seen(q))).slice(0, Math.max(1, max));
-    if (qs.length) return finish(qs, typeOut(qs, qs.length), { written: w });
+    if (qs.length) return finish(qs, typeOut(qs, qs.length, true), { written: w });
   }
   const named = new Set(); // indexes of searches for a name: typed as read
   const queries = [];
