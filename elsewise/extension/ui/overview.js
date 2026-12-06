@@ -160,3 +160,28 @@ export function attention({ state, measurement, readers, now = Date.now() }) {
   }
   return out;
 }
+
+/** Next morning at `hour` local time (for "Pause until tomorrow"). */
+export function tomorrowAt(now = Date.now(), hour = 8) {
+  const d = new Date(now);
+  d.setDate(d.getDate() + 1);
+  d.setHours(hour, 0, 0, 0);
+  return d.getTime();
+}
+
+/** "Paused until 3:15 PM" today, "until tomorrow, 8:00 AM" otherwise. */
+export function pausedTitle(until, now = Date.now()) {
+  const t = new Date(until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const a = new Date(now); const b = new Date(until);
+  if (a.toDateString() === b.toDateString()) return `Paused until ${t}`;
+  a.setDate(a.getDate() + 1);
+  if (a.toDateString() === b.toDateString()) return `Paused until tomorrow, ${t}`;
+  return `Paused until ${b.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}, ${t}`;
+}
+
+/** Day of the first week (1-7) while the "what's normal" card should show, else 0. */
+export function firstWeekDay({ installedAt, now = Date.now(), dismissed = false }) {
+  if (dismissed || !installedAt) return 0;
+  const day = Math.floor((now - installedAt) / 86400000) + 1;
+  return day >= 1 && day <= 7 ? day : 0;
+}

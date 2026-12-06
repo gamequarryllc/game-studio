@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS, emptyState, emptyMeasurement, localDate } from '../ru
 import { labelTopics, realInterestShare, profileDrift, adRelevance, trend } from '../measure/metrics.js';
 import { normalize, labelMatches } from '../engine/text.js';
 import { treeLayout, RINGS } from './tree.js';
-import { journey, planRows, drift, safetyRecord, countdown, GOAL_DAY, profileChanges, attention } from './overview.js';
+import { journey, planRows, drift, safetyRecord, countdown, GOAL_DAY, profileChanges, attention, tomorrowAt, pausedTitle, firstWeekDay } from './overview.js';
 
 const DONATE_URL = 'https://github.com/sponsors/'; // placeholder until a donation page exists
 const DAY = 86400000;
@@ -53,13 +53,14 @@ async function loadDataFiles() {
 }
 
 async function loadAll() {
-  const got = await api.storage.local.get(['settings', 'state', 'measurement', 'log', 'thumbs']);
+  const got = await api.storage.local.get(['settings', 'state', 'measurement', 'log', 'thumbs', 'uiPrefs']);
   S = {
     settings: { ...DEFAULT_SETTINGS, ...(got.settings || {}) },
     state: got.state || emptyState(),
     measurement: got.measurement || emptyMeasurement(),
     log: got.log || [],
     thumbs: got.thumbs || [],
+    ui: got.uiPrefs || {}, // dashboard-only choices (e.g. first-week card dismissed); the engine never reads it
   };
 }
 
@@ -152,7 +153,7 @@ function renderStatus() {
     body = 'No noise is being made. Turn it back on whenever you like.';
   } else if (s.pausedUntil > now) {
     tone = 'warn';
-    title = `Paused until ${new Date(s.pausedUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    title = pausedTitle(s.pausedUntil, now);
     body = 'It picks up on its own after that.';
   } else if (reasons.length) {
     tone = 'warn';
@@ -185,6 +186,8 @@ function renderStatus() {
   $('st-main').textContent = paused ? 'Resume now' : 'Turn off';
   $('st-main').onclick = () => saveSettings(paused ? { enabled: true, pausedUntil: 0 } : { enabled: false });
   $('st-pause1h').onclick = () => saveSettings({ pausedUntil: Date.now() + 3600000 });
+  $('st-pausetm').onclick = () => saveSettings({ pausedUntil: tomorrowAt() });
+  $('st-pause1h').style.display = $('st-pausetm').style.display = paused ? 'none' : '';
 
   const rule = (label, hit, known) => h('div', { style: 'display:flex;justify-content:space-between;align-items:center;font-size:14px;min-height:28px' }, h('span', {}, label), h('span', { class: `pill ${!known ? 'grey' : hit ? 'warn' : ''}` }, !known ? 'Needs app' : hit ? 'Paused' : 'OK'));
   fill(
@@ -224,6 +227,26 @@ function renderStatus() {
 // why is it slow, is it working, is it safe (ui/overview.js has the logic).
 const clock = (ts) => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
+// First seven days: the things that alarm new users, said up front.
+function renderFirstWeek(now) {
+  const day = firstWeekDay({ installedAt: S.state.installedAt, now, dismissed: S.ui.firstWeekDismissed });
+  const el = $('ov-firstweek');
+  el.style.display = day ? '' : 'none';
+  if (!day) return;
+  const item = (t, s) => h('li', {}, h('b', {}, t), ' ', s);
+  fill(el,
+    h('div', { class: 'fw-head' },
+      h('div', {}, h('div', { class: 'label' }, `Your first week · day ${day} of 7`), h('div', { class: 't' }, "What's normal right now")),
+      h('button', { class: 'btn small', type: 'button', onclick: async () => { await api.storage.local.set({ uiPrefs: { ...S.ui, firstWeekDismissed: true } }); } }, 'Got it, hide this')),
+    h('ul', { class: 'fw' },
+      item('A window opens and browses by itself.', 'That is the personas. It opens behind your windows; minimize it, or hide it in Settings.'),
+      item('Chrome says it "is being debugged".', 'Elsewise uses that to type and scroll like a person, only in its own window. Cancel the bar and it switches to a simpler mode.'),
+      item('Odd searches in your history and suggestions.', 'Those are the decoys. They are meant to be seen by Google, so they stay.'),
+      item('Your ads look the same.', 'Expected. Warm-up is deliberately slow and the first check is after day 6. Big changes in week one would look fake.'),
+      item('A Google "unusual traffic" page.', 'Elsewise never solves these. It stops, rests, and tries again later. Nothing is wrong with your account.'),
+      item('Little seems to happen.', 'A few short sessions a day at first, about as much as you browse. Today\'s plan below shows each one.')));
+}
+
 function renderOverview(now) {
   const st = S.state;
   const m = S.measurement;
@@ -251,6 +274,7 @@ function renderOverview(now) {
     h('div', { class: 't' }, a.title),
     h('div', { class: 's' }, a.text, a.command ? h('code', {}, a.command) : null))));
   $('ov-attention').style.display = att.length ? '' : 'none';
+  renderFirstWeek(now);
   renderPlan(plan, now);
   renderWorking(now);
   renderDrift(now);
@@ -513,7 +537,7 @@ function renderStories() {
     sessions.set(t.sessionId, s);
   }
   const list = [...sessions.values()].filter((s) => s.steps.length).sort((a, b) => b.at - a.at).slice(0, 25);
-  if (!list.length) return fill($('act-stories'), h('div', { class: 'card empty' }, 'No sessions yet. Try "Run a session now" on the Overview.'));
+  if (!list.length) return fill($('act-stories'), h('div', { class: 'card empty' }, 'No sessions yet. The first one is on Today\'s plan on the Overview, or press "Run a session now" to see one right away.'));
   const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
   // One header per day with that day's totals, so the list reads like a diary.
   const dayHead = (at) => {
@@ -565,7 +589,7 @@ function renderAdWall() {
     seen.add(k);
     return true;
   }).slice(0, 120);
-  if (!unique.length) return fill($('act-ads'), h('div', { class: 'card empty' }, 'No ads seen yet.'));
+  if (!unique.length) return fill($('act-ads'), h('div', { class: 'card empty' }, 'No ads seen yet. Ads show up here as personas visit pages that carry them. Many pages carry none, and Elsewise never clicks one.'));
   fill(
     $('act-ads'),
     h('div', { class: 'adwall' },
@@ -660,7 +684,7 @@ function renderMeasurement() {
   };
   const last = latestOk(topicReader);
   const base = m.baseline[topicReader];
-  if (!last) return fill($('m-topics'), h('tr', {}, h('td', { class: 'empty', colspan: 2 }, 'No topics read yet from this source.')));
+  if (!last) return fill($('m-topics'), h('tr', {}, h('td', { class: 'empty', colspan: 2 }, 'No topics read from this source yet. It is read once a week; if you are signed out of it in this browser, sign in and the next read picks it up.')));
   const labeled = labelTopics(last.topics, base?.topics || [], injected(), m.corrections);
   const tone = { real: '', 'probably-real': 'grey', noise: 'violet' };
   const words = { real: 'Yours (day 0)', 'probably-real': 'Probably yours', noise: 'Noise' };

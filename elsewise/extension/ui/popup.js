@@ -3,7 +3,7 @@
 // next, why so quiet" in a glance; details live on the Overview.
 import { api } from '../runtime/api.js';
 import { DEFAULT_SETTINGS, emptyState, emptyMeasurement, localDate } from '../runtime/store.js';
-import { journey, planRows, countdown } from './overview.js';
+import { journey, planRows, countdown, tomorrowAt, pausedTitle } from './overview.js';
 
 const $ = (id) => document.getElementById(id);
 const clock = (ts) => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -41,7 +41,7 @@ async function render() {
   let title;
   let what;
   if (paused) {
-    title = st?.pauseReason || 'Paused';
+    title = settings.enabled && settings.pausedUntil > now ? pausedTitle(settings.pausedUntil, now) : st?.pauseReason || 'Paused';
     what = !settings.enabled ? 'No noise is being made. Turn it back on whenever you like.' : 'It picks up on its own when this clears.';
   } else if (measurement.baselineState !== 'done') {
     title = 'Taking the before picture';
@@ -71,10 +71,14 @@ async function render() {
     await api.storage.local.set({ settings: { ...settings, ...(off ? { enabled: true, pausedUntil: 0 } : { enabled: false }) } });
     setTimeout(render, 200);
   };
-  $('pause').onclick = async () => {
-    await api.storage.local.set({ settings: { ...settings, pausedUntil: Date.now() + 3600000 } });
+  const pauseFor = (until) => async () => {
+    await api.storage.local.set({ settings: { ...settings, pausedUntil: until() } });
     setTimeout(render, 200);
   };
+  $('pause').onclick = pauseFor(() => Date.now() + 3600000);
+  $('pausetm').onclick = pauseFor(() => tomorrowAt());
+  const off = !settings.enabled || settings.pausedUntil > now;
+  $('pause').style.display = $('pausetm').style.display = off ? 'none' : '';
 }
 
 $('open').onclick = (e) => {

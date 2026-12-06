@@ -74,3 +74,26 @@ test('attention: signed-out reader and missing app need the user; a recent bot c
   const ok = attention({ state: { conditions: { native: true, at: now - 60e3 } }, measurement: { readerStatus: { google: { status: 'ok' }, meta: { status: 'ok' } }, captchas: [{ at: now - 5 * DAY, engine: 'bing' }] }, readers, now });
   assert.deepEqual(ok, []);
 });
+
+import { tomorrowAt, pausedTitle, firstWeekDay } from '../extension/ui/overview.js';
+
+test('pause until tomorrow lands on 8 AM the next day', () => {
+  const now = new Date(2026, 11, 6, 22, 30).getTime();
+  const t = new Date(tomorrowAt(now));
+  assert.equal(t.getDate(), 7); assert.equal(t.getHours(), 8); assert.equal(t.getMinutes(), 0);
+});
+
+test('paused title says tomorrow or a date when the pause crosses midnight', () => {
+  const now = new Date(2026, 11, 6, 10, 0).getTime();
+  assert.match(pausedTitle(now + 3600000, now), /^Paused until \d/);
+  assert.match(pausedTitle(tomorrowAt(now), now), /^Paused until tomorrow, /);
+  assert.doesNotMatch(pausedTitle(now + 3 * 86400000, now), /tomorrow/);
+});
+
+test('first-week card shows days 1-7 only and hides once dismissed', () => {
+  const t0 = new Date(2026, 11, 1, 9).getTime();
+  assert.equal(firstWeekDay({ installedAt: t0, now: t0 + 1000 }), 1);
+  assert.equal(firstWeekDay({ installedAt: t0, now: t0 + 6.5 * 86400000 }), 7);
+  assert.equal(firstWeekDay({ installedAt: t0, now: t0 + 7.5 * 86400000 }), 0);
+  assert.equal(firstWeekDay({ installedAt: t0, now: t0 + 1000, dismissed: true }), 0);
+});
