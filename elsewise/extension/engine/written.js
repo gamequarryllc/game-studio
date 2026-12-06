@@ -56,6 +56,12 @@ export function refindHistory(persona, learnKey) {
   return (persona?.byKey?.[learnKey] || []).filter((q) => recent[q] != null).map((q) => [q, recent[q]]);
 }
 
+/** The same across all the persona's interests: [[search, lastAt, key], ...]. */
+export function refindAllHistory(persona) {
+  const recent = persona?.recent || {};
+  return Object.entries(persona?.byKey || {}).flatMap(([key, list]) => list.filter((q) => recent[q] != null).map((q) => [q, recent[q], key]));
+}
+
 /** What to ask the app for: sessions for keys whose queue is running low. */
 export function wantedTasks(personas, data, rng, now, written = {}, opts = {}) {
   const single = targetStyle(opts.userStyle).single;

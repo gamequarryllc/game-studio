@@ -2,11 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadData } from './helpers.mjs';
 import { generatePersona } from '../extension/engine/personas.js';
-import { planSession, pickRefind, REFIND, FOCUS, currentFocus } from '../extension/engine/planner.js';
+import { planSession, pickRefind, pickRound, REFIND, FOCUS, currentFocus } from '../extension/engine/planner.js';
 import { meanQueryCount } from '../extension/engine/behavior.js';
 import { makeRng } from '../extension/engine/rng.js';
 import { blockedTermList } from '../extension/engine/text.js';
-import { wantedTasks, refindHistory, rememberByKey } from '../extension/engine/written.js';
+import { wantedTasks, refindHistory, refindAllHistory, rememberByKey } from '../extension/engine/written.js';
 
 const data = loadData();
 const blocked = blockedTermList(data.guardrails);
@@ -113,4 +113,39 @@ test('the writer is asked for the interests in focus first', () => {
   p.focus = [{ topicId: low.topicId, left: 3 }];
   const tasks = wantedTasks([p], data, makeRng(2), now, {});
   assert.ok(tasks.some((t) => t.key === `${p.id}|topic:${low.topicId}`));
+});
+
+test('a round of familiar sites: short earlier searches, days old, one per other interest', () => {
+  const all = [
+    ['strava', now - 9 * DAY, 'topic:running'],
+    ['garmin', now - 9 * DAY, 'topic:running'],
+    ['shopify', now - 30 * DAY, 'topic:business'],
+    ['how to register an llc in ohio', now - 30 * DAY, 'topic:business'],
+    ['glassdoor', now - DAY, 'topic:jobs'],
+    ['crunchyroll', now - 5 * DAY, 'topic:anime'],
+  ];
+  for (let s = 0; s < 50; s++) {
+    const got = pickRound(makeRng(s), all, now, 5, ['strava'], ['topic:running']);
+    assert.ok(!got.includes('strava') && !got.includes('garmin')); // same interest as the opener
+    assert.ok(!got.includes('glassdoor')); // too recent
+    assert.ok(!got.some((q) => q.split(' ').length > REFIND.shortWords));
+    assert.deepEqual([...got].sort(), ['crunchyroll', 'shopify']);
+  }
+  const p = { byKey: { 'topic:a': ['x', 'y'], 'topic:b': ['z'] }, recent: { x: 1, z: 2 } };
+  assert.deepEqual(refindAllHistory(p), [['x', 1, 'topic:a'], ['z', 2, 'topic:b']]);
+});
+
+test('with rounds the re-find share of searches still follows the user\'s own', () => {
+  const p = generatePersona(data, { now: now - 40 * DAY, seed: 32, blocked });
+  const hist = () => [['old favourite', now - 15 * DAY]];
+  const all = () => ['aa', 'bb', 'cc', 'dd', 'ee', 'ff'].map((q, i) => [q, now - 10 * DAY, `topic:k${i}`]);
+  let searches = 0;
+  let refound = 0;
+  for (let s = 0; s < 3000; s++) {
+    const plan = planSession(p, data, makeRng(s), { now, blocked, searchesLeft: 15, userStyle: { n: 400, repeat: 0.1, fix: 0, single: 0.6 }, refindFrom: hist, refindAll: all });
+    if (!plan) continue;
+    searches += plan.queries.length;
+    if (plan.refind) refound += plan.queries.length;
+  }
+  assert.ok(Math.abs(refound / searches - 0.1) < 0.03, `${refound} of ${searches}`);
 });

@@ -3,7 +3,7 @@
 // most retyped right after). Without this the bench judged searches no
 // installed copy would ever type.
 //
-//   node type.mjs filled.jsonl style.json out.jsonl [--pages page_names.json] [--seed S] [--no-typos] [--no-refind]
+//   node type.mjs filled.jsonl style.json out.jsonl [--pages page_names.json] [--seed S] [--no-typos] [--no-refind] [--no-rounds]
 //
 // filled.jsonl comes from skeleton.py fill; style.json is the user style
 // (userStyle.js fields; fix is the share of searches retyped after a typo).
@@ -28,6 +28,8 @@ const noTyposAt = args.indexOf('--no-typos'); // control: page names only, no ty
 const noTypos = noTyposAt >= 0 && args.splice(noTyposAt, 1).length > 0;
 const noRefindAt = args.indexOf('--no-refind'); // control: no re-finding (before round 20)
 const noRefind = noRefindAt >= 0 && args.splice(noRefindAt, 1).length > 0;
+const noRoundsAt = args.indexOf('--no-rounds'); // control: re-finds always one search (round 20a)
+const noRounds = noRoundsAt >= 0 && args.splice(noRoundsAt, 1).length > 0;
 const [inFile, styleFile, outFile] = args;
 if (!outFile) {
   console.error('usage: node type.mjs filled.jsonl style.json out.jsonl');
@@ -87,7 +89,9 @@ for (const [sid, list] of [...sessions].sort((a, b) => a[1][0].ts - b[1][0].ts))
   const persona = generatePersona(data, { now: now - 40 * 86400000, seed: hash(list[0].user), blocked });
   const queries = list.map((r) => r.query);
   const refindFrom = noRefind ? null : () => [...(byLabel.get(key) || new Map())];
-  const plan = planSession(persona, data, makeRng(hash(typeSeed + sid)), { now, blocked, searchesLeft: 50, userStyle: style, writtenFor: () => ({ queries, at: now }), refindFrom });
+  const user = `${list[0].user}|`;
+  const refindAll = noRefind || noRounds ? null : () => [...byLabel].filter(([k]) => k.startsWith(user)).flatMap(([k, m]) => [...m].map(([q, at]) => [q, at, k]));
+  const plan = planSession(persona, data, makeRng(hash(typeSeed + sid)), { now, blocked, searchesLeft: 50, userStyle: style, writtenFor: () => ({ queries, at: now }), refindFrom, refindAll });
   if (plan?.refind) {
     // The session is one earlier search looked up again (and its retry, if
     // typed wrong); the written searches stay queued in the extension, here
@@ -96,7 +100,9 @@ for (const [sid, list] of [...sessions].sort((a, b) => a[1][0].ts - b[1][0].ts))
     const qs = noTypos ? plan.queries.slice(0, 1) : plan.queries;
     qs.forEach((q, i) => {
       if (!list[i]) {
-        const extra = { ...list[0], ts: list[0].ts + 6 + i * 4, clicks: [], dwell: [] };
+        // A retry comes seconds later; the next place on a round after a look at the last one.
+        const gap = qs[i].toLowerCase().startsWith(qs[i - 1].toLowerCase().slice(0, 3)) ? 6 : makeRng(hash(`gap${sid}${i}`)).int(25, 200);
+        const extra = { ...list[0], ts: list[i - 1].ts + gap, clicks: [], dwell: [] };
         rows.splice(rows.indexOf(list[i - 1]) + 1, 0, extra);
         list.push(extra);
       }
@@ -104,7 +110,9 @@ for (const [sid, list] of [...sessions].sort((a, b) => a[1][0].ts - b[1][0].ts))
       list[i].refind = true;
     });
     for (const r of list.slice(qs.length)) dropped.add(r);
-    remember(key, plan.clean, now);
+    remember(key, plan.clean.slice(0, 1), now);
+    // The rest of a round belongs to the persona's other interests.
+    for (const q of plan.clean.slice(1)) for (const [k, m] of byLabel) if (k.startsWith(user) && m.has(q)) remember(k, [q], now);
     continue;
   }
   remember(key, queries, now);

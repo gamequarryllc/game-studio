@@ -1684,7 +1684,7 @@
       "id": "refind-sessions",
       "area": "Search behavior",
       "finding": "33% of queries in a year of Yahoo logs (4,256 of 13,060) exactly repeated an earlier query of the same user; repeats within 30 minutes were counted as one, the chance of a repeat click climbs for gaps longer than a day or two, and equal-query repeats came back about 20 days later on average (Teevan et al. 2007). About 80% of 1.68 million repeat queries in 94 days of MSN logs were navigational (Sanderson & Dumais 2007). Round 20: in the volunteer's last 90 days 9% of searches repeated an earlier one, all a week or more apart; the personas' had none, and analyst judges named specific searches coming back weeks apart as the mark of the real person.",
-      "ourValue": "Now and then a session is a single search the persona made on the same interest at least 2 days earlier, looked up again (80% of the time a one- or two-word search when there is one). The session chance is set so re-finds make up the user's own repeat share of searches (never above the share measured on the device, like kept typos), given the mean session length. The queued written session stays for later, so the activity budget is unchanged.",
+      "ourValue": "Now and then a session is a single search the persona made on the same interest at least 2 days earlier, looked up again (80% of the time a one- or two-word search when there is one). The session chance is set so re-finds make up the user's own repeat share of searches (never above the share measured on the device, like kept typos), given the mean session length. The queued written session stays for later, so the activity budget is unchanged. A re-find session that opens on a one- or two-word name runs as long as any other session (the user's own one-search share) and goes on to more of the persona's own short earlier searches from its other interests, one per interest, at least 2 days old: a round of usual places (round 20b; the volunteer's analyst judges read a burst of usual sites in one evening as the real person). Rounds count toward the same repeat share.",
       "kind": "derived",
       "sources": [
         {
@@ -1712,6 +1712,14 @@
         {
           "file": "extension/engine/behavior.js",
           "symbol": "export function meanQueryCount"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "export function pickRound"
+        },
+        {
+          "file": "extension/engine/written.js",
+          "symbol": "export function refindAllHistory"
         }
       ],
       "verified": "checked 2026-12-06 (study numbers read in both papers)",

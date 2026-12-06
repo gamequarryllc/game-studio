@@ -28,17 +28,41 @@ export const REFIND = {
 };
 
 /**
+ * A round of familiar sites (round 20b): a re-find session as long as any
+ * other session goes on to more of the persona's own short earlier searches
+ * (site and product names) from its other interests, one per interest, the
+ * way people check a few usual places in one sitting. all: [[search, lastAt,
+ * key], ...] across the persona's interests. Returns up to k searches.
+ */
+export function pickRound(rng, all, now, k, taken = [], takenKeys = []) {
+  const used = new Set(taken.map((q) => String(q).toLowerCase()));
+  const keys = new Set(takenKeys);
+  const out = [];
+  for (const [q, at, key] of rng.shuffle((all || []).slice())) {
+    if (out.length >= k) break;
+    if (!q || used.has(q) || keys.has(key) || !Number.isFinite(at) || now - at < REFIND.minGapDays * DAY) continue;
+    if (String(q).trim().split(/\s+/).length > REFIND.shortWords) continue;
+    used.add(q);
+    keys.add(key);
+    out.push(q);
+  }
+  return out;
+}
+
+/**
  * Now and then a session is one search this persona made on the interest days
  * or weeks ago, looked up again. history: [[search, lastAt], ...] for the
  * interest. The session chance is set so that re-finds make up `share` of all
  * searches, given sessions of meanQueryCount(single) searches. null = no re-find.
  */
-export function pickRefind(rng, history, now, share, single) {
+export function pickRefind(rng, history, now, share, single, rounds = false) {
   const old = (history || []).filter(([q, at]) => q && Number.isFinite(at) && now - at >= REFIND.minGapDays * DAY);
   if (!old.length) return null;
   const r = Math.max(0, Math.min(0.9, Number(share) || 0));
   const m = meanQueryCount(single);
-  if (!rng.chance((r * m) / (1 - r + r * m))) return null;
+  // A lone re-find stands for one search, a round for a session's worth.
+  const mr = rounds ? m : 1;
+  if (!rng.chance((r * m) / (mr - r * mr + r * m))) return null;
   const short = old.filter(([q]) => String(q).trim().split(/\s+/).length <= REFIND.shortWords);
   const pool = short.length && (short.length === old.length || rng.chance(REFIND.shortShare)) ? short : old;
   return rng.pick(pool)[0];
@@ -440,8 +464,14 @@ export function planSession(persona, data, rng, opts = {}) {
   // above the user's own measured repeat share, like kept typos: blended up
   // toward the population value it doubled the owner's share (round 20).
   const refindShare = Math.min(target.repeat, opts.userStyle?.repeat ?? target.repeat);
-  const back = opts.refindFrom ? pickRefind(rng, opts.refindFrom(learnKey), now, refindShare, target.single) : null;
-  if (back && !isBlocked(back, blocked)) return finish([back], typeOut([back], 2, true), { refind: true });
+  const rounds = !!opts.refindAll;
+  const back = opts.refindFrom ? pickRefind(rng, opts.refindFrom(learnKey), now, refindShare, target.single, rounds) : null;
+  if (back && !isBlocked(back, blocked)) {
+    const k = rounds ? Math.min(sampleQueryCount(rng, target.single), Math.max(1, max)) - 1 : 0;
+    const more = k > 0 && back.trim().split(/\s+/).length <= REFIND.shortWords ? pickRound(rng, opts.refindAll(), now, k, [back], [learnKey]).filter((q) => !isBlocked(q, blocked)) : [];
+    const qs = [back, ...more];
+    return finish(qs, typeOut(qs, qs.length + 1, true), { refind: true });
+  }
   const w = opts.writtenFor?.(learnKey);
   if (w) {
     const qs = w.queries.filter((q) => !isBlocked(q, blocked) && (again() || !seen(q))).slice(0, Math.max(1, max));
