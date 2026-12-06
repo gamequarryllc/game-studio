@@ -34,6 +34,8 @@ The strongest attacker so far, added in round 5 after a general AI chat picked o
 
 `--framing profile` is a held-out judge: instead of asking which searches are fake, it asks the model to build an advertising profile with evidence lines, and only then to list searches the owner didn't make. It scores pollution (the share of profile evidence that comes from persona searches) as well as J. Held-out judges are never used to tune the generator; they only confirm a result the tuning judge already passed, so the generator can't overfit one prompt.
 
+`--framing analyst` (round 17) is the headline judge for what Elsewise is for: hiding your interest profile from whoever buys the data. It plays an analyst who knows decoy tools exist and asks for the person's true interests, most confident first, with evidence lines. Each interest it names counts as real when most of its evidence is the owner's own searches. It passes when the real interests don't stand out: at most 2 of its top 5 are real, and real interests aren't ranked above persona ones (rank AUC at most 0.65). Both thresholds are first guesses. A year of the owner's history against a few weeks of personas will always show the real core, so it is also run with the history window cut to the time Elsewise has been running.
+
 ### Judge ladder
 
 Each time the generator passes, the judge gets harder:

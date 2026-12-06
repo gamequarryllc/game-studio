@@ -4,7 +4,7 @@
 
 Every behaviour number Elsewise uses, where it comes from and how strong the evidence is. The data lives in [`research/register.json`](../research/register.json); change it in the same commit as any behaviour number.
 
-**63 entries:** 11 study, 7 derived, 28 tuning, 12 assumption, 5 proposal.
+**64 entries:** 11 study, 8 derived, 28 tuning, 12 assumption, 5 proposal.
 
 **Kinds:** *study*: Number taken directly from a published study. *derived*: Computed from study numbers (interpolated, rescaled or combined). The method is in 'ourValue'. *tuning*: Our own starting value, informed by a study's direction but not its numbers. To be tuned against M4 and the adversary harness. *assumption*: A modelling choice with no direct data. Highest priority to test. *proposal*: A target or threshold we set for ourselves (metrics, gates). Pending sign-off or pre-registration.
 
@@ -138,7 +138,13 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 |---|---|---|---|---|---|---|
 | **topic-catalogue-iab**<br>Licence CC BY 3.0: attribution is in topics.json _about. Mapping is our nearest-category choice, not IAB's. | The IAB Tech Lab Content Taxonomy 3.1 is the public, industry-standard list of content categories that ad platforms use to label pages and interests (about 700 categories in tiers). | Round 17: the catalogue grew from 50 hand-picked topics to 125, each tagged with its closest IAB 3.1 category ('iab' field). New topics were chosen to cover the taxonomy's everyday consumer branches (tech, home, food, sports, music, media, learning, family, pets, hobbies, games, style, travel, money, cars), not to fit any one user. Search wording is ours; product names are kept evergreen (no model years). Broad label words were added to GENERIC so the wider catalogue doesn't mark unrelated searches as a user's interest. | derived | [IAB Tech Lab, Content Taxonomy 3.1 (CC BY 3.0)](https://github.com/InteractiveAdvertisingBureau/Taxonomies/blob/main/Content%20Taxonomies/Content%20Taxonomy%203.1.tsv) | checked 2026-12-06 | `extension/data/topics.json`, `extension/engine/userStyle.js` |
 
+## Volume and pacing
+
+| What | Finding | Elsewise uses | Kind | Source | Verified | Code |
+|---|---|---|---|---|---|---|
+| **activity-budget**<br>Chrome keeps one time per address, so the user's own minutes read a little low (errs toward less noise). The fallback is an estimate; the 1x-3x growth follows the search volume and the planned volume test may lower it. | Active desktop browsing averages about 146 min a day with a wide spread (SD 100 min; 30-minute inactivity cut, no change between weeks; Lut et al. 2021, n=31). Across 4,608 US desktop users, time online is about 1.8 h a day for 18-29s and 3.2 h for over-65s, email included (Lazer et al. 2026, National Internet Observatory). Mozilla Test Pilot (2010): median 2 browsing sessions a day, median session 30 min. | Alex's rule (2026-12-06): one daily activity budget in minutes for everything personas do, sized to the user's own active minutes (pages visited before install, grouped into sessions split by 30-minute pauses, plus 1 min for each session's last page) and grown with the volume setting (Natural 1x to about 3x over 90 days). Busy and quiet days follow the day's search draw. New sessions don't start once today's minutes are used. Without at least 10 sessions of the user's own history: 120 min a day. | derived | [Lut, Wang, Wu, Strohmaier, Wang (2021), How we browse: measurement and analysis of digital behavior, arXiv 2108.06745](https://arxiv.org/abs/2108.06745); [Lazer et al. (2026), National Internet Observatory desktop panel (via human-traits catalogue batch 4-5)](https://claude.ai/artifact/VrRHTBsqPhjuc571jXqG3Y); [Mozilla Test Pilot (2010), browser session lengths (via human-traits catalogue batch 5)](https://claude.ai/artifact/VrRHTBsqPhjuc571jXqG3Y) | not yet: numbers relayed from the research thread, primary sources not re-read here | `extension/engine/budget.js`, `extension/engine/budget.js`, `extension/runtime/history.js` |
+
 ## To do
 
 - Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, reading-pointer, lowercase-searches, suggestion-rate, written-session-queue, pace-after-install, named-session-openers, typo-retry, off-hours-when-user-active.
-- Cited but not yet re-read in the original: 22 of 63.
+- Cited but not yet re-read in the original: 22 of 64.

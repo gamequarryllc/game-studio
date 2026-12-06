@@ -16,6 +16,7 @@ import { generatePersona, evolvePersona, isRetired, describePersona, typingHabit
 import { samplePace } from '../engine/humanInput.js';
 import { SUGGEST, suggestPrefix, pickSuggestion, readSuggestionsInPage } from '../engine/suggest.js';
 import { dailyBudget, drawDay, sessionChance } from '../engine/volume.js';
+import { dailyMinutes, dayMinutes, minutesAllowStart } from '../engine/budget.js';
 import { planDay, planSession, searchUrl } from '../engine/planner.js';
 import { blockedTermList, urlMatches, isBlocked, tokens } from '../engine/text.js';
 import { sampleAdsInFrame } from '../content/ads.js';
@@ -178,7 +179,12 @@ async function ensureDayPlan(settings, now, limitsTotal = 60) {
     if (!s.counters || s.counters.date !== today) {
       // Today's search budget: grows from your own rate (engine/volume.js).
       const mean = dailyBudget(settings.volume, s.userStyle?.perDay, s.installedAt, now, limitsTotal);
-      s.counters = { date: today, searches: {}, total: 0, budget: settings.volume === 'max' ? limitsTotal : drawDay(rng, mean, s.userStyle?.dispersion), budgetMean: mean };
+      const budget = settings.volume === 'max' ? limitsTotal : drawDay(rng, mean, s.userStyle?.dispersion);
+      // One activity budget for everything personas do (engine/budget.js):
+      // your own active minutes, grown like the search budget, and busy or
+      // quiet with the same day draw.
+      const minutes = dayMinutes(dailyMinutes(settings.volume, s.userStyle?.activity?.minutesPerDay, s.installedAt, now), budget, mean);
+      s.counters = { date: today, searches: {}, total: 0, budget, budgetMean: mean, minutes, minutesUsed: 0 };
     }
     const live = new Set(s.personas.map((p) => p.id));
     s.dayPlan.items = s.dayPlan.items.filter((i) => live.has(i.personaId));
@@ -252,7 +258,8 @@ export async function tick(opts = {}) {
   const searchesLeft = Math.min(limits.maxSearchesPerPersonaPerDay - usedPersona, limits.maxSearchesPerDayTotal - usedTotal);
   // Spread a small budget over the day instead of spending it on the first sessions.
   const sessionsLeft = (state.dayPlan?.items || []).filter((i) => !i.done).length;
-  const skipForVolume = !opts.immediate && !rng.chance(sessionChance(budget - usedTotal, sessionsLeft, budget / Math.max(1, state.counters?.budgetMean || 0)));
+  const overMinutes = !minutesAllowStart(state.counters?.minutesUsed, state.counters?.minutes);
+  const skipForVolume = !opts.immediate && (overMinutes || !rng.chance(sessionChance(budget - usedTotal, sessionsLeft, budget / Math.max(1, state.counters?.budgetMean || 0))));
   const engineRest = state.backoff?.[persona.habits.engine] > now;
 
   const userStyle = state.userStyle;
@@ -839,6 +846,12 @@ export async function endSession(reason) {
   await updateState((st) => {
     ended = st.session;
     st.session = null;
+    // Persona time counts against today's activity budget (engine/budget.js).
+    if (ended?.kind === 'noise' && ended.startedAt) {
+      const min = Math.max(0, (Date.now() - ended.startedAt) / 60000);
+      if (st.counters?.date === localDate()) st.counters.minutesUsed = (st.counters.minutesUsed || 0) + min;
+      bumpDaily(st, 'minutes', min);
+    }
   });
   if (!ended) return;
   if (ended.tabId != null) await trustedDetach(ended.tabId);

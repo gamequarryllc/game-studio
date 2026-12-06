@@ -5,6 +5,7 @@
 
 import { api } from './api.js';
 import { queryFromUrl, measureStyle, matchTopics, dayDispersion, fixShare, hourProfile, singleShare } from '../engine/userStyle.js';
+import { ownActivity } from '../engine/budget.js';
 
 export async function cleanHistory(urls, sessionStartedAt) {
   if (!api.history) return 0;
@@ -43,7 +44,7 @@ const MAX_OWN_TOPICS = 8;
 export const OWN_MIN = 50; // searches from before install needed to skip the after-install pass
 
 export async function measureUserStyle(installedAt, previous, now = Date.now(), topics = [], noise = null) {
-  if (previous && previous.topics && previous.perDay != null && 'dispersion' in previous && previous.v === 8 && now - previous.at < STYLE_REFRESH_MS) return previous;
+  if (previous && previous.topics && previous.perDay != null && 'dispersion' in previous && previous.v === 9 && now - previous.at < STYLE_REFRESH_MS) return previous;
   if (!api.history) return previous || null;
   try {
     const items = await api.history.search({ text: '', startTime: 0, endTime: installedAt, maxResults: 20000 });
@@ -75,7 +76,13 @@ export async function measureUserStyle(installedAt, previous, now = Date.now(), 
     // Hours from every page you visited before install; after install only
     // from your own search pages (persona pages are not told apart otherwise).
     const hourTimes = afterInstall ? times : items.map((i) => i.lastVisitTime);
-    return { ...measureStyle(queries), perDay: spanDays ? visits / spanDays : 0, dispersion: dayDispersion(times, spanDays), fix: fixShare(searches.map((i) => ({ q: queryFromUrl(i.url), t: i.lastVisitTime }))), hours: hourProfile(hourTimes), single: singleShare(times), topics: ids, afterInstall, v: 8, at: now };
+    // Your own active minutes a day (engine/budget.js), from every page you
+    // visited before install. Not measured after install: persona pages
+    // can't be told apart from yours there, so the budget stays unknown.
+    const pageTimes = items.map((i) => i.lastVisitTime || 0).filter(Boolean);
+    const pageSpan = pageTimes.length ? Math.max(7, Math.min(90, (installedAt - Math.min(...pageTimes)) / 864e5)) : 0;
+    const activity = afterInstall ? null : ownActivity(pageTimes, pageSpan);
+    return { ...measureStyle(queries), perDay: spanDays ? visits / spanDays : 0, dispersion: dayDispersion(times, spanDays), fix: fixShare(searches.map((i) => ({ q: queryFromUrl(i.url), t: i.lastVisitTime }))), hours: hourProfile(hourTimes), single: singleShare(times), topics: ids, activity, afterInstall, v: 9, at: now };
   } catch {
     return previous || null;
   }

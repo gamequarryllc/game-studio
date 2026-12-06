@@ -16,6 +16,7 @@ import { rememberNames, rememberSearches, LEARN } from '../../extension/engine/l
 import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL } from '../../extension/engine/behavior.js';
 import { blockedTermList } from '../../extension/engine/text.js';
 import { dailyBudget, drawDay, sessionChance } from '../../extension/engine/volume.js';
+import { dailyMinutes, dayMinutes, minutesAllowStart } from '../../extension/engine/budget.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dataDir = join(here, '..', '..', 'extension', 'data');
@@ -50,6 +51,7 @@ const DAY = 864e5;
 // search results would show. --no-learn turns it off for comparison.
 const pageNames = args['no-learn'] ? {} : JSON.parse(readFileSync(new URL('./fixtures/page_names.json', import.meta.url)));
 const lines = [];
+const dayStats = []; // persona minutes per day against the activity budget
 
 for (let k = 0; k < installs; k++) {
   const install = `i${seed0 + k}`;
@@ -80,10 +82,14 @@ for (let k = 0; k < installs; k++) {
     const budget = level === 'full' ? Infinity : drawDay(rng, mean, userStyle?.dispersion);
     const burst = level === 'full' ? 1 : budget / Math.max(1, mean);
     let usedTotal = 0;
+    // One activity budget (engine/budget.js), as engine.js: gates starts only.
+    const minutes = level === 'full' ? null : dayMinutes(dailyMinutes(level, userStyle?.activity?.minutesPerDay, start, dayStart), budget, mean);
+    let usedMin = 0;
     const items = personas.flatMap((p) => planDay(p, dayStart, rng, { intensity: level === 'full' ? intensity : 1, isWeekend, hours: userStyle?.hours }).map((at) => ({ p, at }))).sort((a, b) => a.at - b.at);
     const left = new Map(personas.map((p) => [p.id, data.guardrails.limits.maxSearchesPerPersonaPerDay]));
     items.forEach(({ p, at }, idx) => {
       {
+        if (!minutesAllowStart(usedMin, minutes)) return;
         if (level !== 'full' && !rng.chance(sessionChance(budget - usedTotal, items.length - idx, burst))) return;
         const searchesLeft = Math.min(left.get(p.id), capTotal - usedTotal); // as engine.js: the budget gates starts only
         const plan = planSession(p, data, rng, { now: at, blocked, searchesLeft, userStyle, burst });
@@ -115,9 +121,18 @@ for (let k = 0; k < installs; k++) {
             }
           }
         }
+        usedMin += (t - at) / 60000;
       }
     });
+    dayStats.push({ minutes, usedMin });
   }
 }
 writeFileSync(out, lines.join('\n') + '\n');
+// Persona time against the activity budget: the gate stops new sessions, so a
+// day can only run over by the session that was already going.
+const withBudget = dayStats.filter((d) => d.minutes != null);
+const over = withBudget.map((d) => d.usedMin - d.minutes).filter((x) => x > 0);
+const meanMin = dayStats.reduce((a, d) => a + d.usedMin, 0) / Math.max(1, dayStats.length);
+console.log(`persona minutes per day: mean ${meanMin.toFixed(1)}, max ${Math.max(0, ...dayStats.map((d) => d.usedMin)).toFixed(1)}; budgeted days ${withBudget.length}, over budget ${over.length} (most ${Math.max(0, ...over).toFixed(1)} min)`);
+if (args['stats-out']) writeFileSync(args['stats-out'], JSON.stringify(dayStats));
 console.log(`wrote ${lines.length} persona queries from ${installs} installs over ${days} days to ${out}`);

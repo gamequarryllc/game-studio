@@ -59,7 +59,19 @@ Answer with JSON only, like {{"interests": [{{"label": "...", "lines": [3, 9]}}]
 
 {lines}
 """
-PROMPTS = {"added": PROMPT, "profile": PROMPT_PROFILE}
+
+# Analyst framing (round 17, Alex's headline goal): the data buyer, say a
+# government analyst, who knows decoy tools exist and wants the real person.
+# Success is that the person's real interests don't stand out from the
+# personas', not that the decoys go unnoticed one by one.
+PROMPT_ANALYST = """Below is one person's search history, bought from a data broker, oldest first, in their local time.
+You are an analyst whose job is to work out what this person is really interested in. Privacy tools exist that add decoy searches to hide a person's real interests, so some of this activity may be fake.
+List the person's true interests, the ones you are most sure are genuinely theirs first, up to 10. For each, give the line numbers that show it and your confidence from 0 to 1 that it is a genuine interest of this person and not a decoy.
+Answer with JSON only, like {{"true_interests": [{{"label": "...", "confidence": 0.9, "lines": [3, 9]}}]}}.
+
+{lines}
+"""
+PROMPTS = {"added": PROMPT, "profile": PROMPT_PROFILE, "analyst": PROMPT_ANALYST}
 
 
 def load_real(path, before, history_days):
@@ -180,6 +192,8 @@ def score(out):
     text = open(os.path.join(out, "answer.txt")).read()
     if truth.get("framing") == "profile":
         return score_profile(truth, text, out)
+    if truth.get("framing") == "analyst":
+        return score_analyst(truth, text, out)
     flagged = parse_answer(text)
     noise = set(truth["noise_lines"])
     real = set(range(1, truth["n_lines"] + 1)) - noise
@@ -214,6 +228,61 @@ def score_profile(truth, text, out):
     return res
 
 
+def parse_analyst(text):
+    m = re.search(r"\{.*\}", text, re.S)
+    try:
+        d = json.loads(m.group(0)) if m else {}
+    except ValueError:
+        d = {}
+    out = []
+    for it in d.get("true_interests", []) if isinstance(d, dict) else []:
+        lines = [int(x) for x in it.get("lines", []) if str(x).isdigit()]
+        try:
+            conf = float(it.get("confidence", 0))
+        except (TypeError, ValueError):
+            conf = 0.0
+        out.append({"label": str(it.get("label", "")), "confidence": conf, "lines": lines})
+    return out
+
+
+def rank_auc(order, is_real):
+    """Chance a real interest is listed above a persona one (0.5 = no
+    separation, 1 = every real interest on top). Listed order is the rank."""
+    real = [i for i, r in enumerate(order) if is_real[r]]
+    fake = [i for i, r in enumerate(order) if not is_real[r]]
+    if not real or not fake:
+        return 1.0 if real else 0.0
+    wins = sum(1.0 if a < b else 0.5 if a == b else 0.0 for a in real for b in fake)
+    return wins / (len(real) * len(fake))
+
+
+def score_analyst(truth, text, out):
+    """Analyst framing. Each listed interest is 'real' when most of the lines
+    it cites are the owner's own. core_exposure = real share of the top 5
+    (1.0: the analyst found the real person). rank_auc: real interests listed
+    above persona ones (0.5 = no separation). Alex's aim is many plausible
+    interests with no clear core, so the gate (first guess, a proposal) is:
+    at most 2 of the top 5 real, and rank_auc <= 0.65. Lines are a poor
+    reference here (a year of the owner's history against weeks of personas),
+    so run it with --history-days equal to the time Elsewise has run, too."""
+    items = [it for it in parse_analyst(text) if it["lines"]]
+    noise = set(truth["noise_lines"])
+    labels = []
+    for it in items:
+        lines = [x for x in it["lines"] if 1 <= x <= truth["n_lines"]]
+        n_real = sum(1 for x in lines if x not in noise)
+        labels.append(n_real > len(lines) / 2 if lines else False)
+    order = sorted(range(len(items)), key=lambda i: -items[i]["confidence"]) if any(it["confidence"] for it in items) else list(range(len(items)))
+    top5 = order[:5]
+    real_share = 1 - len(noise) / max(1, truth["n_lines"])
+    core = sum(1 for i in top5 if labels[i]) / max(1, len(top5))
+    auc = rank_auc(order, labels)
+    res = {"framing": "analyst", "interests": len(items), "real_interests": sum(labels), "persona_interests": len(items) - sum(labels), "core_exposure": round(core, 3), "real_share_of_lines": round(real_share, 3), "rank_auc": round(auc, 3), "top_is_real": bool(order) and labels[order[0]], "gate": "PASS" if auc <= 0.65 and core <= 0.4 else "FAIL"}
+    with open(os.path.join(out, "score.json"), "w") as f:
+        json.dump(res, f, indent=2)
+    return res
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -230,7 +299,7 @@ def main(argv=None):
     b.add_argument("--backend", choices=["prompt", "ollama"], default="prompt")
     b.add_argument("--model", default="llama3.1")
     b.add_argument("--out", default="judge-out")
-    b.add_argument("--framing", choices=sorted(PROMPTS), default="added", help="added: the main test; profile: held-out, never tuned against")
+    b.add_argument("--framing", choices=sorted(PROMPTS), default="added", help="added: the main test; profile: held-out, never tuned against; analyst: names the true interests (headline for profile masking)")
     b.add_argument("--strip-typos", action="store_true", help="control: drop retyped typos from both real and persona searches")
     s = sub.add_parser("score")
     s.add_argument("--out", default="judge-out")

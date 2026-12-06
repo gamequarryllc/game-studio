@@ -202,6 +202,7 @@ function renderStatus() {
     $('st-stats'),
     stat('Pages read today', today.pages || 0, `across ${st.personas.length} personas`),
     stat('Searches today', today.searches || 0, 'capped at 15 per persona'),
+    stat('Persona time today', `${Math.round(today.minutes || 0)} min`, timeNote(st)),
     stat('Ad clicks', 0, 'always off'),
     stat('Data used today', `${mb} MB`, 'by the noise window'),
   );
@@ -216,6 +217,16 @@ function renderStatus() {
     h('div', { style: 'flex:1 1 260px' }, h('div', { class: 'label' }, `Is it working? · day ${days}`), h('div', { style: 'font-size:17px;margin-top:6px;line-height:1.45' }, hl ? `Your real interests are now ${pct(hl.nowShare)} of what ${hl.reader.label.split(' ')[0]} thinks you like, down from ${pct(hl.baseShare)} on day 0.` : baselinePending ? 'Waiting for the day-0 snapshot.' : `Day 0: your ad profile is 100% you. First comparison${next ? ` on ${dateOnly(next)}` : ' after a week'}.`)),
     h('div', { style: 'display:flex;gap:28px' }, scoreBit(hl ? pct(hl.nowShare) : day0 ? '100%' : '–', 'Real-interest share (M1)'), scoreBit(hl?.drift != null ? hl.drift.toFixed(2) : '–', 'Profile drift (M2)'), scoreBit(String(incidents()), 'Safety incidents (M8)')),
   );
+}
+
+// One activity budget (engine/budget.js): persona time next to your own, so
+// nobody has to guess whether the noise is taking over the computer.
+function timeNote(st) {
+  const own = st.userStyle?.activity?.minutesPerDay;
+  const c = st.counters?.date === localDate() ? st.counters : null;
+  if (c?.minutes == null) return 'only the daily search caps apply';
+  if (!own) return `today's budget about ${Math.round(c.minutes)} min, from typical use (yours isn't measured yet)`;
+  return `today's budget about ${Math.round(c.minutes)} min; you browse about ${Math.round(own)} min a day`;
 }
 
 const stat = (label, v, note) => h('div', { class: 'stat' }, h('div', { class: 'muted' }, label), h('div', { class: 'v' }, String(v)), h('div', { class: 'muted', style: 'font-size:12px;margin-top:2px' }, note));

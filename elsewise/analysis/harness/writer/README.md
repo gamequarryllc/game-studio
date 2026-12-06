@@ -49,7 +49,7 @@ the user's searches.
 1. On the test machine: `python3 -m elsewise_app writer bench --model qwen3.5-4b --skeleton skeleton.jsonl --style style.json --out w.jsonl`
 2. Put the answers back into the simulated sessions: `python3 skeleton.py fill sim.jsonl w.jsonl filled.jsonl`
 3. Type them the way the extension does (kept typos at the persona's and the user's rate, most retyped right after): `node type.mjs filled.jsonl style.json typed.jsonl`
-4. Build and score the judges on `typed.jsonl` (`llm_judge.py build ... --personas typed.jsonl`, with and without `--framing profile`).
+4. Build and score the judges on `typed.jsonl` (`llm_judge.py build ... --personas typed.jsonl`, with `--framing added`, `profile` and `analyst`). The analyst judge is the headline since round 17: it plays a data buyer naming the person's true interests, and passes when the real interests don't stand out (at most 2 of its top 5 real, rank AUC <= 0.65). Run it with the full history and with `--history-days` equal to the days Elsewise ran.
 
 Step 3 matters from round 10 on: the planner types written sessions with the same kept typos as template ones, so judging untyped output would test searches no installed copy types.
 

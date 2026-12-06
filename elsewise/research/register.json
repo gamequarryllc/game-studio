@@ -1473,6 +1473,44 @@
       "verified": "checked 2026-12-06",
       "added": "2026-12-06",
       "notes": "Licence CC BY 3.0: attribution is in topics.json _about. Mapping is our nearest-category choice, not IAB's."
+    },
+    {
+      "id": "activity-budget",
+      "area": "Volume and pacing",
+      "finding": "Active desktop browsing averages about 146 min a day with a wide spread (SD 100 min; 30-minute inactivity cut, no change between weeks; Lut et al. 2021, n=31). Across 4,608 US desktop users, time online is about 1.8 h a day for 18-29s and 3.2 h for over-65s, email included (Lazer et al. 2026, National Internet Observatory). Mozilla Test Pilot (2010): median 2 browsing sessions a day, median session 30 min.",
+      "ourValue": "Alex's rule (2026-12-06): one daily activity budget in minutes for everything personas do, sized to the user's own active minutes (pages visited before install, grouped into sessions split by 30-minute pauses, plus 1 min for each session's last page) and grown with the volume setting (Natural 1x to about 3x over 90 days). Busy and quiet days follow the day's search draw. New sessions don't start once today's minutes are used. Without at least 10 sessions of the user's own history: 120 min a day.",
+      "kind": "derived",
+      "sources": [
+        {
+          "cite": "Lut, Wang, Wu, Strohmaier, Wang (2021), How we browse: measurement and analysis of digital behavior, arXiv 2108.06745",
+          "url": "https://arxiv.org/abs/2108.06745"
+        },
+        {
+          "cite": "Lazer et al. (2026), National Internet Observatory desktop panel (via human-traits catalogue batch 4-5)",
+          "url": "https://claude.ai/artifact/VrRHTBsqPhjuc571jXqG3Y"
+        },
+        {
+          "cite": "Mozilla Test Pilot (2010), browser session lengths (via human-traits catalogue batch 5)",
+          "url": "https://claude.ai/artifact/VrRHTBsqPhjuc571jXqG3Y"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/budget.js",
+          "symbol": "BUDGET"
+        },
+        {
+          "file": "extension/engine/budget.js",
+          "symbol": "dailyMinutes"
+        },
+        {
+          "file": "extension/runtime/history.js",
+          "symbol": "ownActivity"
+        }
+      ],
+      "verified": "not yet: numbers relayed from the research thread, primary sources not re-read here",
+      "added": "2026-12-06",
+      "notes": "Chrome keeps one time per address, so the user's own minutes read a little low (errs toward less noise). The fallback is an estimate; the 1x-3x growth follows the search volume and the planned volume test may lower it."
     }
   ]
 }
