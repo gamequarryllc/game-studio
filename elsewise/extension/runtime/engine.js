@@ -95,6 +95,18 @@ async function maintainPersonas(settings, data, now) {
         s.personas = [];
       }
     }
+    // Round 16 (Alex's decision): personas start on the user's own interests
+    // and drift away. Personas made before that start somewhere else, so they
+    // are replaced once. New installs already start this way.
+    if (!s.personasV6) {
+      s.personasV6 = true;
+      const madeBefore = s.personas.filter((p) => !(p.interests || []).some((it) => it.tier === 'own'));
+      if (madeBefore.length && madeBefore.length === s.personas.length) {
+        for (const p of s.personas) s.retired.push(slim(p));
+        logs.push({ type: 'persona', text: `Replaced ${s.personas.length} personas with ones that start on your own interests and drift away slowly` });
+        s.personas = [];
+      }
+    }
     // Round 7: one account lives in one place. Personas each had their own
     // city in the user's region, and an AI judge caught one account searching
     // locally in four cities. All personas share one home area now.
