@@ -99,7 +99,7 @@ def load_install(path, install, days, end):
     # Lay the install's first days over the end of the window, shifted by
     # whole days so times of day stay as the simulator made them.
     shift = round(((end - days * DAY) - t0) / DAY) * DAY
-    return [{"ts": r["ts"] + shift, "q": r["query"], "noise": True} for r in keep], install
+    return [{"ts": r["ts"] + shift, "q": r["query"], "noise": True, "session": r.get("session")} for r in keep], install
 
 
 def near(a, b, limit=2):
@@ -140,10 +140,23 @@ def build(a):
     if a.ratio:
         # Thin the noise to `ratio` times the user's own search rate, to see
         # how much volume a judge tolerates (volume vs. detectability).
+        # Whole sessions are kept or dropped, as the product's budget gates
+        # session starts, never single searches (round 7: thinned single
+        # searches read as a drip).
         import random
         rate = len(real) / a.history_days
         k = max(1, round(a.ratio * rate * a.days))
-        noise = sorted(random.Random(a.seed).sample(noise, min(k, len(noise))), key=lambda r: r["ts"])
+        sessions = {}
+        for r in noise:
+            sessions.setdefault(r.get("session") or id(r), []).append(r)
+        order = list(sessions.values())
+        random.Random(a.seed).shuffle(order)
+        kept = []
+        for ses in order:
+            if len(kept) >= k:
+                break
+            kept.extend(ses)
+        noise = sorted(kept, key=lambda r: r["ts"])
     mixed = sorted(real + noise, key=lambda r: r["ts"])
     tz = timezone(timedelta(hours=a.utc_offset))
     lines = [f"{i + 1}. {datetime.fromtimestamp(r['ts'], tz).strftime('%Y-%m-%d %H:%M')}  {r['q']}" for i, r in enumerate(mixed)]
