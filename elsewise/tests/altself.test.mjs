@@ -18,20 +18,31 @@ test('personas live in the user region', () => {
   for (let s = 1; s < 40; s++) assert.ok(east.includes(generatePersona(data, { now, seed: s, blocked, timeZone: 'America/New_York' }).city));
 });
 
-test('tiers: own topics never given, near ones first, far ones later', () => {
+test('tiers: personas start on the user\'s own topics and drift away; near ones first, far ones later', () => {
   const tiers = topicTiers(data.topics, ['home-diy']);
   assert.equal(tiers.get('home-diy'), 'own');
   assert.equal(tiers.get('woodworking'), 'near');
   assert.ok(['medium', 'far'].includes(tiers.get('kpop')));
+  let seeded = 0;
   for (let s = 1; s < 40; s++) {
     const p = generatePersona(data, { now, seed: s, blocked, userTopics: ['home-diy'] });
-    assert.ok(!p.interests.some((i) => i.topicId === 'home-diy'));
+    const own = p.interests.find((i) => i.topicId === 'home-diy');
+    const fits = data.topics.find((t) => t.id === 'home-diy').ages.includes(p.ageBand);
+    assert.equal(Boolean(own), fits, 'opens on the user\'s own topic when it fits the persona\'s age (Alex 2026-12-06)');
+    if (!own) continue;
+    seeded++;
+    assert.equal(own.tier, 'own');
+    assert.equal(interestRamp(own, now), 1, 'at full weight on day one');
+    assert.ok(own.fadeEndAt - now >= ALT_SELF.ownStart.fadeDays[0] * DAY && own.fadeEndAt - now <= ALT_SELF.ownStart.fadeDays[1] * DAY);
+    assert.ok(interestRamp(own, now + (own.fadeEndAt - now) / 2) < 0.6, 'fading');
+    assert.equal(interestRamp(own, own.fadeEndAt), 0, 'gone once faded');
     const started = p.interests.filter((i) => interestRamp(i, now) > 0);
     assert.ok(started.length >= 1);
     assert.ok(started.every((i) => i.tier !== 'far'), 'no far interest on day one');
     const far = p.interests.filter((i) => i.tier === 'far');
     for (const f of far) assert.ok(f.startAt - now >= ALT_SELF.startDays.far[0] * DAY);
   }
+  assert.ok(seeded >= 15, `seeded ${seeded}`);
 });
 
 test('a new interest ramps in over two weeks', () => {
@@ -90,4 +101,15 @@ test('reworded searches read like real searches (round 5)', async () => {
     }
   }
   assert.ok(n > 200 && bad / n < 0.01, `${bad}/${n} fragments`);
+});
+
+test('a faded starting interest leaves the persona; with no known user topics nothing is seeded', () => {
+  const p = generatePersona(data, { now, seed: 7, blocked, userTopics: ['home-diy'], userAgeBand: '35-44' });
+  const own = p.interests.find((i) => i.tier === 'own');
+  assert.ok(own, `persona age band ${p.ageBand}`);
+  const later = own.fadeEndAt + DAY;
+  evolvePersona(p, data, { now: later, rng: makeRng(1), blocked });
+  assert.ok(!p.interests.some((i) => i.tier === 'own'));
+  const q = generatePersona(data, { now, seed: 7, blocked });
+  assert.ok(!q.interests.some((i) => i.tier === 'own'));
 });

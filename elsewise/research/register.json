@@ -909,7 +909,7 @@
       "id": "alternative-selves",
       "area": "Detection resistance",
       "finding": "Red team round 5: a general AI chat given one real Takeout history with a day of Elsewise noise named every persona search (unrelated one-off topics, a home city on the other coast, a storyline on day one).",
-      "ourValue": "Personas live in the user's region (city from the computer's time zone). Interests are tiered against the user's own catalogue topics (measured locally, never stored as searches): about 40% near, 40% medium, 20% far. Near ones start in the first 4 days, medium after 4-21, far after 14-45. Each ramps from 15% to full weight over 14 days. No storyline in the first 10-25 days. Monthly new interests grow out of an existing one through shared topic areas. 5% of local searches name another city.",
+      "ourValue": "Personas live in the user's region (city from the computer's time zone). Interests are tiered against the user's own catalogue topics (measured locally, never stored as searches): about 40% near, 40% medium, 20% far. From round 16 (Alex's decision, 2026-12-06) each persona also opens on 1-2 of the user's own topics at full weight, fading to nothing over 21-56 days and then dropped, so personas start as the user and drift away (judges kept flagging hobbies with no link to the owner's past); with no known user topics nothing is seeded. Near ones start in the first 4 days, medium after 4-21, far after 14-45. Each ramps from 15% to full weight over 14 days. No storyline in the first 10-25 days. Monthly new interests grow out of an existing one through shared topic areas. 5% of local searches name another city.",
       "kind": "tuning",
       "sources": [
         {
@@ -937,6 +937,10 @@
         {
           "file": "extension/engine/personas.js",
           "symbol": "maxActiveArcs: 2"
+        },
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "ownStart: { perPersona: [1, 2], fadeDays: [21, 56] }"
         }
       ],
       "verified": "n/a",

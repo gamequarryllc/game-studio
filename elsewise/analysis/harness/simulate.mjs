@@ -37,6 +37,8 @@ const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone; // run with T
 if (args['names-first']) Object.assign(LEARN, { borrow: 0.85, openWith: 0.8, shortFromNames: 0.95 });
 // --camouflage 1: research only. Personas may take the user's own topics.
 if (args.camouflage) ALT_SELF.camouflage = true;
+// --no-own-start 1: research only. Personas don't open on the user's own topics (the pre-round-16 start).
+if (args['no-own-start']) ALT_SELF.ownStart.perPersona = [0, 0];
 if (args['tier-share']) for (const kv of args['tier-share'].split(',')) { const [k, v] = kv.split('='); ALT_SELF.tierShare[k] = +v; }
 
 const data = makeData({ population: json('population.json'), topics: json('topics.json'), arcs: json('arcs.json'), slots: json('slots.json'), guardrails: json('guardrails.json'), engines: json('engines.json') });

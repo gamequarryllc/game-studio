@@ -21,6 +21,14 @@ export const ALT_SELF = {
   maxActiveArcs: 2, // storylines running at once across all personas (round 7, tuning)
   // Days after creation an interest of each tier starts.
   startDays: { near: [0, 4], medium: [4, 21], far: [14, 45] },
+  // Alex decided 2026-12-06: personas start on the user's own interests (as
+  // read on the device) and drift away from them. Round 16's judges kept
+  // flagging hobbies "with no link to anything the owner searched before".
+  // Each persona opens with 1-2 of the user's topics at full weight, which
+  // fade to nothing over 3-8 weeks while near, then medium and far interests
+  // ramp in and new ones grow out of them. Early on this adds weight to the
+  // real profile (accepted: it is already there); later the profile smears.
+  ownStart: { perPersona: [1, 2], fadeDays: [21, 56] },
   rampDays: 14, // an interest grows from a trickle to full weight over two weeks
   rampFloor: 0.15,
   firstArcDays: [10, 25], // no life event on day one
@@ -38,8 +46,8 @@ const shares = (a, b) => (a.areas || []).some((x) => (b.areas || []).includes(x)
 const closeTo = (a, b) => (a.areas?.[0] && a.areas[0] === b.areas?.[0]) || (a.areas || []).filter((x) => (b.areas || []).includes(x)).length >= 2;
 
 /**
- * Tier of every topic relative to the user's own topics: 'own' (never given
- * to a persona, it would only reinforce the real profile), 'near' (shares an
+ * Tier of every topic relative to the user's own topics: 'own' (a persona
+ * starts on one or two and drifts away, ALT_SELF.ownStart), 'near' (shares an
  * area with an own topic), 'medium' (shares an area with a near one), 'far'.
  * With no known user topics everything is 'medium'.
  */
@@ -64,6 +72,8 @@ export function topicTiers(topics, ownIds = []) {
 export function interestRamp(it, now) {
   if (it.startAt == null) return 1; // interests from before round 5
   if (now < it.startAt) return 0;
+  // A starting interest taken from the user's own fades out instead of in.
+  if (it.fadeEndAt != null) return now >= it.fadeEndAt ? 0 : 1 - (now - it.startAt) / Math.max(DAY, it.fadeEndAt - it.startAt);
   return Math.min(1, Math.max(ALT_SELF.rampFloor, (now - it.startAt) / (ALT_SELF.rampDays * DAY)));
 }
 
@@ -193,9 +203,14 @@ export function generatePersona(data, opts = {}) {
     for (const t of byTier[tier]) if (chosen.length < nInterests && !chosen.some((c) => c.t === t)) chosen.push({ t, tier });
   }
   const interests = chosen.map(({ t, tier }) => ({ topicId: t.id, weight: rng.range(0.2, 1), tier, startAt: now + rng.int(...ALT_SELF.startDays[tier]) * DAY }));
+  // Start on the user's own interests, fading out (ALT_SELF.ownStart).
+  const ownPool = rng.shuffle(pool.filter((t) => tiers.get(t.id) === 'own'));
+  const nOwn = Math.min(ownPool.length, rng.int(...ALT_SELF.ownStart.perPersona));
+  const seeds = ownPool.slice(0, nOwn).map((t) => ({ topicId: t.id, weight: 1, tier: 'own', startAt: now, fadeEndAt: now + rng.int(...ALT_SELF.ownStart.fadeDays) * DAY }));
   // Something to search on day one: the earliest interest starts now.
   const first = interests.reduce((a, b) => (b.startAt < a.startAt ? b : a), interests[0]);
-  if (first) first.startAt = now;
+  if (first && !seeds.length) first.startAt = now;
+  interests.unshift(...seeds);
   normalizeWeights(interests);
 
   const persona = {
@@ -348,6 +363,13 @@ export function evolvePersona(persona, data, { now, rng, blocked = [], avoidLabe
   }
   if (!persona.arc && maybeStartArc(persona, data, { now, rng, blocked, avoidLabels, takenArcIds })) {
     events.push(`${persona.name} started a new storyline: "${persona.arc.label}"`);
+  }
+  // Starting interests taken from the user's own leave once faded out.
+  const faded = persona.interests.filter((i) => i.fadeEndAt != null && now >= i.fadeEndAt);
+  if (faded.length) {
+    persona.interests = persona.interests.filter((i) => !faded.includes(i));
+    for (const i of faded) events.push(`${persona.name} drifted away from ${labelOf(data, i.topicId)}`);
+    normalizeWeights(persona.interests);
   }
   // Interest weights drift weekly.
   if (now - persona.lastDriftAt >= 7 * DAY) {
