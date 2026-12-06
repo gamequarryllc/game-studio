@@ -1048,8 +1048,8 @@
     {
       "id": "writer-names-for-terse-users",
       "area": "Detection resistance",
-      "finding": "Round 9: small models wrote 3.6-3.9-word shopping phrases for an owner who types 1.4 words, mostly names; the judge's strongest tell was 'two distinct voices'. Laptop run 3: hard word caps in the JSON schema made the 4B glue words together ('bestelectricguitarforbeginners') and slip into Chinese.",
-      "ourValue": "Users whose searches average under 2.2 words get a different request: list the names of the things looked up (brand, model, site, app, shop, place, show, team, person), with terse examples; names over 4 words are dropped. Others get the phrase prompt with plain examples. The schema allows plain ASCII letters, digits, space and . ' & + - only. For users under 2.5 words, consumer-guide words (best, under $N, near me, cheap, review, price, cost) are dropped. Years other than this one and next are dropped. Lowercased at the user's own lowercase share. The model is asked for n + 3 and the first n that pass are kept.",
+      "finding": "Round 9: small models wrote 3.6-3.9-word shopping phrases for an owner who types 1.4 words, mostly names; the judge's strongest tell was 'two distinct voices'. Laptop run 3: hard word caps in the JSON schema made the 4B glue words together ('bestelectricguitarforbeginners') and slip into Chinese. Round 10 (writer v4, 4B): the held-out profile judge passed (J -0.12, pollution 0.59) but the 'added' judge still caught 89-94%: a generic word for the hobby followed by brands, products a year or two old, some made-up names, too-tidy typing, and one empty session (all repeats).",
+      "ourValue": "Users whose searches average under 2.2 words get a different request: list the names of the things looked up (brand, model, site, app, shop, place, show, team, person), with terse examples; names over 4 words are dropped. Others get the phrase prompt with plain examples. The schema allows plain ASCII letters, digits, space and . ' & + - only. For users under 2.5 words, consumer-guide words (best, under $N, near me, cheap, review, price, cost) are dropped. Years other than this one and next are dropped. Lowercased at the user's own lowercase share. The model is asked for n + 3 and the first n that pass are kept. v5: a search made only of the interest's own words ('guitar' for Guitar) is dropped; names read on pages are offered as current and a short answer is topped up with ones not yet looked up; an answer with nothing usable is retried once at temperature +0.2.",
       "kind": "tuning",
       "sources": [],
       "usedIn": [
@@ -1068,6 +1068,10 @@
         {
           "file": "app/elsewise_app/writer.py",
           "symbol": "EXAMPLES_TERSE"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def generic"
         }
       ],
       "verified": "n/a",
@@ -1078,7 +1082,7 @@
       "id": "written-session-queue",
       "area": "Detection resistance",
       "finding": "A session must never wait on the model, and written sessions should develop an interest over weeks rather than repeat it.",
-      "ourValue": "The extension keeps 2 written sessions ready per persona interest (its arc plus its 4 strongest interests), asks the background app at most every 15 minutes, re-asks after 12 hours without an answer, and drops written sessions older than 21 days. Each request carries the persona's last 12 searches on the interest plus anything still queued, and up to 6 names read on pages. Session length n is drawn from the same queries-per-session distribution as template sessions. Written sessions are typed as written (no template restyling or planted typos), as in the judged round 8 data; repeats of earlier searches only at the user's own repeat rate.",
+      "ourValue": "The extension keeps 2 written sessions ready per persona interest (its arc plus its 4 strongest interests), asks the background app at most every 15 minutes, re-asks after 12 hours without an answer, and drops written sessions older than 21 days. Each request carries the persona's last 12 searches on the interest plus anything still queued, and up to 6 names read on pages. Session length n is drawn from the same queries-per-session distribution as template sessions. Written sessions get no template restyling, but are typed with the same kept typos as template searches (persona typing habits x the user's own retyped-typo share, most retyped right after; round 10's judge called untyped small-model searches 'too tidy'); repeats of earlier searches only at the user's own repeat rate.",
       "kind": "assumption",
       "sources": [],
       "usedIn": [

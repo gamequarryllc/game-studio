@@ -97,6 +97,27 @@ class WriterTest(unittest.TestCase):
         plain = {"meanWords": 3.0, "oneWord": 0.2, "lower": 0.0}
         self.assertEqual(writer.parse(text, 6, [], None, plain, _r.Random(1), 2026), ["dji neo 2026", "drones near me", "dji neo", "Mini 5 Pro", "drone prices"])
 
+    def test_parse_drops_the_interest_word_on_its_own(self) -> None:
+        self.assertTrue(writer.generic("guitar", "Guitar"))
+        self.assertTrue(writer.generic("3d printer", "3D printing"))
+        self.assertTrue(writer.generic("italy", "Italy trip"))
+        self.assertFalse(writer.generic("road bike", "Road cycling"))
+        self.assertFalse(writer.generic("fender player", "Guitar"))
+        got = writer.parse('["guitar", "fender player", "Guitars", "sweetwater"]', 4, [], interest="Guitar")
+        self.assertEqual(got, ["fender player", "sweetwater"])
+
+    def test_short_answer_is_topped_up_with_names_read(self) -> None:
+        read = ["Shimano 105", "Strava", "Trek Domane AL 2", "x" * 90]
+        got = writer.parse('["strava", "strava"]', 4, ["shimano 105"], read=read)
+        self.assertEqual(got, ["strava", "Trek Domane AL 2"])
+        self.assertEqual(writer.parse('[]', 1, [], read=read), ["Shimano 105"])
+
+    def test_names_read_and_the_generic_rule_go_into_the_prompt(self) -> None:
+        _, user = writer.build_prompt({"persona": "Ana, 30, young family", "interest": "Road cycling", "n": 2,
+                                       "names_read_before": ["Strava"]}, {"meanWords": 1.4})
+        self.assertIn("current; use some of them): Strava", user)
+        self.assertIn('on its own ("road cycling")', user)
+
     def test_schema_fixes_the_count_and_allows_only_plain_ascii(self) -> None:
         import re as _re
         s = writer.schema_for(4)

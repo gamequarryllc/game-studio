@@ -33,7 +33,17 @@ test('asks for a few sessions per persona interest, and not twice while waiting'
   assert.equal(wantedTasks(personas, data, makeRng(3), now + (WRITTEN.pendingHours + 1) * 3600e3, pending).length, tasks.length);
 });
 
-test('answers fill the queue; a planned session uses them as written', () => {
+// A typed search is the written one, or that one with a single slip in it.
+const nearMiss = (a, b) => {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const rest = (x, k) => x.slice(i + k);
+  return rest(a, 1) === rest(b, 1) || rest(a, 1) === rest(b, 0) || rest(a, 0) === rest(b, 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+};
+
+test('answers fill the queue; a planned session uses them as written, with the persona\'s typos', () => {
   const p = generatePersona(data, { now: now - 40 * DAY, seed: 77, blocked });
   const t = wantedTasks([p], data, makeRng(1), now, {});
   let written = markPending({}, t, now);
@@ -46,11 +56,33 @@ test('answers fill the queue; a planned session uses them as written', () => {
     if (!plan) continue;
     if (plan.written) {
       used++;
-      assert.deepEqual(plan.queries, plan.written.queries);
-      assert.ok(plan.queries.every((q) => q.startsWith('written')));
+      assert.ok(plan.queries.length <= plan.written.queries.length);
+      assert.ok(plan.queries.every((q) => plan.written.queries.some((w) => nearMiss(q, w))), plan.queries.join(' | '));
     } else assert.ok(!plan.queries.some((q) => q.startsWith('written')));
   }
   assert.ok(used > 0, 'some sessions land on a written interest');
+});
+
+test('written searches get kept typos, mostly retyped right after (round 10: "too tidy")', () => {
+  const p = generatePersona(data, { now: now - 40 * DAY, seed: 79, blocked });
+  const session = { queries: ['canyon endurace cf', 'shimano 105 di2', 'trek domane al 2', 'wahoo kickr core'], at: now };
+  let typos = 0;
+  let retried = 0;
+  let total = 0;
+  for (let s = 0; s < 400; s++) {
+    const plan = planSession(p, data, makeRng(s), { now, blocked, searchesLeft: 15, userStyle: { n: 1000, repeat: 1, fix: 0.15, oneWord: 0.3, lower: 0.9, question: 0 }, writtenFor: () => session });
+    if (!plan?.written) continue;
+    total += plan.queries.length;
+    plan.queries.forEach((q, i) => {
+      if (session.queries.includes(q)) return;
+      typos++;
+      assert.ok(session.queries.some((w) => nearMiss(q, w)), q);
+      if (plan.queries[i + 1] && nearMiss(q, plan.queries[i + 1])) retried++;
+    });
+  }
+  assert.ok(total > 100);
+  assert.ok(typos > 0 && typos / total < 0.3, `typos ${typos}/${total}`);
+  assert.ok(retried > 0, 'some typos are retyped right after');
 });
 
 test('written searches the persona already made, or blocked ones, are not retyped', () => {

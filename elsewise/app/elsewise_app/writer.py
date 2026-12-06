@@ -94,7 +94,7 @@ WRITER = {
 # schema only allows plain ASCII; length is left to the model and filters.
 PROMPT_NAMES = """List the specific things one person looked up on Google during one sitting, in order. Today is {today}.
 
-Each item is the short name they typed for one thing: a brand, a product model, a website or app, a shop, a local place, a show, a team or a person. Each one follows from the one before: the next model up, a rival brand, the shop or site that sells it, a part or accessory, a local place. Never a URL, a description, a question or a list of words. No health, sexuality, religion, politics or money trouble.
+Each item is the short name they typed for one exact thing: a product model, a brand, a website or app they use for it, a shop, a local place, a show, a team or a person. Not the general word for the interest: people type the name of the exact thing. Each one follows from the one before: the next model up, a rival, the site or app where they read about it or buy it, a part or accessory, a place. Never a URL, a description, a question or a list of words. No health, sexuality, religion, politics or money trouble.
 
 Examples, for other people:
 {examples}
@@ -331,10 +331,11 @@ class Server:
         if getattr(self, "log", None):
             self.log.close()
 
-    def chat(self, system: str, user: str, schema: Dict[str, Any], max_tokens: int = 200) -> Tuple[str, Dict[str, Any]]:
+    def chat(self, system: str, user: str, schema: Dict[str, Any], max_tokens: int = 200,
+             temperature: Optional[float] = None) -> Tuple[str, Dict[str, Any]]:
         body = {
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "temperature": WRITER["temperature"], "top_p": WRITER["topP"], "top_k": WRITER["topK"],
+            "temperature": WRITER["temperature"] if temperature is None else temperature, "top_p": WRITER["topP"], "top_k": WRITER["topK"],
             "presence_penalty": WRITER["presencePenalty"], "max_tokens": max_tokens,
             "response_format": {"type": "json_schema", "json_schema": {"name": "searches", "schema": schema}},
             "chat_template_kwargs": {"enable_thinking": False},
@@ -389,7 +390,10 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]], k: Optio
         lines.append(f"Where they are with it: {stage}.")
     names = [x for x in task.get("names_read_before") or [] if isinstance(x, str)][:8]
     if names:
-        lines.append("Names they read on pages about it earlier: " + ", ".join(names) + ".")
+        # Pages give current names; a small model's own are a year or two old
+        # and sometimes made up (round 10).
+        lines.append("Names they read on pages about it earlier (current; use some of them): " + ", ".join(names) + ".")
+    lines.append(f"Don't use the general word for it on its own (\"{str(task['interest']).lower()}\").")
     earlier = [x for x in task.get("earlier") or [] if isinstance(x, str)][-WRITER["historyPerInterest"]:]
     if earlier:
         lines.append("What they already looked up on this interest, oldest first (don't repeat any; go further or sideways from where they left off): " + "; ".join(earlier) + ".")
@@ -433,9 +437,32 @@ def _items(text: str) -> List[Any]:
         return out
 
 
+def _stem(w: str) -> str:
+    for suf in ("ing", "ers", "er", "es", "s"):
+        if len(w) > len(suf) + 2 and w.endswith(suf):
+            return w[: -len(suf)]
+    return w
+
+
+GENERIC_FILLER = {"a", "an", "the", "and", "of", "for", "to", "in", "&", "trip", "travel"}
+
+
+def generic(q: str, interest: str) -> bool:
+    """True for a search made only of the interest's own words ("guitar" for
+    Guitar, "3d printer" for 3D printing): round 10's judge saw a generic
+    word followed by a brand as the mark of added searches."""
+    label = {_stem(w) for w in re.findall(r"[a-z0-9]+", interest.lower())} - GENERIC_FILLER
+    words = [_stem(w) for w in re.findall(r"[a-z0-9]+", q.lower()) if w not in GENERIC_FILLER]
+    return bool(label) and bool(words) and all(w in label for w in words)
+
+
 def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = None, style: Optional[Dict[str, Any]] = None,
-          rng: Optional[random.Random] = None, year: Optional[int] = None) -> List[str]:
-    """The model's answer -> up to n clean searches (fewer if some are unusable)."""
+          rng: Optional[random.Random] = None, year: Optional[int] = None, interest: str = "",
+          read: Optional[List[str]] = None) -> List[str]:
+    """The model's answer -> up to n clean searches (fewer if some are unusable).
+    A short answer is topped up with names the persona read on pages about the
+    interest and hasn't looked up yet (people search names they just saw:
+    Eickhoff et al. 2015)."""
     seen = {e.strip().lower() for e in earlier} | EXAMPLE
     banned_names = {x.lower() for x in names or [] if x}
     st = style_numbers(style) if style else None
@@ -455,6 +482,18 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
         if any(int(m.group(0)) not in (year, year + 1) for m in YEAR.finditer(q)):
             continue  # "best drones 2024" in late 2026 (run 2)
         if terse and SHOPPY.search(q):
+            continue
+        if interest and generic(q, interest):
+            continue
+        if st and rng and rng.random() < st["lowerPct"] / 100:
+            q = q.lower()
+        seen.add(q.lower())
+        out.append(q)
+    for q in read or []:
+        if len(out) >= n:
+            break
+        q = " ".join(str(q).split())
+        if not q or len(q) > WRITER["maxChars"] or q.lower() in seen or not q.isascii() or len(q.split()) > max_words or BANNED.search(q):
             continue
         if st and rng and rng.random() < st["lowerPct"] / 100:
             q = q.lower()
@@ -477,7 +516,17 @@ def write_session(server: Server, task: Dict[str, Any], style: Optional[Dict[str
         timings = dict(timings, fallback=True)
     first = str(task.get("persona", "")).split(",")[0].strip()
     names = [first] if first and not first[:1].isdigit() else []
-    return parse(text, n, task.get("earlier") or [], names, style, rng), timings, text
+    args = dict(names=names, style=style, rng=rng, interest=str(task.get("interest", "")), read=task.get("names_read_before") or [])
+    out = parse(text, n, task.get("earlier") or [], **args)
+    if not out:  # everything filtered (run 4: a whole session of repeats): one more try, a little hotter
+        try:
+            text2, t2 = server.chat(system, user, schema_for(k), max_tokens=40 + 24 * k, temperature=WRITER["temperature"] + 0.2)
+            out = parse(text2, n, task.get("earlier") or [], **args)
+            text = text + "\n" + text2
+            timings = dict(timings, retry=True, retry_ms=t2.get("predicted_ms"))
+        except urllib.error.HTTPError:
+            pass
+    return out, timings, text
 
 
 # ---------------------------------------------------------------- service

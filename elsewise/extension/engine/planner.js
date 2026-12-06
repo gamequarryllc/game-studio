@@ -305,13 +305,35 @@ export function planSession(persona, data, rng, opts = {}) {
       ...extra,
     };
   };
+  // Typos left in follow the user's own rate of retyped typos (round 7),
+  // around the persona's typing habits. Only searches of two or more words:
+  // a one-word typo gets fixed before Enter.
+  const typoRate = Math.min(0.3, TYPO_SCALE * typingHabits(persona).typoRate * Math.max(0.25, Math.min(1.5, target.fix / POP_FIX)));
+  const typeOut = (worded, limit) => {
+    const typed = [];
+    for (const q of worded) {
+      if (!q.includes(' ') || !rng.chance(typoRate)) {
+        typed.push(q);
+        continue;
+      }
+      const t = addTypo(rng, q);
+      if (isBlocked(t, blocked)) { typed.push(q); continue; }
+      typed.push(t);
+      // Round 7: real typos usually get a quick retry, spelled right; persona
+      // typos stood alone, "as if planted".
+      if (rng.chance(TYPO_RETRY) && typed.length < max) typed.push(q);
+    }
+    if (typed.length > limit) typed.length = limit; // a retry takes the place of a later search
+    return typed;
+  };
   // A session the on-device language model wrote for this persona and
-  // interest, when one is ready (engine/written.js). Typed as written: the
-  // judged round 8 searches had no template restyling or planted typos.
+  // interest, when one is ready (engine/written.js). No template restyling,
+  // but typed with the same kept typos and retries as any other search:
+  // round 10's judge called the small model's searches "too tidy".
   const w = opts.writtenFor?.(learnKey);
   if (w) {
     const qs = w.queries.filter((q) => !isBlocked(q, blocked) && (again() || !seen(q))).slice(0, Math.max(1, max));
-    if (qs.length) return finish(qs, qs, { written: w });
+    if (qs.length) return finish(qs, typeOut(qs, qs.length), { written: w });
   }
   const named = new Set(); // indexes of searches for a name: typed as read
   const queries = [];
@@ -396,9 +418,6 @@ export function planSession(persona, data, rng, opts = {}) {
     if (!natural(r, { ...baseSlots, city2: persona.arc?.slots?.city2 })) r = natural(q, baseSlots) ? q : r;
     return isBlocked(r, blocked) ? q : r;
   });
-  // Typos left in follow the user's own rate of retyped typos (round 7),
-  // around the persona's typing habits.
-  const typoRate = Math.min(0.3, TYPO_SCALE * typingHabits(persona).typoRate * Math.max(0.25, Math.min(1.5, target.fix / POP_FIX)));
   // The same search twice in one session only as a typo retry ("yoga" three
   // times in two minutes, round 7): repeats fall back to the planned search.
   const finals = new Set();
@@ -407,20 +426,7 @@ export function planSession(persona, data, rng, opts = {}) {
     if (finals.has(k) && !finals.has(queries[i].toLowerCase())) worded[i] = queries[i];
     finals.add(worded[i].toLowerCase());
   }
-  const typed = [];
-  for (const q of worded) {
-    if (!q.includes(' ') || !rng.chance(typoRate)) { // a one-word typo gets fixed before Enter
-      typed.push(q);
-      continue;
-    }
-    const t = addTypo(rng, q);
-    if (isBlocked(t, blocked)) { typed.push(q); continue; }
-    typed.push(t);
-    // Round 7: real typos usually get a quick retry, spelled right; persona
-    // typos stood alone, "as if planted".
-    if (rng.chance(TYPO_RETRY) && typed.length < max) typed.push(q);
-  }
-  if (typed.length > n) typed.length = n; // a retry takes the place of a later search
+  const typed = typeOut(worded, n);
   // A long session can run out of fresh searches: drop exact repeats rather
   // than type the same thing three times ("cura settings" x3, round 7).
   for (let i = typed.length - 1; i > 0; i--) if (typed.slice(0, i).some((x) => x.toLowerCase() === typed[i].toLowerCase())) typed.splice(i, 1);
