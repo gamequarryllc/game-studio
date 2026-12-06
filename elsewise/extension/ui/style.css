@@ -273,5 +273,7 @@ ul.pc li::before { position: absolute; left: 0; top: 0; font-family: var(--mono)
 ul.pc li.pro::before { content: '+'; color: var(--ink); }
 ul.pc li.con::before { content: '\2013'; color: var(--ink3); }
 /* subgrid keeps title, blurb and the +/- lists lined up across the three stops */
-.sp-stops > div { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; align-content: start; }
+.sp-stops > div { display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 0; align-content: start; }
 .sp-stops ul.pc { text-align: left; align-self: start; }
+.sp-fig { width: 96px; height: 96px; justify-self: center; margin-bottom: 4px; }
+#welcome .sp-fig { width: 72px; height: 72px; }

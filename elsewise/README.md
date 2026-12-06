@@ -10,7 +10,7 @@ It is free and open source (GPL-3.0). Version 0.1, Linux first. Windows and Mac 
 
 Elsewise is **not an anonymity tool**. It is for everyday people who want data brokers and ad networks to hold a less accurate profile of them, without rebuilding their whole digital life to get there.
 
-| | Do nothing | **Elsewise** | Full anonymity |
+| | <img src="extension/ui/img/plain.svg" width="80" alt="An everyday guy with a price tag"><br>Do nothing | <img src="extension/ui/img/masked.svg" width="80" alt="The same guy in a hero mask"><br>**Elsewise** | <img src="extension/ui/img/anon.svg" width="80" alt="A hooded figure in a hat"><br>Full anonymity |
 |---|---|---|---|
 | What it does | Brokers profile you accurately | Blurs the profile they already have with believable decoy interests | Stops you from being profiled or identified at all |
 | Effort | None | Install it and keep using your browser as usual | Tor, Qubes or Tails, de-Googled devices, VPNs, separate identities, constant discipline |
