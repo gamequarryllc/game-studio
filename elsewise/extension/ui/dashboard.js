@@ -446,7 +446,7 @@ function renderMeasurement() {
     labeled.slice(0, 150).map((x) => {
       const key = normalize(x.topic);
       const sel = h('select', { 'aria-label': `Label for ${x.topic}`, onchange: (ev) => api.runtime.sendMessage({ type: 'correct-label', topicKey: key, label: ev.target.value }) }, h('option', { value: 'auto', selected: !m.corrections[key] }, 'Automatic'), h('option', { value: 'real', selected: m.corrections[key] === 'real' }, 'Mine'), h('option', { value: 'noise', selected: m.corrections[key] === 'noise' }, 'Not mine'));
-      return h('tr', {}, h('td', {}, x.topic), h('td', { style: 'display:flex;gap:10px;align-items:center' }, h('span', { class: `pill ${tone[x.label]}` }, words[x.label]), sel));
+      return h('tr', {}, h('td', {}, x.topic), h('td', {}, h('div', { style: 'display:flex;gap:10px;align-items:center' }, h('span', { class: `pill ${tone[x.label]}` }, words[x.label]), sel)));
     }),
   );
 }
