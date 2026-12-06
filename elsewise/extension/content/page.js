@@ -45,37 +45,65 @@
     }
   }
 
-  // While reading, people move and rest the pointer: it drifts to a line
-  // they are reading, sits still, moves again. Pick a visible block of text.
-  function readingSpot() {
-    const els = [...document.querySelectorAll('p, li, h2, h3, a, td')].filter((el) => {
-      const r = el.getBoundingClientRect();
-      return r.width > 30 && r.height > 8 && r.top > 0 && r.bottom < window.innerHeight;
-    });
-    if (!els.length) return null;
-    const r = els[Math.floor(Math.random() * els.length)].getBoundingClientRect();
+  // While reading, the pointer mostly rests, now and then moves near what the
+  // eyes are on, and for some people runs along the line being read
+  // (humanInput.js POINTER: the background plans the steps, this carries them
+  // out). The eyes are taken to work down the visible page as time passes.
+  function textBlocks() {
+    return [...document.querySelectorAll('p, li, h2, h3, a, td')]
+      .map((el) => ({ el, r: el.getBoundingClientRect() }))
+      .filter(({ r }) => r.width > 30 && r.height > 8 && r.top > 0 && r.bottom < window.innerHeight);
+  }
+
+  // A visible block of text near where the eyes are (`at`: 0 top .. 1 bottom),
+  // within the persona's usual distance of the pointer's target.
+  function spotNear(at, tightness) {
+    const blocks = textBlocks();
+    if (!blocks.length) return null;
+    const gazeY = window.innerHeight * (0.1 + 0.8 * at);
+    const near = blocks.filter(({ r }) => Math.abs(r.top + r.height / 2 - gazeY) <= tightness);
+    const pool = near.length ? near : blocks;
+    const { r } = pool[Math.floor(Math.random() * pool.length)];
     return { x: r.left, y: r.top, w: Math.min(r.width, 400), h: Math.min(r.height, 40) };
   }
 
-  async function dwell(ms, trusted) {
-    if (!trusted) return sleep(ms);
-    const end = Date.now() + ms;
-    while (Date.now() < end) {
-      // Rest for a while, then sometimes drift the pointer (pointer-as-reading-aid).
-      await sleep(Math.min(end - Date.now(), 1500 + Math.random() * 6000));
-      if (Date.now() < end && Math.random() < 0.45) {
-        const spot = readingSpot();
-        if (spot) await input('hover', { box: spot });
+  async function pointerStep(step, tightness) {
+    const end = Date.now() + step.ms;
+    if (step.kind === 'examine') {
+      const spot = spotNear(step.at, tightness);
+      if (spot) await input('hover', { box: spot });
+    } else if (step.kind === 'trace') {
+      // Along one line: start near its left end, move right in a hop or two.
+      const spot = spotNear(step.at, Math.min(tightness, 120));
+      if (spot) {
+        const h = Math.min(spot.h, 18);
+        for (let i = 0, hops = 2 + Math.floor(Math.random() * 2); i < hops && Date.now() < end; i++) {
+          await input('hover', { box: { x: spot.x + (spot.w * i) / hops, y: spot.y, w: Math.max(8, spot.w / hops / 2), h } });
+        }
       }
     }
+    await sleep(Math.max(0, end - Date.now()));
   }
 
-  async function readPage(plan, trusted) {
-    for (const step of plan) {
+  async function dwell(ms, trusted, steps, tightness) {
+    if (!trusted) return sleep(ms);
+    if (!steps?.length) return sleep(ms);
+    const end = Date.now() + ms;
+    for (const step of steps) {
+      if (Date.now() >= end) break;
+      await pointerStep({ ...step, ms: Math.min(step.ms, end - Date.now()) }, tightness);
+    }
+    await sleep(Math.max(0, end - Date.now()));
+  }
+
+  async function readPage(plan, trusted, pointer) {
+    const tightness = pointer?.tightness || 200;
+    for (const [i, step] of plan.entries()) {
+      const steps = pointer?.steps?.[i];
       if (trusted && step.screen > 0) {
         const target = step.screen * window.innerHeight * (0.85 + Math.random() * 0.25);
         if (await input('wheel', { dy: target - window.scrollY })) {
-          await dwell(step.seconds * 1000, true);
+          await dwell(step.seconds * 1000, true, steps, tightness);
           continue;
         }
         trusted = false; // fall back for the rest of this page
@@ -90,7 +118,7 @@
           await sleep(120 + Math.random() * 380);
         }
       }
-      await dwell(step.seconds * 1000, trusted);
+      await dwell(step.seconds * 1000, trusted, steps, tightness);
     }
   }
 
@@ -354,7 +382,7 @@
           // Never try to solve or get around a bot check: stop and report.
           result.captcha = true;
         } else {
-          await readPage(task.plan, task.trusted);
+          await readPage(task.plan, task.trusted, task.pointer);
           result.ads = sampleAds(task.guard.adClick);
           if (task.kind === 'read') result.page = pageText();
           if (task.pick) {

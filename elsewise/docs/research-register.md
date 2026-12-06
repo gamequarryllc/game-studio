@@ -4,7 +4,7 @@
 
 Every behaviour number Elsewise uses, where it comes from and how strong the evidence is. The data lives in [`research/register.json`](../research/register.json); change it in the same commit as any behaviour number.
 
-**72 entries:** 11 study, 9 derived, 32 tuning, 13 assumption, 7 proposal.
+**72 entries:** 12 study, 9 derived, 32 tuning, 12 assumption, 7 proposal.
 
 **Kinds:** *study*: Number taken directly from a published study. *derived*: Computed from study numbers (interpolated, rescaled or combined). The method is in 'ourValue'. *tuning*: Our own starting value, informed by a study's direction but not its numbers. To be tuned against M4 and the adversary harness. *assumption*: A modelling choice with no direct data. Highest priority to test. *proposal*: A target or threshold we set for ourselves (metrics, gates). Pending sign-off or pre-registration.
 
@@ -110,7 +110,7 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 | **pointer-path**<br>Curvature (0.12) and tremor size are tuning defaults. | Arm movements follow a minimum-jerk (bell-shaped) speed profile. | Minimum-jerk profile on a gently curved path, ~60 Hz samples, sub-pixel tremor. | study | Flash & Hogan (1985), "The coordination of arm movements", J. Neuroscience 5(7) | cited | `extension/engine/humanInput.js` |
 | **pointer-correction** | Aimed movements end with a corrective sub-movement after a primary movement that lands short or long. | Primary movement off by ~7%, then a correction in 70% of moves. | tuning | Meyer et al. (1988), "Optimality in human motor performance", Psychological Review 95(3) | cited | `extension/engine/humanInput.js` |
 | **wheel**<br>Needs a published source or our own recordings. | Typical mouse-wheel behaviour. | 100 px notches in flicks of 2-5, 35-110 ms apart, with rests between flicks. | assumption | _none_ | n/a | `extension/engine/humanInput.js` |
-| **reading-pointer**<br>Red team round 1, finding 8. The rates are ours; the study shows the pointer often follows reading. | People often move and rest the pointer near the text they are reading; it is not still for a whole page. | While reading in real-input mode: rest 1.5-7.5 s, then 45% of the time drift the pointer to a visible block of text. | assumption | Rodden, Fu, Aula & Spiro (2008), "Eye-mouse coordination patterns on web search results pages", CHI EA | cited | `extension/content/page.js` |
+| **reading-pointer**<br>Red team round 1, finding 8; numbers from the habits thread's evidence pass 3. Measured on results pages; used on article pages too. The 'action' phase is the pointer path before a click (mousePath). | On search results pages the pointer rested 58.8% of the time (median 233 px from the eyes), wandered near what was being scanned 32.9% (167 px), moved to act in the second before a click 5.7% (77 px) and followed the text being read 2.5% (150 px). Reading along was 2% of time or less for 22 of 36 people; the most was 8%. The pointer trails the eyes by at least 250 ms, about 700 ms on average, and each person's average distance from the eyes ranged from about 130 to 280 px (36 people, 32 tasks each, 87,227 cursor positions). | Real-input mode, every page read: the background plans pointer episodes for each screen's reading time, drawn so their shares of time follow the study (rest 62%, examine 35%, read along ~3% of the non-click time): rest keeps the pointer still; examine moves it to a visible text block within the persona's own distance (130-280 px, fixed per persona) of where the eyes are, taken to work down the screen and the pointer lagging 250-1150 ms behind; read along hops along one line 2-3 times. 22 in 36 personas read along at most 2% of the time, the others 2-8%. Episode lengths (log-normal medians: rest 3 s, examine 1.2 s, read along 1.6 s) are ours. | study | [Huang, White & Buscher (2012), "User see, user point: gaze and cursor alignment in web search", CHI](https://microsoft.com/en-us/research/wp-content/uploads/2012/01/Final_GazeCursor_CHI12.pdf); Rodden, Fu, Aula & Spiro (2008), "Eye-mouse coordination patterns on web search results pages", CHI EA | checked 2026-12-06 (numbers read in the paper) | `extension/engine/humanInput.js`, `extension/engine/humanInput.js`, `extension/content/page.js` |
 
 ## Measurement
 
@@ -159,5 +159,5 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 
 ## To do
 
-- Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, reading-pointer, lowercase-searches, suggestion-rate, written-session-queue, pace-after-install, named-session-openers, typo-retry, off-hours-when-user-active, writer-repeat-cap.
-- Cited but not yet re-read in the original: 22 of 72.
+- Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, lowercase-searches, suggestion-rate, written-session-queue, pace-after-install, named-session-openers, typo-retry, off-hours-when-user-active, writer-repeat-cap.
+- Cited but not yet re-read in the original: 21 of 72.

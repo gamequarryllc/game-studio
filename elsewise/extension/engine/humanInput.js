@@ -193,3 +193,51 @@ export function clickHoldMs(rng) {
   const [lo, hi] = INPUT_MODEL.clickHoldMs;
   return Math.round(lo + rng.next() * (hi - lo));
 }
+
+// The pointer while reading. Huang, White & Buscher (2012), "User see, user
+// point: gaze and cursor alignment in web search", CHI (36 people, 32 search
+// tasks, 87,227 cursor positions with eye tracking): on a results page the
+// pointer rested 58.8% of the time (median 233 px from the eyes), wandered
+// near what was being scanned 32.9% (167 px), moved to act in the second
+// before a click 5.7% (77 px), and followed the words being read 2.5% of the
+// time (22 of 36 people at most 2%, the most 8%). It trails the eyes by 250 ms
+// or more, about 700 ms on average, and each person's average distance from
+// the eyes was 130-280 px. Episode lengths are our own defaults.
+export const POINTER = {
+  rest: 0.588,
+  examine: 0.329,
+  tightnessPx: [130, 280], // per persona: how close the pointer stays to the eyes
+  lowTracers: 22 / 36, // read along at most 2% of the time
+  traceShare: [[0, 0.02], [0.02, 0.08]],
+  lagMs: [250, 1150], // mean ~700 ms
+  episodeMs: { rest: 3000, examine: 1200, trace: 1600 }, // medians, log-normal sigma 0.5
+};
+
+/** A persona's pointer habits, from its own rng (does not touch persona generation). */
+export function pointerHabits(rng) {
+  const [lo, hi] = POINTER.traceShare[rng.chance(POINTER.lowTracers) ? 0 : 1];
+  return { tightness: Math.round(rng.range(...POINTER.tightnessPx)), trace: rng.range(lo, hi) };
+}
+
+/**
+ * What the pointer does while a page is read for `ms`: [{ kind, ms, at }],
+ * kind 'rest' (stays put), 'examine' (moves near where the eyes are) or
+ * 'trace' (runs along the line being read); `at` is how far down the visible
+ * page the eyes are (0-1) when the move starts, one lag behind the eyes.
+ * Episode kinds are drawn so that their shares of time follow POINTER.
+ */
+export function readingPointerPlan(rng, ms, habits) {
+  const share = { rest: POINTER.rest, examine: POINTER.examine, trace: habits?.trace ?? 0.025 };
+  const kinds = Object.keys(share);
+  const steps = [];
+  let t = 0;
+  while (t < ms) {
+    const kind = rng.weighted(kinds.map((k) => [k, share[k] / POINTER.episodeMs[k]]));
+    const len = Math.max(300, Math.round(logNormal(rng, POINTER.episodeMs[kind], 0.5)));
+    const lag = rng.range(...POINTER.lagMs);
+    const take = Math.min(len, ms - t);
+    steps.push({ kind, ms: take, at: Math.max(0, Math.min(1, (t - lag) / Math.max(1, ms))) });
+    t += take;
+  }
+  return steps;
+}

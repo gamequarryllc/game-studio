@@ -13,7 +13,7 @@ import { cleanHistory, measureUserStyle } from './history.js';
 import { makeRng, randomSeed } from '../engine/rng.js';
 import { MODEL, sampleDwellSeconds, scrollPlan, sampleSerpClicks } from '../engine/behavior.js';
 import { generatePersona, evolvePersona, isRetired, describePersona, typingHabits, regionCities } from '../engine/personas.js';
-import { samplePace } from '../engine/humanInput.js';
+import { samplePace, pointerHabits, readingPointerPlan } from '../engine/humanInput.js';
 import { SUGGEST, suggestPrefix, pickSuggestion, readSuggestionsInPage } from '../engine/suggest.js';
 import { dailyBudget, drawDay, sessionChance } from '../engine/volume.js';
 import { dailyMinutes, dayMinutes, minutesAllowStart } from '../engine/budget.js';
@@ -467,11 +467,14 @@ export async function onTabComplete(tabId, url) {
       s.step === 'serp'
         ? s.serpClicksLeft > 0 && s.pagesLeft > 0
         : s.pagesLeft > 0 && s.depth < MODEL.maxLinkDepth && rng.chance(persona?.habits.followChance ?? MODEL.followLinkChance);
+    // Where the pointer goes while each screen is read (humanInput.js POINTER).
+    const habits = trusted && persona ? pointerHabits(makeRng(`${persona.id}:pointer`)) : null;
     task = {
       kind: s.step,
       token: tk,
       trusted,
       plan,
+      pointer: habits ? { tightness: habits.tightness, steps: plan.map((p) => readingPointerPlan(rng, p.seconds * 1000, habits)) } : null,
       pick: wantsLink,
       keywords: [...tokens(s.queries[s.qi] || ''), ...tokens(s.label || '')],
       rankWeights: MODEL.rankWeights,
