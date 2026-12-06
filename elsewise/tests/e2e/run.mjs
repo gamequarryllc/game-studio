@@ -124,7 +124,7 @@ try {
     const { state: s } = await store('state');
     return s?.personas?.length && s.dayPlan ? s : null;
   }, 70000);
-  assert.ok(state.personas.length >= 3 && state.personas.length <= 6);
+  assert.equal(state.personas.length, 2); // default (round 21 persona-count sweep)
   for (const p of state.personas) for (const i of p.interests) assert.notEqual(i.topicId, 'cycling', `${p.name} has the user's real interest`);
 
   console.log('3. a noise session runs in its own window and respects guardrails');
