@@ -11,8 +11,7 @@ async function render() {
   const paused = st?.paused;
   $('line').replaceChildren();
   const dot = document.createElement('span');
-  dot.className = 'dot';
-  dot.style.background = paused ? 'var(--warn)' : '#12896f';
+  dot.className = paused ? 'dot warn' : 'dot live';
   const word = document.createElement('span');
   word.textContent = paused ? 'Paused' : 'Running';
   $('line').append(dot, word);

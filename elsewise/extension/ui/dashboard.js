@@ -171,7 +171,7 @@ function renderStatus() {
     const r = st.ramp;
     if (r && now < r.start + r.days * DAY) body += ` Warming up: day ${Math.floor((now - r.start) / DAY) + 1} of ${r.days}, so there are fewer sessions for now (a profile that changes overnight stands out).`;
   }
-  fill($('st-line'), h('span', { class: 'dot', style: `background:${tone === 'ok' ? '#12896f' : 'var(--warn)'};box-shadow:0 0 0 5px ${tone === 'ok' ? '#d5ede5' : 'var(--warn-soft)'}` }), h('span', { style: `color:${tone === 'ok' ? 'var(--accent-ink)' : 'var(--warn-ink)'}` }, paused || reasons.length ? 'Paused' : 'Running'));
+  fill($('st-line'), h('span', { class: `dot ${tone === 'ok' ? 'live' : 'warn'}` }), h('span', { class: tone === 'ok' ? '' : 'warn' }, paused || reasons.length ? 'Paused' : 'Running'));
   $('st-title').textContent = title;
   $('st-body').textContent = body;
   $('st-main').textContent = paused ? 'Resume now' : 'Turn off';
@@ -192,7 +192,7 @@ function renderStatus() {
   const p = ses && st.personas.find((x) => x.id === ses.personaId);
   fill(
     $('st-active'),
-    h('div', { class: 'avatar' }, p ? p.name.slice(0, 2).toUpperCase() : '··'),
+    h('div', { class: 'avatar', style: p ? `background:${PALETTE[st.personas.indexOf(p) % PALETTE.length]}` : 'background:var(--rule-soft);color:var(--ink3)' }, p ? p.name.slice(0, 2).toUpperCase() : '··'),
     h('div', { class: 'grow' }, h('div', { class: 'label' }, ses ? 'Active now' : 'Idle'), h('div', { style: 'font-size:16px;font-weight:600;margin-top:2px' }, p ? `${p.name}, ${p.age}: ${ses.label}` : ses ? 'Measurement' : 'No session running'), h('div', { class: 'muted', style: 'margin-top:4px' }, lastLogLine())),
   );
 
@@ -234,14 +234,14 @@ function renderPersonas() {
   } else {
     fill(
       $('persona-list'),
-      list.map((p) => {
+      list.map((p, pi) => {
         const stages = ['broad', 'narrow', 'decision'];
         const si = p.arc ? stages.indexOf(p.arc.stage) : -1;
         const interests = [...p.interests].sort((a, b) => b.weight - a.weight).map((i) => data.topics.find((t) => t.id === i.topicId)?.label).filter(Boolean);
         return h(
           'div',
           { class: 'card', style: 'display:flex;flex-direction:column;gap:10px' },
-          h('div', { style: 'display:flex;gap:12px;align-items:center' }, h('div', { class: 'avatar' }, p.name.slice(0, 2).toUpperCase()), h('div', {}, h('div', { style: 'font-weight:600;font-size:16px' }, `${p.name}, ${p.age}`), h('div', { class: 'muted' }, `${p.lifeStage} · ${p.city}`))),
+          h('div', { style: 'display:flex;gap:12px;align-items:center' }, h('div', { class: 'avatar', style: `background:${PALETTE[pi % PALETTE.length]}` }, p.name.slice(0, 2).toUpperCase()), h('div', {}, h('div', { style: 'font-weight:600;font-size:16px' }, `${p.name}, ${p.age}`), h('div', { class: 'muted' }, `${p.lifeStage} · ${p.city}`))),
           h('div', {}, h('div', { class: 'label' }, 'Storyline'), h('div', { style: 'margin-top:4px' }, p.arc ? p.arc.label : 'Between storylines'), p.arc ? h('div', { class: 'stages', 'aria-label': `Stage: ${p.arc.stage}` }, stages.map((x, i) => h('span', { class: i < si ? 'done' : i === si ? 'now' : '', title: x }))) : null, p.arc ? h('div', { class: 'muted', style: 'margin-top:4px;font-size:12px' }, `${p.arc.stage} stage until ${new Date(p.arc.stageEndsAt).toLocaleDateString()}`) : null),
           h('div', {}, h('div', { class: 'label' }, 'Interests'), h('div', { class: 'chips' }, interests.slice(0, 8).map((t) => h('span', { class: 'chip' }, t)))),
           h('div', { style: 'display:flex;justify-content:space-between;align-items:center' }, h('span', { class: 'muted', style: 'font-size:12px' }, `Retires in ${Math.max(0, Math.round((p.retireAt - now) / DAY))} days · awake ${fmtH(p.rhythm.wake)}–${fmtH(p.rhythm.sleep)}`), h('button', { class: 'btn small', type: 'button', onclick: () => api.runtime.sendMessage({ type: 'veto-persona', personaId: p.id }) }, 'Replace')),
@@ -265,12 +265,12 @@ function renderTree() {
   const userTopics = S.state.userStyle?.topics || [];
   const { nodes, edges, size } = treeLayout({ personas: S.state.personas, topics: data.topics, userTopics, now: Date.now(), size: 760 });
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  const color = (n) => (n.kind === 'interest' ? PALETTE[n.persona % PALETTE.length] : n.kind === 'own' ? '#9aa6a0' : '#16201c');
+  const color = (n) => (n.kind === 'interest' ? PALETTE[n.persona % PALETTE.length] : n.kind === 'own' ? '#a8a294' : '#1a1916');
   const c = size / 2;
   const root = svg('svg', { viewBox: `0 0 ${size} ${size}`, width: '100%', style: 'max-width:760px;height:auto', role: 'img', 'aria-label': 'Tree of persona interests growing out from you' });
   for (const [name, r] of [['near', RINGS.near], ['medium', RINGS.medium], ['far', RINGS.far]]) {
-    root.append(svg('circle', { cx: c, cy: c, r, fill: 'none', stroke: '#dde3df', 'stroke-dasharray': '3 5' }));
-    root.append(svg('text', { x: c + 4, y: c - r - 4, 'font-size': 11, fill: '#5a6761' }, name));
+    root.append(svg('circle', { cx: c, cy: c, r, fill: 'none', stroke: '#d9d4c8', 'stroke-dasharray': '2 6' }));
+    root.append(svg('text', { x: c + 4, y: c - r - 4, 'font-size': 10, fill: '#6c675d', 'font-family': 'Plex Mono, monospace', 'letter-spacing': '.08em' }, name.toUpperCase()));
   }
   for (const e of edges) {
     const a = byId.get(e.from), b = byId.get(e.to);
@@ -282,10 +282,10 @@ function renderTree() {
     const g = svg('g', {});
     const title = n.kind === 'interest' ? `${n.personaName}: ${n.label} (${n.tier}${n.started ? `, ${Math.round(n.ramp * 100)}% grown in` : `, starts in ${n.startsIn} days`})` : n.label;
     g.append(svg('title', {}, title));
-    g.append(svg('circle', { cx: n.x, cy: n.y, r: n.r, fill: n.started === false ? '#fff' : color(n), 'fill-opacity': n.kind === 'interest' ? 0.35 + 0.65 * (n.ramp || 0) : 1, stroke: color(n), 'stroke-dasharray': n.started === false ? '2 2' : null }));
+    g.append(svg('circle', { cx: n.x, cy: n.y, r: n.r, fill: n.started === false ? '#fbfaf6' : color(n), 'fill-opacity': n.kind === 'interest' ? 0.35 + 0.65 * (n.ramp || 0) : 1, stroke: color(n), 'stroke-dasharray': n.started === false ? '2 2' : null }));
     {
       const right = n.x >= c;
-      g.append(svg('text', { x: n.x + (right ? n.r + 4 : -n.r - 4), y: n.y + 4, 'font-size': n.kind === 'you' ? 13 : 11, 'text-anchor': n.kind === 'you' ? 'middle' : right ? 'start' : 'end', fill: n.kind === 'you' ? '#fff' : '#44514b', 'font-weight': n.kind === 'you' ? 600 : 400 }, n.kind === 'you' ? '' : n.label));
+      g.append(svg('text', { x: n.x + (right ? n.r + 4 : -n.r - 4), y: n.y + 4, 'font-size': n.kind === 'you' ? 13 : 11, 'text-anchor': n.kind === 'you' ? 'middle' : right ? 'start' : 'end', fill: n.kind === 'you' ? '#fff' : '#47443d', 'font-weight': n.kind === 'you' ? 600 : 400 }, n.kind === 'you' ? '' : n.label));
     }
     root.append(g);
   }
@@ -302,7 +302,8 @@ const ACT_MODES = [
   ['ads', 'Ads it saw', 'Ads shown to the personas in the last 30 days, newest first. None were clicked. Over the weeks these should drift toward the personas\' interests.'],
   ['log', 'Full log', 'Every action the noise took, newest first. This is also the safety audit trail.'],
 ];
-const PALETTE = ['#0f6e5a', '#4b3a86', '#a3542a', '#1f5f8b', '#7a3b69', '#5b6b1f'];
+// Muted print colours; vermillion is kept for "live" state only.
+const PALETTE = ['#2f6a4c', '#3346a8', '#8f3b6e', '#a2760f', '#1f7584', '#6b5b45'];
 
 function renderActivity() {
   fill($('act-modes'), ACT_MODES.map(([id, label]) => h('button', { class: `btn small ${actMode === id ? 'pri' : ''}`, type: 'button', onclick: () => { actMode = id; renderActivity(); } }, label)));
@@ -339,15 +340,15 @@ function renderStories() {
   fill(
     $('act-stories'),
     list.map((s) => {
-      const p = who[s.personaId] || { name: 'A persona', color: '#666' };
+      const p = who[s.personaId] || { name: 'A persona', color: '#6c675d' };
       const steps = s.steps.sort((a, b) => a.at - b.at);
       return h('div', { class: 'card story' },
         h('div', { class: 'story-head' },
-          h('div', { class: 'avatar', style: `background:${p.color};color:#fff` }, p.name.slice(0, 2).toUpperCase()),
+          h('div', { class: 'avatar', style: `background:${p.color}` }, p.name.slice(0, 2).toUpperCase()),
           h('div', {}, h('div', { style: 'font-weight:600' }, `${p.name}${s.label ? ` · ${s.label}` : ''}`), h('div', { class: 'muted', style: 'font-size:13px' }, time(s.at)))),
         h('div', { class: 'story-steps' },
           steps.map((st) => st.kind === 'search'
-            ? h('div', { class: 'step search' }, h('div', { class: 'q' }, '🔍 ', st.text))
+            ? h('div', { class: 'step search' }, h('div', { class: 'q' }, st.text))
             : h('figure', { class: 'step page', title: st.url },
                 st.img ? h('img', { src: st.img, alt: '', loading: 'lazy' }) : h('div', { class: 'noimg' }, host(st.url).slice(0, 1).toUpperCase()),
                 h('figcaption', {}, h('div', { class: 'tt' }, st.serp ? 'Search results' : st.title || host(st.url)), h('div', { class: 'muted' }, host(st.url))))),
@@ -373,8 +374,8 @@ function renderAdWall() {
     $('act-ads'),
     h('div', { class: 'adwall' },
       unique.map((a) => {
-        const p = who[a.personaId] || { name: '', color: '#666' };
-        return h('div', { class: 'ad', style: `border-top:4px solid ${p.color}` }, h('div', { class: 'ad-dom' }, a.domain || 'ad'), h('div', { class: 'ad-text' }, a.text || '(image ad)'), h('div', { class: 'muted', style: 'font-size:12px;margin-top:auto' }, `${p.name ? `seen by ${p.name} · ` : ''}${time(a.at)}`));
+        const p = who[a.personaId] || { name: '', color: '#6c675d' };
+        return h('div', { class: 'ad', style: `border-left:3px solid ${p.color}` }, h('div', { class: 'ad-dom' }, a.domain || 'ad'), h('div', { class: 'ad-text' }, a.text || '(image ad)'), h('div', { class: 'muted', style: 'font-size:12px;margin-top:auto' }, `${p.name ? `seen by ${p.name} · ` : ''}${time(a.at)}`));
       })),
   );
 }
@@ -445,7 +446,7 @@ function renderMeasurement() {
     labeled.slice(0, 150).map((x) => {
       const key = normalize(x.topic);
       const sel = h('select', { 'aria-label': `Label for ${x.topic}`, onchange: (ev) => api.runtime.sendMessage({ type: 'correct-label', topicKey: key, label: ev.target.value }) }, h('option', { value: 'auto', selected: !m.corrections[key] }, 'Automatic'), h('option', { value: 'real', selected: m.corrections[key] === 'real' }, 'Mine'), h('option', { value: 'noise', selected: m.corrections[key] === 'noise' }, 'Not mine'));
-      return h('tr', {}, h('td', {}, x.topic), h('td', { style: 'display:flex;gap:10px;align-items:center' }, h('span', { class: `pill ${tone[x.label]}` }, words[x.label]), sel));
+      return h('tr', {}, h('td', {}, x.topic), h('td', {}, h('div', { style: 'display:flex;gap:10px;align-items:center' }, h('span', { class: `pill ${tone[x.label]}` }, words[x.label]), sel)));
     }),
   );
 }
@@ -453,7 +454,7 @@ function renderMeasurement() {
 function renderChart() {
   const m = S.measurement;
   const series = data.readers
-    .map((r, i) => ({ r, color: i === 0 ? '#0f6e5a' : '#4b3a86', pts: m.baseline[r.id] ? trend(m.snapshots.filter((s) => s.readerId === r.id), m.baseline[r.id].topics, injected(), m.corrections).filter((p) => p.m1 != null) : [] }))
+    .map((r, i) => ({ r, color: i === 0 ? '#1a1916' : '#3346a8', pts: m.baseline[r.id] ? trend(m.snapshots.filter((s) => s.readerId === r.id), m.baseline[r.id].topics, injected(), m.corrections).filter((p) => p.m1 != null) : [] }))
     .filter((s) => s.pts.length >= 2);
   if (!series.length) return fill($('m-chart'), h('div', { class: 'empty' }, 'The line starts once there is a weekly read after the day-0 snapshot.'));
   const W = 760;
@@ -472,10 +473,10 @@ function renderChart() {
   };
   const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': 'Real-interest share over time', width: '100%' });
   for (const v of [0, 0.3, 0.5, 1]) {
-    svg.append(s('line', { x1: P.l, x2: W - P.r, y1: y(v), y2: y(v), stroke: v === 0.3 ? '#b45309' : '#e4e9e5', 'stroke-dasharray': v === 0.3 ? '4 4' : '' }));
+    svg.append(s('line', { x1: P.l, x2: W - P.r, y1: y(v), y2: y(v), stroke: v === 0.3 ? '#e2461b' : '#e8e4da', 'stroke-dasharray': v === 0.3 ? '4 4' : '' }));
     svg.append(s('text', { x: 4, y: y(v) + 4 }, `${v * 100}%`));
   }
-  svg.append(s('text', { x: W - P.r - 70, y: y(0.3) - 6, fill: '#8a3f06' }, 'target 30%'));
+  svg.append(s('text', { x: W - P.r - 70, y: y(0.3) - 6, fill: '#b3350f' }, 'target 30%'));
   for (const se of series) {
     svg.append(s('polyline', { points: se.pts.map((p) => `${x(p.at)},${y(p.m1)}`).join(' '), fill: 'none', stroke: se.color, 'stroke-width': 2.5 }));
     for (const p of se.pts) svg.append(s('circle', { cx: x(p.at), cy: y(p.m1), r: 3.5, fill: se.color }));
@@ -510,7 +511,7 @@ function renderSettings() {
     h('div', { class: 'setting' }, h('div', {}, h('div', { style: 'font-weight:600' }, label), h('div', { class: 'd' }, desc)), h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: !!s[key], disabled: opts.disabled, 'aria-label': label, onchange: (e) => saveSettings({ [key]: e.target.checked }) }), h('span', {})));
   const select = (key, label, desc, options) =>
     h('div', { class: 'setting' }, h('div', {}, h('div', { style: 'font-weight:600' }, label), h('div', { class: 'd' }, desc)), h('select', { 'aria-label': label, onchange: (e) => saveSettings({ [key]: isNaN(+e.target.value) ? e.target.value : +e.target.value }) }, options.map(([v, l]) => h('option', { value: v, selected: String(s[key]) === String(v) }, l))));
-  const words = h('input', { type: 'text', value: (s.extraBlocked || []).join(', '), placeholder: 'e.g. lottery, crypto', style: 'min-width:260px;min-height:40px;padding:0 10px;border:1px solid #c9d2cd;border-radius:8px', 'aria-label': 'Extra blocked words' });
+  const words = h('input', { type: 'text', value: (s.extraBlocked || []).join(', '), placeholder: 'e.g. lottery, crypto', style: 'min-width:260px', 'aria-label': 'Extra blocked words' });
   fill(
     $('settings-card'),
     toggle('enabled', 'Make noise', 'The main switch.'),

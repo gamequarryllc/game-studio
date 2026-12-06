@@ -6,13 +6,13 @@
 <link rel="icon" href="../icons/icon32.png">
 <link rel="stylesheet" href="style.css">
 </head>
-<body style="background:#0f2e26;color:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh">
-<div style="max-width:520px;padding:32px;text-align:center">
-  <img src="../icons/icon128.png" alt="" style="width:72px;height:72px">
-  <h1 style="font-size:26px;margin:16px 0 10px">This is the Elsewise noise window</h1>
-  <p style="line-height:1.55;color:#b9dcd0">Personas browse here, and only here. Your own windows and tabs are never touched. Between sessions it waits on this page.</p>
-  <p style="line-height:1.55;color:#b9dcd0">You can minimize it, or turn off watch mode in Settings to keep it out of sight. If you close it, it comes back for the next session.</p>
-  <p id="state" style="color:#9fd3c3;font-weight:600"></p>
+<body class="idle">
+<div class="idle-box">
+  <div class="label">Elsewise · noise window</div>
+  <h1>Personas browse here.</h1>
+  <p>Only here. Your own windows and tabs are never touched. Between sessions it waits on this page.</p>
+  <p>You can minimize it, or turn off watch mode in Settings to keep it out of sight. If you close it, it comes back for the next session.</p>
+  <p id="state" class="status-line"></p>
 </div>
 <script type="module" src="idle.js"></script>
 </body>
