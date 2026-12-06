@@ -1788,8 +1788,8 @@
     {
       "id": "persona-count",
       "area": "Personas",
-      "finding": "No study says how many alternative selves best hide one person's interests. Alex asked (2026-12-06) for every mix variable to be defined and tested instead of guessed.",
-      "ourValue": "3 to 6 personas per install, default 4 (the first spec's choice). All share one daily budget, so more personas means fewer searches each, not more noise. At most 2 life-event storylines run at once across all of them (ALT_SELF.maxActiveArcs). To be swept (1-2, 3-6, 8-10) at 67% fake share with the judges before the ship gate sets the default.",
+      "finding": "No study says how many alternative selves best hide one person's interests. Alex asked (2026-12-06) for every mix variable to be defined and tested instead of guessed. Round 21 sweep (67% target fake share, 90-day window, on-device writer, 2 persona draws x 2 users x 2 strict + 2 analyst judges per arm): 1-2 personas: hide 8/8, mask 6/8; 3-6: hide 7/8, mask 3/8; 8-10: hide 7/8, mask 2/8. Hide holds at every count; masking falls as personas are added, because each fake interest gets thinner and the analyst sets thin interests aside as decoys.",
+      "ourValue": "Today 3 to 6 personas per install, default 4 (the first spec's choice). All share one daily budget, so more personas means fewer searches each, not more noise. At most 2 life-event storylines run at once across all of them (ALT_SELF.maxActiveArcs). The sweep favours 1-2; more draws with exactly 1 and exactly 2 decide the fixed default before the ship gate.",
       "kind": "assumption",
       "sources": [],
       "usedIn": [
