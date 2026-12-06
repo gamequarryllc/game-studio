@@ -1633,6 +1633,40 @@
       "verified": "n/a",
       "added": "2026-12-06",
       "notes": "2 things per sitting is a first guess from the judges' reasons, not from measured sessions. Jansen's session lengths still come from the planner; long sittings now shrink when the model only offers rivals."
+    },
+    {
+      "id": "writer-known-site-names",
+      "area": "Detection resistance",
+      "finding": "12-month run (round 19): the small model invented one-word site names (budgetbaker, thriftygirl, instanttax, freedomtax, relocrate, backpackingworld, uxdesignersjobs). Once one was kept it went into the persona's earlier searches and came back with near-certain confidence, so the confidence cut never caught the repeats; strict judges listed these names as the generator's mark. Their first appearance scored -1.0 to -1.9, the same range as real compound names (taxslayer -1.42, freeagent -1.74), so confidence alone can't separate them. The Tranco list ranks the most visited sites, combining four providers and averaging over 30 days so it is hard to game.",
+      "ourValue": "With a pinned Tranco ranking downloaded next to the model (manifest 'names'; SHA-256 checked; turned into known_names.txt of first labels, with and without hyphens), a one-word search of 6 or more letters that is not an everyday word and not a name read on a page or in the interest is kept only if it is a known site name. Without the ranking the check is off.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Le Pochat et al., Tranco: A Research-Oriented Top Sites Ranking Hardened Against Manipulation, NDSS 2019",
+          "url": "https://tranco-list.eu/"
+        },
+        {
+          "cite": "Elsewise red team, search engine round 19",
+          "url": "https://claude.ai/artifact/PFFbjwZfufrrF7KKAiyD2g"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def made_up_site"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def build_known_names"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "len(head) < 6"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06",
+      "notes": "6 letters and the list length (top 1M) are first guesses; a real product name that has no site of its own is lost, which costs only that search."
     }
   ]
 }

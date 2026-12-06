@@ -77,7 +77,8 @@ MODELS = {
 }
 QUANT = re.compile(r"(?i)q4_k_m\.gguf$")
 ALLOWED_HOSTS = ("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com",
-                 "huggingface.co", "hf.co", "cdn-lfs.hf.co", "cdn-lfs-us-1.hf.co", "cas-bridge.xethub.hf.co")
+                 "huggingface.co", "hf.co", "cdn-lfs.hf.co", "cdn-lfs-us-1.hf.co", "cas-bridge.xethub.hf.co",
+                 "tranco-list.eu")
 
 WRITER = {
     "threadsMax": 4,          # never more than this many cores
@@ -287,6 +288,49 @@ def ensure_model(manifest: Dict[str, Any], name: str, progress=None) -> Path:
     if not spec:
         raise RuntimeError(f"no pinned model {name}")
     return download(spec["url"], writer_dir() / "models" / spec["file"], spec["sha256"], spec.get("size"), progress)
+
+
+def build_known_names(src: Path, dest: Path, top: Optional[int] = None) -> int:
+    """A site ranking (Tranco: "rank,domain" lines, plain or zipped) -> the
+    first label of each domain, with and without hyphens, one per line."""
+    if zipfile.is_zipfile(src):
+        with zipfile.ZipFile(src) as z:
+            text = z.read(z.namelist()[0]).decode("utf-8", "replace")
+    else:
+        text = src.read_text(encoding="utf-8", errors="replace")
+    names = set()
+    for i, line in enumerate(text.splitlines()):
+        if top and i >= top:
+            break
+        dom = line.rsplit(",", 1)[-1].strip().lower()
+        label = dom.split(".")[0]
+        if label and label.isascii():
+            names.add(label)
+            names.add(label.replace("-", ""))
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(dest.name + ".part")
+    tmp.write_text("\n".join(sorted(names)) + "\n", encoding="utf-8")
+    os.replace(tmp, dest)
+    global _KNOWN
+    _KNOWN = None
+    return len(names)
+
+
+def ensure_names(manifest: Dict[str, Any]) -> Optional[Path]:
+    """The pinned site ranking, turned into known_names.txt once. Without it
+    (not pinned, or the download failed) the made-up-name check is off."""
+    spec = manifest.get("names") or {}
+    dest = writer_dir() / "known_names.txt"
+    stamp = writer_dir() / "known_names.sha256"
+    if not spec.get("url"):
+        return dest if dest.exists() else None
+    if dest.exists() and stamp.exists() and stamp.read_text(encoding="utf-8").strip() == spec.get("sha256"):
+        return dest
+    raw = download(spec["url"], writer_dir() / "downloads" / spec["file"], spec["sha256"], spec.get("size"))
+    build_known_names(raw, dest, spec.get("top"))
+    stamp.write_text(spec["sha256"], encoding="utf-8")
+    raw.unlink(missing_ok=True)
+    return dest
 
 
 # ---------------------------------------------------------------- server
@@ -552,6 +596,41 @@ def common_words() -> set:
     return _COMMON
 
 
+_KNOWN: Optional[set] = None
+
+
+def known_names() -> set:
+    """Site names from a ranking of the most visited sites (ensure_names);
+    ELSEWISE_KNOWN_NAMES points at another copy for tests and replays. Empty
+    when there is none, which turns the made-up-name check off."""
+    global _KNOWN
+    if _KNOWN is None:
+        path = os.environ.get("ELSEWISE_KNOWN_NAMES") or str(writer_dir() / "known_names.txt")
+        try:
+            _KNOWN = {w for w in Path(path).read_text(encoding="utf-8").split() if w}
+        except OSError:
+            _KNOWN = set()
+    return _KNOWN
+
+
+def made_up_site(low: str, names: set) -> bool:
+    """A one-word search that reads like a site name but is no known site:
+    "budgetbaker", "thriftygirl", "instanttax", "relocrate" (12-month run:
+    each one, once kept, came back in later sessions with full confidence,
+    and judges named them as the generator's mark). Checked only for single
+    words of 6 or more letters that aren't everyday words or names in play
+    (read on a page, or in the interest), against the site ranking. A real
+    name that isn't a site ("fzrox", a fund) is lost too, which costs only
+    that search."""
+    known = known_names()
+    if not known or " " in low:
+        return False
+    head = low.split(".")[0]
+    if len(head) < 6 or not head.isalnum() or head in names or everyday(head) or head in known:
+        return False
+    return True
+
+
 def everyday(w: str) -> bool:
     """An everyday dictionary word, allowing plain endings (recipes, racing)."""
     c = common_words()
@@ -667,7 +746,7 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
             continue
         if glued(low, known) or glued_name(low, interest, read):
             continue
-        if plain_words(q, in_names):
+        if plain_words(q, in_names) or made_up_site(low, in_names):
             continue
         seen.add(low)
         (again if low in prior else out).append(q)
@@ -900,6 +979,11 @@ class Service:
                 mpath = ensure_model(manifest, model, prog("m"))
             else:
                 binary, mpath = ensure_runtime(manifest), ensure_model(manifest, model)
+            try:
+                ensure_names(manifest)
+            except Exception:  # noqa: BLE001 - the check is simply off without it
+                if self.log:
+                    self.log.warning("site ranking unavailable; made-up-name check off")
             self.set(**base, state="writing")
             with Server(binary, mpath, sampling_for(model)) as srv:
                 for f in reqs:
@@ -1052,8 +1136,16 @@ def cli(argv: List[str]) -> int:
     pb.add_argument("--out", required=True, type=Path)
     pb.add_argument("--style", type=Path, help="JSON with meanWords, oneWord, lower, question")
     pb.add_argument("--gpu", action="store_true", help="use the pinned Vulkan build with every layer on the GPU (diagnostics)")
+    pn = sub.add_parser("names", help="build known_names.txt from a site ranking (Tranco CSV or zip)")
+    pn.add_argument("ranking", type=Path)
+    pn.add_argument("--top", type=int)
+    pn.add_argument("--out", type=Path)
     sub.add_parser("clean", help="delete the downloaded runtime and models")
     a = p.parse_args(argv)
+    if a.cmd == "names":
+        n = build_known_names(a.ranking, a.out or writer_dir() / "known_names.txt", a.top)
+        print(f"{n} names")
+        return 0
     if a.cmd == "pin":
         m = pin(a.tag, [x for x in a.models.split(",") if x])
         print(json.dumps(m, indent=2))

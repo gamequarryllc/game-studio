@@ -173,6 +173,33 @@ class WriterTest(unittest.TestCase):
                          ["kia telluride", "kia telluride 2026", "edmunds kia telluride", "honda cr-v"])
         self.assertEqual(writer.parse('["coursera", "udemy", "skillshare", "khan academy"]', 4, []), ["coursera", "udemy"])
 
+    def test_made_up_site_names_are_dropped_when_a_ranking_is_there(self) -> None:
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / "top.csv"
+            src.write_text("1,google.com\n2,taxslayer.com\n3,two-men-and-a-truck.com\n4,bbc.co.uk\n", encoding="utf-8")
+            out = Path(d) / "names.txt"
+            self.assertEqual(writer.build_known_names(src, out), 5)  # google, taxslayer, two-men..., twomenandatruck, bbc
+            old = os.environ.get("ELSEWISE_KNOWN_NAMES")
+            os.environ["ELSEWISE_KNOWN_NAMES"] = str(out)
+            writer._KNOWN = None
+            try:
+                # 12-month run: "budgetbaker" came back again and again once kept
+                self.assertEqual(writer.parse('["taxslayer", "budgetbaker"]', 2, []), ["taxslayer"])
+                self.assertEqual(writer.parse('["twomenandatruck"]', 1, []), ["twomenandatruck"])
+                # short names, several words, sites read on a page, and everyday words aren't checked here
+                self.assertEqual(writer.parse('["irs", "turbo tax deluxe"]', 2, []), ["irs", "turbo tax deluxe"])
+                self.assertEqual(writer.parse('["relocrate"]', 1, [], read=["Relocrate"]), ["relocrate"])
+            finally:
+                if old is None:
+                    os.environ.pop("ELSEWISE_KNOWN_NAMES", None)
+                else:
+                    os.environ["ELSEWISE_KNOWN_NAMES"] = old
+                writer._KNOWN = None
+        # No ranking: the check is off
+        self.assertFalse(writer.made_up_site("budgetbaker", set()) and not writer.known_names())
+
     def test_an_answer_stuck_repeating_itself_is_dropped(self) -> None:
         # Run 11: "springfield springs springs", "satellite" four times
         self.assertEqual(writer.parse('["springfield", "springfield springs", "springfield springs springs"]', 2, []), [])
