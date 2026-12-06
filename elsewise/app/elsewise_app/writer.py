@@ -306,6 +306,23 @@ def threads() -> int:
     return max(1, min(WRITER["threadsMax"], (os.cpu_count() or 2) // 2))
 
 
+# server.log sits on disk next to the model. At llama-server's default
+# verbosity it holds start-up and timing lines only; verbose modes log every
+# request body (persona, interest, the searches written). So no verbose flag
+# is ever passed, and LLAMA_ARG_* / LLAMA_LOG_* variables, which llama.cpp
+# reads as flags, are dropped from its environment (threat map round 6).
+def server_args(binary: Path, model: Path, port: int, key: str, gpu: bool = False) -> List[str]:
+    cmd = [str(binary), "-m", str(model), "--host", "127.0.0.1", "--port", str(port),
+           "-c", str(WRITER["contextTokens"]), "-t", str(threads()), "-np", "1", "--api-key", key]
+    if gpu:
+        cmd += ["-ngl", "999"]  # every layer on the GPU
+    return cmd
+
+
+def server_env(base: Dict[str, str]) -> Dict[str, str]:
+    return {k: v for k, v in base.items() if not k.startswith(("LLAMA_ARG_", "LLAMA_LOG_"))}
+
+
 class Server:
     """llama-server on 127.0.0.1 for the length of one batch."""
 
@@ -326,11 +343,8 @@ class Server:
         self.stop()
 
     def start(self) -> None:
-        cmd = [str(self.binary), "-m", str(self.model), "--host", "127.0.0.1", "--port", str(self.port),
-               "-c", str(WRITER["contextTokens"]), "-t", str(threads()), "-np", "1", "--api-key", self.key]
-        if self.gpu:
-            cmd += ["-ngl", "999"]  # every layer on the GPU
-        env = dict(os.environ)
+        cmd = server_args(self.binary, self.model, self.port, self.key, self.gpu)
+        env = server_env(os.environ)
         libdir = str(self.binary.parent)
         for var in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"):
             env[var] = libdir + (os.pathsep + env[var] if env.get(var) else "")

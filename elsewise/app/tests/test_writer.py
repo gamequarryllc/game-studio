@@ -300,6 +300,16 @@ class ServerTest(unittest.TestCase):
                 os.environ.pop("ELSEWISE_HOME", None)
 
 
+class ServerLogTest(unittest.TestCase):
+    def test_server_log_never_gets_request_text(self) -> None:
+        # Verbose modes would write every prompt and answer to server.log (threat map round 6).
+        cmd = writer.server_args(Path("/x/llama-server"), Path("/x/m.gguf"), 4242, "k", gpu=True)
+        verbose = {"-v", "--verbose", "-lv", "--log-verbosity", "--log-verbose", "--verbose-prompt", "--log-file", "--slots", "--metrics"}
+        self.assertFalse(verbose & set(cmd), cmd)
+        env = writer.server_env({"PATH": "/bin", "LLAMA_ARG_VERBOSE": "1", "LLAMA_LOG_VERBOSITY": "9", "HOME": "/h"})
+        self.assertEqual(env, {"PATH": "/bin", "HOME": "/h"})
+
+
 class ServiceTest(unittest.TestCase):
     @unittest.skipIf(sys.platform.startswith("win"), "needs a POSIX script as the server binary")
     def test_request_to_response_through_files(self) -> None:
