@@ -70,6 +70,9 @@ try {
       throw new Error('The extension did not load. Branded Google Chrome 137+ ignores --load-extension; use Chromium or Chrome for Testing (npx @puppeteer/browsers install chrome@stable).');
     });
   const sw = await swTarget.worker();
+  // The worker target can show up a moment before the extension's APIs are
+  // bound in it; evaluating then fails with "chrome is not defined" (a CI flake).
+  for (let i = 0; i < 30 && !(await sw.evaluate(() => typeof chrome !== 'undefined' && !!chrome.storage?.local).catch(() => false)); i++) await sleep(500);
   const store = (keys) => sw.evaluate((k) => chrome.storage.local.get(k), keys);
   const waitFor = async (what, fn, ms) => {
     const t0 = Date.now();
