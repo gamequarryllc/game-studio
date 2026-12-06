@@ -132,6 +132,19 @@ export function planDay(persona, dayStart, rng, { intensity = 1, isWeekend = fal
       if (fit >= HOUR_FIT.offDayMin) slots.push([h, HOUR_FIT.offDay * fit]);
     }
   }
+  // Round 22: with the persona's own day shape, persona searches still sat
+  // in other hours than the owner's (hour-of-day distance 0.41-0.48; none
+  // after midnight for an owner with a fifth of their activity then), and a
+  // year-long judge said so. Blend in the user's own hour shares directly.
+  if (Array.isArray(hours) && hours.length === 24 && HOUR_FIT.follow > 0) {
+    const sum = slots.reduce((a, [, w]) => a + w, 0) || 1;
+    const share = (i) => (hours[(i + 23) % 24] + 4 * hours[i] + hours[(i + 1) % 24]) / 6 + HOUR_FIT.userFloor;
+    const us = [];
+    for (let q = 0; q < 96; q++) us.push([wake + q / 4, share(Math.floor(wake + q / 4) % 24)]);
+    const usum = us.reduce((a, [, w]) => a + w, 0) || 1;
+    for (const sl of slots) sl[1] = (1 - HOUR_FIT.follow) * (sl[1] / sum);
+    for (const [h, w] of us) slots.push([h, HOUR_FIT.follow * (w / usum)]);
+  }
   const gap = MODEL.minSessionGapMinutes / 60;
   const picked = [];
   let guard = 0;
@@ -149,7 +162,7 @@ export function planDay(persona, dayStart, rng, { intensity = 1, isWeekend = fal
  * install), each slot is weighted by how active the user is then, smoothed
  * over neighbouring hours, with a small floor so no hour is impossible.
  */
-export const HOUR_FIT = { floor: 0.05, offDay: 0.5, offDayMin: 0.25 };
+export const HOUR_FIT = { floor: 0.05, offDay: 0.5, offDayMin: 0.25, follow: 0.7, userFloor: 0 };
 export function hourFit(hours, h) {
   if (!Array.isArray(hours) || hours.length !== 24) return 1;
   const max = Math.max(...hours) || 1;

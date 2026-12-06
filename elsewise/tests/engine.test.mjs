@@ -161,6 +161,23 @@ test('personas retire', () => {
   assert.equal(isRetired(p, now + 300 * DAY), true);
 });
 
+test("persona hours follow the user's own hour shares (round 22)", () => {
+  // An owner active late at night: a fifth of activity around midnight, the rest at 22:00.
+  const hours = new Array(24).fill(0);
+  hours[0] = 0.2; hours[22] = 0.8;
+  let night = 0, all = 0;
+  for (let s = 0; s < 60; s++) {
+    const day = new Date(2026, 11, 7).getTime();
+    const p = generatePersona(data, { now: day, seed: 300 + s, blocked });
+    for (const t of planDay(p, day, makeRng(s), { intensity: 1, hours })) {
+      const h = new Date(t).getHours();
+      all++;
+      if (h <= 1) night++;
+    }
+  }
+  assert.ok(night / all > 0.08, `some sessions after midnight: ${night}/${all}`);
+});
+
 test('day plans stay inside waking hours with 30-minute gaps', () => {
   const day = new Date(2026, 11, 7).getTime(); // a Monday, local midnight
   for (let s = 0; s < 40; s++) {

@@ -1924,6 +1924,22 @@
       ],
       "verified": "n/a",
       "added": "2026-12-06"
+    },
+    {
+      "id": "hour-follow",
+      "area": "Timing",
+      "finding": "With only each persona's own day shape, scaled by the user's hour fit, persona searches still sat in other hours than the owner's. In year-long sims the hour-of-day distance was 0.41-0.48, with almost none after midnight for an owner who had a fifth of their activity then. A round 22 judge said persona searches 'appear only between about 08:00 and 23:00'. Blending in the user's own hour shares (no floor) brought the distance to 0.25-0.32 at 0.7, and the night share to 0.11-0.28 against the owner's 0.10-0.22. With a small floor, 0.5 gave 0.27-0.40 and 0.9 gave 0.26-0.29.",
+      "ourValue": "When the user's hour profile is known (local history before install), 70% of the session-start weight follows the user's own hour shares (lightly smoothed; an hour the user is never active gets nothing) and 30% follows the persona's day shape (HOUR_FIT.follow = 0.7). This is a tuning value, picked on the simulator's hour distance across two user styles and two draws.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "follow: 0.7"
+        }
+      ],
+      "verified": "checked 2026-12-06 (simulator hour distance, year-long sims, styles t90 and chrome, seeds 3 and 5)",
+      "added": "2026-12-06"
     }
   ]
 }
