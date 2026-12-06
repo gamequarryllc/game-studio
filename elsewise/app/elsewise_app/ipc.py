@@ -7,6 +7,9 @@ They share two things in the data folder:
   commands/     one small JSON file per command from the tray (pause, resume...)
   conditions.json  written by the tray app: battery, metered, CPU and so on,
                    for a host inside a Flatpak sandbox that can't see them itself
+  writer-requests/ written by the host: sessions the extension wants written
+  writer-responses/ written by the tray app: the written searches
+  writer.json      written by the tray app: the on-device writer's state
 A Flatpak browser's host keeps these files in a folder inside the browser's
 own area (paths.shared_dirs), so the browser's sandbox stays closed.
 Every write is atomic (write a temp file, then rename), so no locking is needed.
@@ -118,3 +121,60 @@ def take_commands(max_age: float = 600) -> List[Dict[str, Any]]:
         if body and now - float(body.get("at", 0)) <= max_age:
             out.append(body)
     return out
+
+
+# ---------------------------------------------------------------- writer
+# The on-device writer (writer.py) runs in the tray app; requests and answers
+# go through small files, like commands. Only persona text, never the user's.
+
+def write_writer_request(body: Dict[str, Any]) -> None:
+    """Host: queue a batch of sessions to write."""
+    d = paths.data_dir() / "writer-requests"
+    d.mkdir(parents=True, exist_ok=True)
+    write_json_atomic(d / f"{int(time.time() * 1000)}-{uuid.uuid4().hex[:8]}.json", {**body, "at": time.time()})
+
+
+def pending_writer_requests(max_age: float = 12 * 3600) -> List[Path]:
+    """Tray: request files in every host folder, oldest first. Stale ones are removed."""
+    out = []
+    now = time.time()
+    for d in paths.shared_dirs():
+        for f in sorted((d / "writer-requests").glob("*.json")):
+            body = read_json(f)
+            if not isinstance(body, dict) or now - float(body.get("at", 0)) > max_age:
+                f.unlink(missing_ok=True)
+                continue
+            out.append(f)
+    return out
+
+
+def write_writer_response(request: Path, results: List[Dict[str, Any]]) -> None:
+    """Tray: answer a request next to it, then remove the request."""
+    d = request.parent.parent / "writer-responses"
+    d.mkdir(parents=True, exist_ok=True)
+    write_json_atomic(d / request.name, {"results": results, "at": time.time()})
+    request.unlink(missing_ok=True)
+
+
+def take_writer_responses() -> List[Dict[str, Any]]:
+    """Host: read and remove written answers, oldest first."""
+    out = []
+    for f in sorted((paths.data_dir() / "writer-responses").glob("*.json")):
+        body = read_json(f)
+        f.unlink(missing_ok=True)
+        if isinstance(body, dict) and isinstance(body.get("results"), list):
+            out.append(body)
+    return out
+
+
+def write_writer_status(st: Dict[str, Any]) -> None:
+    body = {**st, "at": time.time()}
+    for d in paths.shared_dirs():
+        write_json_atomic(d / "writer.json", body)
+
+
+def read_writer_status(max_age: float = 600) -> Optional[Dict[str, Any]]:
+    body = read_json(paths.data_dir() / "writer.json")
+    if not isinstance(body, dict) or time.time() - float(body.get("at", 0)) > max_age:
+        return None
+    return body

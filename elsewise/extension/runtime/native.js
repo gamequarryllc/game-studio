@@ -1,7 +1,8 @@
 // Link to the optional background app (native messaging). The app tells the
 // extension about the computer (battery, metered network, CPU, calls) and
-// passes on tray commands. Without the app the extension still works; it
-// just cannot open the browser when it is closed.
+// passes on tray commands and the on-device writer's searches. Without the
+// app the extension still works; it just cannot open the browser when it is
+// closed, and searches come from templates.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { api } from './api.js';
@@ -10,7 +11,7 @@ export const HOST_NAME = 'elsewise.native_host';
 
 let port = null;
 let lastTry = 0;
-let handlers = { onConditions: () => {}, onCommand: () => {} };
+let handlers = { onConditions: () => {}, onCommand: () => {}, onWriter: () => {}, onWritten: () => {} };
 
 export function setNativeHandlers(h) {
   handlers = { ...handlers, ...h };
@@ -36,6 +37,8 @@ export function connectNative() {
       pending.delete(msg.id);
     } else if (msg?.type === 'conditions') handlers.onConditions(msg);
     else if (msg?.type === 'command') handlers.onCommand(msg);
+    else if (msg?.type === 'writer') handlers.onWriter(msg);
+    else if (msg?.type === 'written') handlers.onWritten(msg);
   });
   port.onDisconnect.addListener(() => {
     port = null;

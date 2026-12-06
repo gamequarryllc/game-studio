@@ -1042,6 +1042,31 @@
       "notes": "To be tuned against the judge."
     },
     {
+      "id": "written-session-queue",
+      "area": "Detection resistance",
+      "finding": "A session must never wait on the model, and written sessions should develop an interest over weeks rather than repeat it.",
+      "ourValue": "The extension keeps 2 written sessions ready per persona interest (its arc plus its 4 strongest interests), asks the background app at most every 15 minutes, re-asks after 12 hours without an answer, and drops written sessions older than 21 days. Each request carries the persona's last 12 searches on the interest plus anything still queued, and up to 6 names read on pages. Session length n is drawn from the same queries-per-session distribution as template sessions. Written sessions are typed as written (no template restyling or planted typos), as in the judged round 8 data; repeats of earlier searches only at the user's own repeat rate.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/written.js",
+          "symbol": "export const WRITTEN"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "ASK_EVERY = 15 * MIN"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "opts.writtenFor"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06",
+      "notes": "Falls back to templates whenever no written session is ready."
+    },
+    {
       "id": "noise-volume",
       "area": "Detection resistance",
       "finding": "Round 5: going from a few searches a week to about 20 a day let an AI judge flag everything after install day (J 0.98).",

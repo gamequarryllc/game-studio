@@ -10,6 +10,9 @@ DEFAULTS: Dict[str, Any] = {
     "launch_when_closed": True,
     "launch_hours": [8, 23],  # only open the browser between these local hours
     "check_seconds": 60,
+    "writer": True,  # on-device search writer, when a model is pinned for this computer
+    "writer_model": None,  # None = the manifest's default
+    "writer_local_manifest": False,  # testing: use a manifest made by `writer pin`
 }
 
 

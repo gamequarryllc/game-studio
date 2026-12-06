@@ -21,6 +21,7 @@ export const DEFAULT_SETTINGS = {
   pausedUntil: 0,
   adClicks: false, // v1: always off, the switch is disabled in the UI
   trustedInput: true, // real browser input in the noise tab (Chrome-based only); switch in Settings
+  writer: true, // searches written by the background app's on-device model, when it has one (round 8)
 };
 
 export const INTENSITY = { low: 0.5, medium: 1, high: 1.5 };
@@ -35,6 +36,8 @@ export function emptyState() {
     counters: null, // { date, searches: { [personaId]: n }, total }
     daily: {}, // { 'YYYY-MM-DD': { sessions, searches, pages, bytes, captchas } }
     session: null,
+    written: { queue: {}, pending: {}, lastAsk: 0 }, // on-device writer (engine/written.js)
+    writerStatus: null, // the background app's writer: { available, state, model, modelMb, progress }
     noise: { windowId: null, tabId: null },
     backoff: {}, // { engineId: untilTs }
     conditions: { native: false, at: 0 },

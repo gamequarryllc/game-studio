@@ -4,6 +4,7 @@
 import { api } from './runtime/api.js';
 import { tick, onTabComplete, onPageDone, onNoiseTabClosed, vetoPersona, correctLabel, runMeasurementNow, runSessionNow, cleanStoredReads, statusSummary, endSession, onInput, onNoiseUrl } from './runtime/engine.js';
 import { read, emptyState, updateState, getSettings, log, DEFAULT_SETTINGS } from './runtime/store.js';
+import { addWritten } from './engine/written.js';
 import { applyWatchMode, adoptIdleTab } from './runtime/noiseWindow.js';
 import { connectNative, sendNative, setNativeHandlers } from './runtime/native.js';
 
@@ -129,6 +130,14 @@ setNativeHandlers({
   onConditions: (c) =>
     updateState((s) => {
       s.conditions = { native: true, at: Date.now(), onBattery: !!c.onBattery, metered: !!c.metered, cpuHigh: !!c.cpuHigh, fullscreen: !!c.fullscreen, inCall: !!c.inCall };
+    }),
+  onWriter: (w) =>
+    updateState((s) => {
+      s.writerStatus = { available: !!w.available, state: String(w.state || ''), model: w.model || null, modelMb: w.modelMb || null, progress: w.progress ?? null, error: w.error || null, at: Date.now() };
+    }),
+  onWritten: (m) =>
+    updateState((s) => {
+      s.written = addWritten(s.written || {}, Array.isArray(m.results) ? m.results : [], Date.now());
     }),
   onCommand: async (c) => {
     const settings = await getSettings();

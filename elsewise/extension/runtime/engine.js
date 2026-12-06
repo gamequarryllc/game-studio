@@ -21,7 +21,9 @@ import { blockedTermList, urlMatches, isBlocked, tokens } from '../engine/text.j
 import { sampleAdsInFrame } from '../content/ads.js';
 import { trustedAvailable, click as trustedClick, wheel as trustedWheel, hover as trustedHover, type as trustedType, detach as trustedDetach } from './trustedInput.js';
 import { captureThumb } from './thumbs.js';
-import { userIdleMs } from './native.js';
+import { userIdleMs, nativeConnected, sendNative } from './native.js';
+import { writtenKey, peekWritten, dropWritten, wantedTasks, markPending, pruneWritten, rememberByKey } from '../engine/written.js';
+import { targetStyle } from '../engine/userStyle.js';
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
@@ -212,6 +214,7 @@ export async function tick(opts = {}) {
 
   await maintainPersonas(settings, data, now);
   await ensureDayPlan(settings, now, data.guardrails.limits.maxSearchesPerDayTotal);
+  await askWriter(settings, data, now);
 
   state = await read('state', emptyState);
   const item = await nextDueItem(now);
@@ -237,7 +240,8 @@ export async function tick(opts = {}) {
   const engineRest = state.backoff?.[persona.habits.engine] > now;
 
   const userStyle = state.userStyle;
-  const plan = engineRest || skipForVolume ? null : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle, burst: (state.counters?.budget || 0) / Math.max(1, state.counters?.budgetMean || 0) });
+  const writtenFor = settings.writer ? (learnKey) => peekWritten(state.written, writtenKey(persona.id, learnKey), now) : null;
+  const plan = engineRest || skipForVolume ? null : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle, writtenFor, burst: (state.counters?.budget || 0) / Math.max(1, state.counters?.budgetMean || 0) });
   await updateState((s) => {
     const it = s.dayPlan.items.find((i) => i.personaId === item.personaId && i.at === item.at);
     if (it) it.done = true;
@@ -245,7 +249,11 @@ export async function tick(opts = {}) {
   if (!plan) return;
   await updateState((s) => {
     const p = s.personas.find((x) => x.id === plan.personaId);
-    if (p) p.recent = rememberSearches(p.recent, plan.searched, now);
+    if (p) {
+      p.recent = rememberSearches(p.recent, plan.searched, now);
+      p.byKey = rememberByKey(p.byKey, plan.learnKey, plan.searched);
+    }
+    if (plan.written) s.written = dropWritten(s.written || {}, writtenKey(plan.personaId, plan.learnKey), plan.written);
   });
   // The alarm fires on the minute; start a few seconds later so session
   // starts don't line up with a fixed period (rule T1).
@@ -253,6 +261,23 @@ export async function tick(opts = {}) {
   const again = await read('state', emptyState);
   if (again.session) return;
   await startSession(plan, settings, data);
+}
+
+// Ask the background app's on-device writer for sessions ahead of time, so a
+// session never waits on the model (engine/written.js).
+const ASK_EVERY = 15 * MIN;
+async function askWriter(settings, data, now) {
+  const state = await read('state', emptyState);
+  if (!settings.writer || !nativeConnected() || !state.writerStatus?.available) return;
+  if (now - (state.written?.lastAsk || 0) < ASK_EVERY) return;
+  const written = pruneWritten(state.written || {}, state.personas.map((p) => p.id), now);
+  const tasks = wantedTasks(state.personas, data, rng, now, written).slice(0, 24);
+  const target = targetStyle(state.userStyle);
+  const style = { oneWord: target.oneWord, lower: target.lower, question: target.question, ...(state.userStyle?.n ? { meanWords: state.userStyle.meanWords } : {}) };
+  if (tasks.length) sendNative({ type: 'write', tasks, style });
+  await updateState((s) => {
+    s.written = { ...markPending(written, tasks, now), lastAsk: now };
+  });
 }
 
 async function nextDueItem(now) {
@@ -280,6 +305,7 @@ async function startSession(plan, settings, data) {
     personaName: plan.personaName,
     label: plan.label,
     learnKey: plan.learnKey || null,
+    written: !!plan.written,
     queries: plan.queries,
     engineId: plan.engineId,
     qi: 0,
@@ -301,7 +327,7 @@ async function startSession(plan, settings, data) {
     s.session = session;
     bumpDaily(s, 'sessions');
   });
-  await log({ type: 'session', personaId: plan.personaId, sessionId: session.id, label: plan.label, text: `${plan.personaName} woke up: ${plan.label}` });
+  await log({ type: 'session', personaId: plan.personaId, sessionId: session.id, label: plan.label, text: `${plan.personaName} woke up: ${plan.label}${plan.written ? ' (searches written on this computer)' : ''}` });
   const persona = (await read('state', emptyState)).personas.find((p) => p.id === plan.personaId);
   const regs = (persona?.regulars || []).filter((r) => !isBlocked(r.url, blockedFor(data, settings)) && !urlMatches(r.url, data.guardrails.neverFollowUrl.patterns));
   if (regs.length && rng.chance(REGULARS.visitChance)) {

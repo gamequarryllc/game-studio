@@ -2,8 +2,9 @@
 """Native messaging host. The browser starts this when the extension
 connects, and talks to it over stdin/stdout (4-byte length + JSON).
 
-  extension -> host: hello, status
-  host -> extension: conditions (every 30 s), command (from the tray app)
+  extension -> host: hello, status, idle, write (sessions for the on-device writer)
+  host -> extension: conditions (every 30 s), command (from the tray app),
+                     writer (the writer's state), written (written searches)
 """
 import json
 import struct
@@ -64,10 +65,15 @@ class Host:
             self.last_status = {"extensionVersion": msg.get("version"), "connectedAt": time.time()}
             ipc.write_status(self.last_status)
             self.send({"type": "conditions", **current_conditions()})
+            self.send({"type": "writer", **(ipc.read_writer_status() or {"available": False, "state": "unknown"})})
         elif t == "idle":
             # Only how long since the last keyboard or mouse input; never which keys.
             ms = ipc.read_idle() if paths.in_sandbox() else idle.input_idle_ms()
             self.send({"type": "idle", "id": msg.get("id"), "ms": ms})
+        elif t == "write":
+            tasks = [x for x in msg.get("tasks") or [] if isinstance(x, dict)][:40]
+            if tasks:
+                ipc.write_writer_request({"tasks": tasks, "style": msg.get("style") or {}})
         elif t == "status":
             self.last_status.update({k: v for k, v in msg.items() if k != "type"})
             ipc.write_status(self.last_status)
@@ -88,8 +94,11 @@ class Host:
         while self.alive:
             for cmd in ipc.take_commands():
                 self.send(cmd)
+            for body in ipc.take_writer_responses():
+                self.send({"type": "written", "results": body["results"]})
             if time.time() >= next_conditions:
                 self.send({"type": "conditions", **current_conditions()})
+                self.send({"type": "writer", **(ipc.read_writer_status() or {"available": False, "state": "unknown"})})
                 ipc.write_status(self.last_status)  # heartbeat
                 next_conditions = time.time() + CONDITIONS_EVERY
             time.sleep(COMMAND_POLL)

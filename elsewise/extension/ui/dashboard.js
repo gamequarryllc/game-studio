@@ -487,6 +487,23 @@ function renderChart() {
   fill($('m-chart'), svg);
 }
 
+function writerText(w) {
+  if (!w || Date.now() - (w.at || 0) > 10 * 60000) return 'Needs the background app.';
+  const size = w.modelMb ? ` (${(w.modelMb / 1000).toFixed(1)} GB download, once)` : '';
+  const states = {
+    ready: `Ready: ${w.model}.`,
+    writing: `Writing searches now (${w.model}).`,
+    not_downloaded: `Downloads ${w.model}${size} the first time it is needed.`,
+    downloading: `Downloading ${w.model}: ${Math.round((w.progress || 0) * 100)}%.`,
+    waiting_network: `Waiting for a non-metered connection to download ${w.model}${size}.`,
+    waiting_battery: 'Waiting: battery low.',
+    off: 'Turned off in the background app.',
+    unavailable: 'No model for this computer yet; templates are used.',
+    error: `Not working right now (${w.error || 'error'}); templates are used.`,
+  };
+  return states[w.state] || 'Starting.';
+}
+
 function renderSettings() {
   const s = S.settings;
   const toggle = (key, label, desc, opts = {}) =>
@@ -502,6 +519,7 @@ function renderSettings() {
     select('ageBand', 'Your age range (optional)', 'Personas are other versions of you, so they keep to your stage of life: your age range or the one next to it. Stays on this computer. Applies to new personas.', [['', 'Not set'], ...data.ageBands.map((b) => [b.id, b.id])]),
     select('volume', 'Noise volume', 'Natural starts at about your own search rate and grows to about 3 times it over 3 months. More noise shifts your ad profile faster, but it is also easier to spot: a sudden jump in searches stands out. Daily caps always apply.', [['natural', 'Natural (recommended)'], ['more', 'More (3 to 10 times your rate)'], ['max', 'Maximum (up to the daily caps from day one)']]),
     toggle('cleanHistory', 'Remove noise from my history', 'Off by default. Removes noise pages from your browser history after each session; pages you visited yourself are never removed. Warning: if Chrome Sync includes history, the deletions also reach your Google account and show exactly which visits were noise. Only turn this on if history sync is off.'),
+    toggle('writer', 'On-device search writer', `${writerText(S.state.writerStatus)} A small language model in the background app writes the personas' searches so they read like a person's, not a template's. It runs on this computer at the lowest priority; it never sees your own searches. Without it, searches come from templates.`),
     toggle('adClicks', 'Ad clicks', 'Always off in this version. Elsewise never clicks ads.', { disabled: true }),
     // Real input: the "debugger" permission is granted at install; this switch turns it off.
     h('div', { class: 'setting' }, h('div', {}, h('div', { style: 'font-weight:600' }, 'Real input'), h('div', { class: 'd' }, 'Personas type searches, scroll with the wheel and click links with real browser input in their own tab, instead of script. It never moves your pointer or types into your windows. Chrome shows a "debugging this browser" bar while it runs; cancelling it switches back. Chrome-based browsers only. Same caps and bot-check stops as always.')), h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: !!s.trustedInput, disabled: !navigator.userAgent.includes('Chrome'), 'aria-label': 'Real input', onchange: async (e) => {

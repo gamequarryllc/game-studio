@@ -1,0 +1,90 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadData } from './helpers.mjs';
+import { generatePersona } from '../extension/engine/personas.js';
+import { planSession } from '../extension/engine/planner.js';
+import { makeRng } from '../extension/engine/rng.js';
+import { blockedTermList } from '../extension/engine/text.js';
+import { WRITTEN, writtenKey, wantedTasks, markPending, addWritten, peekWritten, dropWritten, pruneWritten, rememberByKey, cleanQueries, personaLine } from '../extension/engine/written.js';
+
+const data = loadData();
+const blocked = blockedTermList(data.guardrails);
+const now = Date.UTC(2026, 11, 5, 18);
+const DAY = 86400000;
+
+test('asks for a few sessions per persona interest, and not twice while waiting', () => {
+  const personas = [1, 2, 3].map((s) => generatePersona(data, { now: now - 40 * DAY, seed: 900 + s, blocked }));
+  const tasks = wantedTasks(personas, data, makeRng(1), now, {});
+  assert.ok(tasks.length > 0);
+  for (const p of personas) {
+    const mine = tasks.filter((t) => t.key.startsWith(`${p.id}|`));
+    const keys = new Set(mine.map((t) => t.key));
+    assert.ok(keys.size <= WRITTEN.keysPerPersona);
+    for (const k of keys) assert.equal(mine.filter((t) => t.key === k).length, WRITTEN.perKey);
+    for (const t of mine) {
+      assert.equal(t.persona, personaLine(p));
+      assert.ok(t.n >= 1 && t.n <= 8);
+      assert.ok(typeof t.interest === 'string' && t.interest.length);
+    }
+  }
+  const pending = markPending({}, tasks, now);
+  assert.equal(wantedTasks(personas, data, makeRng(2), now + 60000, pending).length, 0);
+  // Unanswered requests are asked again later.
+  assert.equal(wantedTasks(personas, data, makeRng(3), now + (WRITTEN.pendingHours + 1) * 3600e3, pending).length, tasks.length);
+});
+
+test('answers fill the queue; a planned session uses them as written', () => {
+  const p = generatePersona(data, { now: now - 40 * DAY, seed: 77, blocked });
+  const t = wantedTasks([p], data, makeRng(1), now, {});
+  let written = markPending({}, t, now);
+  written = addWritten(written, t.map((x, i) => ({ id: x.id, queries: [`written ${i} a`, `written ${i} b`, `Written ${i} A`] })), now);
+  assert.equal(Object.keys(written.pending).length, 0);
+  for (const list of Object.values(written.queue)) for (const s of list) assert.equal(s.queries.length, 2); // case-insensitive duplicate dropped
+  let used = 0;
+  for (let s = 0; s < 40; s++) {
+    const plan = planSession(p, data, makeRng(s), { now, blocked, searchesLeft: 15, writtenFor: (lk) => peekWritten(written, writtenKey(p.id, lk), now) });
+    if (!plan) continue;
+    if (plan.written) {
+      used++;
+      assert.deepEqual(plan.queries, plan.written.queries);
+      assert.ok(plan.queries.every((q) => q.startsWith('written')));
+    } else assert.ok(!plan.queries.some((q) => q.startsWith('written')));
+  }
+  assert.ok(used > 0, 'some sessions land on a written interest');
+});
+
+test('written searches the persona already made, or blocked ones, are not retyped', () => {
+  const p = generatePersona(data, { now: now - 40 * DAY, seed: 78, blocked });
+  const session = { queries: ['already done', 'fresh one'], at: now };
+  p.recent = { 'already done': now - DAY };
+  let fresh = 0;
+  let repeats = 0;
+  for (let s = 0; s < 60; s++) {
+    const plan = planSession(p, data, makeRng(s), { now, blocked, searchesLeft: 15, userStyle: { n: 1000, repeat: 0, oneWord: 0.3, lower: 0.9, question: 0 }, writtenFor: () => session });
+    if (plan?.written) {
+      fresh++;
+      if (plan.queries.includes('already done')) repeats++; // only at the user's own (here ~1%) repeat rate
+    }
+  }
+  assert.ok(fresh > 0);
+  assert.ok(repeats <= 2, `repeats ${repeats}`);
+  assert.deepEqual(cleanQueries(['ok', 'x'.repeat(120), 'a b c d e f g h i j k l m', 'OK', 42], blocked), ['ok']);
+});
+
+test('used and stale sessions leave the queue; history per interest is kept short', () => {
+  const key = 'p1|topic:x';
+  const a = { queries: ['a'], at: now - 30 * DAY };
+  const b = { queries: ['b'], at: now - DAY };
+  let w = { queue: { [key]: [a, b], 'gone|topic:y': [b] }, pending: {} };
+  assert.equal(peekWritten(w, key, now), b); // a is too old
+  w = pruneWritten(w, ['p1'], now);
+  assert.deepEqual(Object.keys(w.queue), [key]);
+  assert.deepEqual(w.queue[key], [b]);
+  w = dropWritten(w, key, b);
+  assert.equal(w.queue[key], undefined);
+  let h = {};
+  for (let i = 0; i < 20; i++) h = rememberByKey(h, 'topic:x', [`q${i}`]);
+  h = rememberByKey(h, 'topic:x', ['q5']);
+  assert.equal(h['topic:x'].length, WRITTEN.history);
+  assert.equal(h['topic:x'].at(-1), 'q5');
+});

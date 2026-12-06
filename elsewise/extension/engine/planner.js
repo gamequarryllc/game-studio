@@ -289,6 +289,30 @@ export function planSession(persona, data, rng, opts = {}) {
   const recent = persona.recent || {};
   const seen = (q) => recent[String(q).toLowerCase()] != null;
   const again = () => rng.chance(target.repeat);
+  const finish = (planned, typed, extra = {}) => {
+    const [pmin, pmax] = MODEL.pagesPerSession;
+    return {
+      personaId: persona.id,
+      personaName: persona.name,
+      kind,
+      label,
+      learnKey,
+      searched: [...new Set([...planned, ...typed].map((q) => q.toLowerCase()))],
+      stage: kind === 'arc' ? persona.arc.stage : null,
+      engineId: persona.habits.engine,
+      queries: typed,
+      maxPages: rng.int(pmin, pmax),
+      ...extra,
+    };
+  };
+  // A session the on-device language model wrote for this persona and
+  // interest, when one is ready (engine/written.js). Typed as written: the
+  // judged round 8 searches had no template restyling or planted typos.
+  const w = opts.writtenFor?.(learnKey);
+  if (w) {
+    const qs = w.queries.filter((q) => !isBlocked(q, blocked) && (again() || !seen(q))).slice(0, Math.max(1, max));
+    if (qs.length) return finish(qs, qs, { written: w });
+  }
   const named = new Set(); // indexes of searches for a name: typed as read
   const queries = [];
   const used = new Set();
@@ -401,19 +425,7 @@ export function planSession(persona, data, rng, opts = {}) {
   // than type the same thing three times ("cura settings" x3, round 7).
   for (let i = typed.length - 1; i > 0; i--) if (typed.slice(0, i).some((x) => x.toLowerCase() === typed[i].toLowerCase())) typed.splice(i, 1);
 
-  const [pmin, pmax] = MODEL.pagesPerSession;
-  return {
-    personaId: persona.id,
-    personaName: persona.name,
-    kind,
-    label,
-    learnKey,
-    searched: [...new Set([...queries, ...typed].map((q) => q.toLowerCase()))],
-    stage: kind === 'arc' ? persona.arc.stage : null,
-    engineId: persona.habits.engine,
-    queries: typed,
-    maxPages: rng.int(pmin, pmax),
-  };
+  return finish(queries, typed);
 }
 
 export function searchUrl(engines, engineId, query) {

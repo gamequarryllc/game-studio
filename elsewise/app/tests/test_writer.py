@@ -162,5 +162,51 @@ class ServerTest(unittest.TestCase):
                 os.environ.pop("ELSEWISE_HOME", None)
 
 
+class ServiceTest(unittest.TestCase):
+    @unittest.skipIf(sys.platform.startswith("win"), "needs a POSIX script as the server binary")
+    def test_request_to_response_through_files(self) -> None:
+        import hashlib
+        from elsewise_app import ipc
+
+        with tempfile.TemporaryDirectory() as d:
+            os.environ["ELSEWISE_HOME"] = d
+            try:
+                wd = writer.writer_dir()
+                rt = wd / "runtime" / "b1" / "bin"
+                rt.mkdir(parents=True)
+                b = rt / "llama-server"
+                b.write_text(FAKE_SERVER.replace("#!/usr/bin/env python3", "#!" + sys.executable))
+                b.chmod(0o755)
+                (wd / "models").mkdir()
+                (wd / "models" / "m.gguf").write_bytes(b"weights")
+                sha = hashlib.sha256(b"weights").hexdigest()
+                manifest = {"default": "m", "runtime": {writer.platform_key(): {"tag": "b1", "asset": "a.zip", "url": "https://github.com/a.zip", "sha256": "0" * 64, "size": 1}},
+                            "models": {"m": {"file": "m.gguf", "url": "https://huggingface.co/m.gguf", "sha256": sha, "size": 7}}}
+                (wd / "manifest.json").write_text(json.dumps(manifest))
+                svc = writer.Service()
+                cfg = {"writer": True, "writer_local_manifest": True}
+                self.assertEqual(svc.step(cfg, {})["state"], "ready")
+                self.assertEqual(writer.Service().step({"writer": True}, {})["state"], "unavailable")  # shipped manifest is empty
+                self.assertEqual(svc.step({"writer": False}, {})["state"], "off")
+                tasks = [{"id": "a", "key": "p1|topic:x", "persona": "Grace, 21, early career", "interest": "Drones", "n": 2, "earlier": []},
+                         {"id": "b", "key": "p1|topic:x", "persona": "Grace, 21, early career", "interest": "Drones", "n": 3, "earlier": []}]
+                ipc.write_writer_request({"tasks": tasks, "style": {"meanWords": 1.4}})
+                self.assertEqual(svc.step(cfg, {"onBattery": True})["state"], "waiting_battery")
+                st = svc.step(cfg, {})
+                self.assertEqual(st["state"], "ready", st)
+                self.assertEqual(ipc.pending_writer_requests(), [])
+                (resp,) = ipc.take_writer_responses()
+                got = {r["id"]: r["queries"] for r in resp["results"]}
+                self.assertEqual(got["a"], ["search 0", "search 1"])
+                self.assertEqual(got["b"], ["search 2"])  # sees the batch's earlier session on the same interest
+                self.assertEqual(ipc.read_writer_status()["state"], "ready")
+            finally:
+                os.environ.pop("ELSEWISE_HOME", None)
+
+    def test_stage_goes_into_the_prompt(self) -> None:
+        _, user = writer.build_prompt({"persona": "A, 30, young family", "interest": "Buying a car", "n": 1, "stage": "decision"}, None)
+        self.assertIn("about to decide", user)
+
+
 if __name__ == "__main__":
     unittest.main()

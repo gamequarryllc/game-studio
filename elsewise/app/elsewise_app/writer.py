@@ -102,10 +102,11 @@ def platform_key() -> str:
 SHIPPED_MANIFEST = Path(__file__).with_name("writer_manifest.json")
 
 
-def load_manifest() -> Dict[str, Any]:
+def load_manifest(prefer_local: bool = True) -> Dict[str, Any]:
     """The pinned runtime and models. A manifest written by `writer pin` in
-    the data folder (testing) wins over the shipped one."""
-    for p in (writer_dir() / "manifest.json", SHIPPED_MANIFEST):
+    the data folder (testing) wins over the shipped one when prefer_local;
+    the running app only uses it when config "writer_local_manifest" is set."""
+    for p in ((writer_dir() / "manifest.json",) if prefer_local else ()) + (SHIPPED_MANIFEST,):
         try:
             return json.loads(p.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -326,6 +327,9 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]]) -> Tuple
     n = int(task["n"])
     system = SYSTEM_PROMPT.format(n=n, **style_numbers(style))
     lines = [f"Person: {task['persona']}.", f"Interest this sitting: {task['interest']}."]
+    stage = STAGES.get(task.get("stage") or "")
+    if stage:
+        lines.append(f"Where they are with it: {stage}.")
     names = [x for x in task.get("names_read_before") or [] if isinstance(x, str)][:8]
     if names:
         lines.append("Names they read on pages about it earlier: " + ", ".join(names) + ".")
@@ -336,6 +340,9 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]]) -> Tuple
         lines.append("This is their first time searching about it.")
     lines.append(f"Write {n} search{'es' if n != 1 else ''}.")
     return system, "\n".join(lines)
+
+
+STAGES = {"broad": "just starting to look into it", "narrow": "comparing a few specific options", "decision": "about to decide"}
 
 
 def schema_for(n: int) -> Dict[str, Any]:
@@ -368,6 +375,94 @@ def write_session(server: Server, task: Dict[str, Any], style: Optional[Dict[str
     system, user = build_prompt(task, style)
     text, timings = server.chat(system, user, schema_for(int(task["n"])))
     return parse(text, int(task["n"]), task.get("earlier") or []), timings
+
+
+# ---------------------------------------------------------------- service
+
+def write_batch(server: Server, tasks: List[Dict[str, Any]], style: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Write a request's sessions in order. Sessions for the same persona and
+    interest in one batch see each other, so they develop instead of repeating."""
+    history: Dict[str, List[str]] = {}
+    out = []
+    for t in tasks:
+        try:
+            n = max(1, min(8, int(t.get("n", 1))))
+            key = str(t.get("key", ""))
+            task = {"persona": str(t.get("persona", ""))[:80], "interest": str(t.get("interest", ""))[:80], "n": n,
+                    "stage": t.get("stage"), "names_read_before": t.get("names_read_before") or [],
+                    "earlier": [x for x in (t.get("earlier") or []) if isinstance(x, str)] + history.get(key, [])}
+        except (TypeError, ValueError):
+            continue
+        qs, _ = write_session(server, task, style)
+        history.setdefault(key, []).extend(qs)
+        out.append({"id": t.get("id"), "key": key, "queries": qs})
+    return out
+
+
+class Service:
+    """Run from the tray app about once a minute: answer pending requests from
+    the extension. Downloads happen only when a request is waiting, never on
+    a metered network, and nothing runs on a low battery."""
+
+    def __init__(self, log=None) -> None:
+        self.log = log
+        self.status: Dict[str, Any] = {}
+
+    def set(self, **st: Any) -> Dict[str, Any]:
+        from . import ipc
+
+        self.status = st
+        ipc.write_writer_status(st)
+        return st
+
+    def step(self, cfg: Dict[str, Any], cond: Dict[str, Any]) -> Dict[str, Any]:
+        from . import ipc
+
+        manifest = load_manifest(prefer_local=bool(cfg.get("writer_local_manifest")))
+        model = cfg.get("writer_model") or manifest.get("default")
+        spec = (manifest.get("models") or {}).get(model or "")
+        rt = (manifest.get("runtime") or {}).get(platform_key())
+        base = {"available": bool(spec and rt), "model": model, "modelMb": round(spec["size"] / 1e6) if spec else None}
+        if not cfg.get("writer", True):
+            return self.set(**{**base, "available": False}, state="off")
+        if not base["available"]:
+            return self.set(**base, state="unavailable")
+        reqs = ipc.pending_writer_requests()
+        have = (writer_dir() / "models" / spec["file"]).exists() and (writer_dir() / "runtime" / rt["tag"]).exists()
+        if not reqs:
+            return self.set(**base, state="ready" if have else "not_downloaded")
+        if cond.get("onBattery"):
+            return self.set(**base, state="waiting_battery")
+        if not have and cond.get("metered"):
+            return self.set(**base, state="waiting_network")
+        try:
+            if not have:
+                total = spec["size"] + rt.get("size", 0)
+                done = {"rt": 0, "m": 0}
+
+                def prog(part):
+                    def f(got, size):
+                        done[part] = got
+                        if got % (32 << 20) < (1 << 20):
+                            self.set(**base, state="downloading", progress=round((done["rt"] + done["m"]) / total, 2))
+                    return f
+
+                self.set(**base, state="downloading", progress=0)
+                binary = ensure_runtime(manifest, prog("rt"))
+                mpath = ensure_model(manifest, model, prog("m"))
+            else:
+                binary, mpath = ensure_runtime(manifest), ensure_model(manifest, model)
+            self.set(**base, state="writing")
+            with Server(binary, mpath) as srv:
+                for f in reqs:
+                    body = ipc.read_json(f) or {}
+                    results = write_batch(srv, [t for t in body.get("tasks", []) if isinstance(t, dict)][:40], body.get("style"))
+                    ipc.write_writer_response(f, results)
+            return self.set(**base, state="ready")
+        except Exception as e:  # noqa: BLE001 - templates keep working
+            if self.log:
+                self.log.exception("writer failed")
+            return self.set(**base, state="error", error=str(e)[:200])
 
 
 # ---------------------------------------------------------------- pin + bench
@@ -405,7 +500,7 @@ def pin(tag: str = "latest", models: Optional[List[str]] = None) -> Dict[str, An
                                     "url": f"https://huggingface.co/{repo}/resolve/{info['sha']}/{f['path']}",
                                     "sha256": f["lfs"]["oid"], "size": f["lfs"]["size"]}
                 break
-    manifest = {"pinnedAt": time.strftime("%Y-%m-%d"), "runtime": runtime, "models": out_models}
+    manifest = {"pinnedAt": time.strftime("%Y-%m-%d"), "default": next(iter(out_models), None), "runtime": runtime, "models": out_models}
     (writer_dir() / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     return manifest
 

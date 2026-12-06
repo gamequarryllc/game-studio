@@ -15,7 +15,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, Optional
 
-from . import browsers, conditions, config, idle, ipc, paths
+from . import browsers, conditions, config, idle, ipc, paths, writer
 
 HEARTBEAT_FRESH = 3 * 60  # seconds
 LAUNCH_GRACE = 4 * 60  # time for the extension to say hello after a launch
@@ -149,6 +149,17 @@ class Daemon:
             else:
                 self.stop.wait(60)
 
+    def writer_loop(self) -> None:
+        """The on-device search writer answers the extension's requests here,
+        off the main loop (a first download or a batch can take minutes)."""
+        svc = writer.Service(log)
+        while not self.stop.is_set():
+            try:
+                svc.step(config.load(), conditions.snapshot())
+            except Exception:  # noqa: BLE001
+                log.exception("writer step failed")
+            self.stop.wait(60)
+
     def restart_if_updated(self, started: float) -> None:
         now = code_stamp()
         if started and now > started:
@@ -157,6 +168,7 @@ class Daemon:
 
     def loop(self) -> None:
         threading.Thread(target=self.idle_loop, daemon=True).start()
+        threading.Thread(target=self.writer_loop, daemon=True).start()
         started = code_stamp()
         while not self.stop.is_set():
             self.restart_if_updated(started)
