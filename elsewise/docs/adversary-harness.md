@@ -32,6 +32,21 @@ The report lists the features each detector leaned on. Those map to generator ru
 
 The strongest attacker so far, added in round 5 after a general AI chat picked out a day of noise from a Takeout file. `analysis/harness/llm_judge.py build` mixes your real searches from the year before install with one simulated install laid over the last days, and asks a model which searches the owner did not make. `--ratio 1` thins the noise to your own search rate. Score with `llm_judge.py score`: recall, false-flag rate, and Youden's J (gate: J <= 0.20).
 
+`--framing profile` is a held-out judge: instead of asking which searches are fake, it asks the model to build an advertising profile with evidence lines, and only then to list searches the owner didn't make. It scores pollution (the share of profile evidence that comes from persona searches) as well as J. Held-out judges are never used to tune the generator; they only confirm a result the tuning judge already passed, so the generator can't overfit one prompt.
+
+### Judge ladder
+
+Each time the generator passes, the judge gets harder:
+
+| Level | Sees | Status |
+|---|---|---|
+| L1 | Search text and times | Built (`added` framing tunes, `profile` framing is held out) |
+| L2 | Plus clicks, dwell and sites visited | Planned |
+| L3 | Months-long patterns (interest arcs, seasonality, density) | Planned |
+| L4 | A trained classifier on many installs | Planned |
+
+A judge from a different model family stays held out as well, once one is available locally.
+
 Real history never goes to a hosted API from this script. Use `--backend prompt` (paste the prompt into a model yourself, only with data you own) or `--backend ollama` (a local model).
 
 ## Results log
@@ -45,3 +60,4 @@ Real history never goes to a hosted API from this script. Use `--backend prompt`
 | 2026-12-05 (round 6) | 1 install × 90 days, thinned to the volunteer's own search rate; personas reuse names from pages (simulated with a stand-in list) and repeat searches only at the user's own rate | same volunteer, year before install | LLM judge (Claude): J 0.91 (was 0.95); a second judge run 0.88. Fails. The judge's stated tells, strongest first: a steady drip of single searches from install day vs the owner's bursts and gaps (partly a harness artefact: thinning kept single searches, not whole sessions); topic areas absent from the earlier history; template wording; themes returning in pairs; life-stage and region misfit; no follow-up searches or typo retries; mainstream rather than niche sites |
 | 2026-12-05 (round 7) | 1 install × 90 days through the product's own volume model (no thinning), the volunteer's own rhythm, age range and topic proxy | same volunteer, year before install | LLM judge (Claude): J 0.95, then 0.98 after near-me, home area, bigger catalogue and fewer add-ons. Fails. New tells: the same generic phrase repeated weeks apart (small template pools running dry), searches at hours the owner is never online, unrelated topics within a minute, buyer's-guide register vs the owner's terse navigation. Fixes in progress: owner's hour profile, sessions end instead of repeating |
 | 2026-12-05 (round 8) | Same simulated install; (a) templates, (b) names-first rules, (c) a language model writing the searches from the same sessions (see `analysis/harness/writer/`). Also a heavier baseline: the volunteer's 2019 history (2.8 searches a day) | same volunteer | (a) 0.95, (b) 0.90, (c) **-0.06, passes** (the judge flagged 5 real searches and no persona searches). Heavier baseline with templates: 1.0, but confounded: the simulator used 2026 product names in a 2019 window and a later life stage. One run each; writer and judge are the same model family, so a judge from another family must confirm (c) |
+| 2026-12-06 (round 8b) | Same install as round 8, templates vs language-model writer | same volunteer | Held-out profile judge (never tuned against): templates J 0.93, profile pollution 0.06 (0 of 11 interests mostly persona); writer J 0.00, pollution 0.62 (13 of 23 interests mostly persona, against a 0.51 persona share of lines). Confirms (c). Still the same model family as the writer |

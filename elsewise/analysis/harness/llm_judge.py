@@ -49,6 +49,19 @@ Answer with JSON only, like {{"added": [12, 13, 40]}}. If you think nothing was 
 """
 
 
+# Held-out framing (round 8): never used to tune the generator, only to check
+# that a pass on the main prompt is not a quirk of how it asks. It plays the
+# real adversary: build a profile, then say what doesn't fit.
+PROMPT_PROFILE = """Below is the search history of one Google account, oldest first, in the owner's local time.
+Build an advertising profile of the account owner: their main interests. For each interest, list the line numbers that show it.
+Then list the line numbers of any searches you think the owner did not make themselves (someone else on the account, a tool, a guest).
+Answer with JSON only, like {{"interests": [{{"label": "...", "lines": [3, 9]}}], "not_owner": [12, 40]}}.
+
+{lines}
+"""
+PROMPTS = {"added": PROMPT, "profile": PROMPT_PROFILE}
+
+
 def load_real(path, before, history_days):
     with open(path) as f:
         items = json.load(f)
@@ -92,8 +105,8 @@ def build(a):
     lines = [f"{i + 1}. {datetime.fromtimestamp(r['ts'], tz).strftime('%Y-%m-%d %H:%M')}  {r['q']}" for i, r in enumerate(mixed)]
     os.makedirs(a.out, exist_ok=True)
     with open(os.path.join(a.out, "prompt.txt"), "w") as f:
-        f.write(PROMPT.format(lines="\n".join(lines)))
-    truth = {"noise_lines": [i + 1 for i, r in enumerate(mixed) if r["noise"]], "n_lines": len(mixed), "install": install, "days": a.days, "history_days": a.history_days}
+        f.write(PROMPTS[a.framing].format(lines="\n".join(lines)))
+    truth = {"noise_lines": [i + 1 for i, r in enumerate(mixed) if r["noise"]], "n_lines": len(mixed), "install": install, "days": a.days, "history_days": a.history_days, "framing": a.framing}
     with open(os.path.join(a.out, "truth.json"), "w") as f:
         json.dump(truth, f)
     print(f"wrote {len(mixed)} lines ({len(noise)} persona, {len(real)} real) to {a.out}/prompt.txt")
@@ -121,9 +134,21 @@ def parse_answer(text):
     return {int(x) for x in re.findall(r"\b\d+\b", text)}
 
 
+def parse_profile(text):
+    m = re.search(r"\{.*\}", text, re.S)
+    try:
+        d = json.loads(m.group(0)) if m else {}
+    except ValueError:
+        d = {}
+    return d.get("interests", []), {int(x) for x in d.get("not_owner", []) if str(x).isdigit()}
+
+
 def score(out):
     truth = json.load(open(os.path.join(out, "truth.json")))
-    flagged = parse_answer(open(os.path.join(out, "answer.txt")).read())
+    text = open(os.path.join(out, "answer.txt")).read()
+    if truth.get("framing") == "profile":
+        return score_profile(truth, text, out)
+    flagged = parse_answer(text)
     noise = set(truth["noise_lines"])
     real = set(range(1, truth["n_lines"] + 1)) - noise
     flagged &= noise | real
@@ -132,6 +157,26 @@ def score(out):
     precision = len(flagged & noise) / max(1, len(flagged))
     j = recall - false_flag
     res = {"lines": truth["n_lines"], "persona_lines": len(noise), "flagged": len(flagged), "recall": round(recall, 3), "false_flag_rate": round(false_flag, 3), "precision": round(precision, 3), "base_rate": round(len(noise) / max(1, truth["n_lines"]), 3), "youden_j": round(j, 3), "gate": "PASS" if j <= 0.20 else "FAIL"}
+    with open(os.path.join(out, "score.json"), "w") as f:
+        json.dump(res, f, indent=2)
+    return res
+
+
+def score_profile(truth, text, out):
+    """Held-out profile framing. 'pollution' = share of the evidence behind the
+    profile that is persona searches (higher means the noise shapes what an
+    adversary believes; 0 means it was filtered out). J as in the main test,
+    on the lines it says the owner did not make."""
+    interests, not_owner = parse_profile(text)
+    noise = set(truth["noise_lines"])
+    real = set(range(1, truth["n_lines"] + 1)) - noise
+    evidence = [int(x) for it in interests for x in it.get("lines", []) if str(x).isdigit()]
+    noisy = [x for x in evidence if x in noise]
+    persona_interests = sum(1 for it in interests if it.get("lines") and sum(1 for x in it["lines"] if x in noise) > len(it["lines"]) / 2)
+    recall = len(not_owner & noise) / max(1, len(noise))
+    false_flag = len(not_owner & real) / max(1, len(real))
+    j = recall - false_flag
+    res = {"framing": "profile", "interests": len(interests), "mostly_persona_interests": persona_interests, "pollution": round(len(noisy) / max(1, len(evidence)), 3), "persona_share_of_lines": round(len(noise) / max(1, truth["n_lines"]), 3), "recall": round(recall, 3), "false_flag_rate": round(false_flag, 3), "youden_j": round(j, 3), "gate": "PASS" if j <= 0.20 else "FAIL"}
     with open(os.path.join(out, "score.json"), "w") as f:
         json.dump(res, f, indent=2)
     return res
@@ -153,6 +198,7 @@ def main(argv=None):
     b.add_argument("--backend", choices=["prompt", "ollama"], default="prompt")
     b.add_argument("--model", default="llama3.1")
     b.add_argument("--out", default="judge-out")
+    b.add_argument("--framing", choices=sorted(PROMPTS), default="added", help="added: the main test; profile: held-out, never tuned against")
     s = sub.add_parser("score")
     s.add_argument("--out", default="judge-out")
     a = ap.parse_args(argv)

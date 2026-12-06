@@ -978,6 +978,27 @@
       "notes": "Real histories never go to a hosted API from the harness: prompt files for data you own, or a local model via Ollama."
     },
     {
+      "id": "held-out-judges",
+      "area": "Detection resistance",
+      "finding": "Tuning against one judge prompt can overfit it (Goodhart). A second judge framed differently, never used for tuning, checks that a pass is real.",
+      "ourValue": "Profile framing: the model builds an ad profile with evidence lines, then lists searches the owner did not make. Scored by pollution (persona share of profile evidence) and J. Round 8b: templates J 0.93, pollution 0.06; language-model writer J 0.00, pollution 0.62.",
+      "kind": "proposal",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "analysis/harness/llm_judge.py",
+          "symbol": "PROMPT_PROFILE"
+        },
+        {
+          "file": "analysis/harness/llm_judge.py",
+          "symbol": "score_profile"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06",
+      "notes": "Judge ladder L1-L4 in docs/adversary-harness.md. Same model family as the writer so far; a judge from another family stays on the list."
+    },
+    {
       "id": "noise-volume",
       "area": "Detection resistance",
       "finding": "Round 5: going from a few searches a week to about 20 a day let an AI judge flag everything after install day (J 0.98).",
