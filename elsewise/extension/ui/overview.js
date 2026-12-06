@@ -134,3 +134,29 @@ export function profileChanges({ baseTopics, nowTopics, labels, personas, matche
   }
   return out;
 }
+
+const ENGINE_NAMES = { google: 'Google', bing: 'Bing', duckduckgo: 'DuckDuckGo', ddg: 'DuckDuckGo', brave: 'Brave Search', yahoo: 'Yahoo' };
+
+/**
+ * Things the user should know about right now, most important first:
+ * 'needs' (something only they can fix) or 'info' (an alarm explained, nothing
+ * to do). Empty when all is well.
+ */
+export function attention({ state, measurement, readers, now = Date.now() }) {
+  const out = [];
+  for (const r of readers) {
+    const st = measurement.readerStatus?.[r.id];
+    const site = r.label.split(' ')[0];
+    if (st?.status === 'signed_out') out.push({ tone: 'needs', id: `signin-${r.id}`, title: `Sign in to ${site} in this browser`, text: `Elsewise reads your ${site} ad profile to measure results, and you're signed out. Sign in as usual; it's read again at the next weekly check. The noise keeps running either way.` });
+    else if (st && st.status !== 'ok') out.push({ tone: 'info', id: `reader-${r.id}`, title: `Couldn't read ${r.label}`, text: `${st.note ? `${st.note}. ` : ''}Results from it are hidden until it works again; the noise keeps running and it retries at the next weekly check.` });
+  }
+  const c = state.conditions || {};
+  if (!c.native || now - c.at > 3 * 60000) out.push({ tone: 'needs', id: 'app', title: 'Background app not connected', text: "Without it, sessions only run while the browser is open, and Elsewise can't pause on low battery or during calls. Install it from the Elsewise folder with:", command: './install.sh' });
+  const recent = (measurement.captchas || []).filter((x) => now - x.at < 2 * 86400000).sort((a, b) => b.at - a.at)[0];
+  if (recent) {
+    const name = ENGINE_NAMES[recent.engine] || 'A search engine';
+    const until = state.backoff?.[recent.engine];
+    out.push({ tone: 'info', id: 'captcha', title: `${name} showed a bot check`, text: `Elsewise stopped right away and never tries to solve one. ${until && until > now ? `It leaves ${name} alone until ${new Date(until).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.` : 'It rested that engine for a day.'} Nothing for you to do.`, at: recent.at });
+  }
+  return out;
+}

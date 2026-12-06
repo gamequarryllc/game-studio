@@ -6,6 +6,20 @@ It is free and open source (GPL-3.0). Version 0.1, Linux first. Windows and Mac 
 
 > **Status: early.** Everything below is built and tested against a local test web in a real Chrome. It has not yet run on real Google or Meta accounts, so the two profile readers still need a first live check. See [What's next](#whats-next).
 
+## Who it's for
+
+Elsewise is **not an anonymity tool**. It is for everyday people who want data brokers and ad networks to hold a less accurate profile of them, without rebuilding their whole digital life to get there.
+
+| | <img src="extension/ui/img/plain.svg" width="80" alt="An everyday guy with a price tag"><br>Do nothing | <img src="extension/ui/img/masked.svg" width="80" alt="The same guy in a hero mask"><br>**Elsewise** | <img src="extension/ui/img/anon.svg" width="80" alt="A hooded figure in a hat"><br>Full anonymity |
+|---|---|---|---|
+| What it does | Brokers profile you accurately | Blurs the profile they already have with believable decoy interests | Stops you from being profiled or identified at all |
+| Effort | None | Install it and keep using your browser as usual | Tor, Qubes or Tails, de-Googled devices, VPNs, separate identities, constant discipline |
+| Benefits | Zero effort | Set and forget. Keep your accounts, sites and habits. Free, runs on your own computer | Strongest protection. You can't be profiled or easily identified |
+| Trade-offs | Your real interests are profiled accurately and resold | Lowers accuracy, doesn't make you anonymous. Can't touch your phone, purchases or email. Decoys show up in your history and ads | Lots of manual work to set up and keep up. New habits and strict opsec in everything you do. Some sites break or block you. You give up convenience (saved logins, sync, recommendations) |
+| Who it fits | People who don't mind | People tired of being sold accurately, who want to stay signed in and live normally | Journalists, activists, people facing a capable adversary |
+
+**If your safety depends on not being identified, don't rely on Elsewise.** Use the tools built for that (Tor Browser, Tails or Qubes, a trusted VPN) and the advice of people who specialize in it. Elsewise lowers the accuracy and resale value of your profile. It doesn't hide who you are, where you are or what you do. See [What Elsewise can't cover](#what-elsewise-cant-cover) for the gaps and what helps with each.
+
 ## How it works
 
 ```

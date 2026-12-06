@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS, emptyState, emptyMeasurement, localDate } from '../ru
 import { labelTopics, realInterestShare, profileDrift, adRelevance, trend } from '../measure/metrics.js';
 import { normalize, labelMatches } from '../engine/text.js';
 import { treeLayout, RINGS } from './tree.js';
-import { journey, planRows, drift, safetyRecord, countdown, GOAL_DAY, profileChanges } from './overview.js';
+import { journey, planRows, drift, safetyRecord, countdown, GOAL_DAY, profileChanges, attention } from './overview.js';
 
 const DONATE_URL = 'https://github.com/sponsors/'; // placeholder until a donation page exists
 const DAY = 86400000;
@@ -215,7 +215,7 @@ function renderStatus() {
   );
 
   $('st-active').style.display = st.session ? '' : 'none';
-  $('st-cond').style.display = fresh && !reasons.length ? 'none' : '';
+  $('st-cond').style.display = reasons.length ? '' : 'none';
   renderOverview(now);
 }
 
@@ -245,6 +245,12 @@ function renderOverview(now) {
     h('div', { class: 't' }, x.title),
     h('div', { class: 's' }, x.text))));
 
+  const att = attention({ state: st, measurement: m, readers: data.readers, now });
+  fill($('ov-attention'), att.map((a) => h('div', { class: `att ${a.tone}` },
+    h('div', { class: 'label' }, a.tone === 'needs' ? 'Needs you' : 'Heads up'),
+    h('div', { class: 't' }, a.title),
+    h('div', { class: 's' }, a.text, a.command ? h('code', {}, a.command) : null))));
+  $('ov-attention').style.display = att.length ? '' : 'none';
   renderPlan(plan, now);
   renderWorking(now);
   renderDrift(now);
@@ -507,11 +513,29 @@ function renderStories() {
     sessions.set(t.sessionId, s);
   }
   const list = [...sessions.values()].filter((s) => s.steps.length).sort((a, b) => b.at - a.at).slice(0, 25);
-  if (!list.length) return fill($('act-stories'), h('div', { class: 'card empty' }, 'No sessions yet. Try "Run a session now" on the Status page.'));
+  if (!list.length) return fill($('act-stories'), h('div', { class: 'card empty' }, 'No sessions yet. Try "Run a session now" on the Overview.'));
   const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+  // One header per day with that day's totals, so the list reads like a diary.
+  const dayHead = (at) => {
+    const k = localDate(at);
+    const d = S.state.daily?.[k] || {};
+    const today = localDate();
+    const name = k === today ? 'Today' : k === localDate(Date.now() - DAY) ? 'Yesterday' : new Date(at).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
+    const bits = [d.sessions != null && `${d.sessions} session${d.sessions === 1 ? '' : 's'}`, d.searches != null && `${d.searches} searches`, d.pages != null && `${d.pages} pages`, d.minutes && `${Math.round(d.minutes)} min`].filter(Boolean);
+    return h('div', { class: 'dayhead' }, h('span', { class: 'label' }, name), h('span', { class: 'muted' }, bits.join(' · ')));
+  };
+  let lastDay = null;
   fill(
     $('act-stories'),
-    list.map((s) => {
+    list.flatMap((s) => {
+      const k = localDate(s.at);
+      const head = k !== lastDay ? dayHead(s.at) : null;
+      lastDay = k;
+      return [head, storyCard(s)];
+    }),
+  );
+  function storyCard(s) {
+    {
       const p = who[s.personaId] || { name: 'A persona', color: '#6c675d' };
       const steps = s.steps.sort((a, b) => a.at - b.at);
       return h('div', { class: 'card story' },
@@ -526,8 +550,8 @@ function renderStories() {
                 h('figcaption', {}, h('div', { class: 'tt' }, st.serp ? 'Search results' : st.title || host(st.url)), h('div', { class: 'muted' }, host(st.url))))),
         ),
       );
-    }),
-  );
+    }
+  }
 }
 
 function renderAdWall() {
@@ -763,6 +787,8 @@ async function main() {
     $('welcome').classList.remove('on');
     location.hash = '#status';
   };
+  // Links inside the welcome (e.g. to Help) close it and go there.
+  for (const a of $('welcome').querySelectorAll('a[href^="#"]')) a.addEventListener('click', () => $('welcome').classList.remove('on'));
   $('st-run').onclick = async () => {
     $('st-run').disabled = true;
     const r = await api.runtime.sendMessage({ type: 'run-now' }).catch(() => null);
