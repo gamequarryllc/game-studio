@@ -13,9 +13,19 @@ const TICK = 'elsewise-tick';
 // Once: installs from before history cleaning became opt-in switch it off.
 async function migrateSettings() {
   const { settings } = await api.storage.local.get('settings');
-  if (!settings || settings.historyDefaultV2) return;
-  await api.storage.local.set({ settings: { ...settings, cleanHistory: false, historyDefaultV2: true } });
-  await log({ type: 'safety', text: 'History cleaning is now off by default: with Chrome Sync on, deleting noise from history would tell Google which visits were noise. You can turn it back on in Settings.' });
+  if (!settings) return;
+  if (!settings.historyDefaultV2) {
+    await api.storage.local.set({ settings: { ...settings, cleanHistory: false, historyDefaultV2: true } });
+    await log({ type: 'safety', text: 'History cleaning is now off by default: with Chrome Sync on, deleting noise from history would tell Google which visits were noise. You can turn it back on in Settings.' });
+  }
+  // Once (round 21): installs still on the old default of 4 personas move to
+  // the new default of 2, the count that hid real interests best in testing.
+  const now = (await api.storage.local.get('settings')).settings;
+  if (!now.personaDefaultV2) {
+    const move = now.personaCount == null || now.personaCount === 4;
+    await api.storage.local.set({ settings: { ...now, ...(move ? { personaCount: DEFAULT_SETTINGS.personaCount } : {}), personaDefaultV2: true } });
+    if (move) await log({ type: 'persona', text: 'Personas: now 2 instead of 4. In testing, fewer personas hid your real interests better, because each fake interest gets enough depth to look real. You can change it in Settings.' });
+  }
 }
 
 async function setup() {

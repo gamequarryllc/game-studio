@@ -739,7 +739,7 @@ function renderSettings() {
     $('settings-card'),
     toggle('enabled', 'Make noise', 'The main switch.'),
     toggle('watchMode', 'Watch mode', 'Show the noise window so you can see it working. Turn off to keep it minimized.'),
-    select('personaCount', 'Personas', 'How many storylines run at once. Changes take effect within a minute.', [[3, '3'], [4, '4'], [5, '5'], [6, '6']]),
+    select('personaCount', 'Personas', 'How many other versions of you run at once. In our tests 2 hid your real interests best; with 4 or more, each fake interest gets thin and is easier to set aside as a decoy. Changes take effect within a minute.', [[1, '1'], [2, '2 (recommended)'], [3, '3'], [4, '4'], [5, '5'], [6, '6']]),
     select('ageBand', 'Your age range (optional)', 'Personas are other versions of you, so they keep to your stage of life: your age range or the one next to it. Stays on this computer. Applies to new personas.', [['', 'Not set'], ...data.ageBands.map((b) => [b.id, b.id])]),
     select('volume', 'Noise volume', 'Natural starts at about your own search rate and grows to about 3 times it over 3 months. More noise shifts your ad profile faster, but it is also easier to spot: a sudden jump in searches stands out. Daily caps always apply.', [['natural', 'Natural (recommended)'], ['more', 'More (3 to 10 times your rate)'], ['max', 'Maximum (up to the daily caps from day one)']]),
     toggle('cleanHistory', 'Remove noise from my history', 'Off by default. Removes noise pages from your browser history after each session; pages you visited yourself are never removed. Warning: if Chrome Sync includes history, the deletions also reach your Google account and show exactly which visits were noise. Only turn this on if history sync is off.'),

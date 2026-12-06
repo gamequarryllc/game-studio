@@ -150,3 +150,24 @@ No ad clicks (that's ad fraud), no purchases, sign-ups or form filling, no solvi
 **Evidence.** Round 19, fresh personas and a 12-month run at two-thirds fake share: strict judges named these rival lists as the clearest sign of a generator, and analyst judges took narrowing chains (a car model, then the same model's new year, then a review of it) as a real person researching. The same judges also caught bare dictionary words that slipped past a word list holding only word stems, and answers where the model got stuck repeating itself.
 
 **Choice.** A written sitting keeps one thing and at most one rival; a search joins a thing when it shares a name word with it, and anything further is left out, so the sitting is shorter. The everyday-word list now has every word form, and a stuck answer is thrown away and written again.
+
+## 17. Two personas, not four (2026-12-06, round 21)
+
+**Problem.** The first spec ran 3 to 6 personas (default 4) on the idea that more storylines make more confusion. All personas share one daily budget, so every extra persona means fewer searches for each one. Alex asked for every mixing variable to be measured instead of guessed.
+
+**Evidence.** Round 21 sweep: two-thirds fake share, 90 days, searches written by the on-device model, a strict judge (spot the fakes) and an analyst judge (name the real interests), Alex-style and new-user styles, several persona draws each:
+
+| Personas | Hide (strict judge passes) | Mask (analyst misses the real interests) |
+|---|---|---|
+| 8 to 10 | 7 of 8 | 2 of 8 |
+| 3 to 6 (old default) | 7 of 8 | 3 of 8 |
+| exactly 1 | 9 of 12 | 7 of 12 |
+| exactly 2 | 12 of 12 | 9 of 12 |
+
+Hiding holds at every count. Masking gets worse with each persona added: each fake interest gets a few searches and then stops, and the analyst sets thin interests aside as decoys while the real ones keep coming back. With 2, each persona searches at about your own rate and its interests come back over weeks. A single persona can't fill the budget (about a quarter fewer searches), runs out of new things to search on a narrow theme, and once had its new themes flagged for "all showing up at once".
+
+**Choice.** 2 personas by default. Settings still offers 1 to 6, with a note that 2 tested best. Installs on the old default of 4 move to 2 once. Drift speed and persona lifetime are tested next, at 2.
+
+**Still unproven.** Mask is 9 of 12, just short of the ship gate's 4 of 5. Two-persona runs on a 12-month view come with the lifetime test.
+
+**Safe to say today:** "In our tests, two well-developed alternative selves hid real interests better than four or more thin ones."

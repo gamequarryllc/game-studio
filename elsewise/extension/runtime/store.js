@@ -8,7 +8,7 @@ import { api } from './api.js';
 export const DEFAULT_SETTINGS = {
   enabled: true,
   watchMode: true, // noise window visible
-  personaCount: 4, // 3 to 6
+  personaCount: 2, // 1 to 6; 2 passed the judges best (round 21 sweep, research/register.json persona-count)
   intensity: 'medium', // low | medium | high (sessions per day; internal)
   ageBand: '', // optional, stays on this computer: personas keep to your stage of life (round 7)
   volume: 'natural', // natural | more | max: searches grow from your own rate (red team round 5)
@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS = {
   // visits were noise (red team round 1, finding 1).
   cleanHistory: false,
   historyDefaultV2: true,
+  personaDefaultV2: true,
   extraBlocked: [],
   pausedUntil: 0,
   adClicks: false, // v1: always off, the switch is disabled in the UI

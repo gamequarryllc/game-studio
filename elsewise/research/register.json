@@ -1788,21 +1788,33 @@
     {
       "id": "persona-count",
       "area": "Personas",
-      "finding": "No study says how many alternative selves best hide one person's interests. Alex asked (2026-12-06) for every mix variable to be defined and tested instead of guessed. Round 21 sweep (67% target fake share, 90-day window, on-device writer, 2 persona draws x 2 users x 2 strict + 2 analyst judges per arm): 1-2 personas: hide 8/8, mask 6/8; 3-6: hide 7/8, mask 3/8; 8-10: hide 7/8, mask 2/8. Hide holds at every count; masking falls as personas are added, because each fake interest gets thinner and the analyst sets thin interests aside as decoys.",
-      "ourValue": "Today 3 to 6 personas per install, default 4 (the first spec's choice). All share one daily budget, so more personas means fewer searches each, not more noise. At most 2 life-event storylines run at once across all of them (ALT_SELF.maxActiveArcs). The sweep favours 1-2; more draws with exactly 1 and exactly 2 decide the fixed default before the ship gate.",
-      "kind": "assumption",
+      "finding": "No study says how many alternative selves best hide one person's interests. Alex asked (2026-12-06) for every mix variable to be defined and tested instead of guessed. Round 21 sweep (67% target fake share, 90-day window, on-device writer, strict + analyst judges, Alex-style and new-user styles): 1-2 personas hide 8/8, mask 6/8; 3-6 hide 7/8, mask 3/8; 8-10 hide 7/8, mask 2/8. Split by the count actually drawn: exactly 1 persona (3 draws per user) hide 9/12, mask 7/12; exactly 2 (3 draws per user) hide 12/12, mask 9/12. Masking falls as personas are added, because each fake interest gets thinner and the analyst sets thin interests aside as decoys. One persona under-fills the daily budget (about 57 searches in 90 days against 78 with four) and its writer runs dry on narrow themes, and one strict judge caught a single persona's new themes 'all showing up at once'.",
+      "ourValue": "2 personas by default (Settings offers 1 to 6, with a note that 2 tested best). All share one daily budget, so more personas means fewer searches each, not more noise; with 2, each searches at roughly the user's own rate. At most 2 life-event storylines run at once (ALT_SELF.maxActiveArcs). Installs still on the old default of 4 move to 2 once. Drift speed and persona lifetime are swept next at 2.",
+      "kind": "tuning",
       "sources": [],
       "usedIn": [
         {
           "file": "extension/runtime/store.js",
-          "symbol": "personaCount: 4"
+          "symbol": "personaCount: 2"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "Math.max(1, settings.personaCount"
+        },
+        {
+          "file": "extension/background.js",
+          "symbol": "personaDefaultV2"
+        },
+        {
+          "file": "extension/ui/dashboard.js",
+          "symbol": "2 (recommended)"
         },
         {
           "file": "analysis/harness/simulate.mjs",
           "symbol": "--persona-count A-B"
         }
       ],
-      "verified": "n/a",
+      "verified": "checked 2026-12-06 (round 21 judge runs)",
       "added": "2026-12-06"
     },
     {

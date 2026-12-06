@@ -113,7 +113,7 @@ async function maintainPersonas(settings, data, now) {
     // locally in four cities. All personas share one home area now.
     if (!s.homeCity) s.homeCity = rng.weighted(regionCities(data.population, tz));
     for (const p of s.personas) if (p.city !== s.homeCity) p.city = s.homeCity;
-    const want = Math.min(6, Math.max(3, settings.personaCount | 0));
+    const want = Math.min(6, Math.max(1, settings.personaCount | 0 || 2));
     for (const p of s.personas) {
       const takenArcIds = s.personas.filter((x) => x !== p && x.arc).map((x) => x.arc.arcId);
       for (const e of evolvePersona(p, data, { now, rng, blocked, avoidLabels, takenArcIds, userTopics })) logs.push({ type: 'persona', personaId: p.id, text: e });
