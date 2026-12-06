@@ -67,22 +67,39 @@ ALLOWED_HOSTS = ("github.com", "objects.githubusercontent.com", "release-assets.
 WRITER = {
     "threadsMax": 4,          # never more than this many cores
     "contextTokens": 4096,
-    "temperature": 0.8,
-    "topP": 0.9,
-    "topK": 40,
-    "presencePenalty": 0.5,
-    "maxWords": 12,           # longer outputs are dropped
+    # Qwen's recommended sampling for its small models with thinking off
+    # (laptop run 1: looser settings gave URLs and run-on strings).
+    "temperature": 0.7,
+    "topP": 0.8,
+    "topK": 20,
+    "presencePenalty": 1.5,
+    "extra": 2,               # ask for n + 2 searches, keep the first n that pass the filters
+    "maxWords": 8,            # longer outputs are dropped
+    "maxChars": 60,
     "historyPerInterest": 12, # earlier searches shown to the model
     "startTimeout": 180,
 }
 
-SYSTEM_PROMPT = """You write the web searches of one fictional person for a realistic simulation. Write exactly what they would type into Google, in order, during one sitting.
+# Laptop run 1 (2026-12-06): with a looser prompt the 0.8B model wrote URLs
+# ("google.com/search?q=..."), the 2B model put the persona's own name in
+# searches and still wrote "best X for beginners". So the prompt shows the
+# style once (on an unrelated topic), the model never sees a name, the schema
+# rules out URL characters, and filters drop what still slips through.
+SYSTEM_PROMPT = """You simulate one person's Google searches. Output only what they type into the search box, in order, during one sitting.
 
-Match how the account owner searches: about {meanWords} words per search on average; {oneWordPct}% are a single word; {lowerPct}% are all lowercase; {questionPct}% are questions. Many searches are just the name of a site, app, product, model, person or place, or a very specific lookup. Later searches in a sitting narrow the earlier ones with specifics such as a model, brand, place or version, not generic words.
+Rules:
+- Plain search words only. Never a URL, a website path, "google", "search", "site:" or quotation marks.
+- Short: about {meanWords} words on average, and {oneWordPct}% are a single word. {lowerPct}% are all lowercase.
+- Name specific things: a brand, product model, app, website name, shop, place, team, show or person. Never generic phrases such as "best X for beginners", "X tips", "X ideas", "X guide" or "how to start X".
+- Each search follows from the one before: a model number, two specific products to compare, a price, a nearby place, or a related specific thing.
+- No health, sexuality, religion, politics or money trouble.
 
-Never write listicle phrases like "best X for beginners", "X tips", "X ideas" or "top 10". Prefer real, concrete things. No health, sexuality, religion, politics or money trouble.
+Example of the style, for a different person who was looking at e-readers: ["kindle paperwhite", "paperwhite vs kobo clara", "kobo clara case", "libby"]
 
-Answer with a JSON array of exactly {n} strings."""
+Answer with a JSON array of exactly {k} strings."""
+
+EXAMPLE = {"kindle paperwhite", "paperwhite vs kobo clara", "kobo clara case", "libby"}
+BANNED = re.compile(r"(?i)(https?:|www\.|\.com/|/|\bgoogle\b|\bsearch\b|site:|\"|\bfor beginners\b|\btips\b|\bideas\b|\bguide\b|\bhow to (start|get started)\b|\btop \d+\b)")
 
 
 # ---------------------------------------------------------------- files
@@ -323,10 +340,18 @@ def style_numbers(style: Optional[Dict[str, Any]]) -> Dict[str, Any]:
             "lowerPct": pct("lower", 0.9), "questionPct": pct("question", 0.08)}
 
 
-def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]]) -> Tuple[str, str]:
+def persona_without_name(line: str) -> str:
+    """"Darnell, 22, early career" -> "22, early career": a name the model
+    never sees can't end up in a search (laptop run 1)."""
+    parts = [p.strip() for p in str(line).split(",")]
+    return ", ".join(parts[1:]) if len(parts) > 1 and not parts[0][:1].isdigit() else str(line)
+
+
+def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]], k: Optional[int] = None) -> Tuple[str, str]:
     n = int(task["n"])
-    system = SYSTEM_PROMPT.format(n=n, **style_numbers(style))
-    lines = [f"Person: {task['persona']}.", f"Interest this sitting: {task['interest']}."]
+    k = k or n
+    system = SYSTEM_PROMPT.format(k=k, **style_numbers(style))
+    lines = [f"Person: {persona_without_name(task['persona'])}, lives in the US.", f"Interest this sitting: {task['interest']}."]
     stage = STAGES.get(task.get("stage") or "")
     if stage:
         lines.append(f"Where they are with it: {stage}.")
@@ -335,10 +360,10 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]]) -> Tuple
         lines.append("Names they read on pages about it earlier: " + ", ".join(names) + ".")
     earlier = [x for x in task.get("earlier") or [] if isinstance(x, str)][-WRITER["historyPerInterest"]:]
     if earlier:
-        lines.append("Their earlier searches on this interest, oldest first (don't repeat them; move on from where they left off): " + "; ".join(earlier) + ".")
+        lines.append("Their earlier searches on this interest, oldest first (don't repeat them; carry on from where they left off): " + "; ".join(earlier) + ".")
     else:
         lines.append("This is their first time searching about it.")
-    lines.append(f"Write {n} search{'es' if n != 1 else ''}.")
+    lines.append(f"Write {k} search{'es' if k != 1 else ''}.")
     return system, "\n".join(lines)
 
 
@@ -346,35 +371,61 @@ STAGES = {"broad": "just starting to look into it", "narrow": "comparing a few s
 
 
 def schema_for(n: int) -> Dict[str, Any]:
-    return {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 80}, "minItems": n, "maxItems": n}
+    # No characters that only URLs, operators or quotes need.
+    return {"type": "array", "items": {"type": "string", "pattern": "^[^/:\"=?&%]{1," + str(WRITER["maxChars"]) + "}$"}, "minItems": n, "maxItems": n}
 
 
 THINK = re.compile(r"<think>.*?</think>", re.S)
+STRINGS = re.compile(r'"((?:[^"\\]|\\.)*)"')
 
 
-def parse(text: str, n: int, earlier: List[str]) -> List[str]:
-    """The model's answer -> up to n clean searches (fewer if some are unusable)."""
+def _items(text: str) -> List[Any]:
+    text = THINK.sub("", text).strip()
     try:
-        items = json.loads(THINK.sub("", text).strip())
+        items = json.loads(text)
+        return items if isinstance(items, list) else []
     except ValueError:
-        return []
-    seen = {e.strip().lower() for e in earlier}
+        # A reply cut off by the token limit: keep the complete strings.
+        out = []
+        for m in STRINGS.finditer(text):
+            try:
+                out.append(json.loads('"' + m.group(1) + '"'))
+            except ValueError:
+                continue
+        return out
+
+
+def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = None) -> List[str]:
+    """The model's answer -> up to n clean searches (fewer if some are unusable)."""
+    seen = {e.strip().lower() for e in earlier} | EXAMPLE
+    banned_names = {x.lower() for x in names or [] if x}
     out: List[str] = []
-    for q in items if isinstance(items, list) else []:
+    for q in _items(text):
         if not isinstance(q, str):
             continue
-        q = " ".join(q.split()).strip(" \"'")
-        if not q or len(q.split()) > WRITER["maxWords"] or q.lower() in seen:
+        q = " ".join(q.split()).strip(" \"'.,")
+        low = q.lower()
+        if not q or len(q) > WRITER["maxChars"] or len(q.split()) > WRITER["maxWords"] or low in seen or BANNED.search(q):
             continue
-        seen.add(q.lower())
+        if banned_names & set(re.findall(r"[a-z]+", low)):
+            continue
+        seen.add(low)
         out.append(q)
     return out[:n]
 
 
-def write_session(server: Server, task: Dict[str, Any], style: Optional[Dict[str, Any]]) -> Tuple[List[str], Dict[str, Any]]:
-    system, user = build_prompt(task, style)
-    text, timings = server.chat(system, user, schema_for(int(task["n"])))
-    return parse(text, int(task["n"]), task.get("earlier") or []), timings
+def write_session(server: Server, task: Dict[str, Any], style: Optional[Dict[str, Any]]) -> Tuple[List[str], Dict[str, Any], str]:
+    n = int(task["n"])
+    k = n + WRITER["extra"]
+    system, user = build_prompt(task, style, k)
+    try:
+        text, timings = server.chat(system, user, schema_for(k), max_tokens=40 + 24 * k)
+    except urllib.error.HTTPError:  # a runtime without regex patterns in schemas: filters still apply
+        plain = schema_for(k)
+        plain["items"] = {"type": "string", "maxLength": WRITER["maxChars"]}
+        text, timings = server.chat(system, user, plain, max_tokens=40 + 24 * k)
+    first = str(task.get("persona", "")).split(",")[0].strip()
+    return parse(text, n, task.get("earlier") or [], [first] if first and not first[:1].isdigit() else []), timings, text
 
 
 # ---------------------------------------------------------------- service
@@ -393,7 +444,7 @@ def write_batch(server: Server, tasks: List[Dict[str, Any]], style: Optional[Dic
                     "earlier": [x for x in (t.get("earlier") or []) if isinstance(x, str)] + history.get(key, [])}
         except (TypeError, ValueError):
             continue
-        qs, _ = write_session(server, task, style)
+        qs, _, _ = write_session(server, task, style)
         history.setdefault(key, []).extend(qs)
         out.append({"id": t.get("id"), "key": key, "queries": qs})
     return out
@@ -477,7 +528,13 @@ def pin(tag: str = "latest", models: Optional[List[str]] = None) -> Dict[str, An
     """Look up the published digests (GitHub's asset digest, Hugging Face's
     LFS sha256) and write a manifest for testing. The shipped manifest is
     made the same way and reviewed in the repo."""
-    rel = _get_json(f"https://api.github.com/repos/{RUNTIME_REPO}/releases/" + ("latest" if tag == "latest" else f"tags/{tag}"))
+    if tag == "latest":
+        # The repo's "latest" release can be a tag with no builds (laptop run 1:
+        # v1.1.1 held one text file). Take the newest release that has them.
+        rels = _get_json(f"https://api.github.com/repos/{RUNTIME_REPO}/releases?per_page=30")
+        rel = next((r for r in rels if not r.get("draft") and any(re.search(ASSET_PATTERNS["linux-x64"][0], a["name"]) for a in r.get("assets", []))), {})
+    else:
+        rel = _get_json(f"https://api.github.com/repos/{RUNTIME_REPO}/releases/tags/{tag}")
     runtime = {}
     for key, pats in ASSET_PATTERNS.items():
         for a in rel.get("assets", []):
@@ -537,13 +594,14 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
         idle.append(w)
         time.sleep(1)
     history: Dict[Tuple[str, str], List[str]] = {}
-    rows, gen_tok, gen_ms, pr_tok, pr_ms, short, watts = [], 0, 0.0, 0, 0.0, 0, []
+    rows, raws, gen_tok, gen_ms, pr_tok, pr_ms, short, watts = [], [], 0, 0.0, 0, 0.0, 0, []
     with Server(binary, mpath) as srv:
         t1 = time.time()
         for task in tasks:
             key = (task["persona"], task["interest"])
             task = dict(task, earlier=history.get(key, []))
-            qs, tm = write_session(srv, task, style)
+            qs, tm, text = write_session(srv, task, style)
+            raws.append({"id": task["id"], "raw": text})
             if len(qs) < int(task["n"]):
                 short += 1
             history.setdefault(key, []).extend(qs)
@@ -559,6 +617,7 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
         use = srv.usage()
         load = srv.load_seconds
     out.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    out.with_suffix(".raw.jsonl").write_text("\n".join(json.dumps(r) for r in raws) + "\n", encoding="utf-8")
     spec = manifest["models"][model]
     result = {
         "model": model, "file": spec["file"], "model_mb": round(spec["size"] / 1e6), "runtime": manifest["runtime"][platform_key()]["asset"],

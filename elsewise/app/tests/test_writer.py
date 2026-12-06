@@ -45,20 +45,40 @@ class WriterTest(unittest.TestCase):
         self.assertIn("2.4 words", system)
         self.assertIn("31% are a single word", system)
         self.assertIn("exactly 3 strings", system)
+        self.assertNotIn("Grace", user)
         self.assertIn("DJI Mini 4 Pro", user)
         self.assertIn("fpv drone", user)
         _, first = writer.build_prompt(dict(task, earlier=[]), None)
         self.assertIn("first time", first)
 
     def test_parse_drops_repeats_long_and_junk(self) -> None:
-        text = json.dumps(["DJI Mini 4 Pro", "fpv drone", "dji mini 4 pro", "a b c d e f g h i j k l m", 7, "  dji  care refresh "])
+        text = json.dumps(["DJI Mini 4 Pro", "fpv drone", "dji mini 4 pro", "a b c d e f g h i", 7, "  dji  care refresh "])
         self.assertEqual(writer.parse(text, 4, ["FPV drone"]), ["DJI Mini 4 Pro", "dji care refresh"])
         self.assertEqual(writer.parse("not json", 2, []), [])
         self.assertEqual(writer.parse('<think>hm</think>["a"]', 1, []), ["a"])
 
-    def test_schema_fixes_the_count(self) -> None:
+    def test_parse_drops_urls_listicles_names_and_the_example(self) -> None:
+        text = json.dumps(["google.com/search?q=drones", "https://dji.com", "best drones for beginners", "drone tips",
+                           "darnell drones", "kindle paperwhite", "google drones", "dji mini 4 pro", "site:reddit.com dji", "dji.com"])
+        self.assertEqual(writer.parse(text, 5, [], ["Darnell"]), ["dji mini 4 pro", "dji.com"])
+
+    def test_parse_salvages_a_cut_off_reply(self) -> None:
+        self.assertEqual(writer.parse('["dji mini 4 pro", "dji care refr', 3, []), ["dji mini 4 pro"])
+
+    def test_model_never_sees_the_persona_name(self) -> None:
+        system, user = writer.build_prompt({"persona": "Darnell, 22, early career", "interest": "Drones", "n": 2}, None, 4)
+        self.assertNotIn("Darnell", user + system)
+        self.assertIn("22, early career", user)
+        self.assertIn("exactly 4 strings", system)
+
+    def test_schema_fixes_the_count_and_rules_out_url_characters(self) -> None:
+        import re as _re
         s = writer.schema_for(4)
         self.assertEqual((s["minItems"], s["maxItems"]), (4, 4))
+        pat = _re.compile(s["items"]["pattern"])
+        self.assertTrue(pat.match("dji mini 4 pro"))
+        for bad in ("google.com/search", "a:b", 'say "hi"', "q=1", "x" * 61):
+            self.assertFalse(pat.match(bad), bad)
 
     def test_download_refuses_unpinned_or_foreign_hosts(self) -> None:
         dest = Path(self.tmp.name) / "m.gguf"
@@ -135,7 +155,7 @@ class H(BaseHTTPRequestHandler):
             self.send_response(401); self.end_headers(); return
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         n = body["response_format"]["json_schema"]["schema"]["minItems"]
-        out = {"choices": [{"message": {"content": json.dumps(["search %d" % i for i in range(n)])}}],
+        out = {"choices": [{"message": {"content": json.dumps(["item %d" % i for i in range(n)])}}],
                "timings": {"predicted_n": 10, "predicted_ms": 100.0, "prompt_n": 50, "prompt_ms": 50.0}}
         data = json.dumps(out).encode()
         self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(data)
@@ -152,10 +172,11 @@ class ServerTest(unittest.TestCase):
                 b = Path(d) / "llama-server"
                 b.write_text(FAKE_SERVER.replace("#!/usr/bin/env python3", "#!" + sys.executable))
                 b.chmod(0o755)
-                task = {"persona": "Grace, 21, early career", "interest": "Drones", "n": 3, "earlier": ["search 1"]}
+                task = {"persona": "Grace, 21, early career", "interest": "Drones", "n": 3, "earlier": ["item 1"]}
                 with writer.Server(b, Path(d) / "m.gguf") as srv:
-                    qs, tm = writer.write_session(srv, task, None)
-                self.assertEqual(qs, ["search 0", "search 2"])  # the repeat of an earlier search is dropped
+                    qs, tm, raw = writer.write_session(srv, task, None)
+                self.assertEqual(qs, ["item 0", "item 2", "item 3"])  # asks for n + 2; the repeat of an earlier search is dropped
+                self.assertEqual(len(json.loads(raw)), 3 + writer.WRITER["extra"])
                 self.assertEqual(tm["predicted_n"], 10)
                 self.assertIsNotNone(srv.proc.poll())  # stopped after the batch
             finally:
@@ -197,8 +218,8 @@ class ServiceTest(unittest.TestCase):
                 self.assertEqual(ipc.pending_writer_requests(), [])
                 (resp,) = ipc.take_writer_responses()
                 got = {r["id"]: r["queries"] for r in resp["results"]}
-                self.assertEqual(got["a"], ["search 0", "search 1"])
-                self.assertEqual(got["b"], ["search 2"])  # sees the batch's earlier session on the same interest
+                self.assertEqual(got["a"], ["item 0", "item 1"])
+                self.assertEqual(got["b"], ["item 2", "item 3", "item 4"])  # sees the batch's earlier session on the same interest
                 self.assertEqual(ipc.read_writer_status()["state"], "ready")
             finally:
                 os.environ.pop("ELSEWISE_HOME", None)

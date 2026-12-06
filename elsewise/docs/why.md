@@ -1,19 +1,42 @@
 # Why Elsewise works the way it does
 
-A running log of the big design choices, the problem behind each one, and the evidence. Each entry links to where the numbers come from. Add an entry whenever a test result changes how Elsewise works.
+A running log of the big design choices, the problem behind each one, and the evidence, written so anyone (including whoever writes the website or store listing) can explain why Elsewise works this way.
+
+**Adding an entry:** whenever a test result changes how Elsewise works, add a section in the same commit: the date, the problem, the evidence (numbers, not adjectives), the choice, and what's still unproven. Where it helps marketing, add a "safe to say today" line that only claims what a number backs.
 
 Scores below come from the [adversary harness](adversary-harness.md): an AI judge reads a real person's search history with persona searches mixed in and tries to pick out the fakes. Youden's J is the share of fakes it catches minus the share of real searches it wrongly flags. 1.0 means every fake is caught, 0 means it is guessing. Our pass mark is 0.20 or lower. These are tests against our own judges, never against Google's or Meta's systems, so they show progress, not a guarantee. Elsewise never claims to be undetectable.
 
-## 1. Persona searches are written by a small AI on your own computer
+## 1. Persona searches are written by a small AI on your own computer (2026-12-05, in testing)
 
-**Problem.** Template searches give themselves away. Even with real names, the user's own wording style and natural timing, they read like a catalogue ("best X for beginners", the same phrase weeks apart, tidy refinements). Next to a real person's terse, idiosyncratic searches, they stand out.
+**Problem.** Template searches give themselves away. Each red-team round found another tell (no one-word searches, too many capitals, "best X for beginners", a year tacked on, cities the user doesn't live in), we fixed it, and the next judge found another. Templates follow a pattern, and a pattern can be learned and filtered out. If fake searches can be told apart, they can be thrown away and your real profile is untouched.
 
-**Evidence.**
-- Templates: the AI judge caught them almost every time. J was 0.90 to 0.98 across rounds 5 to 8, whatever we changed: topics, wording rules, names, even using the user's own topics.
-- The same sessions with the searches written by a language model scored J -0.06, a pass. The judge flagged 5 of the person's real searches and none of the persona searches (round 8).
-- A second judge we never tuned against built an ad profile from the mixed history. With templates, the profile was 6% persona and J was 0.93. With written searches, 62% of the profile's evidence came from personas and J was 0.00 (round 8b).
+**Evidence.** Same simulated 90 days, same personas, sessions, timing and pages read. Only the search text changed (rounds 8 and 8b, [writer prototype](../analysis/harness/writer/README.md)):
 
-**Why on your computer.** The model sees your personas, never your searches, and nothing leaves your machine. There's no cloud service to trust or pay for. Elsewise downloads a small open model (Apache-2.0) and llama.cpp once, checks each file against a pinned SHA-256 checksum, and runs them at the lowest priority. There's nothing else to install: no Ollama, no account.
+| Who wrote the searches | Judge 1 (spot the fakes) | Judge 2, never used for tuning (build an ad profile) | Share of the ad profile from personas |
+|---|---|---|---|
+| Templates (best version) | J 0.95 | J 0.93 | 6% |
+| A language model, from the same session outline | J -0.06 (flagged 5 real searches, 0 fake) | J 0.00 | 62% |
+
+Across rounds 5 to 8, templates scored 0.90 to 0.98 whatever we changed: topics, wording rules, names, even using the user's own topics.
+
+**Why on your computer, not a cloud AI.**
+- Your searches never leave your computer. The writer sees the persona (age and stage of life, never a name), the interest, names read on earlier pages, the persona's own earlier searches and five averages about your style. Never your searches.
+- A cloud service would defeat the purpose: the company running it would hold an exact list of which searches in your history are fake, tied to your account or address. That list must not exist anywhere.
+- No account, no subscription, no per-search cost. The model is free and open (Apache-2.0), works offline, and keeps working if we disappear.
+- Nothing else to install: no Ollama. Elsewise downloads the model and llama.cpp once from pinned addresses, checks each against a fixed SHA-256 checksum, runs them at the lowest priority on at most half the cores, only on 127.0.0.1, and stops them after each batch.
+
+**Cost on a normal laptop** (first benchmark, 2026-12-06: a 4-core 2020 Intel laptop, 16 GB, integrated graphics, CPU only, 31 sessions written twice per model):
+
+| Model | Download (once) | Per session | Memory while writing | 31 sessions |
+|---|---|---|---|---|
+| Qwen 3.5 0.8B | 0.5 GB | 1.2-1.3 s | about 1.1 GB | about 40 s |
+| Qwen 3.5 2B | 1.3 GB | 2.1-2.2 s | about 2.0 GB | 65-70 s |
+
+**Still unproven.** The judged writer was a large model. In the first benchmark the small models made visible mistakes (the 0.8B wrote URLs, the 2B put the persona's name in searches or wrote "best X for beginners", both sometimes returned nothing), so the prompt now hides names, shows the style once, rules out URL characters and filters what slips through; the small models haven't passed the judge yet. One simulated install, one run per judge, and writer and judges from the same model family so far. The shipped app has no model pinned, so it uses templates until a small model passes.
+
+**Safe to say today:** "In our tests, an AI judge picked out template-generated fake searches almost every time (0.95 on a 0-to-1 detection score) but couldn't tell AI-written ones from the owner's (0.00, chance level). Elsewise writes them with a small AI that runs entirely on your computer, so your searches never leave it and nobody else holds the list of fake ones."
+
+**Not yet safe to say:** that the shipped product passes the judge, or any detection score for the small on-device models.
 
 ## 2. Noise lives inside your real browser, not a separate one
 
