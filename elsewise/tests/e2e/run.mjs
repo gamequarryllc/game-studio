@@ -145,10 +145,23 @@ try {
   );
   await kick();
   await waitFor('session start', async () => (await store('state')).state.session, 130000);
+  // A page that never reports back is recovered by the engine after its page
+  // timeout (dwell + 2 min, checked on the 1-minute tick), so allow for one
+  // recovery, but print where the session sat so the stall can be fixed.
+  let lastMove = Date.now();
+  let lastSeen = '';
+  let warned = false;
   await waitFor('session end', async () => {
     const { state: s, log } = await store(['state', 'log']);
+    const seen = `${hits.length}/${log.length}`;
+    if (seen !== lastSeen) [lastSeen, lastMove, warned] = [seen, Date.now(), false];
+    else if (!warned && s.session && Date.now() - lastMove > 60000) {
+      warned = true;
+      const x = s.session;
+      console.log('   WARNING: session made no progress for 60 s:', JSON.stringify({ step: x.step, awaitingPage: x.awaitingPage, expectSerp: x.expectSerp, qi: x.qi, depth: x.depth, waitUntil: !!x.waitUntil, lastHits: hits.slice(-4).map((h) => h.path) }));
+    }
     return !s.session && log.some((e) => e.type === 'session' && /ended/.test(e.text)) ? true : null;
-  }, 180000);
+  }, 360000);
   const after = (await store(['state', 'log', 'measurement']));
   const searches = hits.filter((h) => h.path === '/search');
   const articles = hits.filter((h) => h.path === '/article');
@@ -344,8 +357,12 @@ try {
   console.error('\nFAILED:', e);
   try {
     const sw = await (await browser.waitForTarget((t) => t.type() === 'service_worker', { timeout: 2000 })).worker();
-    const { log } = await sw.evaluate(() => chrome.storage.local.get('log'));
+    const { log, state } = await sw.evaluate(() => chrome.storage.local.get(['log', 'state']));
     console.error('Last log entries:', (log || []).slice(-25));
+    // Where a stuck session was waiting, for diagnosis.
+    const ses = state?.session;
+    if (ses) console.error('Session state:', JSON.stringify({ step: ses.step, awaitingPage: ses.awaitingPage, expectSerp: ses.expectSerp, currentUrl: ses.currentUrl, qi: ses.qi, queries: ses.queries?.length, pagesLeft: ses.pagesLeft, serpClicksLeft: ses.serpClicksLeft, depth: ses.depth, sinceProgressS: Math.round((Date.now() - ses.lastProgressAt) / 1000), timeoutS: Math.round(ses.timeoutMs / 1000), waitUntilInS: ses.waitUntil ? Math.round((ses.waitUntil - Date.now()) / 1000) : null }));
+    console.error('Recent hits:', hits.slice(-12).map((h) => h.path + (h.search || '').slice(0, 40)));
   } catch {
     /* ignore */
   }

@@ -71,9 +71,20 @@ function withTimeout(promise, ms, what) {
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
+// After one command times out, that tab gets the normal method for a while
+// instead of paying the timeout on every keystroke and pointer move.
+const STALL_REST_MS = 10 * 60 * 1000;
+const stalledUntil = new Map(); // tabId -> time
+
 async function send(tabId, method, params) {
   if (!(await isNoiseTab(tabId))) throw new Error('not the noise tab');
-  return withTimeout(api.debugger.sendCommand({ tabId }, method, params), COMMAND_TIMEOUT_MS, method);
+  if ((stalledUntil.get(tabId) || 0) > Date.now()) throw new Error('real input is resting on this tab');
+  try {
+    return await withTimeout(api.debugger.sendCommand({ tabId }, method, params), COMMAND_TIMEOUT_MS, method);
+  } catch (e) {
+    if (/timed out/.test(e?.message || '')) stalledUntil.set(tabId, Date.now() + STALL_REST_MS);
+    throw e;
+  }
 }
 
 async function ensureAttached(tabId) {
