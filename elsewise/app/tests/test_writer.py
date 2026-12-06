@@ -146,6 +146,28 @@ class WriterTest(unittest.TestCase):
         self.assertLess(writer.style_gap(["what tent for two people?"], writer.style_numbers({"meanWords": 5, "oneWord": 0, "question": 1})),
                         writer.style_gap(["tent"], writer.style_numbers({"meanWords": 5, "oneWord": 0, "question": 1})))
 
+    def test_names_the_model_was_unsure_of_are_dropped(self) -> None:
+        text = '["strava", "specialized dulgueone", "road.cc"]'
+        toks = [('["', -0.1), ("str", -2.0), ("ava", -0.05), ('", "', 0.0), ("special", -1.5), ("ized", -0.01),
+                (" dul", -6.2), ("gue", -2.0), ("one", -1.0), ('", "', 0.0), ("road", -2.5), (".cc", -0.4), ('"]', 0.0)]
+        scores = writer.item_scores(text, toks)
+        self.assertEqual(scores, {"strava": -0.05, "specialized dulgueone": -6.2, "road.cc": -0.4})
+        self.assertEqual(writer.parse(text, 3, [], scores=scores), ["strava", "road.cc"])
+        self.assertEqual(writer.item_scores(text, [("x", -1.0)]), {})  # tokens that don't add up: no scores, nothing dropped
+        self.assertEqual(writer.parse(text, 3, [], scores={}), ["strava", "specialized dulgueone", "road.cc"])
+
+    def test_capitals_are_chosen_per_session(self) -> None:
+        import random as _r
+        st = {"meanWords": 1.4, "oneWord": 0.76, "lower": 0.5, "question": 0}
+        text = json.dumps(["strava", "road.cc", "zwift", "wahoo kickr"])
+        kinds = set()
+        for seed in range(30):
+            got = writer.parse(text, 4, [], None, st, _r.Random(seed))
+            caps = {q[:1].isupper() for q in got}
+            self.assertEqual(len(caps), 1, got)
+            kinds |= caps
+        self.assertEqual(kinds, {True, False})
+
     def test_model_sampling_overrides(self) -> None:
         self.assertEqual(writer.sampling_for("qwen3.5-4b")["presencePenalty"], writer.WRITER["presencePenalty"])
         self.assertEqual(writer.sampling_for("ministral3-3b")["temperature"], 0.5)
@@ -235,7 +257,9 @@ class H(BaseHTTPRequestHandler):
             self.send_response(401); self.end_headers(); return
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         n = body["response_format"]["json_schema"]["schema"]["minItems"]
-        out = {"choices": [{"message": {"content": json.dumps(["item %d" % i for i in range(n)])}}],
+        content = json.dumps(["item %d" % i for i in range(n)])
+        lp = {"content": [{"token": ch, "logprob": -0.1} for ch in content]} if body.get("logprobs") else None
+        out = {"choices": [{"message": {"content": content}, "logprobs": lp}],
                "timings": {"predicted_n": 10, "predicted_ms": 100.0, "prompt_n": 50, "prompt_ms": 50.0}}
         data = json.dumps(out).encode()
         self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(data)

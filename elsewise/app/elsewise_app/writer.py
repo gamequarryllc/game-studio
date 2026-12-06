@@ -85,6 +85,11 @@ WRITER = {
     "presencePenalty": 0.0,
     "extra": 3,               # ask for n + 3 searches; n of those that pass the filters are kept
     "picks": 6,               # random n-subsets tried; the closest to the user's style is kept
+    # A name whose later tokens the model itself found unlikely is probably
+    # made up (runs 5-6: "dulgueone", "superseat", "stratopen"; the judge
+    # named invented products as a tell every round). ln(0.03); calibrated
+    # on laptop run 7, where the bench records every candidate's score.
+    "minLogprob": -3.5,
     "maxWords": 12,           # longer outputs are dropped (names: NAME_MAX_WORDS)
     "maxChars": 80,
     "historyPerInterest": 12, # earlier searches shown to the model
@@ -297,6 +302,7 @@ class Server:
     def __init__(self, binary: Path, model: Path, sampling: Optional[Dict[str, float]] = None) -> None:
         self.binary, self.model = binary, model
         self.sampling = dict(sampling or sampling_for(""))
+        self.last_scores: Dict[str, float] = {}
         self.port = _free_port()
         self.key = secrets.token_hex(16)
         self.proc: Optional[subprocess.Popen] = None
@@ -357,12 +363,16 @@ class Server:
             "top_k": self.sampling["topK"], "presence_penalty": self.sampling["presencePenalty"], "max_tokens": max_tokens,
             "response_format": {"type": "json_schema", "json_schema": {"name": "searches", "schema": schema}},
             "chat_template_kwargs": {"enable_thinking": False},
+            "logprobs": True,
         }
         req = urllib.request.Request(f"http://127.0.0.1:{self.port}/v1/chat/completions", data=json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json", "Authorization": f"Bearer {self.key}"})
         with urllib.request.urlopen(req, timeout=300) as r:
             out = json.loads(r.read().decode("utf-8"))
-        text = out["choices"][0]["message"].get("content") or ""
+        choice = out["choices"][0]
+        text = choice["message"].get("content") or ""
+        toks = [(t.get("token", ""), t.get("logprob")) for t in ((choice.get("logprobs") or {}).get("content") or []) if isinstance(t, dict)]
+        self.last_scores = item_scores(text, toks)
         return text, out.get("timings") or {}
 
     def usage(self) -> Dict[str, Optional[float]]:
@@ -460,6 +470,30 @@ def _items(text: str) -> List[Any]:
         return out
 
 
+def item_scores(text: str, toks: List[Tuple[str, Optional[float]]]) -> Dict[str, float]:
+    """Each answer string -> the lowest log-probability among its tokens after
+    the first (the first token picks which thing to name; the rest show
+    whether the model knows how that name goes on). Empty without logprobs."""
+    if not toks or "".join(t for t, _ in toks) != text:
+        return {}
+    spans, pos = [], 0
+    for t, lp in toks:
+        spans.append((pos, pos + len(t), lp))
+        pos += len(t)
+    out: Dict[str, float] = {}
+    for m in STRINGS.finditer(text):
+        a, b = m.start(1), m.end(1)
+        inner = [lp for (s0, s1, lp) in spans if s1 > a and s0 < b]
+        rest = [lp for lp in inner[1:] if isinstance(lp, (int, float))]
+        try:
+            key = json.loads('"' + m.group(1) + '"')
+        except ValueError:
+            continue
+        if isinstance(key, str) and key not in out:
+            out[key] = round(min(rest), 2) if rest else 0.0
+    return out
+
+
 def _stem(w: str) -> str:
     for suf in ("ing", "ers", "er", "es", "s"):
         if len(w) > len(suf) + 2 and w.endswith(suf):
@@ -481,7 +515,8 @@ def generic(q: str, interest: str) -> bool:
 
 def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = None, style: Optional[Dict[str, Any]] = None,
           rng: Optional[random.Random] = None, year: Optional[int] = None, interest: str = "",
-          read: Optional[List[str]] = None, taken: Optional[List[str]] = None) -> List[str]:
+          read: Optional[List[str]] = None, taken: Optional[List[str]] = None,
+          scores: Optional[Dict[str, float]] = None) -> List[str]:
     """The model's answer -> up to n clean searches (fewer if some are unusable).
     A short answer is topped up with names the persona read on pages about the
     interest and hasn't looked up yet (people search names they just saw:
@@ -495,6 +530,8 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
     out: List[str] = []
     for q in _items(text):
         if not isinstance(q, str):
+            continue
+        if scores and scores.get(q, 0.0) < WRITER["minLogprob"]:
             continue
         q = " ".join(q.split()).strip(" \"'.,")
         low = q.lower()
@@ -526,7 +563,8 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
             continue
         seen.add(q.lower())
         out.append(q)
-    return [cased(q, st, rng) for q in out[:n]]
+    phone = bool(st and rng and rng.random() >= st["lowerPct"] / 100)
+    return [cased(q, st, phone) for q in out[:n]]
 
 
 def word_cap(st: Optional[Dict[str, Any]]) -> int:
@@ -550,13 +588,15 @@ def style_gap(qs: List[str], st: Dict[str, Any]) -> float:
     return abs(mean - st["meanWords"]) / max(1.0, st["meanWords"]) + abs(one - st["oneWordPct"] / 100) + abs(ques - st["questionPct"] / 100)
 
 
-def cased(q: str, st: Optional[Dict[str, Any]], rng: Optional[random.Random]) -> str:
-    """Lowercase at the user's own share; otherwise a capital first letter, as
-    phone keyboards type it. Small models write everything lowercase (run 5:
-    100% against a 93% target; the round 8 writer that passed kept a few capitals)."""
-    if not st or not rng:
+def cased(q: str, st: Optional[Dict[str, Any]], phone: bool) -> str:
+    """One choice per session, at the user's own lowercase share: all
+    lowercase, or a capital first letter on every search, as a phone keyboard
+    types it. Small models write everything lowercase (run 5: 100% against a
+    93% target); capitals chosen per search flipped mid-session, which the
+    round 12 judge read as "no real device switch"."""
+    if not st:
         return q
-    if rng.random() < st["lowerPct"] / 100:
+    if not phone:
         return q.lower()
     return q[:1].upper() + q[1:] if q == q.lower() else q
 
@@ -577,11 +617,13 @@ def write_session(server: Server, task: Dict[str, Any], style: Optional[Dict[str
     names = [first] if first and not first[:1].isdigit() else []
     args = dict(names=names, style=style, rng=rng, interest=str(task.get("interest", "")), read=task.get("names_read_before") or [],
                 taken=task.get("taken") or [])
-    out = parse(text, n, task.get("earlier") or [], **args)
+    scores = dict(getattr(server, "last_scores", {}) or {})
+    out = parse(text, n, task.get("earlier") or [], scores=scores, **args)
+    timings = dict(timings, scores=scores)
     if not out:  # everything filtered (run 4: a whole session of repeats): one more try, a little hotter
         try:
             text2, t2 = server.chat(system, user, schema_for(k), max_tokens=40 + 24 * k, temperature=0.2)
-            out = parse(text2, n, task.get("earlier") or [], **args)
+            out = parse(text2, n, task.get("earlier") or [], scores=getattr(server, "last_scores", {}), **args)
             text = text + "\n" + text2
             timings = dict(timings, retry=True, retry_ms=t2.get("predicted_ms"))
         except urllib.error.HTTPError:
@@ -768,7 +810,7 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
             taken = [q for (p, i), qs in history.items() if i == task["interest"] and p != task["persona"] for q in qs]
             task = dict(task, earlier=history.get(key, []), taken=taken)
             qs, tm, text = write_session(srv, task, style)
-            raws.append({"id": task["id"], "raw": text})
+            raws.append({"id": task["id"], "raw": text, "scores": tm.get("scores") or {}, "kept": qs})
             if len(qs) < int(task["n"]):
                 short += 1
             history.setdefault(key, []).extend(qs)
