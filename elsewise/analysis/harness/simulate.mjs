@@ -1,0 +1,164 @@
+// Run the real persona generator offline and write what it would search,
+// one JSON record per query, for the adversary harness. Uses the same
+// engine code as the extension (personas, storylines, day plans, sessions,
+// wording, clicks and dwell); only the browser is missing.
+//
+//   node analysis/harness/simulate.mjs --installs 40 --days 56 --out personas.jsonl [--user-style style.json]
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { makeRng, hashString } from '../../extension/engine/rng.js';
+import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities } from '../../extension/engine/personas.js';
+import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
+import { planDay, planSession, FOCUS } from '../../extension/engine/planner.js';
+import { rememberNames, rememberSearches, LEARN } from '../../extension/engine/learn.js';
+import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL } from '../../extension/engine/behavior.js';
+import { blockedTermList } from '../../extension/engine/text.js';
+import { dailyBudget, drawDay, sessionChance } from '../../extension/engine/volume.js';
+import { dailyMinutes, dayMinutes, minutesAllowStart } from '../../extension/engine/budget.js';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const dataDir = join(here, '..', '..', 'extension', 'data');
+const json = (n) => JSON.parse(readFileSync(join(dataDir, n), 'utf8'));
+const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, all) => (v.startsWith('--') ? [...a, [v.slice(2), all[i + 1]]] : a), []));
+const installs = +(args.installs || 40);
+const days = +(args.days || 56);
+const seed0 = +(args.seed || 1);
+const out = args.out || 'personas.jsonl';
+const start = Date.parse(args.start || '2026-01-05T00:00:00');
+// --user-style FILE: the four averages from userStyle.measureStyle, as the extension measures them from history.
+const userStyle = args['user-style'] ? JSON.parse(readFileSync(args['user-style'], 'utf8')) : null;
+const userTopics = userStyle?.topics || [];
+const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone; // run with TZ=<zone>
+// --tier-share near=0.8,medium=0.2,far=0: research only, to weigh how close personas stay.
+// --names-first 1: research only. Most searches are names read on pages
+// (sites, products, places), templates only as a fallback; personas have read
+// a few pages per interest before their first search.
+if (args['names-first']) Object.assign(LEARN, { borrow: 0.85, openWith: 0.8, shortFromNames: 0.95 });
+// --camouflage 1: research only. Personas may take the user's own topics.
+if (args.camouflage) ALT_SELF.camouflage = true;
+// --no-own-start 1: research only. Personas don't open on the user's own topics (the pre-round-16 start).
+if (args['no-own-start']) ALT_SELF.ownStart.perPersona = [0, 0];
+// --persona-count A-B: research only (mix-variable sweep). Personas per install
+// drawn from A..B instead of the app's 3-6. Same random draw, so the rest of
+// the run stays on the same stream.
+const personaRange = args['persona-count'] ? String(args['persona-count']).split('-').map(Number) : [3, 6];
+if (personaRange.length === 1) personaRange.push(personaRange[0]);
+// --drift X: research only. Stretches every drift clock by X (2 = half as
+// fast, 0.5 = twice as fast): how long personas stay on the user's own
+// interests, when near/medium/far interests start, how fast they ramp, the
+// monthly add/drop. The weekly weight wobble shrinks by sqrt(X), as a random
+// walk run X times slower would.
+if (args.drift) {
+  const x = +args.drift;
+  const scale = ([a, b]) => [Math.round(a * x), Math.round(b * x)];
+  ALT_SELF.ownStart.fadeDays = scale(ALT_SELF.ownStart.fadeDays);
+  for (const k of Object.keys(ALT_SELF.startDays)) ALT_SELF.startDays[k] = scale(ALT_SELF.startDays[k]);
+  ALT_SELF.rampDays = Math.max(1, Math.round(ALT_SELF.rampDays * x));
+  DRIFT.monthlyDays = Math.max(1, Math.round(DRIFT.monthlyDays * x));
+  DRIFT.weeklySigma = DRIFT.weeklySigma / Math.sqrt(x);
+}
+// --focus-size N / --focus-sessions A-B / --stray X: research only (FOCUS).
+if (args['focus-size']) FOCUS.size = +args['focus-size'];
+if (args['focus-sessions']) FOCUS.sessions = String(args['focus-sessions']).split('-').map(Number);
+if (args.stray != null) FOCUS.stray = +args.stray;
+// --interests A-B: research only. Interests a persona starts with (app: 5-12).
+if (args.interests) ALT_SELF.interests = String(args.interests).split('-').map(Number);
+if (args['tier-share']) for (const kv of args['tier-share'].split(',')) { const [k, v] = kv.split('='); ALT_SELF.tierShare[k] = +v; }
+
+const data = makeData({ population: json('population.json'), topics: json('topics.json'), arcs: json('arcs.json'), slots: json('slots.json'), guardrails: json('guardrails.json'), engines: json('engines.json') });
+const blocked = blockedTermList(data.guardrails, []);
+const DAY = 864e5;
+// Round 6: personas pick up names from the pages they read (engine/learn.js).
+// The simulator can't load pages, so it draws from a hand-written stand-in
+// per interest, and each install sees a different subset, as different
+// search results would show. --no-learn turns it off for comparison.
+const pageNames = args['no-learn'] ? {} : JSON.parse(readFileSync(new URL('./fixtures/page_names.json', import.meta.url)));
+const lines = [];
+const dayStats = []; // persona minutes per day against the activity budget
+
+for (let k = 0; k < installs; k++) {
+  const install = `i${seed0 + k}`;
+  const rng = makeRng(hashString(`${install}:${seed0}`));
+  let personas = [];
+  const homeCity = rng.weighted(regionCities(data.population, timeZone)); // engine.js: one home area per install
+  const count = rng.int(...personaRange);
+  const ramp = rng.int(14, 28);
+  for (let d = 0; d < days; d++) {
+    const dayStart = start + d * DAY;
+    personas = personas.filter((p) => !isRetired(p, dayStart));
+    while (personas.length < count) personas.push(generatePersona(data, { now: dayStart, seed: rng.int(1, 2 ** 30), blocked, takenNames: personas.map((p) => p.name), timeZone, homeCity, userTopics, userAgeBand: args['age-band'] }));
+    for (const p of personas) evolvePersona(p, data, { now: dayStart, rng, blocked, userTopics, takenArcIds: personas.filter((x) => x !== p && x.arc).map((x) => x.arc.arcId) });
+    if (args['names-first']) {
+      for (const p of personas) {
+        const keys = [...p.interests.map((i) => `topic:${i.topicId}`), ...(p.arc ? [`arc:${p.arc.arcId}`] : [])];
+        for (const k of keys) if (pageNames[k] && !(p.learned?.[k]?.length)) p.learned = rememberNames(p.learned, k, rng.shuffle(pageNames[k].filter((x) => hashString(`${install}:${x}`) % 2 === 0)).slice(0, 3), dayStart);
+      }
+    }
+    const isWeekend = [0, 6].includes(new Date(dayStart).getDay());
+    const intensity = 0.25 + 0.75 * Math.min(1, d / ramp);
+    // Round 7: the product's own volume model (engine/volume.js), so the judge
+    // sees whole sessions on the days the product would run them, instead of
+    // single searches thinned at random afterwards. --volume full = old behaviour.
+    const capTotal = data.guardrails.limits.maxSearchesPerDayTotal;
+    const level = args.volume || 'natural';
+    const mean = dailyBudget(level, userStyle?.perDay, start, dayStart, capTotal);
+    const budget = level === 'full' ? Infinity : drawDay(rng, mean, userStyle?.dispersion);
+    const burst = level === 'full' ? 1 : budget / Math.max(1, mean);
+    let usedTotal = 0;
+    // One activity budget (engine/budget.js), as engine.js: gates starts only.
+    const minutes = level === 'full' ? null : dayMinutes(dailyMinutes(level, userStyle?.activity?.minutesPerDay, start, dayStart), budget, mean);
+    let usedMin = 0;
+    const items = personas.flatMap((p) => planDay(p, dayStart, rng, { intensity: level === 'full' ? intensity : 1, isWeekend, hours: userStyle?.hours }).map((at) => ({ p, at }))).sort((a, b) => a.at - b.at);
+    const left = new Map(personas.map((p) => [p.id, data.guardrails.limits.maxSearchesPerPersonaPerDay]));
+    items.forEach(({ p, at }, idx) => {
+      {
+        if (!minutesAllowStart(usedMin, minutes)) return;
+        if (level !== 'full' && !rng.chance(sessionChance(budget - usedTotal, items.length - idx, burst))) return;
+        const searchesLeft = Math.min(left.get(p.id), capTotal - usedTotal); // as engine.js: the budget gates starts only
+        const plan = planSession(p, data, rng, { now: at, blocked, searchesLeft, userStyle, burst });
+        if (!plan) return;
+        usedTotal += plan.queries.length;
+        left.set(p.id, left.get(p.id) - plan.queries.length);
+        p.recent = rememberSearches(p.recent, plan.searched, at);
+        if (plan.focus) p.focus = plan.focus;
+        let t = at + rng.int(0, 20000);
+        const session = `${install}:${p.id}:${at}`;
+        for (const q of plan.queries) {
+          const clicks = sampleSerpClicks(rng);
+          const ranks = Array.from({ length: clicks }, () => pickRank(rng, MODEL.rankWeights.length) + 1);
+          const dwell = ranks.map(() => sampleDwellSeconds(rng, { speed: p.habits.readSpeed }));
+          lines.push(JSON.stringify({ source: 'persona', user: `${install}:${p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell, label: plan.label, persona: `${p.name}, ${p.age}, ${p.lifeStage}`, names: (p.learned?.[plan.learnKey] || []).map((x) => x.term).slice(0, 6) }));
+          // Same steps as the runtime: type the query, scan the results page
+          // (engine.js: 35% of a dwell, at least 3 s), then for each click a
+          // page load, the read, and Back.
+          const { typist } = typingHabits(p);
+          const typingMs = typingPlan(rng, q, typist, samplePace(rng)).reduce((a, k) => a + k.delay, 0) + 300 + rng.next() * 900;
+          const serpScan = Math.max(3, Math.round(sampleDwellSeconds(rng, { speed: p.habits.readSpeed }) * 0.35));
+          const perClick = dwell.reduce((a, b) => a + b + rng.range(1, 3) + rng.range(1, 2), 0);
+          t += typingMs + (rng.range(1, 3) + serpScan + perClick) * 1000;
+          const pool = pageNames[plan.learnKey];
+          if (pool) {
+            const seen = pool.filter((x) => hashString(`${install}:${x}`) % 2 === 0); // this install's search results
+            for (let c = 0; c < ranks.length; c++) {
+              const names = rng.shuffle(seen).slice(0, rng.int(1, 3)); // a page yields up to 4 (LEARN.perPage)
+              if (names.length) p.learned = rememberNames(p.learned, plan.learnKey, names, t);
+            }
+          }
+        }
+        usedMin += (t - at) / 60000;
+      }
+    });
+    dayStats.push({ minutes, usedMin });
+  }
+}
+writeFileSync(out, lines.join('\n') + '\n');
+// Persona time against the activity budget: the gate stops new sessions, so a
+// day can only run over by the session that was already going.
+const withBudget = dayStats.filter((d) => d.minutes != null);
+const over = withBudget.map((d) => d.usedMin - d.minutes).filter((x) => x > 0);
+const meanMin = dayStats.reduce((a, d) => a + d.usedMin, 0) / Math.max(1, dayStats.length);
+console.log(`persona minutes per day: mean ${meanMin.toFixed(1)}, max ${Math.max(0, ...dayStats.map((d) => d.usedMin)).toFixed(1)}; budgeted days ${withBudget.length}, over budget ${over.length} (most ${Math.max(0, ...over).toFixed(1)} min)`);
+if (args['stats-out']) writeFileSync(args['stats-out'], JSON.stringify(dayStats));
+console.log(`wrote ${lines.length} persona queries from ${installs} installs over ${days} days to ${out}`);

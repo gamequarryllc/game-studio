@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elsewise</title>
+<link rel="icon" href="../icons/icon32.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+  <nav class="side" aria-label="Main">
+    <div class="brand"><img src="../icons/icon48.png" alt="">Elsewise</div>
+    <a class="tab" href="#status" data-view="status">Overview</a>
+    <a class="tab" href="#personas" data-view="personas">Personas</a>
+    <a class="tab" href="#activity" data-view="activity">What it did</a>
+    <a class="tab" href="#measurement" data-view="measurement">Is it working?</a>
+    <a class="tab" href="#settings" data-view="settings">Settings</a>
+    <a class="tab" href="#help" data-view="help">Help</a>
+    <div class="local-note"><b>Everything stays on this computer</b>No account, no telemetry. Data lives in this browser's extension storage.</div>
+    <a class="tab" id="donate" href="#" target="_blank" rel="noopener">Support the project</a>
+    <div class="ver" id="ver"></div>
+  </nav>
+  <main>
+    <div class="card banner" id="perm-banner" style="display:none">
+      <div style="font-weight:600">Elsewise needs permission to visit websites</div>
+      <p class="muted" style="margin:6px 0 12px">Your browser asks for this separately. It is only used inside the Elsewise noise window.</p>
+      <button class="btn pri" id="perm-grant" type="button">Allow</button>
+    </div>
+    <section class="view" id="view-status">
+      <div class="card">
+        <div class="verdict">
+          <div class="grow">
+            <div class="status-line" id="st-line"></div>
+            <h1 id="st-title"></h1>
+            <p id="st-body"></p>
+          </div>
+          <div class="next" id="st-next"></div>
+        </div>
+        <div class="row" style="gap:10px;margin-top:18px">
+          <button class="btn pri" id="st-main" type="button"></button>
+          <button class="btn" id="st-run" type="button">Run a session now</button>
+          <button class="btn" id="st-pause1h" type="button">Pause for 1 hour</button>
+          <a href="#activity" style="align-self:center;font-weight:500;font-size:14px">See what it did</a>
+        </div>
+        <div class="active-now" id="st-active"></div>
+        <div class="conditions" id="st-cond"><div id="st-rules"></div><div class="muted" id="st-app"></div></div>
+      </div>
+      <div class="attention" id="ov-attention"></div>
+      <div><div class="label" style="margin-bottom:8px">Where you are</div><div class="journey" id="ov-journey"></div></div>
+      <div class="card" id="ov-plan"></div>
+      <div class="stats" id="st-stats"></div>
+      <div class="row">
+        <a class="card grow ov-link" href="#measurement" id="ov-working"></a>
+        <div class="card grow" id="ov-drift"></div>
+      </div>
+      <div><div class="label" style="margin-bottom:8px">Safety record, all time</div><div class="safety" id="ov-safety"></div></div>
+    </section>
+
+    <section class="view" id="view-personas">
+      <div><h2>Personas</h2><p class="muted" style="margin:6px 0 0">Storylines layered on your one browser identity. Each retires after 2 to 9 months and a new one takes its place. Replace any you don't want.</p></div>
+      <div class="card" id="tree-card">
+        <div class="label">How far from you</div>
+        <p class="muted" style="margin:6px 0 10px">You in the middle, with the topics your own searches touch (grey). Each colour is a persona. Personas start on one or two of your topics, which fade out, while new interests grow in close to you and branch further out over weeks. Faint dots are still growing in; dashed ones haven't started yet.</p>
+        <div id="tree" style="display:flex;justify-content:center"></div>
+      </div>
+      <div class="personas" id="persona-list"></div>
+      <div class="card"><div class="label">Retired</div><div id="retired" class="muted" style="margin-top:8px"></div></div>
+    </section>
+
+    <section class="view" id="view-activity">
+      <div class="row" style="align-items:end;justify-content:space-between">
+        <div><h2>What it did</h2><p class="muted" style="margin:6px 0 0" id="act-sub"></p></div>
+        <div class="filters" id="act-modes"></div>
+      </div>
+      <div id="act-stories" class="stories"></div>
+      <div id="act-ads"></div>
+      <div id="act-log">
+        <div class="filters" id="log-filters" style="margin-bottom:10px"></div>
+        <div class="card" style="padding:8px 12px"><table class="log"><tbody id="log-body"></tbody></table></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-measurement">
+      <div class="card" id="m-start" style="margin-bottom:16px"></div>
+      <div class="row" style="align-items:end;justify-content:space-between">
+        <div><h2>Is it working?</h2><p class="muted" style="margin:6px 0 0">Your Google and Meta ad profiles are read automatically once a week and compared with the before picture taken on day 0. Expect little change in the first weeks: personas start on your own interests and drift away slowly, so the share may even rise at first.</p></div>
+        <div class="row" style="gap:10px"><button class="btn" id="m-run" type="button">Measure now</button><button class="btn" id="m-retake" type="button" style="display:none">Retake day-0 snapshot</button><button class="btn" id="m-export" type="button">Export data</button></div>
+      </div>
+      <div class="stats" id="m-stats"></div>
+      <div class="card" id="m-changes"></div>
+      <div class="card"><div class="label" style="margin-bottom:10px">Share of your profile that is really you (lower is better)</div><div id="m-chart"></div></div>
+      <div class="card"><div class="label" style="margin-bottom:6px">Profile readers</div><table><thead><tr><th>Source</th><th>Status</th><th>Day 0</th><th>Last read</th></tr></thead><tbody id="m-readers"></tbody></table></div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between;align-items:center"><div class="label">Latest topics and how they were labeled</div><select id="m-reader-pick" aria-label="Choose profile"></select></div>
+        <p class="muted" style="margin:6px 0 10px">Day-0 topics are yours. Topics that match what a persona searched are noise. Anything else is counted as probably yours. Fix any label if it's wrong; you never have to.</p>
+        <table><thead><tr><th>Topic</th><th>Label</th></tr></thead><tbody id="m-topics"></tbody></table>
+      </div>
+    </section>
+
+    <section class="view" id="view-help">
+      <div><h2>Help</h2><p class="muted" style="margin:6px 0 0">Plain answers to the questions people ask most.</p></div>
+      <div class="card" id="help-for">
+        <div class="label">What Elsewise is for</div>
+        <div class="headline">Bad data for data brokers, not anonymity.</div>
+        <p class="note">Elsewise lowers the accuracy and resale value of the profile brokers and ad networks keep about you, without asking you to rebuild your digital life.</p>
+        <div class="spectrum" role="img" aria-label="From doing nothing, to Elsewise, to full anonymity">
+        <div class="sp-line"><i></i><i class="on"></i><i></i></div>
+        <div class="sp-stops">
+          <div><img class="sp-fig" src="img/plain.svg" alt="An everyday guy with a price tag"><div class="label">Do nothing</div><div class="t">Accurate profile</div><div class="s">Brokers know your real interests and sell them.</div><ul class="pc"><li class="pro">Zero effort</li><li class="pro">Nothing changes</li><li class="con">Your real interests are profiled accurately</li><li class="con">That profile is sold and resold</li></ul></div>
+          <div class="on"><img class="sp-fig" src="img/masked.svg" alt="The same guy in a hero mask"><div class="label">Elsewise</div><div class="t">Blurred profile</div><div class="s">Your profile fills with believable decoys. You stay signed in and browse normally. For everyday people.</div><ul class="pc"><li class="pro">Set it and forget it</li><li class="pro">Keep your accounts, sites and habits</li><li class="pro">Free and runs on your own computer</li><li class="con">Lowers accuracy, doesn't make you anonymous</li><li class="con">Can't touch your phone, purchases or email</li><li class="con">Decoys show up in your history and ads</li></ul></div>
+          <div><img class="sp-fig" src="img/anon.svg" alt="A hooded figure in a hat"><div class="label">Full anonymity</div><div class="t">No profile</div><div class="s">Tor, Qubes or Tails, de-Googled devices, VPNs, separate identities. For people facing a capable adversary.</div><ul class="pc"><li class="pro">Strongest protection</li><li class="pro">You can't be profiled or easily identified</li><li class="con">Lots of manual work to set up and keep up</li><li class="con">New habits and strict opsec in everything you do</li><li class="con">Some sites break, block you or need extra steps</li><li class="con">You give up convenience: saved logins, sync, personal recommendations</li></ul></div>
+        </div>
+      </div>
+        <p class="note honest"><b>If your safety depends on not being identified, don't rely on Elsewise.</b> Use the tools built for that, like Tor Browser, Tails or Qubes, and a trusted VPN. Elsewise doesn't hide who you are, where you are or what you do.</p>
+        <details class="faq"><summary>What Elsewise can't cover, and what helps</summary><ul class="cant">
+          <li><b>Your phone and other devices.</b> They send clean data. Reset your phone's advertising ID now and then.</li>
+          <li><b>Purchases.</b> Real purchases are the strongest signal. A virtual or privacy card service helps.</li>
+          <li><b>Email.</b> Receipts and newsletters reveal interests. Email aliases or a separate provider help.</li>
+          <li><b>YouTube and Maps history.</b> Pause watch and location history in your Google account.</li>
+          <li><b>Phone apps and smart TVs.</b> Reset ad IDs and turn off viewing data in the TV's settings.</li>
+          <li><b>Offline records</b> (loyalty cards, public records). Noise can't change those.</li>
+          <li><b>Your IP address and location.</b> A VPN is a separate tool.</li>
+        </ul></details>
+      </div>
+      <div class="card">
+        <details class="faq"><summary>Is this safe for my accounts?</summary><p>Personas only read public pages and search like a person would. They never sign up, buy, post, message or click ads, and they never get past a bot check: when one appears, Elsewise stops and rests that search engine for a day. The safety record on the Overview counts all of this.</p></details>
+        <details class="faq"><summary>Why is there a window browsing by itself?</summary><p>That is the noise window, where personas browse. It never touches your own tabs or windows. You can minimize it, or turn off watch mode in Settings to keep it out of sight. If you close it, it comes back for the next session.</p></details>
+        <details class="faq"><summary>Why does Chrome say it is being debugged?</summary><p>With Real input on, personas type, scroll and click with real browser input in their own tab, which Chrome shows as a debugging bar. It only acts in the noise window. Cancel the bar, or turn Real input off in Settings, and Elsewise switches to a simpler mode.</p></details>
+        <details class="faq"><summary>Why are there strange things in my history and search suggestions?</summary><p>Noise stays in your browser history on purpose. Ad networks see your history through your Google account, so removing it would also remove the noise from what they see. You can turn on history cleaning in Settings, but if Chrome Sync is on, the deletions reach your Google account too and show exactly which visits were noise.</p></details>
+        <details class="faq"><summary>Why is so little happening?</summary><p>On purpose. A profile that changes overnight stands out, so Elsewise warms up over two to four weeks and then stays at about your own amount of browsing. The Overview shows the warm-up day and today's plan, including any session that was skipped and why.</p></details>
+        <details class="faq"><summary>How do I know it's working?</summary><p>Once a week Elsewise reads what Google and Meta think you like and compares it with the before picture from day 0. "Is it working?" shows the share that is really you, and which new topics came from which persona. Expect little change in the first weeks: personas start on your own interests and move away slowly.</p></details>
+        <details class="faq"><summary>Will it slow down my computer or use a lot of data?</summary><p>Sessions are short and run one at a time, roughly as much browsing as you do yourself. With the background app installed, it pauses when the battery is low, on metered connections, when the computer is busy, and during full-screen apps or calls. Data used is shown on the Overview.</p></details>
+        <details class="faq"><summary>Can I use my computer normally?</summary><p>Yes. Your own browsing is not changed, read or slowed down by personas, and they keep their own schedule whether or not you are at the computer.</p></details>
+        <details class="faq"><summary>Does anything leave this computer?</summary><p>No. There is no account and no telemetry. Everything Elsewise knows lives in this browser's extension storage, and the on-device search writer runs locally.</p></details>
+        <details class="faq"><summary>How do I stop or remove it?</summary><p>Turn it off on the Overview or in the toolbar popup at any time. To remove it, remove the extension in your browser's extensions page, and run ./uninstall.sh from the Elsewise folder if you installed the background app.</p></details>
+      </div>
+    </section>
+
+    <section class="view" id="view-settings">
+      <h2>Settings</h2>
+      <div class="card" id="settings-card"></div>
+    </section>
+  </main>
+</div>
+<div class="welcome" id="welcome" role="dialog" aria-modal="true" aria-labelledby="w-title">
+  <div class="card">
+    <div class="label">Welcome</div>
+    <h1 id="w-title" style="font-size:30px;margin:8px 0 10px">Elsewise hides your real interests in a crowd of believable ones.</h1>
+    <p style="line-height:1.55;color:var(--ink2);margin:0 0 14px">A few made-up personas browse in your own browser, so the profile ad networks and data brokers keep about you stops pointing at the real you.</p>
+    <div class="spectrum" role="img" aria-label="From doing nothing, to Elsewise, to full anonymity">
+        <div class="sp-line"><i></i><i class="on"></i><i></i></div>
+        <div class="sp-stops">
+          <div><img class="sp-fig" src="img/plain.svg" alt="An everyday guy with a price tag"><div class="label">Do nothing</div><div class="t">Accurate profile</div><div class="s">Brokers know your real interests and sell them.</div><ul class="pc"><li class="pro">Zero effort</li><li class="con">Accurate profile, sold</li></ul></div>
+          <div class="on"><img class="sp-fig" src="img/masked.svg" alt="The same guy in a hero mask"><div class="label">Elsewise</div><div class="t">Blurred profile</div><div class="s">Your profile fills with believable decoys. You stay signed in and browse normally. For everyday people.</div><ul class="pc"><li class="pro">Set and forget, keep your habits</li><li class="con">Blurs, doesn't hide you</li></ul></div>
+          <div><img class="sp-fig" src="img/anon.svg" alt="A hooded figure in a hat"><div class="label">Full anonymity</div><div class="t">No profile</div><div class="s">Tor, Qubes or Tails, de-Googled devices, VPNs, separate identities. For people facing a capable adversary.</div><ul class="pc"><li class="pro">Strongest protection</li><li class="con">Lots of work and new habits</li></ul></div>
+        </div>
+      </div>
+    <p class="muted" style="margin:10px 0 16px">Not an anonymity tool. If your safety depends on not being identified, use Tor, Tails or Qubes instead. <a href="#help">More</a></p>
+    <div class="w-grid">
+      <div><div class="label">What you'll notice</div><ul>
+        <li>A separate window that <b>browses by itself</b>. That's the personas. You can minimize it or hide it in Settings.</li>
+        <li>Chrome's <b>"is debugging this browser"</b> bar while a persona types and scrolls. Cancel it and Elsewise switches to a simpler mode.</li>
+        <li><b>Unfamiliar entries</b> in your history and search suggestions.</li>
+        <li>Ads change <b>slowly</b>, over weeks. Fast change would stand out.</li>
+      </ul></div>
+      <div><div class="label">What it never does</div><ul>
+        <li>Buy, post, message, sign up or click ads.</li>
+        <li>Touch your own tabs or windows.</li>
+        <li>Get past a bot check. It stops and rests instead.</li>
+        <li>Send anything anywhere. Everything stays on this computer.</li>
+      </ul></div>
+    </div>
+    <p class="muted" style="margin:14px 0 18px">First it reads your Google and Meta ad profiles once, as a before picture. Then a slow warm-up of two to four weeks. The Overview shows where you are and what's planned today.</p>
+    <button class="btn pri" id="w-ok" type="button">Start</button>
+  </div>
+</div>
+<script type="module" src="dashboard.js"></script>
+</body>
+</html>

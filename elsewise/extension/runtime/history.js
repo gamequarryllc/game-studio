@@ -1,0 +1,89 @@
+// Removes noise visits from your local browser history, so your own history
+// stays clean. It never removes a page you had visited yourself before, and
+// it deletes nothing on any server.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { api } from './api.js';
+import { queryFromUrl, measureStyle, matchTopics, dayDispersion, fixShare, hourProfile, singleShare } from '../engine/userStyle.js';
+import { ownActivity } from '../engine/budget.js';
+
+export async function cleanHistory(urls, sessionStartedAt) {
+  if (!api.history) return 0;
+  let removed = 0;
+  for (const url of new Set(urls)) {
+    try {
+      const visits = await api.history.getVisits({ url });
+      const yours = visits.some((v) => v.visitTime < sessionStartedAt - 5000);
+      if (!yours) {
+        await api.history.deleteUrl({ url });
+        removed++;
+      }
+    } catch {
+      // URL not in history or API refused: nothing to clean.
+    }
+  }
+  return removed;
+}
+
+const STYLE_REFRESH_MS = 30 * 864e5;
+const TITLE_MIN = 3; // distinct page titles that must mention a topic
+const MAX_OWN_TOPICS = 8;
+
+/**
+ * Measure how you word searches (userStyle.js) from your own history from
+ * before Elsewise was installed, so none of its noise is counted. Keeps only
+ * five averages and the ids of catalogue topics your searches touch; the
+ * searches themselves are not stored.
+ *
+ * With little history from before install (a fresh browser, history cleared),
+ * it also counts your own searches since install, once a week has passed:
+ * every search a persona made is skipped (noise: the lowercased searches the
+ * personas made, which Elsewise remembers for 90 days), and only search pages
+ * count, so pages the personas read never do.
+ */
+export const OWN_MIN = 50; // searches from before install needed to skip the after-install pass
+
+export async function measureUserStyle(installedAt, previous, now = Date.now(), topics = [], noise = null) {
+  if (previous && previous.topics && previous.perDay != null && 'dispersion' in previous && previous.v === 9 && now - previous.at < STYLE_REFRESH_MS) return previous;
+  if (!api.history) return previous || null;
+  try {
+    const items = await api.history.search({ text: '', startTime: 0, endTime: installedAt, maxResults: 20000 });
+    let searches = items.filter((i) => queryFromUrl(i.url));
+    let end = installedAt;
+    let afterInstall = false;
+    if (searches.length < OWN_MIN && noise && now - installedAt > 7 * 864e5) {
+      const later = await api.history.search({ text: '', startTime: installedAt, endTime: now, maxResults: 20000 });
+      const mine = later.filter((i) => {
+        const q = queryFromUrl(i.url);
+        return q && !noise.has(q.toLowerCase());
+      });
+      searches = searches.concat(mine);
+      end = now;
+      afterInstall = mine.length > 0;
+    }
+    const queries = searches.map((i) => queryFromUrl(i.url));
+    // Your own searches per day over the history Chrome keeps (about 90 days).
+    const times = searches.map((i) => i.lastVisitTime || 0).filter(Boolean);
+    const spanDays = times.length ? Math.max(7, Math.min(90, (end - Math.min(...times)) / 864e5)) : 0;
+    const visits = searches.reduce((n, i) => n + Math.max(1, i.visitCount || 1), 0);
+    // Topics: your searches plus the titles of pages you visited before
+    // install (round 7: light searchers have too few searches to show any
+    // interest). Only the matched topic ids are kept; titles are not stored.
+    const titles = items.filter((i) => !queryFromUrl(i.url) && i.title).map((i) => i.title);
+    const fromQueries = matchTopics(queries, topics);
+    const fromTitles = matchTopics(titles, topics, TITLE_MIN);
+    const ids = [...new Set([...fromQueries, ...fromTitles].sort((a, b) => b.n - a.n).map((t) => t.id))].slice(0, MAX_OWN_TOPICS);
+    // Hours from every page you visited before install; after install only
+    // from your own search pages (persona pages are not told apart otherwise).
+    const hourTimes = afterInstall ? times : items.map((i) => i.lastVisitTime);
+    // Your own active minutes a day (engine/budget.js), from every page you
+    // visited before install. Not measured after install: persona pages
+    // can't be told apart from yours there, so the budget stays unknown.
+    const pageTimes = items.map((i) => i.lastVisitTime || 0).filter(Boolean);
+    const pageSpan = pageTimes.length ? Math.max(7, Math.min(90, (installedAt - Math.min(...pageTimes)) / 864e5)) : 0;
+    const activity = afterInstall ? null : ownActivity(pageTimes, pageSpan);
+    return { ...measureStyle(queries), perDay: spanDays ? visits / spanDays : 0, dispersion: dayDispersion(times, spanDays), fix: fixShare(searches.map((i) => ({ q: queryFromUrl(i.url), t: i.lastVisitTime }))), hours: hourProfile(hourTimes), single: singleShare(times), topics: ids, activity, afterInstall, v: 9, at: now };
+  } catch {
+    return previous || null;
+  }
+}

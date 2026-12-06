@@ -1,0 +1,752 @@
+{
+ "_about": "Life-event storylines. Each runs broad -> narrow -> decision, the way people research a goal, then winds down. Durations are in days. Life events are what advertisers value most, so they move ad profiles more than scattered interests. Slots like {city2} are filled from slots.json once per storyline, so the story stays consistent.",
+ "_transitions": "When a stage's time is up, the next stage is drawn from these probabilities instead of always moving forward. People loop between exploring (broad) and evaluating (narrow) several times, go back after second thoughts, and often drop a plan without deciding: Rennie, Protheroe, Charron & Breatnach (2020), 'Decoding Decisions: Making sense of the messy middle', Think with Google / The Behavioural Architects. Google publishes no transition rates, so these numbers are our own starting values; they are checked against real-user topic drift by the adversary harness (rule P4). 'repeat' re-enters the same stage for a shorter spell (half the stage's days).",
+ "transitions": {
+  "broad": {
+   "narrow": 0.55,
+   "repeat": 0.25,
+   "abandon": 0.2
+  },
+  "narrow": {
+   "decision": 0.35,
+   "broad": 0.3,
+   "repeat": 0.2,
+   "abandon": 0.15
+  },
+  "decision": {
+   "finish": 0.6,
+   "narrow": 0.3,
+   "abandon": 0.1
+  }
+ },
+ "maxArcDays": 120,
+ "arcs": [
+  {
+   "id": "moving",
+   "label": "Moving to {city2}",
+   "adLabels": [
+    "moving",
+    "real estate",
+    "apartments",
+    "relocation"
+   ],
+   "ages": [
+    "18-24",
+    "25-34",
+    "35-44",
+    "45-54"
+   ],
+   "weight": 1.2,
+   "stages": {
+    "broad": {
+     "days": [
+      7,
+      14
+     ],
+     "queries": [
+      "living in {city2}",
+      "{city2} neighborhoods",
+      "cost of living {city2}",
+      "{city2} vs {city}",
+      "is {city2} safe",
+      "{city2} weather year round"
+     ]
+    },
+    "narrow": {
+     "days": [
+      10,
+      24
+     ],
+     "queries": [
+      "{city2} apartments 2 bedroom",
+      "{city2} rent prices",
+      "moving truck rental",
+      "{city2} school ratings",
+      "movers {city} to {city2}",
+      "{city2} apartment pet friendly"
+     ]
+    },
+    "decision": {
+     "days": [
+      7,
+      14
+     ],
+     "queries": [
+      "moving company reviews",
+      "change of address",
+      "moving boxes",
+      "furniture stores {city2}",
+      "{city2} utilities setup",
+      "renters insurance"
+     ]
+    }
+   }
+  },
+  {
+   "id": "car-buying",
+   "label": "Buying a {car_model}",
+   "adLabels": [
+    "autos & vehicles",
+    "cars",
+    "car dealers",
+    "auto financing"
+   ],
+   "ages": [
+    "18-24",
+    "25-34",
+    "35-44",
+    "45-54",
+    "55-64",
+    "65+"
+   ],
+   "weight": 1.2,
+   "stages": {
+    "broad": {
+     "days": [
+      5,
+      12
+     ],
+     "queries": [
+      "best suv {year}",
+      "most reliable cars",
+      "hybrid vs electric",
+      "{car_model} review",
+      "car buying guide"
+     ]
+    },
+    "narrow": {
+     "days": [
+      7,
+      18
+     ],
+     "queries": [
+      "{car_model} trims",
+      "{car_model} price",
+      "{car_model} vs {car_model2}",
+      "{car_model} problems",
+      "used {car_model} {city}",
+      "{car_model} mpg"
+     ]
+    },
+    "decision": {
+     "days": [
+      5,
+      10
+     ],
+     "queries": [
+      "{car_model} dealer {city}",
+      "auto loan rates",
+      "car trade in value",
+      "{car_model} lease deals",
+      "car insurance quote"
+     ]
+    }
+   }
+  },
+  {
+   "id": "home-buying",
+   "label": "Buying a first home",
+   "adLabels": [
+    "real estate",
+    "mortgages",
+    "home buying",
+    "home insurance"
+   ],
+   "ages": [
+    "25-34",
+    "35-44",
+    "45-54"
+   ],
+   "weight": 1.0,
+   "stages": {
+    "broad": {
+     "days": [
+      10,
+      21
+     ],
+     "queries": [
+      "first time home buyer",
+      "how much house can i afford",
+      "down payment",
+      "condo vs house",
+      "{city} housing market"
+     ]
+    },
+    "narrow": {
+     "days": [
+      14,
+      35
+     ],
+     "queries": [
+      "mortgage rates today",
+      "homes for sale {city}",
+      "home inspection checklist",
+      "mortgage preapproval",
+      "closing costs"
+     ]
+    },
+    "decision": {
+     "days": [
+      7,
+      14
+     ],
+     "queries": [
+      "home insurance quotes",
+      "title insurance",
+      "moving checklist",
+      "homeowners checklist"
+     ]
+    }
+   }
+  },
+  {
+   "id": "wedding",
+   "label": "Planning a wedding",
+   "adLabels": [
+    "weddings",
+    "wedding venues",
+    "jewelry",
+    "event planning"
+   ],
+   "ages": [
+    "25-34",
+    "35-44"
+   ],
+   "weight": 0.9,
+   "stages": {
+    "broad": {
+     "days": [
+      10,
+      21
+     ],
+     "queries": [
+      "wedding budget",
+      "wedding planning checklist",
+      "wedding themes",
+      "small wedding ideas",
+      "engagement rings"
+     ]
+    },
+    "narrow": {
+     "days": [
+      14,
+      35
+     ],
+     "queries": [
+      "wedding venues {city}",
+      "wedding photographer {city}",
+      "wedding dress styles",
+      "wedding caterer {city}",
+      "save the date cards"
+     ]
+    },
+    "decision": {
+     "days": [
+      7,
+      14
+     ],
+     "queries": [
+      "wedding registry",
+      "wedding rings",
+      "honeymoon {destination}",
+      "wedding favors"
+     ]
+    }
+   }
+  },
+  {
+   "id": "job-search",
+   "label": "Looking for a {job_title} job",
+   "adLabels": [
+    "jobs",
+    "careers",
+    "education",
+    "resumes"
+   ],
+   "ages": [
+    "18-24",
+    "25-34",
+    "35-44",
+    "45-54"
+   ],
+   "weight": 1.0,
+   "stages": {
+    "broad": {
+     "days": [
+      5,
+      12
+     ],
+     "queries": [
+      "{job_title} salary",
+      "{job_title} skills",
+      "career change",
+      "best jobs {year}"
+     ]
+    },
+    "narrow": {
+     "days": [
+      10,
+      21
+     ],
+     "queries": [
+      "{job_title} jobs {city}",
+      "resume template",
+      "{job_title} certification",
+      "remote {job_title} jobs",
+      "cover letter example"
+     ]
+    },
+    "decision": {
+     "days": [
+      5,
+      12
+     ],
+     "queries": [
+      "interview questions {job_title}",
+      "salary negotiation",
+      "what to wear interview",
+      "offer letter"
+     ]
+    }
+   }
+  },
+  {
+   "id": "dog-adoption",
+   "label": "Getting a {dog_breed}",
+   "adLabels": [
+    "dogs",
+    "pets",
+    "pet supplies",
+    "veterinarians"
+   ],
+   "ages": [
+    "18-24",
+    "25-34",
+    "35-44",
+    "45-54",
+    "55-64",
+    "65+"
+   ],
+   "weight": 1.0,
+   "stages": {
+    "broad": {
+     "days": [
+      5,
+      12
+     ],
+     "queries": [
+      "best dog breeds families",
+      "{dog_breed} temperament",
+      "dog adoption",
+      "puppy vs adult dog"
+     ]
+    },
+    "narrow": {
+     "days": [
+      7,
+      14
+     ],
+     "queries": [
+      "{dog_breed} rescue {city}",
+      "{dog_breed} puppies",
+      "dog crate size",
+      "puppy food",
+      "{dog_breed} grooming"
+     ]
+    },
+    "decision": {
+     "days": [
+      5,
+      10
+     ],
+     "queries": [
+      "vet {city}",
+      "puppy training classes",
+      "dog bed",
+      "pet insurance",
+      "dog walker {city}"
+     ]
+    }
+   }
+  },
+  {
+   "id": "kitchen-remodel",
+   "label": "Remodeling the kitchen",
+   "adLabels": [
+    "home improvement",
+    "kitchen remodeling",
+    "appliances",
+    "contractors"
+   ],
+   "ages": [
+    "35-44",
+    "45-54",
+    "55-64",
+    "65+"
+   ],
+   "weight": 0.9,
+   "stages": {
+    "broad": {
+     "days": [
+      7,
+      14
+     ],
+     "queries": [
+      "kitchen remodel ideas",
+      "kitchen remodel cost",
+      "kitchen layouts",
+      "kitchen cabinet colors"
+     ]
+    },
+    "narrow": {
+     "days": [
+      10,
+      21
+     ],
+     "queries": [
+      "quartz vs granite",
+      "kitchen cabinets",
+      "induction range",
+      "backsplash tile",
+      "kitchen lighting"
+     ]
+    },
+    "decision": {
+     "days": [
+      7,
+      14
+     ],
+     "queries": [
+      "kitchen contractor {city}",
+      "appliance package deals",
+      "kitchen remodel permit",
+      "countertop installation"
+     ]
+    }
+   }
+  },
+  {
+   "id": "small-business",
+   "label": "Starting a small business",
+   "adLabels": [
+    "small business",
+    "business services",
+    "accounting software",
+    "marketing"
+   ],
+   "ages": [
+    "25-34",
+    "35-44",
+    "45-54",
+    "55-64"
+   ],
+   "weight": 0.8,
+   "stages": {
+    "broad": {
+     "days": [
+      7,
+      14
+     ],
+     "queries": [
+      "small business ideas",
+      "how to start an llc",
+      "business plan template",
+      "sole proprietor vs llc"
+     ]
+    },
+    "narrow": {
+     "days": [
+      10,
+      21
+     ],
+     "queries": [
+      "register llc {state}",
+      "business bank account",
+      "website builder",
+      "accounting software small business",
+      "business insurance"
+     ]
+    },
+    "decision": {
+     "days": [
+      7,
+      14
+     ],
+     "queries": [
+      "payment processing fees",
+      "logo design",
+      "business cards",
+      "point of sale system"
+     ]
+    }
+   }
+  },
+  {
+   "id": "big-trip",
+   "label": "Planning a trip to {destination}",
+   "adLabels": [
+    "travel",
+    "hotels",
+    "air travel",
+    "vacations"
+   ],
+   "ages": [],
+   "weight": 1.2,
+   "stages": {
+    "broad": {
+     "days": [
+      5,
+      12
+     ],
+     "queries": [
+      "{destination} travel guide",
+      "best time to visit {destination}",
+      "{destination} itinerary",
+      "{destination} on a budget"
+     ]
+    },
+    "narrow": {
+     "days": [
+      7,
+      18
+     ],
+     "queries": [
+      "flights to {destination}",
+      "{destination} hotels",
+      "{destination} things to do",
+      "{destination} tours",
+      "travel insurance"
+     ]
+    },
+    "decision": {
+     "days": [
+      3,
+      9
+     ],
+     "queries": [
+      "{destination} packing list",
+      "travel adapter",
+      "carry on luggage",
+      "{destination} restaurants"
+     ]
+    }
+   }
+  },
+  {
+   "id": "back-to-school",
+   "label": "Going back to school for {degree}",
+   "adLabels": [
+    "education",
+    "online courses",
+    "colleges & universities",
+    "student loans"
+   ],
+   "ages": [
+    "25-34",
+    "35-44",
+    "45-54"
+   ],
+   "weight": 0.7,
+   "stages": {
+    "broad": {
+     "days": [
+      7,
+      14
+     ],
+     "queries": [
+      "{degree} worth it",
+      "online {degree}",
+      "{degree} requirements",
+      "part time {degree}"
+     ]
+    },
+    "narrow": {
+     "days": [
+      10,
+      21
+     ],
+     "queries": [
+      "{degree} programs {city}",
+      "{degree} cost",
+      "gre vs gmat",
+      "scholarships adults"
+     ]
+    },
+    "decision": {
+     "days": [
+      7,
+      14
+     ],
+     "queries": [
+      "student loan rates",
+      "fafsa deadline",
+      "{degree} application essay",
+      "laptop for school"
+     ]
+    }
+   }
+  },
+  {
+   "id": "retirement",
+   "label": "Planning retirement",
+   "adLabels": [
+    "retirement",
+    "financial planning",
+    "insurance",
+    "travel"
+   ],
+   "ages": [
+    "55-64",
+    "65+"
+   ],
+   "weight": 1.0,
+   "stages": {
+    "broad": {
+     "days": [
+      10,
+      21
+     ],
+     "queries": [
+      "retirement age",
+      "how much to retire",
+      "retirement calculator",
+      "social security benefits"
+     ]
+    },
+    "narrow": {
+     "days": [
+      14,
+      28
+     ],
+     "queries": [
+      "medicare plans",
+      "annuity vs ira",
+      "best places to retire",
+      "financial advisor {city}"
+     ]
+    },
+    "decision": {
+     "days": [
+      7,
+      14
+     ],
+     "queries": [
+      "retirement party ideas",
+      "downsizing home",
+      "rv for retirement",
+      "retirement travel"
+     ]
+    }
+   }
+  },
+  {
+   "id": "marathon",
+   "label": "Training for a marathon",
+   "adLabels": [
+    "running",
+    "fitness",
+    "sports nutrition",
+    "athletic shoes"
+   ],
+   "ages": [
+    "25-34",
+    "35-44",
+    "45-54"
+   ],
+   "weight": 0.7,
+   "stages": {
+    "broad": {
+     "days": [
+      5,
+      12
+     ],
+     "queries": [
+      "first marathon",
+      "marathon training plan",
+      "marathons {year}",
+      "half vs full marathon"
+     ]
+    },
+    "narrow": {
+     "days": [
+      14,
+      35
+     ],
+     "queries": [
+      "long run pace",
+      "running gels",
+      "marathon shoes",
+      "{city} marathon",
+      "runner knee pain"
+     ]
+    },
+    "decision": {
+     "days": [
+      5,
+      12
+     ],
+     "queries": [
+      "marathon taper",
+      "race day checklist",
+      "marathon recovery",
+      "carb loading"
+     ]
+    }
+   }
+  },
+  {
+   "id": "solar",
+   "label": "Putting solar on the house",
+   "adLabels": [
+    "solar energy",
+    "home improvement",
+    "energy",
+    "contractors"
+   ],
+   "ages": [
+    "35-44",
+    "45-54",
+    "55-64",
+    "65+"
+   ],
+   "weight": 0.6,
+   "stages": {
+    "broad": {
+     "days": [
+      5,
+      12
+     ],
+     "queries": [
+      "solar panels worth it",
+      "solar panel cost",
+      "solar tax credit",
+      "home battery"
+     ]
+    },
+    "narrow": {
+     "days": [
+      10,
+      21
+     ],
+     "queries": [
+      "solar installers {city}",
+      "solar lease vs buy",
+      "net metering {state}",
+      "solar panel brands"
+     ]
+    },
+    "decision": {
+     "days": [
+      5,
+      12
+     ],
+     "queries": [
+      "solar quote comparison",
+      "solar financing",
+      "solar permit {city}"
+     ]
+    }
+   }
+  }
+ ]
+}
