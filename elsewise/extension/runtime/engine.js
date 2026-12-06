@@ -314,7 +314,7 @@ async function askWriter(settings, data, now) {
   const written = pruneWritten(state.written || {}, state.personas.map((p) => p.id), now);
   const tasks = wantedTasks(state.personas, data, rng, now, written, { userStyle: state.userStyle }).slice(0, 24);
   const target = targetStyle(state.userStyle);
-  const style = { oneWord: target.oneWord, lower: target.lower, question: target.question, ...(state.userStyle?.n ? { meanWords: state.userStyle.meanWords } : {}) };
+  const style = { oneWord: target.oneWord, lower: target.lower, question: target.question, capFirst: target.capFirst, ...(state.userStyle?.n ? { meanWords: state.userStyle.meanWords } : {}) };
   if (tasks.length) sendNative({ type: 'write', tasks, style });
   await updateState((s) => {
     s.written = { ...markPending(written, tasks, now), lastAsk: now };

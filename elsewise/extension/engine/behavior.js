@@ -193,8 +193,11 @@ export function addTypo(rng, text, kind = rng.weighted(TYPO_KINDS)) {
   for (let i = 1; i < text.length - 1; i++) {
     if (/[a-z]/i.test(text[i]) && /[a-z]/i.test(text[i + 1])) idx.push(i);
   }
-  if (!idx.length) return text;
-  const i = rng.pick(idx);
+  // A key pressed twice next to the same letter makes a triple ("babbbel",
+  // "staggg", "50mmm"): round 22 year-long judges read those as made up.
+  const ok = kind === 'double' ? idx.filter((j) => text[j] !== text[j + 1] && text[j] !== text[j - 1]) : idx;
+  if (!ok.length) return text;
+  const i = rng.pick(ok);
   if (kind === 'swap') return text.slice(0, i) + text[i + 1] + text[i] + text.slice(i + 2);
   if (kind === 'omit') return text.slice(0, i) + text.slice(i + 1);
   if (kind === 'double') return text.slice(0, i + 1) + text[i] + text.slice(i + 1);

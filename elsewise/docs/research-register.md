@@ -4,7 +4,7 @@
 
 Every behaviour number Elsewise uses, where it comes from and how strong the evidence is. The data lives in [`research/register.json`](../research/register.json); change it in the same commit as any behaviour number.
 
-**78 entries:** 12 study, 10 derived, 33 tuning, 16 assumption, 7 proposal.
+**79 entries:** 12 study, 10 derived, 33 tuning, 17 assumption, 7 proposal.
 
 **Kinds:** *study*: Number taken directly from a published study. *derived*: Computed from study numbers (interpolated, rescaled or combined). The method is in 'ourValue'. *tuning*: Our own starting value, informed by a study's direction but not its numbers. To be tuned against M4 and the adversary harness. *assumption*: A modelling choice with no direct data. Highest priority to test. *proposal*: A target or threshold we set for ourselves (metrics, gates). Pending sign-off or pre-registration.
 
@@ -163,7 +163,13 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 | **writer-everyday-words** | Round 18 fake-share sweep: at every fake share, strict judges named one- or two-word persona searches made only of everyday words ("backpack", "campsite", "recreational vehicle", "racing") as added, because a terse owner's short searches are names of sites, brands and places. | Drop a written search of one or two words when every word is an everyday dictionary word (lowercase en_US Hunspell entries, SCOWL size 60, minus words also listed as a capitalised name), none is part of a name in play (names read on pages, capitalised words of the interest), it has no digit or dot, and the model wrote it without capitals. A bare one- or two-letter search is dropped too. | tuning | Elsewise round 18 judge sweep (docs/why.md section 1); [SCOWL / en_US Hunspell dictionary 2020.12.07 (Kevin Atkinson), via npm dictionary-en 4.0.0](http://wordlist.aspell.net/) | not yet: filter checked on run 9 outputs; judged after the next laptop replay | `app/elsewise_app/writer.py`, `app/elsewise_app/data/common_words.LICENSE` |
 | **writer-repeat-cap** | People re-run earlier searches (re-finding is common in search logs), but run 9 repeated one written search in five sessions, which reads as a stuck generator. | A search done before may fill an otherwise empty session only while the persona's repeats stay at or below the user's own repeat share, measured on the device (0.1 when unknown). | assumption | Teevan, Adar, Jones & Potts 2007, Information re-retrieval: repeat queries in Yahoo's logs, SIGIR | not yet: the 0.1 default is ours; the study's repeat rates are not used directly | `app/elsewise_app/writer.py` |
 
+## Search wording
+
+| What | Finding | Elsewise uses | Kind | Source | Verified | Code |
+|---|---|---|---|---|---|---|
+| **style-capital-first** | A capital on the first letter and nowhere else is how a phone keyboard types. Round 22's year-long judge picked out persona searches like 'Etf' and 'Schwab' because the owner's few capitals were of another kind (brand-cased or pasted text). The writer had been capitalising at the user's whole non-lowercase share. | The user's share of first-letter-only capitals (capFirst) is measured on the device with the other style averages. Phone-style sessions run at that share. The population default is 0.10 until the user's own history says otherwise (assumption). | assumption | _none_ | n/a | `extension/engine/userStyle.js`, `app/elsewise_app/writer.py` |
+
 ## To do
 
-- Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, lowercase-searches, suggestion-rate, written-session-queue, pace-after-install, named-session-openers, typo-retry, off-hours-when-user-active, writer-repeat-cap, persona-interest-count, persona-lifetime, interest-drift, storyline-once-per-year.
-- Cited but not yet re-read in the original: 21 of 78.
+- Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, lowercase-searches, suggestion-rate, written-session-queue, pace-after-install, named-session-openers, typo-retry, off-hours-when-user-active, writer-repeat-cap, persona-interest-count, persona-lifetime, interest-drift, storyline-once-per-year, style-capital-first.
+- Cited but not yet re-read in the original: 21 of 79.

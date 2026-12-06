@@ -2,7 +2,7 @@
 // browser history from before Elsewise was installed, so persona searches
 // look like the same person typed them (red team round 3: persona searches
 // were easy to tell apart from a real user's by length, one-word searches,
-// capitals and question forms). Only five averages are kept; the searches
+// capitals and question forms). Only six averages are kept; the searches
 // themselves are never stored or sent anywhere.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -12,6 +12,7 @@ const QUESTION = /^(how|what|why|when|where|which|who|is|are|can|do|does|should)
 export const POPULATION_STYLE = {
   oneWord: 0.31, // Jansen, Spink & Saracevic 2000: about one in three queries had one term
   lower: 0.85, // assumption: most people don't capitalise searches; replaced by the user's own share
+  capFirst: 0.1, // assumption: a capital first letter and nothing else (a phone keyboard's habit); replaced by the user's own share
   question: 0.032, // White, Richardson & Yih 2015: 3.2% of queries are plainly questions
   fix: 0.075, // assumption: 12.5% of searches carry a typo (Cucerzan & Brill 2004) x 60% retried (planner TYPO_RETRY)
   repeat: 0.25, // assumption under Teevan et al. 2007 ("as many as 40%" of queries re-find); replaced by the user's own share
@@ -50,6 +51,10 @@ export function measureStyle(queries) {
     n,
     oneWord: share((q) => words(q).length === 1),
     lower: share((q) => q === q.toLowerCase()),
+    // Round 22: a capital that is only the first letter ("Etf", "Schwab") is a
+    // phone keyboard's mark; a judge caught personas doing it for a user whose
+    // few capitals were of another kind (pasted, brand-cased text).
+    capFirst: share((q) => /^\p{Lu}[^\p{Lu}]*$/u.test(q)),
     question: share((q) => QUESTION.test(q) || q.endsWith('?')),
     meanWords: uniq.reduce((s, q) => s + words(q).length, 0) / n,
     repeat: 1 - new Set(all.map((q) => q.toLowerCase())).size / all.length,
@@ -145,7 +150,8 @@ export function targetStyle(user) {
   const repeat = user?.repeat != null ? mix('repeat') : POPULATION_STYLE.repeat;
   const fix = user?.fix != null ? mix('fix') : POPULATION_STYLE.fix;
   const single = user?.single != null ? mix('single') : POPULATION_STYLE.single;
-  return { oneWord: mix('oneWord'), lower: mix('lower'), question: mix('question'), repeat, fix, single, basedOn: user?.n || 0 };
+  const capFirst = user?.capFirst != null ? mix('capFirst') : POPULATION_STYLE.capFirst;
+  return { oneWord: mix('oneWord'), lower: mix('lower'), question: mix('question'), capFirst, repeat, fix, single, basedOn: user?.n || 0 };
 }
 
 const FILLER = new Set(['best', 'cheap', 'top', 'good', 'affordable', 'budget', 'easy', 'new', 'used', 'review', 'reviews', 'price', 'cost', 'near', 'me', 'for', 'in', 'the', 'a', 'to', 'of', 'and', 'vs', 'how', 'what', 'is', 'are', 'tips', 'ideas', 'guide', 'worth', 'it', 'options', 'deals', 'list', 'reddit']);

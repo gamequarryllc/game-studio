@@ -120,4 +120,9 @@ test('left-in typos: about 10-15% of searches overall, four kinds', () => {
   assert.equal(n.length, q.length);
   assert.notEqual(n, q);
   assert.deepEqual(typingHabits({ seed: 42 }), typingHabits({ seed: 42 }), 'stable per persona');
+  for (let seed = 1; seed <= 200; seed++) {
+    for (const w of ['babbel', 'stagg egg', 'sony 50mm f1.8', 'committee']) {
+      assert.ok(!/([a-z])\1\1/i.test(addTypo(makeRng(seed), w, 'double')), `no triple letter from ${w}`);
+    }
+  }
 });

@@ -1904,6 +1904,26 @@
       ],
       "verified": "n/a",
       "added": "2026-12-06"
+    },
+    {
+      "id": "style-capital-first",
+      "area": "Search wording",
+      "finding": "A capital on the first letter and nowhere else is how a phone keyboard types. Round 22's year-long judge picked out persona searches like 'Etf' and 'Schwab' because the owner's few capitals were of another kind (brand-cased or pasted text). The writer had been capitalising at the user's whole non-lowercase share.",
+      "ourValue": "The user's share of first-letter-only capitals (capFirst) is measured on the device with the other style averages. Phone-style sessions run at that share. The population default is 0.10 until the user's own history says otherwise (assumption).",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "capFirst: 0.1"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "capFirstPct"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06"
     }
   ]
 }

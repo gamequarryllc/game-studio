@@ -466,7 +466,8 @@ def style_numbers(style: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     s = style or {}
     pct = lambda k, d: round(100 * float(s.get(k, d)))  # noqa: E731
     return {"meanWords": round(float(s.get("meanWords", 2.6)), 1), "oneWordPct": pct("oneWord", 0.2),
-            "lowerPct": pct("lower", 0.9), "questionPct": pct("question", 0.08)}
+            "lowerPct": pct("lower", 0.9), "questionPct": pct("question", 0.08),
+            "capFirstPct": pct("capFirst", 0) if s.get("capFirst") is not None else None}
 
 
 def persona_without_name(line: str) -> str:
@@ -835,7 +836,10 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
         out.append(q)
     if not out and again and repeat_allowed(earlier, style):
         out = again[:1]  # one search done before, rather than nothing
-    phone = bool(st and rng and rng.random() >= st["lowerPct"] / 100)
+    # Phone-style sessions at the user's own share of first-letter-only
+    # capitals when known (round 22), else at their non-lowercase share.
+    phone_pct = st["capFirstPct"] if st and st.get("capFirstPct") is not None else (100 - st["lowerPct"] if st else 0)
+    phone = bool(st and rng and rng.random() >= 1 - phone_pct / 100)
     return [cased(q, st, phone) for q in out[:n]]
 
 

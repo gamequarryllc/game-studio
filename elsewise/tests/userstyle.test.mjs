@@ -19,14 +19,16 @@ test('search text is read only from results-page URLs', () => {
   assert.equal(queryFromUrl('not a url'), null);
 });
 
-test('style keeps only five averages, repeats count once', () => {
+test('style keeps only six averages, repeats count once', () => {
   const s = measureStyle(['Weather', 'weather', 'how to fix a bike', 'cheap flights denver', 'weather']);
-  assert.deepEqual(Object.keys(s).sort(), ['lower', 'meanWords', 'n', 'oneWord', 'question', 'repeat']);
+  assert.deepEqual(Object.keys(s).sort(), ['capFirst', 'lower', 'meanWords', 'n', 'oneWord', 'question', 'repeat']);
   assert.equal(s.repeat, 1 - 3 / 5); // "weather" three times
   assert.equal(s.n, 4);
   assert.equal(s.oneWord, 0.5);
   assert.equal(s.lower, 0.75);
   assert.equal(s.question, 0.25);
+  assert.equal(s.capFirst, 0.25); // "Weather": a phone keyboard's capital
+  assert.equal(measureStyle(['NASA launch', 'iPhone 16', 'Weather Today']).capFirst, 0); // other capitals don't count
 });
 
 test('few searches lean on the population, many on the user', () => {
