@@ -149,3 +149,23 @@ test('with rounds the re-find share of searches still follows the user\'s own', 
   }
   assert.ok(Math.abs(refound / searches - 0.1) < 0.03, `${refound} of ${searches}`);
 });
+
+test('with the writer on, a session runs only where a written session is ready', () => {
+  const p = generatePersona(data, { now: now - 60 * DAY, seed: 47, blocked });
+  for (let s = 0; s < 40; s++) {
+    const none = planSession(p, data, makeRng(s), { now, blocked, searchesLeft: 15, writtenOnly: true, writtenFor: () => null });
+    assert.equal(none, null);
+  }
+  const live = p.interests.filter((i) => (i.startAt ?? 0) <= now - 14 * DAY);
+  const key = `topic:${live[live.length - 1].topicId}`;
+  const session = { queries: ['written one'], at: now };
+  let ran = 0;
+  for (let s = 0; s < 80; s++) {
+    const plan = planSession(p, data, makeRng(s), { now, blocked, searchesLeft: 15, writtenOnly: true, writtenFor: (k) => (k === key ? session : null) });
+    if (!plan) continue;
+    ran++;
+    assert.equal(plan.learnKey, key);
+    assert.ok(plan.written);
+  }
+  assert.ok(ran > 0);
+});

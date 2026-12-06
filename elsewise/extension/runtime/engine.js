@@ -274,7 +274,7 @@ export async function tick(opts = {}) {
   const writtenFor = settings.writer ? (learnKey) => peekWritten(state.written, writtenKey(persona.id, learnKey), now) : null;
   const refindFrom = (learnKey) => refindHistory(persona, learnKey);
   const refindAll = () => refindAllHistory(persona);
-  const plan = engineRest || skipForVolume ? null : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle, writtenFor, refindFrom, refindAll, burst: (state.counters?.budget || 0) / Math.max(1, state.counters?.budgetMean || 0) });
+  const plan = engineRest || skipForVolume ? null : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle, writtenFor, writtenOnly: !!(writtenFor && state.writerStatus?.available), refindFrom, refindAll, burst: (state.counters?.budget || 0) / Math.max(1, state.counters?.budgetMean || 0) });
   await updateState((s) => {
     const it = s.dayPlan.items.find((i) => i.personaId === item.personaId && i.at === item.at);
     if (it) {

@@ -324,7 +324,12 @@ export function planSession(persona, data, rng, opts = {}) {
     .filter((x) => x.t);
 
   const arcDef = persona.arc && data.arcs.find((a) => a.id === persona.arc.arcId);
-  const useArc = arcDef && rng.chance(0.6);
+  // With the on-device writer on, a session runs only on an interest that has
+  // a written session ready: template searches are what the judges caught
+  // (round 6-8), and the bench drops a session the writer left empty, so the
+  // product does the same (round 20). Nothing ready: no session.
+  const ready = (key) => !opts.writtenOnly || !!opts.writtenFor?.(key);
+  const useArc = arcDef && rng.chance(0.6) && ready(`arc:${persona.arc.arcId}`);
 
   let label;
   let kind;
@@ -344,10 +349,11 @@ export function planSession(persona, data, rng, opts = {}) {
   } else {
     kind = 'interest';
     focus = currentFocus(persona, topics, now, rng);
-    const inFocus = topics.filter((x) => focus.some((f) => f.topicId === x.i.topicId));
-    const stray = topics.filter((x) => !inFocus.includes(x));
+    const usable = topics.filter((x) => ready(`topic:${x.t.id}`));
+    const inFocus = usable.filter((x) => focus.some((f) => f.topicId === x.i.topicId));
+    const stray = usable.filter((x) => !inFocus.includes(x));
     const from = inFocus.length && (!stray.length || !rng.chance(FOCUS.stray)) ? inFocus : stray;
-    const choice = rng.weighted(from, (x) => x.i.weight * interestRamp(x.i, now) * hourBucketBoost(x.t, hour)) || rng.weighted(topics, (x) => x.i.weight * interestRamp(x.i, now) * hourBucketBoost(x.t, hour));
+    const choice = rng.weighted(from, (x) => x.i.weight * interestRamp(x.i, now) * hourBucketBoost(x.t, hour)) || rng.weighted(usable, (x) => x.i.weight * interestRamp(x.i, now) * hourBucketBoost(x.t, hour));
     if (!choice) return null;
     focus = focus.map((f) => (f.topicId === choice.i.topicId ? { ...f, left: f.left - 1 } : f));
     label = choice.t.label;
