@@ -33,6 +33,7 @@ export const ALT_SELF = {
   rampFloor: 0.15,
   firstArcDays: [10, 25], // no life event on day one
   travelChance: 0.05, // local searches sometimes name another city
+  interests: [5, 12], // interests a persona starts with (assumption; --interests sweeps it)
 };
 
 /**
@@ -200,7 +201,7 @@ export function generatePersona(data, opts = {}) {
   const tiers = topicTiers(data.topics, opts.userTopics || []);
   const byTier = { near: [], medium: [], far: [] };
   for (const t of rng.shuffle(pool)) byTier[tiers.get(t.id)]?.push(t);
-  const nInterests = Math.min(pool.length - (pool.filter((t) => tiers.get(t.id) === 'own').length), rng.int(5, 12));
+  const nInterests = Math.min(pool.length - (pool.filter((t) => tiers.get(t.id) === 'own').length), rng.int(...ALT_SELF.interests));
   const want = { near: Math.round(nInterests * ALT_SELF.tierShare.near), far: nInterests >= 6 ? Math.max(1, Math.round(nInterests * ALT_SELF.tierShare.far)) : 0 };
   want.medium = nInterests - want.near - want.far;
   const chosen = [];

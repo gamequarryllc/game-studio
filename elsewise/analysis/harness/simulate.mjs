@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
 import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
-import { planDay, planSession } from '../../extension/engine/planner.js';
+import { planDay, planSession, FOCUS } from '../../extension/engine/planner.js';
 import { rememberNames, rememberSearches, LEARN } from '../../extension/engine/learn.js';
 import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL } from '../../extension/engine/behavior.js';
 import { blockedTermList } from '../../extension/engine/text.js';
@@ -59,6 +59,12 @@ if (args.drift) {
   DRIFT.monthlyDays = Math.max(1, Math.round(DRIFT.monthlyDays * x));
   DRIFT.weeklySigma = DRIFT.weeklySigma / Math.sqrt(x);
 }
+// --focus-size N / --focus-sessions A-B / --stray X: research only (FOCUS).
+if (args['focus-size']) FOCUS.size = +args['focus-size'];
+if (args['focus-sessions']) FOCUS.sessions = String(args['focus-sessions']).split('-').map(Number);
+if (args.stray != null) FOCUS.stray = +args.stray;
+// --interests A-B: research only. Interests a persona starts with (app: 5-12).
+if (args.interests) ALT_SELF.interests = String(args.interests).split('-').map(Number);
 if (args['tier-share']) for (const kv of args['tier-share'].split(',')) { const [k, v] = kv.split('='); ALT_SELF.tierShare[k] = +v; }
 
 const data = makeData({ population: json('population.json'), topics: json('topics.json'), arcs: json('arcs.json'), slots: json('slots.json'), guardrails: json('guardrails.json'), engines: json('engines.json') });

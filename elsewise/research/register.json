@@ -1806,6 +1806,26 @@
       "added": "2026-12-06"
     },
     {
+      "id": "persona-interest-count",
+      "area": "Personas",
+      "finding": "No study says how many interests an alternative self should carry. Round 21 simulator check (90 days, 4 seeds x 2 user styles): at the app's volume, persona sessions per interest label already recur over weeks (about 70-80% of persona sessions fall on labels seen in 3 or more distinct weeks; top-5 labels span about 4-5 weeks). Starting with 3-6 interests instead of 5-12, keeping interests in focus for 14-35 calendar days, or skewing starting weights (log-normal) did not change that. Only fewer personas did: 1-2 personas cut labels touched from 12-18 to 8-9 and raised the top-5 share from 0.56-0.71 to 0.77-0.90.",
+      "ourValue": "A persona starts with 5-12 interests (ALT_SELF.interests), 40% near, 40% medium, 20% far from the user's own. Kept until a sweep shows a better range; the persona-count sweep is the stronger lever and runs first.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "interests: [5, 12]"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--interests A-B"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06"
+    },
+    {
       "id": "interest-drift",
       "area": "Personas",
       "finding": "No study gives how fast a person's interests shift week to week. Real interests come and go over months; a profile that jumps overnight stands out (rule P3).",
