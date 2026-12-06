@@ -12,7 +12,7 @@ import { ensureNoiseWindow, getNoise, navigateNoise, showIdle, IDLE_URL } from '
 import { cleanHistory, measureUserStyle } from './history.js';
 import { makeRng, randomSeed } from '../engine/rng.js';
 import { MODEL, sampleDwellSeconds, scrollPlan, sampleSerpClicks } from '../engine/behavior.js';
-import { generatePersona, evolvePersona, isRetired, describePersona, typingHabits, regionCities } from '../engine/personas.js';
+import { generatePersona, evolvePersona, isRetired, describePersona, typingHabits, regionCities, accountArcIds } from '../engine/personas.js';
 import { samplePace, pointerHabits, readingPointerPlan } from '../engine/humanInput.js';
 import { SUGGEST, suggestPrefix, pickSuggestion, readSuggestionsInPage } from '../engine/suggest.js';
 import { dailyBudget, drawDay, sessionChance } from '../engine/volume.js';
@@ -116,7 +116,8 @@ async function maintainPersonas(settings, data, now) {
     const want = Math.min(6, Math.max(1, settings.personaCount | 0 || 2));
     for (const p of s.personas) {
       const takenArcIds = s.personas.filter((x) => x !== p && x.arc).map((x) => x.arc.arcId);
-      for (const e of evolvePersona(p, data, { now, rng, blocked, avoidLabels, takenArcIds, userTopics })) logs.push({ type: 'persona', personaId: p.id, text: e });
+      const usedArcIds = accountArcIds(s.personas, s.retired, now);
+      for (const e of evolvePersona(p, data, { now, rng, blocked, avoidLabels, takenArcIds, usedArcIds, userTopics })) logs.push({ type: 'persona', personaId: p.id, text: e });
     }
     const keep = [];
     for (const p of s.personas) {
@@ -154,7 +155,9 @@ async function maintainPersonas(settings, data, now) {
 function slim(p) {
   // Its searches from the last 90 days stay, so they are never counted as yours (history.js).
   const recent = Object.fromEntries(Object.entries(p.recent || {}).filter(([, at]) => Date.now() - at < 90 * DAY));
-  return { id: p.id, name: p.name, age: p.age, lifeStage: p.lifeStage, createdAt: p.createdAt, retiredAt: Date.now(), injectedLabels: p.injectedLabels, pastArcs: p.pastArcs, recent };
+  // A storyline still running at retirement counts as lived (accountArcIds).
+  const pastArcs = [...(p.pastArcs || []), ...(p.arc ? [p.arc.arcId] : [])];
+  return { id: p.id, name: p.name, age: p.age, lifeStage: p.lifeStage, createdAt: p.createdAt, retiredAt: Date.now(), injectedLabels: p.injectedLabels, pastArcs, recent };
 }
 
 /**

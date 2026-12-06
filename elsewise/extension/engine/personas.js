@@ -37,7 +37,31 @@ export const ALT_SELF = {
   // Days a persona lives before it retires and a new one takes its place the
   // same day (spec: 2 to 9 months). Assumption; simulate --lifetime sweeps it.
   lifetimeDays: [60, 270],
+  // A life-event storyline (moving, wedding, back to school...) happens at
+  // most once per account in this many days, whichever persona lives it.
+  // Round 22: year-long judges caught two moves to two cities and two "going
+  // back to school" runs in one account, after a retired persona's storyline
+  // was picked again by its replacement. Assumption.
+  arcRepeatDays: 365,
 };
+
+/**
+ * Storylines this account has lived recently: any live persona's current or
+ * past storyline, and those of personas retired within ALT_SELF.arcRepeatDays.
+ * retired: [{ retiredAt, pastArcs }] (engine.js slim()).
+ */
+export function accountArcIds(personas, retired, now) {
+  const ids = new Set();
+  for (const x of personas || []) {
+    if (x.arc) ids.add(x.arc.arcId);
+    for (const a of x.pastArcs || []) ids.add(a);
+  }
+  for (const r of retired || []) {
+    if (now - (r.retiredAt ?? 0) >= ALT_SELF.arcRepeatDays * DAY) continue;
+    for (const a of r.pastArcs || []) ids.add(a);
+  }
+  return [...ids];
+}
 
 /**
  * How fast a persona's interests move once it runs (Alex 2026-12-06: define
@@ -267,7 +291,7 @@ function topInterestLabel(persona, data) {
   return t ? `into ${t.label.toLowerCase()}` : 'browsing';
 }
 
-export function maybeStartArc(persona, data, { now, rng, blocked = [], avoidLabels = [], takenArcIds = [], force = false }) {
+export function maybeStartArc(persona, data, { now, rng, blocked = [], avoidLabels = [], takenArcIds = [], usedArcIds = [], force = false }) {
   if (persona.arc || (!force && now < persona.nextArcAt)) return false;
   // Round 7: one account rarely lives through more than a couple of big life
   // events at once; five personas each buying a house, adopting a dog and
@@ -285,6 +309,7 @@ export function maybeStartArc(persona, data, { now, rng, blocked = [], avoidLabe
     (a) =>
       eligible(a, persona.ageBand) &&
       !takenArcIds.includes(a.id) &&
+      !usedArcIds.includes(a.id) &&
       !persona.pastArcs.includes(a.id) &&
       !overlapsReal(a, avoidLabels) &&
       !itemBlocked(a, blocked),
@@ -342,7 +367,7 @@ export function nextArcStage(stage, transitions, rng) {
  * Move the persona forward in time: arc stages, weekly interest drift,
  * monthly topic swap. Returns a list of human-readable events for the log.
  */
-export function evolvePersona(persona, data, { now, rng, blocked = [], avoidLabels = [], takenArcIds = [], userTopics = [] }) {
+export function evolvePersona(persona, data, { now, rng, blocked = [], avoidLabels = [], takenArcIds = [], usedArcIds = [], userTopics = [] }) {
   const events = [];
   // A real interest learned later (for example a late day-0 snapshot) is
   // dropped from personas, so noise never doubles up on what is really yours.
@@ -378,7 +403,7 @@ export function evolvePersona(persona, data, { now, rng, blocked = [], avoidLabe
       if (next !== 'repeat') events.push(`${persona.name}'s storyline ${back ? 'went back to' : 'moved to'} the ${stage} stage`);
     }
   }
-  if (!persona.arc && maybeStartArc(persona, data, { now, rng, blocked, avoidLabels, takenArcIds })) {
+  if (!persona.arc && maybeStartArc(persona, data, { now, rng, blocked, avoidLabels, takenArcIds, usedArcIds })) {
     events.push(`${persona.name} started a new storyline: "${persona.arc.label}"`);
   }
   // Starting interests taken from the user's own leave once faded out.

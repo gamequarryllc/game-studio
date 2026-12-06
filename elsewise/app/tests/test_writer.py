@@ -318,7 +318,7 @@ class H(BaseHTTPRequestHandler):
             self.send_response(401); self.end_headers(); return
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         n = body["response_format"]["json_schema"]["schema"]["minItems"]
-        content = json.dumps(["item %d" % i for i in range(n)])
+        content = json.dumps(["zarvo " + x for x in ["kalpi", "quenta", "brimlo", "taskon", "vexil", "morda", "ulvan", "dresko", "nombu", "pelko"]][:n])  # made-up names without numbers (other_variant reads "item 0", "item 1" as one line)
         lp = {"content": [{"token": ch, "logprob": -0.1} for ch in content]} if body.get("logprobs") else None
         out = {"choices": [{"message": {"content": content}, "logprobs": lp}],
                "timings": {"predicted_n": 10, "predicted_ms": 100.0, "prompt_n": 50, "prompt_ms": 50.0}}
@@ -337,10 +337,10 @@ class ServerTest(unittest.TestCase):
                 b = Path(d) / "llama-server"
                 b.write_text(FAKE_SERVER.replace("#!/usr/bin/env python3", "#!" + sys.executable))
                 b.chmod(0o755)
-                task = {"persona": "Grace, 21, early career", "interest": "Drones", "n": 3, "earlier": ["item 1"]}
+                task = {"persona": "Grace, 21, early career", "interest": "Drones", "n": 3, "earlier": ["zarvo quenta"]}
                 with writer.Server(b, Path(d) / "m.gguf") as srv:
                     qs, tm, raw = writer.write_session(srv, task, None)
-                self.assertEqual(qs, ["item 0", "item 2", "item 3"])  # asks for n + 2; the repeat of an earlier search is dropped
+                self.assertEqual(qs, ["zarvo kalpi", "zarvo brimlo", "zarvo taskon"])  # asks for n + 2; the repeat of an earlier search is dropped
                 self.assertEqual(len(json.loads(raw)), 3 + writer.WRITER["extra"])
                 self.assertEqual(tm["predicted_n"], 10)
                 self.assertIsNotNone(srv.proc.poll())  # stopped after the batch
@@ -395,7 +395,7 @@ class ServiceTest(unittest.TestCase):
                 got = {r["id"]: r["queries"] for r in resp["results"]}
                 self.assertEqual(len(got["a"]), 2)
                 self.assertEqual(len(got["b"]), 3)
-                self.assertTrue(all(q.lower().startswith("item ") for q in got["a"] + got["b"]))
+                self.assertTrue(all(q.lower().startswith("zarvo ") for q in got["a"] + got["b"]))
                 self.assertFalse({q.lower() for q in got["a"]} & {q.lower() for q in got["b"]})  # sees the batch's earlier session on the same interest
                 self.assertEqual(ipc.read_writer_status()["state"], "ready")
             finally:
@@ -430,6 +430,20 @@ class ServiceTest(unittest.TestCase):
         self.assertFalse(writer.invented_version("nordictrack 1750", {"nordictrack"}, []))
         raw = json.dumps(["alphafly 3 v5", "boston marathon"])
         self.assertEqual(writer.parse(raw, 2, ["alphafly 3", "alphafly 3 v4"]), ["boston marathon"])
+
+    def test_one_model_number_per_name_unless_read(self) -> None:
+        # round 22: rad power bike 3000x, 6000x ... 11000x; stockfish 16..23
+        seen = {"rad power bike 3000x"}
+        self.assertTrue(writer.other_variant("rad power bike 6000x", seen, []))
+        self.assertFalse(writer.other_variant("rad power bike 6000x", seen, ["Rad Power Bike 6000x review"]))
+        self.assertTrue(writer.other_variant("stockfish 17", {"stockfish 16"}, []))
+        self.assertTrue(writer.other_variant("ecobee4 pro", {"ecobee4 plus"}, []))
+        self.assertFalse(writer.other_variant("sony a7c", {"sony a7iv"}, []))  # different model lines
+        self.assertFalse(writer.other_variant("stockfish 16", {"stockfish 16"}, []))  # the same one again
+        self.assertFalse(writer.other_variant("hoka rocket x 2", {"boston marathon"}, []))
+        self.assertFalse(writer.other_variant("ps5", {"ps4"}, []))  # no real word to anchor a line
+        raw = json.dumps(["alphafly 4", "boston marathon"])
+        self.assertEqual(writer.parse(raw, 2, ["alphafly 3"]), ["boston marathon"])
 
     def test_repeats_stay_at_the_users_own_share(self) -> None:
         earlier = [f"thing {i}" for i in range(10)]

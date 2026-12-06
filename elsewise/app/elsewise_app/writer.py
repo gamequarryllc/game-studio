@@ -703,6 +703,46 @@ def invented_version(low: str, in_play: set, read: Optional[List[str]]) -> bool:
     return any(e == stem or e.endswith(" " + stem) or e.startswith(stem + " ") for e in in_play if e != low)
 
 
+VARIANT_WORDS = {"plus", "pro", "lite", "ultra", "max", "mini", "se", "air", "xl", "hd"}
+
+
+def variant_key(low: str):
+    """A name split into its words and its model part: "rad power bike 7000x"
+    -> (("rad", "power", "bike", "#", "x"), ("7000",)). Letters and digits
+    inside a token are split ("a7iv" -> a # iv) so different models of one
+    line keep different keys; variant words (pro, plus, lite...) go to the
+    model part. None for names with no number or variant word, or with no
+    real word to anchor them."""
+    parts = []
+    for tok in re.findall(r"[a-z0-9]+", low):
+        parts += re.findall(r"[a-z]+|[0-9]+", tok)
+    key = tuple("#" if p.isdigit() else p for p in parts if p not in VARIANT_WORDS)
+    model = tuple(p for p in parts if p.isdigit() or p in VARIANT_WORDS)
+    if not model or not any(len(p) >= 3 and p.isalpha() for p in key):
+        return None
+    return key, model
+
+
+def other_variant(low: str, in_play: set, read: Optional[List[str]]) -> bool:
+    """A second model number or variant of a name already searched, that the
+    persona never read: "rad power bike 3000x", then 6000x, 7000x ... 11000x;
+    stockfish 16 to 23; alphafly 3, 4, 5; "ecobee4 plus/pro/lite" (round 22,
+    year-long runs; the judges named these climbing made-up models first).
+    People search the model they saw; one per name, more only if read."""
+    k = variant_key(low)
+    if not k:
+        return False
+    if any(low in str(r).lower() for r in read or []):
+        return False
+    for e in in_play:
+        if e == low:
+            continue
+        ek = variant_key(e)
+        if ek and ek[0] == k[0] and ek[1] != k[1]:
+            return True
+    return False
+
+
 def repeat_allowed(earlier: List[str], style: Optional[Dict[str, Any]]) -> bool:
     """One search done before may stand in for an empty session only while the
     persona's repeats stay at the user's own repeat share (run 9: the same
@@ -764,6 +804,8 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
         if glued(low, known) or glued_name(low, interest, read):
             continue
         if invented_version(low, prior | {str(x).strip().lower() for x in items}, read):
+            continue
+        if other_variant(low, prior, read):  # earlier sessions only: comparing two in one sitting is normal
             continue
         if plain_words(q, in_names) or made_up_site(low, in_names):
             continue

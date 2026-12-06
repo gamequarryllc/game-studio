@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRng } from '../extension/engine/rng.js';
 import { MODEL, sampleQueryCount, sampleDwellSeconds, scrollPlan, pickRank, sampleTransition } from '../extension/engine/behavior.js';
-import { generatePersona, evolvePersona, isRetired } from '../extension/engine/personas.js';
+import { generatePersona, evolvePersona, isRetired, accountArcIds, ALT_SELF } from '../extension/engine/personas.js';
 import { planDay, planSession, searchUrl } from '../extension/engine/planner.js';
 import { blockedTermList, isBlocked, wordCount, urlMatches, labelMatches } from '../extension/engine/text.js';
 import { loadData, readJson } from './helpers.mjs';
@@ -129,6 +129,29 @@ test('a storyline starts broad, moves through stages and eventually ends', () =>
   }
   assert.equal(seen[0], 'broad');
   assert.ok(p.pastArcs.includes(first), 'ended (finished or gave up) within the 120-day cap');
+});
+
+test('a life event happens once a year per account, whichever persona lives it', () => {
+  // Round 22: a replacement persona moved again, to another city, months after a retired one had.
+  const rng = makeRng(5);
+  let now = Date.UTC(2026, 0, 1);
+  let personas = [generatePersona(data, { now, seed: 21, blocked }), generatePersona(data, { now, seed: 22, blocked })];
+  const retired = [];
+  const starts = [];
+  for (let d = 0; d < 365; d++) {
+    now += DAY;
+    for (const p of personas) if (isRetired(p, now)) retired.push({ retiredAt: now, pastArcs: [...p.pastArcs, ...(p.arc ? [p.arc.arcId] : [])] });
+    personas = personas.filter((p) => !isRetired(p, now));
+    while (personas.length < 2) personas.push(generatePersona(data, { now, seed: 100 + d, blocked }));
+    for (const p of personas) {
+      const before = p.arc?.arcId;
+      evolvePersona(p, data, { now, rng, blocked, takenArcIds: personas.filter((x) => x !== p && x.arc).map((x) => x.arc.arcId), usedArcIds: accountArcIds(personas, retired, now) });
+      if (p.arc && p.arc.arcId !== before) starts.push(p.arc.arcId);
+    }
+  }
+  assert.ok(starts.length >= 2, 'some storylines ran');
+  assert.equal(new Set(starts).size, starts.length, `no storyline twice in a year: ${starts.join(', ')}`);
+  assert.deepEqual(accountArcIds([], [{ retiredAt: 0, pastArcs: ['moving'] }], ALT_SELF.arcRepeatDays * DAY), []);
 });
 
 test('personas retire', () => {

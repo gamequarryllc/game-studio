@@ -1880,6 +1880,30 @@
       ],
       "verified": "n/a",
       "added": "2026-12-06"
+    },
+    {
+      "id": "storyline-once-per-year",
+      "area": "Personas",
+      "finding": "No study gives how often one household lives the same life event. Round 22 year-long judges flagged two moves to two different cities and two 'going back to school' runs in one account. A retired persona's storyline had been picked again by its replacement, which repeated the same moving sites in the same order.",
+      "ourValue": "A life-event storyline (moving, wedding, back to school and the rest) runs at most once per account in 365 days, whichever persona lives it. A storyline still running when its persona retires counts as lived.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "arcRepeatDays: 365"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "accountArcIds(s.personas, s.retired, now)"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "accountArcIds(personas, retired, dayStart)"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06"
     }
   ]
 }

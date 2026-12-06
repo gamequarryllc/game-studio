@@ -4,7 +4,7 @@
 
 Every behaviour number Elsewise uses, where it comes from and how strong the evidence is. The data lives in [`research/register.json`](../research/register.json); change it in the same commit as any behaviour number.
 
-**77 entries:** 12 study, 10 derived, 33 tuning, 15 assumption, 7 proposal.
+**78 entries:** 12 study, 10 derived, 33 tuning, 16 assumption, 7 proposal.
 
 **Kinds:** *study*: Number taken directly from a published study. *derived*: Computed from study numbers (interpolated, rescaled or combined). The method is in 'ourValue'. *tuning*: Our own starting value, informed by a study's direction but not its numbers. To be tuned against M4 and the adversary harness. *assumption*: A modelling choice with no direct data. Highest priority to test. *proposal*: A target or threshold we set for ourselves (metrics, gates). Pending sign-off or pre-registration.
 
@@ -94,6 +94,7 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 | **persona-interest-count** | No study says how many interests an alternative self should carry. Round 21 simulator check (90 days, 4 seeds x 2 user styles): at the app's volume, persona sessions per interest label already recur over weeks (about 70-80% of persona sessions fall on labels seen in 3 or more distinct weeks; top-5 labels span about 4-5 weeks). Starting with 3-6 interests instead of 5-12, keeping interests in focus for 14-35 calendar days, or skewing starting weights (log-normal) did not change that. Only fewer personas did: 1-2 personas cut labels touched from 12-18 to 8-9 and raised the top-5 share from 0.56-0.71 to 0.77-0.90. | A persona starts with 5-12 interests (ALT_SELF.interests), 40% near, 40% medium, 20% far from the user's own. Kept until a sweep shows a better range; the persona-count sweep is the stronger lever and runs first. | assumption | _none_ | n/a | `extension/engine/personas.js`, `analysis/harness/simulate.mjs` |
 | **persona-lifetime** | No study says how long an alternative self should last or how it should hand over. Alex asked (2026-12-06) whether personas ever stop and whether their lifetime is tested. Untested so far: a retiring persona stops on one day and a new one starts the same day, opening on the user's own interests again. | Each persona lives 60-270 days (ALT_SELF.lifetimeDays, the first spec's 2-9 months), then retires and is replaced the same day. To be swept on a 12-month view (short, current, no retirement in the year) at the chosen persona count before the ship gate fixes it. | assumption | _none_ | n/a | `extension/engine/personas.js`, `analysis/harness/simulate.mjs` |
 | **interest-drift** | No study gives how fast a person's interests shift week to week. Real interests come and go over months; a profile that jumps overnight stands out (rule P3). | Each week every interest weight is multiplied by exp(N(0, 0.25)); once a month one interest is dropped (if more than 5, half the time) or a new one grows out of an existing one (chains of plausible steps, decided 2026-12-05). Personas leave the user's own interests over 21-56 days; near, medium and far interests start on days 0-4, 4-21 and 14-45 and ramp up over 14 days. To be swept (half, current, double speed) with the judges before the ship gate sets it. | assumption | Elsewise detection research review, rule P3 | n/a | `extension/engine/personas.js`, `analysis/harness/simulate.mjs` |
+| **storyline-once-per-year** | No study gives how often one household lives the same life event. Round 22 year-long judges flagged two moves to two different cities and two 'going back to school' runs in one account. A retired persona's storyline had been picked again by its replacement, which repeated the same moving sites in the same order. | A life-event storyline (moving, wedding, back to school and the rest) runs at most once per account in 365 days, whichever persona lives it. A storyline still running when its persona retires counts as lived. | assumption | _none_ | n/a | `extension/engine/personas.js`, `extension/runtime/engine.js`, `analysis/harness/simulate.mjs` |
 
 ## Typing
 
@@ -164,5 +165,5 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 
 ## To do
 
-- Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, lowercase-searches, suggestion-rate, written-session-queue, pace-after-install, named-session-openers, typo-retry, off-hours-when-user-active, writer-repeat-cap, persona-interest-count, persona-lifetime, interest-drift.
-- Cited but not yet re-read in the original: 21 of 77.
+- Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, lowercase-searches, suggestion-rate, written-session-queue, pace-after-install, named-session-openers, typo-retry, off-hours-when-user-active, writer-repeat-cap, persona-interest-count, persona-lifetime, interest-drift, storyline-once-per-year.
+- Cited but not yet re-read in the original: 21 of 78.

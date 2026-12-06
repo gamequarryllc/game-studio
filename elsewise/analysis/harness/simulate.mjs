@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
-import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities } from '../../extension/engine/personas.js';
+import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
 import { planDay, planSession, FOCUS } from '../../extension/engine/planner.js';
 import { rememberNames, rememberSearches, LEARN } from '../../extension/engine/learn.js';
@@ -84,14 +84,16 @@ for (let k = 0; k < installs; k++) {
   const install = `i${seed0 + k}`;
   const rng = makeRng(hashString(`${install}:${seed0}`));
   let personas = [];
+  const retired = [];
   const homeCity = rng.weighted(regionCities(data.population, timeZone)); // engine.js: one home area per install
   const count = rng.int(...personaRange);
   const ramp = rng.int(14, 28);
   for (let d = 0; d < days; d++) {
     const dayStart = start + d * DAY;
+    for (const p of personas) if (isRetired(p, dayStart)) retired.push({ retiredAt: dayStart, pastArcs: [...p.pastArcs, ...(p.arc ? [p.arc.arcId] : [])] }); // engine.js slim()
     personas = personas.filter((p) => !isRetired(p, dayStart));
     while (personas.length < count) personas.push(generatePersona(data, { now: dayStart, seed: rng.int(1, 2 ** 30), blocked, takenNames: personas.map((p) => p.name), timeZone, homeCity, userTopics, userAgeBand: args['age-band'] }));
-    for (const p of personas) evolvePersona(p, data, { now: dayStart, rng, blocked, userTopics, takenArcIds: personas.filter((x) => x !== p && x.arc).map((x) => x.arc.arcId) });
+    for (const p of personas) evolvePersona(p, data, { now: dayStart, rng, blocked, userTopics, takenArcIds: personas.filter((x) => x !== p && x.arc).map((x) => x.arc.arcId), usedArcIds: accountArcIds(personas, retired, dayStart) });
     if (args['names-first']) {
       for (const p of personas) {
         const keys = [...p.interests.map((i) => `topic:${i.topicId}`), ...(p.arc ? [`arc:${p.arc.arcId}`] : [])];
