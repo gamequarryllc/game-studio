@@ -42,7 +42,8 @@ class WriterTest(unittest.TestCase):
         task = {"persona": "Grace, 21, early career", "interest": "Drones", "n": 3,
                 "names_read_before": ["DJI Mini 4 Pro"], "earlier": ["fpv drone"]}
         system, user = writer.build_prompt(task, {"meanWords": 2.4, "oneWord": 0.31, "lower": 0.95, "question": 0.05})
-        self.assertIn("is paperwhite waterproof", system)  # plain examples for a user who types 2.4 words
+        self.assertIn("is the paperwhite waterproof", system)  # plain examples for a user who types 2.4 words
+        self.assertIn("about 2.4 words", system)
         terse, _ = writer.build_prompt(task, {"meanWords": 1.4, "oneWord": 0.76, "lower": 0.93, "question": 0})
         self.assertIn('"kobo clara bw"', terse)
         self.assertIn("List the specific things", terse)
@@ -55,7 +56,7 @@ class WriterTest(unittest.TestCase):
         self.assertIn("first time", first)
 
     def test_parse_drops_repeats_long_and_junk(self) -> None:
-        text = json.dumps(["DJI Mini 4 Pro", "fpv drone", "dji mini 4 pro", "a b c d e f g h i", 7, "  dji  care refresh "])
+        text = json.dumps(["DJI Mini 4 Pro", "fpv drone", "dji mini 4 pro", "a b c d e f g h i j k l m", 7, "  dji  care refresh "])
         self.assertEqual(writer.parse(text, 4, ["FPV drone"]), ["DJI Mini 4 Pro", "dji care refresh"])
         self.assertEqual(writer.parse("not json", 2, []), [])
         self.assertEqual(writer.parse('<think>hm</think>["a"]', 1, []), ["a"])
@@ -101,9 +102,9 @@ class WriterTest(unittest.TestCase):
         s = writer.schema_for(4)
         self.assertEqual((s["minItems"], s["maxItems"]), (4, 4))
         pat = _re.compile(s["items"]["pattern"])
-        for ok in ("dji mini 4 pro", "recreation.gov", "pla+", "ben & jerry's", "home-barista"):
+        for ok in ("dji mini 4 pro", "recreation.gov", "pla+", "ben & jerry's", "home-barista", "is the paperwhite waterproof?"):
             self.assertTrue(pat.match(ok), ok)
-        for bad in ("google.com/search", "a:b", 'say "hi"', "q=1", "x" * 61, "smart_home", "入门", " lead"):
+        for bad in ("google.com/search", "a:b", 'say "hi"', "q=1", "x" * 81, "smart_home", "入门", " lead", "a?b"):
             self.assertFalse(pat.match(bad), bad)
 
     def test_download_refuses_unpinned_or_foreign_hosts(self) -> None:

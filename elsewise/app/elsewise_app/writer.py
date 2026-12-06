@@ -75,8 +75,8 @@ WRITER = {
     "topK": 20,
     "presencePenalty": 1.5,
     "extra": 3,               # ask for n + 3 searches, keep the first n that pass the filters
-    "maxWords": 8,            # longer outputs are dropped
-    "maxChars": 60,
+    "maxWords": 12,           # longer outputs are dropped (names: NAME_MAX_WORDS)
+    "maxChars": 80,
     "historyPerInterest": 12, # earlier searches shown to the model
     "startTimeout": 180,
 }
@@ -103,7 +103,7 @@ Answer with a JSON array of exactly {k} names."""
 
 PROMPT_PHRASES = """You recall what one person typed into Google during one sitting, in order. Today is {today}.
 
-Many searches are just the name of the thing they want: a brand, a product model, a website or app, a shop, a local place. Others narrow it down: a model number, two specific products to compare, a place. Each search follows from the one before. Never write a URL, "google", "search", site: or quotation marks. No health, sexuality, religion, politics or money trouble.
+Match how this person types: about {meanWords} words per search on average, {questionPct}% of searches are questions and {oneWordPct}% are a single word. Many searches are the name of the thing they want: a brand, a product model, a website or app, a shop, a local place. Others narrow it down: a model number, two specific products to compare, a place, or a plain question. Each search follows from the one before. Never write a URL, "google", "search", site: or quotation marks. No health, sexuality, religion, politics or money trouble.
 
 Examples, for other people:
 {examples}
@@ -116,7 +116,7 @@ EXAMPLES_TERSE = [
     ("moving to Denver", ["zillow", "capitol hill", "rtd", "xcel energy"]),
 ]
 EXAMPLES_PLAIN = [
-    ("e-readers, just starting to look", ["kindle paperwhite", "kobo clara bw vs paperwhite", "is paperwhite waterproof", "libby app"]),
+    ("e-readers, just starting to look", ["kindle paperwhite", "kobo clara bw vs paperwhite", "is the paperwhite waterproof", "libby app"]),
     ("espresso at home, comparing options", ["breville bambino plus", "bambino plus vs gaggia classic", "baratza encore esp", "home-barista forum"]),
     ("moving to Denver", ["zillow denver", "capitol hill denver apartments", "rtd light rail map", "xcel energy start service"]),
 ]
@@ -127,6 +127,7 @@ BANNED = re.compile(r"(?i)(https?:|www\.|\.com/|/|\bgoogle\b|\bsearch\b|site:|\"
 SHOPPY = re.compile(r"(?i)(\bbest\b|\bunder \$?\d+|\bnear me\b|\bcheap(est)?\b|\breviews?\b|\bprices?\b|\bcost\b)")
 YEAR = re.compile(r"\b(19|20)\d\d\b")
 TERSE_WORDS = 2.2  # users whose searches average fewer words get the names prompt
+QUESTION = re.compile(r"(?i)^(how|what|why|when|where|who|which|is|are|can|do|does|should|will)\b")
 NAME_MAX_WORDS = 4
 
 
@@ -381,7 +382,7 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]], k: Optio
     terse = is_terse(style)
     ex = EXAMPLES_TERSE if terse else EXAMPLES_PLAIN
     examples = "\n".join(f"- Interest: {i}: {json.dumps(q)}" for i, q in ex)
-    system = (PROMPT_NAMES if terse else PROMPT_PHRASES).format(k=k, today=time.strftime("%B %Y", time.localtime(task.get("now") or time.time())), examples=examples)
+    system = (PROMPT_NAMES if terse else PROMPT_PHRASES).format(k=k, today=time.strftime("%B %Y", time.localtime(task.get("now") or time.time())), examples=examples, **style_numbers(style))
     lines = [f"Person: {persona_without_name(task['persona'])}, lives in the US.", f"Interest this sitting: {task['interest']}."]
     stage = STAGES.get(task.get("stage") or "")
     if stage:
@@ -408,7 +409,7 @@ def is_terse(style: Optional[Dict[str, Any]]) -> bool:
 def schema_for(n: int) -> Dict[str, Any]:
     # Plain ASCII only (run 3: the model slipped into Chinese) and no URL,
     # operator or quote characters.
-    return {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9 .'&+-]{0," + str(WRITER["maxChars"] - 1) + "}$"},
+    return {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9 .,'&+-]{0," + str(WRITER["maxChars"] - 2) + "}[?]?$"},
             "minItems": n, "maxItems": n}
 
 
@@ -671,6 +672,12 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
     out.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
     out.with_suffix(".raw.jsonl").write_text("\n".join(json.dumps(r) for r in raws) + "\n", encoding="utf-8")
     spec = manifest["models"][model]
+    qs_all = [q for r in rows for q in r["queries"]]
+    words = [len(q.split()) for q in qs_all] or [0]
+    match = {"out_mean_words": round(sum(words) / len(words), 2), "out_one_word": round(sum(1 for w in words if w == 1) / len(words), 2),
+             "out_question": round(sum(1 for q in qs_all if QUESTION.match(q) or q.endswith("?")) / max(1, len(qs_all)), 2),
+             "out_lower": round(sum(1 for q in qs_all if q == q.lower()) / max(1, len(qs_all)), 2),
+             "target": style_numbers(style)}
     result = {
         "model": model, "file": spec["file"], "model_mb": round(spec["size"] / 1e6), "runtime": manifest["runtime"][platform_key()]["asset"],
         "runtime_mb": round(manifest["runtime"][platform_key()]["size"] / 1e6), "download_and_check_s": round(fetched, 1),
@@ -679,7 +686,7 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
         "s_per_session": round(wall / max(1, len(tasks)), 2), "gen_tok_per_s": round(gen_tok / (gen_ms / 1000), 1) if gen_ms else None,
         "prompt_tok_per_s": round(pr_tok / (pr_ms / 1000), 1) if pr_ms else None, **use,
         "battery_idle_w": round(sum(idle) / len(idle), 1) if idle else None,
-        "battery_writing_w": round(sum(watts) / len(watts), 1) if watts else None,
+        "battery_writing_w": round(sum(watts) / len(watts), 1) if watts else None, **match,
     }
     log(json.dumps(result))
     return result
