@@ -283,6 +283,9 @@ try {
   await sw.evaluate(() =>
     chrome.storage.local.get('state').then(({ state }) => {
       state.counters = { ...state.counters, total: 0, searches: {} };
+      // Sessions that open by revisiting a remembered site may never search (by
+      // design, REGULARS.visitChance); remembering sites is checked in step 3.
+      state.personas[0].regulars = [];
       state.dayPlan.items = state.dayPlan.items.filter((i) => i.done).concat([{ personaId: state.personas[0].id, at: Date.now() + 3 * 3600 * 1000, done: false }]);
       return chrome.storage.local.set({ state });
     }),
@@ -318,6 +321,7 @@ try {
     await sw.evaluate(() =>
       chrome.storage.local.get('state').then(({ state }) => {
         state.counters = { ...state.counters, total: 0, searches: {} };
+        state.personas[0].regulars = [];
         state.dayPlan.items = state.dayPlan.items.concat([{ personaId: state.personas[0].id, at: Date.now() + 3 * 3600 * 1000, done: false }]);
         return chrome.storage.local.set({ state });
       }),

@@ -35,7 +35,10 @@
   async function input(op, args) {
     if (!pageVisible()) return false;
     try {
-      const r = await api.runtime.sendMessage({ type: 'input', op, view: view(), ...args });
+      // Never wait forever for the background: a pointer path takes a second
+      // or two, so 15 s without an answer means it is stuck (the page then
+      // goes on the normal way).
+      const r = await Promise.race([api.runtime.sendMessage({ type: 'input', op, view: view(), ...args }), sleep(15000).then(() => null)]);
       return !!r?.ok;
     } catch {
       return false;

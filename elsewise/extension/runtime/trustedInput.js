@@ -57,15 +57,29 @@ if (api?.debugger?.onDetach) {
   });
 }
 
+// A debugger command can wait forever when the page makes no frames (a
+// window hidden behind others, a page mid-navigation). A stuck promise would
+// hold the page script and stall the session for minutes, so each command
+// gives up after a few seconds and the page falls back to the normal method.
+const COMMAND_TIMEOUT_MS = 4000;
+
+function withTimeout(promise, ms, what) {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} timed out`)), ms);
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
 async function send(tabId, method, params) {
   if (!(await isNoiseTab(tabId))) throw new Error('not the noise tab');
-  return api.debugger.sendCommand({ tabId }, method, params);
+  return withTimeout(api.debugger.sendCommand({ tabId }, method, params), COMMAND_TIMEOUT_MS, method);
 }
 
 async function ensureAttached(tabId) {
   if (attached.has(tabId)) return;
   if (!(await isNoiseTab(tabId))) throw new Error('not the noise tab');
-  await api.debugger.attach({ tabId }, PROTOCOL);
+  await withTimeout(api.debugger.attach({ tabId }, PROTOCOL), COMMAND_TIMEOUT_MS, 'attach');
   attached.add(tabId);
   // The noise window sits behind yours. A page you click in has focus, so
   // let the page see itself as focused (this doesn't touch real focus).
