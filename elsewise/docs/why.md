@@ -173,3 +173,24 @@ Hiding holds at every count. Masking gets worse with each persona added: each fa
 **Still unproven.** Mask is 9 of 12, just short of the ship gate's 4 of 5. Two-persona runs on a 12-month view come with the lifetime test.
 
 **Safe to say today:** "In our tests, two well-developed alternative selves hid real interests better than four or more thin ones."
+
+## 18. Normal drift and 2 to 9 month lifetimes (2026-12-06, round 22)
+
+**Problem.** Two settings shape how personas change over a year: how fast their interests drift, and how long each persona lives before a new one takes over. Both were first guesses. Alex asked for each to be tested on a 12-month view, one at a time, so the results can't get tangled.
+
+**Evidence.** Round 22 froze the code, reran the current settings as a baseline, and changed one thing per arm. 2 personas, two-thirds fake share, a full year, Alex-style and new-user styles, two persona draws each, 16 judges per arm:
+
+| Setting | Hide (strict judge passes) | Mask (analyst misses the real interests) |
+|---|---|---|
+| Normal drift, lifetime 60-270 days (current) | 6 of 8 | 4 of 8 |
+| Half-speed drift | 4 of 8 | 2 of 8 |
+| Lifetime 30-90 days | 5 of 8 | 1 of 8 |
+| Lifetime 400-600 days | 4 of 8 | 0 of 8 |
+
+At 90 days drift speed made no clear difference (round 21). Over a year, personas that never retire did worst: their interests settle into a fixed set, and the analyst sets that set aside and finds the owner. Personas that retire every one to three months did badly too, because their themes come and go too quickly to look like anyone's real interests.
+
+**Choice.** Keep normal drift and a lifetime of 60 to 270 days. Both are unchanged from before; now they're backed by a test.
+
+**Still unproven.** Over a year, mask is 4 of 8, short of the ship gate's 4 of 5. Judges still recognise stock life events (weddings, remodels, home buying) as decoy material, and spot themes that stop dead while real interests keep coming back. Those are the next fixes.
+
+**Safe to say today:** "We tested how fast fake interests should change and how long each alternative self should last over a full year, and kept the settings that hid real interests best."

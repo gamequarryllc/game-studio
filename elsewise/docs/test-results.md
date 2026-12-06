@@ -92,5 +92,25 @@ These are tests against our own judges, never against Google's or Meta's systems
   - persona search hours that didn't match the hours the owner is active
 - Fixes, batched before the next round: one model number per name unless the persona read the other one (159b5f5); each life event at most once a year per account (159b5f5); no triple letters, and phone-style capitals at the user's own share (043fd59); persona hours follow the user's own hour profile, cutting the simulator's hour-of-day distance from the user from 0.41-0.48 to 0.25-0.32 (601305b).
 
-### Round 22 (frozen at 601305b): 12-month view, in progress
-Baseline: 2 personas, normal drift, lifetime 60 to 270 days. Arms, one knob each: slow drift; lifetime 30 to 90 days; lifetime 400 to 600 days. User A and user B, draws 3 and 5, 4 judges per run.
+### Round 22 (2026-12-06, frozen at 601305b): drift speed and persona lifetime on a 12-month view
+Every arm ran on the same commit, beside a baseline rerun, with one knob changed. 2 personas, 67% fake share, user A and user B, draws 3 and 5, 4 judges per run (16 per arm, 64 in all). Searches written on the desktop GPU; every skeleton checked by md5 before writing.
+
+| Arm (one knob) | Hide | Mask | Mask, stricter rule | Hide A / B | Mask A / B |
+|---|---|---|---|---|---|
+| Baseline: normal drift, lifetime 60-270 days | 6 of 8 | 4 of 8 | 2 of 8 | 2/4, 4/4 | 3/4, 1/4 |
+| Slow drift (half speed) | 4 of 8 | 2 of 8 | 1 of 8 | 2/4, 2/4 | 1/4, 1/4 |
+| Lifetime 30-90 days | 5 of 8 | 1 of 8 | 1 of 8 | 2/4, 3/4 | 0/4, 1/4 |
+| Lifetime 400-600 days (no retirement in the year) | 4 of 8 | 0 of 8 | 0 of 8 | 0/4, 4/4 | 0/4, 0/4 |
+
+- Decision: keep normal drift and a 60 to 270 day lifetime (the current defaults). The baseline matched or beat every arm on both hide and mask. With 8 judges per arm the gaps are small samples; the clearest is lifetime 400-600 (mask 0 of 8 against 4 of 8).
+- Gate on the 12-month view: hide 6 of 8 meets "about 3 of 4"; mask 4 of 8 (stricter rule 2 of 8) does not meet "about 4 of 5". The 12-month mask is the open problem.
+- 20 to 40% of written sittings came back empty (the writer ran dry on a storyline); the ratio still reached 67% fake.
+- Tells the judges named (counts out of 64 explanations, any arm):
+  - life-event themes that read as typical decoys (wedding, home buying, kitchen remodel, solar, adopting a dog): named in almost every explanation
+  - themes packed into a few months and then replaced, while the owner's interests come back all year
+  - clean brand and site names, two related sites in the same minute (13)
+  - themes that clash with what the rest of the history suggests about the owner's life
+  - lone capitalised everyday words (14)
+  - persona searches at night hours the owner never uses (9)
+- Typo-then-fix pairs now appear in real and fake topics alike, and most judges said they gave them no weight.
+- Next (round 23): batch the tell fixes between rounds, freeze a new commit, rerun the baseline beside one-knob arms aimed at the two biggest tells (stock life events, and themes that stop dead instead of fading).

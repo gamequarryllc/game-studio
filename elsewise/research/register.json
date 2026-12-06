@@ -1789,7 +1789,7 @@
       "id": "persona-count",
       "area": "Personas",
       "finding": "No study says how many alternative selves best hide one person's interests. Alex asked (2026-12-06) for every mix variable to be defined and tested instead of guessed. Round 21 sweep (67% target fake share, 90-day window, on-device writer, strict + analyst judges, Alex-style and new-user styles): 1-2 personas hide 8/8, mask 6/8; 3-6 hide 7/8, mask 3/8; 8-10 hide 7/8, mask 2/8. Split by the count actually drawn: exactly 1 persona (3 draws per user) hide 9/12, mask 7/12; exactly 2 (3 draws per user) hide 12/12, mask 9/12. Masking falls as personas are added, because each fake interest gets thinner and the analyst sets thin interests aside as decoys. One persona under-fills the daily budget (about 57 searches in 90 days against 78 with four) and its writer runs dry on narrow themes, and one strict judge caught a single persona's new themes 'all showing up at once'.",
-      "ourValue": "2 personas by default (Settings offers 1 to 6, with a note that 2 tested best). All share one daily budget, so more personas means fewer searches each, not more noise; with 2, each searches at roughly the user's own rate. At most 2 life-event storylines run at once (ALT_SELF.maxActiveArcs). Installs still on the old default of 4 move to 2 once. Drift speed and persona lifetime are swept next at 2.",
+      "ourValue": "2 personas by default (Settings offers 1 to 6, with a note that 2 tested best). All share one daily budget, so more personas means fewer searches each, not more noise; with 2, each searches at roughly the user's own rate. At most 2 life-event storylines run at once (ALT_SELF.maxActiveArcs). Installs still on the old default of 4 move to 2 once. Drift speed and persona lifetime were then swept at 2 (round 22; see interest-drift and persona-lifetime).",
       "kind": "tuning",
       "sources": [],
       "usedIn": [
@@ -1840,9 +1840,9 @@
     {
       "id": "persona-lifetime",
       "area": "Personas",
-      "finding": "No study says how long an alternative self should last or how it should hand over. Alex asked (2026-12-06) whether personas ever stop and whether their lifetime is tested. Untested so far: a retiring persona stops on one day and a new one starts the same day, opening on the user's own interests again.",
-      "ourValue": "Each persona lives 60-270 days (ALT_SELF.lifetimeDays, the first spec's 2-9 months), then retires and is replaced the same day. To be swept on a 12-month view (short, current, no retirement in the year) at the chosen persona count before the ship gate fixes it.",
-      "kind": "assumption",
+      "finding": "No study says how long an alternative self should last or how it should hand over. Alex asked (2026-12-06) whether personas ever stop and whether their lifetime is tested. Round 22 (12-month view, 2 personas, 67% fake share, frozen commit 601305b, styles t90 and chrome, seeds 3 and 5, 16 judges per arm): 60-270 days hide 6/8, mask 4/8 (stricter rule 2/8); 30-90 days hide 5/8, mask 1/8 (1/8); 400-600 days (no retirement in the year) hide 4/8, mask 0/8 (0/8). Personas that never retire settle into a fixed set the analyst sets aside; short lives make themes come and go too fast.",
+      "ourValue": "Each persona lives 60-270 days (ALT_SELF.lifetimeDays, the first spec's 2-9 months), then retires and is replaced the same day, opening on the user's own interests again. Kept after round 22: it matched or beat both other lifetimes on hide and mask.",
+      "kind": "tuning",
       "sources": [],
       "usedIn": [
         {
@@ -1854,15 +1854,15 @@
           "symbol": "--lifetime A-B"
         }
       ],
-      "verified": "n/a",
+      "verified": "checked 2026-12-06 (round 22 judges, 12-month view, commit 601305b)",
       "added": "2026-12-06"
     },
     {
       "id": "interest-drift",
       "area": "Personas",
-      "finding": "No study gives how fast a person's interests shift week to week. Real interests come and go over months; a profile that jumps overnight stands out (rule P3).",
-      "ourValue": "Each week every interest weight is multiplied by exp(N(0, 0.25)); once a month one interest is dropped (if more than 5, half the time) or a new one grows out of an existing one (chains of plausible steps, decided 2026-12-05). Personas leave the user's own interests over 21-56 days; near, medium and far interests start on days 0-4, 4-21 and 14-45 and ramp up over 14 days. To be swept (half, current, double speed) with the judges before the ship gate sets it.",
-      "kind": "assumption",
+      "finding": "No study gives how fast a person's interests shift week to week. Real interests come and go over months; a profile that jumps overnight stands out (rule P3). Round 21 (90 days, 2 personas): half speed mask 7/8, normal 5/8, double 7/8, hide 8/8 each: no clear winner. Round 22 (12-month view, frozen commit 601305b, 16 judges per arm): normal hide 6/8, mask 4/8 (stricter rule 2/8); half speed hide 4/8, mask 2/8 (1/8).",
+      "ourValue": "Each week every interest weight is multiplied by exp(N(0, 0.25)); once a month one interest is dropped (if more than 5, half the time) or a new one grows out of an existing one (chains of plausible steps, decided 2026-12-05). Personas leave the user's own interests over 21-56 days; near, medium and far interests start on days 0-4, 4-21 and 14-45 and ramp up over 14 days. Kept at normal speed after rounds 21 and 22.",
+      "kind": "tuning",
       "sources": [
         {
           "cite": "Elsewise detection research review, rule P3"
@@ -1878,7 +1878,7 @@
           "symbol": "--drift X"
         }
       ],
-      "verified": "n/a",
+      "verified": "checked 2026-12-06 (round 21 judges at 90 days, round 22 judges on a 12-month view, commit 601305b)",
       "added": "2026-12-06"
     },
     {
