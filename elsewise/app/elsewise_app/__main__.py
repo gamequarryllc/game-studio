@@ -21,6 +21,11 @@ def main(argv=None) -> int:
         native_host.main()
         return 0
 
+    if argv and argv[0] == "writer":
+        from . import writer
+
+        return writer.cli(argv[1:])
+
     p = argparse.ArgumentParser(prog="elsewise-app", description="Elsewise background app")
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="cmd")

@@ -999,6 +999,49 @@
       "notes": "Judge ladder L1-L4 in docs/adversary-harness.md. Same model family as the writer so far; a judge from another family stays on the list."
     },
     {
+      "id": "on-device-writer",
+      "area": "Detection resistance",
+      "finding": "Round 8/8b: the same sessions with searches written by a language model passed both the tuning judge (J -0.06) and the held-out profile judge (J 0.00, profile pollution 0.62), where templates failed (J 0.95 and 0.93).",
+      "ourValue": "A small open model (candidates Qwen 3.5 0.8B and 2B, Apache-2.0, Q4_K_M) run by llama.cpp's llama-server inside the tray app: pinned URLs and SHA-256 digests, 127.0.0.1 only with a random key, lowest CPU priority, at most 4 threads (half the cores), started per batch and stopped after. The model sees persona, interest, names read on earlier pages, the persona's own earlier searches on the interest (last 12) and five aggregate style numbers; never the user's searches. Output is forced to a JSON array of exactly n strings; searches over 12 words or repeating earlier ones are dropped.",
+      "kind": "proposal",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "WRITER = {"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "SYSTEM_PROMPT"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06",
+      "notes": "Model choice pending the laptop benchmark and the judge. Small models are untested against the judge so far."
+    },
+    {
+      "id": "writer-sampling",
+      "area": "Detection resistance",
+      "finding": "Qwen recommends temperature 0.7, top_p 0.8, top_k 20, presence penalty 1.5 for its small models with thinking off.",
+      "ourValue": "Temperature 0.8, top_p 0.9, top_k 40, presence penalty 0.5: slightly looser than the recommendation for more variety across sessions; the JSON schema already keeps the format.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Unsloth, \"Qwen3.5: how to run locally\" (recommended settings for non-thinking mode)",
+          "url": "https://unsloth.ai/docs/models/qwen3.5.md"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "\"temperature\": 0.8"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06",
+      "notes": "To be tuned against the judge."
+    },
+    {
       "id": "noise-volume",
       "area": "Detection resistance",
       "finding": "Round 5: going from a few searches a week to about 20 a day let an AI judge flag everything after install day (J 0.98).",

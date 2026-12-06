@@ -1,0 +1,166 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from elsewise_app import writer  # noqa: E402
+
+
+class FakeResponse(io.BytesIO):
+    def __init__(self, data: bytes, url: str) -> None:
+        super().__init__(data)
+        self._url = url
+
+    def geturl(self) -> str:
+        return self._url
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        self.close()
+
+
+class WriterTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        os.environ["ELSEWISE_HOME"] = self.tmp.name
+
+    def tearDown(self) -> None:
+        os.environ.pop("ELSEWISE_HOME", None)
+        self.tmp.cleanup()
+
+    def test_prompt_has_style_numbers_and_never_user_searches(self) -> None:
+        task = {"persona": "Grace, 21, early career", "interest": "Drones", "n": 3,
+                "names_read_before": ["DJI Mini 4 Pro"], "earlier": ["fpv drone"]}
+        system, user = writer.build_prompt(task, {"meanWords": 2.4, "oneWord": 0.31, "lower": 0.95, "question": 0.05})
+        self.assertIn("2.4 words", system)
+        self.assertIn("31% are a single word", system)
+        self.assertIn("exactly 3 strings", system)
+        self.assertIn("DJI Mini 4 Pro", user)
+        self.assertIn("fpv drone", user)
+        _, first = writer.build_prompt(dict(task, earlier=[]), None)
+        self.assertIn("first time", first)
+
+    def test_parse_drops_repeats_long_and_junk(self) -> None:
+        text = json.dumps(["DJI Mini 4 Pro", "fpv drone", "dji mini 4 pro", "a b c d e f g h i j k l m", 7, "  dji  care refresh "])
+        self.assertEqual(writer.parse(text, 4, ["FPV drone"]), ["DJI Mini 4 Pro", "dji care refresh"])
+        self.assertEqual(writer.parse("not json", 2, []), [])
+        self.assertEqual(writer.parse('<think>hm</think>["a"]', 1, []), ["a"])
+
+    def test_schema_fixes_the_count(self) -> None:
+        s = writer.schema_for(4)
+        self.assertEqual((s["minItems"], s["maxItems"]), (4, 4))
+
+    def test_download_refuses_unpinned_or_foreign_hosts(self) -> None:
+        dest = Path(self.tmp.name) / "m.gguf"
+        with self.assertRaises(ValueError):
+            writer.download("https://example.com/m.gguf", dest, "0" * 64)
+        with self.assertRaises(ValueError):
+            writer.download("http://huggingface.co/m.gguf", dest, "0" * 64)
+        with self.assertRaises(ValueError):
+            writer.download("https://huggingface.co/m.gguf", dest, "")
+
+    def test_download_checks_digest_and_deletes_mismatch(self) -> None:
+        data = b"model bytes"
+        good = __import__("hashlib").sha256(data).hexdigest()
+        dest = Path(self.tmp.name) / "m.gguf"
+        url = "https://huggingface.co/x/resolve/abc/m.gguf"
+        with mock.patch("urllib.request.urlopen", return_value=FakeResponse(data, url)):
+            with self.assertRaises(ValueError):
+                writer.download(url, dest, "f" * 64)
+        self.assertFalse(dest.exists())
+        self.assertFalse(dest.with_name("m.gguf.part").exists())
+        with mock.patch("urllib.request.urlopen", return_value=FakeResponse(data, url)):
+            writer.download(url, dest, good, len(data))
+        self.assertEqual(dest.read_bytes(), data)
+        with mock.patch("urllib.request.urlopen", return_value=FakeResponse(data, "https://evil.example/m")):
+            dest.unlink()
+            with self.assertRaises(ValueError):
+                writer.download(url, dest, good)
+
+    def test_extract_rejects_paths_outside(self) -> None:
+        z = Path(self.tmp.name) / "a.zip"
+        with zipfile.ZipFile(z, "w") as f:
+            f.writestr("../escape.txt", "x")
+        with self.assertRaises(ValueError):
+            writer._safe_extract(z, Path(self.tmp.name) / "out")
+        self.assertFalse((Path(self.tmp.name) / "escape.txt").exists())
+
+    def test_extract_keeps_exec_bit_and_finds_server(self) -> None:
+        z = Path(self.tmp.name) / "rt.zip"
+        name = "llama-server.exe" if writer.paths.platform() == "windows" else "llama-server"
+        with zipfile.ZipFile(z, "w") as f:
+            info = zipfile.ZipInfo(f"build/bin/{name}")
+            info.external_attr = 0o755 << 16
+            f.writestr(info, "#!/bin/sh\n")
+        out = Path(self.tmp.name) / "rt"
+        writer._safe_extract(z, out)
+        b = writer.server_binary(out)
+        self.assertIsNotNone(b)
+        if writer.paths.platform() != "windows":
+            self.assertTrue(os.access(b, os.X_OK))
+
+    def test_platform_key_and_threads(self) -> None:
+        self.assertIn(writer.platform_key(), writer.ASSET_PATTERNS)
+        self.assertGreaterEqual(writer.threads(), 1)
+        self.assertLessEqual(writer.threads(), writer.WRITER["threadsMax"])
+
+    def test_shipped_manifest_parses_and_pins_are_digests(self) -> None:
+        m = json.loads(writer.SHIPPED_MANIFEST.read_text())
+        for spec in list(m.get("runtime", {}).values()) + list(m.get("models", {}).values()):
+            self.assertRegex(spec["sha256"], r"^[0-9a-f]{64}$")
+            self.assertTrue(spec["url"].startswith("https://"))
+
+FAKE_SERVER = r"""#!/usr/bin/env python3
+import json, sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+a = sys.argv
+port, key = int(a[a.index("--port") + 1]), a[a.index("--api-key") + 1]
+assert a[a.index("--host") + 1] == "127.0.0.1"
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *x): pass
+    def do_GET(self):
+        self.send_response(200); self.end_headers(); self.wfile.write(b"{}")
+    def do_POST(self):
+        if self.headers.get("Authorization") != "Bearer " + key:
+            self.send_response(401); self.end_headers(); return
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        n = body["response_format"]["json_schema"]["schema"]["minItems"]
+        out = {"choices": [{"message": {"content": json.dumps(["search %d" % i for i in range(n)])}}],
+               "timings": {"predicted_n": 10, "predicted_ms": 100.0, "prompt_n": 50, "prompt_ms": 50.0}}
+        data = json.dumps(out).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(data)
+HTTPServer(("127.0.0.1", port), H).serve_forever()
+"""
+
+
+class ServerTest(unittest.TestCase):
+    @unittest.skipIf(sys.platform.startswith("win"), "needs a POSIX script as the server binary")
+    def test_server_round_trip_with_key_and_schema(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            os.environ["ELSEWISE_HOME"] = d
+            try:
+                b = Path(d) / "llama-server"
+                b.write_text(FAKE_SERVER.replace("#!/usr/bin/env python3", "#!" + sys.executable))
+                b.chmod(0o755)
+                task = {"persona": "Grace, 21, early career", "interest": "Drones", "n": 3, "earlier": ["search 1"]}
+                with writer.Server(b, Path(d) / "m.gguf") as srv:
+                    qs, tm = writer.write_session(srv, task, None)
+                self.assertEqual(qs, ["search 0", "search 2"])  # the repeat of an earlier search is dropped
+                self.assertEqual(tm["predicted_n"], 10)
+                self.assertIsNotNone(srv.proc.poll())  # stopped after the batch
+            finally:
+                os.environ.pop("ELSEWISE_HOME", None)
+
+
+if __name__ == "__main__":
+    unittest.main()

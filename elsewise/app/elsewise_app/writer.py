@@ -1,0 +1,510 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""On-device search writer.
+
+Persona searches written by a language model hide far better than template
+searches (adversary harness, rounds 8 and 8b). This module runs a small open
+model on the user's own computer, inside the tray app: no cloud, no separate
+install.
+
+  * The runtime (llama.cpp's llama-server) and the model are downloaded once,
+    from pinned URLs, and checked against pinned SHA-256 digests before use.
+    A file that doesn't match is deleted, never run.
+  * The server only listens on 127.0.0.1, with a random key, at the lowest
+    CPU priority and on at most half the cores, and only while a batch is
+    being written. Then it exits.
+  * The model sees a persona, an interest, names read on earlier pages,
+    that persona's own earlier searches on the interest, and five aggregate
+    style numbers. Never the user's searches.
+
+Command line (testing and benchmarks):
+
+  python3 -m elsewise_app writer pin [--tag bNNNN] [--models a,b]
+  python3 -m elsewise_app writer bench --model qwen3.5-0.8b --skeleton s.jsonl --out w.jsonl
+"""
+import hashlib
+import json
+import os
+import platform as _platform
+import re
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+import tarfile
+import time
+import urllib.error
+import urllib.request
+import zipfile
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from . import paths
+
+RUNTIME_REPO = "ggml-org/llama.cpp"
+# Release asset per platform. Checked in order; the CPU build is used so the
+# writer behaves the same on every machine (it only writes a few hundred words
+# a day, so a GPU isn't worth the extra variability).
+ASSET_PATTERNS = {
+    "linux-x64": [r"-bin-ubuntu-x64\.(zip|tar\.gz)$"],
+    "linux-arm64": [r"-bin-ubuntu-arm64\.(zip|tar\.gz)$"],
+    "windows-x64": [r"-bin-win-cpu-x64\.zip$"],
+    "windows-arm64": [r"-bin-win-cpu-arm64\.zip$"],
+    "mac-arm64": [r"-bin-macos-arm64\.(zip|tar\.gz)$"],
+    "mac-x64": [r"-bin-macos-x64\.(zip|tar\.gz)$"],
+}
+# Candidate models: small, Apache-2.0, instruction-tuned. The first repo that
+# has a Q4_K_M file wins (the model maker's own repo first).
+MODELS = {
+    "qwen3.5-0.8b": {"repos": ["Qwen/Qwen3.5-0.8B-GGUF", "ggml-org/Qwen3.5-0.8B-GGUF", "unsloth/Qwen3.5-0.8B-GGUF"], "license": "Apache-2.0"},
+    "qwen3.5-2b": {"repos": ["Qwen/Qwen3.5-2B-GGUF", "ggml-org/Qwen3.5-2B-GGUF", "unsloth/Qwen3.5-2B-GGUF"], "license": "Apache-2.0"},
+    "qwen3.5-4b": {"repos": ["Qwen/Qwen3.5-4B-GGUF", "ggml-org/Qwen3.5-4B-GGUF", "unsloth/Qwen3.5-4B-GGUF"], "license": "Apache-2.0"},
+}
+QUANT = re.compile(r"(?i)q4_k_m\.gguf$")
+ALLOWED_HOSTS = ("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com",
+                 "huggingface.co", "hf.co", "cdn-lfs.hf.co", "cdn-lfs-us-1.hf.co", "cas-bridge.xethub.hf.co")
+
+WRITER = {
+    "threadsMax": 4,          # never more than this many cores
+    "contextTokens": 4096,
+    "temperature": 0.8,
+    "topP": 0.9,
+    "topK": 40,
+    "presencePenalty": 0.5,
+    "maxWords": 12,           # longer outputs are dropped
+    "historyPerInterest": 12, # earlier searches shown to the model
+    "startTimeout": 180,
+}
+
+SYSTEM_PROMPT = """You write the web searches of one fictional person for a realistic simulation. Write exactly what they would type into Google, in order, during one sitting.
+
+Match how the account owner searches: about {meanWords} words per search on average; {oneWordPct}% are a single word; {lowerPct}% are all lowercase; {questionPct}% are questions. Many searches are just the name of a site, app, product, model, person or place, or a very specific lookup. Later searches in a sitting narrow the earlier ones with specifics such as a model, brand, place or version, not generic words.
+
+Never write listicle phrases like "best X for beginners", "X tips", "X ideas" or "top 10". Prefer real, concrete things. No health, sexuality, religion, politics or money trouble.
+
+Answer with a JSON array of exactly {n} strings."""
+
+
+# ---------------------------------------------------------------- files
+
+def writer_dir() -> Path:
+    d = paths.data_dir() / "writer"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def platform_key() -> str:
+    m = _platform.machine().lower()
+    arch = "arm64" if m in ("arm64", "aarch64") else "x64"
+    return {"windows": "windows", "mac": "mac"}.get(paths.platform(), "linux") + "-" + arch
+
+
+SHIPPED_MANIFEST = Path(__file__).with_name("writer_manifest.json")
+
+
+def load_manifest() -> Dict[str, Any]:
+    """The pinned runtime and models. A manifest written by `writer pin` in
+    the data folder (testing) wins over the shipped one."""
+    for p in (writer_dir() / "manifest.json", SHIPPED_MANIFEST):
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+    return {"runtime": {}, "models": {}}
+
+
+def _host_ok(url: str) -> bool:
+    m = re.match(r"https://([^/]+)/", url)
+    return bool(m) and (m.group(1) in ALLOWED_HOSTS or m.group(1).endswith(".hf.co") or m.group(1).endswith(".githubusercontent.com"))
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def download(url: str, dest: Path, sha256: str, size: Optional[int] = None, progress=None) -> Path:
+    """Fetch url to dest unless a verified copy is there already. The digest
+    is checked before the file is moved into place; a mismatch deletes it."""
+    if not url.startswith("https://") or not _host_ok(url):
+        raise ValueError(f"refusing to download from {url}")
+    if not re.fullmatch(r"[0-9a-f]{64}", sha256 or ""):
+        raise ValueError("no pinned sha256")
+    if dest.exists() and sha256_file(dest) == sha256:
+        return dest
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    part = dest.with_name(dest.name + ".part")
+    h = hashlib.sha256()
+    got = 0
+    req = urllib.request.Request(url, headers={"User-Agent": "elsewise-writer"})
+    with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as f:
+        if not _host_ok(r.geturl()):
+            raise ValueError(f"redirected to an unexpected host: {r.geturl()}")
+        while True:
+            block = r.read(1 << 20)
+            if not block:
+                break
+            f.write(block)
+            h.update(block)
+            got += len(block)
+            if progress:
+                progress(got, size)
+    if h.hexdigest() != sha256 or (size and got != size):
+        part.unlink(missing_ok=True)
+        raise ValueError(f"checksum mismatch for {dest.name}; deleted")
+    os.replace(part, dest)
+    return dest
+
+
+def _safe_extract(archive: Path, into: Path) -> None:
+    into.mkdir(parents=True, exist_ok=True)
+    root = into.resolve()
+    if archive.name.endswith(".zip"):
+        with zipfile.ZipFile(archive) as z:
+            for name in z.namelist():
+                if not (root / name).resolve().is_relative_to(root):
+                    raise ValueError(f"unsafe path in archive: {name}")
+            z.extractall(into)
+            for info in z.infolist():  # zipfile drops the exec bit
+                mode = (info.external_attr >> 16) & 0o777
+                if mode:
+                    os.chmod(into / info.filename, mode)
+    else:
+        with tarfile.open(archive) as t:
+            for m in t.getmembers():
+                if not (root / m.name).resolve().is_relative_to(root) or m.issym() and os.path.isabs(m.linkname):
+                    raise ValueError(f"unsafe path in archive: {m.name}")
+            if hasattr(tarfile, "data_filter"):
+                t.extractall(into, filter="data")
+            else:
+                t.extractall(into)  # noqa: S202 - members checked above
+
+
+def server_binary(base: Path) -> Optional[Path]:
+    name = "llama-server.exe" if paths.platform() == "windows" else "llama-server"
+    found = sorted(base.rglob(name))
+    return found[0] if found else None
+
+
+def ensure_runtime(manifest: Dict[str, Any], progress=None) -> Path:
+    key = platform_key()
+    spec = (manifest.get("runtime") or {}).get(key)
+    if not spec:
+        raise RuntimeError(f"no pinned runtime for {key}")
+    base = writer_dir() / "runtime" / spec["tag"]
+    binary = server_binary(base) if base.exists() else None
+    if binary:
+        return binary
+    archive = download(spec["url"], writer_dir() / "downloads" / spec["asset"], spec["sha256"], spec.get("size"), progress)
+    _safe_extract(archive, base)
+    binary = server_binary(base)
+    if not binary:
+        raise RuntimeError("llama-server not found in the runtime archive")
+    if paths.platform() != "windows":
+        binary.chmod(binary.stat().st_mode | 0o755)
+    archive.unlink(missing_ok=True)
+    return binary
+
+
+def ensure_model(manifest: Dict[str, Any], name: str, progress=None) -> Path:
+    spec = (manifest.get("models") or {}).get(name)
+    if not spec:
+        raise RuntimeError(f"no pinned model {name}")
+    return download(spec["url"], writer_dir() / "models" / spec["file"], spec["sha256"], spec.get("size"), progress)
+
+
+# ---------------------------------------------------------------- server
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def threads() -> int:
+    return max(1, min(WRITER["threadsMax"], (os.cpu_count() or 2) // 2))
+
+
+class Server:
+    """llama-server on 127.0.0.1 for the length of one batch."""
+
+    def __init__(self, binary: Path, model: Path) -> None:
+        self.binary, self.model = binary, model
+        self.port = _free_port()
+        self.key = secrets.token_hex(16)
+        self.proc: Optional[subprocess.Popen] = None
+        self.load_seconds = 0.0
+
+    def __enter__(self) -> "Server":
+        self.start()
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.stop()
+
+    def start(self) -> None:
+        cmd = [str(self.binary), "-m", str(self.model), "--host", "127.0.0.1", "--port", str(self.port),
+               "-c", str(WRITER["contextTokens"]), "-t", str(threads()), "-np", "1", "--api-key", self.key]
+        env = dict(os.environ)
+        libdir = str(self.binary.parent)
+        for var in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"):
+            env[var] = libdir + (os.pathsep + env[var] if env.get(var) else "")
+        self.log = open(writer_dir() / "server.log", "wb")  # overwritten each batch
+        kw: Dict[str, Any] = {"stdout": self.log, "stderr": subprocess.STDOUT, "env": env, "cwd": libdir}
+        if paths.platform() == "windows":
+            kw["creationflags"] = 0x00004000 | 0x08000000  # below normal priority, no window
+        else:
+            kw["preexec_fn"] = lambda: os.nice(19)
+        t0 = time.time()
+        self.proc = subprocess.Popen(cmd, **kw)  # noqa: S603 - pinned, verified binary
+        while time.time() - t0 < WRITER["startTimeout"]:
+            if self.proc.poll() is not None:
+                raise RuntimeError(f"llama-server exited while starting (see {writer_dir() / 'server.log'})")
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/health", timeout=2) as r:
+                    if r.status == 200:
+                        self.load_seconds = time.time() - t0
+                        return
+            except (urllib.error.URLError, OSError):
+                pass
+            time.sleep(0.5)
+        self.stop()
+        raise RuntimeError("llama-server did not start in time")
+
+    def stop(self) -> None:
+        if self.proc and self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(10)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+        if getattr(self, "log", None):
+            self.log.close()
+
+    def chat(self, system: str, user: str, schema: Dict[str, Any], max_tokens: int = 200) -> Tuple[str, Dict[str, Any]]:
+        body = {
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "temperature": WRITER["temperature"], "top_p": WRITER["topP"], "top_k": WRITER["topK"],
+            "presence_penalty": WRITER["presencePenalty"], "max_tokens": max_tokens,
+            "response_format": {"type": "json_schema", "json_schema": {"name": "searches", "schema": schema}},
+            "chat_template_kwargs": {"enable_thinking": False},
+        }
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}/v1/chat/completions", data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json", "Authorization": f"Bearer {self.key}"})
+        with urllib.request.urlopen(req, timeout=300) as r:
+            out = json.loads(r.read().decode("utf-8"))
+        text = out["choices"][0]["message"].get("content") or ""
+        return text, out.get("timings") or {}
+
+    def usage(self) -> Dict[str, Optional[float]]:
+        """CPU seconds and peak memory of the server process (Linux only)."""
+        if not self.proc or paths.platform() != "linux":
+            return {"cpu_seconds": None, "peak_mb": None}
+        try:
+            stat = Path(f"/proc/{self.proc.pid}/stat").read_text().rsplit(")", 1)[1].split()
+            tick = os.sysconf("SC_CLK_TCK")
+            cpu = (int(stat[11]) + int(stat[12])) / tick
+            hwm = re.search(r"VmHWM:\s+(\d+) kB", Path(f"/proc/{self.proc.pid}/status").read_text())
+            return {"cpu_seconds": round(cpu, 1), "peak_mb": round(int(hwm.group(1)) / 1024) if hwm else None}
+        except (OSError, IndexError, ValueError):
+            return {"cpu_seconds": None, "peak_mb": None}
+
+
+# ---------------------------------------------------------------- prompts
+
+def style_numbers(style: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    s = style or {}
+    pct = lambda k, d: round(100 * float(s.get(k, d)))  # noqa: E731
+    return {"meanWords": round(float(s.get("meanWords", 2.6)), 1), "oneWordPct": pct("oneWord", 0.2),
+            "lowerPct": pct("lower", 0.9), "questionPct": pct("question", 0.08)}
+
+
+def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]]) -> Tuple[str, str]:
+    n = int(task["n"])
+    system = SYSTEM_PROMPT.format(n=n, **style_numbers(style))
+    lines = [f"Person: {task['persona']}.", f"Interest this sitting: {task['interest']}."]
+    names = [x for x in task.get("names_read_before") or [] if isinstance(x, str)][:8]
+    if names:
+        lines.append("Names they read on pages about it earlier: " + ", ".join(names) + ".")
+    earlier = [x for x in task.get("earlier") or [] if isinstance(x, str)][-WRITER["historyPerInterest"]:]
+    if earlier:
+        lines.append("Their earlier searches on this interest, oldest first (don't repeat them; move on from where they left off): " + "; ".join(earlier) + ".")
+    else:
+        lines.append("This is their first time searching about it.")
+    lines.append(f"Write {n} search{'es' if n != 1 else ''}.")
+    return system, "\n".join(lines)
+
+
+def schema_for(n: int) -> Dict[str, Any]:
+    return {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 80}, "minItems": n, "maxItems": n}
+
+
+THINK = re.compile(r"<think>.*?</think>", re.S)
+
+
+def parse(text: str, n: int, earlier: List[str]) -> List[str]:
+    """The model's answer -> up to n clean searches (fewer if some are unusable)."""
+    try:
+        items = json.loads(THINK.sub("", text).strip())
+    except ValueError:
+        return []
+    seen = {e.strip().lower() for e in earlier}
+    out: List[str] = []
+    for q in items if isinstance(items, list) else []:
+        if not isinstance(q, str):
+            continue
+        q = " ".join(q.split()).strip(" \"'")
+        if not q or len(q.split()) > WRITER["maxWords"] or q.lower() in seen:
+            continue
+        seen.add(q.lower())
+        out.append(q)
+    return out[:n]
+
+
+def write_session(server: Server, task: Dict[str, Any], style: Optional[Dict[str, Any]]) -> Tuple[List[str], Dict[str, Any]]:
+    system, user = build_prompt(task, style)
+    text, timings = server.chat(system, user, schema_for(int(task["n"])))
+    return parse(text, int(task["n"]), task.get("earlier") or []), timings
+
+
+# ---------------------------------------------------------------- pin + bench
+
+def _get_json(url: str) -> Any:
+    req = urllib.request.Request(url, headers={"User-Agent": "elsewise-writer", "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def pin(tag: str = "latest", models: Optional[List[str]] = None) -> Dict[str, Any]:
+    """Look up the published digests (GitHub's asset digest, Hugging Face's
+    LFS sha256) and write a manifest for testing. The shipped manifest is
+    made the same way and reviewed in the repo."""
+    rel = _get_json(f"https://api.github.com/repos/{RUNTIME_REPO}/releases/" + ("latest" if tag == "latest" else f"tags/{tag}"))
+    runtime = {}
+    for key, pats in ASSET_PATTERNS.items():
+        for a in rel.get("assets", []):
+            if any(re.search(p, a["name"]) for p in pats) and str(a.get("digest", "")).startswith("sha256:"):
+                runtime[key] = {"tag": rel["tag_name"], "asset": a["name"], "url": a["browser_download_url"],
+                                "sha256": a["digest"].split(":", 1)[1], "size": a["size"]}
+                break
+    out_models = {}
+    for name in models or list(MODELS):
+        for repo in MODELS[name]["repos"]:
+            try:
+                info = _get_json(f"https://huggingface.co/api/models/{repo}")
+                tree = _get_json(f"https://huggingface.co/api/models/{repo}/tree/{info['sha']}")
+            except (urllib.error.URLError, KeyError, ValueError):
+                continue
+            files = [f for f in tree if QUANT.search(f.get("path", "")) and f.get("lfs")]
+            if files:
+                f = files[0]
+                out_models[name] = {"repo": repo, "revision": info["sha"], "file": f["path"], "license": MODELS[name]["license"],
+                                    "url": f"https://huggingface.co/{repo}/resolve/{info['sha']}/{f['path']}",
+                                    "sha256": f["lfs"]["oid"], "size": f["lfs"]["size"]}
+                break
+    manifest = {"pinnedAt": time.strftime("%Y-%m-%d"), "runtime": runtime, "models": out_models}
+    (writer_dir() / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    return manifest
+
+
+def _battery_watts() -> Optional[float]:
+    """Instant battery draw on Linux laptops while unplugged, else None."""
+    for bat in sorted(Path("/sys/class/power_supply").glob("BAT*")):
+        try:
+            if (bat / "status").read_text().strip() != "Discharging":
+                return None
+            if (bat / "power_now").exists():
+                return int((bat / "power_now").read_text()) / 1e6
+            return int((bat / "current_now").read_text()) * int((bat / "voltage_now").read_text()) / 1e12
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]] = None, log=print) -> Dict[str, Any]:
+    """Write every session of a skeleton file in order, like the product would
+    (each session sees the persona's own earlier searches on that interest),
+    and measure what it costs."""
+    manifest = load_manifest()
+    t0 = time.time()
+    binary = ensure_runtime(manifest)
+    mpath = ensure_model(manifest, model)
+    fetched = time.time() - t0
+    tasks = [json.loads(l) for l in skeleton.read_text().splitlines() if l.strip()]
+    idle = []
+    for _ in range(5):  # baseline draw before writing, if unplugged
+        w = _battery_watts()
+        if w is None:
+            break
+        idle.append(w)
+        time.sleep(1)
+    history: Dict[Tuple[str, str], List[str]] = {}
+    rows, gen_tok, gen_ms, pr_tok, pr_ms, short, watts = [], 0, 0.0, 0, 0.0, 0, []
+    with Server(binary, mpath) as srv:
+        t1 = time.time()
+        for task in tasks:
+            key = (task["persona"], task["interest"])
+            task = dict(task, earlier=history.get(key, []))
+            qs, tm = write_session(srv, task, style)
+            if len(qs) < int(task["n"]):
+                short += 1
+            history.setdefault(key, []).extend(qs)
+            rows.append({"id": task["id"], "queries": qs})
+            gen_tok += tm.get("predicted_n", 0)
+            gen_ms += tm.get("predicted_ms", 0.0)
+            pr_tok += tm.get("prompt_n", 0)
+            pr_ms += tm.get("prompt_ms", 0.0)
+            w = _battery_watts()
+            if w is not None:
+                watts.append(w)
+        wall = time.time() - t1
+        use = srv.usage()
+        load = srv.load_seconds
+    out.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    spec = manifest["models"][model]
+    result = {
+        "model": model, "file": spec["file"], "model_mb": round(spec["size"] / 1e6), "runtime": manifest["runtime"][platform_key()]["asset"],
+        "runtime_mb": round(manifest["runtime"][platform_key()]["size"] / 1e6), "download_and_check_s": round(fetched, 1),
+        "threads": threads(), "cpu_count": os.cpu_count(), "load_s": round(load, 1), "sessions": len(tasks),
+        "searches": sum(len(r["queries"]) for r in rows), "short_sessions": short, "write_s": round(wall, 1),
+        "s_per_session": round(wall / max(1, len(tasks)), 2), "gen_tok_per_s": round(gen_tok / (gen_ms / 1000), 1) if gen_ms else None,
+        "prompt_tok_per_s": round(pr_tok / (pr_ms / 1000), 1) if pr_ms else None, **use,
+        "battery_idle_w": round(sum(idle) / len(idle), 1) if idle else None,
+        "battery_writing_w": round(sum(watts) / len(watts), 1) if watts else None,
+    }
+    log(json.dumps(result))
+    return result
+
+
+def cli(argv: List[str]) -> int:
+    import argparse
+
+    p = argparse.ArgumentParser(prog="elsewise-app writer")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    pp = sub.add_parser("pin", help="look up published digests and write a test manifest")
+    pp.add_argument("--tag", default="latest")
+    pp.add_argument("--models", default=",".join(MODELS))
+    pb = sub.add_parser("bench", help="write a skeleton file's sessions and measure the cost")
+    pb.add_argument("--model", required=True, choices=list(MODELS))
+    pb.add_argument("--skeleton", required=True, type=Path)
+    pb.add_argument("--out", required=True, type=Path)
+    pb.add_argument("--style", type=Path, help="JSON with meanWords, oneWord, lower, question")
+    sub.add_parser("clean", help="delete the downloaded runtime and models")
+    a = p.parse_args(argv)
+    if a.cmd == "pin":
+        m = pin(a.tag, [x for x in a.models.split(",") if x])
+        print(json.dumps(m, indent=2))
+    elif a.cmd == "bench":
+        style = json.loads(a.style.read_text()) if a.style else None
+        bench(a.model, a.skeleton, a.out, style)
+    elif a.cmd == "clean":
+        shutil.rmtree(writer_dir(), ignore_errors=True)
+        print("Deleted", writer_dir())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(cli(sys.argv[1:]))
