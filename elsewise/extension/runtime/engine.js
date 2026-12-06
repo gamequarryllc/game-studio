@@ -6,7 +6,7 @@
 
 import { api } from './api.js';
 import { loadData } from './data.js';
-import { extractNames, rememberNames, rememberSearches } from '../engine/learn.js';
+import { extractNames, rememberNames, rememberSearches, borrowFromPage, caseLike } from '../engine/learn.js';
 import { getSettings, updateState, updateMeasurement, read, emptyState, emptyMeasurement, log, localDate, bumpDaily, INTENSITY } from './store.js';
 import { ensureNoiseWindow, getNoise, navigateNoise, showIdle, IDLE_URL } from './noiseWindow.js';
 import { cleanHistory, measureUserStyle } from './history.js';
@@ -310,6 +310,7 @@ async function startSession(plan, settings, data) {
     label: plan.label,
     learnKey: plan.learnKey || null,
     written: !!plan.written,
+    pageNames: [],
     queries: plan.queries,
     engineId: plan.engineId,
     qi: 0,
@@ -671,6 +672,7 @@ async function afterPage(result, tabId) {
       await updateState((st) => {
         const p = st.personas.find((x) => x.id === s.personaId);
         if (p) p.learned = rememberNames(p.learned, s.learnKey, names, Date.now());
+        if (st.session?.id === s.id) st.session.pageNames = [...(st.session.pageNames || []), ...names].slice(-12);
       });
     }
   }
@@ -766,6 +768,13 @@ async function afterPage(result, tabId) {
     const onSerp = cur.step === 'serp' && !!cur.serpUrl && hostOf(cur.currentUrl || '') === hostOf(cur.serpUrl);
     await updateState((st) => {
       st.session.qi++;
+      // A written session can switch to a name it just read about (learn.js).
+      if (st.session.written) {
+        const p = st.personas.find((x) => x.id === st.session.personaId);
+        const searched = new Set([...Object.keys(p?.recent || {}), ...st.session.queries.slice(0, st.session.qi)].map((q) => String(q).toLowerCase()));
+        const name = borrowFromPage(makeRng(randomSeed()), st.session.pageNames, searched);
+        if (name) st.session.queries[st.session.qi] = caseLike(name, st.session.queries[st.session.qi]);
+      }
       st.session.awaitingPage = true;
       st.session.refineHere = onSerp;
       st.session.lastProgressAt = Date.now();

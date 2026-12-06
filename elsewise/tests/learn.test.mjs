@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { extractNames, rememberNames, namedQuery, rememberSearches, LEARN } from '../extension/engine/learn.js';
+import { extractNames, rememberNames, namedQuery, rememberSearches, LEARN, borrowFromPage, caseLike } from '../extension/engine/learn.js';
 import { makeRng } from '../extension/engine/rng.js';
 
 const PAGE = {
@@ -48,4 +48,21 @@ test('recent searches are kept 90 days and capped', () => {
   assert.deepEqual(Object.keys(r).sort(), ['a', 'b']);
   r = rememberSearches(r, Array.from({ length: 700 }, (_, i) => `q${i}`), now + 1);
   assert.equal(Object.keys(r).length, 600);
+});
+
+test('a written session switches to a name just read on a page at the borrow share, never one already searched', () => {
+  const read = ['Trek Domane AL 2', 'Shimano 105', 'Strava'];
+  const searched = new Set(['strava']);
+  let hits = 0;
+  for (let s = 0; s < 2000; s++) {
+    const name = borrowFromPage(makeRng(s), read, searched);
+    if (name) {
+      hits++;
+      assert.notEqual(name, 'Strava');
+    }
+  }
+  assert.ok(Math.abs(hits / 2000 - LEARN.borrow) < 0.04, `share ${hits / 2000}`);
+  assert.equal(borrowFromPage(makeRng(1), [], searched), null);
+  assert.equal(caseLike('Squier Classic Vibe', 'fender player'), 'squier classic vibe');
+  assert.equal(caseLike('Squier Classic Vibe', 'Fender player'), 'Squier classic vibe');
 });

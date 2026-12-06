@@ -87,9 +87,11 @@ WRITER = {
     "picks": 6,               # random n-subsets tried; the closest to the user's style is kept
     # A name whose later tokens the model itself found unlikely is probably
     # made up (runs 5-6: "dulgueone", "superseat", "stratopen"; the judge
-    # named invented products as a tell every round). ln(0.03); calibrated
-    # on laptop run 7, where the bench records every candidate's score.
-    "minLogprob": -3.5,
+    # named invented products as a tell every round). Run 7 scores: at -3.5
+    # only the extreme tail went; most invented names scored -1.9 to -3.4 and
+    # real ones mostly above -2. At -2.0 about 12 of 19 invented names in
+    # one run go, with about 9 real ones (losing a real name costs nothing).
+    "minLogprob": -2.0,
     "maxWords": 12,           # longer outputs are dropped (names: NAME_MAX_WORDS)
     "maxChars": 80,
     "historyPerInterest": 12, # earlier searches shown to the model
@@ -109,7 +111,7 @@ WRITER = {
 # schema only allows plain ASCII; length is left to the model and filters.
 PROMPT_NAMES = """List the specific things one person looked up on Google during one sitting, in order. Today is {today}.
 
-Each item is the short name they typed for one exact thing: a product model, a brand, a website, forum or app they use for it, a shop, a local place, a show, a team or a person. {oneWordPct}% of the items are a single word. Never a common word on its own (like "coffee" or "apartment"): people type the name of the exact thing. A sitting usually circles one or two specific things: the exact model, a newer version or one close rival, the site or app where people discuss or sell it, a part for it. Only names that really exist. Never a URL, a description, a question or a list of words. No health, sexuality, religion, politics or money trouble.
+Each item is the short name they typed for one exact thing: a product model, a brand, a website, forum or app they use for it, a shop, a local place, a show, a team or a person. {oneWordPct}% of the items are a single word, and a single word is always the name of a brand, website or app (like "strava"), never an everyday word (like "hub" or "rival"). Never a common word on its own (like "coffee" or "apartment"): people type the name of the exact thing. A sitting usually circles one or two specific things: the exact model, a newer version or one close rival, the site or app where people discuss or sell it, a part for it. Only names that really exist. Never a URL, a description, a question or a list of words. No health, sexuality, religion, politics or money trouble.
 
 Examples, for other people:
 {examples}
@@ -521,16 +523,22 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
     A short answer is topped up with names the persona read on pages about the
     interest and hasn't looked up yet (people search names they just saw:
     Eickhoff et al. 2015)."""
-    seen = {e.strip().lower() for e in earlier} | {e.strip().lower() for e in taken or []} | EXAMPLE
+    # Earlier searches (this persona's, or other personas' on the interest)
+    # are not dropped outright any more: run 7 showed that this stripped the
+    # popular real names and left the obscure or made-up ones. They wait as a
+    # last resort instead.
+    prior = {e.strip().lower() for e in earlier} | {e.strip().lower() for e in taken or []}
+    seen = set(EXAMPLE)
+    items = [q for q in _items(text) if isinstance(q, str)]
+    known = {w for x in [interest, *(read or []), *earlier, *(taken or []), *items] for w in re.findall(r"[a-z0-9]{4,}", str(x).lower())}
+    again: List[str] = []
     banned_names = {x.lower() for x in names or [] if x}
     st = style_numbers(style) if style else None
     terse = bool(st and st["meanWords"] < 2.5)
     max_words = word_cap(st)
     year = year or int(time.strftime("%Y"))
     out: List[str] = []
-    for q in _items(text):
-        if not isinstance(q, str):
-            continue
+    for q in items:
         if scores and scores.get(q, 0.0) < WRITER["minLogprob"]:
             continue
         q = " ".join(q.split()).strip(" \"'.,")
@@ -545,8 +553,10 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
             continue
         if interest and generic(q, interest):
             continue
-        seen.add(q.lower())
-        out.append(q)
+        if glued(low, known):
+            continue
+        seen.add(low)
+        (again if low in prior else out).append(q)
     if rng and len(out) > n:
         # The model's first answers are its most stock ones; a random n of the
         # good ones, in order, varies sessions on the same interest (round 11).
@@ -559,12 +569,25 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
         if len(out) >= n:
             break
         q = " ".join(str(q).split())
-        if not q or len(q) > WRITER["maxChars"] or q.lower() in seen or not q.isascii() or len(q.split()) > max_words or BANNED.search(q):
+        if not q or len(q) > WRITER["maxChars"] or q.lower() in seen or q.lower() in prior or not q.isascii() or len(q.split()) > max_words or BANNED.search(q):
             continue
         seen.add(q.lower())
         out.append(q)
+    if not out and again:
+        out = again[:1]  # one search done before, rather than nothing
     phone = bool(st and rng and rng.random() >= st["lowerPct"] / 100)
     return [cased(q, st, phone) for q in out[:n]]
+
+
+def glued(low: str, known: set) -> bool:
+    """A one-word name made by gluing a word already in play to something
+    else: "prusaforge", "filamentuniverse", "zigbee360", "italytrip" (run 7,
+    all made up). Real glued names that get caught ("guitarcenter") are typed
+    with a space just as often, so losing them costs nothing."""
+    head = low.split(".")[0]
+    if " " in low or len(head) < 7:
+        return False
+    return any(k != head and len(head) - len(k) >= 2 and (head.startswith(k) or head.endswith(k)) for k in known)
 
 
 def word_cap(st: Optional[Dict[str, Any]]) -> int:
@@ -596,8 +619,10 @@ def cased(q: str, st: Optional[Dict[str, Any]], phone: bool) -> str:
     round 12 judge read as "no real device switch"."""
     if not st:
         return q
+    if not phone or q != q.lower() and not q[:1].isupper():  # "dJI avata 2" (run 7)
+        q = q.lower()
     if not phone:
-        return q.lower()
+        return q
     return q[:1].upper() + q[1:] if q == q.lower() else q
 
 

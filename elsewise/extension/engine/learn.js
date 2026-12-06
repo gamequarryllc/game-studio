@@ -124,6 +124,30 @@ const isModel = (t) => /\d/.test(t); // "Ghost 16", "RTX 4070": a product line
  * products compared. Other names (places, people, works) are searched alone
  * or with "reddit": "Central Park price" is not a thing anyone types.
  */
+/**
+ * Written sessions are planned before any page is read, so a name read on a
+ * page during the session can take the place of the next planned search, at
+ * the same borrow share as template sessions. Real pages carry real, current
+ * names, which small models get wrong (rounds 10-13: invented or stock names
+ * were the judge's main tell). Returns the name, or null.
+ */
+export function borrowFromPage(rng, pageNames, searched, cfg = LEARN) {
+  const fresh = [...new Set(pageNames || [])].filter((n) => n && !searched.has(String(n).toLowerCase()));
+  if (!fresh.length || !rng.chance(cfg.borrow)) return null;
+  return rng.pick(fresh);
+}
+
+/**
+ * A borrowed name, cased like the search it replaces: all lowercase, or only
+ * a capital first letter as a phone types it, never the catalog spelling
+ * ("Squier Classic Vibe" read as copied from a page, round 14).
+ */
+export function caseLike(name, planned) {
+  const p = String(planned || '');
+  const low = String(name).toLowerCase();
+  return p && p === p.toLowerCase() ? low : low.charAt(0).toUpperCase() + low.slice(1);
+}
+
 export function namedQuery(rng, terms) {
   if (!terms?.length) return null;
   const w = (x) => x.n + 1;
