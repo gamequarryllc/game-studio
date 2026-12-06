@@ -4,7 +4,7 @@
 
 Every behaviour number Elsewise uses, where it comes from and how strong the evidence is. The data lives in [`research/register.json`](../research/register.json); change it in the same commit as any behaviour number.
 
-**81 entries:** 12 study, 10 derived, 37 tuning, 15 assumption, 7 proposal.
+**82 entries:** 12 study, 10 derived, 37 tuning, 16 assumption, 7 proposal.
 
 **Kinds:** *study*: Number taken directly from a published study. *derived*: Computed from study numbers (interpolated, rescaled or combined). The method is in 'ourValue'. *tuning*: Our own starting value, informed by a study's direction but not its numbers. To be tuned against M4 and the adversary harness. *assumption*: A modelling choice with no direct data. Highest priority to test. *proposal*: A target or threshold we set for ourselves (metrics, gates). Pending sign-off or pre-registration.
 
@@ -171,7 +171,13 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 |---|---|---|---|---|---|---|
 | **style-capital-first** | A capital on the first letter and nowhere else is how a phone keyboard types. Round 22's year-long judge picked out persona searches like 'Etf' and 'Schwab' because the owner's few capitals were of another kind (brand-cased or pasted text). The writer had been capitalising at the user's whole non-lowercase share. | The user's share of first-letter-only capitals (capFirst) is measured on the device with the other style averages. Phone-style sessions run at that share. The population default is 0.10 until the user's own history says otherwise (assumption). | assumption | _none_ | n/a | `extension/engine/userStyle.js`, `app/elsewise_app/writer.py` |
 
+## Writer
+
+| What | Finding | Elsewise uses | Kind | Source | Verified | Code |
+|---|---|---|---|---|---|---|
+| **writer-year-window** | Round 23's year-long judges named tax software for the next year, searched in spring, as a made-up product, and climbing roman-numeral models (a phone 'vii' then 'viii', a camera 'ii' then 'iv') as the generator's mark. People name next year's models and next year's tax software from autumn, and last year's tax return through the spring filing season. | A written search may name this year; next year only from October or when the interest itself names it (a wedding planned for next year); last year only through April. Bench skeletons carry each session's month so the rule uses the session's date, not the machine's. Roman-numeral models (ii to xii) count as model numbers: one per name unless read. | assumption | _none_ | n/a | `app/elsewise_app/writer.py`, `app/elsewise_app/writer.py`, `analysis/harness/writer/skeleton.py` |
+
 ## To do
 
-- Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, lowercase-searches, suggestion-rate, written-session-queue, pace-after-install, named-session-openers, typo-retry, off-hours-when-user-active, writer-repeat-cap, persona-interest-count, storyline-once-per-year, style-capital-first.
-- Cited but not yet re-read in the original: 21 of 81.
+- Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, lowercase-searches, suggestion-rate, written-session-queue, pace-after-install, named-session-openers, typo-retry, off-hours-when-user-active, writer-repeat-cap, persona-interest-count, storyline-once-per-year, style-capital-first, writer-year-window.
+- Cited but not yet re-read in the original: 21 of 82.

@@ -1946,6 +1946,30 @@
       "added": "2026-12-06"
     },
     {
+      "id": "writer-year-window",
+      "area": "Writer",
+      "finding": "Round 23's year-long judges named tax software for the next year, searched in spring, as a made-up product, and climbing roman-numeral models (a phone 'vii' then 'viii', a camera 'ii' then 'iv') as the generator's mark. People name next year's models and next year's tax software from autumn, and last year's tax return through the spring filing season.",
+      "ourValue": "A written search may name this year; next year only from October or when the interest itself names it (a wedding planned for next year); last year only through April. Bench skeletons carry each session's month so the rule uses the session's date, not the machine's. Roman-numeral models (ii to xii) count as model numbers: one per name unless read.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def allowed_years"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "ROMAN = "
+        },
+        {
+          "file": "analysis/harness/writer/skeleton.py",
+          "symbol": "s[\"month\"]"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06"
+    },
+    {
       "id": "hour-follow",
       "area": "Timing",
       "finding": "With only each persona's own day shape, scaled by the user's hour fit, persona searches still sat in other hours than the owner's. In year-long sims the hour-of-day distance was 0.41-0.48, with almost none after midnight for an owner who had a fifth of their activity then. A round 22 judge said persona searches 'appear only between about 08:00 and 23:00'. Blending in the user's own hour shares (no floor) brought the distance to 0.25-0.32 at 0.7, and the night share to 0.11-0.28 against the owner's 0.10-0.22. With a small floor, 0.5 gave 0.27-0.40 and 0.9 gave 0.26-0.29.",

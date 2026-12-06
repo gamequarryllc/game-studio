@@ -687,7 +687,10 @@ def glued_name(low: str, interest: str, read: Optional[List[str]]) -> bool:
     return any(t in joined for t in re.findall(r"[a-z0-9]+", low))
 
 
-VERSION_TAG = re.compile(r"\s+(?:v|mk|mark ?)\d+$")
+# Roman-numeral models (round 23: "xperia 5 vii" then "viii", "a7c iv"). Single
+# letters (i, v, x) stay words: "7000x", "v8".
+ROMAN = {"ii", "iii", "iv", "vi", "vii", "viii", "ix", "xi", "xii"}
+VERSION_TAG = re.compile(r"\s+(?:(?:v|mk|mark ?)\d+|" + "|".join(sorted(ROMAN, key=len, reverse=True)) + r")$")
 
 
 def invented_version(low: str, in_play: set, read: Optional[List[str]]) -> bool:
@@ -717,8 +720,8 @@ def variant_key(low: str):
     parts = []
     for tok in re.findall(r"[a-z0-9]+", low):
         parts += re.findall(r"[a-z]+|[0-9]+", tok)
-    key = tuple("#" if p.isdigit() else p for p in parts if p not in VARIANT_WORDS)
-    model = tuple(p for p in parts if p.isdigit() or p in VARIANT_WORDS)
+    key = tuple("#" if p.isdigit() else p for p in parts if p not in VARIANT_WORDS and p not in ROMAN)
+    model = tuple(p for p in parts if p.isdigit() or p in VARIANT_WORDS or p in ROMAN)
     if not model or not any(len(p) >= 3 and p.isalpha() for p in key):
         return None
     return key, model
@@ -763,8 +766,22 @@ def generic(q: str, interest: str) -> bool:
     return bool(label) and bool(words) and all(w in label for w in words)
 
 
+def allowed_years(year: int, month: int, interest: str = "") -> set:
+    """Years a search may name in a given month: this year; next year only from
+    October (next season's models, next year's tax software) or when the
+    interest itself names it (a wedding planned for next year); last year only
+    through April (last year's tax return). Round 23: tax software for the next
+    year searched in spring was named as a made-up product."""
+    ok = {year}
+    if month >= 10 or str(year + 1) in interest:
+        ok.add(year + 1)
+    if month <= 4:
+        ok.add(year - 1)
+    return ok
+
+
 def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = None, style: Optional[Dict[str, Any]] = None,
-          rng: Optional[random.Random] = None, year: Optional[int] = None, interest: str = "",
+          rng: Optional[random.Random] = None, year: Optional[int] = None, month: Optional[int] = None, interest: str = "",
           read: Optional[List[str]] = None, taken: Optional[List[str]] = None,
           scores: Optional[Dict[str, float]] = None) -> List[str]:
     """The model's answer -> up to n clean searches (fewer if some are unusable).
@@ -786,6 +803,8 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
     terse = bool(st and st["meanWords"] < 2.5)
     max_words = word_cap(st)
     year = year or int(time.strftime("%Y"))
+    month = month or int(time.strftime("%m"))
+    years = allowed_years(year, month, interest)
     out: List[str] = []
     for q in items:
         if scores and scores.get(q, 0.0) < WRITER["minLogprob"]:
@@ -796,8 +815,8 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
             continue
         if banned_names & set(re.findall(r"[a-z]+", low)):
             continue
-        if any(int(m.group(0)) not in (year, year + 1) for m in YEAR.finditer(q)):
-            continue  # "best drones 2024" in late 2026 (run 2)
+        if any(int(m.group(0)) not in years for m in YEAR.finditer(q)):
+            continue  # "best drones 2024" in late 2026 (run 2); "turbotax 2027" in spring 2026 (round 23)
         if terse and SHOPPY.search(q):
             continue
         if interest and generic(q, interest):
@@ -949,6 +968,8 @@ def write_session(server: Server, task: Dict[str, Any], style: Optional[Dict[str
     names = [first] if first and not first[:1].isdigit() else []
     args = dict(names=names, style=style, rng=rng, interest=str(task.get("interest", "")), read=task.get("names_read_before") or [],
                 taken=task.get("taken") or [])
+    if re.fullmatch(r"\d{4}-\d{2}", str(task.get("month", ""))):  # the session's month (bench skeletons)
+        args.update(year=int(task["month"][:4]), month=int(task["month"][5:]))
     scores = dict(getattr(server, "last_scores", {}) or {})
     out = parse(text, n, task.get("earlier") or [], scores=scores, **args)
     timings = dict(timings, scores=scores)

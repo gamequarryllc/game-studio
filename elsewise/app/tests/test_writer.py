@@ -431,6 +431,20 @@ class ServiceTest(unittest.TestCase):
         raw = json.dumps(["alphafly 3 v5", "boston marathon"])
         self.assertEqual(writer.parse(raw, 2, ["alphafly 3", "alphafly 3 v4"]), ["boston marathon"])
 
+    def test_roman_numeral_models_and_session_years(self) -> None:
+        # round 23: "xperia 5 vii" then "viii", "a7c ii" then "iv"; "turbotax 2027" in spring 2026
+        self.assertTrue(writer.invented_version("sony xperia 5 viii", {"sony xperia 5 vii"}, []))
+        self.assertTrue(writer.other_variant("sony a7c iv", {"sony a7c ii"}, []))
+        self.assertFalse(writer.other_variant("sony a7c iv", {"sony a7c ii"}, ["Sony A7C IV first look"]))
+        self.assertFalse(writer.other_variant("rad power bike 7000x", {"trek fx 3"}, []))
+        self.assertEqual(writer.allowed_years(2026, 3), {2025, 2026})
+        self.assertEqual(writer.allowed_years(2026, 11), {2026, 2027})
+        self.assertIn(2027, writer.allowed_years(2026, 6, "Planning a 2027 wedding"))
+        raw = json.dumps(["turbotax 2027", "turbotax 2025", "h&r block"])
+        out = writer.parse(raw, 3, [], year=2026, month=3)
+        self.assertNotIn("turbotax 2027", out)
+        self.assertIn("turbotax 2025", out)
+
     def test_one_model_number_per_name_unless_read(self) -> None:
         # round 22: rad power bike 3000x, 6000x ... 11000x; stockfish 16..23
         seen = {"rad power bike 3000x"}

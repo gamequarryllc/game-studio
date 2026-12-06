@@ -8,6 +8,7 @@
 import collections
 import json
 import sys
+import time
 
 
 def sessions(rows):
@@ -21,6 +22,8 @@ def make(src, dst):
     out = collections.OrderedDict()
     for r in rows:
         s = out.setdefault(r["session"], {"id": idx[r["session"]], "persona": r.get("persona"), "interest": r.get("label"), "names_read_before": r.get("names", []), "n": 0})
+        if "ts" in r and "month" not in s:  # the writer's year rules use the session's month (US Eastern, fixed UTC-5)
+            s["month"] = time.strftime("%Y-%m", time.gmtime(r["ts"] - 5 * 3600))
         s["n"] += 1
     with open(dst, "w") as f:
         f.write("\n".join(json.dumps(x) for x in out.values()) + "\n")
