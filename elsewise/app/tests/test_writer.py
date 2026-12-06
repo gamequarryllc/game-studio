@@ -421,6 +421,16 @@ class ServiceTest(unittest.TestCase):
         self.assertFalse(writer.glued_name("model y long range", "Buying a Tesla Model Y", []))
         self.assertEqual(writer._items('["a", "b"]\n["c"]'), ["a", "b"])
 
+    def test_invented_version_tags_on_names_in_play(self) -> None:
+        # round 21: "alphafly 3 v3", v4, v5, v6 across sessions
+        self.assertTrue(writer.invented_version("alphafly 3 v4", {"alphafly 3", "alphafly 3 v3"}, []))
+        self.assertTrue(writer.invented_version("nike alphafly 3 v2", {"nike alphafly 3"}, []))
+        self.assertFalse(writer.invented_version("alphafly 3 v4", {"alphafly 3"}, ["Nike Alphafly 3 v4 review"]))
+        self.assertFalse(writer.invented_version("gopro hero v2", {"dji osmo"}, []))
+        self.assertFalse(writer.invented_version("nordictrack 1750", {"nordictrack"}, []))
+        raw = json.dumps(["alphafly 3 v5", "boston marathon"])
+        self.assertEqual(writer.parse(raw, 2, ["alphafly 3", "alphafly 3 v4"]), ["boston marathon"])
+
     def test_repeats_stay_at_the_users_own_share(self) -> None:
         earlier = [f"thing {i}" for i in range(10)]
         self.assertTrue(writer.repeat_allowed(earlier, {"repeat": 0.1}))

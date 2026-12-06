@@ -686,6 +686,23 @@ def glued_name(low: str, interest: str, read: Optional[List[str]]) -> bool:
     return any(t in joined for t in re.findall(r"[a-z0-9]+", low))
 
 
+VERSION_TAG = re.compile(r"\s+(?:v|mk|mark ?)\d+$")
+
+
+def invented_version(low: str, in_play: set, read: Optional[List[str]]) -> bool:
+    """A version tag stuck on a name already in play that the persona never
+    read anywhere: "alphafly 3 v3", then v4, v5, v6 in later sessions
+    (round 21, two runs). Real people search the model they saw; a tag that
+    climbs session after session reads as a generator."""
+    m = VERSION_TAG.search(low)
+    if not m:
+        return False
+    if any(low in str(r).lower() for r in read or []):
+        return False
+    stem = low[:m.start()].strip()
+    return any(e == stem or e.endswith(" " + stem) or e.startswith(stem + " ") for e in in_play if e != low)
+
+
 def repeat_allowed(earlier: List[str], style: Optional[Dict[str, Any]]) -> bool:
     """One search done before may stand in for an empty session only while the
     persona's repeats stay at the user's own repeat share (run 9: the same
@@ -745,6 +762,8 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
         if interest and generic(q, interest):
             continue
         if glued(low, known) or glued_name(low, interest, read):
+            continue
+        if invented_version(low, prior | {str(x).strip().lower() for x in items}, read):
             continue
         if plain_words(q, in_names) or made_up_site(low, in_names):
             continue
