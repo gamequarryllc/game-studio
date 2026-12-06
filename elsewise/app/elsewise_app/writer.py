@@ -83,7 +83,8 @@ WRITER = {
     "topP": 0.8,
     "topK": 20,
     "presencePenalty": 0.0,
-    "extra": 3,               # ask for n + 3 searches, keep the first n that pass the filters
+    "extra": 3,               # ask for n + 3 searches; n of those that pass the filters are kept
+    "picks": 6,               # random n-subsets tried; the closest to the user's style is kept
     "maxWords": 12,           # longer outputs are dropped (names: NAME_MAX_WORDS)
     "maxChars": 80,
     "historyPerInterest": 12, # earlier searches shown to the model
@@ -489,7 +490,7 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
     banned_names = {x.lower() for x in names or [] if x}
     st = style_numbers(style) if style else None
     terse = bool(st and st["meanWords"] < 2.5)
-    max_words = NAME_MAX_WORDS if st and st["meanWords"] < TERSE_WORDS else WRITER["maxWords"]
+    max_words = word_cap(st)
     year = year or int(time.strftime("%Y"))
     out: List[str] = []
     for q in _items(text):
@@ -512,8 +513,11 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
     if rng and len(out) > n:
         # The model's first answers are its most stock ones; a random n of the
         # good ones, in order, varies sessions on the same interest (round 11).
-        keep = set(rng.sample(range(len(out)), n))
-        out = [q for i, q in enumerate(out) if i in keep]
+        # Of a few random picks, the one closest to the user's own style wins
+        # (run 5: one-word share 0.33-0.39 against 0.76; questions 0.13 against 0.35).
+        picks = [sorted(rng.sample(range(len(out)), n)) for _ in range(WRITER["picks"])]
+        best = min(picks, key=lambda ix: style_gap([out[i] for i in ix], st)) if st else picks[0]
+        out = [out[i] for i in best]
     for q in read or []:
         if len(out) >= n:
             break
@@ -523,6 +527,27 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
         seen.add(q.lower())
         out.append(q)
     return [cased(q, st, rng) for q in out[:n]]
+
+
+def word_cap(st: Optional[Dict[str, Any]]) -> int:
+    """Longest search kept: names for terse users; otherwise 2.5x the user's
+    own mean (run 5: a 3.6-word shopper got 4.6-word searches)."""
+    if not st:
+        return WRITER["maxWords"]
+    if st["meanWords"] < TERSE_WORDS:
+        return NAME_MAX_WORDS
+    return min(WRITER["maxWords"], max(4, round(2.5 * st["meanWords"])))
+
+
+def style_gap(qs: List[str], st: Dict[str, Any]) -> float:
+    """How far a session's searches are from the user's averages."""
+    if not qs:
+        return 9.0
+    words = [len(q.split()) for q in qs]
+    mean = sum(words) / len(words)
+    one = sum(1 for w in words if w == 1) / len(words)
+    ques = sum(1 for q in qs if QUESTION.match(q) or q.endswith("?")) / len(qs)
+    return abs(mean - st["meanWords"]) / max(1.0, st["meanWords"]) + abs(one - st["oneWordPct"] / 100) + abs(ques - st["questionPct"] / 100)
 
 
 def cased(q: str, st: Optional[Dict[str, Any]], rng: Optional[random.Random]) -> str:

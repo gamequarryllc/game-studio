@@ -133,6 +133,19 @@ class WriterTest(unittest.TestCase):
         self.assertEqual(got, sorted(got))
         self.assertNotEqual({tuple(writer.parse(text, 3, [], rng=_r.Random(s))) for s in range(8)}, {("name 0", "name 1", "name 2")})
 
+    def test_style_fit_pick_and_word_cap(self) -> None:
+        import random as _r
+        terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 1.0, "question": 0}
+        text = json.dumps(["bambu lab p2s", "makerworld", "prusa core one", "sunlu", "printables", "centauri carbon"])
+        got = writer.parse(text, 3, [], None, terse, _r.Random(5))
+        self.assertGreaterEqual(sum(1 for q in got if " " not in q), 2)
+        st = writer.style_numbers({"meanWords": 3.6, "oneWord": 0.06, "lower": 0.9, "question": 0.04})
+        self.assertEqual(writer.word_cap(st), 9)
+        self.assertEqual(writer.word_cap(writer.style_numbers({"meanWords": 1.4})), writer.NAME_MAX_WORDS)
+        self.assertEqual(writer.word_cap(writer.style_numbers({"meanWords": 5.5})), writer.WRITER["maxWords"])
+        self.assertLess(writer.style_gap(["what tent for two people?"], writer.style_numbers({"meanWords": 5, "oneWord": 0, "question": 1})),
+                        writer.style_gap(["tent"], writer.style_numbers({"meanWords": 5, "oneWord": 0, "question": 1})))
+
     def test_model_sampling_overrides(self) -> None:
         self.assertEqual(writer.sampling_for("qwen3.5-4b")["presencePenalty"], writer.WRITER["presencePenalty"])
         self.assertEqual(writer.sampling_for("ministral3-3b")["temperature"], 0.5)
