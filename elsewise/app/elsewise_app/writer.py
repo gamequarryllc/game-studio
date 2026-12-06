@@ -469,7 +469,9 @@ STRINGS = re.compile(r'"((?:[^"\\]|\\.)*)"')
 def _items(text: str) -> List[Any]:
     text = THINK.sub("", text).strip()
     try:
-        items = json.loads(text)
+        # The first array only: the model sometimes writes a second one after
+        # it (run 9: 4 answers), and the confidence scores belong to the first.
+        items, _ = json.JSONDecoder().raw_decode(text)
         return items if isinstance(items, list) else []
     except ValueError:
         # A reply cut off by the token limit: keep the complete strings.
@@ -515,6 +517,88 @@ def _stem(w: str) -> str:
 
 GENERIC_FILLER = {"a", "an", "the", "and", "of", "for", "to", "in", "&", "trip", "travel"}
 
+# Everyday English words (the lowercase entries of the en_US Hunspell
+# dictionary, SCOWL size 60, minus words that are also a capitalised name
+# there, like chase or apple; brands and sites mostly stay out). See
+# data/common_words.LICENSE.
+_COMMON: Optional[set] = None
+
+
+def common_words() -> set:
+    global _COMMON
+    if _COMMON is None:
+        try:
+            text = (Path(__file__).resolve().parent / "data" / "common_words.txt").read_text(encoding="utf-8")
+            _COMMON = {w for w in text.split() if w}
+        except OSError:
+            _COMMON = set()
+    return _COMMON
+
+
+def everyday(w: str) -> bool:
+    """An everyday dictionary word, allowing plain endings (recipes, racing)."""
+    c = common_words()
+    if w in c:
+        return True
+    for suf, add in (("ies", "y"), ("es", ""), ("s", ""), ("ing", ""), ("ing", "e"), ("ed", ""), ("ed", "e"), ("er", ""), ("ers", "")):
+        if w.endswith(suf) and len(w) - len(suf) >= 3:
+            base = w[: -len(suf)]
+            if base + add in c or (not add and len(base) >= 4 and base[-1] == base[-2] and base[:-1] in c):
+                return True
+    return False
+
+
+def name_words(interest: str, read: Optional[List[str]]) -> set:
+    """Words that are part of a name in play: every word of the names read on
+    pages, and the capitalised words of the interest after its first word
+    ("Buying a Hyundai Tucson" -> hyundai, tucson; "Camping" -> none)."""
+    words = {w for x in read or [] for w in re.findall(r"[a-z0-9]+", str(x).lower())}
+    words |= {w.lower() for w in re.findall(r"[A-Za-z0-9]+", interest)[1:] if w[:1].isupper() or w[:1].isdigit()}
+    return words
+
+
+def plain_words(q: str, names: set) -> bool:
+    """True for a one- or two-word search made only of everyday words with no
+    name in it ("backpack", "campsite", "recreational vehicle", "article
+    cooking", "racing"; or a bare "gp"), as the model wrote it, before the
+    user's casing. Round 18: judges caught these at
+    every fake share, because a terse owner's short searches are names
+    (sites, brands, places). Longer searches and anything with a number or a
+    name in play stay ("4 person tent", "rv rental", "kingsford")."""
+    if "." in q:
+        return False  # a site: "teacher.com"
+    if re.search(r"[A-Z]", q):
+        # The model writes names with capitals and everyday words without
+        # (run 9: "Loft", "Down dog", "Weverse" against "backpack"); the user's
+        # own casing is applied afterwards. A brand that is also a word
+        # (Steam, The Ordinary, Specialized) is kept this way.
+        return False
+    toks = [t for t in re.findall(r"[a-z0-9]+", q.lower()) if t not in GENERIC_FILLER]
+    if not toks or len(toks) > 2 or any(any(ch.isdigit() for ch in t) for t in toks) or any(t in names for t in toks):
+        return False
+    if len(toks) == 1 and len(toks[0]) <= 2:
+        return True
+    return all(everyday(t) for t in toks)
+
+
+def glued_name(low: str, interest: str, read: Optional[List[str]]) -> bool:
+    """A word that is a multi-word name in play written without its space:
+    "modely" for "Model Y" (run 9, five times). Typed with the space just as
+    often, so losing it costs nothing."""
+    phrases = [re.findall(r"[a-z0-9]+", str(x).lower()) for x in [interest, *(read or [])]]
+    joined = {"".join(p[i:i + 2]) for p in phrases for i in range(len(p) - 1)}
+    return any(t in joined for t in re.findall(r"[a-z0-9]+", low))
+
+
+def repeat_allowed(earlier: List[str], style: Optional[Dict[str, Any]]) -> bool:
+    """One search done before may stand in for an empty session only while the
+    persona's repeats stay at the user's own repeat share (run 9: the same
+    search in five sessions; people do re-search, Teevan et al. 2007, but at
+    their own rate)."""
+    low = [e.strip().lower() for e in earlier]
+    share = float((style or {}).get("repeat", 0.1) or 0.1)
+    return (len(low) - len(set(low)) + 1) / (len(low) + 1) <= share
+
 
 def generic(q: str, interest: str) -> bool:
     """True for a search made only of the interest's own words ("guitar" for
@@ -543,6 +627,7 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
     known = {w for x in [interest, *(read or []), *earlier, *(taken or []), *items] for w in re.findall(r"[a-z0-9]{4,}", str(x).lower())}
     again: List[str] = []
     banned_names = {x.lower() for x in names or [] if x}
+    in_names = name_words(interest, read)
     st = style_numbers(style) if style else None
     terse = bool(st and st["meanWords"] < 2.5)
     max_words = word_cap(st)
@@ -563,7 +648,9 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
             continue
         if interest and generic(q, interest):
             continue
-        if glued(low, known):
+        if glued(low, known) or glued_name(low, interest, read):
+            continue
+        if plain_words(q, in_names):
             continue
         seen.add(low)
         (again if low in prior else out).append(q)
@@ -583,7 +670,7 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
             continue
         seen.add(q.lower())
         out.append(q)
-    if not out and again:
+    if not out and again and repeat_allowed(earlier, style):
         out = again[:1]  # one search done before, rather than nothing
     phone = bool(st and rng and rng.random() >= st["lowerPct"] / 100)
     return [cased(q, st, phone) for q in out[:n]]

@@ -45,6 +45,23 @@ test('tiers: personas start on the user\'s own topics and drift away; near ones 
   assert.ok(seeded >= 15, `seeded ${seeded}`);
 });
 
+test('the own start survives a day-0 ad profile that shows the same interest (round 18)', () => {
+  const diy = data.topics.find((t) => t.id === 'home-diy');
+  const avoidLabels = [...diy.adLabels];
+  let seeded = 0;
+  for (let s = 1; s < 40; s++) {
+    const p = generatePersona(data, { now, seed: s, blocked, userTopics: ['home-diy'], avoidLabels });
+    const own = p.interests.find((i) => i.topicId === 'home-diy');
+    if (!diy.ages.includes(p.ageBand)) continue;
+    assert.ok(own && own.tier === 'own', 'own topic seeded although it is in the ad profile');
+    seeded++;
+    const rng = makeRng(s);
+    evolvePersona(p, data, { now: now + DAY, rng, blocked, avoidLabels, userTopics: ['home-diy'] });
+    assert.ok(p.interests.some((i) => i.topicId === 'home-diy'), 'not dropped as a clash; it fades by itself');
+  }
+  assert.ok(seeded >= 15, `seeded ${seeded}`);
+});
+
 test('a new interest ramps in over two weeks', () => {
   const it = { startAt: now };
   assert.equal(interestRamp(it, now - 1), 0);

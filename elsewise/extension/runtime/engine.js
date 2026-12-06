@@ -1071,8 +1071,36 @@ export async function correctLabel(topicKey, label) {
   });
 }
 
+/**
+ * Per reader: last status, topic counts and a few topics from the latest
+ * good read, for `elsewise-app status` (a local file on this computer only).
+ * Lets a first live run on a real account be checked without opening the
+ * dashboard (readers are text-based, so interface words leaking in as topics
+ * is the failure to look for).
+ */
+export function readerReport(measurement) {
+  const out = {};
+  for (const [id, st] of Object.entries(measurement?.readerStatus || {})) {
+    const snaps = (measurement.snapshots || []).filter((x) => x.readerId === id);
+    const good = snaps.filter((x) => x.ok);
+    const last = good[good.length - 1];
+    out[id] = {
+      status: st.status,
+      note: st.note || '',
+      at: st.at || null,
+      reads: snaps.length,
+      goodReads: good.length,
+      baselineTopics: measurement.baseline?.[id]?.topics?.length ?? null,
+      lastTopics: last ? last.topics.length : null,
+      sample: last ? last.topics.slice(0, 12) : [],
+    };
+  }
+  return out;
+}
+
 export async function statusSummary() {
   const state = await read('state', emptyState);
+  const measurement = await read('measurement', emptyMeasurement);
   const settings = await getSettings();
   const now = Date.now();
   const today = state.daily?.[localDate(now)] || {};
@@ -1086,6 +1114,7 @@ export async function statusSummary() {
     personas: state.personas.length,
     pagesToday: today.pages || 0,
     searchesToday: today.searches || 0,
+    readers: readerReport(measurement),
     at: now,
   };
 }

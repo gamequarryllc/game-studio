@@ -43,6 +43,18 @@ Across rounds 5 to 8, templates scored 0.90 to 0.98 whatever we changed: topics,
 
 **Round 17 (2026-12-06): starting as you works; a year of history still shows you.** Personas that begin on the user's own interests and drift away cut the strict judge's score from 0.81-0.87 (caught nearly every time) to 0.18-0.28, with 2 of 4 judges passing, the first passes on fair tests. A new analyst judge plays the person who buys the data and asks for the person's true interests. Over the 90 days Elsewise ran, the real interests did not stand out in 6 of 6 tries (at most 2 of the analyst's top 5 were real). Given a full year of the owner's own history against those 90 days, it found the owner every time: a year of you outweighs three months of noise, which is why interests drift slowly over months rather than everything happening at once. A brand-new user with almost no history is still easy to spot, and that is the next thing to fix.
 
+**Round 18 (2026-12-06): how much should be fake? Not less.** The fake share is the dial between hiding fakes and masking the real interests, so we swept it instead of guessing (fake share = persona searches over all searches in the 90 days; 4 to 8 fresh judges per point; the strict judge saw a full year of history, the analyst the 90 days):
+
+| Fake share | Fakes hidden from the strict judge | Real interests masked from the analyst |
+|---|---|---|
+| 15% | 3 of 6 | 0 of 6 |
+| 30% | 4 of 6 | 1 of 6 |
+| 40-50% | 8 of 8 | 2 of 6 |
+| 57-67% | 6 of 8 | 4 of 6 |
+| 73% | 2 of 4 | 2 of 2 |
+
+A few fake searches stand out more, not less, and can't hide anything: with 15% fake the analyst read the real interests every time. Masking starts at about half fake. The round 17 "6 of 6" was at 73% and scored kindly; the analyst is now scored as the attacker would want (an interest counts as found when the owner's searches are a real part of its evidence, even if fakes outnumber them). At every share the strict judges caught the same slip: one- or two-word searches made of everyday words ("backpack", "campsite", "racing") where a person who types short searches types names. The writer now drops those (a word list from the en_US spelling dictionary, names excluded), keeps repeats at the user's own rate, drops names glued together ("modely") and reads only the model's first answer. The sweep also turned up a gap between the simulator and the product: the product dropped any persona interest that showed in the day-0 ad profile, which quietly removed the start-as-you step for exactly the interests that matter (the simulator has no ad profile, so tests never saw it). Own-start interests are now kept and fade out on their own. No setting passes both tests yet; 50 to 67% fake is the band to beat.
+
 **Safe to say today:** "In our tests, when an AI built an ad profile from a search history with Elsewise's searches mixed in, about half of the interests it inferred came from Elsewise's personas (45 to 61%, against 6% for template-generated searches). Elsewise writes them with a small AI that runs entirely on your computer, so your searches never leave it and nobody else holds the list of fake ones."
 
 **Not yet safe to say:** that a careful reviewer who knows fake searches were added can't find them (the strict judge still can), that the shipped product passes, or anything based on the round 8 result alone.
@@ -110,3 +122,17 @@ No ad clicks (that's ad fraud), no purchases, sign-ups or form filling, no solvi
 **Problem.** Ad companies keep looking for new patterns, so passing one test once means little.
 
 **Choice.** A ladder of judges, each seeing more: search text and times, then clicks, dwell time and sites, then months-long patterns, then a classifier trained on many installs. One or two judges are held out and never used for tuning, so we can't overfit the test (round 8b).
+
+## 13. About half of your searches are fake, not 15%
+
+**Problem.** It feels safer to add only a little noise. But a few fake searches among many real ones are easy to spot and do nothing to hide what you care about.
+
+**Evidence.** Round 18 sweep (section 1): at 15% fake, judges still caught the fakes half the time and an analyst read the real interests every time. Masking only starts at about half fake, and at three quarters the fakes get easier to spot again.
+
+**Choice.** Aim for roughly half to two thirds of searches being persona searches once the ramp is done, inside one daily activity budget sized from your own browsing (so total use stays close to a normal person's). The exact point is set by the ship gate: the share where both the strict judge and the analyst pass on repeat runs.
+
+## 14. The writer only runs while it writes
+
+**Problem.** A 4B-parameter model needs about 5 GB of memory while it writes, far above the 600 MB the first spec allowed for Elsewise as a whole.
+
+**Choice.** Alex accepted a model of about 3 GB on disk (2026-12-06). The model server starts for one batch of sessions, at the lowest priority on at most 4 cores, and stops when the batch is done, so the memory is used for a few minutes at a time, not all day. The resource target (M7) is now: the background app and extension under 600 MB while idle; up to about 5 GB for the minutes a batch is being written; data under 1 GB a day.

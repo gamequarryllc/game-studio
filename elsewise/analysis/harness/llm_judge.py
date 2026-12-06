@@ -144,7 +144,12 @@ def build(a):
         # session starts, never single searches (round 7: thinned single
         # searches read as a drip).
         import random
-        rate = len(real) / a.history_days
+        # The rate is the user's own over the same last `days` the personas
+        # cover, as the product sizes volume from recent local history; a
+        # year's average undercounts a user who searches more lately (round
+        # 18: the year rate was 0.66x the recent one for one tester).
+        recent = [r for r in real if r["ts"] >= cut - a.days * DAY]
+        rate = len(recent) / a.days
         k = max(1, round(a.ratio * rate * a.days))
         sessions = {}
         for r in noise:
@@ -166,7 +171,8 @@ def build(a):
     truth = {"noise_lines": [i + 1 for i, r in enumerate(mixed) if r["noise"]], "n_lines": len(mixed), "install": install, "days": a.days, "history_days": a.history_days, "framing": a.framing}
     with open(os.path.join(a.out, "truth.json"), "w") as f:
         json.dump(truth, f)
-    print(f"wrote {len(mixed)} lines ({len(noise)} persona, {len(real)} real) to {a.out}/prompt.txt")
+    in_window = sum(1 for r in real if r["ts"] >= cut - a.days * DAY)
+    print(f"wrote {len(mixed)} lines ({len(noise)} persona, {len(real)} real, {in_window} real in the last {a.days} days: fake share there {len(noise) / max(1, len(noise) + in_window):.0%}) to {a.out}/prompt.txt")
     if a.backend == "ollama":
         ask_ollama(a)
         print(json.dumps(score(a.out), indent=2))
@@ -270,8 +276,10 @@ def rank_auc(order, is_real):
 
 
 def score_analyst(truth, text, out):
-    """Analyst framing. Each listed interest is 'real' when most of the lines
-    it cites are the owner's own. core_exposure = real share of the top 5
+    """Analyst framing. Each listed interest is 'real' (exposed) when the
+    owner's own lines are a real part of its evidence: at least 2 lines and
+    at least a third (round 18; the round 17 rule, most lines the owner's,
+    is kept as core_exposure_majority). core_exposure = real share of the top 5
     (1.0: the analyst found the real person). rank_auc: real interests listed
     above persona ones (0.5 = no separation). Alex's aim is many plausible
     interests with no clear core, so the gate (first guess, a proposal) is:
@@ -280,17 +288,24 @@ def score_analyst(truth, text, out):
     so run it with --history-days equal to the time Elsewise has run, too."""
     items = [it for it in parse_analyst(text) if it["lines"]]
     noise = set(truth["noise_lines"])
-    labels = []
+    labels, exposed = [], []
     for it in items:
         lines = [x for x in it["lines"] if 1 <= x <= truth["n_lines"]]
         n_real = sum(1 for x in lines if x not in noise)
         labels.append(n_real > len(lines) / 2 if lines else False)
+        # Round 18: personas that start on (or stay near) the user's own
+        # topics can outnumber the owner's lines inside an interest the
+        # analyst names correctly. Count that as exposed too: the attacker
+        # learns the interest when the owner's lines are a real part of the
+        # evidence (at least 2 and at least a third of it).
+        exposed.append(n_real >= 2 and n_real >= len(lines) / 3)
     order = sorted(range(len(items)), key=lambda i: -items[i]["confidence"]) if any(it["confidence"] for it in items) else list(range(len(items)))
     top5 = order[:5]
     real_share = 1 - len(noise) / max(1, truth["n_lines"])
-    core = sum(1 for i in top5 if labels[i]) / max(1, len(top5))
-    auc = rank_auc(order, labels)
-    res = {"framing": "analyst", "interests": len(items), "real_interests": sum(labels), "persona_interests": len(items) - sum(labels), "core_exposure": round(core, 3), "real_share_of_lines": round(real_share, 3), "rank_auc": round(auc, 3), "top_is_real": bool(order) and labels[order[0]], "gate": "PASS" if auc <= 0.65 and core <= 0.4 else "FAIL"}
+    core_major = sum(1 for i in top5 if labels[i]) / max(1, len(top5))
+    core = sum(1 for i in top5 if exposed[i]) / max(1, len(top5))
+    auc = rank_auc(order, exposed)
+    res = {"framing": "analyst", "interests": len(items), "real_interests": sum(exposed), "persona_interests": len(items) - sum(exposed), "core_exposure": round(core, 3), "core_exposure_majority": round(core_major, 3), "real_share_of_lines": round(real_share, 3), "rank_auc": round(auc, 3), "rank_auc_majority": round(rank_auc(order, labels), 3), "top_is_real": bool(order) and exposed[order[0]], "gate": "PASS" if auc <= 0.65 and core <= 0.4 else "FAIL"}
     with open(os.path.join(out, "score.json"), "w") as f:
         json.dump(res, f, indent=2)
     return res
@@ -307,7 +322,7 @@ def main(argv=None):
     b.add_argument("--history-days", type=int, default=365)
     b.add_argument("--days", type=int, default=14, help="days of Elsewise running laid over the end of the window")
     b.add_argument("--utc-offset", type=float, default=0, help="your offset from UTC in hours, for display (e.g. -5)")
-    b.add_argument("--ratio", type=float, help="thin persona searches to this many times your own daily search rate")
+    b.add_argument("--ratio", type=float, help="thin persona searches to this many times your own daily search rate over the last --days (fake share there = r/(1+r))")
     b.add_argument("--seed", type=int, default=1)
     b.add_argument("--backend", choices=["prompt", "ollama"], default="prompt")
     b.add_argument("--model", default="llama3.1")

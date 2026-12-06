@@ -104,7 +104,11 @@ class WriterTest(unittest.TestCase):
         self.assertTrue(writer.generic("italy", "Italy trip"))
         self.assertFalse(writer.generic("road bike", "Road cycling"))
         self.assertFalse(writer.generic("fender player", "Guitar"))
-        got = writer.parse('["guitar", "fender player", "Guitars", "sweetwater"]', 4, [], interest="Guitar")
+        # Names come capitalised from the model or are among the names read
+        # (round 18: lowercase everyday words alone are dropped).
+        got = writer.parse('["guitar", "Fender Player", "Guitars", "sweetwater"]', 4, [], interest="Guitar")
+        self.assertEqual([q.lower() for q in got], ["fender player", "sweetwater"])
+        got = writer.parse('["guitar", "fender player", "Guitars", "sweetwater"]', 2, [], interest="Guitar", read=["Fender Player II"])
         self.assertEqual(got, ["fender player", "sweetwater"])
 
     def test_short_answer_is_topped_up_with_names_read(self) -> None:
@@ -342,6 +346,29 @@ class ServiceTest(unittest.TestCase):
     def test_stage_goes_into_the_prompt(self) -> None:
         _, user = writer.build_prompt({"persona": "A, 30, young family", "interest": "Buying a car", "n": 1, "stage": "decision"}, None)
         self.assertIn("about to decide", user)
+
+    def test_short_searches_of_everyday_words_are_dropped(self) -> None:
+        # Round 18: judges caught bare category words at every fake share.
+        names = writer.name_words("Camping", ["Coleman", "Sea to Summit"])
+        for q in ["backpack", "campsite", "recreational vehicle", "article cooking", "recipes", "racing", "gp"]:
+            self.assertTrue(writer.plain_words(q, names), q)
+        for q in ["coleman tent", "4 person tent", "rv rental", "kingsford", "minecraft", "Steam", "The Ordinary", "teacher.com", "campgrounds near grand rapids"]:
+            self.assertFalse(writer.plain_words(q, names), q)
+        self.assertFalse(writer.plain_words("tucson", writer.name_words("Buying a Hyundai Tucson", [])))
+        raw = json.dumps(["backpack", "coleman sundome", "campsite", "sea to summit"])
+        self.assertEqual([q.lower() for q in writer.parse(raw, 2, [], interest="Camping", read=["Coleman", "Sea to Summit"])], ["coleman sundome", "sea to summit"])
+
+    def test_glued_multiword_names_and_second_arrays(self) -> None:
+        self.assertTrue(writer.glued_name("modely long range", "Buying a Tesla Model Y", []))
+        self.assertFalse(writer.glued_name("model y long range", "Buying a Tesla Model Y", []))
+        self.assertEqual(writer._items('["a", "b"]\n["c"]'), ["a", "b"])
+
+    def test_repeats_stay_at_the_users_own_share(self) -> None:
+        earlier = [f"thing {i}" for i in range(10)]
+        self.assertTrue(writer.repeat_allowed(earlier, {"repeat": 0.1}))
+        self.assertFalse(writer.repeat_allowed(earlier + ["thing 1"], {"repeat": 0.1}))
+        raw = json.dumps(["thing 1"])
+        self.assertEqual(writer.parse(raw, 1, earlier + ["thing 1"], style={"repeat": 0.1}), [])
 
 
 if __name__ == "__main__":

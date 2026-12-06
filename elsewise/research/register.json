@@ -1511,6 +1511,94 @@
       "verified": "not yet: numbers relayed from the research thread, primary sources not re-read here",
       "added": "2026-12-06",
       "notes": "Chrome keeps one time per address, so the user's own minutes read a little low (errs toward less noise). The fallback is an estimate; the 1x-3x growth follows the search volume and the planned volume test may lower it."
+    },
+    {
+      "id": "writer-everyday-words",
+      "area": "Search writer",
+      "finding": "Round 18 fake-share sweep: at every fake share, strict judges named one- or two-word persona searches made only of everyday words (\"backpack\", \"campsite\", \"recreational vehicle\", \"racing\") as added, because a terse owner's short searches are names of sites, brands and places.",
+      "ourValue": "Drop a written search of one or two words when every word is an everyday dictionary word (lowercase en_US Hunspell entries, SCOWL size 60, minus words also listed as a capitalised name), none is part of a name in play (names read on pages, capitalised words of the interest), it has no digit or dot, and the model wrote it without capitals. A bare one- or two-letter search is dropped too.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Elsewise round 18 judge sweep (docs/why.md section 1)"
+        },
+        {
+          "cite": "SCOWL / en_US Hunspell dictionary 2020.12.07 (Kevin Atkinson), via npm dictionary-en 4.0.0",
+          "url": "http://wordlist.aspell.net/"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def plain_words"
+        },
+        {
+          "file": "app/elsewise_app/data/common_words.LICENSE",
+          "symbol": "SCOWL"
+        }
+      ],
+      "verified": "not yet: filter checked on run 9 outputs; judged after the next laptop replay",
+      "added": "2026-12-06"
+    },
+    {
+      "id": "writer-repeat-cap",
+      "area": "Search writer",
+      "finding": "People re-run earlier searches (re-finding is common in search logs), but run 9 repeated one written search in five sessions, which reads as a stuck generator.",
+      "ourValue": "A search done before may fill an otherwise empty session only while the persona's repeats stay at or below the user's own repeat share, measured on the device (0.1 when unknown).",
+      "kind": "assumption",
+      "sources": [
+        {
+          "cite": "Teevan, Adar, Jones & Potts 2007, Information re-retrieval: repeat queries in Yahoo's logs, SIGIR"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def repeat_allowed"
+        }
+      ],
+      "verified": "not yet: the 0.1 default is ours; the study's repeat rates are not used directly",
+      "added": "2026-12-06"
+    },
+    {
+      "id": "fake-share-band",
+      "area": "Volume",
+      "finding": "Round 18 sweep (one tester, 4-8 judges per point): 15% fake hid 3/6 and masked 0/6; 30% 4/6 and 1/6; 40-50% 8/8 and 2/6; 57-67% 6/8 and 4/6; 73% 2/4 and 2/2.",
+      "ourValue": "Target about 50-67% persona searches in the window once ramped, inside the daily activity budget; the exact point is set by the ship gate.",
+      "kind": "proposal",
+      "sources": [
+        {
+          "cite": "Elsewise round 18 judge sweep (docs/why.md sections 1 and 13)"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "docs/why.md",
+          "symbol": "About half of your searches are fake"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06"
+    },
+    {
+      "id": "metric-m7-memory",
+      "area": "Measurement",
+      "finding": "The 4B writer peaks at about 5 GB while writing (laptop benchmark); Alex accepted a ~3 GB model on 2026-12-06. The server runs only for one batch.",
+      "ourValue": "App and extension under 600 MB idle; writer up to about 5 GB only while a batch is written; data under 1 GB a day.",
+      "kind": "proposal",
+      "sources": [
+        {
+          "cite": "Elsewise laptop benchmark 2026-12-06 (docs/why.md section 1); Alex's decision 2026-12-06"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "docs/measurement.md",
+          "symbol": "M7"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06"
     }
   ]
 }

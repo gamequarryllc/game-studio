@@ -4,7 +4,7 @@
 
 Every behaviour number Elsewise uses, where it comes from and how strong the evidence is. The data lives in [`research/register.json`](../research/register.json); change it in the same commit as any behaviour number.
 
-**64 entries:** 11 study, 8 derived, 28 tuning, 12 assumption, 5 proposal.
+**68 entries:** 11 study, 8 derived, 29 tuning, 13 assumption, 7 proposal.
 
 **Kinds:** *study*: Number taken directly from a published study. *derived*: Computed from study numbers (interpolated, rescaled or combined). The method is in 'ourValue'. *tuning*: Our own starting value, informed by a study's direction but not its numbers. To be tuned against M4 and the adversary harness. *assumption*: A modelling choice with no direct data. Highest priority to test. *proposal*: A target or threshold we set for ourselves (metrics, gates). Pending sign-off or pre-registration.
 
@@ -41,6 +41,7 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 | What | Finding | Elsewise uses | Kind | Source | Verified | Code |
 |---|---|---|---|---|---|---|
 | **pacing** | Spec starting pacing. | 2-6 sessions per persona per day; 2-15 pages per session; 30% chance of following one more link, at most 2 deep; caps of 15 searches per persona and 60 total per day. | tuning | _none_ | n/a | `extension/engine/behavior.js`, `extension/engine/behavior.js` |
+| **fake-share-band** | Round 18 sweep (one tester, 4-8 judges per point): 15% fake hid 3/6 and masked 0/6; 30% 4/6 and 1/6; 40-50% 8/8 and 2/6; 57-67% 6/8 and 4/6; 73% 2/4 and 2/2. | Target about 50-67% persona searches in the window once ramped, inside the daily activity budget; the exact point is set by the ship gate. | proposal | Elsewise round 18 judge sweep (docs/why.md sections 1 and 13) | n/a | `docs/why.md` |
 
 ## Timing
 
@@ -114,6 +115,7 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 |---|---|---|---|---|---|---|
 | **metric-m1-target** | Headline success metric. | Real-interest share (M1) at 30% or less, or half of day 0, by day 60. | proposal | Elsewise design spec v0.1, accepted by Alex 2026-12-05 | n/a | `docs/measurement.md` |
 | **adversary-gate**<br>First-guess thresholds. Harness built 2026-12-05 (docs/adversary-harness.md); sanity checks pass, real-data runs need Alex's Takeout. A5 target (<5%) needs re-basing on the real cross-user share: 39% of persona searches appear in another install. | Published attacks caught obfuscation noise through incoherent fakes, copyable pools, unusual wording and machine timing. | Gate: detector AUC <= 0.60; <= 10% of persona activity caught at 1% false positives; real-cluster purity <= 0.60. Sanity: TrackMeNot-style fakes AUC > 0.90; real vs real 0.45-0.55. | proposal | Elsewise detection research review (Petit et al. 2016; Zhang et al. 2022; Peddinti & Saxena 2010) | n/a | `analysis/harness/harness.py` |
+| **metric-m7-memory** | The 4B writer peaks at about 5 GB while writing (laptop benchmark); Alex accepted a ~3 GB model on 2026-12-06. The server runs only for one batch. | App and extension under 600 MB idle; writer up to about 5 GB only while a batch is written; data under 1 GB a day. | proposal | Elsewise laptop benchmark 2026-12-06 (docs/why.md section 1); Alex's decision 2026-12-06 | n/a | `docs/measurement.md` |
 
 ## Resource use
 
@@ -144,7 +146,14 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 |---|---|---|---|---|---|---|
 | **activity-budget**<br>Chrome keeps one time per address, so the user's own minutes read a little low (errs toward less noise). The fallback is an estimate; the 1x-3x growth follows the search volume and the planned volume test may lower it. | Active desktop browsing averages about 146 min a day with a wide spread (SD 100 min; 30-minute inactivity cut, no change between weeks; Lut et al. 2021, n=31). Across 4,608 US desktop users, time online is about 1.8 h a day for 18-29s and 3.2 h for over-65s, email included (Lazer et al. 2026, National Internet Observatory). Mozilla Test Pilot (2010): median 2 browsing sessions a day, median session 30 min. | Alex's rule (2026-12-06): one daily activity budget in minutes for everything personas do, sized to the user's own active minutes (pages visited before install, grouped into sessions split by 30-minute pauses, plus 1 min for each session's last page) and grown with the volume setting (Natural 1x to about 3x over 90 days). Busy and quiet days follow the day's search draw. New sessions don't start once today's minutes are used. Without at least 10 sessions of the user's own history: 120 min a day. | derived | [Lut, Wang, Wu, Strohmaier, Wang (2021), How we browse: measurement and analysis of digital behavior, arXiv 2108.06745](https://arxiv.org/abs/2108.06745); [Lazer et al. (2026), National Internet Observatory desktop panel (via human-traits catalogue batch 4-5)](https://claude.ai/artifact/VrRHTBsqPhjuc571jXqG3Y); [Mozilla Test Pilot (2010), browser session lengths (via human-traits catalogue batch 5)](https://claude.ai/artifact/VrRHTBsqPhjuc571jXqG3Y) | not yet: numbers relayed from the research thread, primary sources not re-read here | `extension/engine/budget.js`, `extension/engine/budget.js`, `extension/runtime/history.js` |
 
+## Search writer
+
+| What | Finding | Elsewise uses | Kind | Source | Verified | Code |
+|---|---|---|---|---|---|---|
+| **writer-everyday-words** | Round 18 fake-share sweep: at every fake share, strict judges named one- or two-word persona searches made only of everyday words ("backpack", "campsite", "recreational vehicle", "racing") as added, because a terse owner's short searches are names of sites, brands and places. | Drop a written search of one or two words when every word is an everyday dictionary word (lowercase en_US Hunspell entries, SCOWL size 60, minus words also listed as a capitalised name), none is part of a name in play (names read on pages, capitalised words of the interest), it has no digit or dot, and the model wrote it without capitals. A bare one- or two-letter search is dropped too. | tuning | Elsewise round 18 judge sweep (docs/why.md section 1); [SCOWL / en_US Hunspell dictionary 2020.12.07 (Kevin Atkinson), via npm dictionary-en 4.0.0](http://wordlist.aspell.net/) | not yet: filter checked on run 9 outputs; judged after the next laptop replay | `app/elsewise_app/writer.py`, `app/elsewise_app/data/common_words.LICENSE` |
+| **writer-repeat-cap** | People re-run earlier searches (re-finding is common in search logs), but run 9 repeated one written search in five sessions, which reads as a stuck generator. | A search done before may fill an otherwise empty session only while the persona's repeats stay at or below the user's own repeat share, measured on the device (0.1 when unknown). | assumption | Teevan, Adar, Jones & Potts 2007, Information re-retrieval: repeat queries in Yahoo's logs, SIGIR | not yet: the 0.1 default is ours; the study's repeat rates are not used directly | `app/elsewise_app/writer.py` |
+
 ## To do
 
-- Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, reading-pointer, lowercase-searches, suggestion-rate, written-session-queue, pace-after-install, named-session-openers, typo-retry, off-hours-when-user-active.
-- Cited but not yet re-read in the original: 22 of 64.
+- Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, reading-pointer, lowercase-searches, suggestion-rate, written-session-queue, pace-after-install, named-session-openers, typo-retry, off-hours-when-user-active, writer-repeat-cap.
+- Cited but not yet re-read in the original: 22 of 68.

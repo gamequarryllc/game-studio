@@ -5,7 +5,7 @@ Elsewise measures itself automatically. You never collect anything by hand.
 ## How ground truth works
 
 1. **Day 0.** Right after install, before any persona exists or any noise runs, the extension reads your Google My Ad Center and Meta ad-preferences pages in its own window. Those topics are your real profile.
-2. **Personas avoid it.** New personas skip topics that overlap your day-0 profile, so noise never doubles up on what is really yours.
+2. **Personas start there and drift away.** Since round 16 each new persona opens on one or two of your own interests (read on your device) and drifts away from them over 3 to 8 weeks, so the noise grows out of you instead of appearing from nowhere. Day-0 topics always stay labelled yours, even when a persona also searched them.
 3. **Weekly reads.** The same pages are read every 7 days. Each topic is labelled:
    - in the day-0 snapshot → **yours**
    - matches something a persona searched (current or retired) → **noise**
@@ -24,7 +24,7 @@ If you are not signed in to Google or Meta, that reader shows "Not signed in" an
 | M4 | Detectability | Bot checks per 100 searches, logged automatically | No higher than your own browsing | Partly: bot-check rate is built. The classifier and reCAPTCHA/Cloudflare score checks run only on test pages we host ourselves, in the controlled test |
 | M5 | Fingerprint plausibility | Automation flags on Cover Your Tracks / CreepJS | Zero flags | Manual check for now (Elsewise runs in your real browser, so it adds no automation flags) |
 | M6 | Household view | Ads a logged-out probe on your IP sees | Persona ads exceed yours by day 30 | Later (needs a probe browser) |
-| M7 | Resource cost | Data used per day by the noise window | Under 1 GB/day | Built (data); CPU and RAM later |
+| M7 | Resource cost | Data used per day by the noise window; memory of the app and of the search writer | Data under 1 GB/day. Memory: app and extension under 600 MB idle; the writer up to about 5 GB only while a batch is written (it stops after each batch; a ~3 GB model was accepted on 2026-12-06, see [why.md](why.md) section 14) | Built (data); writer memory measured by `writer bench` (peak_mb); idle memory not yet logged |
 | M8 | Safety incidents | Any navigation outside the noise tab, ad click, purchase, post, settings change | Zero, always | Built: every navigation is checked and counted; ad and risky links refused are counted separately |
 
 Definitions are implemented in [`extension/measure/metrics.js`](../extension/measure/metrics.js) and unit tested.

@@ -204,7 +204,11 @@ export function generatePersona(data, opts = {}) {
   }
   const interests = chosen.map(({ t, tier }) => ({ topicId: t.id, weight: rng.range(0.2, 1), tier, startAt: now + rng.int(...ALT_SELF.startDays[tier]) * DAY }));
   // Start on the user's own interests, fading out (ALT_SELF.ownStart).
-  const ownPool = rng.shuffle(pool.filter((t) => tiers.get(t.id) === 'own'));
+  // Own topics are taken even when they also show in the day-0 ad profile
+  // (they usually do: that profile is the user's real interests). Round 18:
+  // the day-0 avoidance had quietly removed the own start in the product
+  // while the simulator, which has no ad profile, kept it.
+  const ownPool = rng.shuffle(data.topics.filter((t) => tiers.get(t.id) === 'own' && eligible(t, band.id) && !itemBlocked(t, blocked)));
   const nOwn = Math.min(ownPool.length, rng.int(...ALT_SELF.ownStart.perPersona));
   const seeds = ownPool.slice(0, nOwn).map((t) => ({ topicId: t.id, weight: 1, tier: 'own', startAt: now, fadeEndAt: now + rng.int(...ALT_SELF.ownStart.fadeDays) * DAY }));
   // Something to search on day one: the earliest interest starts now.
@@ -331,7 +335,7 @@ export function evolvePersona(persona, data, { now, rng, blocked = [], avoidLabe
   // dropped from personas, so noise never doubles up on what is really yours.
   const clash = persona.interests.filter((i) => {
     const t = data.topics.find((x) => x.id === i.topicId);
-    return t && overlapsReal(t, avoidLabels);
+    return t && i.tier !== 'own' && overlapsReal(t, avoidLabels); // the own start fades out by itself
   });
   if (clash.length && persona.interests.length - clash.length >= 3) {
     persona.interests = persona.interests.filter((i) => !clash.includes(i));

@@ -313,3 +313,24 @@ test('personas search at the user\'s active late hours only when the user is act
   assert.equal(lateShare(day), 0, 'a daytime user: no late sessions');
   assert.ok(lateShare(night) > 0.05, 'a night owl user: some late sessions');
 });
+
+test('reader report: counts and a sample from the latest good read, for the status file', async () => {
+  const { readerReport } = await import('../extension/runtime/engine.js');
+  const m = {
+    readerStatus: { google: { status: 'ok', note: '', at: 2 }, meta: { status: 'signed_out', note: 'Not signed in', at: 3 } },
+    baseline: { google: { topics: ['Hiking', 'Banking', 'Laptops'] } },
+    snapshots: [
+      { readerId: 'google', ok: true, topics: ['Hiking', 'Banking', 'Laptops'] },
+      { readerId: 'meta', ok: false, topics: [] },
+      { readerId: 'google', ok: true, topics: ['Hiking', 'Banking', 'Laptops', 'Camping'] },
+    ],
+  };
+  const r = readerReport(m);
+  assert.equal(r.google.goodReads, 2);
+  assert.equal(r.google.baselineTopics, 3);
+  assert.equal(r.google.lastTopics, 4);
+  assert.deepEqual(r.google.sample, ['Hiking', 'Banking', 'Laptops', 'Camping']);
+  assert.equal(r.meta.status, 'signed_out');
+  assert.equal(r.meta.lastTopics, null);
+  assert.deepEqual(readerReport({}), {});
+});

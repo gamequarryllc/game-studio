@@ -40,6 +40,8 @@ def main(argv=None) -> int:
     pa.add_argument("minutes", type=int, nargs="?", default=60)
     sub.add_parser("resume", help="resume the noise")
     sub.add_parser("open-dashboard", help="open the dashboard in your browser")
+    sub.add_parser("measure-now", help="read your ad-profile pages now (Google My Ad Center, Meta), in the noise window")
+    sub.add_parser("reload", help="reload the extension after an update")
     args = p.parse_args(argv)
 
     if args.cmd == "run":
@@ -61,7 +63,7 @@ def main(argv=None) -> int:
         st = ipc.read_status()
         age = ipc.heartbeat_age()
         print(json.dumps({"extension": st, "seconds_since_heartbeat": None if age == float("inf") else round(age)}, indent=2))
-    elif args.cmd in ("pause", "resume", "open-dashboard"):
+    elif args.cmd in ("pause", "resume", "open-dashboard", "measure-now", "reload"):
         from . import ipc
 
         extra = {"minutes": args.minutes} if args.cmd == "pause" else {}

@@ -147,8 +147,15 @@ setNativeHandlers({
       await api.storage.local.set({ settings: { ...settings, enabled: true, pausedUntil: 0 } });
     } else if (c.cmd === 'open-dashboard') {
       await api.windows.create({ url: api.runtime.getURL('ui/dashboard.html'), focused: true });
+    } else if (c.cmd === 'measure-now') {
+      await runMeasurementNow().catch(() => false);
     }
     sendNative({ type: 'ack', id: c.id });
+    if (c.cmd === 'reload') {
+      // After an update: pick up the new files without a trip to the
+      // extensions page (unpacked installs don't reload on their own).
+      setTimeout(() => api.runtime.reload(), 500);
+    }
   },
 });
 

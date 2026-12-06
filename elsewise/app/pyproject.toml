@@ -20,3 +20,6 @@ elsewise-app = "elsewise_app.__main__:main"
 
 [tool.setuptools]
 packages = ["elsewise_app"]
+
+[tool.setuptools.package-data]
+elsewise_app = ["data/*", "writer_manifest.json"]
