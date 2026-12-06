@@ -136,6 +136,8 @@ try {
       const p = state.personas[0];
       p.habits.engine = 'google';
       state.dayPlan.items.unshift({ personaId: p.id, at: Date.now() - 1000, done: false });
+      // A small first-day budget can skip a session at random (volume.sessionChance); not under test here.
+      state.counters = { ...state.counters, budget: 60, budgetMean: 60 };
       return chrome.storage.local.set({ state });
     }),
   );
@@ -181,6 +183,8 @@ try {
       const p = state.personas[1];
       p.habits.engine = 'bing';
       state.dayPlan.items.unshift({ personaId: p.id, at: Date.now() - 1000, done: false });
+      // A small first-day budget can skip a session at random (volume.sessionChance); not under test here.
+      state.counters = { ...state.counters, budget: 60, budgetMean: 60 };
       return chrome.storage.local.set({ state });
     }),
   );

@@ -31,12 +31,15 @@ def fill(src, written, dst):
     w = {o["id"]: o["queries"] for o in (json.loads(l) for l in open(written) if l.strip())}
     idx = sessions(rows)
     seen = collections.Counter()
+    out = []
     for r in rows:
         sid = idx[r["session"]]
-        r["query"] = w[sid][seen[sid]]
+        if seen[sid] < len(w.get(sid, [])):  # a session the writer left short loses its last searches
+            r["query"] = w[sid][seen[sid]]
+            out.append(r)
         seen[sid] += 1
     with open(dst, "w") as f:
-        f.write("\n".join(json.dumps(r) for r in rows) + "\n")
+        f.write("\n".join(json.dumps(r) for r in out) + "\n")
 
 
 if __name__ == "__main__":
