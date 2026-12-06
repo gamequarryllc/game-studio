@@ -63,6 +63,19 @@ test('answers fill the queue; a planned session uses them as written, with the p
   assert.ok(used > 0, 'some sessions land on a written interest');
 });
 
+test('a task lists what other personas searched or queued on the same interest', () => {
+  const [a, b] = [1, 2].map((s) => generatePersona(data, { now: now - 40 * DAY, seed: 950 + s, blocked }));
+  const t0 = wantedTasks([a, b], data, makeRng(1), now, {});
+  const shared = t0.find((t) => t.key.startsWith(`${a.id}|`))?.key.split('|').slice(1).join('|');
+  assert.ok(shared);
+  b.byKey = { [shared]: ['aqara fp2'] };
+  let written = { queue: { [writtenKey(b.id, shared)]: [{ queries: ['Zigbee2MQTT'], at: now }] } };
+  const tasks = wantedTasks([a, b], data, makeRng(2), now, written);
+  const mine = tasks.find((t) => t.key === writtenKey(a.id, shared));
+  assert.deepEqual(mine.taken, ['aqara fp2', 'zigbee2mqtt']);
+  for (const t of tasks.filter((x) => x.key.startsWith(`${b.id}|`))) assert.ok(!t.taken.includes('aqara fp2'));
+});
+
 test('written searches get kept typos, mostly retyped right after (round 10: "too tidy")', () => {
   const p = generatePersona(data, { now: now - 40 * DAY, seed: 79, blocked });
   const session = { queries: ['canyon endurace cf', 'shimano 105 di2', 'trek domane al 2', 'wahoo kickr core'], at: now };

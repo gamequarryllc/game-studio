@@ -95,7 +95,8 @@ class WriterTest(unittest.TestCase):
         terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 1.0}
         self.assertEqual(writer.parse(text, 6, [], None, terse, _r.Random(1), 2026), ["dji neo 2026", "dji neo", "mini 5 pro"])
         plain = {"meanWords": 3.0, "oneWord": 0.2, "lower": 0.0}
-        self.assertEqual(writer.parse(text, 6, [], None, plain, _r.Random(1), 2026), ["dji neo 2026", "drones near me", "dji neo", "Mini 5 Pro", "drone prices"])
+        # A user who never types lowercase: a capital first letter, as phone keyboards type it
+        self.assertEqual(writer.parse(text, 6, [], None, plain, _r.Random(1), 2026), ["Dji neo 2026", "Drones near me", "Dji neo", "Mini 5 Pro", "Drone prices"])
 
     def test_parse_drops_the_interest_word_on_its_own(self) -> None:
         self.assertTrue(writer.generic("guitar", "Guitar"))
@@ -117,6 +118,24 @@ class WriterTest(unittest.TestCase):
                                        "names_read_before": ["Strava"]}, {"meanWords": 1.4})
         self.assertIn("current; use some of them): Strava", user)
         self.assertIn('on its own ("road cycling")', user)
+
+    def test_other_personas_searches_are_avoided_and_shown(self) -> None:
+        got = writer.parse('["matter", "philips hue", "aqara fp2"]', 3, [], taken=["Matter", "philips hue"])
+        self.assertEqual(got, ["aqara fp2"])
+        _, user = writer.build_prompt({"persona": "Ana, 30", "interest": "Smart home", "n": 2, "taken": ["matter"]}, {"meanWords": 1.4})
+        self.assertIn("Other people already looked these up, so pick different things: matter.", user)
+
+    def test_a_random_n_of_the_good_answers_is_kept_in_order(self) -> None:
+        import random as _r
+        text = json.dumps([f"name {i}" for i in range(6)])
+        got = writer.parse(text, 3, [], rng=_r.Random(3))
+        self.assertEqual(len(got), 3)
+        self.assertEqual(got, sorted(got))
+        self.assertNotEqual({tuple(writer.parse(text, 3, [], rng=_r.Random(s))) for s in range(8)}, {("name 0", "name 1", "name 2")})
+
+    def test_model_sampling_overrides(self) -> None:
+        self.assertEqual(writer.sampling_for("qwen3.5-4b")["presencePenalty"], writer.WRITER["presencePenalty"])
+        self.assertEqual(writer.sampling_for("ministral3-3b")["temperature"], 0.5)
 
     def test_schema_fixes_the_count_and_allows_only_plain_ascii(self) -> None:
         import re as _re
@@ -266,8 +285,10 @@ class ServiceTest(unittest.TestCase):
                 self.assertEqual(ipc.pending_writer_requests(), [])
                 (resp,) = ipc.take_writer_responses()
                 got = {r["id"]: r["queries"] for r in resp["results"]}
-                self.assertEqual(got["a"], ["item 0", "item 1"])
-                self.assertEqual(got["b"], ["item 2", "item 3", "item 4"])  # sees the batch's earlier session on the same interest
+                self.assertEqual(len(got["a"]), 2)
+                self.assertEqual(len(got["b"]), 3)
+                self.assertTrue(all(q.lower().startswith("item ") for q in got["a"] + got["b"]))
+                self.assertFalse({q.lower() for q in got["a"]} & {q.lower() for q in got["b"]})  # sees the batch's earlier session on the same interest
                 self.assertEqual(ipc.read_writer_status()["state"], "ready")
             finally:
                 os.environ.pop("ELSEWISE_HOME", None)

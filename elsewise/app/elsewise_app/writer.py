@@ -60,6 +60,12 @@ MODELS = {
     "qwen3.5-0.8b": {"repos": ["Qwen/Qwen3.5-0.8B-GGUF", "ggml-org/Qwen3.5-0.8B-GGUF", "unsloth/Qwen3.5-0.8B-GGUF"], "license": "Apache-2.0"},
     "qwen3.5-2b": {"repos": ["Qwen/Qwen3.5-2B-GGUF", "ggml-org/Qwen3.5-2B-GGUF", "unsloth/Qwen3.5-2B-GGUF"], "license": "Apache-2.0"},
     "qwen3.5-4b": {"repos": ["Qwen/Qwen3.5-4B-GGUF", "ggml-org/Qwen3.5-4B-GGUF", "unsloth/Qwen3.5-4B-GGUF"], "license": "Apache-2.0"},
+    # Size diagnostic only (about 5.7 GB): does a bigger model of the same family pass?
+    "qwen3.5-9b": {"repos": ["Qwen/Qwen3.5-9B-GGUF", "ggml-org/Qwen3.5-9B-GGUF", "unsloth/Qwen3.5-9B-GGUF"], "license": "Apache-2.0"},
+    # Another family at about 2 GB: Mistral models are often stronger on Western brand and place names.
+    "ministral3-3b": {"repos": ["mistralai/Ministral-3-3B-Instruct-2512-GGUF", "unsloth/Ministral-3-3B-Instruct-2512-GGUF",
+                                "ggml-org/Ministral-3-3B-Instruct-2512-GGUF"], "license": "Apache-2.0",
+                      "sampling": {"temperature": 0.5, "topP": 0.95, "topK": 40}},
 }
 QUANT = re.compile(r"(?i)q4_k_m\.gguf$")
 ALLOWED_HOSTS = ("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com",
@@ -69,11 +75,14 @@ WRITER = {
     "threadsMax": 4,          # never more than this many cores
     "contextTokens": 4096,
     # Qwen's recommended sampling for its small models with thinking off
-    # (laptop run 1: looser settings gave URLs and run-on strings).
+    # (laptop run 1: looser settings gave URLs and run-on strings), except the
+    # presence penalty: 1.5 pushes the model off common tokens, and Qwen notes
+    # high values can cause language mixing; run 5 had garbled names
+    # ("dulgueone", "superseat"). Repeats are filtered after the fact instead.
     "temperature": 0.7,
     "topP": 0.8,
     "topK": 20,
-    "presencePenalty": 1.5,
+    "presencePenalty": 0.0,
     "extra": 3,               # ask for n + 3 searches, keep the first n that pass the filters
     "maxWords": 12,           # longer outputs are dropped (names: NAME_MAX_WORDS)
     "maxChars": 80,
@@ -94,7 +103,7 @@ WRITER = {
 # schema only allows plain ASCII; length is left to the model and filters.
 PROMPT_NAMES = """List the specific things one person looked up on Google during one sitting, in order. Today is {today}.
 
-Each item is the short name they typed for one exact thing: a product model, a brand, a website or app they use for it, a shop, a local place, a show, a team or a person. Not the general word for the interest: people type the name of the exact thing. Each one follows from the one before: the next model up, a rival, the site or app where they read about it or buy it, a part or accessory, a place. Never a URL, a description, a question or a list of words. No health, sexuality, religion, politics or money trouble.
+Each item is the short name they typed for one exact thing: a product model, a brand, a website, forum or app they use for it, a shop, a local place, a show, a team or a person. {oneWordPct}% of the items are a single word. Never a common word on its own (like "coffee" or "apartment"): people type the name of the exact thing. A sitting usually circles one or two specific things: the exact model, a newer version or one close rival, the site or app where people discuss or sell it, a part for it. Only names that really exist. Never a URL, a description, a question or a list of words. No health, sexuality, religion, politics or money trouble.
 
 Examples, for other people:
 {examples}
@@ -265,6 +274,12 @@ def ensure_model(manifest: Dict[str, Any], name: str, progress=None) -> Path:
 
 # ---------------------------------------------------------------- server
 
+def sampling_for(model: str) -> Dict[str, float]:
+    """WRITER's sampling, with the model's own recommended values on top."""
+    base = {k: WRITER[k] for k in ("temperature", "topP", "topK", "presencePenalty")}
+    return dict(base, **(MODELS.get(model, {}).get("sampling") or {}))
+
+
 def _free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -278,8 +293,9 @@ def threads() -> int:
 class Server:
     """llama-server on 127.0.0.1 for the length of one batch."""
 
-    def __init__(self, binary: Path, model: Path) -> None:
+    def __init__(self, binary: Path, model: Path, sampling: Optional[Dict[str, float]] = None) -> None:
         self.binary, self.model = binary, model
+        self.sampling = dict(sampling or sampling_for(""))
         self.port = _free_port()
         self.key = secrets.token_hex(16)
         self.proc: Optional[subprocess.Popen] = None
@@ -333,10 +349,11 @@ class Server:
 
     def chat(self, system: str, user: str, schema: Dict[str, Any], max_tokens: int = 200,
              temperature: Optional[float] = None) -> Tuple[str, Dict[str, Any]]:
+        """temperature: added to the model's own (a hotter retry)."""
         body = {
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "temperature": WRITER["temperature"] if temperature is None else temperature, "top_p": WRITER["topP"], "top_k": WRITER["topK"],
-            "presence_penalty": WRITER["presencePenalty"], "max_tokens": max_tokens,
+            "temperature": self.sampling["temperature"] + (temperature or 0.0), "top_p": self.sampling["topP"],
+            "top_k": self.sampling["topK"], "presence_penalty": self.sampling["presencePenalty"], "max_tokens": max_tokens,
             "response_format": {"type": "json_schema", "json_schema": {"name": "searches", "schema": schema}},
             "chat_template_kwargs": {"enable_thinking": False},
         }
@@ -394,6 +411,11 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]], k: Optio
         # and sometimes made up (round 10).
         lines.append("Names they read on pages about it earlier (current; use some of them): " + ", ".join(names) + ".")
     lines.append(f"Don't use the general word for it on its own (\"{str(task['interest']).lower()}\").")
+    taken = [x for x in task.get("taken") or [] if isinstance(x, str)][-WRITER["historyPerInterest"]:]
+    if taken:
+        # Personas sharing an interest wrote the same stock list (round 11:
+        # "the same topic lists come back weeks later, reshuffled").
+        lines.append("Other people already looked these up, so pick different things: " + "; ".join(taken) + ".")
     earlier = [x for x in task.get("earlier") or [] if isinstance(x, str)][-WRITER["historyPerInterest"]:]
     if earlier:
         lines.append("What they already looked up on this interest, oldest first (don't repeat any; go further or sideways from where they left off): " + "; ".join(earlier) + ".")
@@ -458,12 +480,12 @@ def generic(q: str, interest: str) -> bool:
 
 def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = None, style: Optional[Dict[str, Any]] = None,
           rng: Optional[random.Random] = None, year: Optional[int] = None, interest: str = "",
-          read: Optional[List[str]] = None) -> List[str]:
+          read: Optional[List[str]] = None, taken: Optional[List[str]] = None) -> List[str]:
     """The model's answer -> up to n clean searches (fewer if some are unusable).
     A short answer is topped up with names the persona read on pages about the
     interest and hasn't looked up yet (people search names they just saw:
     Eickhoff et al. 2015)."""
-    seen = {e.strip().lower() for e in earlier} | EXAMPLE
+    seen = {e.strip().lower() for e in earlier} | {e.strip().lower() for e in taken or []} | EXAMPLE
     banned_names = {x.lower() for x in names or [] if x}
     st = style_numbers(style) if style else None
     terse = bool(st and st["meanWords"] < 2.5)
@@ -485,21 +507,33 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
             continue
         if interest and generic(q, interest):
             continue
-        if st and rng and rng.random() < st["lowerPct"] / 100:
-            q = q.lower()
         seen.add(q.lower())
         out.append(q)
+    if rng and len(out) > n:
+        # The model's first answers are its most stock ones; a random n of the
+        # good ones, in order, varies sessions on the same interest (round 11).
+        keep = set(rng.sample(range(len(out)), n))
+        out = [q for i, q in enumerate(out) if i in keep]
     for q in read or []:
         if len(out) >= n:
             break
         q = " ".join(str(q).split())
         if not q or len(q) > WRITER["maxChars"] or q.lower() in seen or not q.isascii() or len(q.split()) > max_words or BANNED.search(q):
             continue
-        if st and rng and rng.random() < st["lowerPct"] / 100:
-            q = q.lower()
         seen.add(q.lower())
         out.append(q)
-    return out[:n]
+    return [cased(q, st, rng) for q in out[:n]]
+
+
+def cased(q: str, st: Optional[Dict[str, Any]], rng: Optional[random.Random]) -> str:
+    """Lowercase at the user's own share; otherwise a capital first letter, as
+    phone keyboards type it. Small models write everything lowercase (run 5:
+    100% against a 93% target; the round 8 writer that passed kept a few capitals)."""
+    if not st or not rng:
+        return q
+    if rng.random() < st["lowerPct"] / 100:
+        return q.lower()
+    return q[:1].upper() + q[1:] if q == q.lower() else q
 
 
 def write_session(server: Server, task: Dict[str, Any], style: Optional[Dict[str, Any]]) -> Tuple[List[str], Dict[str, Any], str]:
@@ -516,11 +550,12 @@ def write_session(server: Server, task: Dict[str, Any], style: Optional[Dict[str
         timings = dict(timings, fallback=True)
     first = str(task.get("persona", "")).split(",")[0].strip()
     names = [first] if first and not first[:1].isdigit() else []
-    args = dict(names=names, style=style, rng=rng, interest=str(task.get("interest", "")), read=task.get("names_read_before") or [])
+    args = dict(names=names, style=style, rng=rng, interest=str(task.get("interest", "")), read=task.get("names_read_before") or [],
+                taken=task.get("taken") or [])
     out = parse(text, n, task.get("earlier") or [], **args)
     if not out:  # everything filtered (run 4: a whole session of repeats): one more try, a little hotter
         try:
-            text2, t2 = server.chat(system, user, schema_for(k), max_tokens=40 + 24 * k, temperature=WRITER["temperature"] + 0.2)
+            text2, t2 = server.chat(system, user, schema_for(k), max_tokens=40 + 24 * k, temperature=0.2)
             out = parse(text2, n, task.get("earlier") or [], **args)
             text = text + "\n" + text2
             timings = dict(timings, retry=True, retry_ms=t2.get("predicted_ms"))
@@ -535,18 +570,23 @@ def write_batch(server: Server, tasks: List[Dict[str, Any]], style: Optional[Dic
     """Write a request's sessions in order. Sessions for the same persona and
     interest in one batch see each other, so they develop instead of repeating."""
     history: Dict[str, List[str]] = {}
+    by_interest: Dict[str, List[Tuple[str, str]]] = {}
     out = []
     for t in tasks:
         try:
             n = max(1, min(8, int(t.get("n", 1))))
             key = str(t.get("key", ""))
-            task = {"persona": str(t.get("persona", ""))[:80], "interest": str(t.get("interest", ""))[:80], "n": n,
+            interest = str(t.get("interest", ""))[:80]
+            task = {"persona": str(t.get("persona", ""))[:80], "interest": interest, "n": n,
                     "stage": t.get("stage"), "names_read_before": t.get("names_read_before") or [],
-                    "earlier": [x for x in (t.get("earlier") or []) if isinstance(x, str)] + history.get(key, [])}
+                    "earlier": [x for x in (t.get("earlier") or []) if isinstance(x, str)] + history.get(key, []),
+                    "taken": [x for x in (t.get("taken") or []) if isinstance(x, str)]
+                             + [q for k, q in by_interest.get(interest.lower(), []) if k != key]}
         except (TypeError, ValueError):
             continue
         qs, _, _ = write_session(server, task, style)
         history.setdefault(key, []).extend(qs)
+        by_interest.setdefault(interest.lower(), []).extend((key, q) for q in qs)
         out.append({"id": t.get("id"), "key": key, "queries": qs})
     return out
 
@@ -605,7 +645,7 @@ class Service:
             else:
                 binary, mpath = ensure_runtime(manifest), ensure_model(manifest, model)
             self.set(**base, state="writing")
-            with Server(binary, mpath) as srv:
+            with Server(binary, mpath, sampling_for(model)) as srv:
                 for f in reqs:
                     body = ipc.read_json(f) or {}
                     results = write_batch(srv, [t for t in body.get("tasks", []) if isinstance(t, dict)][:40], body.get("style"))
@@ -696,11 +736,12 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
         time.sleep(1)
     history: Dict[Tuple[str, str], List[str]] = {}
     rows, raws, gen_tok, gen_ms, pr_tok, pr_ms, short, watts, fallbacks = [], [], 0, 0.0, 0, 0.0, 0, [], 0
-    with Server(binary, mpath) as srv:
+    with Server(binary, mpath, sampling_for(model)) as srv:
         t1 = time.time()
         for task in tasks:
             key = (task["persona"], task["interest"])
-            task = dict(task, earlier=history.get(key, []))
+            taken = [q for (p, i), qs in history.items() if i == task["interest"] and p != task["persona"] for q in qs]
+            task = dict(task, earlier=history.get(key, []), taken=taken)
             qs, tm, text = write_session(srv, task, style)
             raws.append({"id": task["id"], "raw": text})
             if len(qs) < int(task["n"]):

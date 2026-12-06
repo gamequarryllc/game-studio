@@ -51,6 +51,13 @@ export function wantedTasks(personas, data, rng, now, written = {}) {
   const queue = written.queue || {};
   const pending = written.pending || {};
   const tasks = [];
+  // What the other personas searched, or have queued, on the same interest:
+  // the writer is asked to pick different things (round 11: personas sharing
+  // an interest wrote the same stock list, "reshuffled").
+  const taken = (learnKey, pid) => (personas || [])
+    .filter((o) => o.id !== pid)
+    .flatMap((o) => [...(o.byKey?.[learnKey] || []), ...(queue[writtenKey(o.id, learnKey)] || []).flatMap((s) => s.queries.map((q) => q.toLowerCase()))])
+    .slice(-WRITTEN.history);
   for (const p of personas || []) {
     const keys = [];
     if (p.arc) keys.push({ learnKey: `arc:${p.arc.arcId}`, label: p.arc.label, stage: p.arc.stage || null });
@@ -76,6 +83,7 @@ export function wantedTasks(personas, data, rng, now, written = {}) {
           stage: k.stage,
           names_read_before: (p.learned?.[k.learnKey] || []).slice().sort((a, b) => b.n - a.n).slice(0, WRITTEN.names).map((x) => x.term),
           earlier: [...(p.byKey?.[k.learnKey] || []), ...queued].slice(-WRITTEN.history),
+          taken: taken(k.learnKey, p.id),
           n: Math.max(1, sampleQueryCount(rng)),
         });
       }
