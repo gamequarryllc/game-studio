@@ -1021,7 +1021,7 @@
       ],
       "verified": "n/a",
       "added": "2026-12-06",
-      "notes": "Laptop run 1 (2026-12-06, 4-core 2020 Intel laptop, CPU, 4 threads): 0.8B 1.2-1.3 s per session, 1.1 GB peak; 2B 2.1-2.2 s, 2.0 GB. Raw quality weak before the prompt and filter changes. Small models not yet judged."
+      "notes": "Round 9 (laptop run 2, prompt v2): Qwen 3.5 4B J 0.97 (held-out 0.98, pollution 0), 2B J 0.97: still caught. Their searches averaged 3.6-3.9 words of consumer phrasing vs the owner's 1.4; the large-model writer that passed averaged 1.5 words, 57% single names. Prompt v3 asks for names of things with word caps (see writer-word-caps). Run 1: 0.8B 1.2-1.3 s/session, 1.1 GB; 2B 2.1-2.2 s, 2.0 GB. Run 2: 2B 3 s, 2 GB; 4B 9-10 s, 5 GB peak (4 threads, CPU)."
     },
     {
       "id": "writer-sampling",
@@ -1044,6 +1044,31 @@
       "verified": "cited",
       "added": "2026-12-06",
       "notes": "To be tuned against the judge."
+    },
+    {
+      "id": "writer-word-caps",
+      "area": "Detection resistance",
+      "finding": "Round 9: small models ignored length instructions and wrote 3.6-3.9-word shopping phrases for an owner who types 1.4 words; the AI judge named 'two distinct voices' as its strongest tell.",
+      "ourValue": "Each written search gets a word cap enforced by the JSON schema: 1 word with the user's own one-word share, otherwise 2 + Poisson so the rest average the user's remaining length (at most 8). For users whose searches average under 2.5 words, consumer-guide words (best, under $N, near me, cheap, review, price, cost) are dropped; under 2.2 words the prompt's examples are terse names. Years other than this one and next are dropped. Lowercased at the user's own lowercase share.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def word_caps"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "SHOPPY = "
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "EXAMPLES_TERSE"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06",
+      "notes": "The 2.5 and 2.2 word thresholds are first guesses."
     },
     {
       "id": "written-session-queue",

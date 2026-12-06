@@ -42,8 +42,10 @@ class WriterTest(unittest.TestCase):
         task = {"persona": "Grace, 21, early career", "interest": "Drones", "n": 3,
                 "names_read_before": ["DJI Mini 4 Pro"], "earlier": ["fpv drone"]}
         system, user = writer.build_prompt(task, {"meanWords": 2.4, "oneWord": 0.31, "lower": 0.95, "question": 0.05})
-        self.assertIn("2.4 words", system)
-        self.assertIn("31% are a single word", system)
+        self.assertIn("is paperwhite waterproof", system)  # plain examples for a user who types 2.4 words
+        terse, _ = writer.build_prompt(task, {"meanWords": 1.4, "oneWord": 0.76, "lower": 0.93, "question": 0})
+        self.assertIn('"kobo clara bw"', terse)
+        self.assertIn("Today is", system)
         self.assertIn("exactly 3 strings", system)
         self.assertNotIn("Grace", user)
         self.assertIn("DJI Mini 4 Pro", user)
@@ -70,6 +72,33 @@ class WriterTest(unittest.TestCase):
         self.assertNotIn("Darnell", user + system)
         self.assertIn("22, early career", user)
         self.assertIn("exactly 4 strings", system)
+
+    def test_word_caps_follow_the_users_lengths(self) -> None:
+        import random as _r
+        caps = writer.word_caps(_r.Random(1), 4000, {"meanWords": 1.4, "oneWord": 0.76})
+        self.assertAlmostEqual(caps.count(1) / len(caps), 0.76, delta=0.03)
+        self.assertLessEqual(max(caps), writer.WRITER["maxWords"])
+        plain = writer.word_caps(_r.Random(1), 4000, {"meanWords": 3.0, "oneWord": 0.2})
+        self.assertGreater(sum(plain) / len(plain), sum(caps) / len(caps))
+
+    def test_schema_caps_words_per_position(self) -> None:
+        import re as _re
+        s = writer.schema_for(3, [1, 2, 3])
+        pats = [_re.compile(x["pattern"]) for x in s["prefixItems"]]
+        self.assertTrue(pats[0].match("dji"))
+        self.assertFalse(pats[0].match("dji neo"))
+        self.assertTrue(pats[1].match("dji neo"))
+        self.assertFalse(pats[1].match("dji neo 2"))
+        self.assertTrue(pats[2].match("dji neo 2"))
+        self.assertFalse(pats[2].match("google.com/x"))
+
+    def test_parse_drops_old_years_and_shopping_phrases_for_terse_users(self) -> None:
+        import random as _r
+        text = json.dumps(["best drones 2024", "dji neo 2026", "drones near me", "dji neo", "Mini 5 Pro", "drone prices"])
+        terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 1.0}
+        self.assertEqual(writer.parse(text, 6, [], None, terse, _r.Random(1), 2026), ["dji neo 2026", "dji neo", "mini 5 pro"])
+        plain = {"meanWords": 3.0, "oneWord": 0.2, "lower": 0.0}
+        self.assertEqual(writer.parse(text, 6, [], None, plain, _r.Random(1), 2026), ["dji neo 2026", "drones near me", "dji neo", "Mini 5 Pro", "drone prices"])
 
     def test_schema_fixes_the_count_and_rules_out_url_characters(self) -> None:
         import re as _re
