@@ -1,5 +1,5 @@
 {
-  "_about": "Everyday interests a persona can hold. 'adLabels' are words ad platforms tend to use for the same interest; they let measurement tell injected topics from real ones. 'ages' lists the age bands the interest is common in (empty = all). 'hours' is the part of the day people tend to read about it (Curious Rhythms, ICWSM 2024 found strong topic-by-hour patterns). Queries are kept short on purpose: real queries average about 2.8 words (Jansen, Booth and Spink 2009). 'areas' group topics that sit near each other: personas start next to the user's own topics and branch out through shared areas. 'keywords' are words a person's own searches use for the interest; only the extension, on your computer, compares them with your history to find your own topics (and so the topics next to them).",
+  "_about": "Everyday interests a persona can hold. 'adLabels' are words ad platforms tend to use for the same interest; they let measurement tell injected topics from real ones. 'ages' lists the age bands the interest is common in (empty = all). 'hours' is the part of the day people tend to read about it (Curious Rhythms, ICWSM 2024 found strong topic-by-hour patterns). Queries are kept short on purpose: real queries average about 2.8 words (Jansen, Booth and Spink 2009). 'areas' group topics that sit near each other: personas start next to the user's own topics and branch out through shared areas. 'keywords' are words a person's own searches use for the interest; only the extension, on your computer, compares them with your history to find your own topics (and so the topics next to them). 'iab' is the closest category in the IAB Tech Lab Content Taxonomy 3.1 (CC BY 3.0, github.com/InteractiveAdvertisingBureau/Taxonomies). The catalogue was widened from that public taxonomy (round 17) so personas can sit near any user's interests, not only the ones we happened to pick.",
   "topics": [
     {
       "id": "cycling",
@@ -38,7 +38,8 @@
         "cycling",
         "strava",
         "peloton"
-      ]
+      ],
+      "iab": "492"
     },
     {
       "id": "home-cooking",
@@ -72,7 +73,8 @@
         "recipes",
         "instant pot",
         "air fryer"
-      ]
+      ],
+      "iab": "216"
     },
     {
       "id": "kpop",
@@ -105,7 +107,8 @@
         "kpop",
         "bts",
         "blackpink"
-      ]
+      ],
+      "iab": "349"
     },
     {
       "id": "fishing",
@@ -138,7 +141,8 @@
         "fishing",
         "lure",
         "bass"
-      ]
+      ],
+      "iab": "511"
     },
     {
       "id": "gardening",
@@ -173,7 +177,8 @@
         "garden",
         "tomato",
         "seeds"
-      ]
+      ],
+      "iab": "275"
     },
     {
       "id": "pc-gaming",
@@ -209,7 +214,8 @@
         "nvidia",
         "rtx",
         "gaming"
-      ]
+      ],
+      "iab": "684"
     },
     {
       "id": "running",
@@ -243,7 +249,8 @@
         "running",
         "marathon",
         "5k"
-      ]
+      ],
+      "iab": "227"
     },
     {
       "id": "home-diy",
@@ -278,7 +285,8 @@
         "drill",
         "drywall",
         "diy"
-      ]
+      ],
+      "iab": "280"
     },
     {
       "id": "coffee",
@@ -311,7 +319,8 @@
       "keywords": [
         "coffee",
         "espresso"
-      ]
+      ],
+      "iab": "222"
     },
     {
       "id": "birdwatching",
@@ -342,7 +351,8 @@
       "keywords": [
         "bird",
         "birding"
-      ]
+      ],
+      "iab": "259"
     },
     {
       "id": "streaming-tv",
@@ -371,7 +381,8 @@
         "hulu",
         "season",
         "episode"
-      ]
+      ],
+      "iab": "640"
     },
     {
       "id": "nba",
@@ -402,7 +413,8 @@
       "keywords": [
         "nba",
         "basketball"
-      ]
+      ],
+      "iab": "547"
     },
     {
       "id": "golf",
@@ -433,7 +445,8 @@
       ],
       "keywords": [
         "golf"
-      ]
+      ],
+      "iab": "512"
     },
     {
       "id": "photography",
@@ -468,7 +481,8 @@
         "camera",
         "lens",
         "photography"
-      ]
+      ],
+      "iab": "255"
     },
     {
       "id": "board-games",
@@ -498,7 +512,8 @@
       "keywords": [
         "board game",
         "catan"
-      ]
+      ],
+      "iab": "270"
     },
     {
       "id": "knitting",
@@ -531,7 +546,8 @@
         "knit",
         "yarn",
         "crochet"
-      ]
+      ],
+      "iab": "253"
     },
     {
       "id": "camping",
@@ -565,7 +581,8 @@
         "camping",
         "tent",
         "campground"
-      ]
+      ],
+      "iab": "677"
     },
     {
       "id": "classic-cars",
@@ -595,7 +612,8 @@
       "keywords": [
         "mustang",
         "classic car"
-      ]
+      ],
+      "iab": "19"
     },
     {
       "id": "personal-finance",
@@ -630,7 +648,8 @@
         "etf",
         "index fund",
         "stocks"
-      ]
+      ],
+      "iab": "391"
     },
     {
       "id": "yoga",
@@ -662,7 +681,8 @@
       ],
       "keywords": [
         "yoga"
-      ]
+      ],
+      "iab": "225"
     },
     {
       "id": "wine",
@@ -695,7 +715,8 @@
       ],
       "keywords": [
         "wine"
-      ]
+      ],
+      "iab": "211"
     },
     {
       "id": "smart-home",
@@ -728,7 +749,8 @@
         "alexa",
         "thermostat",
         "home assistant"
-      ]
+      ],
+      "iab": "277"
     },
     {
       "id": "baking",
@@ -756,7 +778,8 @@
         "baking",
         "bread",
         "cookies"
-      ]
+      ],
+      "iab": "217"
     },
     {
       "id": "aquarium",
@@ -788,7 +811,8 @@
       "keywords": [
         "aquarium",
         "fish tank"
-      ]
+      ],
+      "iab": "426"
     },
     {
       "id": "true-crime",
@@ -816,7 +840,8 @@
       ],
       "keywords": [
         "true crime"
-      ]
+      ],
+      "iab": "KHPC5A"
     },
     {
       "id": "soccer",
@@ -846,7 +871,8 @@
         "soccer",
         "premier league",
         "fifa"
-      ]
+      ],
+      "iab": "533"
     },
     {
       "id": "cruises",
@@ -874,7 +900,8 @@
       ],
       "keywords": [
         "cruise"
-      ]
+      ],
+      "iab": "678"
     },
     {
       "id": "woodworking",
@@ -906,7 +933,8 @@
       "keywords": [
         "woodworking",
         "table saw"
-      ]
+      ],
+      "iab": "257"
     },
     {
       "id": "anime",
@@ -935,7 +963,8 @@
       "keywords": [
         "anime",
         "manga"
-      ]
+      ],
+      "iab": "641"
     },
     {
       "id": "skincare",
@@ -966,7 +995,8 @@
         "skincare",
         "retinol",
         "moisturizer"
-      ]
+      ],
+      "iab": "559"
     },
     {
       "id": "grilling",
@@ -1000,7 +1030,8 @@
         "grill",
         "bbq",
         "smoker"
-      ]
+      ],
+      "iab": "215"
     },
     {
       "id": "genealogy",
@@ -1028,7 +1059,8 @@
       "keywords": [
         "ancestry",
         "genealogy"
-      ]
+      ],
+      "iab": "273"
     },
     {
       "id": "programming",
@@ -1072,7 +1104,8 @@
         "typescript",
         "api",
         "linux"
-      ]
+      ],
+      "iab": "631"
     },
     {
       "id": "home-network",
@@ -1117,7 +1150,8 @@
         "homelab",
         "modem",
         "vpn"
-      ]
+      ],
+      "iab": "600"
     },
     {
       "id": "smartphones",
@@ -1154,7 +1188,8 @@
         "phone",
         "esim",
         "ios"
-      ]
+      ],
+      "iab": "635"
     },
     {
       "id": "ai-tools",
@@ -1196,7 +1231,8 @@
         "midjourney",
         "ollama",
         "ai"
-      ]
+      ],
+      "iab": "597"
     },
     {
       "id": "3d-printing",
@@ -1239,7 +1275,8 @@
         "ender",
         "resin",
         "stl"
-      ]
+      ],
+      "iab": "603"
     },
     {
       "id": "tech-careers",
@@ -1283,7 +1320,8 @@
         "it support",
         "cissp",
         "security+"
-      ]
+      ],
+      "iab": "123"
     },
     {
       "id": "ev-cars",
@@ -1327,7 +1365,8 @@
         "ioniq",
         "model 3",
         "model y"
-      ]
+      ],
+      "iab": "22"
     },
     {
       "id": "hiking",
@@ -1369,7 +1408,8 @@
         "alltrails",
         "trekking",
         "backpack"
-      ]
+      ],
+      "iab": "159"
     },
     {
       "id": "guitar",
@@ -1404,7 +1444,8 @@
         "gibson",
         "amp",
         "ukulele"
-      ]
+      ],
+      "iab": "243"
     },
     {
       "id": "motorcycles",
@@ -1446,7 +1487,8 @@
         "kawasaki",
         "ducati",
         "dirt bike"
-      ]
+      ],
+      "iab": "27"
     },
     {
       "id": "formula-1",
@@ -1488,7 +1530,8 @@
         "hamilton",
         "ferrari",
         "mclaren"
-      ]
+      ],
+      "iab": "518"
     },
     {
       "id": "chess",
@@ -1521,7 +1564,8 @@
         "lichess",
         "gambit",
         "elo"
-      ]
+      ],
+      "iab": "269"
     },
     {
       "id": "scifi-books",
@@ -1558,7 +1602,8 @@
         "novel",
         "goodreads",
         "libby"
-      ]
+      ],
+      "iab": "652"
     },
     {
       "id": "travel-points",
@@ -1598,7 +1643,8 @@
         "precheck",
         "amex",
         "sapphire"
-      ]
+      ],
+      "iab": "672"
     },
     {
       "id": "houseplants",
@@ -1633,7 +1679,8 @@
         "succulent",
         "philodendron",
         "grow light"
-      ]
+      ],
+      "iab": "275"
     },
     {
       "id": "fantasy-football",
@@ -1674,7 +1721,8 @@
         "quarterback",
         "touchdown",
         "sleeper"
-      ]
+      ],
+      "iab": "508"
     },
     {
       "id": "video-editing",
@@ -1714,7 +1762,8 @@
         "final cut",
         "editing",
         "capcut"
-      ]
+      ],
+      "iab": "268"
     },
     {
       "id": "drones",
@@ -1754,7 +1803,2784 @@
         "fpv",
         "part 107",
         "quadcopter"
-      ]
+      ],
+      "iab": "632"
+    },
+    {
+      "id": "cybersecurity",
+      "label": "Cybersecurity and privacy",
+      "adLabels": [
+        "computer security",
+        "VPN services",
+        "password managers"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "evening",
+      "areas": [
+        "tech"
+      ],
+      "queries": [
+        "password manager",
+        "yubikey",
+        "have i been pwned",
+        "2fa app",
+        "signal app",
+        "comptia security+",
+        "ransomware attack",
+        "pfsense",
+        "phishing email examples",
+        "browser fingerprinting"
+      ],
+      "keywords": [
+        "vpn",
+        "malware",
+        "phishing",
+        "password manager",
+        "firewall",
+        "encryption",
+        "antivirus",
+        "2fa",
+        "ransomware",
+        "yubikey"
+      ],
+      "iab": "618"
+    },
+    {
+      "id": "laptops",
+      "label": "Laptops",
+      "adLabels": [
+        "laptops",
+        "notebook computers",
+        "computer hardware"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "tech"
+      ],
+      "queries": [
+        "macbook air",
+        "thinkpad x1 carbon",
+        "framework laptop",
+        "laptop battery life",
+        "dell xps",
+        "chromebook plus",
+        "laptop cooling pad"
+      ],
+      "keywords": [
+        "laptop",
+        "macbook",
+        "thinkpad",
+        "chromebook",
+        "ultrabook",
+        "zenbook"
+      ],
+      "iab": "630"
+    },
+    {
+      "id": "wearables",
+      "label": "Smartwatches and wearables",
+      "adLabels": [
+        "wearable technology",
+        "smartwatches",
+        "fitness trackers"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "evening",
+      "areas": [
+        "tech",
+        "fitness"
+      ],
+      "queries": [
+        "apple watch bands",
+        "garmin forerunner",
+        "oura ring",
+        "fitbit charge",
+        "whoop band",
+        "smartwatch battery life"
+      ],
+      "keywords": [
+        "apple watch",
+        "garmin",
+        "fitbit",
+        "oura",
+        "smartwatch",
+        "whoop"
+      ],
+      "iab": "637"
+    },
+    {
+      "id": "home-theater",
+      "label": "Home theater",
+      "adLabels": [
+        "home entertainment systems",
+        "televisions",
+        "audio equipment"
+      ],
+      "ages": [
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64"
+      ],
+      "hours": "evening",
+      "areas": [
+        "tech",
+        "home",
+        "media"
+      ],
+      "queries": [
+        "lg oled tv",
+        "sonos arc ultra",
+        "4k projector",
+        "dolby atmos speakers",
+        "rtings",
+        "denon receiver",
+        "tv wall mount"
+      ],
+      "keywords": [
+        "soundbar",
+        "oled",
+        "projector",
+        "atmos",
+        "av receiver",
+        "sonos"
+      ],
+      "iab": "634"
+    },
+    {
+      "id": "virtual-reality",
+      "label": "Virtual reality",
+      "adLabels": [
+        "virtual reality",
+        "VR headsets",
+        "VR games"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44"
+      ],
+      "hours": "night",
+      "areas": [
+        "tech",
+        "games"
+      ],
+      "queries": [
+        "meta quest",
+        "beat saber",
+        "quest games",
+        "steamvr games",
+        "vr headset strap",
+        "gorilla tag"
+      ],
+      "keywords": [
+        "vr headset",
+        "oculus",
+        "vision pro",
+        "steamvr",
+        "beat saber"
+      ],
+      "iab": "639"
+    },
+    {
+      "id": "tablets-ereaders",
+      "label": "Tablets and e-readers",
+      "adLabels": [
+        "tablets",
+        "e-readers",
+        "ebooks"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "tech",
+        "media"
+      ],
+      "queries": [
+        "ipad air",
+        "kindle paperwhite",
+        "kobo libra colour",
+        "remarkable paper pro",
+        "ipad mini",
+        "kindle scribe"
+      ],
+      "keywords": [
+        "ipad",
+        "kindle",
+        "kobo",
+        "e-reader",
+        "boox"
+      ],
+      "iab": "636"
+    },
+    {
+      "id": "rc-cars",
+      "label": "RC cars",
+      "adLabels": [
+        "radio control",
+        "hobby vehicles",
+        "RC cars"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "evening",
+      "areas": [
+        "making",
+        "tech",
+        "cars"
+      ],
+      "queries": [
+        "traxxas maxx",
+        "arrma kraton",
+        "rc crawler",
+        "lipo battery charger",
+        "axial scx24",
+        "rc track near me"
+      ],
+      "keywords": [
+        "traxxas",
+        "arrma",
+        "rc car",
+        "rc crawler"
+      ],
+      "iab": "245"
+    },
+    {
+      "id": "startups",
+      "label": "Startups",
+      "adLabels": [
+        "startups",
+        "entrepreneurship",
+        "small business software"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "morning",
+      "areas": [
+        "money",
+        "tech"
+      ],
+      "queries": [
+        "y combinator",
+        "pitch deck template",
+        "seed round",
+        "product hunt",
+        "stripe atlas",
+        "saas pricing"
+      ],
+      "keywords": [
+        "founder",
+        "seed round",
+        "venture capital",
+        "saas",
+        "pitch deck"
+      ],
+      "iab": "61"
+    },
+    {
+      "id": "remote-work",
+      "label": "Working from home",
+      "adLabels": [
+        "remote working",
+        "home office furniture",
+        "productivity software"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "morning",
+      "areas": [
+        "tech",
+        "everyday",
+        "home"
+      ],
+      "queries": [
+        "standing desk",
+        "we work remotely",
+        "home office chair",
+        "monitor arm",
+        "coworking space near me",
+        "notion templates"
+      ],
+      "keywords": [
+        "remote jobs",
+        "remote work",
+        "standing desk",
+        "home office",
+        "coworking",
+        "wfh"
+      ],
+      "iab": "130"
+    },
+    {
+      "id": "robotics",
+      "label": "Arduino and robotics",
+      "adLabels": [
+        "robotics",
+        "electronics kits",
+        "microcontrollers"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "evening",
+      "areas": [
+        "tech",
+        "making"
+      ],
+      "queries": [
+        "arduino uno",
+        "esp32 projects",
+        "servo motor",
+        "first robotics",
+        "soldering iron",
+        "raspberry pi pico"
+      ],
+      "keywords": [
+        "arduino",
+        "esp32",
+        "servo",
+        "robot kit",
+        "microcontroller",
+        "soldering"
+      ],
+      "iab": "638"
+    },
+    {
+      "id": "interior-design",
+      "label": "Interior decorating",
+      "adLabels": [
+        "interior decorating",
+        "home furnishings",
+        "furniture"
+      ],
+      "ages": [
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64"
+      ],
+      "hours": "evening",
+      "areas": [
+        "home"
+      ],
+      "queries": [
+        "west elm",
+        "living room rug",
+        "benjamin moore",
+        "ikea kallax",
+        "floating shelves",
+        "wayfair",
+        "curtain rods"
+      ],
+      "keywords": [
+        "rug",
+        "sofa",
+        "decor",
+        "paint color",
+        "wayfair",
+        "west elm"
+      ],
+      "iab": "283"
+    },
+    {
+      "id": "lawn-care",
+      "label": "Lawn and landscaping",
+      "adLabels": [
+        "landscaping",
+        "lawn care",
+        "outdoor power equipment"
+      ],
+      "ages": [
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "morning",
+      "areas": [
+        "home",
+        "outdoors"
+      ],
+      "queries": [
+        "lawn aeration",
+        "grass seed",
+        "ego mower",
+        "lawn fertilizer schedule",
+        "sprinkler system",
+        "mulch delivery"
+      ],
+      "keywords": [
+        "lawn",
+        "mower",
+        "mulch",
+        "grass seed",
+        "sprinkler",
+        "landscaping"
+      ],
+      "iab": "284"
+    },
+    {
+      "id": "home-appliances",
+      "label": "Home appliances",
+      "adLabels": [
+        "home appliances",
+        "kitchen appliances",
+        "vacuum cleaners"
+      ],
+      "ages": [
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "home"
+      ],
+      "queries": [
+        "air fryer",
+        "roborock",
+        "dyson stick vacuum",
+        "bosch dishwasher",
+        "front load washer",
+        "instant pot"
+      ],
+      "keywords": [
+        "air fryer",
+        "dishwasher",
+        "robot vacuum",
+        "roomba",
+        "dyson"
+      ],
+      "iab": "278"
+    },
+    {
+      "id": "home-security",
+      "label": "Home security",
+      "adLabels": [
+        "home security",
+        "security cameras",
+        "alarm systems"
+      ],
+      "ages": [
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64"
+      ],
+      "hours": "evening",
+      "areas": [
+        "home",
+        "tech"
+      ],
+      "queries": [
+        "video doorbell",
+        "simplisafe",
+        "eufy camera",
+        "wyze cam",
+        "outdoor security camera",
+        "smart lock"
+      ],
+      "keywords": [
+        "doorbell camera",
+        "security camera",
+        "simplisafe",
+        "eufy",
+        "wyze",
+        "alarm system"
+      ],
+      "iab": "281"
+    },
+    {
+      "id": "hosting",
+      "label": "Dinner parties and entertaining",
+      "adLabels": [
+        "home entertaining",
+        "party supplies",
+        "tableware"
+      ],
+      "ages": [
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "home",
+        "food",
+        "social"
+      ],
+      "queries": [
+        "charcuterie board",
+        "dinner party menu",
+        "outdoor string lights",
+        "punch bowl",
+        "cocktail recipes",
+        "folding tables"
+      ],
+      "keywords": [
+        "charcuterie",
+        "dinner party",
+        "entertaining",
+        "party planning"
+      ],
+      "iab": "279"
+    },
+    {
+      "id": "apartment-hunting",
+      "label": "Apartment hunting",
+      "adLabels": [
+        "apartments",
+        "rentals",
+        "renters insurance"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44"
+      ],
+      "hours": "evening",
+      "areas": [
+        "home",
+        "everyday"
+      ],
+      "queries": [
+        "apartments near me",
+        "zillow rentals",
+        "renters insurance",
+        "lease renewal",
+        "apartments.com",
+        "security deposit"
+      ],
+      "keywords": [
+        "apartment",
+        "lease",
+        "renters insurance",
+        "landlord",
+        "sublet"
+      ],
+      "iab": "452"
+    },
+    {
+      "id": "world-cuisines",
+      "label": "World cuisines",
+      "adLabels": [
+        "world cuisines",
+        "recipes",
+        "international food"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "food"
+      ],
+      "queries": [
+        "birria tacos",
+        "ramen recipe",
+        "pho near me",
+        "shakshuka",
+        "butter chicken",
+        "pad see ew"
+      ],
+      "keywords": [
+        "ramen",
+        "pho",
+        "tacos",
+        "sushi",
+        "birria"
+      ],
+      "iab": "214"
+    },
+    {
+      "id": "vegetarian",
+      "label": "Vegetarian cooking",
+      "adLabels": [
+        "vegetarian diets",
+        "plant-based food",
+        "recipes"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "evening",
+      "areas": [
+        "food",
+        "wellness"
+      ],
+      "queries": [
+        "tofu recipes",
+        "lentil soup",
+        "tempeh",
+        "chickpea curry",
+        "impossible burger",
+        "nutritional yeast"
+      ],
+      "keywords": [
+        "vegetarian",
+        "vegan",
+        "tofu",
+        "plant based",
+        "tempeh",
+        "lentil"
+      ],
+      "iab": "213"
+    },
+    {
+      "id": "restaurants",
+      "label": "Eating out",
+      "adLabels": [
+        "dining out",
+        "restaurants",
+        "food delivery"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "food",
+        "social"
+      ],
+      "queries": [
+        "restaurants near me",
+        "resy",
+        "opentable",
+        "brunch near me",
+        "michelin guide",
+        "happy hour near me"
+      ],
+      "keywords": [
+        "restaurant",
+        "brunch",
+        "resy",
+        "opentable",
+        "yelp",
+        "reservation"
+      ],
+      "iab": "218"
+    },
+    {
+      "id": "tea",
+      "label": "Tea",
+      "adLabels": [
+        "non-alcoholic beverages",
+        "tea",
+        "kitchen gadgets"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "morning",
+      "areas": [
+        "food",
+        "everyday"
+      ],
+      "queries": [
+        "matcha whisk",
+        "oolong tea",
+        "loose leaf tea",
+        "gongfu tea set",
+        "electric kettle",
+        "sencha"
+      ],
+      "keywords": [
+        "matcha",
+        "oolong",
+        "loose leaf",
+        "tea",
+        "gongfu",
+        "sencha"
+      ],
+      "iab": "222"
+    },
+    {
+      "id": "meal-prep",
+      "label": "Meal prep",
+      "adLabels": [
+        "healthy cooking",
+        "meal kits",
+        "food storage"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "food",
+        "fitness"
+      ],
+      "queries": [
+        "meal prep containers",
+        "high protein meals",
+        "overnight oats",
+        "sheet pan dinner",
+        "macro calculator",
+        "chicken thigh recipes"
+      ],
+      "keywords": [
+        "meal prep",
+        "high protein",
+        "overnight oats",
+        "food containers"
+      ],
+      "iab": "221"
+    },
+    {
+      "id": "weightlifting",
+      "label": "Weightlifting",
+      "adLabels": [
+        "weightlifting",
+        "gym equipment",
+        "sports nutrition"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "evening",
+      "areas": [
+        "fitness",
+        "sports"
+      ],
+      "queries": [
+        "5x5 program",
+        "rogue barbell",
+        "creatine monohydrate",
+        "squat rack",
+        "deadlift form",
+        "gym near me"
+      ],
+      "keywords": [
+        "deadlift",
+        "squat",
+        "barbell",
+        "creatine",
+        "powerlifting",
+        "bench press"
+      ],
+      "iab": "544"
+    },
+    {
+      "id": "swimming",
+      "label": "Swimming",
+      "adLabels": [
+        "swimming",
+        "swimwear",
+        "fitness"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "morning",
+      "areas": [
+        "fitness",
+        "sports"
+      ],
+      "queries": [
+        "lap swimming",
+        "swim goggles",
+        "freestyle breathing",
+        "pool near me",
+        "open water swim",
+        "speedo jammers"
+      ],
+      "keywords": [
+        "swim",
+        "goggles",
+        "freestyle",
+        "lap pool",
+        "speedo",
+        "open water"
+      ],
+      "iab": "537"
+    },
+    {
+      "id": "tennis",
+      "label": "Tennis",
+      "adLabels": [
+        "tennis",
+        "racquet sports",
+        "sports equipment"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "sports",
+        "fitness"
+      ],
+      "queries": [
+        "wilson pro staff",
+        "tennis lessons near me",
+        "us open tickets",
+        "pickleball paddle",
+        "atp rankings",
+        "tennis shoes"
+      ],
+      "keywords": [
+        "tennis",
+        "racquet",
+        "wimbledon",
+        "us open",
+        "pickleball"
+      ],
+      "iab": "539"
+    },
+    {
+      "id": "baseball",
+      "label": "Baseball",
+      "adLabels": [
+        "baseball",
+        "MLB",
+        "sports tickets"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "sports"
+      ],
+      "queries": [
+        "mlb scores",
+        "world series",
+        "baseball savant",
+        "mlb the show",
+        "spring training",
+        "mlb tv"
+      ],
+      "keywords": [
+        "mlb",
+        "baseball",
+        "yankees",
+        "dodgers",
+        "world series"
+      ],
+      "iab": "545"
+    },
+    {
+      "id": "nfl",
+      "label": "NFL",
+      "adLabels": [
+        "american football",
+        "NFL",
+        "sports tickets"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "sports"
+      ],
+      "queries": [
+        "nfl scores",
+        "nfl sunday ticket",
+        "nfl draft",
+        "red zone",
+        "nfl standings",
+        "monday night football"
+      ],
+      "keywords": [
+        "nfl",
+        "touchdown",
+        "quarterback"
+      ],
+      "iab": "484"
+    },
+    {
+      "id": "hockey",
+      "label": "Hockey",
+      "adLabels": [
+        "ice hockey",
+        "NHL",
+        "sports tickets"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "sports"
+      ],
+      "queries": [
+        "nhl scores",
+        "stanley cup",
+        "hockey skates",
+        "nhl standings",
+        "beer league hockey",
+        "nhl trade rumors"
+      ],
+      "keywords": [
+        "nhl",
+        "hockey",
+        "stanley cup",
+        "red wings",
+        "goalie"
+      ],
+      "iab": "515"
+    },
+    {
+      "id": "college-sports",
+      "label": "College sports",
+      "adLabels": [
+        "college sports",
+        "NCAA",
+        "sports tickets"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "sports",
+        "social"
+      ],
+      "queries": [
+        "college football rankings",
+        "march madness bracket",
+        "college gameday",
+        "big ten standings",
+        "bowl games",
+        "transfer portal"
+      ],
+      "keywords": [
+        "ncaa",
+        "march madness",
+        "college football",
+        "big ten",
+        "sec football"
+      ],
+      "iab": "487"
+    },
+    {
+      "id": "skiing",
+      "label": "Skiing and snowboarding",
+      "adLabels": [
+        "skiing",
+        "snowboarding",
+        "ski resorts"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "evening",
+      "areas": [
+        "sports",
+        "outdoors",
+        "travel"
+      ],
+      "queries": [
+        "epic pass",
+        "ikon pass",
+        "ski boots",
+        "snow report",
+        "snowboard bindings",
+        "ski resorts near me"
+      ],
+      "keywords": [
+        "ski",
+        "snowboard",
+        "epic pass",
+        "ikon pass",
+        "slopes",
+        "lift ticket"
+      ],
+      "iab": "531"
+    },
+    {
+      "id": "martial-arts",
+      "label": "Martial arts",
+      "adLabels": [
+        "martial arts",
+        "combat sports",
+        "fitness classes"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44"
+      ],
+      "hours": "evening",
+      "areas": [
+        "sports",
+        "fitness"
+      ],
+      "queries": [
+        "bjj gym near me",
+        "muay thai",
+        "ufc results",
+        "karate classes",
+        "bjj gi",
+        "boxing gloves"
+      ],
+      "keywords": [
+        "bjj",
+        "jiu jitsu",
+        "muay thai",
+        "ufc",
+        "karate",
+        "judo"
+      ],
+      "iab": "520"
+    },
+    {
+      "id": "bowling",
+      "label": "Bowling",
+      "adLabels": [
+        "bowling",
+        "bowling equipment",
+        "leagues"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "sports",
+        "social"
+      ],
+      "queries": [
+        "bowling alley near me",
+        "storm bowling ball",
+        "bowling league",
+        "bowling shoes",
+        "hook bowling"
+      ],
+      "keywords": [
+        "bowling",
+        "bowling ball",
+        "bowling alley",
+        "storm bowling"
+      ],
+      "iab": "550"
+    },
+    {
+      "id": "sailing",
+      "label": "Sailing",
+      "adLabels": [
+        "sailing",
+        "boats",
+        "marine equipment"
+      ],
+      "ages": [
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "morning",
+      "areas": [
+        "outdoors",
+        "sports"
+      ],
+      "queries": [
+        "sailing lessons",
+        "asa 101",
+        "sailboat for sale",
+        "catamaran charter",
+        "marina near me",
+        "boat insurance"
+      ],
+      "keywords": [
+        "sailing",
+        "sailboat",
+        "catamaran",
+        "marina",
+        "regatta"
+      ],
+      "iab": "530"
+    },
+    {
+      "id": "paddling",
+      "label": "Kayaking and paddleboarding",
+      "adLabels": [
+        "outdoor activities",
+        "kayaks",
+        "water sports"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "morning",
+      "areas": [
+        "outdoors",
+        "fitness"
+      ],
+      "queries": [
+        "kayak",
+        "inflatable paddle board",
+        "perception kayak",
+        "kayak rental near me",
+        "dry bag",
+        "canoe trip"
+      ],
+      "keywords": [
+        "kayak",
+        "paddle board",
+        "canoe",
+        "paddleboard",
+        "dry bag"
+      ],
+      "iab": "159"
+    },
+    {
+      "id": "rock-music",
+      "label": "Rock music",
+      "adLabels": [
+        "rock music",
+        "concerts",
+        "vinyl records"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "night",
+      "areas": [
+        "music",
+        "media"
+      ],
+      "queries": [
+        "foo fighters tour",
+        "setlist.fm",
+        "record store near me",
+        "turntable",
+        "pearl jam tickets",
+        "vinyl reissue"
+      ],
+      "keywords": [
+        "vinyl",
+        "setlist",
+        "tour dates",
+        "rock band",
+        "record store"
+      ],
+      "iab": "363"
+    },
+    {
+      "id": "hip-hop",
+      "label": "Hip hop",
+      "adLabels": [
+        "hip hop music",
+        "concerts",
+        "music streaming"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44"
+      ],
+      "hours": "night",
+      "areas": [
+        "music",
+        "media"
+      ],
+      "queries": [
+        "kendrick lamar",
+        "tyler the creator tour",
+        "new rap albums",
+        "hot 97",
+        "rolling loud",
+        "j cole"
+      ],
+      "keywords": [
+        "rap",
+        "hip hop",
+        "kendrick",
+        "drake",
+        "mixtape"
+      ],
+      "iab": "355"
+    },
+    {
+      "id": "country-music",
+      "label": "Country music",
+      "adLabels": [
+        "country music",
+        "concerts",
+        "music streaming"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "music"
+      ],
+      "queries": [
+        "morgan wallen tour",
+        "zach bryan",
+        "grand ole opry",
+        "cma awards",
+        "chris stapleton",
+        "country radio"
+      ],
+      "keywords": [
+        "country music",
+        "morgan wallen",
+        "zach bryan",
+        "grand ole opry"
+      ],
+      "iab": "350"
+    },
+    {
+      "id": "movies",
+      "label": "Movies",
+      "adLabels": [
+        "movies",
+        "movie theaters",
+        "streaming"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "night",
+      "areas": [
+        "media",
+        "social"
+      ],
+      "queries": [
+        "letterboxd",
+        "amc showtimes",
+        "a24",
+        "box office",
+        "imdb",
+        "movie theaters near me"
+      ],
+      "keywords": [
+        "movie",
+        "letterboxd",
+        "imdb",
+        "showtimes",
+        "a24",
+        "box office"
+      ],
+      "iab": "324"
+    },
+    {
+      "id": "podcasting",
+      "label": "Podcasting",
+      "adLabels": [
+        "audio production",
+        "microphones",
+        "podcasts"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44"
+      ],
+      "hours": "evening",
+      "areas": [
+        "media",
+        "making"
+      ],
+      "queries": [
+        "shure sm7b",
+        "podcast microphone",
+        "audacity",
+        "riverside fm",
+        "focusrite scarlett",
+        "rode podmic"
+      ],
+      "keywords": [
+        "podcast",
+        "microphone",
+        "audacity",
+        "sm7b",
+        "audio interface"
+      ],
+      "iab": "265"
+    },
+    {
+      "id": "comics",
+      "label": "Comics",
+      "adLabels": [
+        "comics and graphic novels",
+        "manga",
+        "collectibles"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "night",
+      "areas": [
+        "media",
+        "making"
+      ],
+      "queries": [
+        "marvel unlimited",
+        "absolute batman",
+        "image comics",
+        "comic shop near me",
+        "one piece manga",
+        "graphic novels"
+      ],
+      "keywords": [
+        "comic",
+        "marvel",
+        "dc comics",
+        "manga",
+        "graphic novel"
+      ],
+      "iab": "46"
+    },
+    {
+      "id": "reality-tv",
+      "label": "Reality TV",
+      "adLabels": [
+        "reality TV",
+        "streaming",
+        "entertainment news"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "night",
+      "areas": [
+        "media",
+        "social"
+      ],
+      "queries": [
+        "love island",
+        "survivor",
+        "big brother",
+        "below deck",
+        "the traitors",
+        "bravo"
+      ],
+      "keywords": [
+        "love island",
+        "survivor",
+        "big brother",
+        "reality show",
+        "bravo"
+      ],
+      "iab": "651"
+    },
+    {
+      "id": "languages",
+      "label": "Learning a language",
+      "adLabels": [
+        "language learning",
+        "online courses",
+        "education apps"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "morning",
+      "areas": [
+        "everyday",
+        "travel"
+      ],
+      "queries": [
+        "duolingo",
+        "spanish verbs",
+        "italki",
+        "anki",
+        "pimsleur",
+        "language exchange"
+      ],
+      "keywords": [
+        "duolingo",
+        "spanish",
+        "italki",
+        "anki",
+        "pimsleur",
+        "conjugation"
+      ],
+      "iab": "147"
+    },
+    {
+      "id": "online-courses",
+      "label": "Online courses",
+      "adLabels": [
+        "online education",
+        "e-learning",
+        "certifications"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "evening",
+      "areas": [
+        "tech",
+        "everyday"
+      ],
+      "queries": [
+        "coursera",
+        "udemy",
+        "edx",
+        "khan academy",
+        "google career certificates",
+        "linkedin learning"
+      ],
+      "keywords": [
+        "coursera",
+        "udemy",
+        "edx",
+        "khan academy",
+        "online course"
+      ],
+      "iab": "148"
+    },
+    {
+      "id": "parenting",
+      "label": "Parenting",
+      "adLabels": [
+        "parenting",
+        "baby products",
+        "kids activities"
+      ],
+      "ages": [
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "family",
+        "home"
+      ],
+      "queries": [
+        "toddler sleep schedule",
+        "car seat",
+        "baby gate",
+        "daycare near me",
+        "potty training",
+        "kids activities near me"
+      ],
+      "keywords": [
+        "toddler",
+        "stroller",
+        "car seat",
+        "daycare",
+        "potty training",
+        "preschool"
+      ],
+      "iab": "192"
+    },
+    {
+      "id": "cats",
+      "label": "Cats",
+      "adLabels": [
+        "cats",
+        "pet supplies",
+        "pet food"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "pets",
+        "home"
+      ],
+      "queries": [
+        "cat litter",
+        "chewy",
+        "cat tree",
+        "kitten food",
+        "cat breeds",
+        "litter robot"
+      ],
+      "keywords": [
+        "cat",
+        "kitten",
+        "litter",
+        "catnip",
+        "cat tree"
+      ],
+      "iab": "424"
+    },
+    {
+      "id": "dogs",
+      "label": "Dogs",
+      "adLabels": [
+        "dogs",
+        "pet supplies",
+        "pet food"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "pets",
+        "outdoors"
+      ],
+      "queries": [
+        "dog park near me",
+        "chewy",
+        "dog training",
+        "kong toy",
+        "dog groomer",
+        "dog harness"
+      ],
+      "keywords": [
+        "dog",
+        "puppy",
+        "leash",
+        "kibble",
+        "groomer",
+        "dog park"
+      ],
+      "iab": "425"
+    },
+    {
+      "id": "astronomy",
+      "label": "Astronomy",
+      "adLabels": [
+        "space and astronomy",
+        "telescopes",
+        "science"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "night",
+      "areas": [
+        "nature",
+        "tech"
+      ],
+      "queries": [
+        "telescope",
+        "smart telescope",
+        "meteor shower",
+        "night sky tonight",
+        "stellarium",
+        "nasa"
+      ],
+      "keywords": [
+        "telescope",
+        "astronomy",
+        "nasa",
+        "nebula"
+      ],
+      "iab": "472"
+    },
+    {
+      "id": "antiques",
+      "label": "Antiques",
+      "adLabels": [
+        "antiques",
+        "collectibles",
+        "estate sales"
+      ],
+      "ages": [
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "making",
+        "history",
+        "home"
+      ],
+      "queries": [
+        "antique mall near me",
+        "estate sales near me",
+        "worthpoint",
+        "antique mall near me",
+        "mid century modern",
+        "flea market"
+      ],
+      "keywords": [
+        "antique",
+        "estate sale",
+        "worthpoint",
+        "vintage furniture",
+        "flea market"
+      ],
+      "iab": "240"
+    },
+    {
+      "id": "coins-stamps",
+      "label": "Coins and stamps",
+      "adLabels": [
+        "coins and stamps",
+        "collectibles",
+        "precious metals"
+      ],
+      "ages": [
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "making",
+        "history",
+        "money"
+      ],
+      "queries": [
+        "silver eagle",
+        "pcgs",
+        "coin values",
+        "stamp collecting",
+        "apmex",
+        "morgan dollar"
+      ],
+      "keywords": [
+        "numismatic",
+        "pcgs",
+        "stamp collecting",
+        "apmex",
+        "silver eagle"
+      ],
+      "iab": "263"
+    },
+    {
+      "id": "painting",
+      "label": "Painting",
+      "adLabels": [
+        "painting",
+        "art supplies",
+        "art classes"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "crafts",
+        "making"
+      ],
+      "queries": [
+        "acrylic paint set",
+        "watercolor set",
+        "bob ross",
+        "canvas panels",
+        "gouache",
+        "easel"
+      ],
+      "keywords": [
+        "acrylic",
+        "watercolor",
+        "gouache",
+        "oil paint",
+        "easel"
+      ],
+      "iab": "254"
+    },
+    {
+      "id": "drawing",
+      "label": "Drawing",
+      "adLabels": [
+        "drawing and sketching",
+        "art supplies",
+        "digital art"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44"
+      ],
+      "hours": "night",
+      "areas": [
+        "crafts",
+        "making"
+      ],
+      "queries": [
+        "procreate",
+        "sketchbook",
+        "copic markers",
+        "figure drawing",
+        "drawabox",
+        "ipad drawing apps"
+      ],
+      "keywords": [
+        "sketch",
+        "procreate",
+        "drawing",
+        "copic",
+        "sketchbook"
+      ],
+      "iab": "251"
+    },
+    {
+      "id": "jewelry-making",
+      "label": "Jewelry making",
+      "adLabels": [
+        "jewelry making",
+        "craft supplies",
+        "beads"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "crafts",
+        "making"
+      ],
+      "queries": [
+        "jump rings",
+        "polymer clay earrings",
+        "beading supplies",
+        "silversmithing",
+        "jewelry pliers",
+        "etsy jewelry"
+      ],
+      "keywords": [
+        "jewelry making",
+        "beads",
+        "polymer clay",
+        "silversmith",
+        "jump rings"
+      ],
+      "iab": "252"
+    },
+    {
+      "id": "candle-making",
+      "label": "Candle and soap making",
+      "adLabels": [
+        "candle and soap making",
+        "craft supplies",
+        "home fragrance"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "crafts",
+        "home"
+      ],
+      "queries": [
+        "soy wax",
+        "candle wicks",
+        "fragrance oil",
+        "melt and pour soap",
+        "candle jars",
+        "cold process soap"
+      ],
+      "keywords": [
+        "candle",
+        "soy wax",
+        "wick",
+        "soap making",
+        "fragrance oil"
+      ],
+      "iab": "250"
+    },
+    {
+      "id": "sewing",
+      "label": "Sewing",
+      "adLabels": [
+        "needlework",
+        "sewing machines",
+        "fabric"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "crafts",
+        "making"
+      ],
+      "queries": [
+        "brother sewing machine",
+        "sewing patterns",
+        "serger",
+        "fabric store near me",
+        "quilting cotton",
+        "joann"
+      ],
+      "keywords": [
+        "sewing",
+        "serger",
+        "sewing pattern",
+        "quilting"
+      ],
+      "iab": "253"
+    },
+    {
+      "id": "trading-cards",
+      "label": "Trading card games",
+      "adLabels": [
+        "card games",
+        "trading cards",
+        "collectibles"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44"
+      ],
+      "hours": "night",
+      "areas": [
+        "games",
+        "social"
+      ],
+      "queries": [
+        "magic the gathering",
+        "pokemon tcg",
+        "mtg arena",
+        "booster box",
+        "tcgplayer",
+        "card sleeves"
+      ],
+      "keywords": [
+        "mtg",
+        "magic the gathering",
+        "pokemon cards",
+        "tcg",
+        "booster box",
+        "yugioh"
+      ],
+      "iab": "271"
+    },
+    {
+      "id": "tabletop-rpg",
+      "label": "Tabletop role-playing games",
+      "adLabels": [
+        "roleplaying games",
+        "tabletop games",
+        "dice"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44"
+      ],
+      "hours": "night",
+      "areas": [
+        "games",
+        "social"
+      ],
+      "queries": [
+        "dungeons and dragons",
+        "d&d beyond",
+        "dnd dice",
+        "critical role",
+        "pathfinder 2e",
+        "dungeon master tips"
+      ],
+      "keywords": [
+        "dnd",
+        "d&d",
+        "dungeons",
+        "pathfinder",
+        "tabletop",
+        "dungeon master"
+      ],
+      "iab": "272"
+    },
+    {
+      "id": "console-games",
+      "label": "Console games",
+      "adLabels": [
+        "console games",
+        "video game consoles",
+        "gaming subscriptions"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "night",
+      "areas": [
+        "games",
+        "media"
+      ],
+      "queries": [
+        "ps5 games",
+        "nintendo switch games",
+        "xbox game pass",
+        "mario kart world",
+        "playstation plus",
+        "zelda"
+      ],
+      "keywords": [
+        "ps5",
+        "nintendo switch",
+        "xbox",
+        "nintendo",
+        "playstation"
+      ],
+      "iab": "681"
+    },
+    {
+      "id": "mobile-games",
+      "label": "Mobile games",
+      "adLabels": [
+        "mobile games",
+        "apps",
+        "casual games"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "night",
+      "areas": [
+        "games"
+      ],
+      "queries": [
+        "pokemon go",
+        "clash royale",
+        "genshin impact",
+        "monopoly go",
+        "candy crush",
+        "marvel snap"
+      ],
+      "keywords": [
+        "pokemon go",
+        "clash royale",
+        "genshin",
+        "mobile game",
+        "monopoly go"
+      ],
+      "iab": "683"
+    },
+    {
+      "id": "esports",
+      "label": "Esports",
+      "adLabels": [
+        "esports",
+        "streaming",
+        "gaming"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44"
+      ],
+      "hours": "night",
+      "areas": [
+        "games",
+        "sports"
+      ],
+      "queries": [
+        "league worlds",
+        "valorant champions",
+        "counter strike major",
+        "twitch",
+        "liquipedia",
+        "overwatch league"
+      ],
+      "keywords": [
+        "esports",
+        "valorant",
+        "league of legends",
+        "cs2",
+        "twitch"
+      ],
+      "iab": "682"
+    },
+    {
+      "id": "mens-fashion",
+      "label": "Men's style",
+      "adLabels": [
+        "men's fashion",
+        "clothing",
+        "footwear"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "evening",
+      "areas": [
+        "style"
+      ],
+      "queries": [
+        "uniqlo",
+        "chelsea boots",
+        "raw denim",
+        "everlane",
+        "oxford shirt",
+        "new balance 990"
+      ],
+      "keywords": [
+        "boots",
+        "denim",
+        "uniqlo",
+        "chinos",
+        "oxford shirt",
+        "everlane"
+      ],
+      "iab": "579"
+    },
+    {
+      "id": "womens-fashion",
+      "label": "Women's style",
+      "adLabels": [
+        "women's fashion",
+        "clothing",
+        "footwear"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "evening",
+      "areas": [
+        "style"
+      ],
+      "queries": [
+        "aritzia",
+        "zara",
+        "madewell jeans",
+        "linen pants",
+        "ballet flats",
+        "abercrombie"
+      ],
+      "keywords": [
+        "dress",
+        "aritzia",
+        "zara",
+        "madewell",
+        "ballet flats",
+        "linen pants"
+      ],
+      "iab": "560"
+    },
+    {
+      "id": "sneakers",
+      "label": "Sneakers",
+      "adLabels": [
+        "street style",
+        "sneakers",
+        "athletic footwear"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44"
+      ],
+      "hours": "night",
+      "areas": [
+        "style",
+        "sports"
+      ],
+      "queries": [
+        "air jordan 4",
+        "stockx",
+        "nike snkrs",
+        "new balance 550",
+        "goat app",
+        "sneaker releases"
+      ],
+      "keywords": [
+        "sneakers",
+        "stockx",
+        "snkrs",
+        "dunks",
+        "goat app"
+      ],
+      "iab": "595"
+    },
+    {
+      "id": "tattoos",
+      "label": "Tattoos",
+      "adLabels": [
+        "body art",
+        "tattoos",
+        "skin care"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44"
+      ],
+      "hours": "night",
+      "areas": [
+        "style",
+        "making"
+      ],
+      "queries": [
+        "tattoo shops near me",
+        "fine line tattoo",
+        "tattoo aftercare",
+        "sleeve tattoo",
+        "tattoo flash",
+        "tattoo removal"
+      ],
+      "keywords": [
+        "tattoo",
+        "tattoo shop",
+        "aftercare",
+        "flash sheet"
+      ],
+      "iab": "574"
+    },
+    {
+      "id": "haircare",
+      "label": "Hair care",
+      "adLabels": [
+        "personal care",
+        "hair care",
+        "grooming"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "morning",
+      "areas": [
+        "style",
+        "wellness"
+      ],
+      "queries": [
+        "dyson airwrap",
+        "curly hair routine",
+        "olaplex",
+        "barber near me",
+        "beard trimmer",
+        "dry shampoo"
+      ],
+      "keywords": [
+        "hair",
+        "barber",
+        "olaplex",
+        "beard",
+        "shampoo",
+        "curly hair"
+      ],
+      "iab": "590"
+    },
+    {
+      "id": "budget-travel",
+      "label": "Budget travel",
+      "adLabels": [
+        "budget travel",
+        "flights",
+        "hostels"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44"
+      ],
+      "hours": "evening",
+      "areas": [
+        "travel",
+        "money"
+      ],
+      "queries": [
+        "hostelworld",
+        "google flights",
+        "going.com",
+        "backpacking europe",
+        "hopper app",
+        "cheap flights"
+      ],
+      "keywords": [
+        "hostel",
+        "cheap flights",
+        "backpacking",
+        "google flights",
+        "hopper"
+      ],
+      "iab": "675"
+    },
+    {
+      "id": "road-trips",
+      "label": "Road trips",
+      "adLabels": [
+        "road trips",
+        "national parks",
+        "car rentals"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "travel",
+        "cars",
+        "outdoors"
+      ],
+      "queries": [
+        "america the beautiful pass",
+        "route 66",
+        "roadtrippers",
+        "koa campgrounds",
+        "scenic drives near me",
+        "gas buddy"
+      ],
+      "keywords": [
+        "road trip",
+        "national park",
+        "route 66",
+        "koa",
+        "scenic drive"
+      ],
+      "iab": "670"
+    },
+    {
+      "id": "theme-parks",
+      "label": "Theme parks",
+      "adLabels": [
+        "amusement and theme parks",
+        "family travel",
+        "tickets"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "travel",
+        "family",
+        "social"
+      ],
+      "queries": [
+        "disney world tickets",
+        "epic universe",
+        "cedar point",
+        "six flags",
+        "lightning lane",
+        "disneyland crowd calendar"
+      ],
+      "keywords": [
+        "cedar point",
+        "six flags",
+        "theme park",
+        "disney world",
+        "disneyland"
+      ],
+      "iab": "151"
+    },
+    {
+      "id": "beach-travel",
+      "label": "Beach vacations",
+      "adLabels": [
+        "beach travel",
+        "resorts",
+        "vacation rentals"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "travel"
+      ],
+      "queries": [
+        "all inclusive resorts",
+        "cancun",
+        "outer banks",
+        "punta cana",
+        "vrbo beach house",
+        "aruba"
+      ],
+      "keywords": [
+        "all inclusive",
+        "resort",
+        "cancun",
+        "beach rental",
+        "punta cana"
+      ],
+      "iab": "673"
+    },
+    {
+      "id": "museums",
+      "label": "Museums",
+      "adLabels": [
+        "museums and galleries",
+        "exhibits",
+        "tickets"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "history",
+        "travel",
+        "social"
+      ],
+      "queries": [
+        "museums near me",
+        "smithsonian",
+        "art institute of chicago",
+        "moma",
+        "free museum days",
+        "science museum"
+      ],
+      "keywords": [
+        "museum",
+        "exhibit",
+        "smithsonian",
+        "moma"
+      ],
+      "iab": "155"
+    },
+    {
+      "id": "theater",
+      "label": "Theater",
+      "adLabels": [
+        "theater",
+        "broadway",
+        "tickets"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "media",
+        "social"
+      ],
+      "queries": [
+        "broadway tickets",
+        "hamilton",
+        "tkts",
+        "wicked",
+        "community theater",
+        "playbill"
+      ],
+      "keywords": [
+        "broadway",
+        "musical",
+        "playbill",
+        "tkts",
+        "theater tickets"
+      ],
+      "iab": "209"
+    },
+    {
+      "id": "frugal-living",
+      "label": "Frugal living",
+      "adLabels": [
+        "frugal living",
+        "coupons",
+        "cash back"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "evening",
+      "areas": [
+        "money",
+        "everyday"
+      ],
+      "queries": [
+        "ynab",
+        "sinking funds",
+        "rakuten",
+        "no spend challenge",
+        "costco deals",
+        "cash back apps"
+      ],
+      "keywords": [
+        "ynab",
+        "coupon",
+        "frugal",
+        "rakuten",
+        "cash back"
+      ],
+      "iab": "397"
+    },
+    {
+      "id": "taxes",
+      "label": "Taxes",
+      "adLabels": [
+        "personal taxes",
+        "tax software",
+        "accounting"
+      ],
+      "ages": [
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64"
+      ],
+      "hours": "morning",
+      "areas": [
+        "money"
+      ],
+      "queries": [
+        "turbotax",
+        "tax brackets",
+        "w-4",
+        "irs refund status",
+        "hsa contribution limit",
+        "freetaxusa"
+      ],
+      "keywords": [
+        "tax",
+        "irs",
+        "turbotax",
+        "w-4",
+        "tax refund",
+        "deduction"
+      ],
+      "iab": "415"
+    },
+    {
+      "id": "auto-repair",
+      "label": "Fixing your own car",
+      "adLabels": [
+        "auto repair",
+        "auto parts",
+        "tools"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64",
+        "65+"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "cars",
+        "making"
+      ],
+      "queries": [
+        "check engine light",
+        "obd2 scanner",
+        "oil change near me",
+        "brake pads",
+        "rockauto",
+        "torque wrench"
+      ],
+      "keywords": [
+        "obd2",
+        "brake pads",
+        "oil change",
+        "rockauto",
+        "alternator",
+        "check engine"
+      ],
+      "iab": "34"
+    },
+    {
+      "id": "car-culture",
+      "label": "Car culture",
+      "adLabels": [
+        "car culture",
+        "aftermarket parts",
+        "car shows"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44"
+      ],
+      "hours": "night",
+      "areas": [
+        "cars",
+        "social"
+      ],
+      "queries": [
+        "cars and coffee",
+        "car meets near me",
+        "mx-5 miata",
+        "coilovers",
+        "jdm",
+        "dyno tune"
+      ],
+      "keywords": [
+        "jdm",
+        "car meet",
+        "miata",
+        "exhaust",
+        "coilovers"
+      ],
+      "iab": "25"
+    },
+    {
+      "id": "e-bikes",
+      "label": "E-bikes and scooters",
+      "adLabels": [
+        "scooters",
+        "electric bikes",
+        "micromobility"
+      ],
+      "ages": [
+        "18-24",
+        "25-34",
+        "35-44",
+        "45-54"
+      ],
+      "hours": "afternoon",
+      "areas": [
+        "cars",
+        "outdoors",
+        "tech"
+      ],
+      "queries": [
+        "aventon",
+        "rad power bikes",
+        "segway ninebot",
+        "e-bike laws",
+        "electric scooter",
+        "e-bike battery"
+      ],
+      "keywords": [
+        "e-bike",
+        "ebike",
+        "scooter",
+        "aventon",
+        "rad power"
+      ],
+      "iab": "29"
+    },
+    {
+      "id": "sustainable-home",
+      "label": "Solar and green home",
+      "adLabels": [
+        "environment",
+        "solar energy",
+        "energy efficiency"
+      ],
+      "ages": [
+        "25-34",
+        "35-44",
+        "45-54",
+        "55-64"
+      ],
+      "hours": "morning",
+      "areas": [
+        "home",
+        "nature"
+      ],
+      "queries": [
+        "solar panels cost",
+        "heat pump",
+        "composting",
+        "rain barrel",
+        "home energy audit",
+        "induction stove"
+      ],
+      "keywords": [
+        "solar",
+        "heat pump",
+        "compost",
+        "recycling",
+        "rain barrel",
+        "solar panels"
+      ],
+      "iab": "467"
     }
   ]
 }

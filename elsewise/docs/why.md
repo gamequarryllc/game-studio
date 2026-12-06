@@ -57,6 +57,10 @@ Across rounds 5 to 8, templates scored 0.90 to 0.98 whatever we changed: topics,
 
 **Choice.** Personas share your region and life stage, with interests near, a bit further from, and now and then far from your own. They're plausible alternative selves (see [research register](research-register.md), "alternative-selves").
 
+**Then they start as you and drift (round 16).** The fair judges kept naming the same tell: persona hobbies with no root in the owner's past. So each new persona now begins on one or two of your own interests, read on your computer, and lets them fade over three to eight weeks while its own interests grow in. Your real profile is already established, so reinforcing it at first costs little; the goal is to move it slowly toward smeared data, not to jump. Installs made before this get their personas replaced once.
+
+**A wider interest list, from a public standard (round 17).** With only 50 hand-picked topics, many people's interests had nothing nearby to start from; there was nothing for security or privacy at all, for example. The list now has 125 topics, each tagged with its nearest category in the IAB Tech Lab Content Taxonomy 3.1, the public list ad platforms use to label content. Topics were picked to cover the taxonomy's everyday branches, not to fit any one person, and broad words like "software" or "tickets" no longer count as a sign of your interest.
+
 ## 4. Interests grow from each other and develop over weeks
 
 **Problem.** A new unrelated topic every session reads as noise. Real people go deep on a few things, and new interests grow out of old ones.

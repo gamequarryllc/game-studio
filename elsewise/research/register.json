@@ -1447,6 +1447,32 @@
       ],
       "verified": "tuning default",
       "added": "2026-12-06"
+    },
+    {
+      "id": "topic-catalogue-iab",
+      "area": "Persona interests",
+      "finding": "The IAB Tech Lab Content Taxonomy 3.1 is the public, industry-standard list of content categories that ad platforms use to label pages and interests (about 700 categories in tiers).",
+      "ourValue": "Round 17: the catalogue grew from 50 hand-picked topics to 125, each tagged with its closest IAB 3.1 category ('iab' field). New topics were chosen to cover the taxonomy's everyday consumer branches (tech, home, food, sports, music, media, learning, family, pets, hobbies, games, style, travel, money, cars), not to fit any one user. Search wording is ours; product names are kept evergreen (no model years). Broad label words were added to GENERIC so the wider catalogue doesn't mark unrelated searches as a user's interest.",
+      "kind": "derived",
+      "sources": [
+        {
+          "cite": "IAB Tech Lab, Content Taxonomy 3.1 (CC BY 3.0)",
+          "url": "https://github.com/InteractiveAdvertisingBureau/Taxonomies/blob/main/Content%20Taxonomies/Content%20Taxonomy%203.1.tsv"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/data/topics.json",
+          "symbol": "iab"
+        },
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "GENERIC"
+        }
+      ],
+      "verified": "checked 2026-12-06",
+      "added": "2026-12-06",
+      "notes": "Licence CC BY 3.0: attribution is in topics.json _about. Mapping is our nearest-category choice, not IAB's."
     }
   ]
 }

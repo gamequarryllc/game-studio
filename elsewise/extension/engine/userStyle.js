@@ -161,7 +161,12 @@ export function headWord(q, places = []) {
   return ws[ws.length - 1];
 }
 
-const GENERIC = new Set(['music', 'food', 'outdoors', 'home', 'garden', 'plants', 'kitchen', 'recipes', 'travel', 'sports', 'games', 'tech', 'news', 'shopping', 'health', 'beauty', 'fashion', 'cooking']);
+// Label and ad-label words too broad to say a search belongs to one topic.
+// Round 17: the catalogue grew to 125 topics, and words like "software",
+// "tickets" or "supplies" would have marked unrelated searches as an interest.
+const GENERIC = new Set(['music', 'food', 'outdoors', 'home', 'garden', 'plants', 'kitchen', 'recipes', 'travel', 'sports', 'games', 'tech', 'news', 'shopping', 'health', 'beauty', 'fashion', 'cooking',
+  'activities', 'apps', 'arts', 'athletic', 'audio', 'auto', 'baby', 'back', 'body', 'budget', 'business', 'care', 'card', 'cards', 'cash', 'casual', 'classes', 'clothing', 'collectibles', 'college', 'computer', 'computers', 'concerts', 'console', 'control', 'country', 'craft', 'culture', 'delivery', 'digital', 'dining', 'education', 'electric', 'electronics', 'energy', 'entertainment', 'equipment', 'family', 'fitness', 'footwear', 'from', 'furniture', 'gadgets', 'game', 'gaming', 'graphic', 'green', 'hardware', 'healthy', 'hobby', 'insurance', 'international', 'kids', 'kits', 'language', 'learning', 'living', 'making', 'meal', 'metals', 'mobile', 'national', 'nutrition', 'office', 'online', 'outdoor', 'parts', 'password', 'personal', 'power', 'precious', 'privacy', 'production', 'products', 'radio', 'reality', 'records', 'rentals', 'repair', 'science', 'security', 'services', 'shows', 'skin', 'small', 'software', 'space', 'storage', 'street', 'streaming', 'style', 'supplies', 'systems', 'technology', 'tickets', 'tools', 'trading', 'vehicles', 'video', 'virtual', 'water', 'working', 'world', 'your',
+  'american', 'combat', 'accessories', 'automation', 'basics', 'board', 'books', 'classic', 'content', 'creation', 'credit', 'gear', 'history', 'hobbies', 'lessons', 'machines', 'managers', 'nature', 'notebook', 'phones', 'productivity', 'professional', 'recreation', 'remote', 'road', 'sales', 'series', 'smart', 'specialty', 'subscriptions', 'theme', 'toys', 'true', 'women']);
 
 /**
  * Which catalogue topics the user's own searches touch: a topic counts when

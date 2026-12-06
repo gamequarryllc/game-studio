@@ -4,7 +4,7 @@
 
 Every behaviour number Elsewise uses, where it comes from and how strong the evidence is. The data lives in [`research/register.json`](../research/register.json); change it in the same commit as any behaviour number.
 
-**62 entries:** 11 study, 6 derived, 28 tuning, 12 assumption, 5 proposal.
+**63 entries:** 11 study, 7 derived, 28 tuning, 12 assumption, 5 proposal.
 
 **Kinds:** *study*: Number taken directly from a published study. *derived*: Computed from study numbers (interpolated, rescaled or combined). The method is in 'ourValue'. *tuning*: Our own starting value, informed by a study's direction but not its numbers. To be tuned against M4 and the adversary harness. *assumption*: A modelling choice with no direct data. Highest priority to test. *proposal*: A target or threshold we set for ourselves (metrics, gates). Pending sign-off or pre-registration.
 
@@ -132,7 +132,13 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 | **near-me**<br>Share of local searches typed as 'near me' vs a place name not measured; 70% is a starting value. | Round 7: persona searches named cities ('board game cafe philadelphia', 'campgrounds near new york') while the owner's history pointed to one region; an AI judge read it as one person in several places. Search engines localise by IP, so people often type 'near me' instead of a city. | 70% of templates with the user's city become 'near me' ('golf courses {city}' -> 'golf courses near me'); moves between cities ({city2}) and 'X vs Y' comparisons keep the names. All personas share one home city in the user's region (chosen once per install). | tuning | _none_ | n/a | `extension/engine/planner.js`, `extension/runtime/engine.js` |
 | **fewer-template-suffixes** | Round 7: a search followed by the same search plus 'reddit', and the year after any search ('fish tank cycling 2026'), read as a template. | A specialising step adds a suffix 30% of the time (otherwise a narrower search); the suffix is 'reddit', or the year only after list-style searches starting with best/top. | tuning | _none_ | n/a | `extension/engine/planner.js`, `extension/engine/planner.js` |
 
+## Persona interests
+
+| What | Finding | Elsewise uses | Kind | Source | Verified | Code |
+|---|---|---|---|---|---|---|
+| **topic-catalogue-iab**<br>Licence CC BY 3.0: attribution is in topics.json _about. Mapping is our nearest-category choice, not IAB's. | The IAB Tech Lab Content Taxonomy 3.1 is the public, industry-standard list of content categories that ad platforms use to label pages and interests (about 700 categories in tiers). | Round 17: the catalogue grew from 50 hand-picked topics to 125, each tagged with its closest IAB 3.1 category ('iab' field). New topics were chosen to cover the taxonomy's everyday consumer branches (tech, home, food, sports, music, media, learning, family, pets, hobbies, games, style, travel, money, cars), not to fit any one user. Search wording is ours; product names are kept evergreen (no model years). Broad label words were added to GENERIC so the wider catalogue doesn't mark unrelated searches as a user's interest. | derived | [IAB Tech Lab, Content Taxonomy 3.1 (CC BY 3.0)](https://github.com/InteractiveAdvertisingBureau/Taxonomies/blob/main/Content%20Taxonomies/Content%20Taxonomy%203.1.tsv) | checked 2026-12-06 | `extension/data/topics.json`, `extension/engine/userStyle.js` |
+
 ## To do
 
 - Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, reading-pointer, lowercase-searches, suggestion-rate, written-session-queue, pace-after-install, named-session-openers, typo-retry, off-hours-when-user-active.
-- Cited but not yet re-read in the original: 22 of 62.
+- Cited but not yet re-read in the original: 22 of 63.
