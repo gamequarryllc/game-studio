@@ -58,3 +58,10 @@ test('countdown reads naturally', () => {
   assert.equal(countdown(190 * 60e3), '3 h 10 min');
   assert.equal(countdown(120 * 60e3), '2 h');
 });
+
+test('journey: the first check counts as done once a weekly read exists, whatever the next read date', () => {
+  const day0 = now - 60 * DAY;
+  const j = journey({ state: { ramp: { start: day0, days: 18 } }, measurement: { baselineState: 'done', baseline: { google: { at: day0 } }, snapshots: [{ ok: true, at: day0 + 7 * DAY }] }, now, firstReadAt: now + 3 * DAY });
+  assert.deepEqual(j.steps.map((s) => s.state), ['done', 'done', 'done', 'done', 'done']);
+  assert.equal(j.steps[2].at, day0 + 7 * DAY);
+});
