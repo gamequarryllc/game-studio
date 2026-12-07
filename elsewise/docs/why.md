@@ -242,3 +242,13 @@ Judges who named a place clash dropped from about 8 to 1.
 
 **Lesson.** Matching the user more closely month by month did not help the disguise. A steady, consistent set of alternative selves did better than personas that chase the user's latest habits.
 
+## 23. Personas keep their own pace (2026-12-07, round 30)
+
+**Problem.** The real person in our tests searched in bursts and went quiet for months, while the personas kept a steady pace. Our gap finder ranked this the biggest difference between real and fake: over half the fake searches fell in months the person was nearly silent.
+
+**Evidence.** Round 30 let the fake amount follow the user's own last two weeks. That closed the gap (fakes in quiet months fell from 57% to 33% and 18%, and the monthly pattern matched almost exactly), but the judges did no better: the light-searching test user hid 0 of 8 times, against 7 of 16 at the personas' own pace, and the new-user test masked 0 of 4 times, against 3 of 4.
+
+**Choice.** Personas keep their own pace, whatever you do. That was Alex's rule from the start, and now it has evidence behind it.
+
+**Lesson.** The biggest measurable gap isn't always the one judges use. Packing the fakes into the same weeks as the real searches put them side by side, where their different texture was easier to see.
+

@@ -244,3 +244,16 @@ One knob: the bench re-reads the user's style every 30 days as the app does, so 
 - Judges' reasons: the owner's messy, human signals (half-typed site names, typos fixed a minute later, bursty sessions, local places); a steady drip of one to three searches every few days that starts at install; tidy consumer storylines the owner never touches; made-up or out-of-date products and version numbers that keep climbing; persona searches between 1 and 6 a.m.
 - Decision: rejected. A style value the app measured once is now kept for good, as in every judged round; a re-read only fills in what was never measured (for example a browser with no searches before install).
 
+### Round 30 (2026-12-07, frozen at 0971f47, rerun at 59b4487): the fake amount follows the user's own last two weeks
+One knob (a research setting, off in the app): each day's persona budget scales with the user's own searches over the last 14 days against their usual rate (between 0.1x and 2x), aimed at the gap finder's top gap. The first writes left too few fake searches for the judges' 67% share once the writer's empty sessions were dropped (56 to 65% for user A), so the round was rerun with twice the persona budget (bench only; the judge keeps whole sessions at random, so the shape over time is unchanged). Baseline: round 25's nearby arm. Draws 3, 5, 7, 9 for user A; 3 and 5 for user B, where the result was already clear.
+
+| Fake amount | Hide A | Mask A | Hide B (draws 3, 5) | Mask B (draws 3, 5) |
+|---|---|---|---|---|
+| Own pace (baseline) | 7 of 16 (judged twice) | 1 of 8 | 4 of 4 | 3 of 4 |
+| Follows the user's last two weeks | 0 of 8 | 1 of 7 | 3 of 4 | 0 of 4 |
+
+- Gap finder: fake searches in the owner's quiet months fell from 57% to 33% (user A) and 58% to 18% (user B), and the month-by-month match between real and fake rose from +0.35 to +0.94 and +0.97. Closing the biggest measured gap did not help the judges.
+- Judges' reasons (user A): the owner's own messy signals (half-typed site names, typos fixed a minute later, local places, a whole year before install with only the owner's searches); persona searches as sweeps of bare brand names, often two competing brands a minute or two apart; brands that don't fit a US user; neat typo-and-fix pairs inside persona topics; persona searches late at night.
+- One analyst judge declined to profile the history (it holds searches for a named person) and wrote no answer; it is counted as missing, not retried.
+- Decision: rejected. Personas keep their own pace (VOLUME.follow stays off), as Alex asked from the start.
+

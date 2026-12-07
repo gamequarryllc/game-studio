@@ -2084,11 +2084,11 @@
     {
       "id": "volume-follow",
       "area": "Volume",
-      "finding": "Gap finder, first run (round 25's nearby arm, 12-month view): over half the fake searches (57% user A, 58% user B) fell in months where the owner was near silent, against 2% of the owner's own; monthly counts correlated +0.35. Judges named a steady fake stream while the owner is silent in rounds 23, 25 and 26. The window, floor and cap are our assumption.",
-      "ourValue": "Round 30 knob VOLUME.follow (off in the app; personas keep their own pace unless Alex agrees otherwise): a day's budget times the user's own searches over the last 14 days against their usual rate, between 0.1 and 2.",
-      "kind": "assumption",
+      "finding": "Gap finder, first run (round 25's nearby arm, 12-month view): over half the fake searches (57% user A, 58% user B) fell in months where the owner was near silent, against 2% of the owner's own; monthly counts correlated +0.35. Judges named a steady fake stream while the owner is silent in rounds 23, 25 and 26. Round 30 (frozen 0971f47, rerun at 59b4487 with twice the supply so the judges kept a 67% fake share): fakes in quiet months fell to 33% and 18% and the monthly correlation rose to +0.94 and +0.97, but user A hid 0/8 (own pace 7/16) and masked 1/7 (1/8), and user B on draws 3 and 5 hid 3/4 (4/4) and masked 0/4 (3/4).",
+      "ourValue": "VOLUME.follow = off (rejected in round 30): personas keep their own pace. The setting stays for research.",
+      "kind": "tuning",
       "sources": [],
-      "verified": "assumption, not yet judged (round 30 knob, 2026-12-07)",
+      "verified": "checked 2026-12-07 (round 30 judges, 12-month view, commits 0971f47 and 59b4487)",
       "usedIn": [
         {
           "file": "extension/engine/volume.js",

@@ -4,7 +4,7 @@
 
 Every behaviour number Elsewise uses, where it comes from and how strong the evidence is. The data lives in [`research/register.json`](../research/register.json); change it in the same commit as any behaviour number.
 
-**87 entries:** 12 study, 10 derived, 41 tuning, 17 assumption, 7 proposal.
+**87 entries:** 12 study, 10 derived, 42 tuning, 16 assumption, 7 proposal.
 
 **Kinds:** *study*: Number taken directly from a published study. *derived*: Computed from study numbers (interpolated, rescaled or combined). The method is in 'ourValue'. *tuning*: Our own starting value, informed by a study's direction but not its numbers. To be tuned against M4 and the adversary harness. *assumption*: A modelling choice with no direct data. Highest priority to test. *proposal*: A target or threshold we set for ourselves (metrics, gates). Pending sign-off or pre-registration.
 
@@ -43,7 +43,7 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 |---|---|---|---|---|---|---|
 | **pacing** | Spec starting pacing. | 2-6 sessions per persona per day; 2-15 pages per session; 30% chance of following one more link, at most 2 deep; caps of 15 searches per persona and 60 total per day. | tuning | _none_ | n/a | `extension/engine/behavior.js`, `extension/engine/behavior.js` |
 | **fake-share-band** | Round 18 sweep (one tester, 4-8 judges per point): 15% fake hid 3/6 and masked 0/6; 30% 4/6 and 1/6; 40-50% 8/8 and 2/6; 57-67% 6/8 and 4/6; 73% 2/4 and 2/2. | Target about 50-67% persona searches in the window once ramped, inside the daily activity budget; the exact point is set by the ship gate. | proposal | Elsewise round 18 judge sweep (docs/why.md sections 1 and 13) | n/a | `docs/why.md` |
-| **volume-follow** | Gap finder, first run (round 25's nearby arm, 12-month view): over half the fake searches (57% user A, 58% user B) fell in months where the owner was near silent, against 2% of the owner's own; monthly counts correlated +0.35. Judges named a steady fake stream while the owner is silent in rounds 23, 25 and 26. The window, floor and cap are our assumption. | Round 30 knob VOLUME.follow (off in the app; personas keep their own pace unless Alex agrees otherwise): a day's budget times the user's own searches over the last 14 days against their usual rate, between 0.1 and 2. | assumption | _none_ | assumption, not yet judged (round 30 knob, 2026-12-07) | `extension/engine/volume.js`, `analysis/harness/simulate.mjs` |
+| **volume-follow** | Gap finder, first run (round 25's nearby arm, 12-month view): over half the fake searches (57% user A, 58% user B) fell in months where the owner was near silent, against 2% of the owner's own; monthly counts correlated +0.35. Judges named a steady fake stream while the owner is silent in rounds 23, 25 and 26. Round 30 (frozen 0971f47, rerun at 59b4487 with twice the supply so the judges kept a 67% fake share): fakes in quiet months fell to 33% and 18% and the monthly correlation rose to +0.94 and +0.97, but user A hid 0/8 (own pace 7/16) and masked 1/7 (1/8), and user B on draws 3 and 5 hid 3/4 (4/4) and masked 0/4 (3/4). | VOLUME.follow = off (rejected in round 30): personas keep their own pace. The setting stays for research. | tuning | _none_ | checked 2026-12-07 (round 30 judges, 12-month view, commits 0971f47 and 59b4487) | `extension/engine/volume.js`, `analysis/harness/simulate.mjs` |
 
 ## Timing
 
@@ -184,5 +184,5 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 
 ## To do
 
-- Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, lowercase-searches, suggestion-rate, written-session-queue, pace-after-install, named-session-openers, typo-retry, off-hours-when-user-active, writer-repeat-cap, persona-interest-count, storyline-once-per-year, style-capital-first, writer-year-window, volume-follow.
+- Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, lowercase-searches, suggestion-rate, written-session-queue, pace-after-install, named-session-openers, typo-retry, off-hours-when-user-active, writer-repeat-cap, persona-interest-count, storyline-once-per-year, style-capital-first, writer-year-window.
 - Cited but not yet re-read in the original: 21 of 87.
