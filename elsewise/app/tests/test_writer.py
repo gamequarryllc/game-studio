@@ -55,6 +55,21 @@ class WriterTest(unittest.TestCase):
         _, first = writer.build_prompt(dict(task, earlier=[]), None)
         self.assertIn("first time", first)
 
+    def test_depth_stage_only_when_on_and_never_for_storylines(self) -> None:
+        task = {"persona": "Grace, 21, early career", "interest": "Drones", "n": 2, "earlier": ["dji mini 4 pro"]}
+        style = {"meanWords": 1.4, "oneWord": 0.76, "lower": 0.93, "question": 0}
+        off = writer.build_prompt(task, style)
+        self.assertEqual(off, writer.build_prompt(dict(task, sittings=12), style))  # knob off: prompt unchanged
+        with mock.patch.dict(writer.WRITER, {"depthStages": True}):
+            self.assertIsNone(writer.depth_stage(0))
+            self.assertIn("getting to know", writer.depth_stage(2))
+            self.assertIn("picked one or two", writer.depth_stage(4))
+            _, late = writer.build_prompt(dict(task, sittings=12), style)
+            self.assertIn("already has one specific thing", late)
+            _, arc = writer.build_prompt(dict(task, sittings=12, stage="narrow"), style)
+            self.assertIn("comparing a few specific options", arc)
+            self.assertNotIn("already has one", arc)
+
     def test_parse_drops_repeats_long_and_junk(self) -> None:
         text = json.dumps(["DJI Mini 4 Pro", "fpv drone", "dji mini 4 pro", "a b c d e f g h i j k l m", 7, "  dji  care refresh "])
         self.assertEqual(writer.parse(text, 4, ["FPV drone"]), ["DJI Mini 4 Pro", "dji care refresh"])

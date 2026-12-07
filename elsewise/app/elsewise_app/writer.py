@@ -105,6 +105,9 @@ WRITER = {
     "maxWords": 12,           # longer outputs are dropped (names: NAME_MAX_WORDS)
     "maxChars": 80,
     "historyPerInterest": 12, # earlier searches shown to the model
+    # Round 36 knob (off until judged): an interest (not a storyline) gets a
+    # stage from how many sittings the persona already spent on it (DEPTH).
+    "depthStages": False,
     "startTimeout": 180,
 }
 
@@ -485,7 +488,7 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]], k: Optio
     examples = "\n".join(f"- Interest: {i}: {json.dumps(q)}" for i, q in ex)
     system = (PROMPT_NAMES if terse else PROMPT_PHRASES).format(k=k, today=time.strftime("%B %Y", time.localtime(task.get("now") or time.time())), examples=examples, **style_numbers(style))
     lines = [f"Person: {persona_without_name(task['persona'])}, lives in the US.", f"Interest this sitting: {task['interest']}."]
-    stage = STAGES.get(task.get("stage") or "")
+    stage = STAGES.get(task.get("stage") or "") or depth_stage(task.get("sittings"))
     if stage:
         lines.append(f"Where they are with it: {stage}.")
     names = [x for x in task.get("names_read_before") or [] if isinstance(x, str)][:8]
@@ -509,6 +512,30 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]], k: Optio
 
 
 STAGES = {"broad": "just starting to look into it", "narrow": "comparing a few specific options", "decision": "about to decide"}
+
+# Round 36: analyst judges trusted interests that get more specific over the
+# months ("roth ira" then "roth ira calculator") and set aside persona topics
+# that rotate through competing brands without going deeper (rounds 33-34).
+# Real search narrows as a task goes on (Kuhlthau 1991: exploration, then a
+# focus, then collecting on it); after a purchase people look up the thing they
+# own (Court et al. 2009: the "enjoy" phase of the decision journey). The
+# sitting counts are our assumption. (min earlier sittings, stage text)
+DEPTH = [
+    (1, "still getting to know it: the main names in it"),
+    (4, "has picked one or two specific things and looks into those more closely: the exact model or version, one close rival at most, where to get it"),
+    (9, "already has one specific thing and uses it: they look up its parts, add-ons, settings, problems or fixes, a newer version, or the forum, app or shop they use for it, not new rival brands"),
+]
+
+
+def depth_stage(sittings: Any) -> Optional[str]:
+    """The stage of an interest after this many earlier sittings, or None."""
+    if not WRITER["depthStages"] or isinstance(sittings, bool) or not isinstance(sittings, int):
+        return None
+    out = None
+    for least, text in DEPTH:
+        if sittings >= least:
+            out = text
+    return out
 
 
 def is_terse(style: Optional[Dict[str, Any]]) -> bool:
@@ -1161,13 +1188,15 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
         idle.append(w)
         time.sleep(1)
     history: Dict[Tuple[str, str], List[str]] = {}
+    sittings: Dict[Tuple[str, str], int] = {}  # sessions already written per persona and interest (DEPTH)
     rows, raws, gen_tok, gen_ms, pr_tok, pr_ms, short, watts, fallbacks = [], [], 0, 0.0, 0, 0.0, 0, [], 0
     with Server(binary, mpath, sampling_for(model), gpu=gpu) as srv:
         t1 = time.time()
         for task in tasks:
             key = (task["persona"], task["interest"])
             taken = [q for (p, i), qs in history.items() if i == task["interest"] and p != task["persona"] for q in qs]
-            task = dict(task, earlier=history.get(key, []), taken=taken)
+            task = dict(task, earlier=history.get(key, []), taken=taken, sittings=sittings.get(key, 0))
+            sittings[key] = sittings.get(key, 0) + 1
             # Round 29: a session may carry the style the app had re-read by
             # then (simulate --style-schedule); it overrides the file's numbers.
             st = {**(style or {}), **task["style"]} if isinstance(task.get("style"), dict) else style
@@ -1225,6 +1254,7 @@ def cli(argv: List[str]) -> int:
     pb.add_argument("--out", required=True, type=Path)
     pb.add_argument("--style", type=Path, help="JSON with meanWords, oneWord, lower, question")
     pb.add_argument("--gpu", action="store_true", help="use the pinned Vulkan build with every layer on the GPU (diagnostics)")
+    pb.add_argument("--depth", action="store_true", help="round 36 arm: interests get a stage from earlier sittings (DEPTH)")
     pn = sub.add_parser("names", help="build known_names.txt from a site ranking (Tranco CSV or zip)")
     pn.add_argument("ranking", type=Path)
     pn.add_argument("--top", type=int)
@@ -1240,6 +1270,9 @@ def cli(argv: List[str]) -> int:
         print(json.dumps(m, indent=2))
     elif a.cmd == "bench":
         style = json.loads(a.style.read_text()) if a.style else None
+        if a.depth:
+            WRITER["depthStages"] = True
+            print("depth stages on (round 36 arm)")
         bench(a.model, a.skeleton, a.out, style, gpu=a.gpu)
     elif a.cmd == "clean":
         shutil.rmtree(writer_dir(), ignore_errors=True)

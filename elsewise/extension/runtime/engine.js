@@ -23,7 +23,7 @@ import { sampleAdsInFrame } from '../content/ads.js';
 import { trustedAvailable, click as trustedClick, wheel as trustedWheel, hover as trustedHover, type as trustedType, detach as trustedDetach } from './trustedInput.js';
 import { captureThumb } from './thumbs.js';
 import { userIdleMs, nativeConnected, sendNative } from './native.js';
-import { writtenKey, peekWritten, dropWritten, wantedTasks, markPending, pruneWritten, rememberByKey, refindHistory, refindAllHistory } from '../engine/written.js';
+import { writtenKey, peekWritten, dropWritten, wantedTasks, markPending, pruneWritten, rememberByKey, countSitting, refindHistory, refindAllHistory } from '../engine/written.js';
 import { writerStyle, hostLabels } from '../engine/userStyle.js';
 
 const MIN = 60 * 1000;
@@ -292,6 +292,7 @@ export async function tick(opts = {}) {
     if (p) {
       p.recent = rememberSearches(p.recent, plan.searched, now);
       p.byKey = rememberByKey(p.byKey, plan.learnKey, plan.clean || plan.searched);
+      p.sittings = countSitting(p.sittings, plan.learnKey);
       if (plan.focus) p.focus = plan.focus;
     }
     if (plan.written) s.written = dropWritten(s.written || {}, writtenKey(plan.personaId, plan.learnKey), plan.written);

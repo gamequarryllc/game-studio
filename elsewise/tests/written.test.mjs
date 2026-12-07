@@ -5,12 +5,24 @@ import { generatePersona } from '../extension/engine/personas.js';
 import { planSession } from '../extension/engine/planner.js';
 import { makeRng } from '../extension/engine/rng.js';
 import { blockedTermList } from '../extension/engine/text.js';
-import { WRITTEN, writtenKey, wantedTasks, markPending, addWritten, peekWritten, dropWritten, pruneWritten, rememberByKey, cleanQueries, personaLine } from '../extension/engine/written.js';
+import { WRITTEN, writtenKey, wantedTasks, markPending, addWritten, peekWritten, dropWritten, pruneWritten, rememberByKey, countSitting, cleanQueries, personaLine } from '../extension/engine/written.js';
 
 const data = loadData();
 const blocked = blockedTermList(data.guardrails);
 const now = Date.UTC(2026, 11, 5, 18);
 const DAY = 86400000;
+
+test('tasks carry how many sittings came before them on the interest (round 36)', () => {
+  const p = generatePersona(data, { now: now - 40 * DAY, seed: 905, blocked });
+  const first = wantedTasks([p], data, makeRng(1), now, {});
+  const key = first[0].key.split('|').slice(1).join('|');
+  assert.deepEqual(first.filter((t) => t.key === first[0].key).map((t) => t.sittings), [...Array(WRITTEN.perKey).keys()]);
+  let s = countSitting(undefined, key);
+  s = countSitting(s, key);
+  assert.equal(s[key], 2);
+  const later = wantedTasks([{ ...p, sittings: s }], data, makeRng(1), now, {});
+  assert.equal(later.find((t) => t.key === first[0].key).sittings, 2);
+});
 
 test('asks for a few sessions per persona interest, and not twice while waiting', () => {
   const personas = [1, 2, 3].map((s) => generatePersona(data, { now: now - 40 * DAY, seed: 900 + s, blocked }));

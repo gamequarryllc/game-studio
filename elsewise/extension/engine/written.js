@@ -48,6 +48,15 @@ export function rememberByKey(byKey, learnKey, searched) {
 }
 
 /**
+ * Sessions a persona has run on each interest, so the writer can tell how far
+ * along it is (round 36, writer.py DEPTH): { [learnKey]: count }.
+ */
+export function countSitting(sittings, learnKey) {
+  if (!learnKey) return sittings || {};
+  return { ...(sittings || {}), [learnKey]: ((sittings || {})[learnKey] || 0) + 1 };
+}
+
+/**
  * The persona's earlier searches on one interest with when each was last
  * searched, for re-finding (planner.js pickRefind): [[search, lastAt], ...].
  */
@@ -102,6 +111,8 @@ export function wantedTasks(personas, data, rng, now, written = {}, opts = {}) {
           stage: k.stage,
           names_read_before: (p.learned?.[k.learnKey] || []).slice().sort((a, b) => b.n - a.n).slice(0, WRITTEN.names).map((x) => x.term),
           earlier: [...(p.byKey?.[k.learnKey] || []), ...queued].slice(-WRITTEN.history),
+          // Sessions already run on it plus those queued or asked for ahead of this one.
+          sittings: (p.sittings?.[k.learnKey] || 0) + j,
           taken: taken(k.learnKey, p.id),
           n: Math.max(1, sampleQueryCount(rng, single)),
         });
