@@ -2044,9 +2044,9 @@
     {
       "id": "thin-topic-titles",
       "area": "Personas",
-      "finding": "Personas open on the user's own topics and drift to topics next to them, so the topics the app reads decide where the fake interests land. Topics come from the user's searches plus page titles, a title topic needing 3 distinct titles. A volunteer's 90-day window held 32 searches (none matched a topic) and 24 page titles, so only personal finance passed; in round 25 that style's personas drifted into consumer and finance themes and analysts found the volunteer's tech core (mask 1/8). The new-user style's one topic was programming; its personas sat next to the same core (programming, PC gaming, 3D printing, AI tools, cybersecurity) and masking passed (7/8 on the stricter rule). With 1 title the window gives personal finance, cybersecurity, programming and home networking. No study gives the thresholds; they are our assumption.",
-      "ourValue": "Round 28 knob TOPIC_MATCH.adaptive: off (the app until round 28: 3 titles) or on (1 title under 50 titles, 2 under 150, else 3).",
-      "kind": "assumption",
+      "finding": "Personas open on the user's own topics and drift to topics next to them, so the topics the app reads decide where the fake interests land. Topics come from the user's searches plus page titles, a title topic needing 3 distinct titles. A volunteer's 90-day window held 32 searches (none matched a topic) and 24 page titles, so only personal finance passed; in round 25 that style's personas drifted into consumer and finance themes and analysts found the volunteer's tech core (mask 1/8). The new-user style's one topic was programming; its personas sat next to the same core (programming, PC gaming, 3D printing, AI tools, cybersecurity) and masking passed (7/8 on the stricter rule). With 1 title the window gives personal finance, cybersecurity, programming and home networking. No study gives the thresholds. Round 28 (frozen 612bd57, user A only, draws 3, 5, 7, 9, 16 judges; baseline = round 25's nearby arm): hide 1/8 against 5/8, mask 0/8 against 1/8 (stricter rule 0/8 against 1/8). Analysts credited the personas' new tech searches to the owner, which made the real core easier to read.",
+      "ourValue": "TOPIC_MATCH.adaptive = false (rejected in round 28): a title topic needs 3 distinct page titles whatever the history size. The thin-history thresholds stay as a research setting.",
+      "kind": "tuning",
       "sources": [],
       "usedIn": [
         {
@@ -2058,7 +2058,31 @@
           "symbol": "titleMin(titles.length)"
         }
       ],
-      "verified": "unverified until round 28's judges",
+      "verified": "checked 2026-12-07 (round 28 judges, 12-month view, commit 612bd57)",
+      "added": "2026-12-07"
+    },
+    {
+      "id": "style-reread",
+      "area": "Personas",
+      "finding": "The app re-reads the user's style every 30 days, and with under 50 searches from before install it counts the user's own searches since install (pace-after-install). Chrome keeps about 90 days of history, so from about day 90 every user's style comes from their own searches since install. A light searcher can then have no searches of their own in the window: the re-read set pace to the 3-a-day default (a burst of fake searches while the user is silent) and wording, hours and topics to the population's. Re-reading pace from a 90-day window also lags the user: for a volunteer whose own searches came in bursts, it put fake searches in the months right after each burst and almost none during it. Shares from one or two searches are 0, 0.5 or 1. Every judged round so far used one fixed style for the whole year; round 29 tests the re-read of wording and topics (simulate --style-schedule). The minimum of 10 searches is our assumption.",
+      "ourValue": "Pace (searches a day, burstiness) is held once measured, as in every judged round and as Alex's rule that personas keep their own pace; a pace never measured is measured at the next re-read. Shares (wording, retypes, one-search sessions) change only with 10 distinct searches or more than the last read rested on. Hour profiles under their minimums, no matching topics and the activity budget keep the last value.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/runtime/history.js",
+          "symbol": "export function keepUnmeasured"
+        },
+        {
+          "file": "extension/runtime/history.js",
+          "symbol": "WORDING_MIN = 10"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--style-schedule FILE"
+        }
+      ],
+      "verified": "assumption, not yet judged (round 29 tests the re-read, 2026-12-07)",
       "added": "2026-12-07"
     }
   ]

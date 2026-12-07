@@ -28,8 +28,19 @@ const seed0 = +(args.seed || 1);
 const out = args.out || 'personas.jsonl';
 const start = Date.parse(args.start || '2026-01-05T00:00:00');
 // --user-style FILE: the four averages from userStyle.measureStyle, as the extension measures them from history.
-const userStyle = args['user-style'] ? JSON.parse(readFileSync(args['user-style'], 'utf8')) : null;
-const userTopics = userStyle?.topics || [];
+let userStyle = args['user-style'] ? JSON.parse(readFileSync(args['user-style'], 'utf8')) : null;
+let userTopics = userStyle?.topics || [];
+// --style-schedule FILE: research only (round 29). The app re-reads your style
+// every 30 days (runtime/history.js STYLE_REFRESH_MS) and, for a thin history,
+// counts your own searches since install (register: pace-after-install). A
+// JSON list of styles, each with "from" (an ISO time); each day uses the last
+// one that has started. The first replaces --user-style. Persona lines then
+// carry the wording numbers of that day's style, so the writer (writer.py
+// bench) and typing (type.mjs) follow it as the app would.
+const schedule = args['style-schedule'] ? JSON.parse(readFileSync(args['style-schedule'], 'utf8')).map((x) => ({ ...x, fromMs: Date.parse(x.from) })).sort((a, b) => a.fromMs - b.fromMs) : null;
+const styleOn = (t) => schedule.filter((x) => x.fromMs <= t).pop() || schedule[0];
+const WORDING = ['n', 'oneWord', 'lower', 'capFirst', 'question', 'meanWords', 'repeat', 'fix', 'single'];
+const wording = (st) => Object.fromEntries(WORDING.filter((k) => st && st[k] != null).map((k) => [k, st[k]]));
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone; // run with TZ=<zone>
 // --tier-share near=0.8,medium=0.2,far=0: research only, to weigh how close personas stay.
 // --names-first 1: research only. Most searches are names read on pages
@@ -96,6 +107,10 @@ for (let k = 0; k < installs; k++) {
   const ramp = rng.int(14, 28);
   for (let d = 0; d < days; d++) {
     const dayStart = start + d * DAY;
+    if (schedule) {
+      userStyle = styleOn(dayStart);
+      userTopics = userStyle?.topics || [];
+    }
     for (const p of personas) if (isRetired(p, dayStart)) retired.push({ retiredAt: dayStart, pastArcs: [...p.pastArcs, ...(p.arc ? [p.arc.arcId] : [])] }); // engine.js slim()
     personas = personas.filter((p) => !isRetired(p, dayStart));
     while (personas.length < count) personas.push(generatePersona(data, { now: dayStart, seed: rng.int(1, 2 ** 30), blocked, takenNames: personas.map((p) => p.name), timeZone, homeCity, userTopics, userAgeBand: args['age-band'] }));
@@ -139,7 +154,7 @@ for (let k = 0; k < installs; k++) {
           const clicks = sampleSerpClicks(rng);
           const ranks = Array.from({ length: clicks }, () => pickRank(rng, MODEL.rankWeights.length) + 1);
           const dwell = ranks.map(() => sampleDwellSeconds(rng, { speed: p.habits.readSpeed }));
-          lines.push(JSON.stringify({ source: 'persona', user: `${install}:${p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell, label: plan.label, persona: `${p.name}, ${p.age}, ${p.lifeStage}`, names: (p.learned?.[plan.learnKey] || []).map((x) => x.term).slice(0, 6) }));
+          lines.push(JSON.stringify({ source: 'persona', user: `${install}:${p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell, label: plan.label, persona: `${p.name}, ${p.age}, ${p.lifeStage}`, names: (p.learned?.[plan.learnKey] || []).map((x) => x.term).slice(0, 6), ...(schedule ? { style: wording(userStyle) } : {}) }));
           // Same steps as the runtime: type the query, scan the results page
           // (engine.js: 35% of a dwell, at least 3 s), then for each click a
           // page load, the read, and Back.

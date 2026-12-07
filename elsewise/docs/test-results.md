@@ -196,3 +196,16 @@ One knob: persona search times follow the hours of the user's own searches (when
 - Decision: keep following every page visited (HOUR_FIT.source = 'all').
 - Why user B masks and user A doesn't: the personas start on the topics the app reads from the user's history, then drift to topics next to them. User B's style had one topic, programming, so its personas lived next to the owner's real tech interests (programming, PC gaming, 3D printing, AI tools, cybersecurity), and analysts couldn't single out the real core. User A's 90-day window had 32 searches that matched no topic and 24 page titles, so only personal finance passed the 3-title rule; its personas drifted into consumer and finance themes, and analysts found the owner's tech core on its own.
 - Next (round 28), a structural change instead of another tell fix: for a thin history, a topic needs fewer page titles (1 under 50 titles, 2 under 150, else 3). User A's style then reads personal finance, cybersecurity, programming and home networking.
+
+### Round 28 (2026-12-07, frozen at 612bd57): more topics for a thin history
+One knob, a structural one: for a thin history a topic needs fewer page titles (1 under 50 titles, 2 under 150, else 3), so the personas start next to more of the user's own interests. Only user A changes: its style then reads personal finance, cybersecurity, programming and home networking instead of personal finance alone. The writer is unchanged. Baseline: round 25's nearby arm. Draws 3, 5, 7, 9, 16 judges.
+
+| Topics read (user A) | Hide | Mask | Mask, stricter rule |
+|---|---|---|---|
+| 3 titles per topic (baseline) | 5 of 8 | 1 of 8 | 1 of 8 |
+| Fewer titles for a thin history | 1 of 8 | 0 of 8 | 0 of 8 |
+
+- The analysts credited the personas' new tech searches (home network gear, security tools) to the owner, which made the owner's real tech core easier to read, not harder. The other persona themes still read as tidy brand-name shopping trips at late hours, and the strict judges caught them (J 0.07 to 0.94, one pass).
+- Decision: rejected. A topic still needs 3 page titles (TOPIC_MATCH.adaptive stays off; the setting stays for research).
+- Found while planning the next round: the app re-reads the user's style every 30 days, and for a history with under 50 searches from before install it also counts the user's own searches since install (register: pace-after-install). Chrome keeps about 90 days of history, so after about three months every user's style comes from their own searches since install. The 12-month bench has used one fixed style for the whole year. User A's fixed style comes from a 90-day window whose activity leans late at night (about 47% between 9 p.m. and midnight), while the owner's activity in most other 90-day windows of the judged year is mostly daytime (55 to 69% between 9 a.m. and 5 p.m.), and the owner's own search rate swings from near zero for months to bursts.
+- Next (round 29): one knob, the bench re-reads the style every 30 days the way the app does, instead of keeping the install-day style all year.

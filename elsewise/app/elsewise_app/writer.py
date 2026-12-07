@@ -1168,7 +1168,10 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
             key = (task["persona"], task["interest"])
             taken = [q for (p, i), qs in history.items() if i == task["interest"] and p != task["persona"] for q in qs]
             task = dict(task, earlier=history.get(key, []), taken=taken)
-            qs, tm, text = write_session(srv, task, style)
+            # Round 29: a session may carry the style the app had re-read by
+            # then (simulate --style-schedule); it overrides the file's numbers.
+            st = {**(style or {}), **task["style"]} if isinstance(task.get("style"), dict) else style
+            qs, tm, text = write_session(srv, task, st)
             raws.append({"id": task["id"], "raw": text, "scores": tm.get("scores") or {}, "retry_scores": tm.get("retry_scores") or {}, "kept": qs})
             if len(qs) < int(task["n"]):
                 short += 1

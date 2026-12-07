@@ -42,6 +42,36 @@ const MAX_OWN_TOPICS = 8;
  */
 export const OWN_MIN = 50; // searches from before install needed to skip the after-install pass
 
+/**
+ * What a monthly re-read may change (round 29). Chrome keeps about 90 days of
+ * history, so the history from before install runs out, and a light searcher
+ * may have no searches of their own in the window, or too few for an hour
+ * profile. Before this, a quiet spell reset pace to the 3-a-day default (a
+ * burst of fake searches while the user is silent), and wording, hours and
+ * topics to the population's.
+ * - Pace (searches a day, burstiness) is held once measured: personas keep
+ *   their own pace whatever the user does (Alex, 2026-12-05), and a 90-day
+ *   window lags the user, so a re-read put fake searches in the months right
+ *   after the user's own bursts. Every judged round used a held pace. A pace
+ *   never measured (no searches at install) is measured at the next re-read.
+ * - Shares (wording, retypes, one-search sessions) need 10 distinct searches
+ *   to replace ones that rest on more (shares from 2 searches are 0, 0.5 or 1).
+ * - Hour profiles under their minimums, no matching topics, and the activity
+ *   budget (not measured after install) keep the last value.
+ */
+export const WORDING_MIN = 10; // distinct searches below which a re-read keeps the last shares, if those rest on more
+export function keepUnmeasured(previous, fresh) {
+  if (!previous || previous.v !== fresh.v) return fresh;
+  const out = { ...fresh };
+  if ((fresh.n || 0) < WORDING_MIN && (previous.n || 0) > (fresh.n || 0)) for (const k of ['n', 'oneWord', 'lower', 'capFirst', 'question', 'meanWords', 'repeat', 'fix', 'single']) if (k in previous) out[k] = previous[k];
+  if (previous.perDay > 0) for (const k of ['perDay', 'dispersion']) if (k in previous) out[k] = previous[k];
+  if (!fresh.hours && previous.hours) out.hours = previous.hours;
+  if (!fresh.searchHours && previous.searchHours) out.searchHours = previous.searchHours;
+  if (!fresh.topics?.length && previous.topics?.length) out.topics = previous.topics;
+  if (fresh.activity == null && previous.activity) out.activity = previous.activity;
+  return out;
+}
+
 export async function measureUserStyle(installedAt, previous, now = Date.now(), topics = [], noise = null) {
   if (previous && previous.topics && previous.perDay != null && 'dispersion' in previous && previous.v === 9 && now - previous.at < STYLE_REFRESH_MS) return previous;
   if (!api.history) return previous || null;
@@ -81,7 +111,8 @@ export async function measureUserStyle(installedAt, previous, now = Date.now(), 
     const pageTimes = items.map((i) => i.lastVisitTime || 0).filter(Boolean);
     const pageSpan = pageTimes.length ? Math.max(7, Math.min(90, (installedAt - Math.min(...pageTimes)) / 864e5)) : 0;
     const activity = afterInstall ? null : ownActivity(pageTimes, pageSpan);
-    return { ...measureStyle(queries), perDay: spanDays ? visits / spanDays : 0, dispersion: dayDispersion(times, spanDays), fix: fixShare(searches.map((i) => ({ q: queryFromUrl(i.url), t: i.lastVisitTime }))), hours: hourProfile(hourTimes), searchHours: hourProfile(times, undefined, SEARCH_HOURS_MIN), single: singleShare(times), topics: ids, activity, afterInstall, v: 9, at: now };
+    const fresh = { ...measureStyle(queries), perDay: spanDays ? visits / spanDays : 0, dispersion: dayDispersion(times, spanDays), fix: fixShare(searches.map((i) => ({ q: queryFromUrl(i.url), t: i.lastVisitTime }))), hours: hourProfile(hourTimes), searchHours: hourProfile(times, undefined, SEARCH_HOURS_MIN), single: singleShare(times), topics: ids, activity, afterInstall, v: 9, at: now };
+    return keepUnmeasured(previous, fresh);
   } catch {
     return previous || null;
   }

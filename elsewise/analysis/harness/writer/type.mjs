@@ -93,7 +93,7 @@ for (const [sid, list] of [...sessions].sort((a, b) => a[1][0].ts - b[1][0].ts))
   const refindFrom = noRefind ? null : () => [...(byLabel.get(key) || new Map())];
   const user = `${list[0].user}|`;
   const refindAll = noRefind || noRounds ? null : () => [...byLabel].filter(([k]) => k.startsWith(user)).flatMap(([k, m]) => [...m].map(([q, at]) => [q, at, k]));
-  const plan = planSession(persona, data, makeRng(hash(typeSeed + sid)), { now, blocked, searchesLeft: 50, userStyle: style, writtenFor: () => ({ queries, at: now }), refindFrom, refindAll });
+  const plan = planSession(persona, data, makeRng(hash(typeSeed + sid)), { now, blocked, searchesLeft: 50, userStyle: list[0].style ? { ...style, ...list[0].style } : style, writtenFor: () => ({ queries, at: now }), refindFrom, refindAll });
   if (plan?.refind) {
     // The session is one earlier search looked up again (and its retry, if
     // typed wrong); the written searches stay queued in the extension, here

@@ -24,6 +24,8 @@ def make(src, dst):
         s = out.setdefault(r["session"], {"id": idx[r["session"]], "persona": r.get("persona"), "interest": r.get("label"), "names_read_before": r.get("names", []), "n": 0})
         if "ts" in r and "month" not in s:  # the writer's year rules use the session's month (US Eastern, fixed UTC-5)
             s["month"] = time.strftime("%Y-%m", time.gmtime(r["ts"] - 5 * 3600))
+        if r.get("style") and "style" not in s:  # round 29: the style the app had re-read by then (simulate --style-schedule)
+            s["style"] = r["style"]
         s["n"] += 1
     with open(dst, "w") as f:
         f.write("\n".join(json.dumps(x) for x in out.values()) + "\n")

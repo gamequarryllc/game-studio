@@ -213,7 +213,9 @@ export const SEARCH_HOURS_MIN = 20;
  * finance) passed, the personas drifted into consumer themes, and analysts
  * found the volunteer's tech core alone; with a desktop-style history whose
  * one topic was programming, the personas sat next to that core and masking
- * passed (7 of 8, stricter rule). Assumption until round 28.
+ * passed (7 of 8, stricter rule). Round 28 rejected 'adaptive' (user A hide
+ * 1 of 8 against 5 of 8, mask 0 of 8 against 1 of 8): analysts credited the
+ * personas' new near-core searches to the owner. It stays off, for research.
  */
 export const TOPIC_MATCH = { titleMin: 3, adaptive: false, thin: [[50, 1], [150, 2]] };
 export function titleMin(nTitles) {
