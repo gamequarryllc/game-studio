@@ -285,3 +285,16 @@ Gap finder fix first: persona traits were pooled across draws, so the same searc
 - Judges' reasons: typo-and-fix pairs and half-typed starts inside the owner's topics, topics that come back across many months, oddly specific queries, and topics that link to each other. The fakes they set aside: short, tidy runs of well-known brand names with no typos and no follow-up. One analyst called some fake topics "evenly spaced"; the one strict judge that caught fakes saw topic strands that never mix with the owner's other topics, never come back, and keep to the afternoon and evening.
 - Decision: rejected. PACE stays off; spacing alone does not move the judges.
 
+### Round 33 (2026-12-07, frozen at 35b1684): storylines take fewer of a persona's sessions
+One knob: while a persona has a life-event storyline running, the share of its sessions that go to it (a bare 0.6 in the planner since round 5; now registered as ARC.share and swept). Arm: 0.3, which halved storyline searches (42-52% of persona searches down to 21-26%). With the knob at 0.6 the simulator reproduces round 25's runs byte for byte, so round 31's judged results are the baseline. User A, draws 3, 5, 7, 9; written on the desktop GPU, every skeleton checked by md5.
+
+| Storyline share (user A) | Hide | Mask |
+|---|---|---|
+| 0.6 (baseline, round 31) | 8 of 8 | 4 of 8 |
+| 0.3 | 2 of 8 | not run |
+
+- Hide fell so far (four strict judges caught 50 to 99% of the fakes) that the 8 analyst runs and user B's writes were not judged, to save judge usage.
+- Judges' reasons: with fewer storylines the personas spread over about two dozen generic hobby topics, each a shallow run of one to three brand or site names that recurs for months without ever going deeper, while the owner's interests deepen. They saw a second, steady stream from install on that never overlaps the owner's dense bursts and is the only one active between 1 and 8 a.m. Several read the half-typed starts as camouflage this time: a few letters of one persona word, then an unrelated persona search.
+- Gap finder: topic recurrence 60 or more days apart rose slightly (fakes 10.7% against 9.6%; owner 17.3%); the other gaps were unchanged.
+- Decision: rejected. ARC.share stays 0.6. Round 34 tries the other side, 0.8.
+
