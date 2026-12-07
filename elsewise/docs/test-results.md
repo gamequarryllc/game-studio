@@ -15,6 +15,7 @@ Every judged test of Elsewise's search noise, in order, including the ones that 
 - **Judges.** Every judge is a fresh AI session that sees only its prompt. It never learns which code produced the history, and judges are never reused for tuning. Verdicts are close to all-or-nothing, so each setting gets several judges and several draws.
 - **Ship gate.** About 3 of 4 strict judges and 4 of 5 analyst runs must pass, with 8 or more judges per setting. That has to hold for both users, on fresh draws, on a 12-month view, and with a judge from a second model family.
 - **Round discipline (from round 22).** Code is frozen while a round runs. Every setting is compared against a baseline rerun on the same commit, one knob at a time. Fixes land only between rounds.
+- **Gap finder (from round 29).** Every round, `analysis/harness/gaps.py` compares what the judges saw of the real searches with the fake ones on every trait it can measure (length, casing, fragments, digits, shopping words, repeats, retypes, hours, weekends, session shape, searches per day, months the owner is quiet) and ranks the gaps (Cohen's h for shares, standardized difference for averages: 0.2 small, 0.5 medium, 0.8 large). It also counts the themes in the judges' own reasons. The biggest gap goes into the next round's single knob, and each round's top gaps are logged here.
 
 These are tests against our own judges, never against Google's or Meta's systems.
 
@@ -209,3 +210,23 @@ One knob, a structural one: for a thin history a topic needs fewer page titles (
 - Decision: rejected. A topic still needs 3 page titles (TOPIC_MATCH.adaptive stays off; the setting stays for research).
 - Found while planning the next round: the app re-reads the user's style every 30 days, and for a history with under 50 searches from before install it also counts the user's own searches since install (register: pace-after-install). Chrome keeps about 90 days of history, so after about three months every user's style comes from their own searches since install. The 12-month bench has used one fixed style for the whole year. User A's fixed style comes from a 90-day window whose activity leans late at night (about 47% between 9 p.m. and midnight), while the owner's activity in most other 90-day windows of the judged year is mostly daytime (55 to 69% between 9 a.m. and 5 p.m.), and the owner's own search rate swings from near zero for months to bursts.
 - Next (round 29): one knob, the bench re-reads the style every 30 days the way the app does, instead of keeping the install-day style all year.
+
+### Gap finder, first run (2026-12-07): round 25's nearby arm, the current baseline
+Pooled over each user's 8 analyst prompts. Shares of searches, real against fake; gap = Cohen's h (or standardized difference for averages).
+
+| Trait | Real | Fake, user A | Gap A | Fake, user B | Gap B |
+|---|---|---|---|---|---|
+| Fake searches in months the owner is near silent (owner: share of own searches there) | 2% | 57% | 1.40 | 58% | 1.41 |
+| Searches between 9 a.m. and 5 p.m. | 57% | 13% | 0.97 | 31% | 0.52 |
+| Searches between 2 and 9 a.m. | 0% | 13% | 0.74 | 2% | 0.29 |
+| Words used only once in the whole history | 64% | 31% | 0.67 | 36% | 0.57 |
+| A capital letter inside the search | 9% | 0% | 0.55 | 0% | 0.62 |
+| All lower case | 88% | 97% | 0.36 | 100% | 0.70 |
+| Has digits | 4% | 14% | 0.38 | 18% | 0.51 |
+| Fragments of 3 letters or fewer | 12% | 6% | 0.23 | 5% | 0.25 |
+
+- The owner searched in bursts and went near silent for months; the personas kept a steady pace, so over half their searches land in the owner's quiet months. This is the biggest gap for both users by far, and it matches the "steady stream while the owner is silent" tell judges named in rounds 23, 25 and 26. The monthly counts of real and fake correlate only weakly (+0.35).
+- The fakes reuse the same words much more (a few interests searched over and over), never carry a capital inside a search, and carry more digits (model numbers).
+- User A's persona hours lean late at night because user A's style window does; the owner's year is mostly daytime.
+- Judges' reasons (keyword count, 16 judges per user): the owner's distinctive own searches, brand-name shopping, wording that is too tidy, and typos come up most.
+
