@@ -1984,6 +1984,30 @@
       ],
       "verified": "checked 2026-12-06 (simulator hour distance, year-long sims, styles t90 and chrome, seeds 3 and 5)",
       "added": "2026-12-06"
+    },
+    {
+      "id": "move-range",
+      "area": "Personas",
+      "finding": "No study gives where a decoy's moving storyline should go. The app can't know the user's city, so a move to a named city can land far from where the rest of the history places the owner. Round 24 (12-month view, 2 personas, 67% fake share, frozen commit 6ce5b01, styles t90 and chrome, seeds 3, 5, 7, 9, 32 judges): about 10 of 32 judges named a move to a far-off city, or homes and schools in another state, as a clash with the owner's life.",
+      "ourValue": "Round 25 knob ALT_SELF.moveRange: 'far' (the app until round 25: \"Moving to {city2}\", any US city) or 'nearby' (\"Moving to a bigger place nearby\", no place named; same weight, ages and ad labels).",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "moveRange: 'far'"
+        },
+        {
+          "file": "extension/data/arcs.json",
+          "symbol": "\"id\": \"moving-nearby\""
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--move-range far|nearby"
+        }
+      ],
+      "verified": "unverified until round 25's judges",
+      "added": "2026-12-07"
     }
   ]
 }

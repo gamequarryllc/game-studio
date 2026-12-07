@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRng } from '../extension/engine/rng.js';
 import { MODEL, sampleQueryCount, sampleDwellSeconds, scrollPlan, pickRank, sampleTransition } from '../extension/engine/behavior.js';
-import { generatePersona, evolvePersona, isRetired, accountArcIds, ALT_SELF } from '../extension/engine/personas.js';
+import { generatePersona, evolvePersona, isRetired, accountArcIds, maybeStartArc, ALT_SELF } from '../extension/engine/personas.js';
 import { planDay, planSession, searchUrl } from '../extension/engine/planner.js';
 import { blockedTermList, isBlocked, wordCount, urlMatches, labelMatches } from '../extension/engine/text.js';
 import { loadData, readJson } from './helpers.mjs';
@@ -188,6 +188,31 @@ test('ALT_SELF.arcsPerYear caps life events per account (round 23 knob)', () => 
   } finally {
     ALT_SELF.arcsPerYear = was;
   }
+});
+
+test('ALT_SELF.moveRange picks a far or a nearby move, never both (round 25 knob)', () => {
+  const ids = (range) => {
+    const was = ALT_SELF.moveRange;
+    ALT_SELF.moveRange = range;
+    try {
+      const seen = new Set();
+      for (let seed = 1; seed <= 300; seed++) {
+        const p = generatePersona(data, { now: Date.UTC(2026, 0, 1), seed, blocked });
+        if (maybeStartArc(p, data, { now: Date.UTC(2026, 3, 1), rng: makeRng(seed), blocked, force: true })) seen.add(p.arc.arcId);
+      }
+      return seen;
+    } finally {
+      ALT_SELF.moveRange = was;
+    }
+  };
+  assert.equal(ALT_SELF.moveRange, 'far', 'the app keeps the far move until a round shows nearby helps');
+  const far = ids('far');
+  const near = ids('nearby');
+  assert.ok(far.has('moving') && !far.has('moving-nearby'));
+  assert.ok(near.has('moving-nearby') && !near.has('moving'));
+  const def = data.arcs.find((a) => a.id === 'moving-nearby');
+  const text = [def.label, ...Object.values(def.stages).flatMap((s) => s.queries)].join(' ');
+  assert.ok(!/\{(city|city2|state)\}/.test(text), 'a nearby move names no place');
 });
 
 test('personas retire', () => {

@@ -741,5 +741,19 @@
     "Queen Village",
     "Indego",
     "Craigslist"
+  ],
+  "arc:moving-nearby": [
+    "U-Haul",
+    "PODS",
+    "Zillow",
+    "Apartments.com",
+    "Two Men and a Truck",
+    "Moving.com",
+    "USPS",
+    "Penske",
+    "Apartment List",
+    "HireAHelper",
+    "Public Storage",
+    "Lemonade"
   ]
 }

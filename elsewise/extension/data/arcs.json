@@ -24,6 +24,7 @@
   {
    "id": "moving",
    "label": "Moving to {city2}",
+   "moveRange": "far",
    "adLabels": [
     "moving",
     "real estate",
@@ -77,6 +78,68 @@
       "moving boxes",
       "furniture stores {city2}",
       "{city2} utilities setup",
+      "renters insurance"
+     ]
+    }
+   }
+  },
+  {
+   "id": "moving-nearby",
+   "label": "Moving to a bigger place nearby",
+   "moveRange": "nearby",
+   "adLabels": [
+    "moving",
+    "real estate",
+    "apartments",
+    "relocation"
+   ],
+   "ages": [
+    "18-24",
+    "25-34",
+    "35-44",
+    "45-54"
+   ],
+   "weight": 1.2,
+   "stages": {
+    "broad": {
+     "days": [
+      7,
+      14
+     ],
+     "queries": [
+      "2 bedroom apartments near me",
+      "rent prices near me",
+      "best neighborhoods near me",
+      "rent vs buy calculator",
+      "how much does it cost to move",
+      "apartments with a yard near me"
+     ]
+    },
+    "narrow": {
+     "days": [
+      10,
+      24
+     ],
+     "queries": [
+      "apartment pet friendly near me",
+      "moving truck rental",
+      "local movers near me",
+      "apartment viewing checklist",
+      "lease renewal vs moving",
+      "storage units near me"
+     ]
+    },
+    "decision": {
+     "days": [
+      7,
+      14
+     ],
+     "queries": [
+      "moving company reviews",
+      "change of address",
+      "moving boxes",
+      "internet providers near me",
+      "furniture stores near me",
       "renters insurance"
      ]
     }

@@ -69,6 +69,8 @@ if (args.interests) ALT_SELF.interests = String(args.interests).split('-').map(N
 if (args.lifetime) ALT_SELF.lifetimeDays = String(args.lifetime).split('-').map(Number);
 // --arcs-per-year N: research only (round 23). Life-event storylines per account per 365 days (app: no cap).
 if (args['arcs-per-year'] != null) ALT_SELF.arcsPerYear = +args['arcs-per-year'];
+// --move-range far|nearby: research only (round 25). Where the moving storyline goes (app: far).
+if (args['move-range'] != null) ALT_SELF.moveRange = String(args['move-range']);
 if (args['tier-share']) for (const kv of args['tier-share'].split(',')) { const [k, v] = kv.split('='); ALT_SELF.tierShare[k] = +v; }
 
 const data = makeData({ population: json('population.json'), topics: json('topics.json'), arcs: json('arcs.json'), slots: json('slots.json'), guardrails: json('guardrails.json'), engines: json('engines.json') });

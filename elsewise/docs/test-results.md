@@ -129,3 +129,26 @@ One knob: how many life-event storylines (moving, a wedding, buying a home, a ne
 - Tells the judges named this round: made-up product versions and future model years (a camera "iv", a phone "vii" then "viii", tax software for next year), a service only sold in another country, an out-of-date model name, one persona's repeated doubled-letter slip, and a steady fake stream that keeps going in months when the owner barely searches. Analyst judges kept anchoring on the owner's own odd searches (half-typed words, plain-language questions, work troubleshooting).
 - Next (round 24): writer fixes for made-up versions and future years, batched between rounds, then a baseline rerun on the new commit.
 
+
+### Round 24 (2026-12-07, frozen at 6ce5b01): writer fixes, baseline rerun with 4 draws
+Between rounds the writer stopped inventing product versions (roman numerals and version tags only when the model really has them) and years outside the session's season (this year; next year from October or when the interest names it; last year through April). Then the baseline (2 personas, 67% fake share, normal drift, lifetime 60-270 days, no life-event cap) was rerun on the new commit with 4 persona draws per user instead of 2 (draws 3, 5, 7, 9), 4 judges per run, 32 judges in all.
+
+| Draw | Hide A | Hide B | Mask A | Mask B |
+|---|---|---|---|---|
+| 3 | 0/2 | 2/2 | 1/2 | 1/2 |
+| 5 | 1/2 | 2/2 | 1/2 | 0/2 |
+| 7 | 2/2 | 2/2 | 1/2 | 0/2 |
+| 9 | 0/2 | 1/2 | 0/2 | 0/2 |
+| All | 3 of 8 | 7 of 8 | 3 of 8 | 1 of 8 |
+
+- Totals: hide 10 of 16, mask 4 of 16, mask on the stricter rule 4 of 16 (user A 1 of 8, user B 3 of 8).
+- Same draws as round 22 (3 and 5) only: hide 5 of 8 (round 22: 6 of 8), mask 3 of 8 (4 of 8), stricter rule 2 of 8 (2 of 8). Within judge noise.
+- Decision: keep the writer fixes. No judge named made-up versions or future years this round (several did in round 23), and scores on the shared draws didn't move.
+- Gate: with twice the draws the picture is harsher than round 22's. Hide 10 of 16 is short of "about 3 of 4" (user B passes, user A doesn't); mask 4 of 16 is far from "about 4 of 5". Draw 9 failed almost everywhere for both users, so persona draws vary a lot.
+- Tells the judges named (out of 32 explanations):
+  - a moving storyline to a city far from where the rest of the history places the owner, and other place clashes (homes or schools in another state, listings from another country): about 10
+  - analysts anchored on the owner's own distinctive searches (work incidents, account logins in a burst, half-typed address-bar words); the personas have nothing like them, and their themes read as tidy brand-name buyer's journeys that run for a few weeks
+  - two brand names glued into one search (a writer slip)
+  - user A only: persona searches in early-morning hours the owner doesn't use (3)
+  - typo-then-fix pairs: most judges now give them no weight; a few said the persona slips (doubled letters) look planted
+- Next (round 25): one knob aimed at the place clash: the moving storyline stays in the home area and names no city, beside this round's baseline.

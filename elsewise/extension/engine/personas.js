@@ -50,6 +50,12 @@ export const ALT_SELF = {
   // about 10 of them per account. Round 23 swept it (no cap, 2, none): fewer
   // storylines made the fakes easier to spot (hide 6/8, 4/8, 2/8), mask flat. Kept.
   arcsPerYear: Infinity,
+  // Round 25 knob: where the moving storyline goes. 'far' = "Moving to
+  // {city2}", any US city (the storyline as built); 'nearby' = a bigger place
+  // in the home area, naming no city. The app can't know the user's city, and
+  // about 10 of round 24's 32 judges caught a move to a city far from where
+  // the rest of the history places the owner. Assumption until round 25.
+  moveRange: 'far',
 };
 
 /**
@@ -323,7 +329,8 @@ export function maybeStartArc(persona, data, { now, rng, blocked = [], avoidLabe
       !usedArcIds.includes(a.id) &&
       !persona.pastArcs.includes(a.id) &&
       !overlapsReal(a, avoidLabels) &&
-      !itemBlocked(a, blocked),
+      !itemBlocked(a, blocked) &&
+      (!a.moveRange || a.moveRange === ALT_SELF.moveRange),
   );
   if (!pool.length) return false;
   const arc = rng.weighted(pool);
