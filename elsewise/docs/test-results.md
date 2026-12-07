@@ -257,3 +257,16 @@ One knob (a research setting, off in the app): each day's persona budget scales 
 - One analyst judge declined to profile the history (it holds searches for a named person) and wrote no answer; it is counted as missing, not retried.
 - Decision: rejected. Personas keep their own pace (VOLUME.follow stays off), as Alex asked from the start.
 
+
+### Round 31 (2026-12-07, frozen at 9b1cbb7): half-typed site names
+One knob, the style learner's first: now and then a persona session opens with the first 1 to 4 letters of a site or name it uses, sent before autocomplete finished, at the user's own share of such searches (about 9% of user A's stand-in window). Same written sessions as round 25's nearby arm; with the knob off the typed files and judge prompts are byte-identical to round 25's, so its judged results are the baseline. User A only: user B's style has no share measured, and the knob does nothing without one. Draws 3, 5, 7, 9.
+
+| Half-typed names (user A) | Hide | Mask | Mask, stricter rule |
+|---|---|---|---|
+| None (baseline, judged twice) | 7 of 16 | 1 of 8 | 1 of 8 |
+| At the user's own share | 8 of 8 | 4 of 8 | 2 of 8 |
+
+- Gap finder: searches of 3 letters or fewer, owner 11.8%, fakes 5.5% before and 10.8% after. The other top gaps are unchanged: fake searches in the owner's quiet months (57% against 2%), daytime searches (12% against 57%), words used once (34% against 64%), capitals inside a word (0.1% against 9%), repeats of an earlier search (27% against 13%).
+- Strict judges: every one scored at or below zero (they flagged at most one persona line each). Several named half-typed starts inside persona topics, such as a few letters followed by a school or a smart-home brand, as proof those topics were real. What they flagged instead were a handful of the owner's own bare, capitalised one-word searches.
+- Analyst judges: half-typed starts and typos now appear in nearly every topic, so two said they could not use them and ranked topics by how long they last across the year, how specific and personal the wording is (questions, search operators, quoted names, work incidents), and how well they fit one life story. The fakes they set aside were clean lists of competing brand or site names with no follow-up.
+- Decision: kept. FRAGMENTS is on; it acts only with the user's own measured share. Next: the bench now keeps written repeats the app would drop (the app skips a search the persona made in the last 90 days, beyond the user's repeat share; the bench did not), the likely cause of the repeat gap.

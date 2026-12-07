@@ -93,10 +93,10 @@ test('half-typed site names are measured against the sites the user opened (roun
   assert.equal(fragmentShare([], hosts), null);
 });
 
-test('fragments stay off unless switched on, and then follow the user share (round 31)', () => {
-  const rng = makeRng(5);
-  assert.equal(FRAGMENTS.on, false);
-  assert.equal(pickFragment(rng, 0.5, ['vanguard'], 3), null);
+test('fragments follow the user share, and none when switched off (round 31)', () => {
+  assert.equal(FRAGMENTS.on, true);
+  FRAGMENTS.on = false;
+  assert.equal(pickFragment(makeRng(5), 0.5, ['vanguard'], 3), null);
   FRAGMENTS.on = true;
   try {
     assert.equal(pickFragment(makeRng(1), 0, ['vanguard'], 3), null);
@@ -112,15 +112,25 @@ test('fragments stay off unless switched on, and then follow the user share (rou
     // share 0.1 over 2-search sessions: about 0.1 * 2 / 0.9 = 22% of sessions open with one.
     assert.ok(n > 60 && n < 120, String(n));
   } finally {
-    FRAGMENTS.on = false;
+    FRAGMENTS.on = true;
   }
 });
 
-test('with fragments off a planned session is unchanged by the fragment pool (round 31)', () => {
+test('without the user own share of fragments a planned session is unchanged (round 31)', () => {
   const now = Date.parse('2026-03-01T12:00:00Z');
   const p = generatePersona(data, { now, seed: 9, blocked });
-  const a = planSession(p, data, makeRng(3), { now, blocked, userStyle: { ...POPULATION_STYLE, fragment: 0.5 } });
-  const b = planSession(p, data, makeRng(3), { now, blocked, userStyle: { ...POPULATION_STYLE, fragment: 0.5 }, fragmentFrom: () => ['vanguard'] });
+  const a = planSession(p, data, makeRng(3), { now, blocked, userStyle: POPULATION_STYLE });
+  const b = planSession(p, data, makeRng(3), { now, blocked, userStyle: POPULATION_STYLE, fragmentFrom: () => ['vanguard'] });
   assert.deepEqual(a, b);
   assert.equal(a.fragment, undefined);
+  let opened = 0;
+  for (let s = 0; s < 60; s++) {
+    const c = planSession(p, data, makeRng(s), { now, blocked, userStyle: { ...POPULATION_STYLE, fragment: 0.3 }, fragmentFrom: () => ['vanguard'] });
+    if (c?.fragment) {
+      opened++;
+      assert.equal(c.queries[0], c.fragment);
+      assert.ok(!c.clean.includes(c.fragment));
+    }
+  }
+  assert.ok(opened > 0);
 });

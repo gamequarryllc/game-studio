@@ -34,13 +34,15 @@ export const REFIND = {
 };
 
 /**
- * Round 31 knob (research, off): half-typed site names. Now and then a session
- * opens with the first letters of a site the persona uses ("zil" for Zillow),
- * sent before autocomplete finished, at the user's own share of such searches
+ * Half-typed site names (round 31, kept). Now and then a session opens with
+ * the first letters of a site the persona uses ("zil" for Zillow), sent
+ * before autocomplete finished, at the user's own share of such searches
  * (userStyle.js fragmentShare). Without the user's share, none. The lengths
- * are our assumption (the judges cited 1 to 4 letters).
+ * are our assumption (the judges cited 1 to 4 letters). Round 31, user A:
+ * hide 8 of 8 (7 of 16 without), mask 4 of 8 (1 of 8); strict judges read
+ * the persona fragments as a human sign.
  */
-export const FRAGMENTS = { on: false, lengths: [[1, 0.3], [2, 0.2], [3, 0.3], [4, 0.2]] };
+export const FRAGMENTS = { on: true, lengths: [[1, 0.3], [2, 0.2], [3, 0.3], [4, 0.2]] };
 
 /** A fragment to open a session of `n` searches with, or null. */
 export function pickFragment(rng, share, names, n) {

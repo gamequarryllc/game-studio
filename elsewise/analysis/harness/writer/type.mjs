@@ -29,12 +29,15 @@ const noTypos = noTyposAt >= 0 && args.splice(noTyposAt, 1).length > 0;
 const noRefindAt = args.indexOf('--no-refind'); // control: no re-finding (before round 20)
 // --refind: research only (round 26). Re-finds are off in the app since round 26 (planner.js REFIND.on).
 if (args.includes('--refind')) REFIND.on = true;
-// --fragments: research only (round 31). Sessions now and then open with a
-// half-typed site name at the user's own share (planner.js FRAGMENTS).
+// Half-typed site names at the user's own share (planner.js FRAGMENTS, on
+// since round 31). --no-fragments: control (before round 31). --fragments is
+// kept for round 31's scripts and changes nothing.
 const fragAt = args.indexOf('--fragments');
-if (fragAt >= 0) {
-  FRAGMENTS.on = true;
-  args.splice(fragAt, 1);
+if (fragAt >= 0) args.splice(fragAt, 1);
+const noFragAt = args.indexOf('--no-fragments');
+if (noFragAt >= 0) {
+  FRAGMENTS.on = false;
+  args.splice(noFragAt, 1);
 }
 const noRefind = noRefindAt >= 0 && args.splice(noRefindAt, 1).length > 0;
 const noRoundsAt = args.indexOf('--no-rounds'); // control: re-finds always one search (round 20a)

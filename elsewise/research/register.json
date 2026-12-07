@@ -2108,7 +2108,7 @@
       "ourValue": "fragmentShare: share of searches of 1 to 4 letters that are a strict prefix of a site name in the local history window (hostLabels). Measured once, kept by later re-reads (round 29). A user's own share only; never a default.",
       "kind": "tuning",
       "sources": [],
-      "verified": "checked 2026-12-07 (round 25 judges' reasons, gap finder, 12-month view)",
+      "verified": "checked 2026-12-07 (round 25 judges' reasons, gap finder, round 31 judges, 12-month view)",
       "usedIn": [
         {
           "file": "extension/engine/userStyle.js",
@@ -2125,10 +2125,10 @@
       "id": "fragment-lengths",
       "area": "Wording",
       "finding": "No study found on how many letters people type before an omnibox search fires by mistake. Judges quoted owner fragments of 1 to 4 letters.",
-      "ourValue": "FRAGMENTS.lengths = 1 letter 30%, 2 letters 20%, 3 letters 30%, 4 letters 20%; a session of n searches opens with one at chance share*n/(1-share), so the fake share matches the user's. FRAGMENTS.on = off until a round passes.",
+      "ourValue": "FRAGMENTS.lengths = 1 letter 30%, 2 letters 20%, 3 letters 30%, 4 letters 20%; a session of n searches opens with one at chance share*n/(1-share), so the fake share matches the user's. FRAGMENTS.on = on since round 31 (kept: user A hide 8 of 8 against 7 of 16, mask 4 of 8 against 1 of 8).",
       "kind": "assumption",
       "sources": [],
-      "verified": "assumption 2026-12-07 (round 31 knob, research only)",
+      "verified": "assumption 2026-12-07 (lengths); knob judged in round 31 (frozen 9b1cbb7)",
       "usedIn": [
         {
           "file": "extension/engine/planner.js",

@@ -252,3 +252,13 @@ Judges who named a place clash dropped from about 8 to 1.
 
 **Lesson.** The biggest measurable gap isn't always the one judges use. Packing the fakes into the same weeks as the real searches put them side by side, where their different texture was easier to see.
 
+## 24. Personas leave half-typed searches too (2026-12-07, round 31)
+
+**Problem.** Real search histories hold a few searches that are just the first letters of a site, sent before autocomplete finished. Judges kept pointing to them as proof that a line was the real person's, and our fakes had none.
+
+**Evidence.** Round 31 let personas leave such a search now and then, at the user's own measured share (about 9% for our light-searching test user). The strict judges then failed to find the fakes in 8 of 8 tries, against 7 of 16 without, and several of them called a persona topic real because it had half-typed starts in it. Analyst judges missed the person's true interests 4 of 8 times, against 1 of 8.
+
+**Choice.** Elsewise measures your own share of half-typed searches on your computer and copies it, cut from sites and names each persona actually uses. If it can't measure yours, personas leave none.
+
+**Lesson.** Small human slips weigh more with a reader than big statistics. The fakes became believable when they made the same small mistakes the real person makes, at the same rate.
+
