@@ -183,3 +183,16 @@ One knob: whether personas now and then look up one of their own earlier searche
 - Decision: re-finds off in the product (REFIND.on = false). They didn't help hiding, masking was no better (worse on the stricter rule), and every 12-month round so far passed or failed with them off, so off is the tested setting. The mechanism stays as a research setting.
 - Tells the judges named: user A's persona searches between about 2 and 6 a.m. (the owner's own searches in user A's 90-day window never fall between 1 and 11 a.m.; the night hours come from page visits, not searches), and a fake stream that runs on through months when the owner is silent.
 - Next (round 27): one knob, persona search hours follow the hours of the user's own searches when there are enough of them, instead of all page visits.
+
+### Round 27 (2026-12-07, frozen at dc17633): persona search hours
+One knob: persona search times follow the hours of the user's own searches (when there are at least 20) instead of every page the user visited. Only user A changes: user B's style has 7 searches, so its arm is identical to the baseline. Baseline: round 25's nearby arm (re-finds off). Draws 3, 5, 7, 9, 16 judges.
+
+| Hours followed (user A) | Hide | Mask | Mask, stricter rule |
+|---|---|---|---|
+| Every page visited (baseline) | 5 of 8 | 1 of 8 | 1 of 8 |
+| The user's own searches | 1 of 8 | 2 of 8 | 1 of 8 |
+
+- Persona searches between 2 and 7 a.m. fell from 11-17% to 0-1%, and no judge named night hours. But the strict judges caught the fakes far more often, naming the steady drip of clean brand names every few days and out-of-date product names.
+- Decision: keep following every page visited (HOUR_FIT.source = 'all').
+- Why user B masks and user A doesn't: the personas start on the topics the app reads from the user's history, then drift to topics next to them. User B's style had one topic, programming, so its personas lived next to the owner's real tech interests (programming, PC gaming, 3D printing, AI tools, cybersecurity), and analysts couldn't single out the real core. User A's 90-day window had 32 searches that matched no topic and 24 page titles, so only personal finance passed the 3-title rule; its personas drifted into consumer and finance themes, and analysts found the owner's tech core on its own.
+- Next (round 28), a structural change instead of another tell fix: for a thin history, a topic needs fewer page titles (1 under 50 titles, 2 under 150, else 3). User A's style then reads personal finance, cybersecurity, programming and home networking.

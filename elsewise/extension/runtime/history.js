@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { api } from './api.js';
-import { queryFromUrl, measureStyle, matchTopics, dayDispersion, fixShare, hourProfile, singleShare, SEARCH_HOURS_MIN } from '../engine/userStyle.js';
+import { queryFromUrl, measureStyle, matchTopics, dayDispersion, fixShare, hourProfile, singleShare, SEARCH_HOURS_MIN, titleMin } from '../engine/userStyle.js';
 import { ownActivity } from '../engine/budget.js';
 
 export async function cleanHistory(urls, sessionStartedAt) {
@@ -26,7 +26,6 @@ export async function cleanHistory(urls, sessionStartedAt) {
 }
 
 const STYLE_REFRESH_MS = 30 * 864e5;
-const TITLE_MIN = 3; // distinct page titles that must mention a topic
 const MAX_OWN_TOPICS = 8;
 
 /**
@@ -71,7 +70,7 @@ export async function measureUserStyle(installedAt, previous, now = Date.now(), 
     // interest). Only the matched topic ids are kept; titles are not stored.
     const titles = items.filter((i) => !queryFromUrl(i.url) && i.title).map((i) => i.title);
     const fromQueries = matchTopics(queries, topics);
-    const fromTitles = matchTopics(titles, topics, TITLE_MIN);
+    const fromTitles = matchTopics(titles, topics, titleMin(titles.length)); // 3 titles, fewer for a thin history under the round 28 knob
     const ids = [...new Set([...fromQueries, ...fromTitles].sort((a, b) => b.n - a.n).map((t) => t.id))].slice(0, MAX_OWN_TOPICS);
     // Hours from every page you visited before install; after install only
     // from your own search pages (persona pages are not told apart otherwise).

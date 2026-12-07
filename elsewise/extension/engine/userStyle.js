@@ -204,3 +204,19 @@ export function matchTopics(queries, topics, min = 2) {
  * Assumption (round 27 knob, see planner.js HOUR_FIT.source).
  */
 export const SEARCH_HOURS_MIN = 20;
+
+/**
+ * Round 28 knob: how many distinct page titles must mention a topic before it
+ * counts as one of yours. The fixed rule is 3. With 'adaptive', a thin history
+ * (few titles) needs fewer: 1 under 50 titles, 2 under 150, else 3. Round 27:
+ * a volunteer's 90-day window had 24 titles, so only one topic (personal
+ * finance) passed, the personas drifted into consumer themes, and analysts
+ * found the volunteer's tech core alone; with a desktop-style history whose
+ * one topic was programming, the personas sat next to that core and masking
+ * passed (7 of 8, stricter rule). Assumption until round 28.
+ */
+export const TOPIC_MATCH = { titleMin: 3, adaptive: false, thin: [[50, 1], [150, 2]] };
+export function titleMin(nTitles) {
+  if (TOPIC_MATCH.adaptive) for (const [under, min] of TOPIC_MATCH.thin) if (nTitles < under) return min;
+  return TOPIC_MATCH.titleMin;
+}

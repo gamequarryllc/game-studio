@@ -482,3 +482,18 @@ test('HOUR_FIT.source picks the search-hour profile only when asked and present 
   assert.equal(hourProfile(Array(SEARCH_HOURS_MIN - 1).fill(t(22)), (x) => new Date(x).getUTCHours(), SEARCH_HOURS_MIN), null);
   assert.equal(hourProfile(Array(SEARCH_HOURS_MIN).fill(t(22)), (x) => new Date(x).getUTCHours(), SEARCH_HOURS_MIN)[22], 1);
 });
+
+test('TOPIC_MATCH.adaptive lowers the title count only for thin histories (round 28 knob)', async () => {
+  const { TOPIC_MATCH, titleMin } = await import('../extension/engine/userStyle.js');
+  assert.equal(TOPIC_MATCH.adaptive, false, 'the app keeps 3 titles until a round shows fewer helps');
+  assert.equal(titleMin(10), 3);
+  const was = TOPIC_MATCH.adaptive;
+  try {
+    TOPIC_MATCH.adaptive = true;
+    assert.equal(titleMin(24), 1);
+    assert.equal(titleMin(100), 2);
+    assert.equal(titleMin(5000), 3);
+  } finally {
+    TOPIC_MATCH.adaptive = was;
+  }
+});

@@ -176,7 +176,9 @@ export const HOUR_FIT = { floor: 0.05, offDay: 0.5, offDayMin: 0.25, follow: 0.7
  * searches, when there are at least SEARCH_HOURS_MIN of them, else 'all'.
  * Round 26's judges caught user A's persona searches at 2-6 a.m.: the
  * owner's own searches never fell between 1 and 11 a.m., but some page
- * visits did, and search history shows searches. Assumption until round 27.
+ * visits did, and search history shows searches. Round 27 (user A, 16
+ * judges): 'searches' hid 1/8 against 5/8 and masked 2/8 against 1/8, so
+ * 'all' stays.
  */
 export function styleHours(style) {
   if (HOUR_FIT.source === 'searches' && Array.isArray(style?.searchHours) && style.searchHours.length === 24) return style.searchHours;

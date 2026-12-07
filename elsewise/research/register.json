@@ -2016,9 +2016,9 @@
     {
       "id": "hour-source",
       "area": "Timing",
-      "finding": "Search history shows searches, so persona searches are compared with the hours of the owner's own searches. Round 26 (12-month view, commit b80ec29): judges caught user A's persona searches between about 2 and 6 a.m. In user A's 90-day style window the owner's 32 searches never fell between 1 and 11 a.m., while some of the 40 other page visits did (3 and 5 a.m.); the hour profile so far mixed both. No study gives how many searches a 24-hour profile needs; 20 is our assumption (planDay already smooths over neighbouring hours and keeps a floor).",
-      "ourValue": "Round 27 knob HOUR_FIT.source: 'all' (the app until round 27: every page visited before install) or 'searches' (the user's own searches when there are at least SEARCH_HOURS_MIN = 20, else every page). history.js stores both profiles.",
-      "kind": "assumption",
+      "finding": "Search history shows searches, so persona searches are compared with the hours of the owner's own searches. Round 26 (12-month view, commit b80ec29): judges caught user A's persona searches between about 2 and 6 a.m. In user A's 90-day style window the owner's 32 searches never fell between 1 and 11 a.m., while some of the 40 other page visits did (3 and 5 a.m.); the hour profile so far mixed both. No study gives how many searches a 24-hour profile needs; 20 is our assumption (planDay already smooths over neighbouring hours and keeps a floor). Round 27 (frozen dc17633, user A only, draws 3, 5, 7, 9, 16 judges; baseline = round 25's nearby arm): following search hours removed persona searches between 2 and 7 a.m. (from 11-17% to 0-1%) but hiding collapsed, hide 1/8 against 5/8; mask 2/8 against 1/8 (stricter rule 1/8 both).",
+      "ourValue": "HOUR_FIT.source = 'all' (kept after round 27): persona searches follow every page the user visited before install. 'searches' stays as a research setting (simulate --hour-source searches).",
+      "kind": "tuning",
       "sources": [],
       "usedIn": [
         {
@@ -2038,7 +2038,27 @@
           "symbol": "--hour-source all|searches"
         }
       ],
-      "verified": "unverified until round 27's judges",
+      "verified": "checked 2026-12-07 (round 27 judges, 12-month view, commit dc17633)",
+      "added": "2026-12-07"
+    },
+    {
+      "id": "thin-topic-titles",
+      "area": "Personas",
+      "finding": "Personas open on the user's own topics and drift to topics next to them, so the topics the app reads decide where the fake interests land. Topics come from the user's searches plus page titles, a title topic needing 3 distinct titles. A volunteer's 90-day window held 32 searches (none matched a topic) and 24 page titles, so only personal finance passed; in round 25 that style's personas drifted into consumer and finance themes and analysts found the volunteer's tech core (mask 1/8). The new-user style's one topic was programming; its personas sat next to the same core (programming, PC gaming, 3D printing, AI tools, cybersecurity) and masking passed (7/8 on the stricter rule). With 1 title the window gives personal finance, cybersecurity, programming and home networking. No study gives the thresholds; they are our assumption.",
+      "ourValue": "Round 28 knob TOPIC_MATCH.adaptive: off (the app until round 28: 3 titles) or on (1 title under 50 titles, 2 under 150, else 3).",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "export const TOPIC_MATCH"
+        },
+        {
+          "file": "extension/runtime/history.js",
+          "symbol": "titleMin(titles.length)"
+        }
+      ],
+      "verified": "unverified until round 28's judges",
       "added": "2026-12-07"
     }
   ]
