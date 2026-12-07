@@ -170,3 +170,16 @@ One knob: the moving storyline either goes to a named city anywhere in the US (a
   - analysts still anchored on the owner's own distinctive searches and on interests that come back all year
 - Found while reading this round: the product re-finds a persona's own earlier searches at the user's own repeat share (since round 20), but the 12-month bench has typed persona searches with re-finds off since round 21. Persona searches repeat 3 to 7% of the time in the bench against the owner's 12 to 15%.
 - Next (round 26): one knob, re-finds on as the product ships them, against this round's nearby arm as the baseline. It reuses the same written searches, so the desktop isn't needed.
+
+### Round 26 (2026-12-07, frozen at b80ec29): re-finds on or off
+One knob: whether personas now and then look up one of their own earlier searches again (re-finds, in the product since round 20), at no more than the user's own repeat share. The 12-month rounds 21 to 25 had all typed persona searches with re-finds off. Both arms use the same simulated year and the same written searches as round 25's nearby arm, so only the typing step differs; round 25's nearby arm is the baseline. 32 judges per arm.
+
+| Re-finds | Hide | Mask | Mask, stricter rule | Hide A / B | Mask A / B |
+|---|---|---|---|---|---|
+| Off (baseline, round 25 nearby) | 13 of 16 | 6 of 16 | 8 of 16 | 5/8, 8/8 | 1/8, 5/8 |
+| On (as the product shipped) | 13 of 16 | 5 of 16 | 4 of 16 | 7/8, 6/8 | 1/8, 4/8 |
+
+- Persona searches repeated an earlier search 8 to 21% of the time with re-finds on, 3 to 7% with them off (the owner: 12 to 15%). User B's style had a 22% repeat share measured from only 7 searches.
+- Decision: re-finds off in the product (REFIND.on = false). They didn't help hiding, masking was no better (worse on the stricter rule), and every 12-month round so far passed or failed with them off, so off is the tested setting. The mechanism stays as a research setting.
+- Tells the judges named: user A's persona searches between about 2 and 6 a.m. (the owner's own searches in user A's 90-day window never fall between 1 and 11 a.m.; the night hours come from page visits, not searches), and a fake stream that runs on through months when the owner is silent.
+- Next (round 27): one knob, persona search hours follow the hours of the user's own searches when there are enough of them, instead of all page visits.

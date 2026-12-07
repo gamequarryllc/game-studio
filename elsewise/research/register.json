@@ -1683,8 +1683,8 @@
     {
       "id": "refind-sessions",
       "area": "Search behavior",
-      "finding": "33% of queries in a year of Yahoo logs (4,256 of 13,060) exactly repeated an earlier query of the same user; repeats within 30 minutes were counted as one, the chance of a repeat click climbs for gaps longer than a day or two, and equal-query repeats came back about 20 days later on average (Teevan et al. 2007). About 80% of 1.68 million repeat queries in 94 days of MSN logs were navigational (Sanderson & Dumais 2007). Round 20: in the volunteer's last 90 days 9% of searches repeated an earlier one, all a week or more apart; the personas' had none, and analyst judges named specific searches coming back weeks apart as the mark of the real person.",
-      "ourValue": "Now and then a session is a single search the persona made on the same interest at least 2 days earlier, looked up again (80% of the time a one- or two-word search when there is one). The session chance is set so re-finds make up the user's own repeat share of searches (never above the share measured on the device, like kept typos), given the mean session length. The queued written session stays for later, so the activity budget is unchanged. A re-find session that opens on a one- or two-word name runs as long as any other session (the user's own one-search share) and goes on to more of the persona's own short earlier searches from its other interests, one per interest, at least 2 days old: a round of usual places (round 20b; the volunteer's analyst judges read a burst of usual sites in one evening as the real person). Rounds count toward the same repeat share.",
+      "finding": "33% of queries in a year of Yahoo logs (4,256 of 13,060) exactly repeated an earlier query of the same user; repeats within 30 minutes were counted as one, the chance of a repeat click climbs for gaps longer than a day or two, and equal-query repeats came back about 20 days later on average (Teevan et al. 2007). About 80% of 1.68 million repeat queries in 94 days of MSN logs were navigational (Sanderson & Dumais 2007). Round 20: in the volunteer's last 90 days 9% of searches repeated an earlier one, all a week or more apart; the personas' had none, and analyst judges named specific searches coming back weeks apart as the mark of the real person. Round 26 (12-month view, 2 personas, 67% fake share, frozen commit b80ec29, styles t90 and chrome, seeds 3, 5, 7, 9, same written searches, 32 judges per arm): re-finds on hide 13/16, mask 5/16 (stricter rule 4/16); off hide 13/16, mask 6/16 (8/16). Persona searches repeated 8-21% with re-finds against 3-7% without (owner 12-15%). Every 12-month round from 21 to 25 ran with re-finds off.",
+      "ourValue": "Off in the app since round 26 (REFIND.on = false): no help to hiding, and masking was no better (worse on the stricter rule). The mechanism stays as a research setting (type.mjs --refind), as described: now and then a session is a single search the persona made on the same interest at least 2 days earlier, at most the user's own repeat share.",
       "kind": "derived",
       "sources": [
         {
@@ -1697,6 +1697,10 @@
         }
       ],
       "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "on: false,"
+        },
         {
           "file": "extension/engine/planner.js",
           "symbol": "export const REFIND"
@@ -1722,7 +1726,7 @@
           "symbol": "export function refindAllHistory"
         }
       ],
-      "verified": "checked 2026-12-06 (study numbers read in both papers)",
+      "verified": "checked 2026-12-06 (study numbers read in both papers); round 26 judges 2026-12-07 (commit b80ec29)",
       "added": "2026-12-06",
       "notes": "Alone it did not move the analyst judge (run 9 set at 67% fake share: mask 5/8 against 6/8 before, hide 4/4 both); kept because it closes a measured gap between personas and people."
     },

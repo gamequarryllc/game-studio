@@ -22,6 +22,12 @@ const DAY = 24 * 60 * MIN;
 // and the analyst judges named specific searches coming back weeks apart as
 // the mark of the real person.
 export const REFIND = {
+  // Round 26: re-finds on against off, on a frozen commit with the same
+  // written searches (12-month view, 32 judges each): hide 13/16 both, mask
+  // 5/16 on vs 6/16 off (stricter rule 4/16 vs 8/16). Every 12-month round
+  // since 21 ran with re-finds off, so off is what passed. Research setting:
+  // type.mjs --refind.
+  on: false,
   minGapDays: 2, // within a day or two a repeat is the same errand (Teevan et al. 2007)
   shortWords: 2, // a navigational repeat is a name or two
   shortShare: 0.8, // Sanderson & Dumais 2007: ~80% of repeats navigational
@@ -484,7 +490,7 @@ export function planSession(persona, data, rng, opts = {}) {
   // toward the population value it doubled the owner's share (round 20).
   const refindShare = Math.min(target.repeat, opts.userStyle?.repeat ?? target.repeat);
   const rounds = !!opts.refindAll;
-  const back = opts.refindFrom ? pickRefind(rng, opts.refindFrom(learnKey), now, refindShare, target.single, rounds) : null;
+  const back = REFIND.on && opts.refindFrom ? pickRefind(rng, opts.refindFrom(learnKey), now, refindShare, target.single, rounds) : null;
   if (back && !isBlocked(back, blocked)) {
     const k = rounds ? Math.min(sampleQueryCount(rng, target.single), Math.max(1, max)) - 1 : 0;
     const more = k > 0 && back.trim().split(/\s+/).length <= REFIND.shortWords ? pickRound(rng, opts.refindAll(), now, k, [back], [learnKey]).filter((q) => !isBlocked(q, blocked)) : [];

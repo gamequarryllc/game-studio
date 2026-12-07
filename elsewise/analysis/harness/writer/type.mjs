@@ -3,7 +3,7 @@
 // most retyped right after). Without this the bench judged searches no
 // installed copy would ever type.
 //
-//   node type.mjs filled.jsonl style.json out.jsonl [--pages page_names.json] [--seed S] [--no-typos] [--no-refind] [--no-rounds]
+//   node type.mjs filled.jsonl style.json out.jsonl [--pages page_names.json] [--seed S] [--no-typos] [--no-refind] [--refind] [--no-rounds]
 //
 // filled.jsonl comes from skeleton.py fill; style.json is the user style
 // (userStyle.js fields; fix is the share of searches retyped after a typo).
@@ -14,7 +14,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { loadData } from '../../../tests/helpers.mjs';
 import { generatePersona } from '../../../extension/engine/personas.js';
-import { planSession } from '../../../extension/engine/planner.js';
+import { planSession, REFIND } from '../../../extension/engine/planner.js';
 import { LEARN, borrowFromPage, caseLike } from '../../../extension/engine/learn.js';
 import { makeRng } from '../../../extension/engine/rng.js';
 import { blockedTermList } from '../../../extension/engine/text.js';
@@ -27,6 +27,8 @@ const typeSeed = seedAt >= 0 ? args.splice(seedAt, 2)[1] : '';
 const noTyposAt = args.indexOf('--no-typos'); // control: page names only, no typing
 const noTypos = noTyposAt >= 0 && args.splice(noTyposAt, 1).length > 0;
 const noRefindAt = args.indexOf('--no-refind'); // control: no re-finding (before round 20)
+// --refind: research only (round 26). Re-finds are off in the app since round 26 (planner.js REFIND.on).
+if (args.includes('--refind')) REFIND.on = true;
 const noRefind = noRefindAt >= 0 && args.splice(noRefindAt, 1).length > 0;
 const noRoundsAt = args.indexOf('--no-rounds'); // control: re-finds always one search (round 20a)
 const noRounds = noRoundsAt >= 0 && args.splice(noRoundsAt, 1).length > 0;

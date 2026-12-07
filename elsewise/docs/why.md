@@ -221,3 +221,13 @@ Judges who named a place clash dropped from about 8 to 1.
 **Choice.** A persona who moves now looks for a bigger place nearby: apartment and moving sites, local movers, a change of address. It names no city, and the search engine fills in local results from your own connection, the same way it would for you.
 
 **Safe to say today:** "Fake moves stay local, so they never point to a city you've never lived near."
+
+## 21. No re-finds for now (2026-12-07, round 26)
+
+**Problem.** Real people search for the same few things again: a site they use, a product they're still thinking about. Since round 20 personas did the same now and then, at no more than your own repeat rate. But the year-long tests from round 21 on had re-finds switched off, so the shipped setting hadn't been tested on a full year.
+
+**Evidence.** Round 26 compared the two with everything else identical, the same simulated year and the same written searches (32 judges each). Hiding was the same (13 of 16 both). Masking was no better with re-finds (5 of 16 against 6 of 16) and worse on the stricter rule (4 of 16 against 8 of 16).
+
+**Choice.** Re-finds are off. The shipped settings are the ones the year-long tests passed with. The code stays, so a later round can try it again in a different form.
+
+**Lesson.** A behaviour from a study can be right about people and still not help the disguise. We keep only what the judges show helps.

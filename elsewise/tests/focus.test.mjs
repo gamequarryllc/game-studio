@@ -38,27 +38,34 @@ test('a re-find is an earlier search on the interest, days old, short ones first
   const share = f / (f + (1 - f) * m);
   assert.ok(share > 0.07 && share < 0.13, `share ${share}`);
   assert.equal(REFIND.minGapDays, 2);
+  assert.equal(REFIND.on, false, 'round 26: re-finds off in the app');
 });
 
 test('a planned re-find is one search, never above the user\'s own repeat share, and leaves the written session queued', () => {
-  const p = generatePersona(data, { now: now - 40 * DAY, seed: 31, blocked });
-  const session = { queries: ['fresh pick'], at: now };
-  const history = () => [['old favourite', now - 15 * DAY]];
-  let refinds = 0;
-  let written = 0;
-  for (let s = 0; s < 300; s++) {
-    const plan = planSession(p, data, makeRng(s), { now, blocked, searchesLeft: 15, userStyle: { n: 200, repeat: 0.2, fix: 0 }, writtenFor: () => session, refindFrom: history });
-    if (plan?.refind) {
-      refinds++;
-      assert.equal(plan.written, undefined);
-      assert.deepEqual(plan.queries, ['old favourite']);
-      assert.deepEqual(plan.clean, ['old favourite']);
-    } else if (plan?.written) written++;
-  }
-  assert.ok(refinds > 20 && written > 150, `${refinds} ${written}`);
-  for (let s = 0; s < 200; s++) {
-    const plan = planSession(p, data, makeRng(s), { now, blocked, searchesLeft: 15, userStyle: { n: 200, repeat: 0, fix: 0 }, writtenFor: () => session, refindFrom: history });
-    assert.ok(!plan?.refind);
+  const was = REFIND.on;
+  REFIND.on = true; // research setting (off in the app since round 26)
+  try {
+    const p = generatePersona(data, { now: now - 40 * DAY, seed: 31, blocked });
+    const session = { queries: ['fresh pick'], at: now };
+    const history = () => [['old favourite', now - 15 * DAY]];
+    let refinds = 0;
+    let written = 0;
+    for (let s = 0; s < 300; s++) {
+      const plan = planSession(p, data, makeRng(s), { now, blocked, searchesLeft: 15, userStyle: { n: 200, repeat: 0.2, fix: 0 }, writtenFor: () => session, refindFrom: history });
+      if (plan?.refind) {
+        refinds++;
+        assert.equal(plan.written, undefined);
+        assert.deepEqual(plan.queries, ['old favourite']);
+        assert.deepEqual(plan.clean, ['old favourite']);
+      } else if (plan?.written) written++;
+    }
+    assert.ok(refinds > 20 && written > 150, `${refinds} ${written}`);
+    for (let s = 0; s < 200; s++) {
+      const plan = planSession(p, data, makeRng(s), { now, blocked, searchesLeft: 15, userStyle: { n: 200, repeat: 0, fix: 0 }, writtenFor: () => session, refindFrom: history });
+      assert.ok(!plan?.refind);
+    }
+  } finally {
+    REFIND.on = was;
   }
 });
 
@@ -136,18 +143,24 @@ test('a round of familiar sites: short earlier searches, days old, one per other
 });
 
 test('with rounds the re-find share of searches still follows the user\'s own', () => {
-  const p = generatePersona(data, { now: now - 40 * DAY, seed: 32, blocked });
-  const hist = () => [['old favourite', now - 15 * DAY]];
-  const all = () => ['aa', 'bb', 'cc', 'dd', 'ee', 'ff'].map((q, i) => [q, now - 10 * DAY, `topic:k${i}`]);
-  let searches = 0;
-  let refound = 0;
-  for (let s = 0; s < 3000; s++) {
-    const plan = planSession(p, data, makeRng(s), { now, blocked, searchesLeft: 15, userStyle: { n: 400, repeat: 0.1, fix: 0, single: 0.6 }, refindFrom: hist, refindAll: all });
-    if (!plan) continue;
-    searches += plan.queries.length;
-    if (plan.refind) refound += plan.queries.length;
+  const was = REFIND.on;
+  REFIND.on = true; // research setting (off in the app since round 26)
+  try {
+    const p = generatePersona(data, { now: now - 40 * DAY, seed: 32, blocked });
+    const hist = () => [['old favourite', now - 15 * DAY]];
+    const all = () => ['aa', 'bb', 'cc', 'dd', 'ee', 'ff'].map((q, i) => [q, now - 10 * DAY, `topic:k${i}`]);
+    let searches = 0;
+    let refound = 0;
+    for (let s = 0; s < 3000; s++) {
+      const plan = planSession(p, data, makeRng(s), { now, blocked, searchesLeft: 15, userStyle: { n: 400, repeat: 0.1, fix: 0, single: 0.6 }, refindFrom: hist, refindAll: all });
+      if (!plan) continue;
+      searches += plan.queries.length;
+      if (plan.refind) refound += plan.queries.length;
+    }
+    assert.ok(Math.abs(refound / searches - 0.1) < 0.03, `${refound} of ${searches}`);
+  } finally {
+    REFIND.on = was;
   }
-  assert.ok(Math.abs(refound / searches - 0.1) < 0.03, `${refound} of ${searches}`);
 });
 
 test('with the writer on, a session runs only where a written session is ready', () => {
