@@ -24,7 +24,7 @@ import { trustedAvailable, click as trustedClick, wheel as trustedWheel, hover a
 import { captureThumb } from './thumbs.js';
 import { userIdleMs, nativeConnected, sendNative } from './native.js';
 import { writtenKey, peekWritten, dropWritten, wantedTasks, markPending, pruneWritten, rememberByKey, refindHistory, refindAllHistory } from '../engine/written.js';
-import { targetStyle, hostLabels } from '../engine/userStyle.js';
+import { writerStyle, hostLabels } from '../engine/userStyle.js';
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
@@ -313,8 +313,7 @@ async function askWriter(settings, data, now) {
   if (now - (state.written?.lastAsk || 0) < ASK_EVERY) return;
   const written = pruneWritten(state.written || {}, state.personas.map((p) => p.id), now);
   const tasks = wantedTasks(state.personas, data, rng, now, written, { userStyle: state.userStyle }).slice(0, 24);
-  const target = targetStyle(state.userStyle);
-  const style = { oneWord: target.oneWord, lower: target.lower, question: target.question, capFirst: target.capFirst, ...(state.userStyle?.n ? { meanWords: state.userStyle.meanWords } : {}) };
+  const style = writerStyle(state.userStyle);
   if (tasks.length) sendNative({ type: 'write', tasks, style });
   await updateState((s) => {
     s.written = { ...markPending(written, tasks, now), lastAsk: now };

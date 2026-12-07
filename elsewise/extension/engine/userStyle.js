@@ -200,6 +200,21 @@ export function targetStyle(user) {
   return { oneWord: mix('oneWord'), lower: mix('lower'), question: mix('question'), capFirst, repeat, fix, single, basedOn: user?.n || 0 };
 }
 
+/**
+ * The style numbers the on-device writer gets: the user's own measured
+ * numbers where the app has them, population defaults where it has none.
+ * Round 35: the blended numbers above pulled a terse user's capital first
+ * letters from 3% to 8%, and strict judges caught the personas more often
+ * (hide 5 of 8 against 8 of 8); every judged writer run used the measured
+ * numbers. Typing (planner.js) still uses targetStyle.
+ */
+export function writerStyle(user) {
+  const target = targetStyle(user);
+  const own = user?.n ? user : null;
+  const pick = (k) => (own && own[k] != null ? own[k] : target[k]);
+  return { oneWord: pick('oneWord'), lower: pick('lower'), question: pick('question'), capFirst: pick('capFirst'), ...(own && own.meanWords != null ? { meanWords: own.meanWords } : {}) };
+}
+
 const FILLER = new Set(['best', 'cheap', 'top', 'good', 'affordable', 'budget', 'easy', 'new', 'used', 'review', 'reviews', 'price', 'cost', 'near', 'me', 'for', 'in', 'the', 'a', 'to', 'of', 'and', 'vs', 'how', 'what', 'is', 'are', 'tips', 'ideas', 'guide', 'worth', 'it', 'options', 'deals', 'list', 'reddit']);
 
 /** The one word a person would type for this search: the most specific one. */

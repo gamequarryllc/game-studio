@@ -262,3 +262,13 @@ Judges who named a place clash dropped from about 8 to 1.
 
 **Lesson.** Small human slips weigh more with a reader than big statistics. The fakes became believable when they made the same small mistakes the real person makes, at the same rate.
 
+
+## 25. The writer copies your own numbers, not a blend (2026-12-07, round 35)
+
+**Problem.** When it has only a little of your history, Elsewise blends your typing habits with population averages before it types. The app was also handing that blend to the on-device writer. Every writer run we had judged used your own numbers instead, so the app wasn't quite doing what had passed.
+
+**Evidence.** Round 35 gave the writer the blend, as the app had been doing. For a light, mostly lowercase searcher, the only real change was capitals: 8% of persona searches started with a capital letter instead of 3%. Strict judges then found the fakes in 3 of 8 tries, against 0 of 8 with the user's own numbers. One judge pointed to lone, capitalised everyday words as fakes.
+
+**Choice.** The writer gets the habits Elsewise measured on your computer, as measured. Population averages fill in only what it couldn't measure. Typing still uses the blend, which was part of every judged run.
+
+**Lesson.** Test what ships, byte for byte. A small difference between the test bench and the app can decide a result.

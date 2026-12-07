@@ -4,7 +4,7 @@ import { makeRng } from '../extension/engine/rng.js';
 import { generatePersona } from '../extension/engine/personas.js';
 import { planSession, pickFragment, FRAGMENTS, PACE, searchGapsFor } from '../extension/engine/planner.js';
 import { blockedTermList } from '../extension/engine/text.js';
-import { queryFromUrl, measureStyle, targetStyle, headWord, POPULATION_STYLE, singleShare, fragmentShare, hostLabels, searchGaps } from '../extension/engine/userStyle.js';
+import { queryFromUrl, measureStyle, targetStyle, writerStyle, headWord, POPULATION_STYLE, singleShare, fragmentShare, hostLabels, searchGaps } from '../extension/engine/userStyle.js';
 import { loadData } from './helpers.mjs';
 
 const data = loadData();
@@ -36,6 +36,16 @@ test('few searches lean on the population, many on the user', () => {
   const few = targetStyle({ n: 6, oneWord: 1, lower: 1, question: 1 });
   const many = targetStyle({ n: 6000, oneWord: 1, lower: 1, question: 1 });
   assert.ok(few.oneWord < 0.45 && many.oneWord > 0.98);
+});
+
+test('the writer gets the user\'s own numbers, not the blend (round 35)', () => {
+  const own = { n: 29, oneWord: 0.76, lower: 0.93, question: 0, capFirst: 0.034, meanWords: 1.41 };
+  assert.deepEqual(writerStyle(own), { oneWord: 0.76, lower: 0.93, question: 0, capFirst: 0.034, meanWords: 1.41 });
+  const none = writerStyle(null); // nothing measured: population defaults, no meanWords
+  assert.equal(none.capFirst, POPULATION_STYLE.capFirst);
+  assert.equal(none.oneWord, POPULATION_STYLE.oneWord);
+  assert.ok(!('meanWords' in none));
+  assert.equal(writerStyle({ n: 10, oneWord: 1, lower: 1, question: 0, meanWords: 1 }).capFirst, POPULATION_STYLE.capFirst); // not measured yet
 });
 
 test('one-word form keeps the head noun, never a place or number (round 5)', () => {

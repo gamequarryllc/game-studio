@@ -311,3 +311,16 @@ One knob, the other side of round 33: ARC.share 0.8, so storylines took roughly 
 - Gap finder: unchanged in kind. The largest gaps are persona searches in months when the owner barely searched, daytime hours (owner 57%, fakes 13%), 2-8 a.m. (owner 0%, fakes 15%), minutes between searches in a sitting (4.9 against 1.7) and capitals inside words.
 - Decision: rejected. ARC.share stays 0.6, now swept on both sides.
 
+### Round 35 (2026-12-07, frozen at 35b1684): the writer gets the style the app was sending
+Not a new idea but a fidelity check. The app handed the on-device writer the blended style (the user's numbers pulled toward population averages when there are few searches), while every judged bench run had passed the user's own measured numbers. Arm: the bench writer gets the blend, exactly what the app sent. Same skeletons as round 25 (md5 checked), same typing; the writer code is unchanged for these skeletons and the baseline's typed files re-made at HEAD match byte for byte, so round 31 is the baseline. User A, draws 3, 5, 7, 9; written on the desktop GPU.
+
+| Writer style (user A) | Capital first letter (persona searches) | Hide | Mask |
+|---|---|---|---|
+| user's own numbers (baseline, round 31) | 2.6% | 8 of 8 | 4 of 8 |
+| blend the app was sending | 7.7% | 5 of 8 | not run |
+
+- For this terse user the blend changed little else: one-word share 0.65 against 0.64, words per search 1.52 both, no questions either way (the writer's prompt for terse users rules them out).
+- The three strict judges that caught the fakes (J 0.85-0.86) gave the usual reasons (a steady second stream from January, rotating tidy brand lists, searches between 1 and 7 a.m., copied half-typed starts and typos) and one added lone capitalised everyday words.
+- Gap finder: unchanged (persona searches in the owner's near-silent months, daytime hours, 2-8 a.m., minutes between searches, capitals inside words).
+- Decision: rejected. The app now sends the writer the user's own measured numbers (userStyle.js writerStyle), so it does what the judged runs did; population numbers fill in only what isn't measured. The 8 analyst runs and user B's writes were not judged, to save judge usage, since the arm is not kept.
+

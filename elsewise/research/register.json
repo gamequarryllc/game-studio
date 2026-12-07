@@ -860,7 +860,32 @@
       ],
       "verified": "n/a",
       "added": "2026-12-05",
-      "notes": "Only history from before installedAt is read, so Elsewise's own searches are never counted. Chrome keeps about 90 days of local history, so the blend leans on the population for light searchers."
+      "notes": "Only history from before installedAt is read, so Elsewise's own searches are never counted. Chrome keeps about 90 days of local history, so the blend leans on the population for light searchers. Since round 35 the on-device writer gets the user's own measured numbers (writer-style-own-numbers); the blend still drives typing."
+    },
+    {
+      "id": "writer-style-own-numbers",
+      "area": "Detection resistance",
+      "finding": "Round 35 (user A, 12-month view): giving the writer the blended style instead of the user's own measured numbers changed only capitals in practice (capital first letter 3% to 8% of persona searches; one-word share 0.61 against 0.62) and strict judges caught the personas more often: hide 5 of 8 against 8 of 8 with the user's own numbers. One judge named lone capitalised generic words as a tell. Every judged writer run before round 35 had used the measured numbers.",
+      "ourValue": "writerStyle(): the writer gets the user's own one-word, lowercase, question and capital-first shares and mean words when the app has measured them; population defaults for anything not measured (and for a user with no history).",
+      "kind": "derived",
+      "sources": [
+        {
+          "cite": "Elsewise test results, round 35",
+          "url": "https://github.com/gamequarryllc/game-studio/blob/elsewise-v1/elsewise/docs/test-results.md"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "export function writerStyle"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "writerStyle(state.userStyle)"
+        }
+      ],
+      "verified": "tested 2026-12-07, round 35 (frozen 35b1684): 8 strict judges",
+      "added": "2026-12-07"
     },
     {
       "id": "search-suggestions",
