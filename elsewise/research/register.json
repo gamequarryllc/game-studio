@@ -903,7 +903,7 @@
           "url": "https://www.mckinsey.com/capabilities/growth-marketing-and-sales/our-insights/the-consumer-decision-journey"
         }
       ],
-      "verified": "cited 2026-12-07 (stage model only; no numbers taken from either source)",
+      "verified": "cited 2026-12-07 (stage model only; no numbers taken from either source). Round 36 (47bbb83, user A): hide 5 of 8 against 8 of 8, mask 3 of 8 against 4 of 8, owner's interests in analysts' top 5 30% against 50%. Not kept; off.",
       "usedIn": [
         {
           "file": "app/elsewise_app/writer.py",

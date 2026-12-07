@@ -324,3 +324,16 @@ Not a new idea but a fidelity check. The app handed the on-device writer the ble
 - Gap finder: unchanged (persona searches in the owner's near-silent months, daytime hours, 2-8 a.m., minutes between searches, capitals inside words).
 - Decision: rejected. The app now sends the writer the user's own measured numbers (userStyle.js writerStyle), so it does what the judged runs did; population numbers fill in only what isn't measured. The 8 analyst runs and user B's writes were not judged, to save judge usage, since the arm is not kept.
 
+### Round 36 (2026-12-07, frozen at 47bbb83): persona interests get more specific over time
+One writer knob (DEPTH): an interest, not a storyline, gets a stage from how many sittings the persona already spent on it: getting to know it (1-3), then one or two exact things (4-8), then owning one and coming back to it (9 or more: a newer version, something made for it, the site or app its owners use). About half of persona sittings reach stage 2 or 3 in a year. The first freeze (a1a530b) was written but not judged: its stage text named generic words and the model glued them to names ("x settings", "x support"; name-plus-word searches 1.3% to 5.7%), so freeze v2 asked for names only and filtered the rest (0.3%). Same skeletons as round 25 (md5 checked), user's own style numbers, same typing; round 31 is the baseline. User A, draws 3, 5, 7, 9; written on the desktop GPU.
+
+| User A | Hide | Mask | Mask, stricter rule | Owner's interests in analysts' top 5 (mean) |
+|---|---|---|---|---|
+| baseline (round 31) | 8 of 8 | 4 of 8 | 2 of 8 | 50% |
+| interests deepen | 5 of 8 | 3 of 8 | 3 of 8 | 30% |
+
+- Mixed. Analysts put fewer of the owner's real interests in their top five (7 of 8 at two or fewer, against 5 of 8), but still ranked real interests above persona ones over the whole list (rank AUC above 0.65 in 5 of 8), so fewer runs passed the full rule. Hide fell to 5 of 8; round 35, which changed almost nothing, also got 5 of 8, so part of that is judge noise.
+- Strict judges' reasons were the usual ones: a second steady stream of short brand names from install on that never mixes into the owner's sessions, tidy shopping journeys that don't fit the owner's life, and half-typed starts and typos inside persona topics read as copied habits.
+- Gap finder: unchanged (persona searches in the owner's near-silent months, daytime hours, 2-8 a.m., minutes between searches, capitals inside words).
+- Decision: not kept for now (knob stays off; code kept for a pooled retest). It moves the analysts' top five the right way, so it is a candidate to combine with a fix for the stream-and-hours tells rather than a dead end. User B's writes were not judged.
+
