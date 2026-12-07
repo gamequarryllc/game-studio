@@ -58,6 +58,26 @@ export function pickFragment(rng, share, names, n) {
 }
 
 /**
+ * Round 32 knob (research, off): time between searches in one sitting
+ * follows the user's own (userStyle.js searchGaps): each gap drawn from a
+ * log-normal with the user's median and spread, between PACE.minS seconds
+ * and just under the 30-minute session break. The bench's fakes were 1.4
+ * minutes apart (median 0.8) against the user's 4.8 (median 3.0), and
+ * judges named persona searches a minute or two apart in rounds 16 and 30.
+ * Without the user's measure, none. The extension does not yet wait out
+ * these gaps (engine.js); only the bench uses them.
+ */
+export const PACE = { on: false, minS: 15, maxS: 29 * 60 };
+
+/** Seconds between the n searches of a session (n - 1 of them), or null. */
+export function searchGapsFor(rng, gaps, n) {
+  if (!PACE.on || !gaps?.med || !(n > 1)) return null;
+  const mu = Math.log(gaps.med * 60);
+  const sd = Math.max(0.1, gaps.sd || 0);
+  return Array.from({ length: n - 1 }, () => Math.round(Math.min(PACE.maxS, Math.max(PACE.minS, Math.exp(rng.normal(mu, sd))))));
+}
+
+/**
  * A round of familiar sites (round 20b): a re-find session as long as any
  * other session goes on to more of the persona's own short earlier searches
  * (site and product names) from its other interests, one per interest, the

@@ -10,8 +10,10 @@ round's single-knob arm. Prints aggregates only, never a search.
   python3 gaps.py BUILD_DIR [BUILD_DIR ...] [--why DIR ...] [--top 15] [--json]
 
 A BUILD_DIR is an llm_judge build folder (prompt.txt + truth.json). The real
-lines are the same in every prompt of an arm; persona lines are pooled across
-prompts (each prompt holds a different sample). --why folders hold the judges'
+lines are the same in every prompt of an arm. Persona traits are measured in
+each prompt, as a judge sees them, and averaged over prompts: pooling lines
+from different draws counted the same search in two draws as a repeat and
+interleaved their sessions (fixed after round 31). Month counts are pooled. --why folders hold the judges'
 own reasons (why.txt): themes are counted by keyword, never quoted.
 
 Gap size: Cohen's h for shares (0.2 small, 0.5 medium, 0.8 large) and the
@@ -172,19 +174,23 @@ def main():
     ap.add_argument("--top", type=int, default=15)
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
-    real, fake, seen = None, [], set()
+    real, fake, seen, per = None, [], set(), []
     for b in a.builds:
         rows = load(b)
         r = [x for x in rows if not x["fake"]]
         if real is None or len(r) > len(real):
             real = r
+        per.append(traits([x for x in rows if x["fake"]])[0])
         for x in rows:
             key = (x["t"], x["q"])
             if x["fake"] and key not in seen:
                 seen.add(key)
                 fake.append(x)
     tr, rm = traits(real)
-    tf, fm = traits(fake)
+    _, fm = traits(fake)
+    # Each prompt's persona lines on their own: shares averaged over prompts,
+    # per-line samples of averages put together.
+    tf = {k: (kind, statistics.mean(t[k][1] for t in per) if kind == "share" else [v for t in per for v in t[k][1]]) for k, (kind, _) in per[0].items()}
     res = []
     for k, (kind, rv) in tr.items():
         fv = tf[k][1]

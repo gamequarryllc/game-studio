@@ -135,6 +135,26 @@ export function singleShare(times) {
 }
 
 /**
+ * How long the user takes between searches in one sitting (round 32): the
+ * median minutes between back-to-back searches under 30 minutes apart, and
+ * the spread of their logarithm. Null with fewer than 5 such gaps.
+ */
+export function searchGaps(times) {
+  const list = (times || []).filter(Boolean).sort((a, b) => a - b);
+  const mins = [];
+  for (let i = 1; i < list.length; i++) {
+    const g = (list[i] - list[i - 1]) / 60000;
+    if (g > 0 && g < SESSION_GAP_MS / 60000) mins.push(g);
+  }
+  if (mins.length < 5) return null;
+  mins.sort((a, b) => a - b);
+  const logs = mins.map((g) => Math.log(g));
+  const mean = logs.reduce((a, b) => a + b, 0) / logs.length;
+  const sd = Math.sqrt(logs.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, logs.length - 1));
+  return { med: mins[Math.floor(mins.length / 2)], sd, n: mins.length };
+}
+
+/**
  * Share of the user's searches that were retyped within 3 minutes with a
  * small spelling change (a typo fixed by searching again). timed: [{ q, t }].
  * Round 7: persona typos looked "planted" next to the owner's.

@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRng } from '../extension/engine/rng.js';
 import { generatePersona } from '../extension/engine/personas.js';
-import { planSession, pickFragment, FRAGMENTS } from '../extension/engine/planner.js';
+import { planSession, pickFragment, FRAGMENTS, PACE, searchGapsFor } from '../extension/engine/planner.js';
 import { blockedTermList } from '../extension/engine/text.js';
-import { queryFromUrl, measureStyle, targetStyle, headWord, POPULATION_STYLE, singleShare, fragmentShare, hostLabels } from '../extension/engine/userStyle.js';
+import { queryFromUrl, measureStyle, targetStyle, headWord, POPULATION_STYLE, singleShare, fragmentShare, hostLabels, searchGaps } from '../extension/engine/userStyle.js';
 import { loadData } from './helpers.mjs';
 
 const data = loadData();
@@ -133,4 +133,31 @@ test('without the user own share of fragments a planned session is unchanged (ro
     }
   }
   assert.ok(opened > 0);
+});
+
+test('time between searches in a sitting is measured, and followed only when switched on (round 32)', () => {
+  const MIN = 60000;
+  const t0 = Date.parse('2026-01-01T12:00:00Z');
+  assert.equal(searchGaps([t0, t0 + MIN, t0 + 2 * MIN]), null); // too few gaps
+  const times = [0, 1, 3, 6, 10, 60, 62, 65, 200, 202].map((m) => t0 + m * MIN);
+  const g = searchGaps(times);
+  assert.equal(g.n, 7); // the 50- and 135-minute breaks are new sittings
+  assert.equal(g.med, 2); // gaps 1, 2, 2, 2, 3, 3, 4
+  assert.ok(g.sd > 0);
+  assert.equal(PACE.on, false);
+  assert.equal(searchGapsFor(makeRng(1), g, 3), null);
+  PACE.on = true;
+  try {
+    assert.equal(searchGapsFor(makeRng(1), null, 3), null);
+    assert.equal(searchGapsFor(makeRng(1), g, 1), null);
+    const all = [];
+    for (let s = 0; s < 300; s++) all.push(...searchGapsFor(makeRng(s), g, 3));
+    assert.equal(all.length, 600);
+    assert.ok(all.every((x) => x >= PACE.minS && x <= PACE.maxS));
+    all.sort((a, b) => a - b);
+    const med = all[300] / 60;
+    assert.ok(med > 1.4 && med < 2.8, String(med)); // around the user median of 2
+  } finally {
+    PACE.on = false;
+  }
 });

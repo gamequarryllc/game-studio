@@ -2140,6 +2140,46 @@
         }
       ],
       "added": "2026-12-07"
+    },
+    {
+      "id": "search-gaps",
+      "area": "Timing",
+      "finding": "Gap finder after round 31 (12-month view, user A): persona searches in one sitting came 1.4 minutes apart on average (median 0.8) against the owner's 4.8 (median 3.0, both in the 90-day stand-in window and over the year). Strict judges named persona searches a minute or two apart in rounds 16 and 30.",
+      "ourValue": "searchGaps: median minutes between back-to-back searches under 30 minutes apart in the local history, and the spread of their logarithm; needs 5 such gaps, else none. Measured once, kept by later re-reads (round 29).",
+      "kind": "tuning",
+      "sources": [],
+      "verified": "checked 2026-12-07 (gap finder, round 16 and 30 judges, 12-month view)",
+      "usedIn": [
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "export function searchGaps"
+        },
+        {
+          "file": "extension/runtime/history.js",
+          "symbol": "gaps"
+        }
+      ],
+      "added": "2026-12-07"
+    },
+    {
+      "id": "search-gap-draw",
+      "area": "Timing",
+      "finding": "No study used: the shape is the user's own. Log-normal because the owner's gaps span seconds to tens of minutes with a long right tail.",
+      "ourValue": "PACE: each gap ~ log-normal(ln(user median), user spread), between 15 s and 29 min. PACE.on = off (round 32 knob, research only); the extension does not wait out these gaps yet.",
+      "kind": "assumption",
+      "sources": [],
+      "verified": "assumption 2026-12-07 (round 32 knob)",
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "export const PACE"
+        },
+        {
+          "file": "analysis/harness/writer/type.mjs",
+          "symbol": "--pace"
+        }
+      ],
+      "added": "2026-12-07"
     }
   ]
 }

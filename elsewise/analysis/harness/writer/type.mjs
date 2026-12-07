@@ -14,7 +14,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { loadData } from '../../../tests/helpers.mjs';
 import { generatePersona } from '../../../extension/engine/personas.js';
-import { planSession, REFIND, FRAGMENTS } from '../../../extension/engine/planner.js';
+import { planSession, REFIND, FRAGMENTS, PACE, searchGapsFor } from '../../../extension/engine/planner.js';
 import { LEARN, borrowFromPage, caseLike } from '../../../extension/engine/learn.js';
 import { makeRng } from '../../../extension/engine/rng.js';
 import { blockedTermList } from '../../../extension/engine/text.js';
@@ -38,6 +38,14 @@ const noFragAt = args.indexOf('--no-fragments');
 if (noFragAt >= 0) {
   FRAGMENTS.on = false;
   args.splice(noFragAt, 1);
+}
+// --pace: research only (round 32). Searches in a sitting are spaced like the
+// user's own (planner.js PACE, style.gaps); fragments and typo retries keep
+// their short offsets.
+const paceAt = args.indexOf('--pace');
+if (paceAt >= 0) {
+  PACE.on = true;
+  args.splice(paceAt, 1);
 }
 const noRefind = noRefindAt >= 0 && args.splice(noRefindAt, 1).length > 0;
 const noRoundsAt = args.indexOf('--no-rounds'); // control: re-finds always one search (round 20a)
@@ -70,6 +78,8 @@ const byLabel = new Map();
 const dropped = new Set(); // rows of a session that became one re-find
 let refinds = 0;
 let fragments = 0;
+const retries = new Set(); // a typo's quick retry rows
+let paced = 0;
 const remember = (key, qs, at) => {
   const m = byLabel.get(key) || new Map();
   for (const q of qs) {
@@ -153,6 +163,7 @@ for (const [sid, list] of [...sessions].sort((a, b) => a[1][0].ts - b[1][0].ts))
     if (retry || k >= list.length) {
       const extra = { ...last, ts: last.ts + makeRng(hash(`retry${sid}${i}`)).int(5, 20), clicks: [], dwell: [] };
       rows.splice(rows.indexOf(last) + 1, 0, extra);
+      retries.add(extra);
       extra.query = q;
       last = extra;
       continue;
@@ -162,5 +173,23 @@ for (const [sid, list] of [...sessions].sort((a, b) => a[1][0].ts - b[1][0].ts))
     k++;
   }
 }
+if (PACE.on) {
+  const bySession = new Map();
+  for (const r of rows) if (r.source === 'persona' && !dropped.has(r)) (bySession.get(r.session) || bySession.set(r.session, []).get(r.session)).push(r);
+  for (const [sid, all] of bySession) {
+    all.sort((a, b) => a.ts - b.ts);
+    const main = all.filter((r) => !retries.has(r) && !r.fragment);
+    const gaps = searchGapsFor(makeRng(hash(`pace${typeSeed}${sid}`)), all[0].style?.gaps || style.gaps, main.length);
+    if (!gaps) continue;
+    paced++;
+    const old = new Map(all.map((r) => [r, r.ts]));
+    for (let i = 1; i < main.length; i++) main[i].ts = main[i - 1].ts + gaps[i - 1];
+    let lead = null; // the main row a retry follows
+    for (const r of all) {
+      if (!retries.has(r) && !r.fragment) lead = r;
+      else if (retries.has(r) && lead) r.ts = lead.ts + (old.get(r) - old.get(lead));
+    }
+  }
+}
 writeFileSync(outFile, rows.filter((r) => !dropped.has(r)).map((r) => JSON.stringify(r)).join('\n') + '\n');
-console.log(`typed ${sessions.size} sessions, ${total} searches, ${typos} typed with a typo${pages ? `, ${borrowed} switched to a name read on a page` : ''}, ${refinds} sessions re-found an earlier search, ${fragments} opened with a half-typed site name`);
+console.log(`typed ${sessions.size} sessions, ${total} searches, ${typos} typed with a typo${pages ? `, ${borrowed} switched to a name read on a page` : ''}, ${refinds} sessions re-found an earlier search, ${fragments} opened with a half-typed site name${PACE.on ? `, ${paced} sessions spaced like the user` : ''}`);

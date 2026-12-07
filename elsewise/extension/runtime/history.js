@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { api } from './api.js';
-import { queryFromUrl, measureStyle, matchTopics, dayDispersion, fixShare, hourProfile, singleShare, SEARCH_HOURS_MIN, titleMin, fragmentShare, hostLabels } from '../engine/userStyle.js';
+import { queryFromUrl, measureStyle, matchTopics, dayDispersion, fixShare, hourProfile, singleShare, SEARCH_HOURS_MIN, titleMin, fragmentShare, hostLabels, searchGaps } from '../engine/userStyle.js';
 import { ownActivity } from '../engine/budget.js';
 
 export async function cleanHistory(urls, sessionStartedAt) {
@@ -62,6 +62,7 @@ export function keepUnmeasured(previous, fresh) {
   if (previous.n > 0) for (const k of ['n', 'oneWord', 'lower', 'capFirst', 'question', 'meanWords', 'repeat', 'fix', 'single', 'fragment']) if (k in previous) out[k] = previous[k];
   if (previous.perDay > 0) for (const k of ['perDay', 'dispersion']) if (k in previous) out[k] = previous[k];
   if (previous.hours) out.hours = previous.hours;
+  if (previous.gaps) out.gaps = previous.gaps;
   if (previous.searchHours) out.searchHours = previous.searchHours;
   if (previous.topics?.length) out.topics = previous.topics;
   if (previous.activity) out.activity = previous.activity;
@@ -109,7 +110,7 @@ export async function measureUserStyle(installedAt, previous, now = Date.now(), 
     const activity = afterInstall ? null : ownActivity(pageTimes, pageSpan);
     // Round 31: half-typed site names, against the sites in your history.
     const fragment = fragmentShare(queries, items.filter((i) => !queryFromUrl(i.url)).flatMap((i) => hostLabels(i.url)));
-    const fresh = { ...measureStyle(queries), fragment, perDay: spanDays ? visits / spanDays : 0, dispersion: dayDispersion(times, spanDays), fix: fixShare(searches.map((i) => ({ q: queryFromUrl(i.url), t: i.lastVisitTime }))), hours: hourProfile(hourTimes), searchHours: hourProfile(times, undefined, SEARCH_HOURS_MIN), single: singleShare(times), topics: ids, activity, afterInstall, v: 9, at: now };
+    const fresh = { ...measureStyle(queries), fragment, perDay: spanDays ? visits / spanDays : 0, dispersion: dayDispersion(times, spanDays), fix: fixShare(searches.map((i) => ({ q: queryFromUrl(i.url), t: i.lastVisitTime }))), hours: hourProfile(hourTimes), searchHours: hourProfile(times, undefined, SEARCH_HOURS_MIN), single: singleShare(times), gaps: searchGaps(times), topics: ids, activity, afterInstall, v: 9, at: now };
     return keepUnmeasured(previous, fresh);
   } catch {
     return previous || null;
