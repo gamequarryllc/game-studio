@@ -2148,7 +2148,7 @@
       "ourValue": "searchGaps: median minutes between back-to-back searches under 30 minutes apart in the local history, and the spread of their logarithm; needs 5 such gaps, else none. Measured once, kept by later re-reads (round 29).",
       "kind": "tuning",
       "sources": [],
-      "verified": "checked 2026-12-07 (gap finder, round 16 and 30 judges, 12-month view)",
+      "verified": "checked 2026-12-07 (gap finder, round 16, 30 and 32 judges, 12-month view)",
       "usedIn": [
         {
           "file": "extension/engine/userStyle.js",
@@ -2165,10 +2165,10 @@
       "id": "search-gap-draw",
       "area": "Timing",
       "finding": "No study used: the shape is the user's own. Log-normal because the owner's gaps span seconds to tens of minutes with a long right tail.",
-      "ourValue": "PACE: each gap ~ log-normal(ln(user median), user spread), between 15 s and 29 min. PACE.on = off (round 32 knob, research only); the extension does not wait out these gaps yet.",
+      "ourValue": "PACE: each gap ~ log-normal(ln(user median), user spread), between 15 s and 29 min. PACE.on = off (rejected in round 32: user A hide 7 of 8 against 8 of 8, mask 2 of 8 against 4 of 8). The setting stays for research; the extension does not wait out these gaps.",
       "kind": "assumption",
       "sources": [],
-      "verified": "assumption 2026-12-07 (round 32 knob)",
+      "verified": "assumption 2026-12-07; knob judged in round 32 (frozen e2a9d13)",
       "usedIn": [
         {
           "file": "extension/engine/planner.js",

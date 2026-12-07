@@ -17,6 +17,8 @@ Every judged test of Elsewise's search noise, in order, including the ones that 
 - **Round discipline (from round 22).** Code is frozen while a round runs. Every setting is compared against a baseline rerun on the same commit, one knob at a time. Fixes land only between rounds.
 - **Gap finder (from round 29).** Every round, `analysis/harness/gaps.py` compares what the judges saw of the real searches with the fake ones on every trait it can measure (length, casing, fragments, digits, shopping words, repeats, retypes, hours, weekends, session shape, searches per day, months the owner is quiet) and ranks the gaps (Cohen's h for shares, standardized difference for averages: 0.2 small, 0.5 medium, 0.8 large). It also counts the themes in the judges' own reasons. The biggest gap goes into the next round's single knob, and each round's top gaps are logged here.
 
+- **Judge set v1 (frozen until the search gate passes; Alex, 2026-12-07).** The judge code (`analysis/harness/llm_judge.py`) has not changed since commit c4fbc2a, before round 18. v1 is the setup used from round 22 on: strict judge on a 730-day history (pass J ≤ 0.20), analyst judge on 365 days (pass: at most 2 of the top 5 real and rank AUC ≤ 0.65), 67% fake share, 12-month view, fresh Claude sessions that read only the prompt. The stricter mask count (exposed once 2 of the owner's lines show) is reported beside it. Only real judge bugs get fixed, and any fix is logged here. Once v1 passes on pooled repeat runs, a harder v2 (a second model family, timing and more data, tougher prompts) starts as its own loop, with results reported per judge version. Two changes after round 18 were deliberate and made the test harder: the 12-month view (rounds 19 and 20) and the stricter count (from round 22).
+
 These are tests against our own judges, never against Google's or Meta's systems.
 
 ## Results
@@ -270,3 +272,16 @@ One knob, the style learner's first: now and then a persona session opens with t
 - Strict judges: every one scored at or below zero (they flagged at most one persona line each). Several named half-typed starts inside persona topics, such as a few letters followed by a school or a smart-home brand, as proof those topics were real. What they flagged instead were a handful of the owner's own bare, capitalised one-word searches.
 - Analyst judges: half-typed starts and typos now appear in nearly every topic, so two said they could not use them and ranked topics by how long they last across the year, how specific and personal the wording is (questions, search operators, quoted names, work incidents), and how well they fit one life story. The fakes they set aside were clean lists of competing brand or site names with no follow-up.
 - Decision: kept. FRAGMENTS is on; it acts only with the user's own measured share. Next: the bench now keeps written repeats the app would drop (the app skips a search the persona made in the last 90 days, beyond the user's repeat share; the bench did not), the likely cause of the repeat gap.
+
+### Round 32 (2026-12-07, frozen at e2a9d13): searches in one sitting spaced like the user's own
+Gap finder fix first: persona traits were pooled across draws, so the same search in two draws counted as a repeat and sessions from different draws interleaved. Measured per prompt, the fakes repeat less than the owner (3% against 13%), not more, and use as many different words. With that fixed, the biggest gap left that the app can fairly copy was time between searches in one sitting: fakes 1.6 minutes apart on average (median 0.8), the owner 4.9 (median 3.0, about the same in the 90-day window the app reads). One knob (research, off): gaps drawn from the user's own measured spread. Same written sessions as round 31; with the knob off, typed files and prompts are byte-identical to round 31's, whose judged results are the baseline. User A only. Draws 3, 5, 7, 9.
+
+| Time between searches (user A) | Hide | Mask | Mask, stricter rule |
+|---|---|---|---|
+| As simulated (baseline, round 31) | 8 of 8 | 4 of 8 | 2 of 8 |
+| The user's own spread | 7 of 8 | 2 of 8 | 1 of 8 |
+
+- Gap finder: the spacing gap closed (fakes 4.7 minutes, owner 4.9). Top gaps left: fakes in the owner's quiet months, daytime hours (12% against 57%, the 90-day window the app reads is mostly late-night), searches between 2 and 8 a.m. (15% against 0%), capitals inside a search (0.1% against 9%).
+- Judges' reasons: typo-and-fix pairs and half-typed starts inside the owner's topics, topics that come back across many months, oddly specific queries, and topics that link to each other. The fakes they set aside: short, tidy runs of well-known brand names with no typos and no follow-up. One analyst called some fake topics "evenly spaced"; the one strict judge that caught fakes saw topic strands that never mix with the owner's other topics, never come back, and keep to the afternoon and evening.
+- Decision: rejected. PACE stays off; spacing alone does not move the judges.
+

@@ -58,7 +58,8 @@ export function pickFragment(rng, share, names, n) {
 }
 
 /**
- * Round 32 knob (research, off): time between searches in one sitting
+ * Round 32 knob (research, off; rejected: user A hide 7 of 8 against 8 of 8,
+ * mask 2 of 8 against 4 of 8): time between searches in one sitting
  * follows the user's own (userStyle.js searchGaps): each gap drawn from a
  * log-normal with the user's median and spread, between PACE.minS seconds
  * and just under the 30-minute session break. The bench's fakes were 1.4
