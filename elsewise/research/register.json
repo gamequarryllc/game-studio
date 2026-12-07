@@ -2012,6 +2012,34 @@
       ],
       "verified": "checked 2026-12-07 (round 25 judges, 12-month view, commit f536dab)",
       "added": "2026-12-07"
+    },
+    {
+      "id": "hour-source",
+      "area": "Timing",
+      "finding": "Search history shows searches, so persona searches are compared with the hours of the owner's own searches. Round 26 (12-month view, commit b80ec29): judges caught user A's persona searches between about 2 and 6 a.m. In user A's 90-day style window the owner's 32 searches never fell between 1 and 11 a.m., while some of the 40 other page visits did (3 and 5 a.m.); the hour profile so far mixed both. No study gives how many searches a 24-hour profile needs; 20 is our assumption (planDay already smooths over neighbouring hours and keeps a floor).",
+      "ourValue": "Round 27 knob HOUR_FIT.source: 'all' (the app until round 27: every page visited before install) or 'searches' (the user's own searches when there are at least SEARCH_HOURS_MIN = 20, else every page). history.js stores both profiles.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "export function styleHours"
+        },
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "export const SEARCH_HOURS_MIN"
+        },
+        {
+          "file": "extension/runtime/history.js",
+          "symbol": "searchHours: hourProfile"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--hour-source all|searches"
+        }
+      ],
+      "verified": "unverified until round 27's judges",
+      "added": "2026-12-07"
     }
   ]
 }

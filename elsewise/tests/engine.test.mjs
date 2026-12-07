@@ -461,3 +461,24 @@ test('blocklist keeps illegal, adult, self-harm and street addresses, and nothin
   for (const q of ['1423 maple ave', 'apartments near 300 main st', 'warez keygen', 'suicide hotline', 'buy fentanyl']) assert.ok(isBlocked(q, blocked), q);
   for (const q of ['10 best road bikes', '100 mile trail', 'route 66 diner', 'pregnancy pillow', 'church near me', 'personal injury lawyer', 'poker night snacks', 'deer rifle scope', 'dating apps 2026']) assert.ok(!isBlocked(q, blocked), q);
 });
+
+test('HOUR_FIT.source picks the search-hour profile only when asked and present (round 27 knob)', async () => {
+  const { HOUR_FIT, styleHours } = await import('../extension/engine/planner.js');
+  const { hourProfile, SEARCH_HOURS_MIN } = await import('../extension/engine/userStyle.js');
+  const hours = Array(24).fill(1 / 24);
+  const searchHours = Array.from({ length: 24 }, (_, h) => (h === 22 ? 1 : 0));
+  assert.equal(HOUR_FIT.source, 'all', 'the app follows every visit until a round shows searches help');
+  assert.equal(styleHours({ hours, searchHours }), hours);
+  const was = HOUR_FIT.source;
+  try {
+    HOUR_FIT.source = 'searches';
+    assert.equal(styleHours({ hours, searchHours }), searchHours);
+    assert.equal(styleHours({ hours, searchHours: null }), hours, 'too few searches: all visits');
+    assert.equal(styleHours(null), null);
+  } finally {
+    HOUR_FIT.source = was;
+  }
+  const t = (h) => Date.UTC(2026, 0, 1, h);
+  assert.equal(hourProfile(Array(SEARCH_HOURS_MIN - 1).fill(t(22)), (x) => new Date(x).getUTCHours(), SEARCH_HOURS_MIN), null);
+  assert.equal(hourProfile(Array(SEARCH_HOURS_MIN).fill(t(22)), (x) => new Date(x).getUTCHours(), SEARCH_HOURS_MIN)[22], 1);
+});

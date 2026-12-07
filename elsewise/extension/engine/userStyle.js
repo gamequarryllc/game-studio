@@ -63,12 +63,12 @@ export function measureStyle(queries) {
 
 /**
  * Share of activity in each local hour of the day (24 numbers summing to 1),
- * from visit times in history before install. Null with under 50 visits.
- * Only the 24 shares are kept.
+ * from visit times in history before install. Null with under `min` times
+ * (50 visits by default). Only the 24 shares are kept.
  */
-export function hourProfile(times, hourOf = (t) => new Date(t).getHours()) {
+export function hourProfile(times, hourOf = (t) => new Date(t).getHours(), min = 50) {
   const list = (times || []).filter(Boolean);
-  if (list.length < 50) return null;
+  if (list.length < min) return null;
   const c = new Array(24).fill(0);
   for (const t of list) c[hourOf(t)]++;
   return c.map((x) => Math.round((x / list.length) * 1000) / 1000);
@@ -197,3 +197,10 @@ export function matchTopics(queries, topics, min = 2) {
   }
   return out.sort((a, b) => b.n - a.n);
 }
+
+/**
+ * Round 27: the hours of your own searches only, kept beside the all-visits
+ * profile. Fewer searches than this and there is no search profile.
+ * Assumption (round 27 knob, see planner.js HOUR_FIT.source).
+ */
+export const SEARCH_HOURS_MIN = 20;

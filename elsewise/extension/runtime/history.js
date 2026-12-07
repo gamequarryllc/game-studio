@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { api } from './api.js';
-import { queryFromUrl, measureStyle, matchTopics, dayDispersion, fixShare, hourProfile, singleShare } from '../engine/userStyle.js';
+import { queryFromUrl, measureStyle, matchTopics, dayDispersion, fixShare, hourProfile, singleShare, SEARCH_HOURS_MIN } from '../engine/userStyle.js';
 import { ownActivity } from '../engine/budget.js';
 
 export async function cleanHistory(urls, sessionStartedAt) {
@@ -82,7 +82,7 @@ export async function measureUserStyle(installedAt, previous, now = Date.now(), 
     const pageTimes = items.map((i) => i.lastVisitTime || 0).filter(Boolean);
     const pageSpan = pageTimes.length ? Math.max(7, Math.min(90, (installedAt - Math.min(...pageTimes)) / 864e5)) : 0;
     const activity = afterInstall ? null : ownActivity(pageTimes, pageSpan);
-    return { ...measureStyle(queries), perDay: spanDays ? visits / spanDays : 0, dispersion: dayDispersion(times, spanDays), fix: fixShare(searches.map((i) => ({ q: queryFromUrl(i.url), t: i.lastVisitTime }))), hours: hourProfile(hourTimes), single: singleShare(times), topics: ids, activity, afterInstall, v: 9, at: now };
+    return { ...measureStyle(queries), perDay: spanDays ? visits / spanDays : 0, dispersion: dayDispersion(times, spanDays), fix: fixShare(searches.map((i) => ({ q: queryFromUrl(i.url), t: i.lastVisitTime }))), hours: hourProfile(hourTimes), searchHours: hourProfile(times, undefined, SEARCH_HOURS_MIN), single: singleShare(times), topics: ids, activity, afterInstall, v: 9, at: now };
   } catch {
     return previous || null;
   }

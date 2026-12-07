@@ -17,7 +17,7 @@ import { samplePace, pointerHabits, readingPointerPlan } from '../engine/humanIn
 import { SUGGEST, suggestPrefix, pickSuggestion, readSuggestionsInPage } from '../engine/suggest.js';
 import { dailyBudget, drawDay, sessionChance } from '../engine/volume.js';
 import { dailyMinutes, dayMinutes, minutesAllowStart } from '../engine/budget.js';
-import { planDay, planSession, searchUrl } from '../engine/planner.js';
+import { planDay, planSession, searchUrl, styleHours } from '../engine/planner.js';
 import { blockedTermList, urlMatches, isBlocked, tokens } from '../engine/text.js';
 import { sampleAdsInFrame } from '../content/ads.js';
 import { trustedAvailable, click as trustedClick, wheel as trustedWheel, hover as trustedHover, type as trustedType, detach as trustedDetach } from './trustedInput.js';
@@ -193,7 +193,7 @@ async function ensureDayPlan(settings, now, limitsTotal = 60) {
     s.dayPlan.items = s.dayPlan.items.filter((i) => live.has(i.personaId));
     for (const p of s.personas) {
       if (s.dayPlan.planned.includes(p.id)) continue;
-      const starts = planDay(p, midnight.getTime(), rng, { intensity: (INTENSITY[settings.intensity] ?? 1) * rampFactor(s.ramp, now), isWeekend, hours: s.userStyle?.hours });
+      const starts = planDay(p, midnight.getTime(), rng, { intensity: (INTENSITY[settings.intensity] ?? 1) * rampFactor(s.ramp, now), isWeekend, hours: styleHours(s.userStyle) });
       for (const at of starts) if (at > now) s.dayPlan.items.push({ personaId: p.id, at, done: false });
       s.dayPlan.planned.push(p.id);
     }

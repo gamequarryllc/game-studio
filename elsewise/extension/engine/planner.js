@@ -168,7 +168,20 @@ export function planDay(persona, dayStart, rng, { intensity = 1, isWeekend = fal
  * install), each slot is weighted by how active the user is then, smoothed
  * over neighbouring hours, with a small floor so no hour is impossible.
  */
-export const HOUR_FIT = { floor: 0.05, offDay: 0.5, offDayMin: 0.25, follow: 0.7, userFloor: 0 };
+export const HOUR_FIT = { floor: 0.05, offDay: 0.5, offDayMin: 0.25, follow: 0.7, userFloor: 0, source: 'all' };
+
+/**
+ * Round 27 knob: which of the user's hour profiles persona searches follow.
+ * 'all' = every page visited (the profile so far); 'searches' = the user's own
+ * searches, when there are at least SEARCH_HOURS_MIN of them, else 'all'.
+ * Round 26's judges caught user A's persona searches at 2-6 a.m.: the
+ * owner's own searches never fell between 1 and 11 a.m., but some page
+ * visits did, and search history shows searches. Assumption until round 27.
+ */
+export function styleHours(style) {
+  if (HOUR_FIT.source === 'searches' && Array.isArray(style?.searchHours) && style.searchHours.length === 24) return style.searchHours;
+  return style?.hours ?? null;
+}
 export function hourFit(hours, h) {
   if (!Array.isArray(hours) || hours.length !== 24) return 1;
   const max = Math.max(...hours) || 1;

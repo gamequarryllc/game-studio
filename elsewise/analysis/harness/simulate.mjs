@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
 import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
-import { planDay, planSession, FOCUS } from '../../extension/engine/planner.js';
+import { planDay, planSession, FOCUS, HOUR_FIT, styleHours } from '../../extension/engine/planner.js';
 import { rememberNames, rememberSearches, LEARN } from '../../extension/engine/learn.js';
 import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL } from '../../extension/engine/behavior.js';
 import { blockedTermList } from '../../extension/engine/text.js';
@@ -71,6 +71,8 @@ if (args.lifetime) ALT_SELF.lifetimeDays = String(args.lifetime).split('-').map(
 if (args['arcs-per-year'] != null) ALT_SELF.arcsPerYear = +args['arcs-per-year'];
 // --move-range far|nearby: research only (round 25). Where the moving storyline goes (app: nearby since round 25).
 if (args['move-range'] != null) ALT_SELF.moveRange = String(args['move-range']);
+// --hour-source all|searches: research only (round 27). Which hour profile persona searches follow (app: all).
+if (args['hour-source'] != null) HOUR_FIT.source = String(args['hour-source']);
 if (args['tier-share']) for (const kv of args['tier-share'].split(',')) { const [k, v] = kv.split('='); ALT_SELF.tierShare[k] = +v; }
 
 const data = makeData({ population: json('population.json'), topics: json('topics.json'), arcs: json('arcs.json'), slots: json('slots.json'), guardrails: json('guardrails.json'), engines: json('engines.json') });
@@ -118,7 +120,7 @@ for (let k = 0; k < installs; k++) {
     // One activity budget (engine/budget.js), as engine.js: gates starts only.
     const minutes = level === 'full' ? null : dayMinutes(dailyMinutes(level, userStyle?.activity?.minutesPerDay, start, dayStart), budget, mean);
     let usedMin = 0;
-    const items = personas.flatMap((p) => planDay(p, dayStart, rng, { intensity: level === 'full' ? intensity : 1, isWeekend, hours: userStyle?.hours }).map((at) => ({ p, at }))).sort((a, b) => a.at - b.at);
+    const items = personas.flatMap((p) => planDay(p, dayStart, rng, { intensity: level === 'full' ? intensity : 1, isWeekend, hours: styleHours(userStyle) }).map((at) => ({ p, at }))).sort((a, b) => a.at - b.at);
     const left = new Map(personas.map((p) => [p.id, data.guardrails.limits.maxSearchesPerPersonaPerDay]));
     items.forEach(({ p, at }, idx) => {
       {
