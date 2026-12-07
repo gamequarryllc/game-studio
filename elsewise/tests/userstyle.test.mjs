@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRng } from '../extension/engine/rng.js';
 import { generatePersona } from '../extension/engine/personas.js';
-import { planSession } from '../extension/engine/planner.js';
+import { planSession, pickFragment, FRAGMENTS } from '../extension/engine/planner.js';
 import { blockedTermList } from '../extension/engine/text.js';
-import { queryFromUrl, measureStyle, targetStyle, headWord, POPULATION_STYLE, singleShare } from '../extension/engine/userStyle.js';
+import { queryFromUrl, measureStyle, targetStyle, headWord, POPULATION_STYLE, singleShare, fragmentShare, hostLabels } from '../extension/engine/userStyle.js';
 import { loadData } from './helpers.mjs';
 
 const data = loadData();
@@ -81,4 +81,46 @@ test('single-search session share: a 30-minute gap starts a new session; blended
   const t = targetStyle({ n: 60, oneWord: 0.5, lower: 0.9, question: 0, single: 0.9 });
   assert.ok(t.single > POPULATION_STYLE.single && t.single < 0.9);
   assert.equal(targetStyle(null).single, POPULATION_STYLE.single);
+});
+
+test('half-typed site names are measured against the sites the user opened (round 31)', () => {
+  assert.deepEqual(hostLabels('https://www.linkedin.com/feed'), ['linkedin']);
+  assert.deepEqual(hostLabels('https://mail.google.com/x'), ['mail', 'google']);
+  assert.deepEqual(hostLabels('nope'), []);
+  const hosts = ['youtube', 'linkedin', 'weather'];
+  assert.equal(fragmentShare(['yo', 'link', 'weather', 'hiking boots'], hosts), 0.5);
+  assert.equal(fragmentShare(['youtube', 'abc'], hosts), 0); // whole names and non-prefixes do not count
+  assert.equal(fragmentShare([], hosts), null);
+});
+
+test('fragments stay off unless switched on, and then follow the user share (round 31)', () => {
+  const rng = makeRng(5);
+  assert.equal(FRAGMENTS.on, false);
+  assert.equal(pickFragment(rng, 0.5, ['vanguard'], 3), null);
+  FRAGMENTS.on = true;
+  try {
+    assert.equal(pickFragment(makeRng(1), 0, ['vanguard'], 3), null);
+    assert.equal(pickFragment(makeRng(1), 0.5, ['tv'], 3), null); // too short to cut
+    let n = 0;
+    for (let s = 0; s < 400; s++) {
+      const f = pickFragment(makeRng(s), 0.1, ['Vanguard', 'Robinhood'], 2);
+      if (f) {
+        n++;
+        assert.ok(/^[a-z]{1,4}$/.test(f) && ('vanguard'.startsWith(f) || 'robinhood'.startsWith(f)), f);
+      }
+    }
+    // share 0.1 over 2-search sessions: about 0.1 * 2 / 0.9 = 22% of sessions open with one.
+    assert.ok(n > 60 && n < 120, String(n));
+  } finally {
+    FRAGMENTS.on = false;
+  }
+});
+
+test('with fragments off a planned session is unchanged by the fragment pool (round 31)', () => {
+  const now = Date.parse('2026-03-01T12:00:00Z');
+  const p = generatePersona(data, { now, seed: 9, blocked });
+  const a = planSession(p, data, makeRng(3), { now, blocked, userStyle: { ...POPULATION_STYLE, fragment: 0.5 } });
+  const b = planSession(p, data, makeRng(3), { now, blocked, userStyle: { ...POPULATION_STYLE, fragment: 0.5 }, fragmentFrom: () => ['vanguard'] });
+  assert.deepEqual(a, b);
+  assert.equal(a.fragment, undefined);
 });

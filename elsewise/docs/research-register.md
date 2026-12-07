@@ -4,7 +4,7 @@
 
 Every behaviour number Elsewise uses, where it comes from and how strong the evidence is. The data lives in [`research/register.json`](../research/register.json); change it in the same commit as any behaviour number.
 
-**87 entries:** 12 study, 10 derived, 42 tuning, 16 assumption, 7 proposal.
+**89 entries:** 12 study, 10 derived, 43 tuning, 17 assumption, 7 proposal.
 
 **Kinds:** *study*: Number taken directly from a published study. *derived*: Computed from study numbers (interpolated, rescaled or combined). The method is in 'ourValue'. *tuning*: Our own starting value, informed by a study's direction but not its numbers. To be tuned against M4 and the adversary harness. *assumption*: A modelling choice with no direct data. Highest priority to test. *proposal*: A target or threshold we set for ourselves (metrics, gates). Pending sign-off or pre-registration.
 
@@ -182,7 +182,14 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 |---|---|---|---|---|---|---|
 | **writer-year-window** | Round 23's year-long judges named tax software for the next year, searched in spring, as a made-up product, and climbing roman-numeral models (a phone 'vii' then 'viii', a camera 'ii' then 'iv') as the generator's mark. People name next year's models and next year's tax software from autumn, and last year's tax return through the spring filing season. | A written search may name this year; next year only from October or when the interest itself names it (a wedding planned for next year); last year only through April. Bench skeletons carry each session's month so the rule uses the session's date, not the machine's. Roman-numeral models (ii to xii) count as model numbers: one per name unless read. | assumption | _none_ | n/a | `app/elsewise_app/writer.py`, `app/elsewise_app/writer.py`, `analysis/harness/writer/skeleton.py` |
 
+## Wording
+
+| What | Finding | Elsewise uses | Kind | Source | Verified | Code |
+|---|---|---|---|---|---|---|
+| **fragment-share** | Style learner (round 31): some of a user's searches are the first 1 to 4 letters of a site they use, sent before autocomplete finished. Strict judges cited the owner's half-typed searches as a human trait the fakes lack in about half of user A's round 25 answers, and the gap finder found such searches in about 9% of the user A stand-in window against none in the fakes. | fragmentShare: share of searches of 1 to 4 letters that are a strict prefix of a site name in the local history window (hostLabels). Measured once, kept by later re-reads (round 29). A user's own share only; never a default. | tuning | _none_ | checked 2026-12-07 (round 25 judges' reasons, gap finder, 12-month view) | `extension/engine/userStyle.js`, `extension/runtime/history.js` |
+| **fragment-lengths** | No study found on how many letters people type before an omnibox search fires by mistake. Judges quoted owner fragments of 1 to 4 letters. | FRAGMENTS.lengths = 1 letter 30%, 2 letters 20%, 3 letters 30%, 4 letters 20%; a session of n searches opens with one at chance share*n/(1-share), so the fake share matches the user's. FRAGMENTS.on = off until a round passes. | assumption | _none_ | assumption 2026-12-07 (round 31 knob, research only) | `extension/engine/planner.js`, `analysis/harness/writer/type.mjs` |
+
 ## To do
 
-- Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, lowercase-searches, suggestion-rate, written-session-queue, pace-after-install, named-session-openers, typo-retry, off-hours-when-user-active, writer-repeat-cap, persona-interest-count, storyline-once-per-year, style-capital-first, writer-year-window.
-- Cited but not yet re-read in the original: 21 of 87.
+- Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, lowercase-searches, suggestion-rate, written-session-queue, pace-after-install, named-session-openers, typo-retry, off-hours-when-user-active, writer-repeat-cap, persona-interest-count, storyline-once-per-year, style-capital-first, writer-year-window, fragment-lengths.
+- Cited but not yet re-read in the original: 21 of 89.

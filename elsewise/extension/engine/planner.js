@@ -34,6 +34,27 @@ export const REFIND = {
 };
 
 /**
+ * Round 31 knob (research, off): half-typed site names. Now and then a session
+ * opens with the first letters of a site the persona uses ("zil" for Zillow),
+ * sent before autocomplete finished, at the user's own share of such searches
+ * (userStyle.js fragmentShare). Without the user's share, none. The lengths
+ * are our assumption (the judges cited 1 to 4 letters).
+ */
+export const FRAGMENTS = { on: false, lengths: [[1, 0.3], [2, 0.2], [3, 0.3], [4, 0.2]] };
+
+/** A fragment to open a session of `n` searches with, or null. */
+export function pickFragment(rng, share, names, n) {
+  if (!FRAGMENTS.on || !(share > 0) || !n) return null;
+  const pool = [...new Set((names || []).map((x) => String(x).toLowerCase().replace(/[^a-z0-9]/g, '')).filter((x) => x.length >= 4 && /^[a-z]/.test(x)))];
+  if (!pool.length) return null;
+  // A share f of all searches: a session of n gets one with chance f*n/(1-f).
+  if (!rng.chance(Math.min(0.9, (share * n) / Math.max(0.05, 1 - share)))) return null;
+  const base = rng.pick(pool);
+  const k = Math.min(base.length - 1, rng.weighted(FRAGMENTS.lengths));
+  return base.slice(0, k);
+}
+
+/**
  * A round of familiar sites (round 20b): a re-find session as long as any
  * other session goes on to more of the persona's own short earlier searches
  * (site and product names) from its other interests, one per interest, the
@@ -440,8 +461,10 @@ export function planSession(persona, data, rng, opts = {}) {
   const recent = persona.recent || {};
   const seen = (q) => recent[String(q).toLowerCase()] != null;
   const again = () => rng.chance(target.repeat);
-  const finish = (planned, typed, extra = {}) => {
+  const finish = (planned, typed0, extra = {}) => {
     const [pmin, pmax] = MODEL.pagesPerSession;
+    const fragment = FRAGMENTS.on && opts.fragmentFrom ? pickFragment(rng, opts.userStyle?.fragment, opts.fragmentFrom(learnKey), typed0.length) : null;
+    const typed = fragment ? [fragment, ...typed0] : typed0;
     return {
       personaId: persona.id,
       personaName: persona.name,
@@ -451,12 +474,13 @@ export function planSession(persona, data, rng, opts = {}) {
       searched: [...new Set([...planned, ...typed].map((q) => q.toLowerCase()))],
       // What was searched, spelled right: the persona's history on the
       // interest (written.js rememberByKey), where re-finds come from.
-      clean: [...new Set(typed.filter((q) => !typos.has(q)).map((q) => q.toLowerCase()))],
+      clean: [...new Set(typed0.filter((q) => !typos.has(q)).map((q) => q.toLowerCase()))],
       stage: kind === 'arc' ? persona.arc.stage : null,
       engineId: persona.habits.engine,
       queries: typed,
       maxPages: rng.int(pmin, pmax),
       ...(focus ? { focus } : {}),
+      ...(fragment ? { fragment } : {}),
       ...extra,
     };
   };

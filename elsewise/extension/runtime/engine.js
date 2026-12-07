@@ -24,7 +24,7 @@ import { trustedAvailable, click as trustedClick, wheel as trustedWheel, hover a
 import { captureThumb } from './thumbs.js';
 import { userIdleMs, nativeConnected, sendNative } from './native.js';
 import { writtenKey, peekWritten, dropWritten, wantedTasks, markPending, pruneWritten, rememberByKey, refindHistory, refindAllHistory } from '../engine/written.js';
-import { targetStyle } from '../engine/userStyle.js';
+import { targetStyle, hostLabels } from '../engine/userStyle.js';
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
@@ -277,7 +277,7 @@ export async function tick(opts = {}) {
   const writtenFor = settings.writer ? (learnKey) => peekWritten(state.written, writtenKey(persona.id, learnKey), now) : null;
   const refindFrom = (learnKey) => refindHistory(persona, learnKey);
   const refindAll = () => refindAllHistory(persona);
-  const plan = engineRest || skipForVolume ? null : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle, writtenFor, writtenOnly: !!(writtenFor && state.writerStatus?.available), refindFrom, refindAll, burst: (state.counters?.budget || 0) / Math.max(1, state.counters?.budgetMean || 0) });
+  const plan = engineRest || skipForVolume ? null : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle, writtenFor, writtenOnly: !!(writtenFor && state.writerStatus?.available), refindFrom, refindAll, fragmentFrom: (key) => [...(persona.learned?.[key] || []).map((x) => x.term), ...(persona.regulars || []).flatMap((r) => hostLabels(r.url))], burst: (state.counters?.budget || 0) / Math.max(1, state.counters?.budgetMean || 0) });
   await updateState((s) => {
     const it = s.dayPlan.items.find((i) => i.personaId === item.personaId && i.at === item.at);
     if (it) {

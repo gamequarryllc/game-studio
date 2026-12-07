@@ -66,6 +66,32 @@ export function measureStyle(queries) {
  * from visit times in history before install. Null with under `min` times
  * (50 visits by default). Only the 24 shares are kept.
  */
+/**
+ * Round 31 (style learner): half-typed site names. Share of searches that are
+ * 1 to 4 letters, no space, and the start of a site the user visits ("y" for
+ * youtube, "lin" for linkedin): the address bar sent before autocomplete
+ * finished. Judges named these as the owner's mark in nearly every round, and
+ * personas made none. hosts: the site-name labels from the user's history.
+ * Null without searches.
+ */
+export function fragmentShare(queries, hosts) {
+  const all = queries.map((q) => String(q).trim()).filter(Boolean);
+  if (!all.length) return null;
+  const labels = [...new Set(hosts)].filter((h) => h.length >= 2);
+  const isFragment = (q) => /^[a-z]{1,4}$/i.test(q) && labels.some((h) => h.length > q.length && h.startsWith(q.toLowerCase()));
+  return all.filter(isFragment).length / all.length;
+}
+
+const NOT_A_NAME = new Set(['www', 'com', 'org', 'net', 'io', 'co', 'gov', 'edu', 'us', 'uk', 'ai', 'app', 'm', 'en']);
+/** Site-name labels of a URL's host: https://www.linkedin.com/feed -> ["linkedin"]. */
+export function hostLabels(url) {
+  try {
+    return new URL(url).hostname.toLowerCase().split('.').filter((l) => l && !NOT_A_NAME.has(l) && !/^\d+$/.test(l));
+  } catch {
+    return [];
+  }
+}
+
 export function hourProfile(times, hourOf = (t) => new Date(t).getHours(), min = 50) {
   const list = (times || []).filter(Boolean);
   if (list.length < min) return null;

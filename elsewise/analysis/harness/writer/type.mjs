@@ -14,7 +14,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { loadData } from '../../../tests/helpers.mjs';
 import { generatePersona } from '../../../extension/engine/personas.js';
-import { planSession, REFIND } from '../../../extension/engine/planner.js';
+import { planSession, REFIND, FRAGMENTS } from '../../../extension/engine/planner.js';
 import { LEARN, borrowFromPage, caseLike } from '../../../extension/engine/learn.js';
 import { makeRng } from '../../../extension/engine/rng.js';
 import { blockedTermList } from '../../../extension/engine/text.js';
@@ -29,6 +29,13 @@ const noTypos = noTyposAt >= 0 && args.splice(noTyposAt, 1).length > 0;
 const noRefindAt = args.indexOf('--no-refind'); // control: no re-finding (before round 20)
 // --refind: research only (round 26). Re-finds are off in the app since round 26 (planner.js REFIND.on).
 if (args.includes('--refind')) REFIND.on = true;
+// --fragments: research only (round 31). Sessions now and then open with a
+// half-typed site name at the user's own share (planner.js FRAGMENTS).
+const fragAt = args.indexOf('--fragments');
+if (fragAt >= 0) {
+  FRAGMENTS.on = true;
+  args.splice(fragAt, 1);
+}
 const noRefind = noRefindAt >= 0 && args.splice(noRefindAt, 1).length > 0;
 const noRoundsAt = args.indexOf('--no-rounds'); // control: re-finds always one search (round 20a)
 const noRounds = noRoundsAt >= 0 && args.splice(noRoundsAt, 1).length > 0;
@@ -59,6 +66,7 @@ const history = new Map(); // persona -> searches so far
 const byLabel = new Map();
 const dropped = new Set(); // rows of a session that became one re-find
 let refinds = 0;
+let fragments = 0;
 const remember = (key, qs, at) => {
   const m = byLabel.get(key) || new Map();
   for (const q of qs) {
@@ -93,7 +101,9 @@ for (const [sid, list] of [...sessions].sort((a, b) => a[1][0].ts - b[1][0].ts))
   const refindFrom = noRefind ? null : () => [...(byLabel.get(key) || new Map())];
   const user = `${list[0].user}|`;
   const refindAll = noRefind || noRounds ? null : () => [...byLabel].filter(([k]) => k.startsWith(user)).flatMap(([k, m]) => [...m].map(([q, at]) => [q, at, k]));
-  const plan = planSession(persona, data, makeRng(hash(typeSeed + sid)), { now, blocked, searchesLeft: 50, userStyle: list[0].style ? { ...style, ...list[0].style } : style, writtenFor: () => ({ queries, at: now }), refindFrom, refindAll });
+  // fragmentFrom: the bench has no visited sites, so one-word names read on
+  // pages stand in for them (the extension cuts from both).
+  const plan = planSession(persona, data, makeRng(hash(typeSeed + sid)), { now, blocked, searchesLeft: 50, userStyle: list[0].style ? { ...style, ...list[0].style } : style, writtenFor: () => ({ queries, at: now }), refindFrom, refindAll, fragmentFrom: () => [...pageNamesFor(list[0].label), ...(list[0].names || [])].filter((x) => /^[A-Za-z][A-Za-z0-9]+$/.test(x)) });
   if (plan?.refind) {
     // The session is one earlier search looked up again (and its retry, if
     // typed wrong); the written searches stay queued in the extension, here
@@ -118,6 +128,13 @@ for (const [sid, list] of [...sessions].sort((a, b) => a[1][0].ts - b[1][0].ts))
     continue;
   }
   remember(key, queries, now);
+  if (plan?.fragment) {
+    // The half-typed site name goes in as its own search shortly before the session.
+    const extra = { ...list[0], ts: list[0].ts - makeRng(hash(`frag${sid}`)).int(20, 90), query: plan.fragment, clicks: [], dwell: [], fragment: true };
+    rows.splice(rows.indexOf(list[0]), 0, extra);
+    plan.queries = plan.queries.slice(1);
+    fragments++;
+  }
   if (noTypos) continue;
   if (!plan?.written || plan.queries.length < queries.length) continue;
   // Typed searches map onto the session's rows in order; a typo's retry
@@ -142,4 +159,4 @@ for (const [sid, list] of [...sessions].sort((a, b) => a[1][0].ts - b[1][0].ts))
   }
 }
 writeFileSync(outFile, rows.filter((r) => !dropped.has(r)).map((r) => JSON.stringify(r)).join('\n') + '\n');
-console.log(`typed ${sessions.size} sessions, ${total} searches, ${typos} typed with a typo${pages ? `, ${borrowed} switched to a name read on a page` : ''}, ${refinds} sessions re-found an earlier search`);
+console.log(`typed ${sessions.size} sessions, ${total} searches, ${typos} typed with a typo${pages ? `, ${borrowed} switched to a name read on a page` : ''}, ${refinds} sessions re-found an earlier search, ${fragments} opened with a half-typed site name`);
