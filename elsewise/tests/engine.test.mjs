@@ -205,7 +205,7 @@ test('ALT_SELF.moveRange picks a far or a nearby move, never both (round 25 knob
       ALT_SELF.moveRange = was;
     }
   };
-  assert.equal(ALT_SELF.moveRange, 'far', 'the app keeps the far move until a round shows nearby helps');
+  assert.equal(ALT_SELF.moveRange, 'nearby', 'round 25: the move stays in the home area');
   const far = ids('far');
   const near = ids('nearby');
   assert.ok(far.has('moving') && !far.has('moving-nearby'));

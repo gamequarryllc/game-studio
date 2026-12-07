@@ -152,3 +152,21 @@ Between rounds the writer stopped inventing product versions (roman numerals and
   - user A only: persona searches in early-morning hours the owner doesn't use (3)
   - typo-then-fix pairs: most judges now give them no weight; a few said the persona slips (doubled letters) look planted
 - Next (round 25): one knob aimed at the place clash: the moving storyline stays in the home area and names no city, beside this round's baseline.
+
+### Round 25 (2026-12-07, frozen at f536dab): the moving storyline stays local
+One knob: the moving storyline either goes to a named city anywhere in the US (as first built) or becomes "moving to a bigger place nearby", naming no place. The app can't know the user's city. With the far move the skeletons are byte-identical to round 24's, so round 24's baseline (same writer) stands as this round's baseline. Same setup: 2 personas, 67% fake share, 12-month view, user A and user B, draws 3, 5, 7, 9, 4 judges per run, 32 judges per arm.
+
+| Moving storyline | Hide | Mask | Mask, stricter rule | Hide A / B | Mask A / B |
+|---|---|---|---|---|---|
+| Far: a named city anywhere (baseline) | 10 of 16 | 4 of 16 | 4 of 16 | 3/8, 7/8 | 3/8, 1/8 |
+| Nearby: no place named | 13 of 16 | 6 of 16 | 8 of 16 | 5/8, 8/8 | 1/8, 5/8 |
+
+- Decision: nearby is the default from now on (ALT_SELF.moveRange). Better on hide and on both mask rules. Judges naming a place clash fell from about 8 of 32 to 1 (a home-buying storyline whose written searches named another city).
+- Gate: user B now passes hide (8 of 8) and the stricter mask rule (7 of 8), with the analyst rule at 5 of 8. User A is the gap: hide 5 of 8, mask 1 of 8.
+- Tells the judges named this round:
+  - user A: persona themes searched between about 2 and 6 a.m., hours the owner doesn't search in the judged year (the persona hours follow user A's 90-day profile, which has a few searches at those hours)
+  - a steady fake stream in months and on holidays when the owner is silent
+  - near-identical site names in one theme (three spellings of the same moving site)
+  - analysts still anchored on the owner's own distinctive searches and on interests that come back all year
+- Found while reading this round: the product re-finds a persona's own earlier searches at the user's own repeat share (since round 20), but the 12-month bench has typed persona searches with re-finds off since round 21. Persona searches repeat 3 to 7% of the time in the bench against the owner's 12 to 15%.
+- Next (round 26): one knob, re-finds on as the product ships them, against this round's nearby arm as the baseline. It reuses the same written searches, so the desktop isn't needed.

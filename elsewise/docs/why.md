@@ -204,3 +204,20 @@ At 90 days drift speed made no clear difference (round 21). Over a year, persona
 **Choice.** No cap. Storylines give fake interests the depth of a person doing something (looking, narrowing down, deciding), and that matters more than the judges' complaint about which storylines they were.
 
 **Lesson.** What a judge names as suspicious is a lead, not a fix: we test each change before it ships, because the obvious fix can make things worse.
+
+## 20. Moving stays local (2026-12-07, round 25)
+
+**Problem.** One of the storylines a persona can live is a move. As first built, it named a city anywhere in the US: "living in Denver", "Dallas apartments". Elsewise doesn't know where you live, so the destination often sat far from where the rest of your history places you. In round 24 about a third of the judges (10 of 32) said a far-off move, or homes and schools in another state, clashed with the owner's life.
+
+**Evidence.** Round 25 changed only that, on a frozen commit, against the same baseline (12-month view, two-thirds fake share, 4 persona draws for each of two user styles, 32 judges per setting):
+
+| Moving storyline | Hide (strict judge passes) | Mask (analyst misses the real interests) |
+|---|---|---|
+| A named city anywhere (before) | 10 of 16 | 4 of 16 |
+| A bigger place nearby, no place named (now) | 13 of 16 | 6 of 16 |
+
+Judges who named a place clash dropped from about 8 to 1.
+
+**Choice.** A persona who moves now looks for a bigger place nearby: apartment and moving sites, local movers, a change of address. It names no city, and the search engine fills in local results from your own connection, the same way it would for you.
+
+**Safe to say today:** "Fake moves stay local, so they never point to a city you've never lived near."

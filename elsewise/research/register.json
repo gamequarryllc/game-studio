@@ -1988,14 +1988,14 @@
     {
       "id": "move-range",
       "area": "Personas",
-      "finding": "No study gives where a decoy's moving storyline should go. The app can't know the user's city, so a move to a named city can land far from where the rest of the history places the owner. Round 24 (12-month view, 2 personas, 67% fake share, frozen commit 6ce5b01, styles t90 and chrome, seeds 3, 5, 7, 9, 32 judges): about 10 of 32 judges named a move to a far-off city, or homes and schools in another state, as a clash with the owner's life.",
-      "ourValue": "Round 25 knob ALT_SELF.moveRange: 'far' (the app until round 25: \"Moving to {city2}\", any US city) or 'nearby' (\"Moving to a bigger place nearby\", no place named; same weight, ages and ad labels).",
-      "kind": "assumption",
+      "finding": "No study gives where a decoy's moving storyline should go. The app can't know the user's city, so a move to a named city can land far from where the rest of the history places the owner. Round 24 (12-month view, 2 personas, 67% fake share, frozen commit 6ce5b01, styles t90 and chrome, seeds 3, 5, 7, 9, 32 judges): about 10 of 32 judges named a move to a far-off city, or homes and schools in another state, as a clash with the owner's life. Round 25 (frozen f536dab, same setup, 32 judges per arm, baseline = round 24): nearby hide 13/16 (A 5/8, B 8/8) vs far 10/16 (A 3/8, B 7/8); mask 6/16 (A 1/8, B 5/8) vs 4/16 (A 3/8, B 1/8); stricter mask rule 8/16 vs 4/16. Judges naming a place clash fell from about 8 to 1.",
+      "ourValue": "ALT_SELF.moveRange = 'nearby' (since round 25): \"Moving to a bigger place nearby\", no place named; same weight, ages and ad labels as the far move it replaces. 'far' (\"Moving to {city2}\", any US city) stays as a research setting (simulate --move-range far).",
+      "kind": "tuning",
       "sources": [],
       "usedIn": [
         {
           "file": "extension/engine/personas.js",
-          "symbol": "moveRange: 'far'"
+          "symbol": "moveRange: 'nearby'"
         },
         {
           "file": "extension/data/arcs.json",
@@ -2006,7 +2006,7 @@
           "symbol": "--move-range far|nearby"
         }
       ],
-      "verified": "unverified until round 25's judges",
+      "verified": "checked 2026-12-07 (round 25 judges, 12-month view, commit f536dab)",
       "added": "2026-12-07"
     }
   ]
