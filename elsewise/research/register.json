@@ -891,7 +891,7 @@
       "id": "interest-depth-stages",
       "area": "Wording",
       "finding": "Analyst judges (rounds 33-35) trusted interests that come back and get more specific over the months (a fund, then its calculator; one e-reader model, then the next) and set aside persona topics that rotate through competing brands without ever going deeper. Information seeking narrows as a task goes on: exploration, then a chosen focus, then collecting on that focus (Kuhlthau 1991). After a purchase, consumers keep engaging with what they bought (the 'enjoy, advocate, bond' phase of the consumer decision journey, Court et al. 2009).",
-      "ourValue": "Round 36 arm (writer.py WRITER.depthStages, off until judged): an interest, not a storyline, gets a stage in the writer's prompt from the persona's earlier sittings on it: 1-3 'still getting to know it', 4-8 'has picked one or two specific things', 9 or more 'already has one and uses it: parts, add-ons, settings, problems, a newer version, the forum or app for it'. The sitting thresholds are ours. In round 25's simulated year about 48% of persona sittings would be at 4 or more.",
+      "ourValue": "Round 36 arm (writer.py WRITER.depthStages, off until judged): an interest, not a storyline, gets a stage in the writer's prompt from the persona's earlier sittings on it: 1-3 'still getting to know it', 4-8 'has picked one or two exact things and keeps coming back to them', 9 or more 'already owns or uses one exact thing': names of a newer or older version, the brand of something made for it, the site, app or shop its owners use, never new rival brands. While on, DEPTH_ECHO drops a name with a generic word glued on (parts, settings, support, forum, ...): freeze v1 named those words and the model copied them (name-plus-word searches 1.3% to 5.7%). The sitting thresholds are ours. In round 25's simulated year about 48% of persona sittings would be at 4 or more.",
       "kind": "assumption",
       "sources": [
         {
@@ -916,6 +916,10 @@
         {
           "file": "extension/engine/written.js",
           "symbol": "export function countSitting"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "DEPTH_ECHO"
         }
       ],
       "added": "2026-12-07"

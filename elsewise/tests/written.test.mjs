@@ -14,7 +14,9 @@ const DAY = 86400000;
 
 test('tasks carry how many sittings came before them on the interest (round 36)', () => {
   const p = generatePersona(data, { now: now - 40 * DAY, seed: 905, blocked });
-  const first = wantedTasks([p], data, makeRng(1), now, {});
+  const all = wantedTasks([p], data, makeRng(1), now, {});
+  for (const t of all) assert.equal('sittings' in t, t.stage == null && !t.key.includes('|arc:'));
+  const first = all.filter((t) => t.key.includes('|topic:'));
   const key = first[0].key.split('|').slice(1).join('|');
   assert.deepEqual(first.filter((t) => t.key === first[0].key).map((t) => t.sittings), [...Array(WRITTEN.perKey).keys()]);
   let s = countSitting(undefined, key);

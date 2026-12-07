@@ -65,10 +65,15 @@ class WriterTest(unittest.TestCase):
             self.assertIn("getting to know", writer.depth_stage(2))
             self.assertIn("picked one or two", writer.depth_stage(4))
             _, late = writer.build_prompt(dict(task, sittings=12), style)
-            self.assertIn("already has one specific thing", late)
+            self.assertIn("owns or uses one exact thing", late)
             _, arc = writer.build_prompt(dict(task, sittings=12, stage="narrow"), style)
             self.assertIn("comparing a few specific options", arc)
-            self.assertNotIn("already has one", arc)
+            self.assertNotIn("owns or uses", arc)
+            self.assertEqual(writer.parse(json.dumps(["zola settings", "kobo", "rad power bike parts"]), 3, []), ["kobo"])
+        self.assertEqual(writer.parse(json.dumps(["zola settings", "kobo"]), 2, []), ["zola settings", "kobo"])  # knob off: kept
+        pats = writer.arc_label_patterns()
+        self.assertTrue(any(p.match("Buying a Ford F-150") for p in pats))
+        self.assertFalse(any(p.match("Drones") for p in pats))
 
     def test_parse_drops_repeats_long_and_junk(self) -> None:
         text = json.dumps(["DJI Mini 4 Pro", "fpv drone", "dji mini 4 pro", "a b c d e f g h i j k l m", 7, "  dji  care refresh "])

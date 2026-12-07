@@ -520,11 +520,28 @@ STAGES = {"broad": "just starting to look into it", "narrow": "comparing a few s
 # focus, then collecting on it); after a purchase people look up the thing they
 # own (Court et al. 2009: the "enjoy" phase of the decision journey). The
 # sitting counts are our assumption. (min earlier sittings, stage text)
+# Freeze v2 (before judging): v1 named generic words ("parts", "settings",
+# "support") and the model glued them to names ("zola settings", "kobo
+# support"): name-plus-word searches went from 1.3% to 5.7%, a templated look
+# judges already named (round 35). The stages now ask for names only, and
+# DEPTH_ECHO drops what still slips through while the knob is on.
 DEPTH = [
-    (1, "still getting to know it: the main names in it"),
-    (4, "has picked one or two specific things and looks into those more closely: the exact model or version, one close rival at most, where to get it"),
-    (9, "already has one specific thing and uses it: they look up its parts, add-ons, settings, problems or fixes, a newer version, or the forum, app or shop they use for it, not new rival brands"),
+    (1, "still getting to know it: the best-known names in it"),
+    (4, "has picked one or two exact things and keeps coming back to them: the exact model or version, at most one close rival, the shop or site that sells it"),
+    (9, "already owns or uses one exact thing and keeps coming back to it: the name of a newer or older version, the brand of something made for it, or the name of the site, app or shop its owners use; never new rival brands"),
 ]
+DEPTH_ECHO = re.compile(r"(?i)\s(parts|accessories|add-?ons|settings|support|problems?|fix(es)?|forums?|community|owners|help)$")
+
+
+def arc_label_patterns() -> List["re.Pattern[str]"]:
+    """Bench only: storyline labels from the extension's arcs.json, so --depth
+    leaves storylines alone as the app does (they carry their own stage)."""
+    f = Path(__file__).resolve().parents[2] / "extension" / "data" / "arcs.json"
+    try:
+        arcs = json.loads(f.read_text())["arcs"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    return [re.compile("^" + re.sub(r"\\\{[A-Za-z0-9_]+\\\}", ".+", re.escape(a["label"])) + "$") for a in arcs if isinstance(a, dict) and a.get("label")]
 
 
 def depth_stage(sittings: Any) -> Optional[str]:
@@ -856,6 +873,8 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
             continue
         if plain_words(q, in_names) or made_up_site(low, in_names):
             continue
+        if WRITER["depthStages"] and DEPTH_ECHO.search(q):
+            continue  # "zola settings" (round 36 freeze v1)
         seen.add(low)
         (again if low in prior else out).append(q)
     things = WRITER["thingsPerSession"]
@@ -1189,13 +1208,15 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
         time.sleep(1)
     history: Dict[Tuple[str, str], List[str]] = {}
     sittings: Dict[Tuple[str, str], int] = {}  # sessions already written per persona and interest (DEPTH)
+    arcs = arc_label_patterns() if WRITER["depthStages"] else []
     rows, raws, gen_tok, gen_ms, pr_tok, pr_ms, short, watts, fallbacks = [], [], 0, 0.0, 0, 0.0, 0, [], 0
     with Server(binary, mpath, sampling_for(model), gpu=gpu) as srv:
         t1 = time.time()
         for task in tasks:
             key = (task["persona"], task["interest"])
             taken = [q for (p, i), qs in history.items() if i == task["interest"] and p != task["persona"] for q in qs]
-            task = dict(task, earlier=history.get(key, []), taken=taken, sittings=sittings.get(key, 0))
+            arc = any(pat.match(str(task["interest"])) for pat in arcs)
+            task = dict(task, earlier=history.get(key, []), taken=taken, **({} if arc else {"sittings": sittings.get(key, 0)}))
             sittings[key] = sittings.get(key, 0) + 1
             # Round 29: a session may carry the style the app had re-read by
             # then (simulate --style-schedule); it overrides the file's numbers.
