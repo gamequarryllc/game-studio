@@ -52,6 +52,11 @@ const ownRecent = (dayStart) => {
   for (let k = 1; k <= VOLUME.follow.days; k++) n += ownPerDay[localDay(dayStart - k * DAY + 12 * 3600e3)] || 0;
   return n;
 };
+// --volume-scale X: bench only (round 30). Multiplies each day's search and
+// minutes budget, so an arm that thins volume out (--follow on) still has
+// enough sessions for the judge's fixed fake share; the judge keeps whole
+// sessions at random, so the shape over time is unchanged.
+const volumeScale = +(args['volume-scale'] || 1);
 const WORDING = ['n', 'oneWord', 'lower', 'capFirst', 'question', 'meanWords', 'repeat', 'fix', 'single'];
 const wording = (st) => Object.fromEntries(WORDING.filter((k) => st && st[k] != null).map((k) => [k, st[k]]));
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone; // run with TZ=<zone>
@@ -141,12 +146,12 @@ for (let k = 0; k < installs; k++) {
     // single searches thinned at random afterwards. --volume full = old behaviour.
     const capTotal = data.guardrails.limits.maxSearchesPerDayTotal;
     const level = args.volume || 'natural';
-    const mean = dailyBudget(level, userStyle?.perDay, start, dayStart, capTotal) * followFactor(ownRecent(dayStart), userStyle?.perDay);
+    const mean = dailyBudget(level, userStyle?.perDay, start, dayStart, capTotal) * followFactor(ownRecent(dayStart), userStyle?.perDay) * volumeScale;
     const budget = level === 'full' ? Infinity : drawDay(rng, mean, userStyle?.dispersion);
     const burst = level === 'full' ? 1 : budget / Math.max(1, mean);
     let usedTotal = 0;
     // One activity budget (engine/budget.js), as engine.js: gates starts only.
-    const minutes = level === 'full' ? null : dayMinutes(dailyMinutes(level, userStyle?.activity?.minutesPerDay, start, dayStart), budget, mean);
+    const minutes = level === 'full' ? null : dayMinutes(dailyMinutes(level, userStyle?.activity?.minutesPerDay, start, dayStart) * volumeScale, budget, mean);
     let usedMin = 0;
     const items = personas.flatMap((p) => planDay(p, dayStart, rng, { intensity: level === 'full' ? intensity : 1, isWeekend, hours: styleHours(userStyle) }).map((at) => ({ p, at }))).sort((a, b) => a.at - b.at);
     const left = new Map(personas.map((p) => [p.id, data.guardrails.limits.maxSearchesPerPersonaPerDay]));
