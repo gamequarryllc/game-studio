@@ -337,3 +337,13 @@ One writer knob (DEPTH): an interest, not a storyline, gets a stage from how man
 - Gap finder: unchanged (persona searches in the owner's near-silent months, daytime hours, 2-8 a.m., minutes between searches, capitals inside words).
 - Decision: not kept for now (knob stays off; code kept for a pooled retest). It moves the analysts' top five the right way, so it is a candidate to combine with a fix for the stream-and-hours tells rather than a dead end. User B's writes were not judged.
 
+### Noise check (2026-12-07): the round 31 baseline judged again
+Rounds 35 and 36 both scored 5 of 8 on hide against the baseline's 8 of 8. To tell judge noise from real effects, the 8 strict prompts of round 31 (byte for byte the same) went to 8 fresh judges.
+
+| Round 31 baseline, user A | Hide |
+|---|---|
+| first judging | 8 of 8 |
+| fresh judges, same prompts | 8 of 8 (J -0.06 to 0.00) |
+
+- So on these prompts the strict judge is steady: 16 of 16 pooled. The drop in rounds 35 and 36 is not judge noise. It is either the knobs or the writer's own sampling (it has no fixed seed, and both rounds used fresh writes, while round 31 reused round 25's). A fresh baseline write is queued to tell the two apart.
+
