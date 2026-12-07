@@ -19,7 +19,25 @@ export const VOLUME = {
   dispersion: 3,
   maxDispersion: 8,
   meanSearchesPerSession: 1.5, // Jansen et al.: 72% one query, 16% two, 12% three or more
+  // Round 30 knob (research, off; would need Alex's OK: personas keep their
+  // own pace). The gap finder's biggest gap on round 25's baseline: over half
+  // the fake searches fell in months the owner was near silent (owner 2%).
+  // With 'on', a day's budget scales with the user's own searches over the
+  // last `days` days against their usual rate, between `floor` and `cap`.
+  // The numbers are our assumption.
+  follow: { on: false, days: 14, floor: 0.1, cap: 2 },
 };
+
+/**
+ * Round 30 knob: how much of the day's budget to use, from the user's own
+ * searches in the last VOLUME.follow.days days (persona searches never count)
+ * against their usual rate. 1 when off or the usual rate is unknown.
+ */
+export function followFactor(ownRecent, userPerDay) {
+  const F = VOLUME.follow;
+  if (!F.on || !(userPerDay > 0) || ownRecent == null) return 1;
+  return Math.min(F.cap, Math.max(F.floor, ownRecent / (userPerDay * F.days)));
+}
 
 /** Expected persona searches per day for this level, user rate and day since install. */
 export function dailyBudget(level, userPerDay, installedAt, now, cap) {

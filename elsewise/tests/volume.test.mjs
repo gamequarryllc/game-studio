@@ -28,3 +28,18 @@ test('a small budget spreads over the day', () => {
   assert.equal(sessionChance(30, 2), 1);
   assert.ok(Math.abs(sessionChance(3, 8) - 0.25) < 1e-9);
 });
+
+test('round 30 knob: the budget follows the user\'s own last two weeks only when switched on', async () => {
+  const { followFactor, VOLUME } = await import('../extension/engine/volume.js');
+  assert.equal(VOLUME.follow.on, false);
+  assert.equal(followFactor(0, 0.5), 1); // off: personas keep their own pace
+  VOLUME.follow.on = true;
+  try {
+    assert.equal(followFactor(0, 0.5), VOLUME.follow.floor); // a quiet fortnight
+    assert.equal(followFactor(7, 0.5), 1); // the usual rate
+    assert.equal(followFactor(100, 0.5), VOLUME.follow.cap);
+    assert.equal(followFactor(3, 0), 1); // usual rate unknown
+  } finally {
+    VOLUME.follow.on = false;
+  }
+});

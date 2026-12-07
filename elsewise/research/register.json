@@ -2084,6 +2084,26 @@
       ],
       "verified": "assumption, not yet judged (round 29 tests the re-read, 2026-12-07)",
       "added": "2026-12-07"
+    },
+    {
+      "id": "volume-follow",
+      "area": "Volume",
+      "finding": "Gap finder, first run (round 25's nearby arm, 12-month view): over half the fake searches (57% user A, 58% user B) fell in months where the owner was near silent, against 2% of the owner's own; monthly counts correlated +0.35. Judges named a steady fake stream while the owner is silent in rounds 23, 25 and 26. The window, floor and cap are our assumption.",
+      "ourValue": "Round 30 knob VOLUME.follow (off in the app; personas keep their own pace unless Alex agrees otherwise): a day's budget times the user's own searches over the last 14 days against their usual rate, between 0.1 and 2.",
+      "kind": "assumption",
+      "sources": [],
+      "verified": "assumption, not yet judged (round 30 knob, 2026-12-07)",
+      "usedIn": [
+        {
+          "file": "extension/engine/volume.js",
+          "symbol": "export function followFactor"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--follow-own FILE --follow on"
+        }
+      ],
+      "added": "2026-12-07"
     }
   ]
 }

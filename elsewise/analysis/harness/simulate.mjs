@@ -15,7 +15,7 @@ import { planDay, planSession, FOCUS, HOUR_FIT, styleHours } from '../../extensi
 import { rememberNames, rememberSearches, LEARN } from '../../extension/engine/learn.js';
 import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL } from '../../extension/engine/behavior.js';
 import { blockedTermList } from '../../extension/engine/text.js';
-import { dailyBudget, drawDay, sessionChance } from '../../extension/engine/volume.js';
+import { dailyBudget, drawDay, sessionChance, followFactor, VOLUME } from '../../extension/engine/volume.js';
 import { dailyMinutes, dayMinutes, minutesAllowStart } from '../../extension/engine/budget.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -39,6 +39,19 @@ let userTopics = userStyle?.topics || [];
 // bench) and typing (type.mjs) follow it as the app would.
 const schedule = args['style-schedule'] ? JSON.parse(readFileSync(args['style-schedule'], 'utf8')).map((x) => ({ ...x, fromMs: Date.parse(x.from) })).sort((a, b) => a.fromMs - b.fromMs) : null;
 const styleOn = (t) => schedule.filter((x) => x.fromMs <= t).pop() || schedule[0];
+// --follow-own FILE --follow on: research only (round 30). FILE = the user's own
+// searches per local day since install ({"YYYY-MM-DD": n}), as local history
+// would show them; the day's budget scales with the last VOLUME.follow.days
+// days of them (engine/volume.js followFactor).
+const ownPerDay = args['follow-own'] ? JSON.parse(readFileSync(args['follow-own'], 'utf8')) : null;
+if (args.follow === 'on') VOLUME.follow.on = true;
+const localDay = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone });
+const ownRecent = (dayStart) => {
+  if (!ownPerDay) return null;
+  let n = 0;
+  for (let k = 1; k <= VOLUME.follow.days; k++) n += ownPerDay[localDay(dayStart - k * DAY + 12 * 3600e3)] || 0;
+  return n;
+};
 const WORDING = ['n', 'oneWord', 'lower', 'capFirst', 'question', 'meanWords', 'repeat', 'fix', 'single'];
 const wording = (st) => Object.fromEntries(WORDING.filter((k) => st && st[k] != null).map((k) => [k, st[k]]));
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone; // run with TZ=<zone>
@@ -128,7 +141,7 @@ for (let k = 0; k < installs; k++) {
     // single searches thinned at random afterwards. --volume full = old behaviour.
     const capTotal = data.guardrails.limits.maxSearchesPerDayTotal;
     const level = args.volume || 'natural';
-    const mean = dailyBudget(level, userStyle?.perDay, start, dayStart, capTotal);
+    const mean = dailyBudget(level, userStyle?.perDay, start, dayStart, capTotal) * followFactor(ownRecent(dayStart), userStyle?.perDay);
     const budget = level === 'full' ? Infinity : drawDay(rng, mean, userStyle?.dispersion);
     const burst = level === 'full' ? 1 : budget / Math.max(1, mean);
     let usedTotal = 0;
