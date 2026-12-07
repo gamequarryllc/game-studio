@@ -102,8 +102,9 @@ for (const [sid, list] of [...sessions].sort((a, b) => a[1][0].ts - b[1][0].ts))
   const user = `${list[0].user}|`;
   const refindAll = noRefind || noRounds ? null : () => [...byLabel].filter(([k]) => k.startsWith(user)).flatMap(([k, m]) => [...m].map(([q, at]) => [q, at, k]));
   // fragmentFrom: the bench has no visited sites, so one-word names read on
-  // pages stand in for them (the extension cuts from both).
-  const plan = planSession(persona, data, makeRng(hash(typeSeed + sid)), { now, blocked, searchesLeft: 50, userStyle: list[0].style ? { ...style, ...list[0].style } : style, writtenFor: () => ({ queries, at: now }), refindFrom, refindAll, fragmentFrom: () => [...pageNamesFor(list[0].label), ...(list[0].names || [])].filter((x) => /^[A-Za-z][A-Za-z0-9]+$/.test(x)) });
+  // pages and the persona's earlier one-word searches on the interest stand
+  // in for them (the extension cuts from learned names and visited sites).
+  const plan = planSession(persona, data, makeRng(hash(typeSeed + sid)), { now, blocked, searchesLeft: 50, userStyle: list[0].style ? { ...style, ...list[0].style } : style, writtenFor: () => ({ queries, at: now }), refindFrom, refindAll, fragmentFrom: () => [...pageNamesFor(list[0].label), ...(list[0].names || []), ...(byLabel.get(key) || new Map()).keys()].filter((x) => /^[A-Za-z][A-Za-z0-9]+$/.test(x)) });
   if (plan?.refind) {
     // The session is one earlier search looked up again (and its retry, if
     // typed wrong); the written searches stay queued in the extension, here

@@ -51,7 +51,8 @@ export function pickFragment(rng, share, names, n) {
   if (!rng.chance(Math.min(0.9, (share * n) / Math.max(0.05, 1 - share)))) return null;
   const base = rng.pick(pool);
   const k = Math.min(base.length - 1, rng.weighted(FRAGMENTS.lengths));
-  return base.slice(0, k);
+  // Letters only, as the user's share counts them (userStyle.js fragmentShare).
+  return base.slice(0, k).match(/^[a-z]+/)?.[0] || null;
 }
 
 /**
