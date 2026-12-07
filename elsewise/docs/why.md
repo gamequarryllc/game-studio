@@ -231,3 +231,14 @@ Judges who named a place clash dropped from about 8 to 1.
 **Choice.** Re-finds are off. The shipped settings are the ones the year-long tests passed with. The code stays, so a later round can try it again in a different form.
 
 **Lesson.** A behaviour from a study can be right about people and still not help the disguise. We keep only what the judges show helps.
+
+## 22. Your style is read once (2026-12-07, round 29)
+
+**Problem.** Elsewise reads how you search (wording, pace, hours, topics) from your own history and re-read it every 30 days. Chrome keeps about 90 days, so after three months the re-read saw only your searches since install, and a quiet spell made it fall back to defaults: three fake searches a day while you were silent, and a stranger's wording. Every year-long test so far had used the style read on day one.
+
+**Evidence.** Round 29 tested the re-read as the app did it (with the quiet-spell flaw fixed and pace held). For the light-searching test user, the strict judges caught the fakes 8 times out of 8, against 9 out of 16 for the day-one style, and the analyst found the real interests every time. The day-one style's prompts were judged twice to measure judge noise: 5 of 8 passed the first time, 2 of 8 the second.
+
+**Choice.** A style value, once measured, is kept. A re-read only fills in what was never measured, such as the pace for a fresh browser with no history yet. Personas keep their own pace whatever you do.
+
+**Lesson.** Matching the user more closely month by month did not help the disguise. A steady, consistent set of alternative selves did better than personas that chase the user's latest habits.
+

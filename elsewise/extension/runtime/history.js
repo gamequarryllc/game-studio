@@ -43,32 +43,28 @@ const MAX_OWN_TOPICS = 8;
 export const OWN_MIN = 50; // searches from before install needed to skip the after-install pass
 
 /**
- * What a monthly re-read may change (round 29). Chrome keeps about 90 days of
- * history, so the history from before install runs out, and a light searcher
- * may have no searches of their own in the window, or too few for an hour
- * profile. Before this, a quiet spell reset pace to the 3-a-day default (a
- * burst of fake searches while the user is silent), and wording, hours and
- * topics to the population's.
- * - Pace (searches a day, burstiness) is held once measured: personas keep
- *   their own pace whatever the user does (Alex, 2026-12-05), and a 90-day
- *   window lags the user, so a re-read put fake searches in the months right
- *   after the user's own bursts. Every judged round used a held pace. A pace
- *   never measured (no searches at install) is measured at the next re-read.
- * - Shares (wording, retypes, one-search sessions) need 10 distinct searches
- *   to replace ones that rest on more (shares from 2 searches are 0, 0.5 or 1).
- * - Hour profiles under their minimums, no matching topics, and the activity
- *   budget (not measured after install) keep the last value.
+ * What a monthly re-read may change (round 29): only what was never measured.
+ * Chrome keeps about 90 days of history, so the history from before install
+ * runs out, and a light searcher may have no searches of their own in the
+ * window. Before this, a quiet spell reset pace to the 3-a-day default (a
+ * burst of fake searches while the user was silent) and wording, hours and
+ * topics to the population's. Round 29 then tested re-reading wording and
+ * topics from the user's own later searches (pace held): user A hid worse
+ * (0 of 8 strict judges against 7 of 16 for the install-day style) and masked
+ * no better (0 of 8 against 1 of 8). So a value measured once is kept, as in
+ * every judged round, and personas keep their own pace (Alex, 2026-12-05).
+ * A re-read fills in only what is missing: no searches before install (pace,
+ * wording), no hour profile, no topics, no activity budget.
  */
-export const WORDING_MIN = 10; // distinct searches below which a re-read keeps the last shares, if those rest on more
 export function keepUnmeasured(previous, fresh) {
   if (!previous || previous.v !== fresh.v) return fresh;
   const out = { ...fresh };
-  if ((fresh.n || 0) < WORDING_MIN && (previous.n || 0) > (fresh.n || 0)) for (const k of ['n', 'oneWord', 'lower', 'capFirst', 'question', 'meanWords', 'repeat', 'fix', 'single']) if (k in previous) out[k] = previous[k];
+  if (previous.n > 0) for (const k of ['n', 'oneWord', 'lower', 'capFirst', 'question', 'meanWords', 'repeat', 'fix', 'single']) if (k in previous) out[k] = previous[k];
   if (previous.perDay > 0) for (const k of ['perDay', 'dispersion']) if (k in previous) out[k] = previous[k];
-  if (!fresh.hours && previous.hours) out.hours = previous.hours;
-  if (!fresh.searchHours && previous.searchHours) out.searchHours = previous.searchHours;
-  if (!fresh.topics?.length && previous.topics?.length) out.topics = previous.topics;
-  if (fresh.activity == null && previous.activity) out.activity = previous.activity;
+  if (previous.hours) out.hours = previous.hours;
+  if (previous.searchHours) out.searchHours = previous.searchHours;
+  if (previous.topics?.length) out.topics = previous.topics;
+  if (previous.activity) out.activity = previous.activity;
   return out;
 }
 

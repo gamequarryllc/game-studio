@@ -2064,9 +2064,9 @@
     {
       "id": "style-reread",
       "area": "Personas",
-      "finding": "The app re-reads the user's style every 30 days, and with under 50 searches from before install it counts the user's own searches since install (pace-after-install). Chrome keeps about 90 days of history, so from about day 90 every user's style comes from their own searches since install. A light searcher can then have no searches of their own in the window: the re-read set pace to the 3-a-day default (a burst of fake searches while the user is silent) and wording, hours and topics to the population's. Re-reading pace from a 90-day window also lags the user: for a volunteer whose own searches came in bursts, it put fake searches in the months right after each burst and almost none during it. Shares from one or two searches are 0, 0.5 or 1. Every judged round so far used one fixed style for the whole year; round 29 tests the re-read of wording and topics (simulate --style-schedule). The minimum of 10 searches is our assumption.",
-      "ourValue": "Pace (searches a day, burstiness) is held once measured, as in every judged round and as Alex's rule that personas keep their own pace; a pace never measured is measured at the next re-read. Shares (wording, retypes, one-search sessions) change only with 10 distinct searches or more than the last read rested on. Hour profiles under their minimums, no matching topics and the activity budget keep the last value.",
-      "kind": "assumption",
+      "finding": "The app re-reads the user's style every 30 days, and with under 50 searches from before install it counts the user's own searches since install (pace-after-install). Chrome keeps about 90 days of history, so from about day 90 every user's style would come from their own searches since install. A light searcher can then have no searches of their own in the window: the re-read set pace to the 3-a-day default (a burst of fake searches while the user is silent) and wording, hours and topics to the population's. Re-reading pace from a 90-day window also lags the user: for a volunteer whose own searches came in bursts, it put fake searches in the months right after each burst. Every judged round before 29 used one fixed style for the year. Round 29 (frozen 72c759f, user A, draws 3, 5, 7, 9; pace held, wording and topics re-read monthly): hide 0/8 against 7/16 for the fixed style (the baseline prompts judged twice, 5/8 and 2/8), mask 0/8 against 1/8.",
+      "ourValue": "A value measured once is kept (wording shares, pace and burstiness, hour profiles, topics, activity budget); a re-read fills in only what was never measured, such as pace and wording for a browser with no searches before install.",
+      "kind": "tuning",
       "sources": [],
       "usedIn": [
         {
@@ -2074,15 +2074,11 @@
           "symbol": "export function keepUnmeasured"
         },
         {
-          "file": "extension/runtime/history.js",
-          "symbol": "WORDING_MIN = 10"
-        },
-        {
           "file": "analysis/harness/simulate.mjs",
           "symbol": "--style-schedule FILE"
         }
       ],
-      "verified": "assumption, not yet judged (round 29 tests the re-read, 2026-12-07)",
+      "verified": "checked 2026-12-07 (round 29 judges, 12-month view, commit 72c759f)",
       "added": "2026-12-07"
     },
     {

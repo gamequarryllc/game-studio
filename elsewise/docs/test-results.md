@@ -230,3 +230,17 @@ Pooled over each user's 8 analyst prompts. Shares of searches, real against fake
 - User A's persona hours lean late at night because user A's style window does; the owner's year is mostly daytime.
 - Judges' reasons (keyword count, 16 judges per user): the owner's distinctive own searches, brand-name shopping, wording that is too tidy, and typos come up most.
 
+### Round 29 (2026-12-07, frozen at 72c759f): the style re-read every 30 days
+One knob: the bench re-reads the user's style every 30 days as the app does, so wording and topics follow the user's own later searches (pace held at the install-day value, the re-read flaws above fixed). User A only was judged; user B's writes are kept for later. Baseline: round 25's nearby arm, whose 8 strict prompts were judged a second time by fresh judges to check judge noise. Draws 3, 5, 7, 9.
+
+| Style (user A) | Hide | Mask | Mask, stricter rule |
+|---|---|---|---|
+| Read once at install (baseline, judged twice) | 5 of 8, then 2 of 8 (7 of 16) | 1 of 8 | 1 of 8 |
+| Re-read every 30 days | 0 of 8 | 0 of 8 | 0 of 8 |
+
+- Judge noise: the same 8 baseline prompts passed 5 of 8 strict judges the first time and 2 of 8 the second. A single 8-judge result can be off by three; the pooled 7 of 16 is the better estimate.
+- Re-reading moved user A's personas toward the owner's own job-hunting topic from April and changed their wording month to month; the judges still caught them and the analysts still found the owner's core.
+- Gap finder (round 29 arm, user A): the same top gaps as the baseline (fake searches in the owner's quiet months 57% against 2%, daytime searches 13% against 57%, words used once 30% against 64%), plus more digits (20% against 4%).
+- Judges' reasons: the owner's messy, human signals (half-typed site names, typos fixed a minute later, bursty sessions, local places); a steady drip of one to three searches every few days that starts at install; tidy consumer storylines the owner never touches; made-up or out-of-date products and version numbers that keep climbing; persona searches between 1 and 6 a.m.
+- Decision: rejected. A style value the app measured once is now kept for good, as in every judged round; a re-read only fills in what was never measured (for example a browser with no searches before install).
+

@@ -47,7 +47,7 @@ test('with little history, your own searches since install count and persona sea
   assert.equal(early.afterInstall, false);
 });
 
-test('a re-read keeps what it cannot measure and holds pace (round 29)', async () => {
+test('a re-read keeps what was measured and fills in only what was missing (round 29)', async () => {
   rows = [];
   // 20 searches before install, all older than Chrome's 90 days by the re-read: none left.
   const prev = { n: 20, oneWord: 0.8, lower: 1, capFirst: 0, question: 0, meanWords: 1.3, repeat: 0.1, perDay: 0.4, dispersion: 2, fix: 0.05, single: 0.7, hours: Array(24).fill(1 / 24), searchHours: null, topics: ['personal-finance'], activity: { minutesPerDay: 30 }, afterInstall: false, v: 9, at: now - 31 * DAY };
@@ -57,18 +57,15 @@ test('a re-read keeps what it cannot measure and holds pace (round 29)', async (
   assert.deepEqual(st.topics, ['personal-finance']);
   assert.equal(st.hours, prev.hours);
   assert.equal(st.at, now);
-  // A few own searches: shares (under 10) and the hour profile (under 50) are kept.
-  for (let i = 0; i < 6; i++) rows.push(g(`how to fix ${i} thing`, now - i * 5 * DAY));
+  // Plenty of own searches later: the measured style still stands.
+  for (let i = 0; i < 14; i++) rows.push(g(`how to fix ${i} thing`, now - i * 5 * DAY));
   const st2 = await measureUserStyle(now - 120 * DAY, prev, now, [], new Set());
   assert.equal(st2.afterInstall, true);
   assert.equal(st2.meanWords, 1.3);
-  assert.equal(st2.hours, prev.hours);
-  // Enough own searches: wording follows them; pace stays held.
-  for (let i = 6; i < 14; i++) rows.push(g(`how to fix ${i} thing`, now - i * 5 * DAY));
-  const st3 = await measureUserStyle(now - 120 * DAY, prev, now, [], new Set());
+  assert.equal(st2.perDay, 0.4);
+  // Nothing measured at install (a fresh browser): the re-read fills it in.
+  const empty = { n: 0, perDay: 0, dispersion: null, fix: null, single: null, hours: null, searchHours: null, topics: [], activity: null, afterInstall: false, v: 9, at: now - 31 * DAY };
+  const st3 = await measureUserStyle(now - 120 * DAY, empty, now, [], new Set());
+  assert.ok(st3.perDay > 0);
   assert.ok(st3.meanWords > 3);
-  assert.equal(st3.perDay, 0.4);
-  // A pace never measured (the default was in use) is measured.
-  const st4 = await measureUserStyle(now - 120 * DAY, { ...prev, perDay: 0 }, now, [], new Set());
-  assert.ok(st4.perDay > 0);
 });
