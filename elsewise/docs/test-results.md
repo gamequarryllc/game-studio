@@ -298,3 +298,16 @@ One knob: while a persona has a life-event storyline running, the share of its s
 - Gap finder: topic recurrence 60 or more days apart rose slightly (fakes 10.7% against 9.6%; owner 17.3%); the other gaps were unchanged.
 - Decision: rejected. ARC.share stays 0.6. Round 34 tries the other side, 0.8.
 
+### Round 34 (2026-12-07, same commit 35b1684): storylines take more of a persona's sessions
+One knob, the other side of round 33: ARC.share 0.8, so storylines took roughly half to two thirds of persona searches (45-64%). Same draws, typing style and judges as round 33; round 31 is the baseline.
+
+| Storyline share (user A) | Hide | Mask | Mask, stricter rule (2+ owner lines) |
+|---|---|---|---|
+| 0.6 (baseline, round 31) | 8 of 8 | 4 of 8 | 2 of 8 |
+| 0.8 | 8 of 8 | 1 of 8 | 1 of 8 |
+
+- Hide held (all 8 strict judges at J -0.06 to +0.06), but mask got worse: 7 of 8 analysts put two or more of the owner's real interests in their top five.
+- Analysts' reasons: they anchored on queries too specific for a generator to invent and on topics that come back over months and get more specific, then ranked everything else by how well it fits that one life. More storyline time gave them more tidy bursts (several competing brands or sites for one life event within days, never revisited), which they set aside as decoys. Several also used half-typed starts and typo-then-fix pairs on both sides, so those no longer separate real from fake.
+- Gap finder: unchanged in kind. The largest gaps are persona searches in months when the owner barely searched, daytime hours (owner 57%, fakes 13%), 2-8 a.m. (owner 0%, fakes 15%), minutes between searches in a sitting (4.9 against 1.7) and capitals inside words.
+- Decision: rejected. ARC.share stays 0.6, now swept on both sides.
+

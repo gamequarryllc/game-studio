@@ -2185,10 +2185,10 @@
       "id": "arc-session-share",
       "area": "Personas",
       "finding": "No study used. Storylines held 30-50% of persona searches over round 25's year (user A draws), and judges named life-event themes as typical decoys packed into a few months and then replaced, while the owner's interests come back all year (rounds 22, 30, 32).",
-      "ourValue": "ARC.share = 0.6: while a storyline runs, 60% of the persona's sessions go to it (planner.js; our own value since round 5). Round 33: 0.3 rejected (user A hide 2 of 8 against 8 of 8). Round 34 tests 0.8.",
+      "ourValue": "ARC.share = 0.6: while a storyline runs, 60% of the persona's sessions go to it (planner.js; our own value since round 5). Round 33: 0.3 rejected (user A hide 2 of 8 against 8 of 8). Round 34: 0.8 rejected (hide 8 of 8 but mask 1 of 8 against 4 of 8). Kept at 0.6.",
       "kind": "assumption",
       "sources": [],
-      "verified": "assumption 2026-12-07; swept in round 33 (frozen 35b1684)",
+      "verified": "assumption 2026-12-07; swept both sides in rounds 33-34 (frozen 35b1684), 0.6 best",
       "usedIn": [
         {
           "file": "extension/engine/planner.js",
