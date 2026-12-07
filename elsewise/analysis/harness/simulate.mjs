@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
 import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
-import { planDay, planSession, FOCUS, HOUR_FIT, styleHours } from '../../extension/engine/planner.js';
+import { planDay, planSession, FOCUS, HOUR_FIT, ARC, styleHours } from '../../extension/engine/planner.js';
 import { rememberNames, rememberSearches, LEARN } from '../../extension/engine/learn.js';
 import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL } from '../../extension/engine/behavior.js';
 import { blockedTermList } from '../../extension/engine/text.js';
@@ -45,6 +45,8 @@ const styleOn = (t) => schedule.filter((x) => x.fromMs <= t).pop() || schedule[0
 // days of them (engine/volume.js followFactor).
 const ownPerDay = args['follow-own'] ? JSON.parse(readFileSync(args['follow-own'], 'utf8')) : null;
 if (args.follow === 'on') VOLUME.follow.on = true;
+// --arc-share X: research only (round 33). Share of sessions a running storyline takes (planner.js ARC.share).
+if (args['arc-share'] != null) ARC.share = Number(args['arc-share']);
 const localDay = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone });
 const ownRecent = (dayStart) => {
   if (!ownPerDay) return null;

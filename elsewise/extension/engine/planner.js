@@ -34,6 +34,16 @@ export const REFIND = {
 };
 
 /**
+ * While a persona has a life-event storyline running, the share of its
+ * sessions that go to the storyline; the rest go to its other interests.
+ * 0.6 since round 5 (our own value, never swept until round 33). Storylines
+ * held 30-50% of persona searches in round 25's year, and judges named them
+ * as typical decoys packed into a few months, while the owner's interests
+ * come back all year.
+ */
+export const ARC = { share: 0.6 };
+
+/**
  * Half-typed site names (round 31, kept). Now and then a session opens with
  * the first letters of a site the persona uses ("zil" for Zillow), sent
  * before autocomplete finished, at the user's own share of such searches
@@ -408,7 +418,7 @@ export function planSession(persona, data, rng, opts = {}) {
   // (round 6-8), and the bench drops a session the writer left empty, so the
   // product does the same (round 20). Nothing ready: no session.
   const ready = (key) => !opts.writtenOnly || !!opts.writtenFor?.(key);
-  const useArc = arcDef && rng.chance(0.6) && ready(`arc:${persona.arc.arcId}`);
+  const useArc = arcDef && rng.chance(ARC.share) && ready(`arc:${persona.arc.arcId}`);
 
   let label;
   let kind;
