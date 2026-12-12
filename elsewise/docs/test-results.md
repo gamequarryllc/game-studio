@@ -346,4 +346,5 @@ Rounds 35 and 36 both scored 5 of 8 on hide against the baseline's 8 of 8. To te
 | fresh judges, same prompts | 8 of 8 (J -0.06 to 0.00) |
 
 - So on these prompts the strict judge is steady: 16 of 16 pooled. The drop in rounds 35 and 36 is not judge noise. It is either the knobs or the writer's own sampling (it has no fixed seed, and both rounds used fresh writes, while round 31 reused round 25's). A fresh baseline write is queued to tell the two apart.
+- Fresh writes of the same baseline (same commit, skeletons, style and typing; only the writer's sampling differs), 8 fresh strict judges: 7 of 8 (one judge caught the steady stream that keeps going through the owner's quiet months). Pooled, the baseline holds 23 of 24 on hide. So rounds 35 and 36 (5 of 8 each) were really worse on hide, not unlucky writes. The strict prompt for draw 7 at two years is the hardest: it failed in rounds 35, 36 and the fresh write.
 
