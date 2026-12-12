@@ -925,6 +925,35 @@
       "added": "2026-12-07"
     },
     {
+      "id": "sitting-purpose-mix",
+      "area": "Search behaviour",
+      "finding": "Most web searches are not purchases. Broder (2002): navigational 24.5% in a user survey and about 20% in a log sample, transactional about 30-36%, informational 39-48%. Rose & Levinson (2004), three query sets: navigational 11.7-15.3%, informational 61.3-63.0%, resource (download, entertain, interact, obtain) 21.7-27.0%. In rounds 30-37 analyst judges set the fake interests aside as 'neat, brand-heavy consumer themes' and kept as genuine the owner's searches for a site they use, the exact thing they were dealing with, or a story they followed.",
+      "ourValue": "Round 38 arm (writer.py WRITER.intents, off until judged): each interest sitting, not a storyline, gets one purpose drawn from the task id: goes straight to a site, app or tool they use (20%), deals with one exact thing they have or are doing (25%), checks on something they follow: a team, player, show, creator, race, league or release (25%), compares options before buying (30%). The prompt's 'the exact model, a newer version or one close rival' line, which made every sitting a shopping trip, is replaced by the purpose. The four shares are ours; the papers give only the direction (navigational about a fifth, purchase-type searches under a third).",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Broder, A. (2002). A taxonomy of web search. SIGIR Forum 36(2), 3-10.",
+          "url": "https://doi.org/10.1145/792550.792552"
+        },
+        {
+          "cite": "Rose, D. E. & Levinson, D. (2004). Understanding user goals in web search. WWW 2004, 13-19.",
+          "url": "https://doi.org/10.1145/988672.988675"
+        }
+      ],
+      "verified": "read 2026-12-12 (Broder's survey and log tables; Rose & Levinson Table 3)",
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "INTENTS = ["
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def intent_for"
+        }
+      ],
+      "added": "2026-12-12"
+    },
+    {
       "id": "noise-active-weeks",
       "area": "Timing",
       "finding": "Human activity comes in bursts separated by long quiet stretches rather than at a steady rate (Barabasi 2005: heavy-tailed waiting times between actions). In round 31's judge views (user A, 12 months) 68-70% of weeks held none of the owner's searches against 2-4% for the fakes, the fakes' week-to-week spread was a third of the owner's, and strict judges kept naming a fake stream that 'runs at the same rate in every window', even through months the owner was quiet (rounds 35, 36 and the round 31 fresh write).",

@@ -75,6 +75,38 @@ class WriterTest(unittest.TestCase):
         self.assertTrue(any(p.match("Buying a Ford F-150") for p in pats))
         self.assertFalse(any(p.match("Drones") for p in pats))
 
+    def test_intents_only_when_on_steady_per_task_and_never_for_storylines(self) -> None:
+        task = {"id": 7, "persona": "Grace, 21, early career", "interest": "Drones", "n": 2, "earlier": []}
+        terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 0.93, "question": 0}
+        plain = {"meanWords": 3.4, "oneWord": 0.1, "lower": 0.9, "question": 0.1}
+        off = writer.build_prompt(task, terse)
+        self.assertIn("one close rival", off[0])  # knob off: the round 31 prompt
+        self.assertIsNone(writer.intent_for(task))
+        with mock.patch.dict(writer.WRITER, {"intents": True}):
+            it = writer.intent_for(task)
+            self.assertIn(it, writer.INTENTS)
+            self.assertEqual(it, writer.intent_for(dict(task)))  # same task, same purpose
+            system, user = writer.build_prompt(task, terse)
+            self.assertNotIn("one close rival", system)
+            self.assertIn("one purpose", system)
+            self.assertIn(f"Purpose this sitting: {it[2]}.", user)
+            system_p, user_p = writer.build_prompt(task, plain)
+            self.assertIn("every search serves it", system_p)
+            self.assertIn(f"Purpose this sitting: {it[3]}.", user_p)
+            # storylines keep their stage and the round 31 prompt
+            self.assertIsNone(writer.intent_for(dict(task, stage="narrow")))
+            self.assertIsNone(writer.intent_for(dict(task, arc=True)))
+            self.assertEqual(writer.build_prompt(dict(task, arc=True), terse), off)
+            # every purpose comes up, near its weight
+            got = {}
+            for i in range(4000):
+                k = writer.intent_for(dict(task, id=i))[0]
+                got[k] = got.get(k, 0) + 1
+            for key, w, _, _ in writer.INTENTS:
+                self.assertAlmostEqual(got[key] / 4000, w, delta=0.03)
+            self.assertEqual(writer.parse(json.dumps(["runna", "lando norris", "skydio"]), 3, []), ["skydio"])  # its example names are never kept
+        self.assertEqual(writer.parse(json.dumps(["runna", "skydio"]), 2, []), ["runna", "skydio"])  # knob off: kept
+
     def test_parse_drops_repeats_long_and_junk(self) -> None:
         text = json.dumps(["DJI Mini 4 Pro", "fpv drone", "dji mini 4 pro", "a b c d e f g h i j k l m", 7, "  dji  care refresh "])
         self.assertEqual(writer.parse(text, 4, ["FPV drone"]), ["DJI Mini 4 Pro", "dji care refresh"])

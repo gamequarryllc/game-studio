@@ -108,6 +108,10 @@ WRITER = {
     # Round 36 knob (off until judged): an interest (not a storyline) gets a
     # stage from how many sittings the persona already spent on it (DEPTH).
     "depthStages": False,
+    # Round 38 knob (off until judged): an interest sitting (not a storyline)
+    # gets one purpose: use a site, deal with a thing they have, follow
+    # something, or shop (INTENTS).
+    "intents": False,
     "startTimeout": 180,
 }
 
@@ -150,7 +154,41 @@ EXAMPLES_PLAIN = [
     ("espresso at home, comparing options", ["breville bambino plus", "bambino plus vs gaggia classic", "baratza encore esp", "home-barista forum"]),
     ("moving to Denver", ["zillow denver", "capitol hill denver apartments", "rtd light rail map", "xcel energy start service"]),
 ]
+# Round 38 (INTENTS): judges set fake interests aside as "neat, brand-heavy
+# consumer themes" and kept the owner's own searches as genuine: a site they
+# use, the exact thing they are dealing with, a story they follow (rounds
+# 30-37). The prompts above make every interest sitting a shopping trip ("the
+# exact model, a newer version or one close rival"), while most searches are
+# not purchases: navigational 20-25% and transactional 30-36% (Broder 2002),
+# navigational 12-15% and resource 22-27% (Rose & Levinson 2004). So each
+# interest sitting gets one purpose; storylines keep their own stage.
+# (key, weight, purpose for names, purpose for phrases). Weights are ours.
+INTENTS = [
+    ("use", 0.20, "goes straight to a site, app or tool they already use for it", "goes straight to a site, app or tool they already use for it"),
+    ("own", 0.25, "deals with one exact thing they already have or are doing: its exact model or version, a part or add-on for it, or the app or manual that goes with it", "deals with one exact thing they already have or are doing: setting it up, a part or add-on for it, a size, a problem with it"),
+    ("follow", 0.25, "checks on something they follow in it: a team, a player, a show, a creator, a race, a league or a release", "checks on something they follow in it: a team, a player, a show, a creator, a race, a league or a release"),
+    ("shop", 0.30, "compares a few options before buying one", "compares a few options before buying one"),
+]
+PROMPT_NAMES_INTENT = PROMPT_NAMES.replace(
+    "A sitting usually circles one or two specific things: the exact model, a newer version or one close rival, the site or app where people discuss or sell it, a part for it.",
+    "Each sitting has one purpose, given below, and every name serves it.")
+PROMPT_PHRASES_INTENT = PROMPT_PHRASES.replace(
+    "Others narrow it down: a model number, two specific products to compare, a place, or a plain question.",
+    "Each sitting has one purpose, given below, and every search serves it.")
+EXAMPLES_TERSE_INTENT = [
+    ("running", "goes straight to a site, app or tool they already use for it", ["garmin connect", "runna"]),
+    ("espresso at home", "deals with one exact thing they already have or are doing", ["bambino plus", "baratza encore esp", "home-barista"]),
+    ("Formula 1", "checks on something they follow in it", ["lando norris", "las vegas gp", "f1 tv"]),
+    ("e-readers", "compares a few options before buying one", ["paperwhite", "kobo clara bw"]),
+]
+EXAMPLES_PLAIN_INTENT = [
+    ("running", "goes straight to a site, app or tool they already use for it", ["garmin connect", "runna app"]),
+    ("espresso at home", "deals with one exact thing they already have or are doing", ["bambino plus descale", "baratza encore esp grind setting", "home-barista forum"]),
+    ("Formula 1", "checks on something they follow in it", ["lando norris", "las vegas gp results", "f1 tv"]),
+    ("e-readers", "compares a few options before buying one", ["kindle paperwhite", "kobo clara bw vs paperwhite"]),
+]
 EXAMPLE = {q for _, qs in EXAMPLES_TERSE + EXAMPLES_PLAIN for q in qs}
+EXAMPLE_INTENT = {q for _, _, qs in EXAMPLES_TERSE_INTENT + EXAMPLES_PLAIN_INTENT for q in qs}  # dropped only while the knob is on
 BANNED = re.compile(r"(?i)(https?:|www\.|\.com/|/|\bgoogle\b|\bsearch\b|site:|\"|\bfor beginners\b|\btips\b|\bideas\b|\bguide\b|\bhow to (start|get started)\b|\btop \d+\b)")
 # Consumer-guide phrasing the judge named as a tell next to a terse owner
 # (run 2): only dropped when the user's own searches are short.
@@ -484,10 +522,19 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]], k: Optio
     n = int(task["n"])
     k = k or n
     terse = is_terse(style)
-    ex = EXAMPLES_TERSE if terse else EXAMPLES_PLAIN
-    examples = "\n".join(f"- Interest: {i}: {json.dumps(q)}" for i, q in ex)
-    system = (PROMPT_NAMES if terse else PROMPT_PHRASES).format(k=k, today=time.strftime("%B %Y", time.localtime(task.get("now") or time.time())), examples=examples, **style_numbers(style))
+    purpose = intent_for(task)
+    if purpose:
+        ex_i = EXAMPLES_TERSE_INTENT if terse else EXAMPLES_PLAIN_INTENT
+        examples = "\n".join(f"- Interest: {i}. Purpose: {u}: {json.dumps(q)}" for i, u, q in ex_i)
+        prompt = PROMPT_NAMES_INTENT if terse else PROMPT_PHRASES_INTENT
+    else:
+        ex = EXAMPLES_TERSE if terse else EXAMPLES_PLAIN
+        examples = "\n".join(f"- Interest: {i}: {json.dumps(q)}" for i, q in ex)
+        prompt = PROMPT_NAMES if terse else PROMPT_PHRASES
+    system = prompt.format(k=k, today=time.strftime("%B %Y", time.localtime(task.get("now") or time.time())), examples=examples, **style_numbers(style))
     lines = [f"Person: {persona_without_name(task['persona'])}, lives in the US.", f"Interest this sitting: {task['interest']}."]
+    if purpose:
+        lines.append(f"Purpose this sitting: {purpose[2] if terse else purpose[3]}.")
     stage = STAGES.get(task.get("stage") or "") or depth_stage(task.get("sittings"))
     if stage:
         lines.append(f"Where they are with it: {stage}.")
@@ -505,7 +552,7 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]], k: Optio
     earlier = [x for x in task.get("earlier") or [] if isinstance(x, str)][-WRITER["historyPerInterest"]:]
     if earlier:
         lines.append("What they already looked up on this interest, oldest first (don't repeat any; go further or sideways from where they left off): " + "; ".join(earlier) + ".")
-    else:
+    elif not (purpose and purpose[0] in ("use", "own")):  # they already use or have it
         lines.append("This is their first time looking into it.")
     lines.append(f"List {k} names." if terse else f"Write {k} search{'es' if k != 1 else ''}.")
     return system, "\n".join(lines)
@@ -553,6 +600,21 @@ def depth_stage(sittings: Any) -> Optional[str]:
         if sittings >= least:
             out = text
     return out
+
+
+def intent_for(task: Dict[str, Any]) -> Optional[Tuple[str, float, str, str]]:
+    """The purpose of an interest sitting (INTENTS), or None: knob off, or a
+    storyline (it has a stage of its own, or the bench marked it). Drawn from
+    the task's own id, so a retried task keeps its purpose."""
+    if not WRITER["intents"] or task.get("stage") or task.get("arc"):
+        return None
+    rng = random.Random(f"intent|{task.get('id')}|{task.get('persona')}|{task.get('interest')}")
+    x = rng.random() * sum(w for _, w, _, _ in INTENTS)
+    for it in INTENTS:
+        x -= it[1]
+        if x < 0:
+            return it
+    return INTENTS[-1]
 
 
 def is_terse(style: Optional[Dict[str, Any]]) -> bool:
@@ -837,7 +899,7 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
     # popular real names and left the obscure or made-up ones. They wait as a
     # last resort instead.
     prior = {e.strip().lower() for e in earlier} | {e.strip().lower() for e in taken or []}
-    seen = set(EXAMPLE)
+    seen = set(EXAMPLE) | (EXAMPLE_INTENT if WRITER["intents"] else set())
     items = [q for q in _items(text) if isinstance(q, str)]
     known = {w for x in [interest, *(read or []), *earlier, *(taken or []), *items] for w in re.findall(r"[a-z0-9]{4,}", str(x).lower())}
     again: List[str] = []
@@ -1208,7 +1270,7 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
         time.sleep(1)
     history: Dict[Tuple[str, str], List[str]] = {}
     sittings: Dict[Tuple[str, str], int] = {}  # sessions already written per persona and interest (DEPTH)
-    arcs = arc_label_patterns() if WRITER["depthStages"] else []
+    arcs = arc_label_patterns() if WRITER["depthStages"] or WRITER["intents"] else []
     rows, raws, gen_tok, gen_ms, pr_tok, pr_ms, short, watts, fallbacks = [], [], 0, 0.0, 0, 0.0, 0, [], 0
     with Server(binary, mpath, sampling_for(model), gpu=gpu) as srv:
         t1 = time.time()
@@ -1216,7 +1278,7 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
             key = (task["persona"], task["interest"])
             taken = [q for (p, i), qs in history.items() if i == task["interest"] and p != task["persona"] for q in qs]
             arc = any(pat.match(str(task["interest"])) for pat in arcs)
-            task = dict(task, earlier=history.get(key, []), taken=taken, **({} if arc else {"sittings": sittings.get(key, 0)}))
+            task = dict(task, earlier=history.get(key, []), taken=taken, **({"arc": True} if arc and WRITER["intents"] else {}), **({} if arc else {"sittings": sittings.get(key, 0)}))
             sittings[key] = sittings.get(key, 0) + 1
             # Round 29: a session may carry the style the app had re-read by
             # then (simulate --style-schedule); it overrides the file's numbers.
@@ -1276,6 +1338,7 @@ def cli(argv: List[str]) -> int:
     pb.add_argument("--style", type=Path, help="JSON with meanWords, oneWord, lower, question")
     pb.add_argument("--gpu", action="store_true", help="use the pinned Vulkan build with every layer on the GPU (diagnostics)")
     pb.add_argument("--depth", action="store_true", help="round 36 arm: interests get a stage from earlier sittings (DEPTH)")
+    pb.add_argument("--intents", action="store_true", help="round 38 arm: each interest sitting gets one purpose (INTENTS)")
     pn = sub.add_parser("names", help="build known_names.txt from a site ranking (Tranco CSV or zip)")
     pn.add_argument("ranking", type=Path)
     pn.add_argument("--top", type=int)
@@ -1294,6 +1357,9 @@ def cli(argv: List[str]) -> int:
         if a.depth:
             WRITER["depthStages"] = True
             print("depth stages on (round 36 arm)")
+        if a.intents:
+            WRITER["intents"] = True
+            print("sitting purposes on (round 38 arm)")
         bench(a.model, a.skeleton, a.out, style, gpu=a.gpu)
     elif a.cmd == "clean":
         shutil.rmtree(writer_dir(), ignore_errors=True)
