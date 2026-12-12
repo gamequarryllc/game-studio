@@ -1,0 +1,499 @@
+// Persona generation and evolution. Personas are storylines layered on the
+// one real identity, not separate users. Pure functions: callers persist.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { makeRng, randomSeed } from './rng.js';
+import { isBlocked, labelMatches, fillTemplate } from './text.js';
+import { sampleTypist, TYPIST } from './humanInput.js';
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * "Plausible alternative selves" (red team round 5). An AI given one real
+ * history plus a day of noise picked out every persona search: unrelated
+ * one-off topics, a home city on the other coast. So personas now live in
+ * the user's own region, start next to the user's own topics, take on
+ * medium and far interests only later and gradually, and every new
+ * interest grows out of one the persona already has.
+ */
+export const ALT_SELF = {
+  tierShare: { near: 0.4, medium: 0.4, far: 0.2 },
+  maxActiveArcs: 2, // storylines running at once across all personas (round 7, tuning)
+  // Days after creation an interest of each tier starts.
+  startDays: { near: [0, 4], medium: [4, 21], far: [14, 45] },
+  // Alex decided 2026-12-06: personas start on the user's own interests (as
+  // read on the device) and drift away from them. Round 16's judges kept
+  // flagging hobbies "with no link to anything the owner searched before".
+  // Each persona opens with 1-2 of the user's topics at full weight, which
+  // fade to nothing over 3-8 weeks while near, then medium and far interests
+  // ramp in and new ones grow out of them. Early on this adds weight to the
+  // real profile (accepted: it is already there); later the profile smears.
+  ownStart: { perPersona: [1, 2], fadeDays: [21, 56] },
+  rampDays: 14, // an interest grows from a trickle to full weight over two weeks
+  rampFloor: 0.15,
+  firstArcDays: [10, 25], // no life event on day one
+  travelChance: 0.05, // local searches sometimes name another city
+  interests: [5, 12], // interests a persona starts with (assumption; --interests sweeps it)
+  // Days a persona lives before it retires and a new one takes its place the
+  // same day (spec: 2 to 9 months). Assumption; simulate --lifetime sweeps it.
+  lifetimeDays: [60, 270],
+  // A life-event storyline (moving, wedding, back to school...) happens at
+  // most once per account in this many days, whichever persona lives it.
+  // Round 22: year-long judges caught two moves to two cities and two "going
+  // back to school" runs in one account, after a retired persona's storyline
+  // was picked again by its replacement. Assumption.
+  arcRepeatDays: 365,
+  // Round 23 knob: life-event storylines started per account in any 365 days,
+  // whichever persona lives them (Infinity = no cap). Round 22's year-long
+  // judges named stock life events (wedding, home buying, remodel, a new
+  // dog) as decoy material in almost every explanation; a year of sims had
+  // about 10 of them per account. Round 23 swept it (no cap, 2, none): fewer
+  // storylines made the fakes easier to spot (hide 6/8, 4/8, 2/8), mask flat. Kept.
+  arcsPerYear: Infinity,
+  // Round 25 knob: where the moving storyline goes. 'far' = "Moving to
+  // {city2}", any US city (the storyline as first built); 'nearby' = a bigger
+  // place in the home area, naming no city. The app can't know the user's
+  // city, and about 10 of round 24's 32 judges caught a move to a city far
+  // from where the rest of the history places the owner. Round 25 (32 judges
+  // per arm): nearby hid 13/16 vs 10/16 and masked 6/16 vs 4/16 (stricter
+  // rule 8/16 vs 4/16). Nearby is the default since round 25.
+  moveRange: 'nearby',
+};
+
+/**
+ * Storylines this account has lived recently: any live persona's current or
+ * past storyline, and those of personas retired within ALT_SELF.arcRepeatDays.
+ * retired: [{ retiredAt, pastArcs }] (engine.js slim()).
+ */
+export function accountArcIds(personas, retired, now) {
+  const ids = new Set();
+  for (const x of personas || []) {
+    if (x.arc) ids.add(x.arc.arcId);
+    for (const a of x.pastArcs || []) ids.add(a);
+  }
+  for (const r of retired || []) {
+    if (now - (r.retiredAt ?? 0) >= ALT_SELF.arcRepeatDays * DAY) continue;
+    for (const a of r.pastArcs || []) ids.add(a);
+  }
+  return [...ids];
+}
+
+/**
+ * How fast a persona's interests move once it runs (Alex 2026-12-06: define
+ * every mix variable and test it). Weights wobble weekly (log-normal step)
+ * and one interest is added or dropped per month, a new one growing out of
+ * an interest the persona already has. Assumption, swept by the simulator's
+ * --drift flag before the ship gate fixes it.
+ */
+export const DRIFT = { weeklySigma: 0.25, monthlyDays: 30 };
+
+/** Cities in the user's region (same IANA time zone), else the whole list. */
+export function regionCities(pop, timeZone) {
+  const m = pop.cityTimeZones || {};
+  const own = timeZone ? pop.cities.filter(([n]) => m[n] === timeZone) : [];
+  return own.length ? own : pop.cities;
+}
+
+const shares = (a, b) => (a.areas || []).some((x) => (b.areas || []).includes(x));
+const closeTo = (a, b) => (a.areas?.[0] && a.areas[0] === b.areas?.[0]) || (a.areas || []).filter((x) => (b.areas || []).includes(x)).length >= 2;
+
+/**
+ * Tier of every topic relative to the user's own topics: 'own' (a persona
+ * starts on one or two and drifts away, ALT_SELF.ownStart), 'near' (shares an
+ * area with an own topic), 'medium' (shares an area with a near one), 'far'.
+ * With no known user topics everything is 'medium'.
+ */
+export function topicTiers(topics, ownIds = []) {
+  const tiers = new Map();
+  const own = topics.filter((t) => ownIds.includes(t.id));
+  if (!own.length) {
+    for (const t of topics) tiers.set(t.id, 'medium');
+    return tiers;
+  }
+  // Round 7: "near" was any shared area, so a tech user's near tier held
+  // guitar, books and cooking via broad areas like "making" or "media". Near
+  // now means the same main (first) area, or two areas in common.
+  // ALT_SELF.camouflage (research only, simulator flag): the user's own topics count as near.
+  for (const t of topics) tiers.set(t.id, ownIds.includes(t.id) ? (ALT_SELF.camouflage ? 'near' : 'own') : own.some((o) => closeTo(o, t)) ? 'near' : null);
+  const near = topics.filter((t) => tiers.get(t.id) === 'near');
+  for (const t of topics) if (!tiers.get(t.id)) tiers.set(t.id, near.some((n) => shares(n, t)) ? 'medium' : 'far');
+  return tiers;
+}
+
+/** How much of its weight an interest has right now (0 before it starts). */
+export function interestRamp(it, now) {
+  if (it.startAt == null) return 1; // interests from before round 5
+  if (now < it.startAt) return 0;
+  // A starting interest taken from the user's own fades out instead of in.
+  if (it.fadeEndAt != null) return now >= it.fadeEndAt ? 0 : 1 - (now - it.startAt) / Math.max(DAY, it.fadeEndAt - it.startAt);
+  return Math.min(1, Math.max(ALT_SELF.rampFloor, (now - it.startAt) / (ALT_SELF.rampDays * DAY)));
+}
+
+/**
+ * How this persona types: words per minute, slips, rollover (Dhakal et al.
+ * 2018) and the share of searches sent with a typo left in. Derived from the
+ * persona's seed on its own random stream, so older personas get one too and
+ * it never shifts the rest of persona generation.
+ *
+ * Share of searches with an uncorrected typo: about 10-15% of web queries
+ * contain a spelling error (Cucerzan & Brill 2004, EMNLP). We centre on
+ * 12.5% and scale by the persona's uncorrected-error rate relative to the
+ * average typist, so slow typists leave more typos in.
+ */
+export const TYPO_BASE = 0.125;
+export function typingHabits(persona) {
+  const rng = makeRng((persona.seed ^ 0x7e57) >>> 0);
+  const typist = sampleTypist(rng);
+  const typoRate = Math.min(0.3, Math.max(0.03, TYPO_BASE * (typist.uncorrected / TYPIST.meanUncorrected)));
+  return { typist, typoRate };
+}
+
+/** Bundle of data files the engine needs. */
+/**
+ * How this persona phrases searches. Drawn per install, so two installs
+ * running the same storyline word their searches differently (rule C5: no
+ * copyable query pool).
+ */
+export function makeStyle(rng) {
+  return {
+    restyle: rng.range(0.5, 0.8), // share of searches reworded at all
+    shorten: rng.range(0.3, 0.55), // people often type fewer words than a template has
+    local: rng.range(0.05, 0.3), // adds a place name
+    both: rng.range(0, 0.12), // prefix and suffix together
+    question: rng.range(0, 0.3), // asks as a question now and then
+    dropWord: rng.range(0, 0.2),
+    favorites: rng.shuffle(['reddit', 'review', 'best', 'near me', 'cost', 'vs', 'tips', 'worth it', 'ideas', 'cheap', 'guide', '{thisYear}']).slice(0, 4),
+  };
+}
+
+export function makeData({ population, topics, arcs, slots, guardrails, engines }) {
+  return { population, topics: topics.topics, arcs: arcs.arcs, arcTransitions: arcs.transitions, maxArcDays: arcs.maxArcDays || 120, slots, guardrails, engines: engines.engines };
+}
+
+function eligible(item, ageBand) {
+  return !item.ages || item.ages.length === 0 || item.ages.includes(ageBand);
+}
+
+/** Something whose ad labels overlap the user's real interests is avoided. */
+function overlapsReal(item, avoidLabels) {
+  if (!avoidLabels?.length) return false;
+  return avoidLabels.some((real) => labelMatches(real, item.adLabels || []));
+}
+
+function itemBlocked(item, blocked) {
+  return isBlocked([item.label, ...(item.adLabels || [])].join(' '), blocked);
+}
+
+/**
+ * Round 7: personas are alternative selves at the user's own stage of life.
+ * An AI judge flagged retirement planning and puppy shopping as a poor fit
+ * for a working-age owner. With the user's age range (optional setting) a
+ * persona is in the same band (weight 1) or a neighbouring one (0.35), never
+ * further away. Without it, the population mix.
+ */
+export const LIFE_STAGE = { sameBand: 1, nextBand: 0.35 };
+export function lifeStageFit(bands, id, userBand) {
+  if (!userBand) return 1;
+  const i = bands.findIndex((b) => b.id === id);
+  const u = bands.findIndex((b) => b.id === userBand);
+  if (u < 0) return 1;
+  const d = Math.abs(i - u);
+  return d === 0 ? LIFE_STAGE.sameBand : d === 1 ? LIFE_STAGE.nextBand : 0;
+}
+
+/**
+ * Create a new persona.
+ * opts: { now, seed, avoidLabels, blocked, takenNames, takenArcIds, timeZone, userTopics, userAgeBand }
+ */
+export function generatePersona(data, opts = {}) {
+  const now = opts.now ?? Date.now();
+  const seed = opts.seed ?? randomSeed();
+  const rng = makeRng(seed);
+  const pop = data.population;
+
+  const band = rng.weighted(pop.ageBands, (b) => b.weight * lifeStageFit(pop.ageBands, b.id, opts.userAgeBand));
+  const age = rng.int(band.min, band.max);
+  const lifeStage = rng.weighted(pop.lifeStages[band.id]);
+  const employed = pop.employedStages.includes(lifeStage);
+  const regionPick = rng.weighted(regionCities(pop, opts.timeZone)); // drawn either way, so seeds stay stable
+  const city = opts.homeCity || regionPick;
+  const names = pop.firstNames.filter((n) => !(opts.takenNames || []).includes(n));
+  const name = rng.pick(names.length ? names : pop.firstNames);
+
+  const wake = clamp(Math.round(rng.normal(employed ? 6.8 : 7.8, 0.8) * 4) / 4, 5, 10);
+  const sleep = clamp(Math.round(rng.normal(band.min < 35 ? 23.6 : 22.6, 0.8) * 4) / 4, 21, 25.5);
+  const rhythm = {
+    wake,
+    sleep,
+    workStart: employed ? clamp(Math.round(rng.normal(8.8, 0.6)), 7, 11) : null,
+    workEnd: employed ? clamp(Math.round(rng.normal(17.2, 0.6)), 15, 19) : null,
+    weekendFactor: rng.range(0.9, 1.5),
+  };
+
+  const engine = rng.weighted(data.engines).id;
+  const habits = {
+    engine,
+    readSpeed: Math.exp(rng.normal(0, 0.25)),
+    followChance: clamp(rng.normal(0.3, 0.08), 0.1, 0.5),
+    style: makeStyle(rng),
+  };
+
+  const blocked = opts.blocked || [];
+  const pool = data.topics.filter((t) => eligible(t, band.id) && !overlapsReal(t, opts.avoidLabels) && !itemBlocked(t, blocked));
+  const tiers = topicTiers(data.topics, opts.userTopics || []);
+  const byTier = { near: [], medium: [], far: [] };
+  for (const t of rng.shuffle(pool)) byTier[tiers.get(t.id)]?.push(t);
+  const nInterests = Math.min(pool.length - (pool.filter((t) => tiers.get(t.id) === 'own').length), rng.int(...ALT_SELF.interests));
+  const want = { near: Math.round(nInterests * ALT_SELF.tierShare.near), far: nInterests >= 6 ? Math.max(1, Math.round(nInterests * ALT_SELF.tierShare.far)) : 0 };
+  want.medium = nInterests - want.near - want.far;
+  const chosen = [];
+  for (const tier of ['near', 'medium', 'far']) {
+    for (const t of byTier[tier].slice(0, want[tier])) chosen.push({ t, tier });
+  }
+  // Top up from any tier if one ran short (small catalogue, few eligible topics).
+  for (const tier of ['medium', 'near', 'far']) {
+    for (const t of byTier[tier]) if (chosen.length < nInterests && !chosen.some((c) => c.t === t)) chosen.push({ t, tier });
+  }
+  const interests = chosen.map(({ t, tier }) => ({ topicId: t.id, weight: rng.range(0.2, 1), tier, startAt: now + rng.int(...ALT_SELF.startDays[tier]) * DAY }));
+  // Start on the user's own interests, fading out (ALT_SELF.ownStart).
+  // Own topics are taken even when they also show in the day-0 ad profile
+  // (they usually do: that profile is the user's real interests). Round 18:
+  // the day-0 avoidance had quietly removed the own start in the product
+  // while the simulator, which has no ad profile, kept it.
+  const ownPool = rng.shuffle(data.topics.filter((t) => tiers.get(t.id) === 'own' && eligible(t, band.id) && !itemBlocked(t, blocked)));
+  const nOwn = Math.min(ownPool.length, rng.int(...ALT_SELF.ownStart.perPersona));
+  const seeds = ownPool.slice(0, nOwn).map((t) => ({ topicId: t.id, weight: 1, tier: 'own', startAt: now, fadeEndAt: now + rng.int(...ALT_SELF.ownStart.fadeDays) * DAY }));
+  // Something to search on day one: the earliest interest starts now.
+  const first = interests.reduce((a, b) => (b.startAt < a.startAt ? b : a), interests[0]);
+  if (first && !seeds.length) first.startAt = now;
+  interests.unshift(...seeds);
+  normalizeWeights(interests);
+
+  const persona = {
+    id: `p_${seed.toString(36)}_${now.toString(36)}`,
+    seed,
+    name,
+    age,
+    ageBand: band.id,
+    lifeStage,
+    employed,
+    city,
+    createdAt: now,
+    // Spec: every persona retires after 2 to 9 months (ALT_SELF.lifetimeDays).
+    retireAt: now + rng.int(...ALT_SELF.lifetimeDays) * DAY,
+    rhythm,
+    habits,
+    interests,
+    lastDriftAt: now,
+    lastMonthlyAt: now,
+    arc: null,
+    nextArcAt: now + rng.int(...ALT_SELF.firstArcDays) * DAY,
+    pastArcs: [],
+    injectedLabels: [],
+  };
+  recordLabels(persona, data);
+  return persona;
+}
+
+export function describePersona(persona, data) {
+  const story = persona.arc ? persona.arc.label.toLowerCase() : topInterestLabel(persona, data);
+  return `${persona.name}, ${persona.age}, ${persona.lifeStage}, ${story}`;
+}
+
+function topInterestLabel(persona, data) {
+  const top = [...persona.interests].sort((a, b) => b.weight - a.weight)[0];
+  const t = top && data.topics.find((x) => x.id === top.topicId);
+  return t ? `into ${t.label.toLowerCase()}` : 'browsing';
+}
+
+export function maybeStartArc(persona, data, { now, rng, blocked = [], avoidLabels = [], takenArcIds = [], usedArcIds = [], force = false }) {
+  if (persona.arc || (!force && now < persona.nextArcAt)) return false;
+  // Round 7: one account rarely lives through more than a couple of big life
+  // events at once; five personas each buying a house, adopting a dog and
+  // training for a marathon read as a stock young adult, not the owner.
+  if (!force && takenArcIds.length >= ALT_SELF.maxActiveArcs) {
+    persona.nextArcAt = now + rng.int(7, 21) * DAY;
+    return false;
+  }
+  if (!force && usedArcIds.length >= ALT_SELF.arcsPerYear) {
+    persona.nextArcAt = now + rng.int(14, 45) * DAY;
+    return false;
+  }
+  // Not everyone is always in the middle of a life event.
+  if (!force && !rng.chance(0.7)) {
+    persona.nextArcAt = now + rng.int(3, 10) * DAY;
+    return false;
+  }
+  const pool = data.arcs.filter(
+    (a) =>
+      eligible(a, persona.ageBand) &&
+      !takenArcIds.includes(a.id) &&
+      !usedArcIds.includes(a.id) &&
+      !persona.pastArcs.includes(a.id) &&
+      !overlapsReal(a, avoidLabels) &&
+      !itemBlocked(a, blocked) &&
+      (!a.moveRange || a.moveRange === ALT_SELF.moveRange),
+  );
+  if (!pool.length) return false;
+  const arc = rng.weighted(pool);
+  const slots = arcSlots(persona, data, rng, now);
+  const stage = 'broad';
+  persona.arc = {
+    arcId: arc.id,
+    label: fillTemplate(arc.label, slots),
+    slots,
+    stage,
+    startedAt: now,
+    stageEndsAt: now + rng.int(...arc.stages[stage].days) * DAY,
+  };
+  return true;
+}
+
+function arcSlots(persona, data, rng, now) {
+  const s = data.slots;
+  const year = new Date(now).getFullYear();
+  const pickOther = (list, not) => rng.pick(list.filter((x) => x !== not));
+  const carModel = rng.pick(s.car_model);
+  return {
+    city: persona.city,
+    city2: pickOther(data.population.cities.map((c) => c[0]), persona.city),
+    car_model: carModel,
+    car_model2: pickOther(s.car_model, carModel),
+    dog_breed: rng.pick(s.dog_breed),
+    destination: rng.pick(s.destination),
+    job_title: rng.pick(s.job_title),
+    degree: rng.pick(s.degree),
+    state: rng.pick(s.state),
+    thisYear: String(year),
+    nextYear: String(year + 1),
+  };
+}
+
+const STAGES = ['broad', 'narrow', 'decision'];
+
+const DEFAULT_TRANSITIONS = {
+  broad: { narrow: 0.55, repeat: 0.25, abandon: 0.2 },
+  narrow: { decision: 0.35, broad: 0.3, repeat: 0.2, abandon: 0.15 },
+  decision: { finish: 0.6, narrow: 0.3, abandon: 0.1 },
+};
+
+/** Where a storyline goes when a stage's time is up (see arcs.json _transitions). */
+export function nextArcStage(stage, transitions, rng) {
+  const row = (transitions || DEFAULT_TRANSITIONS)[stage] || DEFAULT_TRANSITIONS[stage] || { finish: 1 };
+  return rng.weighted(Object.entries(row), ([, p]) => p);
+}
+
+/**
+ * Move the persona forward in time: arc stages, weekly interest drift,
+ * monthly topic swap. Returns a list of human-readable events for the log.
+ */
+export function evolvePersona(persona, data, { now, rng, blocked = [], avoidLabels = [], takenArcIds = [], usedArcIds = [], userTopics = [] }) {
+  const events = [];
+  // A real interest learned later (for example a late day-0 snapshot) is
+  // dropped from personas, so noise never doubles up on what is really yours.
+  const clash = persona.interests.filter((i) => {
+    const t = data.topics.find((x) => x.id === i.topicId);
+    return t && i.tier !== 'own' && overlapsReal(t, avoidLabels); // the own start fades out by itself
+  });
+  if (clash.length && persona.interests.length - clash.length >= 3) {
+    persona.interests = persona.interests.filter((i) => !clash.includes(i));
+    normalizeWeights(persona.interests);
+    events.push(`${persona.name} dropped ${clash.length} interest(s) that match your real profile`);
+  }
+  if (persona.arc && now >= persona.arc.stageEndsAt) {
+    const def = data.arcs.find((a) => a.id === persona.arc.arcId);
+    const tooLong = now - (persona.arc.startedAt ?? now) > data.maxArcDays * DAY;
+    const next = !def ? 'finish' : tooLong ? 'abandon' : nextArcStage(persona.arc.stage, data.arcTransitions, rng);
+    const endArc = (verb) => {
+      events.push(`${persona.name} ${verb} "${persona.arc.label}"`);
+      persona.pastArcs.push(persona.arc.arcId);
+      persona.arc = null;
+      persona.nextArcAt = now + rng.int(3, 21) * DAY;
+    };
+    if (next === 'finish') endArc('finished');
+    else if (next === 'abandon') endArc('gave up on');
+    else {
+      const stage = next === 'repeat' ? persona.arc.stage : next;
+      const [lo, hi] = def.stages[stage].days;
+      const days = next === 'repeat' ? rng.int(Math.max(2, Math.round(lo / 2)), Math.max(3, Math.round(hi / 2))) : rng.int(lo, hi);
+      const back = STAGES.indexOf(stage) < STAGES.indexOf(persona.arc.stage);
+      persona.arc.stage = stage;
+      persona.arc.stageEndsAt = now + days * DAY;
+      persona.arc.loops = (persona.arc.loops || 0) + (back ? 1 : 0);
+      if (next !== 'repeat') events.push(`${persona.name}'s storyline ${back ? 'went back to' : 'moved to'} the ${stage} stage`);
+    }
+  }
+  if (!persona.arc && maybeStartArc(persona, data, { now, rng, blocked, avoidLabels, takenArcIds, usedArcIds })) {
+    events.push(`${persona.name} started a new storyline: "${persona.arc.label}"`);
+  }
+  // Starting interests taken from the user's own leave once faded out.
+  const faded = persona.interests.filter((i) => i.fadeEndAt != null && now >= i.fadeEndAt);
+  if (faded.length) {
+    persona.interests = persona.interests.filter((i) => !faded.includes(i));
+    for (const i of faded) events.push(`${persona.name} drifted away from ${labelOf(data, i.topicId)}`);
+    normalizeWeights(persona.interests);
+  }
+  // Interest weights drift weekly.
+  if (now - persona.lastDriftAt >= 7 * DAY) {
+    for (const it of persona.interests) it.weight = Math.max(0.05, it.weight * Math.exp(rng.normal(0, DRIFT.weeklySigma)));
+    normalizeWeights(persona.interests);
+    persona.lastDriftAt = now;
+  }
+  // One topic may be added or dropped per month (DRIFT.monthlyDays).
+  if (now - persona.lastMonthlyAt >= DRIFT.monthlyDays * DAY) {
+    persona.lastMonthlyAt = now;
+    const have = new Set(persona.interests.map((i) => i.topicId));
+    const pool = data.topics.filter(
+      (t) => !have.has(t.id) && eligible(t, persona.ageBand) && !overlapsReal(t, avoidLabels) && !itemBlocked(t, blocked),
+    );
+    if (persona.interests.length > 5 && rng.chance(0.5)) {
+      const lowest = [...persona.interests].sort((a, b) => a.weight - b.weight)[0];
+      persona.interests = persona.interests.filter((i) => i !== lowest);
+      events.push(`${persona.name} lost interest in ${labelOf(data, lowest.topicId)}`);
+    } else if (pool.length && persona.interests.length < 12) {
+      // A new interest grows out of one the persona already has (a chain of
+      // plausible steps), so coverage spreads over months but each step makes sense.
+      const parents = persona.interests.map((i) => data.topics.find((t) => t.id === i.topicId)).filter(Boolean);
+      const own = userTopics;
+      const linked = pool.filter((t) => !own.includes(t.id) && parents.some((p) => shares(p, t)));
+      const t = rng.pick(linked.length ? linked : pool.filter((x) => !own.includes(x.id)).length ? pool.filter((x) => !own.includes(x.id)) : pool);
+      const parent = parents.find((p) => shares(p, t));
+      persona.interests.push({ topicId: t.id, weight: 0.08, tier: 'grown', startAt: now, from: parent?.id || null });
+      events.push(`${persona.name} picked up a new interest: ${t.label.toLowerCase()}`);
+    }
+    normalizeWeights(persona.interests);
+  }
+  recordLabels(persona, data);
+  return events;
+}
+
+/** Remember every ad label this persona has ever injected, for measurement. */
+export function recordLabels(persona, data) {
+  const set = new Set(persona.injectedLabels || []);
+  for (const it of persona.interests) {
+    const t = data.topics.find((x) => x.id === it.topicId);
+    t?.adLabels.forEach((l) => set.add(l));
+  }
+  if (persona.arc) {
+    const a = data.arcs.find((x) => x.id === persona.arc.arcId);
+    a?.adLabels.forEach((l) => set.add(l));
+  }
+  persona.injectedLabels = [...set];
+}
+
+export function isRetired(persona, now) {
+  return now >= persona.retireAt;
+}
+
+function labelOf(data, topicId) {
+  return data.topics.find((t) => t.id === topicId)?.label.toLowerCase() ?? topicId;
+}
+
+function normalizeWeights(list) {
+  const s = list.reduce((a, b) => a + b.weight, 0) || 1;
+  for (const it of list) it.weight = it.weight / s;
+}
+
+function clamp(x, lo, hi) {
+  return Math.min(hi, Math.max(lo, x));
+}

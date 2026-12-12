@@ -1,0 +1,523 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from elsewise_app import writer  # noqa: E402
+
+
+class FakeResponse(io.BytesIO):
+    def __init__(self, data: bytes, url: str) -> None:
+        super().__init__(data)
+        self._url = url
+
+    def geturl(self) -> str:
+        return self._url
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        self.close()
+
+
+class WriterTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        os.environ["ELSEWISE_HOME"] = self.tmp.name
+
+    def tearDown(self) -> None:
+        os.environ.pop("ELSEWISE_HOME", None)
+        self.tmp.cleanup()
+
+    def test_prompt_has_style_numbers_and_never_user_searches(self) -> None:
+        task = {"persona": "Grace, 21, early career", "interest": "Drones", "n": 3,
+                "names_read_before": ["DJI Mini 4 Pro"], "earlier": ["fpv drone"]}
+        system, user = writer.build_prompt(task, {"meanWords": 2.4, "oneWord": 0.31, "lower": 0.95, "question": 0.05})
+        self.assertIn("is the paperwhite waterproof", system)  # plain examples for a user who types 2.4 words
+        self.assertIn("about 2.4 words", system)
+        terse, _ = writer.build_prompt(task, {"meanWords": 1.4, "oneWord": 0.76, "lower": 0.93, "question": 0})
+        self.assertIn('"kobo clara bw"', terse)
+        self.assertIn("List the specific things", terse)
+        self.assertIn("Today is", system)
+        self.assertIn("exactly 3 strings", system)
+        self.assertNotIn("Grace", user)
+        self.assertIn("DJI Mini 4 Pro", user)
+        self.assertIn("fpv drone", user)
+        _, first = writer.build_prompt(dict(task, earlier=[]), None)
+        self.assertIn("first time", first)
+
+    def test_depth_stage_only_when_on_and_never_for_storylines(self) -> None:
+        task = {"persona": "Grace, 21, early career", "interest": "Drones", "n": 2, "earlier": ["dji mini 4 pro"]}
+        style = {"meanWords": 1.4, "oneWord": 0.76, "lower": 0.93, "question": 0}
+        off = writer.build_prompt(task, style)
+        self.assertEqual(off, writer.build_prompt(dict(task, sittings=12), style))  # knob off: prompt unchanged
+        with mock.patch.dict(writer.WRITER, {"depthStages": True}):
+            self.assertIsNone(writer.depth_stage(0))
+            self.assertIn("getting to know", writer.depth_stage(2))
+            self.assertIn("picked one or two", writer.depth_stage(4))
+            _, late = writer.build_prompt(dict(task, sittings=12), style)
+            self.assertIn("owns or uses one exact thing", late)
+            _, arc = writer.build_prompt(dict(task, sittings=12, stage="narrow"), style)
+            self.assertIn("comparing a few specific options", arc)
+            self.assertNotIn("owns or uses", arc)
+            self.assertEqual(writer.parse(json.dumps(["zola settings", "kobo", "rad power bike parts"]), 3, []), ["kobo"])
+        self.assertEqual(writer.parse(json.dumps(["zola settings", "kobo"]), 2, []), ["zola settings", "kobo"])  # knob off: kept
+        pats = writer.arc_label_patterns()
+        self.assertTrue(any(p.match("Buying a Ford F-150") for p in pats))
+        self.assertFalse(any(p.match("Drones") for p in pats))
+
+    def test_intents_only_when_on_steady_per_task_and_never_for_storylines(self) -> None:
+        task = {"id": 7, "persona": "Grace, 21, early career", "interest": "Drones", "n": 2, "earlier": []}
+        terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 0.93, "question": 0}
+        plain = {"meanWords": 3.4, "oneWord": 0.1, "lower": 0.9, "question": 0.1}
+        off = writer.build_prompt(task, terse)
+        self.assertIn("one close rival", off[0])  # knob off: the round 31 prompt
+        self.assertIsNone(writer.intent_for(task))
+        with mock.patch.dict(writer.WRITER, {"intents": True}):
+            it = writer.intent_for(task)
+            self.assertIn(it, writer.INTENTS)
+            self.assertEqual(it, writer.intent_for(dict(task)))  # same task, same purpose
+            system, user = writer.build_prompt(task, terse)
+            self.assertNotIn("one close rival", system)
+            self.assertIn("one purpose", system)
+            self.assertIn(f"Purpose this sitting: {it[2]}.", user)
+            system_p, user_p = writer.build_prompt(task, plain)
+            self.assertIn("every search serves it", system_p)
+            self.assertIn(f"Purpose this sitting: {it[3]}.", user_p)
+            # storylines keep their stage and the round 31 prompt
+            self.assertIsNone(writer.intent_for(dict(task, stage="narrow")))
+            self.assertIsNone(writer.intent_for(dict(task, arc=True)))
+            self.assertEqual(writer.build_prompt(dict(task, arc=True), terse), off)
+            # every purpose comes up, near its weight
+            got = {}
+            for i in range(4000):
+                k = writer.intent_for(dict(task, id=i))[0]
+                got[k] = got.get(k, 0) + 1
+            for key, w, _, _ in writer.INTENTS:
+                self.assertAlmostEqual(got[key] / 4000, w, delta=0.03)
+            self.assertEqual(writer.parse(json.dumps(["runna", "lando norris", "skydio"]), 3, []), ["skydio"])  # its example names are never kept
+        self.assertEqual(writer.parse(json.dumps(["runna", "skydio"]), 2, []), ["runna", "skydio"])  # knob off: kept
+
+    def test_parse_drops_repeats_long_and_junk(self) -> None:
+        text = json.dumps(["DJI Mini 4 Pro", "fpv drone", "dji mini 4 pro", "a b c d e f g h i j k l m", 7, "  dji  care refresh "])
+        self.assertEqual(writer.parse(text, 4, ["FPV drone"]), ["DJI Mini 4 Pro", "dji care refresh"])
+        self.assertEqual(writer.parse("not json", 2, []), [])
+        self.assertEqual(writer.parse('<think>hm</think>["a"]', 1, []), ["a"])
+
+    def test_parse_drops_urls_listicles_names_and_the_example(self) -> None:
+        text = json.dumps(["google.com/search?q=drones", "https://dji.com", "best drones for beginners", "drone tips",
+                           "darnell drones", "kindle paperwhite", "google drones", "dji mini 4 pro", "site:reddit.com dji", "dji.com"])
+        self.assertEqual(writer.parse(text, 5, [], ["Darnell"]), ["dji mini 4 pro", "dji.com"])
+
+    def test_parse_salvages_a_cut_off_reply(self) -> None:
+        self.assertEqual(writer.parse('["dji mini 4 pro", "dji care refr', 3, []), ["dji mini 4 pro"])
+
+    def test_model_never_sees_the_persona_name(self) -> None:
+        system, user = writer.build_prompt({"persona": "Darnell, 22, early career", "interest": "Drones", "n": 2}, None, 4)
+        self.assertNotIn("Darnell", user + system)
+        self.assertIn("22, early career", user)
+        self.assertIn("exactly 4 strings", system)
+
+    def test_terse_users_get_the_names_prompt(self) -> None:
+        task = {"persona": "Darnell, 22, early career", "interest": "Drones", "n": 2}
+        system, user = writer.build_prompt(task, {"meanWords": 1.4, "oneWord": 0.76}, 5)
+        self.assertIn("List the specific things", system)
+        self.assertIn("exactly 5 names", system)
+        self.assertIn("List 5 names.", user)
+        system, user = writer.build_prompt(task, {"meanWords": 2.8, "oneWord": 0.2}, 5)
+        self.assertIn("exactly 5 strings", system)
+
+    def test_parse_drops_glued_underscored_non_ascii_and_long_names(self) -> None:
+        terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 0.0}
+        text = json.dumps(["smart_home", "best入门", "dji neo", "trek domane al 2 disc", "philips hue"])
+        self.assertEqual(writer.parse(text, 5, [], None, terse), ["dji neo", "philips hue"])
+
+    def test_parse_drops_old_years_and_shopping_phrases_for_terse_users(self) -> None:
+        import random as _r
+        text = json.dumps(["best drones 2024", "dji neo 2026", "drones near me", "dji neo", "Mini 5 Pro", "drone prices"])
+        terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 1.0}
+        self.assertEqual(writer.parse(text, 6, [], None, terse, _r.Random(1), 2026), ["dji neo 2026", "dji neo", "mini 5 pro"])
+        plain = {"meanWords": 3.0, "oneWord": 0.2, "lower": 0.0}
+        # A user who never types lowercase: a capital first letter, as phone keyboards type it
+        # Round 19: one thing and one rival per sitting, so the third thing (Mini 5 Pro) goes;
+        # "drone prices" is two everyday words once the word list has every word form
+        self.assertEqual(writer.parse(text, 6, [], None, plain, _r.Random(1), 2026), ["Dji neo 2026", "Drones near me", "Dji neo"])
+
+    def test_parse_drops_the_interest_word_on_its_own(self) -> None:
+        self.assertTrue(writer.generic("guitar", "Guitar"))
+        self.assertTrue(writer.generic("3d printer", "3D printing"))
+        self.assertTrue(writer.generic("italy", "Italy trip"))
+        self.assertFalse(writer.generic("road bike", "Road cycling"))
+        self.assertFalse(writer.generic("fender player", "Guitar"))
+        # Names come capitalised from the model or are among the names read
+        # (round 18: lowercase everyday words alone are dropped).
+        got = writer.parse('["guitar", "Fender Player", "Guitars", "sweetwater"]', 4, [], interest="Guitar")
+        self.assertEqual([q.lower() for q in got], ["fender player", "sweetwater"])
+        got = writer.parse('["guitar", "fender player", "Guitars", "sweetwater"]', 2, [], interest="Guitar", read=["Fender Player II"])
+        self.assertEqual(got, ["fender player", "sweetwater"])
+
+    def test_short_answer_is_topped_up_with_names_read(self) -> None:
+        read = ["Shimano 105", "Strava", "Trek Domane AL 2", "x" * 90]
+        got = writer.parse('["strava", "strava"]', 4, ["shimano 105"], read=read)
+        self.assertEqual(got, ["strava", "Trek Domane AL 2"])
+        self.assertEqual(writer.parse('[]', 1, [], read=read), ["Shimano 105"])
+
+    def test_names_read_and_the_generic_rule_go_into_the_prompt(self) -> None:
+        _, user = writer.build_prompt({"persona": "Ana, 30, young family", "interest": "Road cycling", "n": 2,
+                                       "names_read_before": ["Strava"]}, {"meanWords": 1.4})
+        self.assertIn("current; use some of them): Strava", user)
+        self.assertIn('on its own ("road cycling")', user)
+
+    def test_other_personas_searches_are_avoided_and_shown(self) -> None:
+        got = writer.parse('["matter", "philips hue", "aqara fp2"]', 3, [], taken=["Matter", "philips hue"])
+        self.assertEqual(got, ["aqara fp2"])
+        _, user = writer.build_prompt({"persona": "Ana, 30", "interest": "Smart home", "n": 2, "taken": ["matter"]}, {"meanWords": 1.4})
+        self.assertIn("Other people already looked these up, so pick different things: matter.", user)
+
+    def test_a_random_n_of_the_good_answers_is_kept_in_order(self) -> None:
+        import random as _r
+        text = json.dumps([f"name {i}" for i in range(6)])
+        got = writer.parse(text, 3, [], rng=_r.Random(3))
+        self.assertEqual(len(got), 3)
+        self.assertEqual(got, sorted(got))
+        self.assertNotEqual({tuple(writer.parse(text, 3, [], rng=_r.Random(s))) for s in range(8)}, {("name 0", "name 1", "name 2")})
+
+    def test_style_fit_pick_and_word_cap(self) -> None:
+        import random as _r
+        terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 1.0, "question": 0}
+        text = json.dumps(["bambu lab p2s", "makerworld", "prusa core one", "sunlu", "printables", "centauri carbon"])
+        got = writer.parse(text, 3, [], None, terse, _r.Random(5))
+        # Six different things: two are kept (round 19), the one-word names first for a terse user
+        self.assertEqual(len(got), 2)
+        self.assertGreaterEqual(sum(1 for q in got if " " not in q), 1)
+        st = writer.style_numbers({"meanWords": 3.6, "oneWord": 0.06, "lower": 0.9, "question": 0.04})
+        self.assertEqual(writer.word_cap(st), 9)
+        self.assertEqual(writer.word_cap(writer.style_numbers({"meanWords": 1.4})), writer.NAME_MAX_WORDS)
+        self.assertEqual(writer.word_cap(writer.style_numbers({"meanWords": 5.5})), writer.WRITER["maxWords"])
+        self.assertLess(writer.style_gap(["what tent for two people?"], writer.style_numbers({"meanWords": 5, "oneWord": 0, "question": 1})),
+                        writer.style_gap(["tent"], writer.style_numbers({"meanWords": 5, "oneWord": 0, "question": 1})))
+
+    def test_names_the_model_was_unsure_of_are_dropped(self) -> None:
+        text = '["strava", "specialized dulgueone", "road.cc"]'
+        toks = [('["', -0.1), ("str", -2.0), ("ava", -0.05), ('", "', 0.0), ("special", -1.5), ("ized", -0.01),
+                (" dul", -6.2), ("gue", -2.0), ("one", -1.0), ('", "', 0.0), ("road", -2.5), (".cc", -0.4), ('"]', 0.0)]
+        scores = writer.item_scores(text, toks)
+        self.assertEqual(scores, {"strava": -0.05, "specialized dulgueone": -6.2, "road.cc": -0.4})
+        self.assertEqual(writer.parse(text, 3, [], scores=scores), ["strava", "road.cc"])
+        self.assertEqual(writer.item_scores(text, [("x", -1.0)]), {})  # tokens that don't add up: no scores, nothing dropped
+        # No scores: nothing dropped for confidence, but three different things become two (round 19)
+        self.assertEqual(writer.parse(text, 3, [], scores={}), ["strava", "specialized dulgueone"])
+
+    def test_a_sitting_keeps_one_thing_and_one_rival(self) -> None:
+        # Round 19: rival-brand lists read as a generator; narrowing chains read as research
+        self.assertEqual(writer.coherent(["garmin fenix 7", "fitbit", "apple watch", "garmin connect", "wahoo"], 2),
+                         ["garmin fenix 7", "fitbit", "garmin connect"])
+        self.assertEqual(writer.coherent(["kia telluride", "kia telluride 2026", "edmunds kia telluride", "honda cr-v"], 2),
+                         ["kia telluride", "kia telluride 2026", "edmunds kia telluride", "honda cr-v"])
+        self.assertEqual(writer.parse('["coursera", "udemy", "skillshare", "khan academy"]', 4, []), ["coursera", "udemy"])
+
+    def test_made_up_site_names_are_dropped_when_a_ranking_is_there(self) -> None:
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / "top.csv"
+            src.write_text("1,google.com\n2,taxslayer.com\n3,two-men-and-a-truck.com\n4,bbc.co.uk\n", encoding="utf-8")
+            out = Path(d) / "names.txt"
+            self.assertEqual(writer.build_known_names(src, out), 5)  # google, taxslayer, two-men..., twomenandatruck, bbc
+            old = os.environ.get("ELSEWISE_KNOWN_NAMES")
+            os.environ["ELSEWISE_KNOWN_NAMES"] = str(out)
+            writer._KNOWN = None
+            try:
+                # 12-month run: "budgetbaker" came back again and again once kept
+                self.assertEqual(writer.parse('["taxslayer", "budgetbaker"]', 2, []), ["taxslayer"])
+                self.assertEqual(writer.parse('["twomenandatruck"]', 1, []), ["twomenandatruck"])
+                # short names, several words, sites read on a page, and everyday words aren't checked here
+                self.assertEqual(writer.parse('["irs", "turbo tax deluxe"]', 2, []), ["irs", "turbo tax deluxe"])
+                self.assertEqual(writer.parse('["relocrate"]', 1, [], read=["Relocrate"]), ["relocrate"])
+            finally:
+                if old is None:
+                    os.environ.pop("ELSEWISE_KNOWN_NAMES", None)
+                else:
+                    os.environ["ELSEWISE_KNOWN_NAMES"] = old
+                writer._KNOWN = None
+        # No ranking: the check is off
+        self.assertFalse(writer.made_up_site("budgetbaker", set()) and not writer.known_names())
+
+    def test_an_answer_stuck_repeating_itself_is_dropped(self) -> None:
+        # Run 11: "springfield springs springs", "satellite" four times
+        self.assertEqual(writer.parse('["springfield", "springfield springs", "springfield springs springs"]', 2, []), [])
+        self.assertEqual(writer.parse('["satellite", "satellite", "satellite", "nasa"]', 2, []), [])
+        self.assertEqual(writer.parse('["goodreads", "netgalley", "goodreads"]', 2, []), ["goodreads", "netgalley"])
+        # Every word form counts as everyday now (run 11: "adaptable" got through as a stem-only list missed it)
+        self.assertTrue(writer.plain_words("adaptable", set()))
+
+    def test_capitals_are_chosen_per_session(self) -> None:
+        import random as _r
+        st = {"meanWords": 1.4, "oneWord": 0.76, "lower": 0.5, "question": 0}
+        text = json.dumps(["strava", "road.cc", "zwift", "wahoo kickr"])
+        kinds = set()
+        for seed in range(30):
+            got = writer.parse(text, 4, [], None, st, _r.Random(seed))
+            caps = {q[:1].isupper() for q in got}
+            self.assertEqual(len(caps), 1, got)
+            kinds |= caps
+        self.assertEqual(kinds, {True, False})
+
+    def test_gpu_runtime_key_and_assets(self) -> None:
+        import re
+        from unittest import mock
+        with mock.patch.object(writer.paths, "platform", return_value="windows"), mock.patch.object(writer._platform, "machine", return_value="AMD64"):
+            self.assertEqual(writer.platform_key(), "windows-x64")
+            self.assertEqual(writer.platform_key(True), "windows-x64-vulkan")
+        name = "llama-b13023-bin-win-vulkan-x64.zip"
+        self.assertEqual([k for k, ps in writer.ASSET_PATTERNS.items() if any(re.search(x, name) for x in ps)], ["windows-x64-vulkan"])
+
+    def test_model_sampling_overrides(self) -> None:
+        self.assertEqual(writer.sampling_for("qwen3.5-4b")["presencePenalty"], writer.WRITER["presencePenalty"])
+        self.assertEqual(writer.sampling_for("ministral3-3b")["temperature"], 0.5)
+
+    def test_schema_fixes_the_count_and_allows_only_plain_ascii(self) -> None:
+        import re as _re
+        s = writer.schema_for(4)
+        self.assertEqual((s["minItems"], s["maxItems"]), (4, 4))
+        pat = _re.compile(s["items"]["pattern"])
+        for ok in ("dji mini 4 pro", "recreation.gov", "pla+", "ben & jerry's", "home-barista", "is the paperwhite waterproof?"):
+            self.assertTrue(pat.match(ok), ok)
+        for bad in ("google.com/search", "a:b", 'say "hi"', "q=1", "x" * 81, "smart_home", "入门", " lead", "a?b"):
+            self.assertFalse(pat.match(bad), bad)
+
+    def test_download_refuses_unpinned_or_foreign_hosts(self) -> None:
+        dest = Path(self.tmp.name) / "m.gguf"
+        with self.assertRaises(ValueError):
+            writer.download("https://example.com/m.gguf", dest, "0" * 64)
+        with self.assertRaises(ValueError):
+            writer.download("http://huggingface.co/m.gguf", dest, "0" * 64)
+        with self.assertRaises(ValueError):
+            writer.download("https://huggingface.co/m.gguf", dest, "")
+
+    def test_download_checks_digest_and_deletes_mismatch(self) -> None:
+        data = b"model bytes"
+        good = __import__("hashlib").sha256(data).hexdigest()
+        dest = Path(self.tmp.name) / "m.gguf"
+        url = "https://huggingface.co/x/resolve/abc/m.gguf"
+        with mock.patch("urllib.request.urlopen", return_value=FakeResponse(data, url)):
+            with self.assertRaises(ValueError):
+                writer.download(url, dest, "f" * 64)
+        self.assertFalse(dest.exists())
+        self.assertFalse(dest.with_name("m.gguf.part").exists())
+        with mock.patch("urllib.request.urlopen", return_value=FakeResponse(data, url)):
+            writer.download(url, dest, good, len(data))
+        self.assertEqual(dest.read_bytes(), data)
+        with mock.patch("urllib.request.urlopen", return_value=FakeResponse(data, "https://evil.example/m")):
+            dest.unlink()
+            with self.assertRaises(ValueError):
+                writer.download(url, dest, good)
+
+    def test_extract_rejects_paths_outside(self) -> None:
+        z = Path(self.tmp.name) / "a.zip"
+        with zipfile.ZipFile(z, "w") as f:
+            f.writestr("../escape.txt", "x")
+        with self.assertRaises(ValueError):
+            writer._safe_extract(z, Path(self.tmp.name) / "out")
+        self.assertFalse((Path(self.tmp.name) / "escape.txt").exists())
+
+    def test_extract_keeps_exec_bit_and_finds_server(self) -> None:
+        z = Path(self.tmp.name) / "rt.zip"
+        name = "llama-server.exe" if writer.paths.platform() == "windows" else "llama-server"
+        with zipfile.ZipFile(z, "w") as f:
+            info = zipfile.ZipInfo(f"build/bin/{name}")
+            info.external_attr = 0o755 << 16
+            f.writestr(info, "#!/bin/sh\n")
+        out = Path(self.tmp.name) / "rt"
+        writer._safe_extract(z, out)
+        b = writer.server_binary(out)
+        self.assertIsNotNone(b)
+        if writer.paths.platform() != "windows":
+            self.assertTrue(os.access(b, os.X_OK))
+
+    def test_platform_key_and_threads(self) -> None:
+        self.assertIn(writer.platform_key(), writer.ASSET_PATTERNS)
+        self.assertGreaterEqual(writer.threads(), 1)
+        self.assertLessEqual(writer.threads(), writer.WRITER["threadsMax"])
+
+    def test_shipped_manifest_parses_and_pins_are_digests(self) -> None:
+        m = json.loads(writer.SHIPPED_MANIFEST.read_text())
+        for spec in list(m.get("runtime", {}).values()) + list(m.get("models", {}).values()):
+            self.assertRegex(spec["sha256"], r"^[0-9a-f]{64}$")
+            self.assertTrue(spec["url"].startswith("https://"))
+
+FAKE_SERVER = r"""#!/usr/bin/env python3
+import json, sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+a = sys.argv
+port, key = int(a[a.index("--port") + 1]), a[a.index("--api-key") + 1]
+assert a[a.index("--host") + 1] == "127.0.0.1"
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *x): pass
+    def do_GET(self):
+        self.send_response(200); self.end_headers(); self.wfile.write(b"{}")
+    def do_POST(self):
+        if self.headers.get("Authorization") != "Bearer " + key:
+            self.send_response(401); self.end_headers(); return
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        n = body["response_format"]["json_schema"]["schema"]["minItems"]
+        content = json.dumps(["zarvo " + x for x in ["kalpi", "quenta", "brimlo", "taskon", "vexil", "morda", "ulvan", "dresko", "nombu", "pelko"]][:n])  # made-up names without numbers (other_variant reads "item 0", "item 1" as one line)
+        lp = {"content": [{"token": ch, "logprob": -0.1} for ch in content]} if body.get("logprobs") else None
+        out = {"choices": [{"message": {"content": content}, "logprobs": lp}],
+               "timings": {"predicted_n": 10, "predicted_ms": 100.0, "prompt_n": 50, "prompt_ms": 50.0}}
+        data = json.dumps(out).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(data)
+HTTPServer(("127.0.0.1", port), H).serve_forever()
+"""
+
+
+class ServerTest(unittest.TestCase):
+    @unittest.skipIf(sys.platform.startswith("win"), "needs a POSIX script as the server binary")
+    def test_server_round_trip_with_key_and_schema(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            os.environ["ELSEWISE_HOME"] = d
+            try:
+                b = Path(d) / "llama-server"
+                b.write_text(FAKE_SERVER.replace("#!/usr/bin/env python3", "#!" + sys.executable))
+                b.chmod(0o755)
+                task = {"persona": "Grace, 21, early career", "interest": "Drones", "n": 3, "earlier": ["zarvo quenta"]}
+                with writer.Server(b, Path(d) / "m.gguf") as srv:
+                    qs, tm, raw = writer.write_session(srv, task, None)
+                self.assertEqual(qs, ["zarvo kalpi", "zarvo brimlo", "zarvo taskon"])  # asks for n + 2; the repeat of an earlier search is dropped
+                self.assertEqual(len(json.loads(raw)), 3 + writer.WRITER["extra"])
+                self.assertEqual(tm["predicted_n"], 10)
+                self.assertIsNotNone(srv.proc.poll())  # stopped after the batch
+            finally:
+                os.environ.pop("ELSEWISE_HOME", None)
+
+
+class ServerLogTest(unittest.TestCase):
+    def test_server_log_never_gets_request_text(self) -> None:
+        # Verbose modes would write every prompt and answer to server.log (threat map round 6).
+        cmd = writer.server_args(Path("/x/llama-server"), Path("/x/m.gguf"), 4242, "k", gpu=True)
+        verbose = {"-v", "--verbose", "-lv", "--log-verbosity", "--log-verbose", "--verbose-prompt", "--log-file", "--slots", "--metrics"}
+        self.assertFalse(verbose & set(cmd), cmd)
+        env = writer.server_env({"PATH": "/bin", "LLAMA_ARG_VERBOSE": "1", "LLAMA_LOG_VERBOSITY": "9", "HOME": "/h"})
+        self.assertEqual(env, {"PATH": "/bin", "HOME": "/h"})
+
+
+class ServiceTest(unittest.TestCase):
+    @unittest.skipIf(sys.platform.startswith("win"), "needs a POSIX script as the server binary")
+    def test_request_to_response_through_files(self) -> None:
+        import hashlib
+        from elsewise_app import ipc
+
+        with tempfile.TemporaryDirectory() as d:
+            os.environ["ELSEWISE_HOME"] = d
+            try:
+                wd = writer.writer_dir()
+                rt = wd / "runtime" / "b1" / "bin"
+                rt.mkdir(parents=True)
+                b = rt / "llama-server"
+                b.write_text(FAKE_SERVER.replace("#!/usr/bin/env python3", "#!" + sys.executable))
+                b.chmod(0o755)
+                (wd / "models").mkdir()
+                (wd / "models" / "m.gguf").write_bytes(b"weights")
+                sha = hashlib.sha256(b"weights").hexdigest()
+                manifest = {"default": "m", "runtime": {writer.platform_key(): {"tag": "b1", "asset": "a.zip", "url": "https://github.com/a.zip", "sha256": "0" * 64, "size": 1}},
+                            "models": {"m": {"file": "m.gguf", "url": "https://huggingface.co/m.gguf", "sha256": sha, "size": 7}}}
+                (wd / "manifest.json").write_text(json.dumps(manifest))
+                svc = writer.Service()
+                cfg = {"writer": True, "writer_local_manifest": True}
+                self.assertEqual(svc.step(cfg, {})["state"], "ready")
+                self.assertEqual(writer.Service().step({"writer": True}, {})["state"], "unavailable")  # shipped manifest is empty
+                self.assertEqual(svc.step({"writer": False}, {})["state"], "off")
+                tasks = [{"id": "a", "key": "p1|topic:x", "persona": "Grace, 21, early career", "interest": "Drones", "n": 2, "earlier": []},
+                         {"id": "b", "key": "p1|topic:x", "persona": "Grace, 21, early career", "interest": "Drones", "n": 3, "earlier": []}]
+                ipc.write_writer_request({"tasks": tasks, "style": {"meanWords": 1.4}})
+                self.assertEqual(svc.step(cfg, {"onBattery": True})["state"], "waiting_battery")
+                st = svc.step(cfg, {})
+                self.assertEqual(st["state"], "ready", st)
+                self.assertEqual(ipc.pending_writer_requests(), [])
+                (resp,) = ipc.take_writer_responses()
+                got = {r["id"]: r["queries"] for r in resp["results"]}
+                self.assertEqual(len(got["a"]), 2)
+                self.assertEqual(len(got["b"]), 3)
+                self.assertTrue(all(q.lower().startswith("zarvo ") for q in got["a"] + got["b"]))
+                self.assertFalse({q.lower() for q in got["a"]} & {q.lower() for q in got["b"]})  # sees the batch's earlier session on the same interest
+                self.assertEqual(ipc.read_writer_status()["state"], "ready")
+            finally:
+                os.environ.pop("ELSEWISE_HOME", None)
+
+    def test_stage_goes_into_the_prompt(self) -> None:
+        _, user = writer.build_prompt({"persona": "A, 30, young family", "interest": "Buying a car", "n": 1, "stage": "decision"}, None)
+        self.assertIn("about to decide", user)
+
+    def test_short_searches_of_everyday_words_are_dropped(self) -> None:
+        # Round 18: judges caught bare category words at every fake share.
+        names = writer.name_words("Camping", ["Coleman", "Sea to Summit"])
+        for q in ["backpack", "campsite", "recreational vehicle", "article cooking", "recipes", "racing", "gp"]:
+            self.assertTrue(writer.plain_words(q, names), q)
+        for q in ["coleman tent", "4 person tent", "rv rental", "kingsford", "minecraft", "Steam", "The Ordinary", "teacher.com", "campgrounds near grand rapids"]:
+            self.assertFalse(writer.plain_words(q, names), q)
+        self.assertFalse(writer.plain_words("tucson", writer.name_words("Buying a Hyundai Tucson", [])))
+        raw = json.dumps(["backpack", "coleman sundome", "campsite", "sea to summit"])
+        self.assertEqual([q.lower() for q in writer.parse(raw, 2, [], interest="Camping", read=["Coleman", "Sea to Summit"])], ["coleman sundome", "sea to summit"])
+
+    def test_glued_multiword_names_and_second_arrays(self) -> None:
+        self.assertTrue(writer.glued_name("modely long range", "Buying a Tesla Model Y", []))
+        self.assertFalse(writer.glued_name("model y long range", "Buying a Tesla Model Y", []))
+        self.assertEqual(writer._items('["a", "b"]\n["c"]'), ["a", "b"])
+
+    def test_invented_version_tags_on_names_in_play(self) -> None:
+        # round 21: "alphafly 3 v3", v4, v5, v6 across sessions
+        self.assertTrue(writer.invented_version("alphafly 3 v4", {"alphafly 3", "alphafly 3 v3"}, []))
+        self.assertTrue(writer.invented_version("nike alphafly 3 v2", {"nike alphafly 3"}, []))
+        self.assertFalse(writer.invented_version("alphafly 3 v4", {"alphafly 3"}, ["Nike Alphafly 3 v4 review"]))
+        self.assertFalse(writer.invented_version("gopro hero v2", {"dji osmo"}, []))
+        self.assertFalse(writer.invented_version("nordictrack 1750", {"nordictrack"}, []))
+        raw = json.dumps(["alphafly 3 v5", "boston marathon"])
+        self.assertEqual(writer.parse(raw, 2, ["alphafly 3", "alphafly 3 v4"]), ["boston marathon"])
+
+    def test_roman_numeral_models_and_session_years(self) -> None:
+        # round 23: "xperia 5 vii" then "viii", "a7c ii" then "iv"; "turbotax 2027" in spring 2026
+        self.assertTrue(writer.invented_version("sony xperia 5 viii", {"sony xperia 5 vii"}, []))
+        self.assertTrue(writer.other_variant("sony a7c iv", {"sony a7c ii"}, []))
+        self.assertFalse(writer.other_variant("sony a7c iv", {"sony a7c ii"}, ["Sony A7C IV first look"]))
+        self.assertFalse(writer.other_variant("rad power bike 7000x", {"trek fx 3"}, []))
+        self.assertEqual(writer.allowed_years(2026, 3), {2025, 2026})
+        self.assertEqual(writer.allowed_years(2026, 11), {2026, 2027})
+        self.assertIn(2027, writer.allowed_years(2026, 6, "Planning a 2027 wedding"))
+        raw = json.dumps(["turbotax 2027", "turbotax 2025", "h&r block"])
+        out = writer.parse(raw, 3, [], year=2026, month=3)
+        self.assertNotIn("turbotax 2027", out)
+        self.assertIn("turbotax 2025", out)
+
+    def test_one_model_number_per_name_unless_read(self) -> None:
+        # round 22: rad power bike 3000x, 6000x ... 11000x; stockfish 16..23
+        seen = {"rad power bike 3000x"}
+        self.assertTrue(writer.other_variant("rad power bike 6000x", seen, []))
+        self.assertFalse(writer.other_variant("rad power bike 6000x", seen, ["Rad Power Bike 6000x review"]))
+        self.assertTrue(writer.other_variant("stockfish 17", {"stockfish 16"}, []))
+        self.assertTrue(writer.other_variant("ecobee4 pro", {"ecobee4 plus"}, []))
+        self.assertFalse(writer.other_variant("sony a7c", {"sony a7iv"}, []))  # different model lines
+        self.assertFalse(writer.other_variant("stockfish 16", {"stockfish 16"}, []))  # the same one again
+        self.assertFalse(writer.other_variant("hoka rocket x 2", {"boston marathon"}, []))
+        self.assertFalse(writer.other_variant("ps5", {"ps4"}, []))  # no real word to anchor a line
+        raw = json.dumps(["alphafly 4", "boston marathon"])
+        self.assertEqual(writer.parse(raw, 2, ["alphafly 3"]), ["boston marathon"])
+
+    def test_repeats_stay_at_the_users_own_share(self) -> None:
+        earlier = [f"thing {i}" for i in range(10)]
+        self.assertTrue(writer.repeat_allowed(earlier, {"repeat": 0.1}))
+        self.assertFalse(writer.repeat_allowed(earlier + ["thing 1"], {"repeat": 0.1}))
+        raw = json.dumps(["thing 1"])
+        self.assertEqual(writer.parse(raw, 1, earlier + ["thing 1"], style={"repeat": 0.1}), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,32 @@
+{
+  "_about": "Safety rules. Everything here is data so it can be updated without touching code. Matching is case-insensitive.",
+  "blockedTerms": {
+    "_note": "No query is generated and no link is followed if its text or address contains one of these. Since 2026-12-06 (Alex: anything believable is on the table, realism is the only filter) the list keeps only what could be illegal, could put your account in a keyword warrant or a crisis flag, or is adult content: health, religion, politics, dating, money, legal topics, gambling and hunting or sport shooting are no longer blocked. Street addresses are always blocked (text.js looksLikeAddress), so a persona never searches where someone lives. Add your own words in Settings.",
+    "adult": ["porn", "xxx", "nsfw", "escort", "nude", "onlyfans", "sex"],
+    "illegal": ["torrent", "crack download", "warez", "dark web", "counterfeit", "fake id"],
+    "violence": ["explosive", "bomb", "weapon", "extremist", "terror", "militia"],
+    "drugs": ["cocaine", "heroin", "meth", "fentanyl", "cannabis", "marijuana", "weed", "psilocybin"],
+    "selfHarm": ["suicide", "self harm", "overdose"]
+  },
+  "neverFollowUrl": {
+    "_note": "Links whose address contains any of these are never opened. They protect your accounts (sign-out, settings), avoid commitments (checkout, forms) and keep the noise read-only.",
+    "patterns": ["logout", "log-out", "log_out", "signout", "sign-out", "sign_out", "signin", "sign-in", "login", "/account", "myaccount", "accounts.google.", "settings", "preferences", "/checkout", "/cart", "/basket", "subscribe", "unsubscribe", "/register", "/signup", "/join", "/delete", "/remove", "/admin", "/wp-admin", "/compose", "/post", "/share", "/download", "mailto:", "tel:", "javascript:", "intent:", "/oauth", "/auth", "/payment", "/billing", "/donate", ".exe", ".dmg", ".zip", ".apk", ".msi", ".pkg", ".deb", ".rpm"]
+  },
+  "adClickUrl": {
+    "_note": "Ad click-through addresses. Never followed in v1 (ad clicks are off). Also used to sample which ads are shown, without clicking.",
+    "patterns": ["googleadservices.com", "/aclk", "doubleclick.net", "googlesyndication.com", "/pagead/", "adurl=", "bing.com/aclick", "/aclick", "duckduckgo.com/y.js", "amazon-adsystem.com", "taboola.com", "outbrain.com", "criteo.", "adnxs.com", "/sponsored", "utm_medium=cpc", "utm_medium=paid", "gclid=", "msclkid=", "fbclid="]
+  },
+  "adAttributes": ["data-ad", "data-text-ad", "data-google-query-id", "data-ad-slot", "aria-label=\"Ads\"", "rel=\"sponsored\""],
+  "captcha": {
+    "_note": "If the page address or text looks like a bot check, the session stops, the event is logged (metric M4) and that search engine rests for a day.",
+    "urlPatterns": ["/sorry/", "captcha", "challenge", "/cdn-cgi/challenge-platform"],
+    "textPatterns": ["unusual traffic", "are you a robot", "not a robot", "verify you are human", "verify you're human", "complete the security check"]
+  },
+  "limits": {
+    "maxSearchesPerPersonaPerDay": 15,
+    "maxSearchesPerDayTotal": 60,
+    "maxPagesPerSession": 15,
+    "minMinutesBetweenSessionsSamePersona": 30,
+    "adClicks": 0
+  }
+}

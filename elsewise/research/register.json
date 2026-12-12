@@ -1,0 +1,2329 @@
+{
+  "_about": "Research register: every behaviour number Elsewise uses, where it comes from, how strong the evidence is, and where it lives in the code. This file is the source of truth; docs/research-register.md is generated from it (node research/render.mjs). Add or update an entry in the same commit as any change to a behaviour number. tests/research.test.mjs checks that every code location still exists and that the generated page is up to date.",
+  "_kinds": {
+    "study": "Number taken directly from a published study.",
+    "derived": "Computed from study numbers (interpolated, rescaled or combined). The method is in 'ourValue'.",
+    "tuning": "Our own starting value, informed by a study's direction but not its numbers. To be tuned against M4 and the adversary harness.",
+    "assumption": "A modelling choice with no direct data. Highest priority to test.",
+    "proposal": "A target or threshold we set for ourselves (metrics, gates). Pending sign-off or pre-registration."
+  },
+  "_verified": "'checked' means the number was read in the paper itself on that date. 'cited' means it was cited from a secondary summary or earlier research and has not yet been re-read in the original.",
+  "entries": [
+    {
+      "id": "queries-per-session",
+      "area": "Search behaviour",
+      "finding": "About 72% of search sessions have one query, 16% two, 12% three or more.",
+      "ourValue": "Queries per session drawn 1 (72%), 2 (16%), 3+ (12%, geometric, max 6). From round 16 the share of one-search sessions follows the user's own (sessions split at 30-minute gaps in local history before install, at least 20 searches, shrunk toward 72% with weight n/(n+60)); 2 and 3+ keep the study's 16:12 proportion.",
+      "kind": "study",
+      "sources": [
+        {
+          "cite": "Jansen, Booth & Spink (2009), \"Patterns of query reformulation during Web searching\", JASIST 60(7)"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/behavior.js",
+          "symbol": "queriesPerSession"
+        },
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "singleShare"
+        },
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "single: 0.72"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05"
+    },
+    {
+      "id": "query-length",
+      "area": "Search behaviour",
+      "finding": "Mean query length of about 2.8 words.",
+      "ourValue": "Generated queries average about 3.6 words; a test keeps the mean between 2.3 and 4.",
+      "kind": "study",
+      "sources": [
+        {
+          "cite": "Jansen, Booth & Spink (2009), JASIST 60(7)"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/behavior.js",
+          "symbol": "meanQueryWords"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05",
+      "notes": "Our mean was 3.6 (above 2.8) because of per-install restyling; one-word searches (round 3) bring it down. Open item."
+    },
+    {
+      "id": "reformulation-moves",
+      "area": "Search behaviour",
+      "finding": "Follow-up queries: reformulation 23%, specialisation 16%, generalisation 7%, content change 12%.",
+      "ourValue": "Next query is one of the four moves at these relative rates.",
+      "kind": "study",
+      "sources": [
+        {
+          "cite": "Jansen, Booth & Spink (2009), JASIST 60(7)"
+        },
+        {
+          "cite": "Ahmad, Rahman & Wang (2018), \"Intent-aware query obfuscation\", SIGIR"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/behavior.js",
+          "symbol": "transitions"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05"
+    },
+    {
+      "id": "session-gap",
+      "area": "Search behaviour",
+      "finding": "Search sessions are separated by inactivity gaps.",
+      "ourValue": "At least 30 minutes between two sessions of the same persona.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Jansen, Spink, Blakely & Koshman (2007), \"Defining a session on Web search engines\", JASIST 58(6)"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/behavior.js",
+          "symbol": "minSessionGapMinutes"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05"
+    },
+    {
+      "id": "dwell-time",
+      "area": "Reading",
+      "finding": "Dwell time follows a Weibull distribution with negative aging (shape < 1) on 99% of pages; most leaves in the first 10-20 s.",
+      "ourValue": "Weibull shape 0.75, scale 40 s (median ~25 s), clamped 4-600 s; results pages at ~35% of that.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Liu, White & Dumais (2010), \"Understanding web browsing behaviors through Weibull analysis of dwell time\", SIGIR"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/behavior.js",
+          "symbol": "dwell:"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05",
+      "notes": "Distribution family from the study; exact shape and scale are ours."
+    },
+    {
+      "id": "scroll-attention",
+      "area": "Reading",
+      "finding": "57% of viewing time is in the first screen, 74% within the first two.",
+      "ourValue": "Time on a results page is spread over screens with that falloff (article pages: article-scroll-depth).",
+      "kind": "study",
+      "sources": [
+        {
+          "cite": "Nielsen Norman Group (2018), \"Scrolling and attention\""
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/behavior.js",
+          "symbol": "attentionByScreen"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05"
+    },
+    {
+      "id": "rank-bias",
+      "area": "Search behaviour",
+      "finding": "Result clicks fall steeply with rank (position bias).",
+      "ourValue": "Rank weights 0.34, 0.20, 0.13, 0.09, 0.07, ... for ranks 1-10.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Joachims et al. (2005), \"Accurately interpreting clickthrough data as implicit feedback\", SIGIR"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/behavior.js",
+          "symbol": "rankWeights"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05"
+    },
+    {
+      "id": "serp-clicks",
+      "area": "Search behaviour",
+      "finding": "Some searches end with no click.",
+      "ourValue": "Results opened per results page: 0 (20%), 1 (52%), 2 (20%), 3 (8%).",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/behavior.js",
+          "symbol": "serpClicks"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Needs a published no-click rate to replace the 20%."
+    },
+    {
+      "id": "pacing",
+      "area": "Volume",
+      "finding": "Spec starting pacing.",
+      "ourValue": "2-6 sessions per persona per day; 2-15 pages per session; 30% chance of following one more link, at most 2 deep; caps of 15 searches per persona and 60 total per day.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/behavior.js",
+          "symbol": "sessionsPerPersonaPerDay"
+        },
+        {
+          "file": "extension/engine/behavior.js",
+          "symbol": "followLinkChance"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05"
+    },
+    {
+      "id": "time-of-day",
+      "area": "Timing",
+      "finding": "Reading has strong time-of-day rhythms that differ by topic.",
+      "ourValue": "Each persona has wake, sleep and work hours; topics carry a part of the day and are favoured then.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Piccardi et al. (2024), \"Curious Rhythms\", ICWSM"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "rhythm"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05"
+    },
+    {
+      "id": "storyline-loops",
+      "area": "Storylines",
+      "finding": "People loop between exploring and evaluating, go back after second thoughts, and often drop a plan (the messy middle).",
+      "ourValue": "Stage transitions: broad -> narrow .55 / repeat .25 / abandon .20; narrow -> decision .35 / broad .30 / repeat .20 / abandon .15; decision -> finish .60 / narrow .30 / abandon .10; storylines capped at 120 days.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Rennie, Protheroe, Charron & Breatnach (2020), \"Decoding Decisions: Making sense of the messy middle\", Think with Google / The Behavioural Architects"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/data/arcs.json",
+          "symbol": "transitions"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05",
+      "notes": "The study gives the loop structure, not rates. Rates are ours."
+    },
+    {
+      "id": "wording-per-install",
+      "area": "Detection resistance",
+      "finding": "Detectors that knew TrackMeNot's query sources raised precision from 62% to 87%; a fixed URL list was trivially detected.",
+      "ourValue": "Per-install wording style (synonyms, dropped words, shorter forms, questions, place names). Two installs share 9-14% of exact queries over 30 days; target under 5%.",
+      "kind": "derived",
+      "sources": [
+        {
+          "cite": "Petit et al. (2016), SimAttack"
+        },
+        {
+          "cite": "Zhang et al. (2022), Harpo, NDSS"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "makeStyle"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "restyle"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05",
+      "notes": "Rule C5. Round 5 cut generic rewording (prefixes, suffixes, place names, question forms) after an AI judge flagged the results as unnatural; same-storyline overlap rose to roughly 30-35% in the unit test (target was under 5%). Runtime suggestion picks add variety back. Open trade-off: naturalness first. Round 7: typo retries (the clean search right after a typo) put back clean template searches, so the unit test now allows up to 45% (measured 44%). Names read on pages (round 6) add per-install variety at runtime that this test doesn't model."
+    },
+    {
+      "id": "gradual-onset",
+      "area": "Detection resistance",
+      "finding": "A profile that changes overnight stands out.",
+      "ourValue": "Noise starts at 25% of the chosen volume and ramps to 100% over 14-28 days, drawn per install.",
+      "kind": "assumption",
+      "sources": [
+        {
+          "cite": "Elsewise detection research review, rule P3"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "rampFactor"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05"
+    },
+    {
+      "id": "no-fixed-timers",
+      "area": "Timing",
+      "finding": "Periodic timing marks automated search traffic.",
+      "ourValue": "Session times drawn per day; each start delayed a random 0-20 s after the once-a-minute check.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Buehrer, Stokes & Chellapilla (2008), \"A large-scale study of automated web search traffic\", AIRWeb"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "rng.int(0, 20000)"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05"
+    },
+    {
+      "id": "population",
+      "area": "Personas",
+      "finding": "US adult age distribution and metro populations.",
+      "ourValue": "Persona ages and cities drawn from rounded Census figures.",
+      "kind": "study",
+      "sources": [
+        {
+          "cite": "US Census Bureau, American Community Survey 1-year, Table S0101"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/data/population.json",
+          "symbol": "_source"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05"
+    },
+    {
+      "id": "typing-speed",
+      "area": "Typing",
+      "finding": "168,960 typists: mean 51.56 WPM (SD 20.20); mean inter-key interval 238.66 ms (SD 111.60), floor ~60 ms.",
+      "ourValue": "Each persona's WPM drawn Normal(51.56, 20.2) within 20-120. Keydown-to-keydown intervals log-normal (sigma 0.45), mean 12000/WPM ms, floor 60 ms.",
+      "kind": "study",
+      "sources": [
+        {
+          "cite": "Dhakal, Feit, Kristensson & Oulasvirta (2018), \"Observations on Typing from 136 Million Keystrokes\", CHI",
+          "url": "https://www.pokristensson.com/pubs/DhakalEtAlCHI2018.pdf"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/humanInput.js",
+          "symbol": "wpmMean"
+        },
+        {
+          "file": "extension/engine/humanInput.js",
+          "symbol": "ikiSigma"
+        }
+      ],
+      "verified": "checked 2026-12-05",
+      "added": "2026-12-05",
+      "notes": "The study measured transcription typing of sentences, not search queries."
+    },
+    {
+      "id": "typing-errors-rollover",
+      "area": "Typing",
+      "finding": "Slowest 10% (< ~26 WPM): 9.05% corrections, 1.78% uncorrected, 7.6% rollover. Fastest 10% (> ~78 WPM): 3.40%, 0.71%, 49.9%. Linear WPM-KSPC relation above ~30 WPM.",
+      "ourValue": "Slip, uncorrected and rollover rates interpolated linearly between the two groups by the persona's WPM. Slips are neighbouring keys, noticed after 250-700 ms and fixed with Backspace.",
+      "kind": "derived",
+      "sources": [
+        {
+          "cite": "Dhakal et al. (2018), CHI",
+          "url": "https://www.pokristensson.com/pubs/DhakalEtAlCHI2018.pdf"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/humanInput.js",
+          "symbol": "typistFromWpm"
+        }
+      ],
+      "verified": "checked 2026-12-05",
+      "added": "2026-12-05",
+      "notes": "Notice delay (250-700 ms) is a tuning default."
+    },
+    {
+      "id": "typing-pace-variation",
+      "area": "Typing",
+      "finding": "No within-person data in Dhakal et al. (between-person only).",
+      "ourValue": "Each typed query's pace varies log-normally (sigma 0.15) around the persona's usual speed.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/humanInput.js",
+          "symbol": "paceSigma"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05"
+    },
+    {
+      "id": "rushing-slips",
+      "area": "Typing",
+      "finding": "Speed-accuracy trade-off: going faster costs accuracy.",
+      "ourValue": "Slip rate multiplied by pace squared.",
+      "kind": "assumption",
+      "sources": [
+        {
+          "cite": "Wickelgren (1977), \"Speed-accuracy tradeoff and information processing dynamics\", Acta Psychologica 41"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/humanInput.js",
+          "symbol": "paceErrorExponent"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05",
+      "notes": "Direction from the literature; the exponent 2 is ours. Alex asked for faster typing to bring more mistakes (2026-12-05)."
+    },
+    {
+      "id": "typos-left-in",
+      "area": "Typing",
+      "finding": "Roughly 10-15% of queries sent to search engines contain errors.",
+      "ourValue": "Share of a persona's searches sent with one typo left in: 12.5% average, scaled by its uncorrected-error rate relative to the average typist (1.167%), kept within 3-30%. Never on the first letter, never if it spells a blocked word.",
+      "kind": "derived",
+      "sources": [
+        {
+          "cite": "Cucerzan & Brill (2004), \"Spelling correction as an iterative process that exploits the collective knowledge of web users\", EMNLP",
+          "url": "https://microsoft.com/en-us/research/uploads/prod/2004/07/Cucerzan.pdf"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "typingHabits"
+        }
+      ],
+      "verified": "checked 2026-12-05",
+      "added": "2026-12-05"
+    },
+    {
+      "id": "typo-kinds",
+      "area": "Typing",
+      "finding": "About 80% of misspellings are one of four single edits: wrong letter, missing letter, extra letter, two letters swapped.",
+      "ourValue": "Kinds: neighbouring key 40%, letter left out 25%, swapped 20%, doubled 15%.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Damerau (1964), \"A technique for computer detection and correction of spelling errors\", CACM 7(3)"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/behavior.js",
+          "symbol": "TYPO_KINDS"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05",
+      "notes": "The four kinds are from the study; the shares are ours (substitutions first, as the most common error in Dhakal et al.)."
+    },
+    {
+      "id": "key-hold",
+      "area": "Typing",
+      "finding": "Key hold times in keystroke-dynamics benchmark data.",
+      "ourValue": "Log-normal, median 95 ms (sigma 0.25), capped at 250 ms; with rollover the hold extends past the next keydown.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Killourhy & Maxion (2009), \"Comparing anomaly-detection algorithms for keystroke dynamics\", DSN"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/humanInput.js",
+          "symbol": "holdMedianMs"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05"
+    },
+    {
+      "id": "pointer-time",
+      "area": "Pointer",
+      "finding": "Fitts' law for mouse pointing: MT = a + b log2(D/W + 1), a = 230 ms, b = 166 ms/bit.",
+      "ourValue": "Same, with +/-15% jitter.",
+      "kind": "study",
+      "sources": [
+        {
+          "cite": "MacKenzie (1992), \"Fitts' law as a research and design tool in human-computer interaction\", Human-Computer Interaction 7(1)"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/humanInput.js",
+          "symbol": "fitts:"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05"
+    },
+    {
+      "id": "pointer-path",
+      "area": "Pointer",
+      "finding": "Arm movements follow a minimum-jerk (bell-shaped) speed profile.",
+      "ourValue": "Minimum-jerk profile on a gently curved path, ~60 Hz samples, sub-pixel tremor.",
+      "kind": "study",
+      "sources": [
+        {
+          "cite": "Flash & Hogan (1985), \"The coordination of arm movements\", J. Neuroscience 5(7)"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/humanInput.js",
+          "symbol": "minJerk"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05",
+      "notes": "Curvature (0.12) and tremor size are tuning defaults."
+    },
+    {
+      "id": "pointer-correction",
+      "area": "Pointer",
+      "finding": "Aimed movements end with a corrective sub-movement after a primary movement that lands short or long.",
+      "ourValue": "Primary movement off by ~7%, then a correction in 70% of moves.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Meyer et al. (1988), \"Optimality in human motor performance\", Psychological Review 95(3)"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/humanInput.js",
+          "symbol": "correctionChance"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05"
+    },
+    {
+      "id": "wheel",
+      "area": "Pointer",
+      "finding": "Typical mouse-wheel behaviour.",
+      "ourValue": "100 px notches in flicks of 2-5, 35-110 ms apart, with rests between flicks.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/humanInput.js",
+          "symbol": "wheelGapMs"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Needs a published source or our own recordings."
+    },
+    {
+      "id": "metric-m1-target",
+      "area": "Measurement",
+      "finding": "Headline success metric.",
+      "ourValue": "Real-interest share (M1) at 30% or less, or half of day 0, by day 60.",
+      "kind": "proposal",
+      "sources": [
+        {
+          "cite": "Elsewise design spec v0.1, accepted by Alex 2026-12-05"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "docs/measurement.md",
+          "symbol": "M1"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05"
+    },
+    {
+      "id": "adversary-gate",
+      "area": "Measurement",
+      "finding": "Published attacks caught obfuscation noise through incoherent fakes, copyable pools, unusual wording and machine timing.",
+      "ourValue": "Gate: detector AUC <= 0.60; <= 10% of persona activity caught at 1% false positives; real-cluster purity <= 0.60. Sanity: TrackMeNot-style fakes AUC > 0.90; real vs real 0.45-0.55.",
+      "kind": "proposal",
+      "sources": [
+        {
+          "cite": "Elsewise detection research review (Petit et al. 2016; Zhang et al. 2022; Peddinti & Saxena 2010)"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "analysis/harness/harness.py",
+          "symbol": "GATE"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "First-guess thresholds. Harness built 2026-12-05 (docs/adversary-harness.md); sanity checks pass, real-data runs need Alex's Takeout. A5 target (<5%) needs re-basing on the real cross-user share: 39% of persona searches appear in another install."
+    },
+    {
+      "id": "reading-pointer",
+      "area": "Pointer",
+      "finding": "On search results pages the pointer rested 58.8% of the time (median 233 px from the eyes), wandered near what was being scanned 32.9% (167 px), moved to act in the second before a click 5.7% (77 px) and followed the text being read 2.5% (150 px). Reading along was 2% of time or less for 22 of 36 people; the most was 8%. The pointer trails the eyes by at least 250 ms, about 700 ms on average, and each person's average distance from the eyes ranged from about 130 to 280 px (36 people, 32 tasks each, 87,227 cursor positions).",
+      "ourValue": "Real-input mode, every page read: the background plans pointer episodes for each screen's reading time, drawn so their shares of time follow the study (rest 62%, examine 35%, read along ~3% of the non-click time): rest keeps the pointer still; examine moves it to a visible text block within the persona's own distance (130-280 px, fixed per persona) of where the eyes are, taken to work down the screen and the pointer lagging 250-1150 ms behind; read along hops along one line 2-3 times. 22 in 36 personas read along at most 2% of the time, the others 2-8%. Episode lengths (log-normal medians: rest 3 s, examine 1.2 s, read along 1.6 s) are ours.",
+      "kind": "study",
+      "sources": [
+        {
+          "cite": "Huang, White & Buscher (2012), \"User see, user point: gaze and cursor alignment in web search\", CHI",
+          "url": "https://microsoft.com/en-us/research/wp-content/uploads/2012/01/Final_GazeCursor_CHI12.pdf"
+        },
+        {
+          "cite": "Rodden, Fu, Aula & Spiro (2008), \"Eye-mouse coordination patterns on web search results pages\", CHI EA"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/humanInput.js",
+          "symbol": "export const POINTER"
+        },
+        {
+          "file": "extension/engine/humanInput.js",
+          "symbol": "export function readingPointerPlan"
+        },
+        {
+          "file": "extension/content/page.js",
+          "symbol": "function spotNear"
+        }
+      ],
+      "verified": "checked 2026-12-06 (numbers read in the paper)",
+      "added": "2026-12-05",
+      "notes": "Red team round 1, finding 8; numbers from the habits thread's evidence pass 3. Measured on results pages; used on article pages too. The 'action' phase is the pointer path before a click (mousePath)."
+    },
+    {
+      "id": "back-to-results",
+      "area": "Search behaviour",
+      "finding": "Returning to the results is done with Back, which restores the page from history.",
+      "ourValue": "Personas go back with history.go(-n); if that lands elsewhere or nothing loads within 8 s, the results address is loaded instead.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "expectSerp"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Red team round 1, finding 6."
+    },
+    {
+      "id": "visible-only-input",
+      "area": "Detection resistance",
+      "finding": "A person cannot type into or click a page that is hidden (minimized window or background tab).",
+      "ourValue": "Real input is used only when the page reports document.visibilityState 'visible'; otherwise the normal method.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/content/page.js",
+          "symbol": "pageVisible"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Red team round 1, finding 7. A logical constraint, not a study."
+    },
+    {
+      "id": "history-cleaning-off",
+      "area": "Detection resistance",
+      "finding": "Chrome history deletions made through the extension API apply to synced data as well as local data.",
+      "ourValue": "History cleaning is off by default; installs from before are switched off once, with a log entry.",
+      "kind": "derived",
+      "sources": [
+        {
+          "cite": "Chromium extensions group, \"Upcoming changes to the chrome.history API\" (Chrome DevRel answer: removals affect on-device and remote copies)",
+          "url": "https://groups.google.com/a/chromium.org/g/chromium-extensions/c/lBpRw_Te4tw/m/jwRxMBBaAAAJ"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/runtime/store.js",
+          "symbol": "cleanHistory: false"
+        }
+      ],
+      "verified": "checked 2026-12-05",
+      "added": "2026-12-05",
+      "notes": "Red team round 1, finding 1. Pending Alex's choice on the decision card."
+    },
+    {
+      "id": "refine-in-results-box",
+      "area": "Search behaviour",
+      "finding": "Follow-up queries in a session are reformulations of the previous one, made from the results page.",
+      "ourValue": "When the next query starts while still on the results page, the persona scrolls back to the results box, selects all (Ctrl+A) and types the new query. From an article it still starts at the home page (round 2 open item: go Back first).",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Jansen, Booth & Spink (2009), JASIST 60(7)"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "refineHere"
+        },
+        {
+          "file": "extension/runtime/trustedInput.js",
+          "symbol": "selectAll"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05",
+      "notes": "Red team finding 5. Not yet exercised by the browser test."
+    },
+    {
+      "id": "regular-sites",
+      "area": "Search behaviour",
+      "finding": "Most page visits are revisits: people return to a small set of sites again and again.",
+      "ourValue": "Each persona remembers up to 8 sites it read (origins, not search engines), weighted by visits. 30% of sessions start by going straight back to one; half of those then search, half end after reading.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Tauscher & Greenberg (1997), \"How people revisit web pages: empirical findings and implications for the design of history systems\", International Journal of Human-Computer Studies 47(1)"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "REGULARS"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-05",
+      "notes": "Red team finding 3. Tauscher & Greenberg report a high recurrence rate (about 58% of visits are revisits); our 30% and 8 sites are ours."
+    },
+    {
+      "id": "quiet-before-typing",
+      "area": "Detection resistance",
+      "finding": "One person can't type in two places at once; overlapping keystroke streams on one account mark one of them as not the user.",
+      "ourValue": "Before a persona types a search, it waits until the user has not touched keyboard or mouse for 3 s (checked again after each wait, up to 60 s). Unknown idle time (no background app, or a desktop that doesn't report it) means no wait.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "QUIET"
+        },
+        {
+          "file": "app/elsewise_app/idle.py",
+          "symbol": "input_idle_ms"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Red team finding 9; Alex agreed 2026-12-05. Only typing waits; sessions keep their pace. Idle time via X11 XScreenSaver, GNOME Mutter IdleMonitor, or Windows GetLastInputInfo."
+    },
+    {
+      "id": "low-battery-rest",
+      "area": "Resource use",
+      "finding": "Noise should not drain a laptop that is running low, but resting on any battery use stops it on portable laptops.",
+      "ourValue": "Rests only when unplugged and the battery is at or below 20% (Linux sysfs capacity, Windows BatteryLifePercent, macOS pmset). Unknown level means keep running.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/conditions.py",
+          "symbol": "LOW_BATTERY_PCT"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Alex asked 2026-12-05 to use the portable laptop on battery; earlier it rested on any battery use."
+    },
+    {
+      "id": "one-word-searches",
+      "area": "Search behaviour",
+      "finding": "About one in three queries had a single term (15,854 of 51,473 Excite queries, 31%); mean 2.21 terms.",
+      "ourValue": "Population default about 31% of persona searches, scaled per persona and pulled toward the user's share. Since round 5 the one word is one of the topic's own nouns (words the topic's searches repeat, or the car, dog or place a storyline is about; never ad-category words), never the last word of a template, a place or a number.",
+      "kind": "study",
+      "sources": [
+        {
+          "cite": "Jansen, Spink & Saracevic (2000), Real life, real users, and real needs, IP&M 36(2), Table 6",
+          "url": "https://faculty.ist.psu.edu/jjansen/academic/pubs/ipm98/ipm98.html"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "POPULATION_STYLE"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "recurring"
+        }
+      ],
+      "verified": "checked 2026-12-05",
+      "added": "2026-12-05",
+      "notes": "Red team round 3: personas had no one-word searches at all, a strong tell against a real history."
+    },
+    {
+      "id": "question-searches",
+      "area": "Search behaviour",
+      "finding": "3.2% of queries are plainly questions (question word first or ending in '?'), up from 2.3% a year earlier.",
+      "ourValue": "Population figure kept as the target. Round 5 removed synthetic question forms ('is X worth it' glued onto any search read as machine-made to an AI judge), so persona questions now come only from catalogue searches that are already questions (under 1%). Open item: add natural question searches to the catalogue.",
+      "kind": "study",
+      "sources": [
+        {
+          "cite": "White, Richardson & Yih (2015), Questions vs. queries in informational search tasks, WWW Companion, Table 1",
+          "url": "https://scottyih.org/files/QvQ_MSRTR.pdf"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "POPULATION_STYLE"
+        }
+      ],
+      "verified": "checked 2026-12-05",
+      "added": "2026-12-05",
+      "notes": "Individuals differ a lot from this average, which is why the user's own share wins when there is enough history."
+    },
+    {
+      "id": "lowercase-searches",
+      "area": "Search behaviour",
+      "finding": "No published share found; most people type searches without capitals.",
+      "ourValue": "Population default 85% all-lowercase, then pulled toward the user's own share.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "POPULATION_STYLE"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "lowerRate"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Red team round 3: persona searches had more capitals than a real user's (place names in templates)."
+    },
+    {
+      "id": "user-style-matching",
+      "area": "Detection resistance",
+      "finding": "An attacker with years of the user's own searches can train on them. In red team round 3 a detector trained on one real user's history separated persona searches by length, one-word share, capitals and question forms.",
+      "ourValue": "The extension measures five averages (one-word, lowercase, question share, mean words, repeat share) from the user's own search URLs in local history from before install, never stored or sent, and blends them with the population (weight n/(n+60)). Refreshed every 30 days.",
+      "kind": "derived",
+      "sources": [
+        {
+          "cite": "Elsewise red team round 3 (adversary harness vs one real Takeout history)",
+          "url": "https://claude.ai/artifact/PFFbjwZfufrrF7KKAiyD2g"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "targetStyle"
+        },
+        {
+          "file": "extension/runtime/history.js",
+          "symbol": "measureUserStyle"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Only history from before installedAt is read, so Elsewise's own searches are never counted. Chrome keeps about 90 days of local history, so the blend leans on the population for light searchers. Since round 35 the on-device writer gets the user's own measured numbers (writer-style-own-numbers); the blend still drives typing."
+    },
+    {
+      "id": "writer-style-own-numbers",
+      "area": "Detection resistance",
+      "finding": "Round 35 (user A, 12-month view): giving the writer the blended style instead of the user's own measured numbers changed only capitals in practice (capital first letter 3% to 8% of persona searches; one-word share 0.61 against 0.62) and strict judges caught the personas more often: hide 5 of 8 against 8 of 8 with the user's own numbers. One judge named lone capitalised generic words as a tell. Every judged writer run before round 35 had used the measured numbers.",
+      "ourValue": "writerStyle(): the writer gets the user's own one-word, lowercase, question and capital-first shares and mean words when the app has measured them; population defaults for anything not measured (and for a user with no history).",
+      "kind": "derived",
+      "sources": [
+        {
+          "cite": "Elsewise test results, round 35",
+          "url": "https://github.com/gamequarryllc/game-studio/blob/elsewise-v1/elsewise/docs/test-results.md"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "export function writerStyle"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "writerStyle(state.userStyle)"
+        }
+      ],
+      "verified": "tested 2026-12-07, round 35 (frozen 35b1684): 8 strict judges",
+      "added": "2026-12-07"
+    },
+    {
+      "id": "interest-depth-stages",
+      "area": "Wording",
+      "finding": "Analyst judges (rounds 33-35) trusted interests that come back and get more specific over the months (a fund, then its calculator; one e-reader model, then the next) and set aside persona topics that rotate through competing brands without ever going deeper. Information seeking narrows as a task goes on: exploration, then a chosen focus, then collecting on that focus (Kuhlthau 1991). After a purchase, consumers keep engaging with what they bought (the 'enjoy, advocate, bond' phase of the consumer decision journey, Court et al. 2009).",
+      "ourValue": "Round 36 arm (writer.py WRITER.depthStages, off until judged): an interest, not a storyline, gets a stage in the writer's prompt from the persona's earlier sittings on it: 1-3 'still getting to know it', 4-8 'has picked one or two exact things and keeps coming back to them', 9 or more 'already owns or uses one exact thing': names of a newer or older version, the brand of something made for it, the site, app or shop its owners use, never new rival brands. While on, DEPTH_ECHO drops a name with a generic word glued on (parts, settings, support, forum, ...): freeze v1 named those words and the model copied them (name-plus-word searches 1.3% to 5.7%). The sitting thresholds are ours. In round 25's simulated year about 48% of persona sittings would be at 4 or more.",
+      "kind": "assumption",
+      "sources": [
+        {
+          "cite": "Kuhlthau, C. C. (1991). Inside the search process: Information seeking from the user's perspective. Journal of the American Society for Information Science 42(5), 361-371.",
+          "url": "https://doi.org/10.1002/(SICI)1097-4571(199106)42:5<361::AID-ASI6>3.0.CO;2-%23"
+        },
+        {
+          "cite": "Court, D., Elzinga, D., Mulder, S. & Vetvik, O. J. (2009). The consumer decision journey. McKinsey Quarterly, June 2009.",
+          "url": "https://www.mckinsey.com/capabilities/growth-marketing-and-sales/our-insights/the-consumer-decision-journey"
+        }
+      ],
+      "verified": "cited 2026-12-07 (stage model only; no numbers taken from either source). Round 36 (47bbb83, user A): hide 5 of 8 against 8 of 8, mask 3 of 8 against 4 of 8, owner's interests in analysts' top 5 30% against 50%. Not kept; off.",
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "DEPTH = ["
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def depth_stage"
+        },
+        {
+          "file": "extension/engine/written.js",
+          "symbol": "export function countSitting"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "DEPTH_ECHO"
+        }
+      ],
+      "added": "2026-12-07"
+    },
+    {
+      "id": "sitting-purpose-mix",
+      "area": "Search behaviour",
+      "finding": "Most web searches are not purchases. Broder (2002): navigational 24.5% in a user survey and about 20% in a log sample, transactional about 30-36%, informational 39-48%. Rose & Levinson (2004), three query sets: navigational 11.7-15.3%, informational 61.3-63.0%, resource (download, entertain, interact, obtain) 21.7-27.0%. In rounds 30-37 analyst judges set the fake interests aside as 'neat, brand-heavy consumer themes' and kept as genuine the owner's searches for a site they use, the exact thing they were dealing with, or a story they followed.",
+      "ourValue": "Round 38 arm (writer.py WRITER.intents, off until judged): each interest sitting, not a storyline, gets one purpose drawn from the task id: goes straight to a site, app or tool they use (20%), deals with one exact thing they have or are doing (25%), checks on something they follow: a team, player, show, creator, race, league or release (25%), compares options before buying (30%). The prompt's 'the exact model, a newer version or one close rival' line, which made every sitting a shopping trip, is replaced by the purpose. The four shares are ours; the papers give only the direction (navigational about a fifth, purchase-type searches under a third).",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Broder, A. (2002). A taxonomy of web search. SIGIR Forum 36(2), 3-10.",
+          "url": "https://doi.org/10.1145/792550.792552"
+        },
+        {
+          "cite": "Rose, D. E. & Levinson, D. (2004). Understanding user goals in web search. WWW 2004, 13-19.",
+          "url": "https://doi.org/10.1145/988672.988675"
+        }
+      ],
+      "verified": "read 2026-12-12 (Broder's survey and log tables; Rose & Levinson Table 3)",
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "INTENTS = ["
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def intent_for"
+        }
+      ],
+      "added": "2026-12-12"
+    },
+    {
+      "id": "noise-active-weeks",
+      "area": "Timing",
+      "finding": "Human activity comes in bursts separated by long quiet stretches rather than at a steady rate (Barabasi 2005: heavy-tailed waiting times between actions). In round 31's judge views (user A, 12 months) 68-70% of weeks held none of the owner's searches against 2-4% for the fakes, the fakes' week-to-week spread was a third of the owner's, and strict judges kept naming a fake stream that 'runs at the same rate in every window', even through months the owner was quiet (rounds 35, 36 and the round 31 fresh write).",
+      "ourValue": "activeWeeks(): share of whole weeks in the local pre-install history with at least one search, and the mean run of active weeks (user A stand-in: 0.58, 3.5 weeks; a user with fewer than 10 searches gets nothing). Round 37 knob (volume.js VOLUME.weeks, off until judged): the noise runs as a two-state chain over weeks since install at that share and run length, starting active; active weeks run at 1/share of the usual mean so the year's total is unchanged; share floored at 0.25 (our assumption). It never looks at the user's current activity. In simulation (user A, 4 draws) weeks with no persona search rose from 0-8% to 27-38%. Round 37 (judged 2026-12-12): hide 7 of 8, mask 1 of 4, no gain over the baseline; the random quiet weeks did not line up with the owner's, so more persona searches landed in the owner's quiet months (57% to 70%). Not kept: VOLUME.weeks.on stays false.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Barabasi, A.-L. (2005). The origin of bursts and heavy tails in human dynamics. Nature 435, 207-211.",
+          "url": "https://doi.org/10.1038/nature03459"
+        }
+      ],
+      "verified": "cited 2026-12-12 (direction only; no number taken from the paper); judged round 37, not kept",
+      "usedIn": [
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "export function activeWeeks"
+        },
+        {
+          "file": "extension/engine/volume.js",
+          "symbol": "export function noiseWeek"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "noiseWeek(rng, s.noiseWeek"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--weeks"
+        }
+      ],
+      "added": "2026-12-12"
+    },
+    {
+      "id": "search-suggestions",
+      "area": "Search behaviour",
+      "finding": "Auto-completion use peaks after slightly more than half the query is typed; ~38% of uses come right after a word's last letter and ~15% after the following space; within a word, after its first 3 characters. The second suggestion gets under 40% of the first's use; ~75% of clicks are in the top two.",
+      "ourValue": "When a persona looks for a suggestion it types 40-75% of the search (snapped to a word end 38% of the time, after the space 15%, else at least 3 letters into a word), looks 0.5-1.5 s, then picks a suggestion that continues what it typed, weighted 1, 0.38, 0.2, 0.12 ... by rank. Blocked words are never picked; option links to other pages are skipped.",
+      "kind": "study",
+      "sources": [
+        {
+          "cite": "Mitra, Shokouhi, Radlinski & Hofmann (2014), On user interactions with query auto-completion, SIGIR, Figs 1, 3, 5",
+          "url": "https://microsoft.com/en-us/research/wp-content/uploads/2014/07/sigirsp190-mitra.pdf"
+        },
+        {
+          "cite": "Li, Dong, Wang, Deng, Chang & Zhai (2014), A two-dimensional click model for query auto-completion, SIGIR, Sec. 3.2",
+          "url": "https://www.cs.virginia.edu/~hw5x/paper/Li_fp084.pdf"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/suggest.js",
+          "symbol": "SUGGEST"
+        },
+        {
+          "file": "extension/engine/suggest.js",
+          "symbol": "suggestPrefix"
+        },
+        {
+          "file": "extension/engine/suggest.js",
+          "symbol": "pickSuggestion"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "pickFromSuggestions"
+        }
+      ],
+      "verified": "checked 2026-12-05",
+      "added": "2026-12-05",
+      "notes": "Red team finding 19: suggestions bring in wording real people use that is not in the public topic list. Read generically from ARIA listbox options, no site code."
+    },
+    {
+      "id": "suggestion-rate",
+      "area": "Search behaviour",
+      "finding": "No published share of searches submitted by picking a suggestion was found (Mitra et al. 2014 withhold absolute rates).",
+      "ourValue": "A persona looks for a suggestion on 25% of typed searches; if none fits, it finishes typing.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/suggest.js",
+          "symbol": "SUGGEST"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Measure: can't be simulated offline (needs real suggestion lists); check in the activity log and the next real-data harness run."
+    },
+    {
+      "id": "alternative-selves",
+      "area": "Detection resistance",
+      "finding": "Red team round 5: a general AI chat given one real Takeout history with a day of Elsewise noise named every persona search (unrelated one-off topics, a home city on the other coast, a storyline on day one).",
+      "ourValue": "Personas live in the user's region (city from the computer's time zone). Interests are tiered against the user's own catalogue topics (measured locally, never stored as searches): about 40% near, 40% medium, 20% far. From round 16 (Alex's decision, 2026-12-06) each persona also opens on 1-2 of the user's own topics at full weight, fading to nothing over 21-56 days and then dropped, so personas start as the user and drift away (judges kept flagging hobbies with no link to the owner's past); with no known user topics nothing is seeded. Near ones start in the first 4 days, medium after 4-21, far after 14-45. Each ramps from 15% to full weight over 14 days. No storyline in the first 10-25 days. Monthly new interests grow out of an existing one through shared topic areas. 5% of local searches name another city.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Elsewise red team round 5",
+          "url": "https://claude.ai/artifact/PFFbjwZfufrrF7KKAiyD2g"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "ALT_SELF"
+        },
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "topicTiers"
+        },
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "regionCities"
+        },
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "matchTopics"
+        },
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "maxActiveArcs: 2"
+        },
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "ownStart: { perPersona: [1, 2], fadeDays: [21, 56] }"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Alex chose (2026-12-05) slow drift in chains of plausible steps, never full randomness. Success needs both the LLM-judge gate and M1 movement. Topic areas are a hand-made grouping in topics.json. Round 7: all personas share one home area (one account lives in one place); at most 2 storylines run at once across personas (maxActiveArcs); the catalog grew from 32 to 50 topics with 'keywords', and the user's own topics are matched on searches plus visited page titles (3+ titles), so light searchers still get near-tier personas."
+    },
+    {
+      "id": "natural-wording",
+      "area": "Detection resistance",
+      "finding": "Round 5: the AI judge keyed on reworded searches no person types ('living in tips', 'cheap like succession in philadelphia', one-word 'thick').",
+      "ourValue": "Rewording runs at 60% of the persona's rate; shortening drops the place, leading modifiers and trailing add-ons and keeps the head noun (round 7; keeping the last two words dropped heads); no generic prefixes, place names or question forms glued on; only 'reddit', or the year after list-style searches, as an add-on; a reworded search that ends or starts on a function word, stacks two add-ons, repeats a word or is only a place falls back to the original. One-word searches are the topic's own recurring head nouns. Generalising drops a leading modifier, never the head noun. Names keep their capitals more often (lowercased at 60% of the user's lowercase rate).",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "natural"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "RESTYLE_DAMP"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "NAME_LOWER = 0.6"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Trade-off: less per-install variety (see wording-per-install)."
+    },
+    {
+      "id": "llm-judge-gate",
+      "area": "Detection resistance",
+      "finding": "Strongest attacker so far: a language model that sees the user's earlier searches and is told noise may be present.",
+      "ourValue": "Release gate (proposal): Youden's J = recall minus false-flag rate <= 0.20, scored on a history built from the developer's own Takeout plus one simulated install. Round 5 runs (Claude as judge, 90 days at the user's own volume): J 0.95 before, 0.94 after the round 5 fixes, 0.95 with near-only personas. Fails.",
+      "kind": "proposal",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "analysis/harness/llm_judge.py",
+          "symbol": "youden_j"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Real histories never go to a hosted API from the harness: prompt files for data you own, or a local model via Ollama."
+    },
+    {
+      "id": "held-out-judges",
+      "area": "Detection resistance",
+      "finding": "Tuning against one judge prompt can overfit it (Goodhart). A second judge framed differently, never used for tuning, checks that a pass is real.",
+      "ourValue": "Profile framing: the model builds an ad profile with evidence lines, then lists searches the owner did not make. Scored by pollution (persona share of profile evidence) and J. Round 8b: templates J 0.93, pollution 0.06; language-model writer J 0.00, pollution 0.62.",
+      "kind": "proposal",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "analysis/harness/llm_judge.py",
+          "symbol": "PROMPT_PROFILE"
+        },
+        {
+          "file": "analysis/harness/llm_judge.py",
+          "symbol": "score_profile"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06",
+      "notes": "Judge ladder L1-L4 in docs/adversary-harness.md. Same model family as the writer so far; a judge from another family stays on the list. Round 15: judge verdicts are close to all-or-nothing (accept the persona interests as the owner's, or flag nearly all), so one run per condition is not enough; several runs per condition from now on."
+    },
+    {
+      "id": "on-device-writer",
+      "area": "Detection resistance",
+      "finding": "Round 8/8b: the same sessions with searches written by a language model passed both the tuning judge (J -0.06) and the held-out profile judge (J 0.00, profile pollution 0.62), where templates failed (J 0.95 and 0.93).",
+      "ourValue": "A small open model (candidates Qwen 3.5 0.8B and 2B, Apache-2.0, Q4_K_M) run by llama.cpp's llama-server inside the tray app: pinned URLs and SHA-256 digests, 127.0.0.1 only with a random key, lowest CPU priority, at most 4 threads (half the cores), started per batch and stopped after. The model sees persona, interest, names read on earlier pages, the persona's own earlier searches on the interest (last 12) and five aggregate style numbers; never the user's searches. The model never sees the persona's name (laptop run 1: the 2B model put it in searches). The prompt shows the style once on an unrelated topic. It asks for n + 3 searches as a JSON array whose strings can't contain URL or operator characters, and keeps the first n that pass filters: no URLs, \"google\", \"search\", site:, quotes, listicle words (for beginners, tips, ideas, guide, top N), the persona's name, the style example, more than 8 words or 60 characters, or repeats of earlier searches.",
+      "kind": "proposal",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "WRITER = {"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "PROMPT_PHRASES"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "BANNED = "
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06",
+      "notes": "Round 9 (laptop run 2, prompt v2): Qwen 3.5 4B J 0.97 (held-out 0.98, pollution 0), 2B J 0.97: still caught. Their searches averaged 3.6-3.9 words of consumer phrasing vs the owner's 1.4; the large-model writer that passed averaged 1.5 words, 57% single names. Prompt v3 asks for names of things with word caps (see writer-word-caps). Run 1: 0.8B 1.2-1.3 s/session, 1.1 GB; 2B 2.1-2.2 s, 2.0 GB. Run 2: 2B 3 s, 2 GB; 4B 9-10 s, 5 GB peak (4 threads, CPU). Round 15: the round 8 large-model pass did not reproduce (a fresh set from the same outline: strict 0.95/0.97, profile 0.93). The local 4B passes the held-out profile judge 3 of 3 (pollution 0.45-0.61) and fails the strict judge; the strict judge's remaining tells are persona interests and pacing."
+    },
+    {
+      "id": "writer-sampling",
+      "area": "Detection resistance",
+      "finding": "Qwen recommends temperature 0.7, top_p 0.8, top_k 20, presence penalty 1.5 for its small models with thinking off.",
+      "ourValue": "Qwen's recommendation (temperature 0.7, top_p 0.8, top_k 20) but presence penalty 0, not 1.5: laptop run 5 (4B) produced garbled or invented names ('dulgueone', 'superseat') and run 3 slipped into Chinese; Qwen notes that high presence penalties can cause language mixing. Repeats are filtered after generation instead. Laptop run 1 used looser settings (0.8 / 0.9 / 40 / 0.5) and got URLs and run-on strings from the 0.8B model. Other families carry their own values (Ministral 3: temperature 0.5, top_p 0.95, top_k 40).",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Unsloth, \"Qwen3.5: how to run locally\" (recommended settings for non-thinking mode)",
+          "url": "https://unsloth.ai/docs/models/qwen3.5.md"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "\"temperature\": 0.7"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "\"presencePenalty\": 0.0"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def sampling_for"
+        }
+      ],
+      "verified": "cited",
+      "added": "2026-12-06",
+      "notes": "Presence penalty 0 is our change after run 5, to be confirmed by the judge (round 12)."
+    },
+    {
+      "id": "writer-names-for-terse-users",
+      "area": "Detection resistance",
+      "finding": "Round 9: small models wrote 3.6-3.9-word shopping phrases for an owner who types 1.4 words, mostly names; the judge's strongest tell was 'two distinct voices'. Laptop run 3: hard word caps in the JSON schema made the 4B glue words together ('bestelectricguitarforbeginners') and slip into Chinese. Round 10 (writer v4, 4B): the held-out profile judge passed (J -0.12, pollution 0.59) but the 'added' judge still caught 89-94%: a generic word for the hobby followed by brands, products a year or two old, some made-up names, too-tidy typing, and one empty session (all repeats). Round 11 (v5): profile judge passed again (J -0.02, pollution 0.61); added judge 0.87/0.97. Tells: the same stock list from personas sharing an interest, several rival brands within minutes, invented names, all lowercase. A control re-run of the round 8 large-model searches passed again (J -0.06), so with the same topics, timing and volume the gap is in the wording. Round 12 (v6): 4B J 0.92, Qwen 3.5 9B J 0.95, Ministral 3 3B invented too many names to judge; a bigger model of the same family did not help. Tells: names that don't exist, rival sweeps, capitals flipping mid-session, a city unrelated to the owner (a simulation artefact: the test personas' city is not the volunteer's). Round 13 (v8 selection replayed on run 7): 0.94/0.93; tells: sibling-brand lists, whole hobby themes with no earlier trace, vague single words, capitalised generic nouns. Controls: the round 8 large-model text passes with the same builder (-0.06) and with our typo layer (-0.05), so only word choice separates them.",
+      "ourValue": "Users whose searches average under 2.2 words get a different request: list the names of the things looked up (brand, model, site, app, shop, place, show, team, person), with terse examples; names over 4 words are dropped. Others get the phrase prompt with plain examples. The schema allows plain ASCII letters, digits, space and . ' & + - only. For users under 2.5 words, consumer-guide words (best, under $N, near me, cheap, review, price, cost) are dropped. Years other than this one and next are dropped. Lowercased at the user's own lowercase share. The model is asked for n + 3 and the first n that pass are kept. v5: a search made only of the interest's own words ('guitar' for Guitar) is dropped; names read on pages are offered as current and a short answer is topped up with ones not yet looked up; an answer with nothing usable is retried once at temperature +0.2. v6: the names prompt states the user's own one-word share and asks for names that really exist, one or two specific things per sitting rather than a run of rivals; a random n of the good answers is kept in order (the first ones are the most stock); non-lowercase searches get a capital first letter, as phone keyboards type it, at the user's own share. v6b: of 6 random n-subsets of the good answers, the one closest to the user's own mean words, one-word share and question share is kept; searches longer than 2.5x the user's mean words (at least 4, at most 12) are dropped for phrase users (run 5 synthetic users: a 3.6-word shopper got 4.6 words, a 35%-questions user got 13% questions). v7: a name is dropped when, after its first token, any token had log-probability below -3.5 under the model itself (likely made up; the bench records every candidate's score for calibration); capitals are chosen once per session (all lowercase, or a capital first letter on every search, as a phone types), at the user's own lowercase share. v8: the confidence cut moved to -2.0 (run 7 calibration: most invented names scored -1.9 to -3.4); a one-word name glued from a word already in play plus something else is dropped ('prusaforge', 'zigbee360'); earlier searches and other personas' searches are a last resort rather than dropped (dropping them stripped the popular real names); a single-word item must be a brand, site or app name, never an everyday word.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "PROMPT_NAMES"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "TERSE_WORDS = 2.2"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "SHOPPY = "
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "EXAMPLES_TERSE"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def generic"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def cased"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def style_gap"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def item_scores"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def glued"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06",
+      "notes": "The 2.2 and 2.5 word thresholds and the 4-word name limit are first guesses."
+    },
+    {
+      "id": "written-session-queue",
+      "area": "Detection resistance",
+      "finding": "A session must never wait on the model, and written sessions should develop an interest over weeks rather than repeat it.",
+      "ourValue": "The extension keeps 2 written sessions ready per persona interest (its arc plus its 4 strongest interests), asks the background app at most every 15 minutes, re-asks after 12 hours without an answer, and drops written sessions older than 21 days. Each request carries the persona's last 12 searches on the interest plus anything still queued, up to 6 names read on pages, and up to 12 searches other personas made or have queued on the same interest, which the writer is asked to avoid (round 11: personas sharing an interest wrote the same stock list). Session length n is drawn from the same queries-per-session distribution as template sessions. Written sessions get no template restyling, but are typed with kept typos at most at the user's own rate, one-word names included, most retyped right after (round 10's judge called untyped small-model searches 'too tidy'; round 16 capped the rate at the user's own); repeats of earlier searches only at the user's own repeat rate.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/written.js",
+          "symbol": "export const WRITTEN"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "ASK_EVERY = 15 * MIN"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "opts.writtenFor"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06",
+      "notes": "Falls back to templates whenever no written session is ready."
+    },
+    {
+      "id": "noise-volume",
+      "area": "Detection resistance",
+      "finding": "Round 5: going from a few searches a week to about 20 a day let an AI judge flag everything after install day (J 0.98).",
+      "ourValue": "Default 'Natural': daily persona searches start at the user's own rate (search-page visits per day in local history from before install, about 90 days) and grow linearly to 3x over 90 days. 'More': 3x to 10x over 60 days. 'Maximum': fixed caps from day one. Each day's count is a Poisson draw around the target, and sessions are thinned so the budget spreads across the day. 3 searches/day is assumed when there is no history. Daily caps (60 total, 15 per persona) always apply. The budget decides whether a session starts, not how long it runs (round 7: sessions cut to one search read as a lone drip); a day can overshoot by a search or two.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/volume.js",
+          "symbol": "VOLUME"
+        },
+        {
+          "file": "extension/engine/volume.js",
+          "symbol": "dailyBudget"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "skipForVolume"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Alex chose 2026-12-05: grow slowly from own rate by default, with a setting to ramp up. The setting says plainly that more noise is easier to spot. 3/day fallback is an assumption. Must be checked against M1: lower volume may move the ad profile too little."
+    },
+    {
+      "id": "pace-after-install",
+      "area": "Detection resistance",
+      "finding": "A user with little browser history (fresh browser, history cleared) got the 3-searches-a-day default forever: the pace was only measured from history before install.",
+      "ourValue": "When history from before install holds fewer than 50 searches, the monthly re-measure (once 7 days have passed) also counts the user's own search pages since install, skipping every search a persona made in the last 90 days (current and retired personas). Active hours then come from those search pages only, since pages the personas read can't be told apart.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/runtime/history.js",
+          "symbol": "OWN_MIN = 50"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "never counted as yours"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06",
+      "notes": "Alex asked how a new user's pace is known (2026-12-06)."
+    },
+    {
+      "id": "names-from-pages",
+      "area": "Search behavior",
+      "finding": "In query logs, 43% of terms people add when they reformulate a search had appeared on a page or results page seen earlier in the same session; eye tracking shows 21% had actually been looked at before reuse.",
+      "ourValue": "Personas pick up names (capitalised 1-4 word phrases, model numbers included, that repeat mid-sentence on an article page) from the pages they read, up to 4 per page and 10 per interest, forgotten after 60 days unseen. Later searches in a session on that interest reuse a name 30% of the time (between 21% and 43%). Products (names with a number) get the name alone, plus review/reddit/price, or 'A vs B'; other names stand alone or with 'reddit'. Generic page words (Privacy Policy, Read More, the site's own name) are dropped. Written sessions (planned before any page is read) apply the same 0.3 share during the session: the next planned search switches to a name read on a page earlier in that session, cased like the search it replaces (round 14, simulated on run 7: added-searches judge 0.93-0.94 -> 0.86-0.88).",
+      "kind": "derived",
+      "sources": [
+        {
+          "cite": "Eickhoff, Dungs & Tran (2015), An Eye-Tracking Study of Query Reformulation, SIGIR (43% of added terms seen in the session's pages/SERPs, log-based; 21% fixated)",
+          "url": "https://health-nlp.com/files/pubs/sigir15a.pdf"
+        },
+        {
+          "cite": "Eickhoff, Teevan, White & Dumais (2014), Lessons from the Journey: A Query Log Analysis of Within-Session Learning, WSDM (users' query vocabulary moves toward terms of pages they read)",
+          "url": "https://www.microsoft.com/en-us/research/publication/lessons-from-the-journey-a-query-log-analysis-of-within-session-learning/"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/learn.js",
+          "symbol": "borrow: 0.3"
+        },
+        {
+          "file": "extension/engine/learn.js",
+          "symbol": "extractNames"
+        },
+        {
+          "file": "extension/content/page.js",
+          "symbol": "pageText"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "namedQuery"
+        },
+        {
+          "file": "extension/engine/learn.js",
+          "symbol": "export function borrowFromPage"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "borrowFromPage(makeRng"
+        }
+      ],
+      "verified": "checked",
+      "added": "2026-12-05",
+      "notes": "Red team round 6: the AI judge read persona searches as generic catalogue entries next to a real person's specific ones. Per-page and per-interest caps and the 60-day forgetting are tuning values. The simulator can't load pages, so it uses a hand-written stand-in list (analysis/harness/fixtures/page_names.json), which is never shipped."
+    },
+    {
+      "id": "named-session-openers",
+      "area": "Search behavior",
+      "finding": "No direct data on how often a later session on an interest opens with a name read about before, or how often a person's shortest searches are names.",
+      "ourValue": "20% of interest sessions open with a remembered name (going back to a thing read about). When a persona makes a one- or two-word search and has names for the interest, it is a name 60% of the time.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/learn.js",
+          "symbol": "openWith: 0.2"
+        },
+        {
+          "file": "extension/engine/learn.js",
+          "symbol": "shortFromNames: 0.6"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Tune against the LLM judge and A1. Based on how short searches in real histories look, not on a study."
+    },
+    {
+      "id": "repeat-searches",
+      "area": "Search behavior",
+      "finding": "As many as 40% of queries in Yahoo's logs were re-finding queries (Teevan et al. 2007). In round 6 a persona at full volume repeated 60-69% of its searches (one name 49 times in 90 days); the volunteer's own history repeated about 13% over a year.",
+      "ourValue": "The user's own repeat share (1 - distinct searches / searches, from local history before install) is blended with a population value of 25% (weight n/(n+60)). Each persona remembers what it searched in the last 90 days (max 600) and, except at that repeat rate, prefers searches it hasn't made.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Teevan, Adar, Jones & Potts (2007), Information Re-Retrieval: Repeat Queries in Yahoo's Logs, SIGIR (abstract: as many as 40% of queries are re-finding queries)",
+          "url": "https://www.microsoft.com/en-us/research/publication/information-re-retrieval-repeat-queries-yahoos-logs/"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "repeat: 0.25"
+        },
+        {
+          "file": "extension/engine/learn.js",
+          "symbol": "rememberSearches"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "target.repeat"
+        }
+      ],
+      "verified": "checked",
+      "added": "2026-12-05",
+      "notes": "25% is below the 40% upper bound because that figure includes re-finding with different wording. Small topic pools still force repeats at full volume; names from pages add variety."
+    },
+    {
+      "id": "bursty-days",
+      "area": "Timing",
+      "finding": "Round 7: an AI judge's strongest tell was a steady drip of about one persona search every 1-3 days from install day, next to the owner's bursts of searches within minutes and gaps of days or weeks. The volunteer's searches per day had a variance-to-mean ratio of 3.6 over 90 days and 5.6 over a year (Poisson is 1).",
+      "ourValue": "Each day's search budget is Poisson around a gamma-distributed rate (negative binomial) whose variance-to-mean ratio is the user's own, measured locally from search times in history from before install (needs 20+ searches), else 3; capped at 8.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/volume.js",
+          "symbol": "dispersion: 3"
+        },
+        {
+          "file": "extension/engine/volume.js",
+          "symbol": "export function drawDay"
+        },
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "dayDispersion"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "The fallback of 3 is an assumption informed by one volunteer, not a population study. The gamma sampler is Marsaglia & Tsang (2000)."
+    },
+    {
+      "id": "typo-retry",
+      "area": "Search behavior",
+      "finding": "Round 7: the AI judge noted persona typos stood alone 'as if planted', while the owner's typos usually got an immediate corrected retry.",
+      "ourValue": "60% of kept typos are followed straight away by the same search spelled right. The share of searches with a typo follows the user's own share of retyped typos (searches retyped within 3 minutes with an edit distance of 1-2, from local history before install), relative to a population value of 7.5% (12.5% typos x 60% retried), scaled 0.25x-1.5x around the persona's typing habits. Round 7c: the base share is halved (TYPO_SCALE 0.5); the judge still found persona typos far more frequent than the owner's. Written sessions (round 16) use their own rule: typos on any search of 4+ letters, one-word names included, at most at the user's own rate (their retyped-typo share / 0.6, measured on the device, never blended upward with the population value), lowered for careful typist personas, never raised. Round 16 showed typos don't decide the judge's verdict (typos stripped from both sides: 0 of 4 passed; capped at the owner's rate: 0 of 4); the rule only keeps fakes from being tidier or messier than the user. Round 21 fix: in written sessions the retry was cut whenever the typo fell on the session's last search (capped at the written count), so with mostly one-search sessions persona typos were never corrected, and every judge noticed (owner fixes theirs within a minute). A retry may now add one search, 5-20 seconds after the typo in the simulator.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "TYPO_RETRY = 0.6"
+        },
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "fixShare"
+        },
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "fix: 0.075"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "TYPO_SCALE = 0.5"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "writtenTypoRate"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Search engines often fix the spelling themselves, so not every typo needs a retry. Tune against the judge."
+    },
+    {
+      "id": "life-stage-fit",
+      "area": "Personas",
+      "finding": "Round 7: an AI judge flagged retirement planning and puppy shopping as a poor fit for a working-age owner. Personas meant as plausible alternative selves must share the user's stage of life.",
+      "ourValue": "Optional setting 'Your age range' (stays local). When set, a new persona's age band is the user's own (weight 1) or a neighbouring band (0.35), never further; storylines and interests already filter by persona age. Not set: the population age mix.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "LIFE_STAGE"
+        },
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "lifeStageFit"
+        },
+        {
+          "file": "extension/runtime/store.js",
+          "symbol": "ageBand"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Later: read the age range Google itself infers on the day-0 snapshot, so nobody has to set it."
+    },
+    {
+      "id": "burst-sessions",
+      "area": "Timing",
+      "finding": "Round 7: on a busy day the product ran many unrelated one-search sessions across personas; a real burst is one chain of related searches.",
+      "ourValue": "On a day whose budget is above its mean, a session that already has 2 or more searches is stretched by a random factor between 1 and budget/mean, capped at 3x; one-search sessions stay single (round 16: stretching every session gave personas 35% one-search sessions against the owner's 65%, and the judge read the chains as 'a buyer's guide'). Without names read on pages, one-word searches from topic nouns happen only a quarter as often. Fewer sessions start on such a day (sessionChance divides by the longer expected session).",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "BURST_MAX = 3"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "HEADS_WITHOUT_NAMES = 0.25"
+        },
+        {
+          "file": "extension/engine/volume.js",
+          "symbol": "sessionChance(budgetLeft, sessionsLeft, burst"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Base session lengths still follow Jansen et al. (sampleQueryCount)."
+    },
+    {
+      "id": "near-me",
+      "area": "Search behavior",
+      "finding": "Round 7: persona searches named cities ('board game cafe philadelphia', 'campgrounds near new york') while the owner's history pointed to one region; an AI judge read it as one person in several places. Search engines localise by IP, so people often type 'near me' instead of a city.",
+      "ourValue": "70% of templates with the user's city become 'near me' ('golf courses {city}' -> 'golf courses near me'); moves between cities ({city2}) and 'X vs Y' comparisons keep the names. All personas share one home city in the user's region (chosen once per install).",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "NEAR_ME = 0.7"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "homeCity"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": "Share of local searches typed as 'near me' vs a place name not measured; 70% is a starting value."
+    },
+    {
+      "id": "fewer-template-suffixes",
+      "area": "Search behavior",
+      "finding": "Round 7: a search followed by the same search plus 'reddit', and the year after any search ('fish tank cycling 2026'), read as a template.",
+      "ourValue": "A specialising step adds a suffix 30% of the time (otherwise a narrower search); the suffix is 'reddit', or the year only after list-style searches starting with best/top.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "SPECIALIZE_SUFFIX = 0.3"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "withYear"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-05",
+      "notes": ""
+    },
+    {
+      "id": "off-hours-when-user-active",
+      "area": "Timing",
+      "finding": "Round 16: the owner searched late at night (about a fifth of their searches between 21:00 and 01:00); persona sessions never did, and an AI judge used 'nothing after 21:00' as a tell.",
+      "ourValue": "With the user's hour profile (from local history before install), hours outside a persona's usual waking day get a slot weight of 0.5 x the user's activity there (hourFit rescaled above its floor), and only where that activity is at least 25% of the user's busiest hour. Without an hour profile, or at hours the user is inactive, personas keep their own day.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "offDay: 0.5, offDayMin: 0.25"
+        }
+      ],
+      "verified": "tuning default",
+      "added": "2026-12-06"
+    },
+    {
+      "id": "topic-catalogue-iab",
+      "area": "Persona interests",
+      "finding": "The IAB Tech Lab Content Taxonomy 3.1 is the public, industry-standard list of content categories that ad platforms use to label pages and interests (about 700 categories in tiers).",
+      "ourValue": "Round 17: the catalogue grew from 50 hand-picked topics to 125, each tagged with its closest IAB 3.1 category ('iab' field). New topics were chosen to cover the taxonomy's everyday consumer branches (tech, home, food, sports, music, media, learning, family, pets, hobbies, games, style, travel, money, cars), not to fit any one user. Search wording is ours; product names are kept evergreen (no model years). Broad label words were added to GENERIC so the wider catalogue doesn't mark unrelated searches as a user's interest.",
+      "kind": "derived",
+      "sources": [
+        {
+          "cite": "IAB Tech Lab, Content Taxonomy 3.1 (CC BY 3.0)",
+          "url": "https://github.com/InteractiveAdvertisingBureau/Taxonomies/blob/main/Content%20Taxonomies/Content%20Taxonomy%203.1.tsv"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/data/topics.json",
+          "symbol": "iab"
+        },
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "GENERIC"
+        }
+      ],
+      "verified": "checked 2026-12-06",
+      "added": "2026-12-06",
+      "notes": "Licence CC BY 3.0: attribution is in topics.json _about. Mapping is our nearest-category choice, not IAB's."
+    },
+    {
+      "id": "activity-budget",
+      "area": "Volume and pacing",
+      "finding": "Active desktop browsing averages about 146 min a day with a wide spread (SD 100 min; 30-minute inactivity cut, no change between weeks; Lut et al. 2021, n=31). Across 4,608 US desktop users, time online is about 1.8 h a day for 18-29s and 3.2 h for over-65s, email included (Lazer et al. 2026, National Internet Observatory). Mozilla Test Pilot (2010): median 2 browsing sessions a day, median session 30 min.",
+      "ourValue": "Alex's rule (2026-12-06): one daily activity budget in minutes for everything personas do, sized to the user's own active minutes (pages visited before install, grouped into sessions split by 30-minute pauses, plus 1 min for each session's last page) and grown with the volume setting (Natural 1x to about 3x over 90 days). Busy and quiet days follow the day's search draw. New sessions don't start once today's minutes are used. Without at least 10 sessions of the user's own history: 120 min a day.",
+      "kind": "derived",
+      "sources": [
+        {
+          "cite": "Lut, Wang, Wu, Strohmaier, Wang (2021), How we browse: measurement and analysis of digital behavior, arXiv 2108.06745",
+          "url": "https://arxiv.org/abs/2108.06745"
+        },
+        {
+          "cite": "Lazer et al. (2026), National Internet Observatory desktop panel (via human-traits catalogue batch 4-5)",
+          "url": "https://claude.ai/artifact/VrRHTBsqPhjuc571jXqG3Y"
+        },
+        {
+          "cite": "Mozilla Test Pilot (2010), browser session lengths (via human-traits catalogue batch 5)",
+          "url": "https://claude.ai/artifact/VrRHTBsqPhjuc571jXqG3Y"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/budget.js",
+          "symbol": "BUDGET"
+        },
+        {
+          "file": "extension/engine/budget.js",
+          "symbol": "dailyMinutes"
+        },
+        {
+          "file": "extension/runtime/history.js",
+          "symbol": "ownActivity"
+        }
+      ],
+      "verified": "not yet: numbers relayed from the research thread, primary sources not re-read here",
+      "added": "2026-12-06",
+      "notes": "Chrome keeps one time per address, so the user's own minutes read a little low (errs toward less noise). The fallback is an estimate; the 1x-3x growth follows the search volume and the planned volume test may lower it."
+    },
+    {
+      "id": "writer-everyday-words",
+      "area": "Search writer",
+      "finding": "Round 18 fake-share sweep: at every fake share, strict judges named one- or two-word persona searches made only of everyday words (\"backpack\", \"campsite\", \"recreational vehicle\", \"racing\") as added, because a terse owner's short searches are names of sites, brands and places.",
+      "ourValue": "Drop a written search of one or two words when every word is an everyday dictionary word (lowercase en_US Hunspell entries, SCOWL size 60, minus words also listed as a capitalised name), none is part of a name in play (names read on pages, capitalised words of the interest), it has no digit or dot, and the model wrote it without capitals. A bare one- or two-letter search is dropped too.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Elsewise round 18 judge sweep (docs/why.md section 1)"
+        },
+        {
+          "cite": "SCOWL / en_US Hunspell dictionary 2020.12.07 (Kevin Atkinson), via npm dictionary-en 4.0.0",
+          "url": "http://wordlist.aspell.net/"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def plain_words"
+        },
+        {
+          "file": "app/elsewise_app/data/common_words.LICENSE",
+          "symbol": "SCOWL"
+        }
+      ],
+      "verified": "not yet: filter checked on run 9 outputs; judged after the next laptop replay",
+      "added": "2026-12-06"
+    },
+    {
+      "id": "writer-repeat-cap",
+      "area": "Search writer",
+      "finding": "People re-run earlier searches (re-finding is common in search logs), but run 9 repeated one written search in five sessions, which reads as a stuck generator.",
+      "ourValue": "A search done before may fill an otherwise empty session only while the persona's repeats stay at or below the user's own repeat share, measured on the device (0.1 when unknown).",
+      "kind": "assumption",
+      "sources": [
+        {
+          "cite": "Teevan, Adar, Jones & Potts 2007, Information re-retrieval: repeat queries in Yahoo's logs, SIGIR"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def repeat_allowed"
+        }
+      ],
+      "verified": "not yet: the 0.1 default is ours; the study's repeat rates are not used directly",
+      "added": "2026-12-06"
+    },
+    {
+      "id": "fake-share-band",
+      "area": "Volume",
+      "finding": "Round 18 sweep (one tester, 4-8 judges per point): 15% fake hid 3/6 and masked 0/6; 30% 4/6 and 1/6; 40-50% 8/8 and 2/6; 57-67% 6/8 and 4/6; 73% 2/4 and 2/2.",
+      "ourValue": "Target about 50-67% persona searches in the window once ramped, inside the daily activity budget; the exact point is set by the ship gate.",
+      "kind": "proposal",
+      "sources": [
+        {
+          "cite": "Elsewise round 18 judge sweep (docs/why.md sections 1 and 13)"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "docs/why.md",
+          "symbol": "About half of your searches are fake"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06"
+    },
+    {
+      "id": "metric-m7-memory",
+      "area": "Measurement",
+      "finding": "The 4B writer peaks at about 5 GB while writing (laptop benchmark); Alex accepted a ~3 GB model on 2026-12-06. The server runs only for one batch.",
+      "ourValue": "App and extension under 600 MB idle; writer up to about 5 GB only while a batch is written; data under 1 GB a day.",
+      "kind": "proposal",
+      "sources": [
+        {
+          "cite": "Elsewise laptop benchmark 2026-12-06 (docs/why.md section 1); Alex's decision 2026-12-06"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "docs/measurement.md",
+          "symbol": "M7"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06"
+    },
+    {
+      "id": "writer-one-thing-per-sitting",
+      "area": "Detection resistance",
+      "finding": "Round 19 (fresh personas, run 11, and the 12-month run, 67% fake share): strict judges named lists of rival brands typed minutes apart in one sitting (garmin fenix 7, fitbit, apple watch, wahoo; coursera, udemy, skillshare, khan academy; skyscanner, expedia, momondo) as the mark of a generator, while analyst judges read narrowing chains (kia.com, then telluride 2026, then an edmunds review) as real research. Judges also caught bare dictionary words the old word list missed because it held stems only ('adaptable'), and answers where the model got stuck repeating itself ('springfield springs').",
+      "ourValue": "A written sitting keeps at most 2 things: a search that shares a name word (stemmed) with an earlier one in the sitting joins its thing; the first search that shares nothing starts the second thing; any further unrelated search is dropped, and the sitting is shorter instead. Of the random picks of good answers, the one keeping the most searches wins, then the closest to the user's style. Names read on pages only top up a sitting within the same limit. The everyday-word list now holds every word form of the Hunspell en_US dictionary (affixes expanded, 76,492 forms; names excluded as before). An answer with one item 3 or more times, or a word doubled inside an item, is dropped whole and retried.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Elsewise red team, search engine rounds 18-19",
+          "url": "https://claude.ai/artifact/PFFbjwZfufrrF7KKAiyD2g"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "\"thingsPerSession\": 2"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def coherent"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def degenerate"
+        },
+        {
+          "file": "app/elsewise_app/data/common_words.txt",
+          "symbol": "adaptable"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06",
+      "notes": "2 things per sitting is a first guess from the judges' reasons, not from measured sessions. Jansen's session lengths still come from the planner; long sittings now shrink when the model only offers rivals."
+    },
+    {
+      "id": "writer-known-site-names",
+      "area": "Detection resistance",
+      "finding": "12-month run (round 19): the small model invented one-word site names (budgetbaker, thriftygirl, instanttax, freedomtax, relocrate, backpackingworld, uxdesignersjobs). Once one was kept it went into the persona's earlier searches and came back with near-certain confidence, so the confidence cut never caught the repeats; strict judges listed these names as the generator's mark. Their first appearance scored -1.0 to -1.9, the same range as real compound names (taxslayer -1.42, freeagent -1.74), so confidence alone can't separate them. The Tranco list ranks the most visited sites, combining four providers and averaging over 30 days so it is hard to game.",
+      "ourValue": "With a pinned Tranco ranking downloaded next to the model (manifest 'names'; SHA-256 checked; turned into known_names.txt of first labels, with and without hyphens), a one-word search of 6 or more letters that is not an everyday word and not a name read on a page or in the interest is kept only if it is a known site name. Without the ranking the check is off.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Le Pochat et al., Tranco: A Research-Oriented Top Sites Ranking Hardened Against Manipulation, NDSS 2019",
+          "url": "https://tranco-list.eu/"
+        },
+        {
+          "cite": "Elsewise red team, search engine round 19",
+          "url": "https://claude.ai/artifact/PFFbjwZfufrrF7KKAiyD2g"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def made_up_site"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def build_known_names"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "len(head) < 6"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06",
+      "notes": "6 letters and the list length (top 1M) are first guesses; a real product name that has no site of its own is lost, which costs only that search."
+    },
+    {
+      "id": "refind-sessions",
+      "area": "Search behavior",
+      "finding": "33% of queries in a year of Yahoo logs (4,256 of 13,060) exactly repeated an earlier query of the same user; repeats within 30 minutes were counted as one, the chance of a repeat click climbs for gaps longer than a day or two, and equal-query repeats came back about 20 days later on average (Teevan et al. 2007). About 80% of 1.68 million repeat queries in 94 days of MSN logs were navigational (Sanderson & Dumais 2007). Round 20: in the volunteer's last 90 days 9% of searches repeated an earlier one, all a week or more apart; the personas' had none, and analyst judges named specific searches coming back weeks apart as the mark of the real person. Round 26 (12-month view, 2 personas, 67% fake share, frozen commit b80ec29, styles t90 and chrome, seeds 3, 5, 7, 9, same written searches, 32 judges per arm): re-finds on hide 13/16, mask 5/16 (stricter rule 4/16); off hide 13/16, mask 6/16 (8/16). Persona searches repeated 8-21% with re-finds against 3-7% without (owner 12-15%). Every 12-month round from 21 to 25 ran with re-finds off.",
+      "ourValue": "Off in the app since round 26 (REFIND.on = false): no help to hiding, and masking was no better (worse on the stricter rule). The mechanism stays as a research setting (type.mjs --refind), as described: now and then a session is a single search the persona made on the same interest at least 2 days earlier, at most the user's own repeat share.",
+      "kind": "derived",
+      "sources": [
+        {
+          "cite": "Teevan, Adar, Jones & Potts (2007), Information Re-Retrieval: Repeat Queries in Yahoo's Logs, SIGIR",
+          "url": "https://people.csail.mit.edu/teevan/work/publications/papers/sigir07.pdf"
+        },
+        {
+          "cite": "Sanderson & Dumais (2007), Examining Repetition in User Search Behavior, ECIR",
+          "url": "https://eprints.whiterose.ac.uk/id/eprint/4583/1/ECIR2007a.pdf"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "on: false,"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "export const REFIND"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "export function pickRefind"
+        },
+        {
+          "file": "extension/engine/written.js",
+          "symbol": "export function refindHistory"
+        },
+        {
+          "file": "extension/engine/behavior.js",
+          "symbol": "export function meanQueryCount"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "export function pickRound"
+        },
+        {
+          "file": "extension/engine/written.js",
+          "symbol": "export function refindAllHistory"
+        }
+      ],
+      "verified": "checked 2026-12-06 (study numbers read in both papers); round 26 judges 2026-12-07 (commit b80ec29)",
+      "added": "2026-12-06",
+      "notes": "Alone it did not move the analyst judge (run 9 set at 67% fake share: mask 5/8 against 6/8 before, hide 4/4 both); kept because it closes a measured gap between personas and people."
+    },
+    {
+      "id": "persona-focus",
+      "area": "Personas",
+      "finding": "People resume tasks over several sessions and days (MacKay & Watters 2012, multisession web tasks: a week-long diary study and a month-long logged field study). Round 20: with weights spread over 5-12 interests at a light user's volume, about 30% of persona sessions in 90 days fell on an interest touched once (19 of 32 interests in run 9, similar in runs 11 and 12-month); every analyst judge set these 'clean one-off pairs that never return' aside as decoys and ranked interests that came back over weeks as genuine.",
+      "ourValue": "Besides its storyline a persona has 2 interests in focus at a time; 85% of its interest sessions go to them (weighted as before), 15% stray to its other interests. An interest leaves focus after 3-6 sessions on it (or when it fades), and another started interest, picked by weight, takes its place, so a light user's personas stay longer in calendar time and a heavy user's move on sooner. The writer is asked for the focus interests first. Simulator: one-off sessions 27-30% -> 11-16%, interests touched in 90 days 30-34 -> 23.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "MacKay & Watters (2012), An examination of multisession web tasks, JASIST 63(6)",
+          "url": "https://doi.org/10.1002/asi.22610"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "export const FOCUS"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "export function currentFocus"
+        },
+        {
+          "file": "extension/engine/written.js",
+          "symbol": "The interests in focus first"
+        }
+      ],
+      "verified": "cited (abstract only; the numbers are ours)",
+      "added": "2026-12-06"
+    },
+    {
+      "id": "article-scroll-depth",
+      "area": "Reading",
+      "finding": "Chartbeat publisher data: 71% of visitors scrolled at all on normal articles; 55% spent under 15 s actively on a page; 66% of engaged time on media pages was below the fold (86% on Slate); about half of Slate readers reached the middle of a story (2013-14 averages, about 2 billion visits).",
+      "ourValue": "Article reads shorter than 10 s stay on the first screen (about 29% of visits under the dwell model). The rest scroll to a depth x of the page drawn as P(x <= q) = q^1.76, so half of all visits pass the middle and few reach the end; a quarter of a scroller's time is on the first screen, the rest spread over the screens below, each a little shorter (0.85 per screen). Results pages keep the NN/g falloff.",
+      "kind": "derived",
+      "sources": [
+        {
+          "cite": "Haile (2014), \"What you think you know about the web is wrong\", Time (Chartbeat data: 55% under 15 s, 71% scroll, 66% below the fold)",
+          "url": "https://time.com/12933/what-you-think-you-know-about-the-web-is-wrong/"
+        },
+        {
+          "cite": "Chartbeat (2013), \"Do people really read? The scoop on Chartbeat's feature in Slate\" (about half reach the midpoint, 86% of engaged time below the fold)",
+          "url": "https://chartbeat.com/resources/press/do-people-really-read-the-scoop-on-the-chartbeats-feature-in-slate/"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/behavior.js",
+          "symbol": "articleScroll"
+        },
+        {
+          "file": "extension/engine/behavior.js",
+          "symbol": "export function articleScrollPlan"
+        }
+      ],
+      "verified": "cited (URLs read by the habits thread 2026-12-06; industry data, not peer reviewed)",
+      "added": "2026-12-06",
+      "notes": "Starting shapes from 2013-14 publisher averages. No public scroll-speed data; the wheel model is unchanged."
+    },
+    {
+      "id": "persona-count",
+      "area": "Personas",
+      "finding": "No study says how many alternative selves best hide one person's interests. Alex asked (2026-12-06) for every mix variable to be defined and tested instead of guessed. Round 21 sweep (67% target fake share, 90-day window, on-device writer, strict + analyst judges, Alex-style and new-user styles): 1-2 personas hide 8/8, mask 6/8; 3-6 hide 7/8, mask 3/8; 8-10 hide 7/8, mask 2/8. Split by the count actually drawn: exactly 1 persona (3 draws per user) hide 9/12, mask 7/12; exactly 2 (3 draws per user) hide 12/12, mask 9/12. Masking falls as personas are added, because each fake interest gets thinner and the analyst sets thin interests aside as decoys. One persona under-fills the daily budget (about 57 searches in 90 days against 78 with four) and its writer runs dry on narrow themes, and one strict judge caught a single persona's new themes 'all showing up at once'.",
+      "ourValue": "2 personas by default (Settings offers 1 to 6, with a note that 2 tested best). All share one daily budget, so more personas means fewer searches each, not more noise; with 2, each searches at roughly the user's own rate. At most 2 life-event storylines run at once (ALT_SELF.maxActiveArcs). Installs still on the old default of 4 move to 2 once. Drift speed and persona lifetime were then swept at 2 (round 22; see interest-drift and persona-lifetime).",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/runtime/store.js",
+          "symbol": "personaCount: 2"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "Math.max(1, settings.personaCount"
+        },
+        {
+          "file": "extension/background.js",
+          "symbol": "personaDefaultV2"
+        },
+        {
+          "file": "extension/ui/dashboard.js",
+          "symbol": "2 (recommended)"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--persona-count A-B"
+        }
+      ],
+      "verified": "checked 2026-12-06 (round 21 judge runs)",
+      "added": "2026-12-06"
+    },
+    {
+      "id": "persona-interest-count",
+      "area": "Personas",
+      "finding": "No study says how many interests an alternative self should carry. Round 21 simulator check (90 days, 4 seeds x 2 user styles): at the app's volume, persona sessions per interest label already recur over weeks (about 70-80% of persona sessions fall on labels seen in 3 or more distinct weeks; top-5 labels span about 4-5 weeks). Starting with 3-6 interests instead of 5-12, keeping interests in focus for 14-35 calendar days, or skewing starting weights (log-normal) did not change that. Only fewer personas did: 1-2 personas cut labels touched from 12-18 to 8-9 and raised the top-5 share from 0.56-0.71 to 0.77-0.90.",
+      "ourValue": "A persona starts with 5-12 interests (ALT_SELF.interests), 40% near, 40% medium, 20% far from the user's own. Kept until a sweep shows a better range; the persona-count sweep is the stronger lever and runs first.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "interests: [5, 12]"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--interests A-B"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06"
+    },
+    {
+      "id": "persona-lifetime",
+      "area": "Personas",
+      "finding": "No study says how long an alternative self should last or how it should hand over. Alex asked (2026-12-06) whether personas ever stop and whether their lifetime is tested. Round 22 (12-month view, 2 personas, 67% fake share, frozen commit 601305b, styles t90 and chrome, seeds 3 and 5, 16 judges per arm): 60-270 days hide 6/8, mask 4/8 (stricter rule 2/8); 30-90 days hide 5/8, mask 1/8 (1/8); 400-600 days (no retirement in the year) hide 4/8, mask 0/8 (0/8). Personas that never retire settle into a fixed set the analyst sets aside; short lives make themes come and go too fast.",
+      "ourValue": "Each persona lives 60-270 days (ALT_SELF.lifetimeDays, the first spec's 2-9 months), then retires and is replaced the same day, opening on the user's own interests again. Kept after round 22: it matched or beat both other lifetimes on hide and mask.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "lifetimeDays: [60, 270]"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--lifetime A-B"
+        }
+      ],
+      "verified": "checked 2026-12-06 (round 22 judges, 12-month view, commit 601305b)",
+      "added": "2026-12-06"
+    },
+    {
+      "id": "arcs-per-year",
+      "area": "Personas",
+      "finding": "No study gives how many life-event storylines (moving, a wedding, buying a home, a remodel, a new dog, going back to school) one account should show in a year. Round 22's year-long judges named stock life events as decoy material in almost every one of 64 explanations; a year of sims at 2 personas had about 10 per account. Round 23 (12-month view, 2 personas, 67% fake share, frozen commit cd9f50b, styles t90 and chrome, seeds 3 and 5, 16 judges per arm): no cap hide 6/8, mask 4/8 (stricter rule 2/8); at most 2 a year hide 4/8, mask 4/8 (2/8); none hide 2/8, mask 3/8 (1/8). Without storylines the strict judges caught the fakes far more often.",
+      "ourValue": "No cap (ALT_SELF.arcsPerYear = Infinity): storylines are limited only by at most 2 at once and each at most once a year per account. Kept after round 23.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "arcsPerYear: Infinity"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--arcs-per-year N"
+        }
+      ],
+      "verified": "checked 2026-12-06 (round 23 judges, 12-month view, commit cd9f50b)",
+      "added": "2026-12-06"
+    },
+    {
+      "id": "interest-drift",
+      "area": "Personas",
+      "finding": "No study gives how fast a person's interests shift week to week. Real interests come and go over months; a profile that jumps overnight stands out (rule P3). Round 21 (90 days, 2 personas): half speed mask 7/8, normal 5/8, double 7/8, hide 8/8 each: no clear winner. Round 22 (12-month view, frozen commit 601305b, 16 judges per arm): normal hide 6/8, mask 4/8 (stricter rule 2/8); half speed hide 4/8, mask 2/8 (1/8).",
+      "ourValue": "Each week every interest weight is multiplied by exp(N(0, 0.25)); once a month one interest is dropped (if more than 5, half the time) or a new one grows out of an existing one (chains of plausible steps, decided 2026-12-05). Personas leave the user's own interests over 21-56 days; near, medium and far interests start on days 0-4, 4-21 and 14-45 and ramp up over 14 days. Kept at normal speed after rounds 21 and 22.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Elsewise detection research review, rule P3"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "export const DRIFT"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--drift X"
+        }
+      ],
+      "verified": "checked 2026-12-06 (round 21 judges at 90 days, round 22 judges on a 12-month view, commit 601305b)",
+      "added": "2026-12-06"
+    },
+    {
+      "id": "storyline-once-per-year",
+      "area": "Personas",
+      "finding": "No study gives how often one household lives the same life event. Round 22 year-long judges flagged two moves to two different cities and two 'going back to school' runs in one account. A retired persona's storyline had been picked again by its replacement, which repeated the same moving sites in the same order.",
+      "ourValue": "A life-event storyline (moving, wedding, back to school and the rest) runs at most once per account in 365 days, whichever persona lives it. A storyline still running when its persona retires counts as lived.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "arcRepeatDays: 365"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "accountArcIds(s.personas, s.retired, now)"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "accountArcIds(personas, retired, dayStart)"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06"
+    },
+    {
+      "id": "style-capital-first",
+      "area": "Search wording",
+      "finding": "A capital on the first letter and nowhere else is how a phone keyboard types. Round 22's year-long judge picked out persona searches like 'Etf' and 'Schwab' because the owner's few capitals were of another kind (brand-cased or pasted text). The writer had been capitalising at the user's whole non-lowercase share.",
+      "ourValue": "The user's share of first-letter-only capitals (capFirst) is measured on the device with the other style averages. Phone-style sessions run at that share. The population default is 0.10 until the user's own history says otherwise (assumption).",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "capFirst: 0.1"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "capFirstPct"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06"
+    },
+    {
+      "id": "writer-year-window",
+      "area": "Writer",
+      "finding": "Round 23's year-long judges named tax software for the next year, searched in spring, as a made-up product, and climbing roman-numeral models (a phone 'vii' then 'viii', a camera 'ii' then 'iv') as the generator's mark. People name next year's models and next year's tax software from autumn, and last year's tax return through the spring filing season.",
+      "ourValue": "A written search may name this year; next year only from October or when the interest itself names it (a wedding planned for next year); last year only through April. Bench skeletons carry each session's month so the rule uses the session's date, not the machine's. Roman-numeral models (ii to xii) count as model numbers: one per name unless read.",
+      "kind": "assumption",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def allowed_years"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "ROMAN = "
+        },
+        {
+          "file": "analysis/harness/writer/skeleton.py",
+          "symbol": "s[\"month\"]"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-06"
+    },
+    {
+      "id": "hour-follow",
+      "area": "Timing",
+      "finding": "With only each persona's own day shape, scaled by the user's hour fit, persona searches still sat in other hours than the owner's. In year-long sims the hour-of-day distance was 0.41-0.48, with almost none after midnight for an owner who had a fifth of their activity then. A round 22 judge said persona searches 'appear only between about 08:00 and 23:00'. Blending in the user's own hour shares (no floor) brought the distance to 0.25-0.32 at 0.7, and the night share to 0.11-0.28 against the owner's 0.10-0.22. With a small floor, 0.5 gave 0.27-0.40 and 0.9 gave 0.26-0.29.",
+      "ourValue": "When the user's hour profile is known (local history before install), 70% of the session-start weight follows the user's own hour shares (lightly smoothed; an hour the user is never active gets nothing) and 30% follows the persona's day shape (HOUR_FIT.follow = 0.7). This is a tuning value, picked on the simulator's hour distance across two user styles and two draws.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "follow: 0.7"
+        }
+      ],
+      "verified": "checked 2026-12-06 (simulator hour distance, year-long sims, styles t90 and chrome, seeds 3 and 5)",
+      "added": "2026-12-06"
+    },
+    {
+      "id": "move-range",
+      "area": "Personas",
+      "finding": "No study gives where a decoy's moving storyline should go. The app can't know the user's city, so a move to a named city can land far from where the rest of the history places the owner. Round 24 (12-month view, 2 personas, 67% fake share, frozen commit 6ce5b01, styles t90 and chrome, seeds 3, 5, 7, 9, 32 judges): about 10 of 32 judges named a move to a far-off city, or homes and schools in another state, as a clash with the owner's life. Round 25 (frozen f536dab, same setup, 32 judges per arm, baseline = round 24): nearby hide 13/16 (A 5/8, B 8/8) vs far 10/16 (A 3/8, B 7/8); mask 6/16 (A 1/8, B 5/8) vs 4/16 (A 3/8, B 1/8); stricter mask rule 8/16 vs 4/16. Judges naming a place clash fell from about 8 to 1.",
+      "ourValue": "ALT_SELF.moveRange = 'nearby' (since round 25): \"Moving to a bigger place nearby\", no place named; same weight, ages and ad labels as the far move it replaces. 'far' (\"Moving to {city2}\", any US city) stays as a research setting (simulate --move-range far).",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "moveRange: 'nearby'"
+        },
+        {
+          "file": "extension/data/arcs.json",
+          "symbol": "\"id\": \"moving-nearby\""
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--move-range far|nearby"
+        }
+      ],
+      "verified": "checked 2026-12-07 (round 25 judges, 12-month view, commit f536dab)",
+      "added": "2026-12-07"
+    },
+    {
+      "id": "hour-source",
+      "area": "Timing",
+      "finding": "Search history shows searches, so persona searches are compared with the hours of the owner's own searches. Round 26 (12-month view, commit b80ec29): judges caught user A's persona searches between about 2 and 6 a.m. In user A's 90-day style window the owner's 32 searches never fell between 1 and 11 a.m., while some of the 40 other page visits did (3 and 5 a.m.); the hour profile so far mixed both. No study gives how many searches a 24-hour profile needs; 20 is our assumption (planDay already smooths over neighbouring hours and keeps a floor). Round 27 (frozen dc17633, user A only, draws 3, 5, 7, 9, 16 judges; baseline = round 25's nearby arm): following search hours removed persona searches between 2 and 7 a.m. (from 11-17% to 0-1%) but hiding collapsed, hide 1/8 against 5/8; mask 2/8 against 1/8 (stricter rule 1/8 both).",
+      "ourValue": "HOUR_FIT.source = 'all' (kept after round 27): persona searches follow every page the user visited before install. 'searches' stays as a research setting (simulate --hour-source searches).",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "export function styleHours"
+        },
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "export const SEARCH_HOURS_MIN"
+        },
+        {
+          "file": "extension/runtime/history.js",
+          "symbol": "searchHours: hourProfile"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--hour-source all|searches"
+        }
+      ],
+      "verified": "checked 2026-12-07 (round 27 judges, 12-month view, commit dc17633)",
+      "added": "2026-12-07"
+    },
+    {
+      "id": "thin-topic-titles",
+      "area": "Personas",
+      "finding": "Personas open on the user's own topics and drift to topics next to them, so the topics the app reads decide where the fake interests land. Topics come from the user's searches plus page titles, a title topic needing 3 distinct titles. A volunteer's 90-day window held 32 searches (none matched a topic) and 24 page titles, so only personal finance passed; in round 25 that style's personas drifted into consumer and finance themes and analysts found the volunteer's tech core (mask 1/8). The new-user style's one topic was programming; its personas sat next to the same core (programming, PC gaming, 3D printing, AI tools, cybersecurity) and masking passed (7/8 on the stricter rule). With 1 title the window gives personal finance, cybersecurity, programming and home networking. No study gives the thresholds. Round 28 (frozen 612bd57, user A only, draws 3, 5, 7, 9, 16 judges; baseline = round 25's nearby arm): hide 1/8 against 5/8, mask 0/8 against 1/8 (stricter rule 0/8 against 1/8). Analysts credited the personas' new tech searches to the owner, which made the real core easier to read.",
+      "ourValue": "TOPIC_MATCH.adaptive = false (rejected in round 28): a title topic needs 3 distinct page titles whatever the history size. The thin-history thresholds stay as a research setting.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "export const TOPIC_MATCH"
+        },
+        {
+          "file": "extension/runtime/history.js",
+          "symbol": "titleMin(titles.length)"
+        }
+      ],
+      "verified": "checked 2026-12-07 (round 28 judges, 12-month view, commit 612bd57)",
+      "added": "2026-12-07"
+    },
+    {
+      "id": "style-reread",
+      "area": "Personas",
+      "finding": "The app re-reads the user's style every 30 days, and with under 50 searches from before install it counts the user's own searches since install (pace-after-install). Chrome keeps about 90 days of history, so from about day 90 every user's style would come from their own searches since install. A light searcher can then have no searches of their own in the window: the re-read set pace to the 3-a-day default (a burst of fake searches while the user is silent) and wording, hours and topics to the population's. Re-reading pace from a 90-day window also lags the user: for a volunteer whose own searches came in bursts, it put fake searches in the months right after each burst. Every judged round before 29 used one fixed style for the year. Round 29 (frozen 72c759f, user A, draws 3, 5, 7, 9; pace held, wording and topics re-read monthly): hide 0/8 against 7/16 for the fixed style (the baseline prompts judged twice, 5/8 and 2/8), mask 0/8 against 1/8.",
+      "ourValue": "A value measured once is kept (wording shares, pace and burstiness, hour profiles, topics, activity budget); a re-read fills in only what was never measured, such as pace and wording for a browser with no searches before install.",
+      "kind": "tuning",
+      "sources": [],
+      "usedIn": [
+        {
+          "file": "extension/runtime/history.js",
+          "symbol": "export function keepUnmeasured"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--style-schedule FILE"
+        }
+      ],
+      "verified": "checked 2026-12-07 (round 29 judges, 12-month view, commit 72c759f)",
+      "added": "2026-12-07"
+    },
+    {
+      "id": "volume-follow",
+      "area": "Volume",
+      "finding": "Gap finder, first run (round 25's nearby arm, 12-month view): over half the fake searches (57% user A, 58% user B) fell in months where the owner was near silent, against 2% of the owner's own; monthly counts correlated +0.35. Judges named a steady fake stream while the owner is silent in rounds 23, 25 and 26. Round 30 (frozen 0971f47, rerun at 59b4487 with twice the supply so the judges kept a 67% fake share): fakes in quiet months fell to 33% and 18% and the monthly correlation rose to +0.94 and +0.97, but user A hid 0/8 (own pace 7/16) and masked 1/7 (1/8), and user B on draws 3 and 5 hid 3/4 (4/4) and masked 0/4 (3/4).",
+      "ourValue": "VOLUME.follow = off (rejected in round 30): personas keep their own pace. The setting stays for research.",
+      "kind": "tuning",
+      "sources": [],
+      "verified": "checked 2026-12-07 (round 30 judges, 12-month view, commits 0971f47 and 59b4487)",
+      "usedIn": [
+        {
+          "file": "extension/engine/volume.js",
+          "symbol": "export function followFactor"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--follow-own FILE --follow on"
+        }
+      ],
+      "added": "2026-12-07"
+    },
+    {
+      "id": "fragment-share",
+      "area": "Wording",
+      "finding": "Style learner (round 31): some of a user's searches are the first 1 to 4 letters of a site they use, sent before autocomplete finished. Strict judges cited the owner's half-typed searches as a human trait the fakes lack in about half of user A's round 25 answers, and the gap finder found such searches in about 9% of the user A stand-in window against none in the fakes.",
+      "ourValue": "fragmentShare: share of searches of 1 to 4 letters that are a strict prefix of a site name in the local history window (hostLabels). Measured once, kept by later re-reads (round 29). A user's own share only; never a default.",
+      "kind": "tuning",
+      "sources": [],
+      "verified": "checked 2026-12-07 (round 25 judges' reasons, gap finder, round 31 judges, 12-month view)",
+      "usedIn": [
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "export function fragmentShare"
+        },
+        {
+          "file": "extension/runtime/history.js",
+          "symbol": "fragment"
+        }
+      ],
+      "added": "2026-12-07"
+    },
+    {
+      "id": "fragment-lengths",
+      "area": "Wording",
+      "finding": "No study found on how many letters people type before an omnibox search fires by mistake. Judges quoted owner fragments of 1 to 4 letters.",
+      "ourValue": "FRAGMENTS.lengths = 1 letter 30%, 2 letters 20%, 3 letters 30%, 4 letters 20%; a session of n searches opens with one at chance share*n/(1-share), so the fake share matches the user's. FRAGMENTS.on = on since round 31 (kept: user A hide 8 of 8 against 7 of 16, mask 4 of 8 against 1 of 8).",
+      "kind": "assumption",
+      "sources": [],
+      "verified": "assumption 2026-12-07 (lengths); knob judged in round 31 (frozen 9b1cbb7)",
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "export const FRAGMENTS"
+        },
+        {
+          "file": "analysis/harness/writer/type.mjs",
+          "symbol": "--fragments"
+        }
+      ],
+      "added": "2026-12-07"
+    },
+    {
+      "id": "search-gaps",
+      "area": "Timing",
+      "finding": "Gap finder after round 31 (12-month view, user A): persona searches in one sitting came 1.4 minutes apart on average (median 0.8) against the owner's 4.8 (median 3.0, both in the 90-day stand-in window and over the year). Strict judges named persona searches a minute or two apart in rounds 16 and 30.",
+      "ourValue": "searchGaps: median minutes between back-to-back searches under 30 minutes apart in the local history, and the spread of their logarithm; needs 5 such gaps, else none. Measured once, kept by later re-reads (round 29).",
+      "kind": "tuning",
+      "sources": [],
+      "verified": "checked 2026-12-07 (gap finder, round 16, 30 and 32 judges, 12-month view)",
+      "usedIn": [
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "export function searchGaps"
+        },
+        {
+          "file": "extension/runtime/history.js",
+          "symbol": "gaps"
+        }
+      ],
+      "added": "2026-12-07"
+    },
+    {
+      "id": "search-gap-draw",
+      "area": "Timing",
+      "finding": "No study used: the shape is the user's own. Log-normal because the owner's gaps span seconds to tens of minutes with a long right tail.",
+      "ourValue": "PACE: each gap ~ log-normal(ln(user median), user spread), between 15 s and 29 min. PACE.on = off (rejected in round 32: user A hide 7 of 8 against 8 of 8, mask 2 of 8 against 4 of 8). The setting stays for research; the extension does not wait out these gaps.",
+      "kind": "assumption",
+      "sources": [],
+      "verified": "assumption 2026-12-07; knob judged in round 32 (frozen e2a9d13)",
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "export const PACE"
+        },
+        {
+          "file": "analysis/harness/writer/type.mjs",
+          "symbol": "--pace"
+        }
+      ],
+      "added": "2026-12-07"
+    },
+    {
+      "id": "arc-session-share",
+      "area": "Personas",
+      "finding": "No study used. Storylines held 30-50% of persona searches over round 25's year (user A draws), and judges named life-event themes as typical decoys packed into a few months and then replaced, while the owner's interests come back all year (rounds 22, 30, 32).",
+      "ourValue": "ARC.share = 0.6: while a storyline runs, 60% of the persona's sessions go to it (planner.js; our own value since round 5). Round 33: 0.3 rejected (user A hide 2 of 8 against 8 of 8). Round 34: 0.8 rejected (hide 8 of 8 but mask 1 of 8 against 4 of 8). Kept at 0.6.",
+      "kind": "assumption",
+      "sources": [],
+      "verified": "assumption 2026-12-07; swept both sides in rounds 33-34 (frozen 35b1684), 0.6 best",
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "export const ARC"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--arc-share"
+        }
+      ],
+      "added": "2026-12-07"
+    }
+  ]
+}

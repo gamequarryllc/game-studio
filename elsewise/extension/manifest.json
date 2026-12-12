@@ -1,0 +1,58 @@
+{
+  "manifest_version": 3,
+  "name": "Elsewise",
+  "short_name": "Elsewise",
+  "version": "0.1.0",
+  "description": "Buries your real ad profile in believable decoy browsing that runs in its own window of your browser.",
+  "homepage_url": "https://github.com/gamequarryllc/game-studio/tree/main/elsewise",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAkVGh5FjnYpIBMEI0wT/sOPUKIiZuMPcfkdAmgFffKPrJpZtrPWSEgoY+Tq13fZ6wvh3F/o96iH0x24GeOONs6IsokR/ylo5jyLp8E/SuZd9Fb42UbQ3QX47jP08QQBmdqZ84vy8W6M/1bm1We7lfwt/aPbCqOCmaSvHj2geNpEtvp6rr2NCWHt4lj6uZz4T4AZWzDxZkxCTSlfAUgBXItyjhyYWLsTDWRVguluMSja5SSDq+vR6NX8cjVH9yocWY4uU5033RtNgMF17wOT8uit8kHB/QVB3G9Gz8r1hxcvYfmGc9SXqGEyzT5v34H3pUwmi3oFuyK+cABCp1NRnNKwIDAQAB",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Elsewise",
+    "default_popup": "ui/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "scripts": [
+      "background.js"
+    ],
+    "type": "module"
+  },
+  "permissions": [
+    "storage",
+    "alarms",
+    "tabs",
+    "scripting",
+    "history",
+    "nativeMessaging",
+    "background",
+    "debugger"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "options_ui": {
+    "page": "ui/dashboard.html#settings",
+    "open_in_tab": true
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "{05e26a32-d4f5-4056-b3e5-6f4928e49238}",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  }
+}

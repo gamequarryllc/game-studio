@@ -1,0 +1,42 @@
+# Tests for Elsewise (self-contained in elsewise/). Runs only when it changes.
+name: elsewise
+
+on:
+  push:
+    branches: [main]
+    paths: ["elsewise/**", ".github/workflows/elsewise.yml"]
+  pull_request:
+    paths: ["elsewise/**", ".github/workflows/elsewise.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: elsewise
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Engine and metrics tests
+        run: npm test
+      - name: Background app tests
+        run: |
+          pip install pytest
+          python -m pytest -q app/tests
+      - name: Firefox lint
+        run: npx --yes web-ext@8 lint --source-dir extension --self-hosted
+      - name: End-to-end test in Chrome
+        # Branded Chrome (137+) ignores --load-extension, so use Chrome for Testing.
+        run: |
+          npm i --no-save puppeteer-core@23
+          CHROME_PATH=$(npx --yes @puppeteer/browsers install chrome@stable --path "$RUNNER_TEMP/cft" | tail -1 | cut -d' ' -f2-)
+          echo "Using $CHROME_PATH"
+          CHROME_PATH="$CHROME_PATH" node tests/e2e/run.mjs
