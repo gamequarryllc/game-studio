@@ -4,8 +4,11 @@
 import http from 'node:http';
 
 // Every page reports whether keyboard, wheel and click events were real
-// (isTrusted), so the real-input check can confirm it on our own pages.
-const recorder = `<script>for (const t of ['keydown', 'wheel', 'click']) addEventListener(t, (e) => fetch('/trust?ev=' + t + '&t=' + (e.isTrusted ? 1 : 0), { keepalive: true }), true);</script>`;
+// (isTrusted), so the real-input check can confirm it on our own pages. It
+// also reports whether the page was hidden when the event arrived: a person
+// can't type into a minimized or covered window, so input there is a tell
+// (threat map round 3; our own pages only).
+const recorder = `<script>for (const t of ['keydown', 'wheel', 'click']) addEventListener(t, (e) => fetch('/trust?ev=' + t + '&t=' + (e.isTrusted ? 1 : 0) + '&h=' + (document.visibilityState === 'visible' ? 0 : 1), { keepalive: true }), true);</script>`;
 const page = (title, body) => `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>${recorder}</head><body style="font:16px sans-serif;max-width:760px;margin:auto">${body}</body></html>`;
 const para = (n) => Array.from({ length: n }, (_, i) => `<p>Paragraph ${i + 1}. ${'Lorem ipsum dolor sit amet. '.repeat(30)}</p>`).join('');
 

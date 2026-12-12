@@ -346,6 +346,7 @@ try {
   assert.ok(seen('keydown').length >= 3, 'keystrokes were typed');
   assert.ok(seen('click').length >= 1, 'a link was clicked');
   assert.deepEqual(trust.filter((x) => x.t !== '1'), [], 'every input event was trusted');
+  assert.deepEqual(trust.filter((x) => x.h === '1'), [], 'no input reached a hidden page');
   assert.ok(hits.slice(mark).findIndex((x) => x.path === '/home') < hits.slice(mark).findIndex((x) => x.path === '/search'), 'search started from the home page');
   const { state: s11 } = await store('state');
   assert.equal(s11.safety.blockedNavigations, 0);

@@ -7,6 +7,7 @@ import { read, emptyState, updateState, getSettings, log, DEFAULT_SETTINGS } fro
 import { addWritten } from './engine/written.js';
 import { applyWatchMode, adoptIdleTab } from './runtime/noiseWindow.js';
 import { connectNative, sendNative, setNativeHandlers } from './runtime/native.js';
+import { setPageHidden } from './runtime/trustedInput.js';
 
 const TICK = 'elsewise-tick';
 
@@ -119,6 +120,9 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return reply(onPageDone(msg, sender));
     case 'input':
       return reply(onInput(msg, sender));
+    case 'visibility':
+      setPageHidden(sender.tab?.id, !!msg.hidden);
+      return false;
     case 'veto-persona':
       return reply(vetoPersona(msg.personaId).then(() => ({ ok: true })));
     case 'correct-label':

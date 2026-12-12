@@ -31,6 +31,17 @@
   // (minimized or covered window) getting keystrokes or clicks would be
   // impossible for a person, so the caller falls back to the normal way.
   const pageVisible = () => document.visibilityState === 'visible';
+  // Tell the background as soon as the page is hidden or shown again, so
+  // keys already on their way stop (runtime/trustedInput.js).
+  const reportVisibility = () => {
+    try {
+      api.runtime.sendMessage({ type: 'visibility', hidden: !pageVisible() })?.catch?.(() => {});
+    } catch {
+      // the extension was reloaded; nothing to tell
+    }
+  };
+  document.addEventListener('visibilitychange', reportVisibility);
+  reportVisibility();
 
   async function input(op, args) {
     if (!pageVisible()) return false;

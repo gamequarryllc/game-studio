@@ -76,8 +76,23 @@ function withTimeout(promise, ms, what) {
 const STALL_REST_MS = 10 * 60 * 1000;
 const stalledUntil = new Map(); // tabId -> time
 
+// Tabs whose page reported itself hidden (content/page.js). The page checks
+// before asking for input, but a window can be covered or minimized while a
+// search is being typed: every command checks again, so typing stops at the
+// next key and the session goes on the normal way (threat map round 3).
+const hiddenTabs = new Set();
+
+export function setPageHidden(tabId, hidden) {
+  if (!Number.isInteger(tabId)) return;
+  if (hidden) hiddenTabs.add(tabId);
+  else hiddenTabs.delete(tabId);
+}
+
 async function send(tabId, method, params) {
   if (!(await isNoiseTab(tabId))) throw new Error('not the noise tab');
+  // A key or button already down is still let up, so nothing stays pressed.
+  const release = params?.type === 'keyUp' || params?.type === 'mouseReleased';
+  if (hiddenTabs.has(tabId) && method.startsWith('Input.') && !release) throw new Error('page hidden');
   if ((stalledUntil.get(tabId) || 0) > Date.now()) throw new Error('real input is resting on this tab');
   try {
     return await withTimeout(api.debugger.sendCommand({ tabId }, method, params), COMMAND_TIMEOUT_MS, method);
@@ -98,6 +113,7 @@ async function ensureAttached(tabId) {
 }
 
 export async function detach(tabId) {
+  hiddenTabs.delete(tabId);
   if (!attached.has(tabId)) return;
   attached.delete(tabId);
   pointer.delete(tabId);
