@@ -928,7 +928,7 @@
       "id": "noise-active-weeks",
       "area": "Timing",
       "finding": "Human activity comes in bursts separated by long quiet stretches rather than at a steady rate (Barabasi 2005: heavy-tailed waiting times between actions). In round 31's judge views (user A, 12 months) 68-70% of weeks held none of the owner's searches against 2-4% for the fakes, the fakes' week-to-week spread was a third of the owner's, and strict judges kept naming a fake stream that 'runs at the same rate in every window', even through months the owner was quiet (rounds 35, 36 and the round 31 fresh write).",
-      "ourValue": "activeWeeks(): share of whole weeks in the local pre-install history with at least one search, and the mean run of active weeks (user A stand-in: 0.58, 3.5 weeks; a user with fewer than 10 searches gets nothing). Round 37 knob (volume.js VOLUME.weeks, off until judged): the noise runs as a two-state chain over weeks since install at that share and run length, starting active; active weeks run at 1/share of the usual mean so the year's total is unchanged; share floored at 0.25 (our assumption). It never looks at the user's current activity. In simulation (user A, 4 draws) weeks with no persona search rose from 0-8% to 27-38%.",
+      "ourValue": "activeWeeks(): share of whole weeks in the local pre-install history with at least one search, and the mean run of active weeks (user A stand-in: 0.58, 3.5 weeks; a user with fewer than 10 searches gets nothing). Round 37 knob (volume.js VOLUME.weeks, off until judged): the noise runs as a two-state chain over weeks since install at that share and run length, starting active; active weeks run at 1/share of the usual mean so the year's total is unchanged; share floored at 0.25 (our assumption). It never looks at the user's current activity. In simulation (user A, 4 draws) weeks with no persona search rose from 0-8% to 27-38%. Round 37 (judged 2026-12-12): hide 7 of 8, mask 1 of 4, no gain over the baseline; the random quiet weeks did not line up with the owner's, so more persona searches landed in the owner's quiet months (57% to 70%). Not kept: VOLUME.weeks.on stays false.",
       "kind": "tuning",
       "sources": [
         {
@@ -936,7 +936,7 @@
           "url": "https://doi.org/10.1038/nature03459"
         }
       ],
-      "verified": "cited 2026-12-12 (direction only; no number taken from the paper)",
+      "verified": "cited 2026-12-12 (direction only; no number taken from the paper); judged round 37, not kept",
       "usedIn": [
         {
           "file": "extension/engine/userStyle.js",

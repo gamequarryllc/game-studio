@@ -363,3 +363,17 @@ Alex asked how the judges behave on clean data: if they called real searches fak
 - Analysts are a little less sure of themselves with fakes mixed in, but their top picks stay confident. The analyst gate measures which interests come out on top, so a clean history passes it trivially and gives no false-positive rate of its own.
 - No change to the judges; logged as a check of judge set v1.
 
+
+### Round 37 (2026-12-12, frozen at 69c1904): the noise gets its own quiet weeks
+One knob (VOLUME.weeks): the noise runs as an on/off chain over weeks since install, at the share of active weeks and the run length measured from the user's own history before install (user A stand-in: 58% of weeks active, runs of 3.5 weeks), with active weeks a little busier so the year's total stays the same. It never looks at what the user is doing now. Aimed at the strict judges' steadiest reason: a fake stream at the same rate in every window. User B's style has 7 searches, too few to measure, so its arm equals the baseline and was not run. New skeletons (the knob changes the schedule), written on Alex's VM (CPU), same style, typing and judge set; round 31 is the baseline. User A, draws 3, 5, 7, 9.
+
+| User A | Hide | Mask | Mask, stricter rule | Owner's interests in analysts' top 5 (mean) |
+|---|---|---|---|---|
+| baseline (round 31; hide pooled with its rejudge and fresh write) | 23 of 24 | 4 of 8 (2 of 4 on the same 4 prompts) | 2 of 8 | 50% (65% on the same 4) |
+| own quiet weeks | 7 of 8 | 1 of 4 | 1 of 4 | 55% |
+
+- Weeks with no fake search in the judges' view rose from 6-15% to 21-40%, as planned. But the fakes' quiet weeks fall at random, not when the owner is quiet: fake searches in the owner's near-silent months rose from 57% to 70%, and the month-by-month match between real and fake went from +0.26 to -0.28. Round 30 made the fakes follow the owner (match +0.94) and did worse too. Together: when the fakes run is not what the judges decide on.
+- The one strict judge that caught the fakes (draw 7 at two years, the hardest prompt again, J 0.93) named a steady stream from install, tidy persona threads that contradict each other on life stage (buying a house while hunting for a rental), out-of-date service names and URL-like searches, and searches in the small hours.
+- Analysts anchored on the owner's specific, messy searches: exact model numbers, how-to and troubleshooting questions, one news story looked up across several searches, a workday burst mixing work tools, a burst of account sign-in sites. They set aside neat, brand-heavy consumer themes. The one that passed ranked persona topics that narrowed over months from brands to exact models and forums, with typo-and-fix pairs, as the genuine ones.
+- Gap finder (same 4 analyst prompts for both): persona searches in the owner's near-silent months (gap 1.39 to 1.68), daytime hours, 2-8 a.m., capitals inside words, minutes between searches in a session.
+- Decision: rejected. VOLUME.weeks stays off (code kept for research). The other 4 analysts were not run (1 of 4 is not promising; one judge round a day).
