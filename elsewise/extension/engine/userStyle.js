@@ -189,6 +189,27 @@ export function dayDispersion(times, spanDays) {
   return m > 0 ? v / m : null;
 }
 
+/**
+ * How the user's searching comes and goes from week to week (round 37): the
+ * share of whole 7-day weeks in the span with at least one search, and the
+ * mean length in weeks of a run of active weeks. times: ms of each search.
+ * Null with fewer than 10 searches or under 4 whole weeks.
+ */
+export function activeWeeks(times, spanDays) {
+  if (!times?.length || times.length < 10 || !(spanDays >= 28)) return null;
+  const end = Math.max(...times);
+  const n = Math.floor(spanDays / 7);
+  const on = new Array(n).fill(false);
+  for (const t of times) {
+    const w = Math.floor((end - t) / (7 * 864e5));
+    if (w < n) on[w] = true;
+  }
+  const active = on.filter(Boolean).length;
+  let runs = 0;
+  for (let i = 0; i < n; i++) if (on[i] && (i === 0 || !on[i - 1])) runs++;
+  return { share: active / n, run: runs ? active / runs : n, weeks: n };
+}
+
 /** Blend the user's measured style with the population defaults. */
 export function targetStyle(user) {
   const w = user?.n ? user.n / (user.n + PRIOR_N) : 0;

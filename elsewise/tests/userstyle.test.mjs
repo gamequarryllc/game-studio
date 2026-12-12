@@ -4,7 +4,7 @@ import { makeRng } from '../extension/engine/rng.js';
 import { generatePersona } from '../extension/engine/personas.js';
 import { planSession, pickFragment, FRAGMENTS, PACE, searchGapsFor } from '../extension/engine/planner.js';
 import { blockedTermList } from '../extension/engine/text.js';
-import { queryFromUrl, measureStyle, targetStyle, writerStyle, headWord, POPULATION_STYLE, singleShare, fragmentShare, hostLabels, searchGaps } from '../extension/engine/userStyle.js';
+import { queryFromUrl, measureStyle, targetStyle, writerStyle, headWord, POPULATION_STYLE, singleShare, fragmentShare, hostLabels, searchGaps, activeWeeks } from '../extension/engine/userStyle.js';
 import { loadData } from './helpers.mjs';
 
 const data = loadData();
@@ -170,4 +170,17 @@ test('time between searches in a sitting is measured, and followed only when swi
   } finally {
     PACE.on = false;
   }
+});
+
+test('active weeks: share of whole weeks with a search and their run length (round 37)', () => {
+  const W = 7 * 864e5;
+  const end = Date.UTC(2026, 11, 5);
+  // 8 weeks: active, active, quiet, active, quiet, quiet, active, active (newest first)
+  const times = [0, 1, 3, 6, 7].flatMap((w) => [end - w * W - 1000, end - w * W - 2000]);
+  const a = activeWeeks(times, 56);
+  assert.equal(a.weeks, 8);
+  assert.equal(a.share, 5 / 8);
+  assert.equal(a.run, 5 / 3);
+  assert.equal(activeWeeks(times.slice(0, 9), 56), null); // too few searches
+  assert.equal(activeWeeks(times, 21), null); // too short
 });

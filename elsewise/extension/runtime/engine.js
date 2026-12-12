@@ -15,7 +15,7 @@ import { MODEL, sampleDwellSeconds, scrollPlan, sampleSerpClicks } from '../engi
 import { generatePersona, evolvePersona, isRetired, describePersona, typingHabits, regionCities, accountArcIds } from '../engine/personas.js';
 import { samplePace, pointerHabits, readingPointerPlan } from '../engine/humanInput.js';
 import { SUGGEST, suggestPrefix, pickSuggestion, readSuggestionsInPage } from '../engine/suggest.js';
-import { dailyBudget, drawDay, sessionChance } from '../engine/volume.js';
+import { dailyBudget, drawDay, sessionChance, noiseWeek } from '../engine/volume.js';
 import { dailyMinutes, dayMinutes, minutesAllowStart } from '../engine/budget.js';
 import { planDay, planSession, searchUrl, styleHours } from '../engine/planner.js';
 import { blockedTermList, urlMatches, isBlocked, tokens } from '../engine/text.js';
@@ -181,7 +181,9 @@ async function ensureDayPlan(settings, now, limitsTotal = 60) {
     if (!s.dayPlan || s.dayPlan.date !== today) s.dayPlan = { date: today, items: [], planned: [] };
     if (!s.counters || s.counters.date !== today) {
       // Today's search budget: grows from your own rate (engine/volume.js).
-      const mean = dailyBudget(settings.volume, s.userStyle?.perDay, s.installedAt, now, limitsTotal);
+      // Round 37 knob (off): the noise's own active and quiet weeks.
+      if (settings.volume !== 'max') s.noiseWeek = noiseWeek(rng, s.noiseWeek, Math.floor((now - s.installedAt) / (7 * DAY)), s.userStyle?.weeks);
+      const mean = Math.min(limitsTotal, dailyBudget(settings.volume, s.userStyle?.perDay, s.installedAt, now, limitsTotal) * (s.noiseWeek?.factor ?? 1));
       const budget = settings.volume === 'max' ? limitsTotal : drawDay(rng, mean, s.userStyle?.dispersion);
       // One activity budget for everything personas do (engine/budget.js):
       // your own active minutes, grown like the search budget, and busy or

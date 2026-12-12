@@ -26,7 +26,37 @@ export const VOLUME = {
   // last `days` days against their usual rate, between `floor` and `cap`.
   // The numbers are our assumption.
   follow: { on: false, days: 14, floor: 0.1, cap: 2 },
+  // Round 37 knob (research, off until judged). Judges keep naming a steady
+  // fake stream that runs at the same rate in every window; in round 31's
+  // judge views 68-70% of weeks held none of the owner's searches against
+  // 2-4% for the fakes. With 'on', the noise has its own active and quiet
+  // weeks: a two-state chain over weeks since install, at the user's own
+  // share of active weeks and run length, measured locally before install
+  // (userStyle.js activeWeeks). It never looks at what the user is doing now
+  // (Alex: personas keep their own pace). Active weeks run at 1/share of the
+  // usual mean so the year's total stays the same. Without a measurement
+  // nothing changes. minShare is our assumption.
+  weeks: { on: false, minShare: 0.25 },
 };
+
+/**
+ * Round 37 knob: this week's state for the noise ({ week, on, factor }),
+ * from the last one. week: whole weeks since install. The chain starts
+ * active at install and moves one step per week: an active run ends with
+ * chance 1/run, a quiet one with the chance that keeps the user's share.
+ * factor scales the day's mean (0 on a quiet week).
+ */
+export function noiseWeek(rng, prev, week, measured) {
+  const W = VOLUME.weeks;
+  if (!W.on || !measured || !(measured.share > 0) || measured.share >= 1) return { week, on: true, factor: 1 };
+  const share = Math.max(W.minShare, measured.share);
+  const leave = 1 / Math.max(1, measured.run || 1);
+  const enter = Math.min(1, (leave * share) / (1 - share));
+  if (prev && prev.week === week && prev.factor != null) return prev;
+  let on = prev && prev.week <= week ? prev.on : true;
+  for (let w = prev && prev.week <= week ? prev.week : 0; w < week; w++) on = on ? !rng.chance(leave) : rng.chance(enter);
+  return { week, on, factor: on ? 1 / share : 0 };
+}
 
 /**
  * Round 30 knob: how much of the day's budget to use, from the user's own

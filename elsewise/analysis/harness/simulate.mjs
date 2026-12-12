@@ -15,7 +15,7 @@ import { planDay, planSession, FOCUS, HOUR_FIT, ARC, styleHours } from '../../ex
 import { rememberNames, rememberSearches, LEARN } from '../../extension/engine/learn.js';
 import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL } from '../../extension/engine/behavior.js';
 import { blockedTermList } from '../../extension/engine/text.js';
-import { dailyBudget, drawDay, sessionChance, followFactor, VOLUME } from '../../extension/engine/volume.js';
+import { dailyBudget, drawDay, sessionChance, followFactor, noiseWeek, VOLUME } from '../../extension/engine/volume.js';
 import { dailyMinutes, dayMinutes, minutesAllowStart } from '../../extension/engine/budget.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -47,6 +47,8 @@ const ownPerDay = args['follow-own'] ? JSON.parse(readFileSync(args['follow-own'
 if (args.follow === 'on') VOLUME.follow.on = true;
 // --arc-share X: research only (round 33). Share of sessions a running storyline takes (planner.js ARC.share).
 if (args['arc-share'] != null) ARC.share = Number(args['arc-share']);
+// --weeks: research only (round 37). The noise's own active and quiet weeks (volume.js VOLUME.weeks), from the style's measured weeks.
+if (args.weeks === 'on' || args.weeks === true) VOLUME.weeks.on = true;
 const localDay = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone });
 const ownRecent = (dayStart) => {
   if (!ownPerDay) return null;
@@ -125,6 +127,10 @@ for (let k = 0; k < installs; k++) {
   const homeCity = rng.weighted(regionCities(data.population, timeZone)); // engine.js: one home area per install
   const count = rng.int(...personaRange);
   const ramp = rng.int(14, 28);
+  // Round 37: the week chain has its own random stream, so with the knob off
+  // the run is byte for byte the same as before.
+  const weekRng = makeRng(hashString(`${install}:${seed0}:weeks`));
+  let week = null;
   for (let d = 0; d < days; d++) {
     const dayStart = start + d * DAY;
     if (schedule) {
@@ -148,7 +154,8 @@ for (let k = 0; k < installs; k++) {
     // single searches thinned at random afterwards. --volume full = old behaviour.
     const capTotal = data.guardrails.limits.maxSearchesPerDayTotal;
     const level = args.volume || 'natural';
-    const mean = dailyBudget(level, userStyle?.perDay, start, dayStart, capTotal) * followFactor(ownRecent(dayStart), userStyle?.perDay) * volumeScale;
+    week = noiseWeek(weekRng, week, Math.floor((dayStart - start) / (7 * DAY)), userStyle?.weeks);
+    const mean = Math.min(capTotal, dailyBudget(level, userStyle?.perDay, start, dayStart, capTotal) * week.factor) * followFactor(ownRecent(dayStart), userStyle?.perDay) * volumeScale;
     const budget = level === 'full' ? Infinity : drawDay(rng, mean, userStyle?.dispersion);
     const burst = level === 'full' ? 1 : budget / Math.max(1, mean);
     let usedTotal = 0;
