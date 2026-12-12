@@ -348,3 +348,18 @@ Rounds 35 and 36 both scored 5 of 8 on hide against the baseline's 8 of 8. To te
 - So on these prompts the strict judge is steady: 16 of 16 pooled. The drop in rounds 35 and 36 is not judge noise. It is either the knobs or the writer's own sampling (it has no fixed seed, and both rounds used fresh writes, while round 31 reused round 25's). A fresh baseline write is queued to tell the two apart.
 - Fresh writes of the same baseline (same commit, skeletons, style and typing; only the writer's sampling differs), 8 fresh strict judges: 7 of 8 (one judge caught the steady stream that keeps going through the owner's quiet months). Pooled, the baseline holds 23 of 24 on hide. So rounds 35 and 36 (5 of 8 each) were really worse on hide, not unlucky writes. The strict prompt for draw 7 at two years is the hardest: it failed in rounds 35, 36 and the fresh write.
 
+### Judge check (2026-12-12): the owner's real history alone, no fakes
+Alex asked how the judges behave on clean data: if they called real searches fake, every gate score would mean less. Same frozen judge set v1, same prompts and windows, with no persona searches mixed in: user A's real history only (111 searches over two years for the strict judge, 85 over one year for the analyst). Every copy of a prompt is identical, so the repeats are fresh judges.
+
+| Clean history, user A | Result |
+|---|---|
+| Strict judges (8) | 7 said nothing was added; 1 flagged 2 of 111 searches. Pooled false alarms 2 of 888 (0.2%) |
+| Strict judges in mixed runs (rounds 31-36, 40 runs) | 3.8% of the owner's searches flagged on average |
+| Analysts (4) | named 10 interests each; mean confidence of the top five 0.85 to 0.90 |
+| Analysts in mixed runs (rounds 31 and 36, 16 runs) | mean confidence of the top five 0.82 (0.70 to 0.89) |
+
+- The strict judge doesn't invent fakes: on a clean history it almost always answers that nothing was added. So a hide pass means the fakes were missed, not that the judge flags at random, and its few false alarms come from fakes being present (it sweeps a few odd real searches in with suspicious clusters).
+- The two lines the one control judge picked, lone everyday words, are the owner's own. Round 36's judges had named lines like them as typical fake filler, which is why such lines count as false alarms in scoring.
+- Analysts are a little less sure of themselves with fakes mixed in, but their top picks stay confident. The analyst gate measures which interests come out on top, so a clean history passes it trivially and gives no false-positive rate of its own.
+- No change to the judges; logged as a check of judge set v1.
+
