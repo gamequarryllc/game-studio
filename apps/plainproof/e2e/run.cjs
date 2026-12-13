@@ -302,6 +302,7 @@ async function main() {
       await h.visible('error-name');
       await h.fill('field-value', 'abc');
       await assert.doesNotReject(page.getByText('Enter an amount, like 1,299.50').first().waitFor({ timeout: 3000 }));
+      await h.tap('form-more'); // price paid is one of the optional details, folded away at first
       await h.fill('field-paid', '1000000000');
       await assert.doesNotReject(page.getByText('That is more than the app can hold.').first().waitFor({ timeout: 3000 }));
       await h.shot('08-form-errors');

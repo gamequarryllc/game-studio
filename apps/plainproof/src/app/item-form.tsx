@@ -8,7 +8,7 @@ import { displayYmd, toYmd } from '@/domain/dates';
 import { readReceipt, serialCandidates } from '@/domain/scan';
 import { canAddItem } from '@/domain/limits';
 import { centsToInput, formatMoney, parseMoney, tidyMoneyInput } from '@/domain/money';
-import { CATEGORIES, CATEGORY_LABELS, CONDITIONS, CONDITION_LABELS, LIMITS, type Category, type Condition, type Photo } from '@/domain/types';
+import { CATEGORIES, CATEGORY_LABELS, CONDITIONS, CONDITION_LABELS, LIMITS, SERIAL_CATEGORIES, type Category, type Condition, type Photo } from '@/domain/types';
 import { success, warning } from '@/platform/haptics';
 import { importPhoto, photoFileUri } from '@/platform/photos';
 import { canScan, readTextIn } from '@/platform/textScan';
@@ -42,6 +42,17 @@ function moneyError(text: string): string | null {
   return parsed.reason === 'too-large' ? 'That is more than the app can hold.' : 'Enter an amount, like 1,299.50';
 }
 
+/** Whether a draft has anything in the optional details, so the form opens them rather than hiding what's there. */
+function hasDetails(d: ItemDraft): boolean {
+  return (
+    d.receipts.length > 0 ||
+    d.pricePaidCents !== null ||
+    d.purchaseDate !== null ||
+    [d.purchasedFrom, d.brand, d.model, d.serial, d.notes].some((t) => t.trim() !== '') ||
+    d.warrantyUntil !== null
+  );
+}
+
 export default function ItemForm() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
@@ -60,6 +71,8 @@ export default function ItemForm() {
   const [paidText, setPaidText] = useState(moneyText(initial.pricePaidCents));
   const [yearText, setYearText] = useState(initial.yearBought === null ? '' : String(initial.yearBought));
   const [showErrors, setShowErrors] = useState(false);
+  /** The optional details: open from the start when an item being edited already has some. */
+  const [more, setMore] = useState(() => hasDetails(initial));
   /** When the form opened: "today" for the purchase date check. */
   const [openedAt] = useState(() => Date.now());
   const [importing, setImporting] = useState<'photos' | 'receipts' | null>(null);
@@ -70,6 +83,7 @@ export default function ItemForm() {
 
   const set = <K extends keyof ItemDraft>(key: K, value: ItemDraft[K]) => setDraft((d) => ({ ...d, [key]: value }));
   const room = doc.rooms.find((r) => r.id === draft.roomId);
+  const serialSuggested = draft.category !== null && SERIAL_CATEGORIES.includes(draft.category) && draft.serial.trim() === '';
   const nameMissing = draft.name.trim() === '';
   const valueProblem = moneyError(valueText);
   const paidProblem = moneyError(paidText);
@@ -253,6 +267,8 @@ export default function ItemForm() {
     const paid = parseMoney(paidText);
     if (nameMissing || !room || !value.ok || !paid.ok || futureDate || yearProblem) {
       setShowErrors(true);
+      // The problem may be in the details further down: show them.
+      if (!paid.ok || futureDate) setMore(true);
       warning();
       if (nameMissing) scroll.current?.scrollTo({ y: 0, animated: true });
       return;
@@ -320,7 +336,8 @@ export default function ItemForm() {
           onRemove={(id) => removePhoto('photos', id)}
         />
 
-        <Card style={{ marginTop: space.l }}>
+        <SectionLabel>What your insurer asks for</SectionLabel>
+        <Card>
           <View style={{ paddingHorizontal: space.l, paddingVertical: 10 }}>
             <TextInput
               testID="field-name"
@@ -345,124 +362,150 @@ export default function ItemForm() {
           <Divider />
           <PickRow testID="field-room" label="Room" value={room?.name ?? null} placeholder="Choose" onPress={pickRoom} />
           <Divider />
-          <PickRow testID="field-category" label="Category" value={draft.category ? CATEGORY_LABELS[draft.category] : null} placeholder="None" onPress={pickCategory} />
+          <PickRow testID="field-category" label="Kind of thing" value={draft.category ? CATEGORY_LABELS[draft.category] : null} placeholder="Choose" onPress={pickCategory} />
           <Divider />
-          <PickRow testID="field-condition" label="Condition" value={draft.condition ? CONDITION_LABELS[draft.condition] : null} placeholder="Not stated" onPress={pickCondition} />
-        </Card>
-
-        <SectionLabel>What it’s worth</SectionLabel>
-        <Card>
+          <FormRow label="How many">
+            <Stepper testID="field-quantity" value={draft.quantity} max={LIMITS.quantity} onChange={(n) => set('quantity', n)} />
+          </FormRow>
+          <Divider />
           <TextRow
             testID="field-value"
-            label="Value"
+            label="Cost to replace"
             value={valueText}
             onChangeText={setValueText}
             onBlur={() => setValueText((t) => tidyMoneyInput(t))}
-            placeholder="Cost to replace one"
+            placeholder="Today’s price for one"
             suffix={doc.settings.currency}
             keyboardType="decimal-pad"
             error={showErrors || valueText !== '' ? valueProblem : null}
           />
           <Divider />
-          <FormRow label="How many">
-            <Stepper testID="field-quantity" value={draft.quantity} max={LIMITS.quantity} onChange={(n) => set('quantity', n)} />
-          </FormRow>
-        </Card>
-        <Footnote>Your best estimate is fine. If you leave this empty, the price you paid is used instead.</Footnote>
-
-        <SectionLabel>Make and model</SectionLabel>
-        <Card>
-          <TextRow testID="field-brand" label="Brand" value={draft.brand} onChangeText={(t) => set('brand', t)} placeholder="Optional" maxLength={LIMITS.short} autoCapitalize="words" />
-          <Divider />
-          <TextRow testID="field-model" label="Model" value={draft.model} onChangeText={(t) => set('model', t)} placeholder="Optional" maxLength={LIMITS.short} autoCapitalize="characters" autoCorrect={false} />
-          <Divider />
-          <TextRow testID="field-serial" label="Serial number" value={draft.serial} onChangeText={(t) => set('serial', t)} placeholder="Optional" maxLength={LIMITS.short} autoCapitalize="characters" autoCorrect={false} />
-          {canScan ? (
-            <>
-              <Divider />
-              <Row testID="scan-serial" title={scanning === 'serial' ? 'Reading the label…' : 'Read it off the label'} tint onPress={() => void scanSerial()} />
-            </>
-          ) : null}
-        </Card>
-        <Footnote>The serial number is usually on a label on the back or underside. Police and insurers ask for it after a theft.</Footnote>
-
-        <SectionLabel>When you bought it</SectionLabel>
-        <Card>
-          <FormRow label="Date" error={futureDate ? 'That date hasn’t happened yet.' : null}>
-            <DateField testID="field-date" value={draft.purchaseDate} onChange={(ymd) => set('purchaseDate', ymd)} />
-          </FormRow>
-          {draft.purchaseDate ? null : (
-            <>
-              <Divider />
-              <TextRow
-                testID="field-year"
-                label="Or the year, roughly"
-                value={yearText}
-                onChangeText={(t) => {
-                  const digits = t.replace(/\D/g, '').slice(0, 4);
-                  setYearText(digits);
-                  set('yearBought', digits.length === 4 ? Number(digits) : null);
-                }}
-                placeholder="Like 2019"
-                keyboardType="number-pad"
-                maxLength={4}
-                error={showErrors || yearText.length === 4 ? yearProblem : null}
-              />
-            </>
+          {draft.purchaseDate ? (
+            <PickRow testID="field-bought" label="Bought" value={displayYmd(draft.purchaseDate)} placeholder="" onPress={() => setMore(true)} />
+          ) : (
+            <TextRow
+              testID="field-year"
+              label="Year bought"
+              value={yearText}
+              onChangeText={(t) => {
+                const digits = t.replace(/\D/g, '').slice(0, 4);
+                setYearText(digits);
+                set('yearBought', digits.length === 4 ? Number(digits) : null);
+              }}
+              placeholder="Roughly, like 2019"
+              keyboardType="number-pad"
+              maxLength={4}
+              error={showErrors || yearText.length === 4 ? yearProblem : null}
+            />
           )}
           <Divider />
-          <TextRow testID="field-shop" label="Bought from" value={draft.purchasedFrom} onChangeText={(t) => set('purchasedFrom', t)} placeholder="Optional" maxLength={LIMITS.short} autoCapitalize="words" />
-          <Divider />
-          <TextRow
-            testID="field-paid"
-            label="Price paid"
-            value={paidText}
-            onChangeText={setPaidText}
-            onBlur={() => setPaidText((t) => tidyMoneyInput(t))}
-            placeholder="Optional"
-            suffix={doc.settings.currency}
-            keyboardType="decimal-pad"
-            error={showErrors || paidText !== '' ? paidProblem : null}
-          />
-          <Divider />
-          <FormRow label="Warranty until">
-            <DateField testID="field-warranty" label="Warranty until" future value={draft.warrantyUntil} onChange={(ymd) => set('warrantyUntil', ymd)} />
-          </FormRow>
+          <PickRow testID="field-condition" label="Condition" value={draft.condition ? CONDITION_LABELS[draft.condition] : null} placeholder="Choose" onPress={pickCondition} />
         </Card>
-        <Footnote>Insurers ask how old each thing is: a date, or even a rough year, gives the report an age. A warranty can pay for a repair the insurer won’t.</Footnote>
+        <Footnote>
+          Insurers start from what it costs to buy it again today, then take off wear for its age and condition until you replace it. Your best guess is fine. If you leave the cost empty, the price you paid is used.
+        </Footnote>
 
-        <SectionLabel>Receipt</SectionLabel>
-        <PhotoStrip
-          testID="receipts"
-          photos={draft.receipts}
-          busy={importing === 'receipts'}
-          addLabel="Add the receipt"
-          icon="receipt"
-          max={LIMITS.receiptsPerItem}
-          onAdd={() => addPhotos('receipts')}
-          onRemove={(id) => removePhoto('receipts', id)}
-        />
-        {canScan && draft.receipts.length > 0 ? (
-          <Card style={{ marginTop: space.m }}>
-            <Row testID="scan-receipt" title={scanning === 'receipt' ? 'Reading the receipt…' : 'Fill in the date, price and shop from it'} tint onPress={() => void scanReceipt()} />
+        {more ? (
+          <>
+            <SectionLabel>Proof you owned it</SectionLabel>
+            <PhotoStrip
+              testID="receipts"
+              photos={draft.receipts}
+              busy={importing === 'receipts'}
+              addLabel="Add the receipt"
+              icon="receipt"
+              max={LIMITS.receiptsPerItem}
+              onAdd={() => addPhotos('receipts')}
+              onRemove={(id) => removePhoto('receipts', id)}
+            />
+            {canScan && draft.receipts.length > 0 ? (
+              <Card style={{ marginTop: space.m }}>
+                <Row testID="scan-receipt" title={scanning === 'receipt' ? 'Reading the receipt…' : 'Fill in the date, price and shop from it'} tint onPress={() => void scanReceipt()} />
+              </Card>
+            ) : null}
+            <Card style={{ marginTop: space.m }}>
+              <TextRow
+                testID="field-paid"
+                label="Price paid"
+                value={paidText}
+                onChangeText={setPaidText}
+                onBlur={() => setPaidText((t) => tidyMoneyInput(t))}
+                placeholder="Optional"
+                suffix={doc.settings.currency}
+                keyboardType="decimal-pad"
+                error={showErrors || paidText !== '' ? paidProblem : null}
+              />
+              <Divider />
+              <FormRow label="Exact date" error={futureDate ? 'That date hasn’t happened yet.' : null}>
+                <DateField testID="field-date" value={draft.purchaseDate} onChange={(ymd) => set('purchaseDate', ymd)} />
+              </FormRow>
+              <Divider />
+              <TextRow testID="field-shop" label="Bought from" value={draft.purchasedFrom} onChangeText={(t) => set('purchasedFrom', t)} placeholder="Optional" maxLength={LIMITS.short} autoCapitalize="words" />
+            </Card>
+            <Footnote>Insurers ask for receipts or other records that back up your figures. A bank or card statement works too.</Footnote>
+
+            <SectionLabel>Make and model</SectionLabel>
+            <Card>
+              <TextRow testID="field-brand" label="Brand" value={draft.brand} onChangeText={(t) => set('brand', t)} placeholder="Optional" maxLength={LIMITS.short} autoCapitalize="words" />
+              <Divider />
+              <TextRow testID="field-model" label="Model" value={draft.model} onChangeText={(t) => set('model', t)} placeholder="Optional" maxLength={LIMITS.short} autoCapitalize="characters" autoCorrect={false} />
+              <Divider />
+              <TextRow
+                testID="field-serial"
+                label="Serial number"
+                value={draft.serial}
+                onChangeText={(t) => set('serial', t)}
+                placeholder={serialSuggested ? 'Recommended' : 'Optional'}
+                maxLength={LIMITS.short}
+                autoCapitalize="characters"
+                autoCorrect={false}
+              />
+              {canScan ? (
+                <>
+                  <Divider />
+                  <Row testID="scan-serial" title={scanning === 'serial' ? 'Reading the label…' : 'Read it off the label'} tint onPress={() => void scanSerial()} />
+                </>
+              ) : null}
+            </Card>
+            <Footnote>
+              {serialSuggested
+                ? 'Worth adding for this kind of thing. State insurance guides say to record serial numbers for electronics and appliances, and police need one to trace a stolen item. It’s usually on a label on the back or underside.'
+                : 'The model helps the insurer price a like-for-like replacement. The serial number is usually on a label on the back or underside.'}
+            </Footnote>
+
+            <SectionLabel>Other</SectionLabel>
+            <Card>
+              <FormRow label="Warranty until">
+                <DateField testID="field-warranty" label="Warranty until" future value={draft.warrantyUntil} onChange={(ymd) => set('warrantyUntil', ymd)} />
+              </FormRow>
+            </Card>
+            <Footnote>A warranty can pay for a repair the insurer won’t.</Footnote>
+            <Card style={{ marginTop: space.m }}>
+              <TextInput
+                testID="field-notes"
+                accessibilityLabel="Notes"
+                value={draft.notes}
+                onChangeText={(t) => set('notes', t)}
+                placeholder="Notes: where the box is, who gave it to you"
+                placeholderTextColor={c.ink3}
+                selectionColor={c.green}
+                multiline
+                maxLength={LIMITS.notes}
+                style={[type.body, NO_OUTLINE, { color: c.ink, minHeight: 88, padding: space.l, textAlignVertical: 'top' }]}
+              />
+            </Card>
+          </>
+        ) : (
+          <Card style={{ marginTop: space.xl }}>
+            <Row
+              testID="form-more"
+              title="Add more details"
+              subtitle={serialSuggested ? 'Receipt, brand, model, serial number (recommended)' : 'Receipt, price paid, brand, model, serial number'}
+              chevron
+              onPress={() => setMore(true)}
+            />
           </Card>
-        ) : null}
-
-        <SectionLabel>Notes</SectionLabel>
-        <Card>
-          <TextInput
-            testID="field-notes"
-            accessibilityLabel="Notes"
-            value={draft.notes}
-            onChangeText={(t) => set('notes', t)}
-            placeholder="Condition, where the box is, who gave it to you"
-            placeholderTextColor={c.ink3}
-            selectionColor={c.green}
-            multiline
-            maxLength={LIMITS.notes}
-            style={[type.body, NO_OUTLINE, { color: c.ink, minHeight: 88, padding: space.l, textAlignVertical: 'top' }]}
-          />
-        </Card>
+        )}
 
         <View style={{ marginHorizontal: space.xl, marginTop: space.xxl, gap: space.s }}>
           <Button testID="form-save-bottom" label={editing ? 'Save changes' : 'Save item'} onPress={() => save(false)} />
