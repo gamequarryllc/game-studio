@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
-import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob, ACCOUNTS, leaveAccounts, takeAccounts, LASTING, leaveInterest, takeInterest } from '../../extension/engine/personas.js';
+import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob, ACCOUNTS, leaveAccounts, takeAccounts, LASTING, leaveInterest, takeInterest, AFTER } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
 import { planDay, planSession, FOCUS, HOUR_FIT, ARC, RETURNS, styleHours } from '../../extension/engine/planner.js';
 import { countSitting } from '../../extension/engine/written.js';
@@ -121,6 +121,12 @@ if (args['accounts-share'] != null) ACCOUNTS.share = +args['accounts-share'];
 // bench continues that persona's earlier searches (skeleton.py, writer.py).
 if (args.lasting === 'on') LASTING.on = true;
 if (args['lasting-carry'] != null) LASTING.carry = +args['lasting-carry'];
+// --after on [--after-share X] [--after-half DAYS]: research only (round 40 candidate, run as round 56, personas.js AFTER).
+// Tail rows carry afterOf: the storyline's own label, so the writer bench
+// continues that storyline's earlier searches (skeleton.py, writer.py).
+if (args.after === 'on') AFTER.on = true;
+if (args['after-share'] != null) AFTER.share = +args['after-share'];
+if (args['after-half'] != null) AFTER.halfLifeDays = +args['after-half'];
 // --interests A-B: research only. Interests a persona starts with (app: 5-12).
 if (args.interests) ALT_SELF.interests = String(args.interests).split('-').map(Number);
 // --lifetime A-B: research only. Days a persona lives before it retires (app: 60-270).
@@ -228,7 +234,7 @@ for (let k = 0; k < installs; k++) {
           const clicks = sampleSerpClicks(rng);
           const ranks = Array.from({ length: clicks }, () => pickRank(rng, MODEL.rankWeights.length) + 1);
           const dwell = ranks.map(() => sampleDwellSeconds(rng, { speed: p.habits.readSpeed }));
-          lines.push(JSON.stringify({ source: 'persona', user: `${install}:${p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell, label: plan.label, persona: `${p.name}, ${p.age}, ${p.lifeStage}`, names: (p.learned?.[plan.learnKey] || []).map((x) => x.term).slice(0, 6), ...(plan.stage === 'work' ? { stage: 'work' } : {}), ...(p.carried?.[plan.learnKey] ? { thread: lineOf[p.carried[plan.learnKey]] } : {}), ...(schedule ? { style: wording(userStyle) } : {}) }));
+          lines.push(JSON.stringify({ source: 'persona', user: `${install}:${p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell, label: plan.label, persona: `${p.name}, ${p.age}, ${p.lifeStage}`, names: (p.learned?.[plan.learnKey] || []).map((x) => x.term).slice(0, 6), ...(plan.stage === 'work' ? { stage: 'work' } : {}), ...(plan.stage === 'after' ? { stage: 'after', afterOf: plan.afterOf } : {}), ...(p.carried?.[plan.learnKey] ? { thread: lineOf[p.carried[plan.learnKey]] } : {}), ...(schedule ? { style: wording(userStyle) } : {}) }));
           // Same steps as the runtime: type the query, scan the results page
           // (engine.js: 35% of a dwell, at least 3 s), then for each click a
           // page load, the read, and Back.

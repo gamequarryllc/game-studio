@@ -642,6 +642,11 @@ EXAMPLES_PLAIN_WORK = [
     ("Work as a warehouse supervisor", ["kronos timecard approval", "osha forklift recertification", "uline pallet labels"]),
 ]
 WORK_ECHO = re.compile(r"(?i)\s(status( page)?|support( (portal|center))?|portal|login|sign in|help( center)?|knowledge base|api( docs)?|docs|documentation|ticket(ing)?( system)?|tutorial)$")
+# Round 40 candidate, run as round 56 (AFTER, extension personas.js): a storyline the persona finished
+# comes back now and then. Only the app's planner sends this stage, and only
+# with that knob on. Names only, as DEPTH v2 learned ("zola settings").
+STAGES["after"] = ("went ahead with it a while ago and lives with it now: names that come with having it, such as the exact one "
+                   "they ended up with, the app, service or shop its owners use, or the brand of something made for it; never new rival brands")
 
 # Round 36: analyst judges trusted interests that get more specific over the
 # months ("roth ira" then "roth ira calculator") and set aside persona topics
@@ -1002,7 +1007,7 @@ def allowed_years(year: int, month: int, interest: str = "") -> set:
 def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = None, style: Optional[Dict[str, Any]] = None,
           rng: Optional[random.Random] = None, year: Optional[int] = None, month: Optional[int] = None, interest: str = "",
           read: Optional[List[str]] = None, taken: Optional[List[str]] = None,
-          scores: Optional[Dict[str, float]] = None, work: bool = False, ask: bool = False) -> List[str]:
+          scores: Optional[Dict[str, float]] = None, work: bool = False, ask: bool = False, after: bool = False) -> List[str]:
     """The model's answer -> up to n clean searches (fewer if some are unusable).
     A short answer is topped up with names the persona read on pages about the
     interest and hasn't looked up yet (people search names they just saw:
@@ -1053,7 +1058,7 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
             continue
         if plain_words(q, in_names) or made_up_site(low, in_names):
             continue
-        if WRITER["depthStages"] and DEPTH_ECHO.search(q):
+        if (WRITER["depthStages"] or after) and DEPTH_ECHO.search(q):
             continue  # "zola settings" (round 36 freeze v1)
         if work and WORK_ECHO.search(q):
             continue  # "zendesk support portal" (round 40 freeze v1)
@@ -1210,6 +1215,8 @@ def write_session(server: Server, task: Dict[str, Any], style: Optional[Dict[str
         args["work"] = True  # round 40 freeze v2
     if ask_for(task, style):
         args["ask"] = True  # round 55 (ASK)
+    if task.get("stage") == "after":
+        args["after"] = True  # round 56: "rav4 settings" is the template look DEPTH v1 showed
     if re.fullmatch(r"\d{4}-\d{2}", str(task.get("month", ""))):  # the session's month (bench skeletons)
         args.update(year=int(task["month"][:4]), month=int(task["month"][5:]))
     scores = dict(getattr(server, "last_scores", {}) or {})
@@ -1421,8 +1428,11 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
         t1 = time.time()
         for task in tasks:
             # Round 45: an interest a retired persona handed on (skeleton
-            # "thread") continues that persona's earlier searches.
-            key = (task.get("thread") or task["persona"], task["interest"])
+            # "thread") continues that persona's earlier searches. Round 56
+            # (AFTER): a finished storyline's later sittings (skeleton
+            # "after_of") continue the storyline's own, as the app's learnKey
+            # (arc:<id>) does.
+            key = (task.get("thread") or task["persona"], task.get("after_of") or task["interest"])
             taken = [q for (p, i), qs in history.items() if i == task["interest"] and p != key[0] for q in qs]
             arc = any(pat.match(str(task["interest"])) for pat in arcs)
             task = dict(task, earlier=history.get(key, []), taken=taken, **({"arc": True} if arc and WRITER["intents"] else {}), **({} if arc else {"sittings": sittings.get(key, 0)}))

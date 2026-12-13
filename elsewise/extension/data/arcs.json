@@ -150,6 +150,7 @@
   {
    "id": "car-buying",
    "label": "Buying a {car_model}",
+   "after": {"label": "Owning a {car_model}"},
    "adLabels": [
     "autos & vehicles",
     "cars",
@@ -212,6 +213,7 @@
    "id": "home-buying",
    "group": "housing-own",
    "label": "Buying a first home",
+   "after": {"label": "Living in a first home"},
    "adLabels": [
     "real estate",
     "mortgages",
@@ -323,6 +325,7 @@
   {
    "id": "job-search",
    "label": "Looking for a {job_title} job",
+   "after": {"label": "Starting a new {job_title} job"},
    "adLabels": [
     "jobs",
     "careers",
@@ -379,6 +382,7 @@
   {
    "id": "dog-adoption",
    "label": "Getting a {dog_breed}",
+   "after": {"label": "Raising a {dog_breed}"},
    "adLabels": [
     "dogs",
     "pets",
@@ -439,6 +443,7 @@
    "id": "kitchen-remodel",
    "group": "housing-own",
    "label": "Remodeling the kitchen",
+   "after": {"label": "Living with the new kitchen"},
    "adLabels": [
     "home improvement",
     "kitchen remodeling",
@@ -495,6 +500,7 @@
   {
    "id": "small-business",
    "label": "Starting a small business",
+   "after": {"label": "Running a small business"},
    "adLabels": [
     "small business",
     "business services",
@@ -602,6 +608,7 @@
   {
    "id": "back-to-school",
    "label": "Going back to school for {degree}",
+   "after": {"label": "Studying for {degree}"},
    "adLabels": [
     "education",
     "online courses",
@@ -709,6 +716,7 @@
   {
    "id": "marathon",
    "label": "Training for a marathon",
+   "after": {"label": "Running after a first marathon"},
    "adLabels": [
     "running",
     "fitness",
@@ -765,6 +773,7 @@
    "id": "solar",
    "group": "housing-own",
    "label": "Putting solar on the house",
+   "after": {"label": "Living with solar panels"},
    "adLabels": [
     "solar energy",
     "home improvement",

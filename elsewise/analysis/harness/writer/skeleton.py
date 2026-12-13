@@ -39,6 +39,8 @@ def make(src, dst):
             s["stage"] = "work"
         if r.get("thread") and "thread" not in s:  # round 45: an interest handed on by a retired persona (simulate --lasting on)
             s["thread"] = r["thread"]
+        if r.get("stage") == "after" and "stage" not in s:  # round 56 (AFTER): a finished storyline comes back (simulate --after on)
+            s["stage"], s["after_of"] = "after", r.get("afterOf")
         s["n"] += 1
     with open(dst, "w") as f:
         f.write("\n".join(json.dumps(x) for x in out.values()) + "\n")
