@@ -285,3 +285,11 @@ ul.fw { margin: 12px 0 0; padding: 0; list-style: none; display: grid; grid-temp
 ul.fw li { font-size: 13.5px; line-height: 1.5; color: var(--ink2); padding-top: 10px; border-top: 1px solid var(--rule-soft); }
 ul.fw li b { display: block; color: var(--ink); font-weight: 600; }
 @media (max-width: 760px) { ul.fw { grid-template-columns: 1fr; } }
+
+/* last-30-days recap */
+.recap-grid { display: grid; grid-template-columns: repeat(4, 1fr); margin: 10px 0 4px; border-top: 1px solid var(--rule); }
+.recap-grid > div { padding: 10px 12px 10px 0; }
+.recap-grid .v { font-family: var(--mono); font-size: 24px; }
+ul.recap-notes { margin: 8px 0 10px; padding-left: 18px; font-size: 14px; color: var(--ink2); line-height: 1.55; }
+ul.recap-notes li::marker { color: var(--ink3); }
+.recap a { font-weight: 500; font-size: 14px; }

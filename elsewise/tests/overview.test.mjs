@@ -97,3 +97,21 @@ test('first-week card shows days 1-7 only and hides once dismissed', () => {
   assert.equal(firstWeekDay({ installedAt: t0, now: t0 + 7.5 * 86400000 }), 0);
   assert.equal(firstWeekDay({ installedAt: t0, now: t0 + 1000, dismissed: true }), 0);
 });
+
+import { recap } from '../extension/ui/overview.js';
+
+test('30-day recap waits two weeks, then sums the window and names who came and went', () => {
+  const DAY = 86400000;
+  const now = new Date(2026, 11, 13, 12).getTime();
+  const iso = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  assert.equal(recap({ state: { installedAt: now - 5 * DAY }, now }), null);
+  const state = {
+    installedAt: now - 60 * DAY,
+    daily: { [iso(now - 2 * DAY)]: { sessions: 3, searches: 5, pages: 20, captchas: 1 }, [iso(now - 10 * DAY)]: { sessions: 2, searches: 4 }, [iso(now - 45 * DAY)]: { sessions: 9, searches: 9 } },
+    personas: [{ name: 'Ana', createdAt: now - 60 * DAY }, { name: 'Ben', createdAt: now - 8 * DAY }],
+    retired: [{ name: 'Cy', createdAt: now - 60 * DAY, retiredAt: now - 8 * DAY }, { name: 'Di', createdAt: now - 60 * DAY, retiredAt: now - 40 * DAY }],
+  };
+  const r = recap({ state, now });
+  assert.equal(r.sessions, 5); assert.equal(r.searches, 9); assert.equal(r.captchas, 1); assert.equal(r.activeDays, 2); assert.equal(r.days, 30);
+  assert.deepEqual(r.started, ['Ben']); assert.deepEqual(r.retired, ['Cy']);
+});

@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS, emptyState, emptyMeasurement, localDate } from '../ru
 import { labelTopics, realInterestShare, profileDrift, adRelevance, trend } from '../measure/metrics.js';
 import { normalize, labelMatches } from '../engine/text.js';
 import { treeLayout, RINGS } from './tree.js';
-import { journey, planRows, drift, safetyRecord, countdown, GOAL_DAY, profileChanges, attention, tomorrowAt, pausedTitle, firstWeekDay } from './overview.js';
+import { journey, planRows, drift, safetyRecord, countdown, GOAL_DAY, profileChanges, attention, tomorrowAt, pausedTitle, firstWeekDay, recap } from './overview.js';
 
 const DONATE_URL = 'https://github.com/sponsors/'; // placeholder until a donation page exists
 const DAY = 86400000;
@@ -247,6 +247,27 @@ function renderFirstWeek(now) {
       item('Little seems to happen.', 'A few short sessions a day at first, about as much as you browse. Today\'s plan below shows each one.')));
 }
 
+// After two weeks: a plain look back, for people who stopped watching daily.
+function renderRecap(now) {
+  const r = recap({ state: S.state, now });
+  const el = $('ov-recap');
+  el.style.display = r ? '' : 'none';
+  if (!r) return;
+  const names = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0]);
+  const cell = (v, t) => h('div', {}, h('div', { class: 'v' }, String(v)), h('div', { class: 'muted' }, t));
+  const lines = [];
+  lines.push(r.started.length || r.retired.length
+    ? `${r.retired.length ? `${names(r.retired)} retired` : ''}${r.retired.length && r.started.length ? ' and ' : ''}${r.started.length ? `${names(r.started)} took over` : ''}. New faces keep the decoys from settling into a pattern.`
+    : `Same personas all month (${names(r.current) || 'none yet'}). Each one retires after a while and someone new takes over.`);
+  lines.push(r.captchas ? `${r.captchas} bot check${r.captchas > 1 ? 's' : ''}. ${r.captchas > 1 ? 'Each time it' : 'It'} stopped and rested, and never tried to solve ${r.captchas > 1 ? 'them' : 'it'}.` : 'No bot checks.');
+  if (r.activeDays < Math.min(r.days, 30) * 0.6) lines.push(`Sessions ran on ${r.activeDays} of ${r.days} days. Quiet days usually mean the browser was closed, the computer was asleep, or it was paused.`);
+  fill(el,
+    h('div', { class: 'label' }, `Last ${r.days} days`),
+    h('div', { class: 'recap-grid' }, cell(r.sessions, 'sessions'), cell(r.searches, 'searches'), cell(r.pages, 'pages read'), cell(`${(r.bytes / 1e6).toFixed(0)} MB`, 'data used')),
+    h('ul', { class: 'recap-notes' }, lines.map((t) => h('li', {}, t))),
+    h('a', { href: '#measurement' }, 'Is your profile changing? See the weekly reads'));
+}
+
 function renderOverview(now) {
   const st = S.state;
   const m = S.measurement;
@@ -275,6 +296,7 @@ function renderOverview(now) {
     h('div', { class: 's' }, a.text, a.command ? h('code', {}, a.command) : null))));
   $('ov-attention').style.display = att.length ? '' : 'none';
   renderFirstWeek(now);
+  renderRecap(now);
   renderPlan(plan, now);
   renderWorking(now);
   renderDrift(now);
