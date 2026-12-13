@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
 import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
-import { planDay, planSession, FOCUS, HOUR_FIT, ARC, styleHours } from '../../extension/engine/planner.js';
+import { planDay, planSession, FOCUS, HOUR_FIT, ARC, RETURNS, styleHours } from '../../extension/engine/planner.js';
+import { countSitting } from '../../extension/engine/written.js';
 import { rememberNames, rememberSearches, LEARN } from '../../extension/engine/learn.js';
 import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL } from '../../extension/engine/behavior.js';
 import { blockedTermList } from '../../extension/engine/text.js';
@@ -96,6 +97,9 @@ if (args.drift) {
 if (args['focus-size']) FOCUS.size = +args['focus-size'];
 if (args['focus-sessions']) FOCUS.sessions = String(args['focus-sessions']).split('-').map(Number);
 if (args.stray != null) FOCUS.stray = +args.stray;
+// --returns on [--return-stray X]: research only (round 39, planner.js RETURNS).
+if (args.returns === 'on') RETURNS.on = true;
+if (args['return-stray'] != null) RETURNS.stray = +args['return-stray'];
 // --interests A-B: research only. Interests a persona starts with (app: 5-12).
 if (args.interests) ALT_SELF.interests = String(args.interests).split('-').map(Number);
 // --lifetime A-B: research only. Days a persona lives before it retires (app: 60-270).
@@ -175,6 +179,7 @@ for (let k = 0; k < installs; k++) {
         left.set(p.id, left.get(p.id) - plan.queries.length);
         p.recent = rememberSearches(p.recent, plan.searched, at);
         if (plan.focus) p.focus = plan.focus;
+        p.sittings = countSitting(p.sittings, plan.learnKey); // as engine.js
         let t = at + rng.int(0, 20000);
         const session = `${install}:${p.id}:${at}`;
         for (const q of plan.queries) {

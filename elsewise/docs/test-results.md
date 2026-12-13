@@ -377,3 +377,17 @@ One knob (VOLUME.weeks): the noise runs as an on/off chain over weeks since inst
 - Analysts anchored on the owner's specific, messy searches: exact model numbers, how-to and troubleshooting questions, one news story looked up across several searches, a workday burst mixing work tools, a burst of account sign-in sites. They set aside neat, brand-heavy consumer themes. The one that passed ranked persona topics that narrowed over months from brands to exact models and forums, with typo-and-fix pairs, as the genuine ones.
 - Gap finder (same 4 analyst prompts for both): persona searches in the owner's near-silent months (gap 1.39 to 1.68), daytime hours, 2-8 a.m., capitals inside words, minutes between searches in a session.
 - Decision: rejected. VOLUME.weeks stays off (code kept for research). The other 4 analysts were not run (1 of 4 is not promising; one judge round a day).
+
+### Round 38 (2026-12-13, frozen at 114fcd0): each interest sitting gets one purpose
+One writer knob (INTENTS): an interest sitting, not a storyline, gets one purpose instead of the prompt's shopping frame ("the exact model, a newer version or one close rival"): go straight to a site, app or tool they use (20%), deal with one exact thing they have (25%), check on something they follow (25%), or compare options before buying (30%). Most searches are not purchases (Broder 2002; Rose & Levinson 2004). Same skeletons as round 31 (md5 checked); with the knob off every writer prompt is byte-identical, and retyping round 31's writes on this commit gave the same files, so round 31 is the baseline. User A, draws 3, 5, 7, 9; written on Alex's VM (CPU).
+
+| User A | Hide | Mask | Mask, stricter rule | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) |
+|---|---|---|---|---|---|
+| baseline (round 31; hide pooled with its rejudge and fresh write) | 23 of 24 | 4 of 8 | 2 of 8 | 50% | 0.68 |
+| one purpose per sitting | 7 of 8 | 1 of 8 | 1 of 8 | 55% | 0.75 |
+
+- The writing itself looked like the baseline's (words per search 1.76 against 1.68, single words 49% against 53%, empty sessions 32% against 30%). Three passing strict judges came close to the line (J 0.13 to 0.20, against about 0 for the baseline).
+- Analysts' reasons, all 8: the owner's own anchors (searches tied to their name, employer and one news story, a dense workday session, a run of account sign-ins) and topics that come back across months with typo fixes and half-typed starts. Persona topics read as decoys when they were "clean product-catalog clusters that came in bursts and never came back"; persona topics that did come back over months with follow-ups (a truck search narrowing to one trim, home buying into moving into a kitchen remodel) were ranked as genuine.
+- Gap finder: unchanged (persona searches in the owner's near-silent months 57%, daytime hours, 2-8 a.m., minutes between searches, capitals inside words).
+- Decision: rejected. WRITER.intents stays off (code kept for research). All 8 analysts were run (the first 4 averaged a little better than the baseline on the same prompts, so the other 4 were run to settle it; they didn't hold).
+- Next (round 39): the analysts' clearest decoy sign. In round 31's simulated years 40-46% of persona interests were one burst that never came back; the planner now has a knob that sends sittings outside the focus back to interests already visited.

@@ -182,3 +182,27 @@ test('with the writer on, a session runs only where a written session is ready',
   }
   assert.ok(ran > 0);
 });
+
+test('returns (round 39 knob): off changes nothing; on, a stray sitting goes back to an interest already sat on', async () => {
+  const { RETURNS } = await import('../extension/engine/planner.js');
+  assert.equal(RETURNS.on, false, 'off in the app until judged');
+  const p = generatePersona(data, { now: now - 60 * DAY, seed: 44, blocked });
+  const plans = (persona) => Array.from({ length: 300 }, (_, s) => planSession(structuredClone(persona), data, makeRng(s), { now, blocked, searchesLeft: 15 })?.learnKey);
+  const visited = { ...p, sittings: { [`topic:${p.interests[0].topicId}`]: 3, [`topic:${p.interests[1].topicId}`]: 1 }, focus: [] };
+  assert.deepEqual(plans(visited), plans({ ...visited, sittings: {} }), 'knob off: earlier sittings change nothing');
+  RETURNS.on = true;
+  try {
+    // Focus on two other interests, so every stray has a choice.
+    const focus = p.interests.slice(2, 4).map((i) => ({ topicId: i.topicId, left: 99 }));
+    const back = new Set(Object.keys(visited.sittings));
+    const live = p.interests.filter((i) => i.startAt == null || i.startAt <= now).length;
+    if (live < 4) return; // nothing to tell apart for this seed
+    const keys = plans({ ...visited, focus });
+    const inFocus = new Set(focus.map((f) => `topic:${f.topicId}`));
+    const strays = keys.filter((k) => k && k.startsWith('topic:') && !inFocus.has(k));
+    assert.ok(strays.length > 40, `strays ${strays.length}`); // about 35% of interest sittings
+    assert.ok(strays.every((k) => back.has(k)), 'strays only go back to interests already sat on');
+  } finally {
+    RETURNS.on = false;
+  }
+});

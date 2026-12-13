@@ -928,7 +928,7 @@
       "id": "sitting-purpose-mix",
       "area": "Search behaviour",
       "finding": "Most web searches are not purchases. Broder (2002): navigational 24.5% in a user survey and about 20% in a log sample, transactional about 30-36%, informational 39-48%. Rose & Levinson (2004), three query sets: navigational 11.7-15.3%, informational 61.3-63.0%, resource (download, entertain, interact, obtain) 21.7-27.0%. In rounds 30-37 analyst judges set the fake interests aside as 'neat, brand-heavy consumer themes' and kept as genuine the owner's searches for a site they use, the exact thing they were dealing with, or a story they followed.",
-      "ourValue": "Round 38 arm (writer.py WRITER.intents, off until judged): each interest sitting, not a storyline, gets one purpose drawn from the task id: goes straight to a site, app or tool they use (20%), deals with one exact thing they have or are doing (25%), checks on something they follow: a team, player, show, creator, race, league or release (25%), compares options before buying (30%). The prompt's 'the exact model, a newer version or one close rival' line, which made every sitting a shopping trip, is replaced by the purpose. The four shares are ours; the papers give only the direction (navigational about a fifth, purchase-type searches under a third).",
+      "ourValue": "Round 38 arm (writer.py WRITER.intents, off until judged): each interest sitting, not a storyline, gets one purpose drawn from the task id: goes straight to a site, app or tool they use (20%), deals with one exact thing they have or are doing (25%), checks on something they follow: a team, player, show, creator, race, league or release (25%), compares options before buying (30%). The prompt's 'the exact model, a newer version or one close rival' line, which made every sitting a shopping trip, is replaced by the purpose. The four shares are ours; the papers give only the direction (navigational about a fifth, purchase-type searches under a third). Round 38 (judged 2026-12-13): hide 7 of 8, mask 1 of 8 (owner's interests in analysts' top 5: 55% against 50%). Not kept: WRITER.intents stays off.",
       "kind": "tuning",
       "sources": [
         {
@@ -940,7 +940,7 @@
           "url": "https://doi.org/10.1145/988672.988675"
         }
       ],
-      "verified": "read 2026-12-12 (Broder's survey and log tables; Rose & Levinson Table 3)",
+      "verified": "read 2026-12-12 (Broder's survey and log tables; Rose & Levinson Table 3); judged round 38, not kept",
       "usedIn": [
         {
           "file": "app/elsewise_app/writer.py",
@@ -952,6 +952,31 @@
         }
       ],
       "added": "2026-12-12"
+    },
+    {
+      "id": "interest-returns",
+      "area": "Persona behaviour",
+      "finding": "People come back to a search task in later sessions: in Kotov et al. (2011) 57.6% of users with a labelled multi-session task returned to it in a later session within the week observed; they cite Donato et al. (about 10% of sessions and 25% of query volume on longer tasks) and MacKay & Watters (58.8% of information-gathering tasks continued across sessions). In round 31's simulated years 40-46% of a persona's interests were one burst of sittings that never came back (mean span 32-38 days), and round 37-38 analysts named 'short tidy bursts that never return' as the decoy sign while ranking interests that came back over months as genuine.",
+      "ourValue": "Round 39 arm (planner.js RETURNS, off until judged): the share of interest sittings outside the focus goes from 15% to 35%, and those sittings go back only to interests the persona already sat on, weighted by its earlier sittings on each; new interests come in through the focus only. In simulation (user A, 4 draws) one-burst interests fell from 34% to 25% of a year's persona interests, distinct interests from 45 to 39, mean span from 43 to 51 days. The 35% and the weighting are ours.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Kotov, A., Bennett, P. N., White, R. W., Dumais, S. T. & Teevan, J. (2011). Modeling and analysis of cross-session search tasks. SIGIR 2011, 5-14.",
+          "url": "https://doi.org/10.1145/2009916.2009922"
+        }
+      ],
+      "verified": "read 2026-12-13 (Kotov et al. sections 1 and 4)",
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "export const RETURNS"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--returns"
+        }
+      ],
+      "added": "2026-12-13"
     },
     {
       "id": "noise-active-weeks",
