@@ -246,12 +246,23 @@ export default function SettingsTab() {
               />
             </FormRow>
             <Divider />
+            <FormRow label="Act as the free version">
+              <Switch
+                testID="dev-pretend-free"
+                accessibilityLabel="Act as the free version"
+                value={proState.pretendFree}
+                onValueChange={(on) => pro.setPretendFree(on)}
+                trackColor={{ true: c.green, false: c.sunk }}
+                {...(Platform.OS === 'web' ? { activeThumbColor: '#fff' } : {})}
+              />
+            </FormRow>
+            <Divider />
             <Row testID="dev-sample" title="Load the sample home" tint onPress={() => sample('home')} />
             <Divider />
             <Row testID="dev-heavy" title="Load a very large home" subtitle="About 650 items, to see how the app copes" tint onPress={() => sample('heavy')} />
           </Card>
           <Text style={[type.footnote, { color: c.ink2, marginHorizontal: space.xl + space.l, marginTop: space.s }]}>
-            This section is only in test builds and the web preview. It is not in the App Store version.
+            “Act as the free version” hides Pro even if it is bought, so you see the 20-item and one-place limits and the paywall. Your purchase is kept. This section is only in test builds and the web preview. It is not in the App Store version.
           </Text>
         </>
       ) : null}

@@ -1088,11 +1088,26 @@ async function main() {
       await h.quickAdd('The 21st thing', '10');
       await h.tap('form-save');
       await h.expectText('home-count', '21 items in 3 rooms');
-      // Pro off again: the 21 items stay, adding stops.
+      // "Act as the free version" hides Pro (it switches "Pretend Pro" off): the 21 items stay, adding stops.
       await h.tab('Settings');
-      await h.tap('dev-pretend-pro');
+      await h.tap('dev-pretend-free');
+      await h.expectText('pro-row', /20 of 20 free items used/);
       await h.tab('Rooms');
       await h.expectText('home-count', '21 items in 3 rooms');
+      await h.tap('add-item');
+      await h.visible('pro-screen');
+      await h.expectText('pro-status', /yours is full/);
+      // The paywall says why it can't sell, rather than asking the store for a Pro already bought.
+      await h.tap('pro-buy');
+      assert.match(await h.dialogText(), /previewing the free version/);
+      await h.confirm();
+      await h.tap('pro-close');
+      await h.gone('pro-screen');
+      // Preview off, with "Pretend Pro" already off: still free.
+      await h.tab('Settings');
+      await h.tap('dev-pretend-free');
+      await h.expectText('pro-row', /20 of 20 free items used/);
+      await h.tab('Rooms');
       await h.tap('add-item');
       await h.visible('pro-screen');
       await h.tap('pro-close');
