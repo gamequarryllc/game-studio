@@ -43,7 +43,15 @@ export default function ProScreen() {
   // Where there is a store, only its own price is ever shown: the draft price would be wrong in another country.
   const price = state.price ?? (state.storeOpen ? null : EXPECTED_PRICE);
 
+  // While a tester previews the free version, the store would only answer that Pro is already bought.
+  const previewing = async () => {
+    if (!state.pretendFree) return false;
+    await notify('You’re previewing the free version', 'Pro is hidden by “Act as the free version” in Settings, under Developer. Turn it off to use Pro again.');
+    return true;
+  };
+
   const buy = async () => {
+    if (await previewing()) return;
     if (!state.storeOpen) {
       await notify(NO_STORE_TITLE, NO_STORE_BODY);
       return;
@@ -62,6 +70,7 @@ export default function ProScreen() {
   };
 
   const restore = async () => {
+    if (await previewing()) return;
     if (!state.storeOpen) {
       await notify(NO_STORE_TITLE, 'There is nothing to restore here. In the App Store version this brings back Pro on a new iPhone.');
       return;
