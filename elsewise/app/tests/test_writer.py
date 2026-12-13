@@ -107,6 +107,10 @@ class WriterTest(unittest.TestCase):
             self.assertEqual(writer.parse(json.dumps(["runna", "lando norris", "skydio"]), 3, []), ["skydio"])  # its example names are never kept
         self.assertEqual(writer.parse(json.dumps(["runna", "skydio"]), 2, []), ["runna", "skydio"])  # knob off: kept
 
+    def test_parse_drops_page_slugs_but_keeps_model_names(self) -> None:
+        text = json.dumps(["irs-2026-schedule-1", "sony str-ds9s-vs-jbl-bar-71", "esp-wroom-32-v2", "rpi-pico-usb-c", "therm-a-rest neoair", "rx-a7a"])
+        self.assertEqual(writer.parse(text, 6, []), ["therm-a-rest neoair", "rx-a7a"])  # one and two hyphens stay
+
     def test_parse_drops_repeats_long_and_junk(self) -> None:
         text = json.dumps(["DJI Mini 4 Pro", "fpv drone", "dji mini 4 pro", "a b c d e f g h i j k l m", 7, "  dji  care refresh "])
         self.assertEqual(writer.parse(text, 4, ["FPV drone"]), ["DJI Mini 4 Pro", "dji care refresh"])

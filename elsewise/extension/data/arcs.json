@@ -23,6 +23,7 @@
  "arcs": [
   {
    "id": "moving",
+   "group": "housing-move",
    "label": "Moving to {city2}",
    "moveRange": "far",
    "adLabels": [
@@ -85,6 +86,7 @@
   },
   {
    "id": "moving-nearby",
+   "group": "housing-move",
    "label": "Moving to a bigger place nearby",
    "moveRange": "nearby",
    "adLabels": [
@@ -208,6 +210,7 @@
   },
   {
    "id": "home-buying",
+   "group": "housing-own",
    "label": "Buying a first home",
    "adLabels": [
     "real estate",
@@ -434,6 +437,7 @@
   },
   {
    "id": "kitchen-remodel",
+   "group": "housing-own",
    "label": "Remodeling the kitchen",
    "adLabels": [
     "home improvement",
@@ -759,6 +763,7 @@
   },
   {
    "id": "solar",
+   "group": "housing-own",
    "label": "Putting solar on the house",
    "adLabels": [
     "solar energy",

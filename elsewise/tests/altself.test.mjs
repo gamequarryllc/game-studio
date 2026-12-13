@@ -130,3 +130,18 @@ test('a faded starting interest leaves the persona; with no known user topics no
   const q = generatePersona(data, { now, seed: 7, blocked });
   assert.ok(!q.interests.some((i) => i.tier === 'own'));
 });
+
+test('storylines: moving and owning a home never both happen to one account within a year', async () => {
+  const { ruledOutGroups, maybeStartArc, generatePersona: gen } = await import('../extension/engine/personas.js');
+  const d = loadData();
+  assert.deepEqual([...ruledOutGroups(d, ['moving-nearby'])], ['housing-own']);
+  assert.deepEqual([...ruledOutGroups(d, ['home-buying', 'solar'])], ['housing-move']);
+  assert.equal(ruledOutGroups(d, ['wedding']).size, 0);
+  const now = Date.UTC(2026, 5, 1);
+  for (let seed = 0; seed < 60; seed++) {
+    const p = gen(d, { now, seed });
+    p.arc = null;
+    maybeStartArc(p, d, { now, rng: makeRng(seed), usedArcIds: ['home-buying'], force: true });
+    if (p.arc) assert.ok(!['moving', 'moving-nearby'].includes(p.arc.arcId), p.arc.arcId);
+  }
+});
