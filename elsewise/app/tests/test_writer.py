@@ -75,6 +75,16 @@ class WriterTest(unittest.TestCase):
         self.assertTrue(any(p.match("Buying a Ford F-150") for p in pats))
         self.assertFalse(any(p.match("Drones") for p in pats))
 
+    def test_after_stage_asks_for_names_of_what_they_have_and_drops_echoes(self) -> None:
+        # Round 40 (AFTER): only the planner sends stage "after", with its knob on.
+        task = {"id": 3, "persona": "Grace, 21, early career", "interest": "Owning a Honda CR-V", "n": 2, "earlier": [], "stage": "after"}
+        _, user = writer.build_prompt(task, {"meanWords": 3.4, "oneWord": 0.1, "lower": 0.9, "question": 0.1})
+        self.assertIn("lives with it now", user)
+        self.assertIn("never new rival brands", user)
+        text = '["honda cr-v settings", "honda cr-v hybrid", "weathertech floor mats"]'
+        kept = writer.parse(text, 3, [], interest="Owning a Honda CR-V", after=True)
+        self.assertNotIn("honda cr-v settings", kept)
+
     def test_intents_only_when_on_steady_per_task_and_never_for_storylines(self) -> None:
         task = {"id": 7, "persona": "Grace, 21, early career", "interest": "Drones", "n": 2, "earlier": []}
         terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 0.93, "question": 0}

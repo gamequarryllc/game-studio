@@ -559,6 +559,11 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]], k: Optio
 
 
 STAGES = {"broad": "just starting to look into it", "narrow": "comparing a few specific options", "decision": "about to decide"}
+# Round 40 (AFTER, extension personas.js): a storyline the persona finished
+# comes back now and then. Only the app's planner sends this stage, and only
+# with that knob on. Names only, as DEPTH v2 learned ("zola settings").
+STAGES["after"] = ("went ahead with it a while ago and lives with it now: names that come with having it, such as the exact one "
+                   "they ended up with, the app, service or shop its owners use, or the brand of something made for it; never new rival brands")
 
 # Round 36: analyst judges trusted interests that get more specific over the
 # months ("roth ira" then "roth ira calculator") and set aside persona topics
@@ -889,7 +894,7 @@ def allowed_years(year: int, month: int, interest: str = "") -> set:
 def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = None, style: Optional[Dict[str, Any]] = None,
           rng: Optional[random.Random] = None, year: Optional[int] = None, month: Optional[int] = None, interest: str = "",
           read: Optional[List[str]] = None, taken: Optional[List[str]] = None,
-          scores: Optional[Dict[str, float]] = None) -> List[str]:
+          scores: Optional[Dict[str, float]] = None, after: bool = False) -> List[str]:
     """The model's answer -> up to n clean searches (fewer if some are unusable).
     A short answer is topped up with names the persona read on pages about the
     interest and hasn't looked up yet (people search names they just saw:
@@ -935,7 +940,7 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
             continue
         if plain_words(q, in_names) or made_up_site(low, in_names):
             continue
-        if WRITER["depthStages"] and DEPTH_ECHO.search(q):
+        if (WRITER["depthStages"] or after) and DEPTH_ECHO.search(q):
             continue  # "zola settings" (round 36 freeze v1)
         seen.add(low)
         (again if low in prior else out).append(q)
@@ -1076,6 +1081,8 @@ def write_session(server: Server, task: Dict[str, Any], style: Optional[Dict[str
     names = [first] if first and not first[:1].isdigit() else []
     args = dict(names=names, style=style, rng=rng, interest=str(task.get("interest", "")), read=task.get("names_read_before") or [],
                 taken=task.get("taken") or [])
+    if task.get("stage") == "after":
+        args["after"] = True  # round 40: "rav4 settings" is the template look DEPTH v1 showed
     if re.fullmatch(r"\d{4}-\d{2}", str(task.get("month", ""))):  # the session's month (bench skeletons)
         args.update(year=int(task["month"][:4]), month=int(task["month"][5:]))
     scores = dict(getattr(server, "last_scores", {}) or {})
@@ -1275,7 +1282,9 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
     with Server(binary, mpath, sampling_for(model), gpu=gpu) as srv:
         t1 = time.time()
         for task in tasks:
-            key = (task["persona"], task["interest"])
+            # Round 40: a finished storyline's later sittings continue its
+            # thread, as the app's learnKey (arc:<id>) does.
+            key = (task["persona"], task.get("thread") or task["interest"])
             taken = [q for (p, i), qs in history.items() if i == task["interest"] and p != task["persona"] for q in qs]
             arc = any(pat.match(str(task["interest"])) for pat in arcs)
             task = dict(task, earlier=history.get(key, []), taken=taken, **({"arc": True} if arc and WRITER["intents"] else {}), **({} if arc else {"sittings": sittings.get(key, 0)}))

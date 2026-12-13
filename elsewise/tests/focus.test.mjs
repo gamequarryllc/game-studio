@@ -206,3 +206,61 @@ test('returns (round 39 knob): off changes nothing; on, a stray sitting goes bac
     RETURNS.on = false;
   }
 });
+
+test('after (round 40 knob): off changes nothing; on, a storyline past browsing leaves a tail', async () => {
+  const { AFTER, evolvePersona } = await import('../extension/engine/personas.js');
+  assert.equal(AFTER.on, false, 'off in the app until judged');
+  const car = data.arcs.find((a) => a.id === 'car-buying');
+  const withArc = (stage) => {
+    const p = generatePersona(data, { now: now - 60 * DAY, seed: 45, blocked });
+    p.arc = { arcId: car.id, label: 'Buying a Honda CR-V', slots: { car_model: 'Honda CR-V' }, stage, startedAt: now - 30 * DAY, stageEndsAt: now - 1 };
+    return p;
+  };
+  // Run the stage end until the storyline ends one way or the other.
+  const end = (stage, seed) => {
+    for (let s = seed; s < seed + 200; s++) {
+      const p = withArc(stage);
+      const ev = evolvePersona(p, data, { now, rng: makeRng(s), blocked, userTopics: [], takenArcIds: [], usedArcIds: [] });
+      if (!p.arc) return { p, ev: ev.join(' | ') };
+    }
+    return null;
+  };
+  const off = end('decision', 1);
+  assert.ok(off && !off.p.owned, 'knob off: nothing is kept');
+  AFTER.on = true;
+  try {
+    let own = null;
+    let shelved = null;
+    let browsed = null;
+    for (let s = 1; s < 400 && !(own && shelved && browsed); s += 7) {
+      const d = end('decision', s);
+      if (d && /finished/.test(d.ev)) own = own || d.p;
+      if (d && /gave up/.test(d.ev)) shelved = shelved || d.p;
+      const b = end('broad', s);
+      if (b && /gave up/.test(b.ev)) browsed = browsed || b.p;
+    }
+    assert.ok(own && shelved && browsed, 'each ending happened');
+    assert.deepEqual(own.owned.map((o) => [o.label, o.stage, o.from]), [['Owning a Honda CR-V', 'after', 'Buying a Honda CR-V']]);
+    assert.deepEqual(shelved.owned.map((o) => [o.label, o.stage]), [['Buying a Honda CR-V', 'decision']]);
+    assert.ok(!browsed.owned, 'given up while still browsing: no tail');
+    // The planner goes back to it now and then: a share of sittings, on the
+    // storyline's names (arc:<id>), queued apart (after:<id>).
+    const p = { ...own, focus: [] };
+    const plans = Array.from({ length: 400 }, (_, s) => planSession(structuredClone(p), data, makeRng(s), { now: now + DAY, blocked, searchesLeft: 15 })).filter(Boolean);
+    const tails = plans.filter((x) => x.stage === 'after');
+    assert.ok(tails.length > 60 && tails.length < 180, `tail sittings ${tails.length} of ${plans.length}`); // about 30% when fresh
+    assert.ok(tails.every((x) => x.label === 'Owning a Honda CR-V' && x.learnKey === 'arc:car-buying' && x.writtenAs === 'after:car-buying' && x.afterOf === 'Buying a Honda CR-V'));
+    // A year on, much less often (half-life 90 days).
+    const later = Array.from({ length: 400 }, (_, s) => planSession(structuredClone(p), data, makeRng(s), { now: now + 365 * DAY, blocked, searchesLeft: 15 })).filter(Boolean);
+    assert.ok(later.filter((x) => x.stage === 'after').length < tails.length / 4);
+    // The app asks the writer for the tail's sessions, with the storyline's history.
+    const own2 = { ...own, byKey: { 'arc:car-buying': ['honda cr-v hybrid'] } };
+    const tasks = wantedTasks([own2], data, makeRng(1), now + DAY, {}, {});
+    const t = tasks.find((x) => x.stage === 'after');
+    assert.ok(t && t.interest === 'Owning a Honda CR-V' && t.earlier.includes('honda cr-v hybrid') && t.key.endsWith('after:car-buying'));
+  } finally {
+    AFTER.on = false;
+  }
+  const none = wantedTasks([off.p], data, makeRng(1), now, {}, {});
+  assert.ok(none.every((x) => x.stage !== 'after'), 'knob off: no tail tasks');
+});

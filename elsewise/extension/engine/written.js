@@ -11,7 +11,7 @@
 
 import { sampleQueryCount } from './behavior.js';
 import { targetStyle } from './userStyle.js';
-import { interestRamp } from './personas.js';
+import { interestRamp, AFTER } from './personas.js';
 import { isBlocked } from './text.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -97,6 +97,10 @@ export function wantedTasks(personas, data, rng, now, written = {}, opts = {}) {
       if (keys.length >= WRITTEN.keysPerPersona) break;
       keys.push({ learnKey: `topic:${x.t.id}`, label: x.t.label, stage: null });
     }
+    // AFTER (round 40, personas.js): the freshest finished storyline gets
+    // written sessions of its own, read from the storyline's names and history.
+    const owned = AFTER.on ? (p.owned || []).slice(-1)[0] : null;
+    if (owned) keys.push({ learnKey: `after:${owned.arcId}`, from: `arc:${owned.arcId}`, label: owned.label, stage: 'after' });
     for (const k of keys) {
       const key = writtenKey(p.id, k.learnKey);
       const waiting = Object.values(pending).filter((v) => v.key === key && now - v.at < WRITTEN.pendingHours * 3600e3).length;
@@ -109,8 +113,8 @@ export function wantedTasks(personas, data, rng, now, written = {}, opts = {}) {
           persona: personaLine(p),
           interest: k.label,
           stage: k.stage,
-          names_read_before: (p.learned?.[k.learnKey] || []).slice().sort((a, b) => b.n - a.n).slice(0, WRITTEN.names).map((x) => x.term),
-          earlier: [...(p.byKey?.[k.learnKey] || []), ...queued].slice(-WRITTEN.history),
+          names_read_before: (p.learned?.[k.from || k.learnKey] || []).slice().sort((a, b) => b.n - a.n).slice(0, WRITTEN.names).map((x) => x.term),
+          earlier: [...(p.byKey?.[k.from || k.learnKey] || []), ...queued].slice(-WRITTEN.history),
           // Sessions already run on an interest plus those queued or asked for
           // ahead of this one. Storylines carry their own stage instead.
           ...(k.learnKey.startsWith('topic:') ? { sittings: (p.sittings?.[k.learnKey] || 0) + j } : {}),

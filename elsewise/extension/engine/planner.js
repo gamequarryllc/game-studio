@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { MODEL, sampleQueryCount, meanQueryCount, sampleTransition, addTypo } from './behavior.js';
-import { typingHabits, interestRamp, ALT_SELF, TYPO_BASE } from './personas.js';
+import { typingHabits, interestRamp, ALT_SELF, TYPO_BASE, AFTER } from './personas.js';
 import { fillTemplate, isBlocked } from './text.js';
 import { targetStyle, POPULATION_STYLE } from './userStyle.js';
 const POP_FIX = POPULATION_STYLE.fix;
@@ -432,7 +432,13 @@ export function planSession(persona, data, rng, opts = {}) {
   // (round 6-8), and the bench drops a session the writer left empty, so the
   // product does the same (round 20). Nothing ready: no session.
   const ready = (key) => !opts.writtenOnly || !!opts.writtenFor?.(key);
-  const useArc = arcDef && rng.chance(ARC.share) && ready(`arc:${persona.arc.arcId}`);
+  // AFTER (round 40, off by default): now and then a sitting goes back to a
+  // storyline the persona finished, less often as it ages (personas.js).
+  const owned = AFTER.on
+    ? (persona.owned || []).map((o) => ({ o, def: data.arcs.find((a) => a.id === o.arcId), w: 0.5 ** (Math.max(0, now - o.since) / (AFTER.halfLifeDays * DAY)) })).filter((x) => x.def && ready(`after:${x.o.arcId}`))
+    : [];
+  const tail = owned.length && rng.chance(AFTER.share * Math.max(...owned.map((x) => x.w))) ? rng.weighted(owned, (x) => x.w) : null;
+  const useArc = !tail && arcDef && rng.chance(ARC.share) && ready(`arc:${persona.arc.arcId}`);
 
   let label;
   let kind;
@@ -440,7 +446,15 @@ export function planSession(persona, data, rng, opts = {}) {
   let pools; // { current, narrower, broader }
   let switchPool;
   let focus = persona.focus || null;
-  if (useArc) {
+  if (tail) {
+    kind = 'arc';
+    label = tail.o.label;
+    learnKey = `arc:${tail.o.arcId}`;
+    const slots = { ...tail.o.slots, ...baseSlots, city: persona.city };
+    const poolFor = (k) => (tail.def.stages[k] ? tail.def.stages[k].queries.map((q) => fillTemplate(nearMe(q, rng), slots)) : null);
+    const at = tail.o.stage === 'after' ? 'decision' : tail.o.stage;
+    pools = { current: poolFor(at), narrower: poolFor('decision') || poolFor(at), broader: poolFor('narrow') || poolFor(at) };
+  } else if (useArc) {
     kind = 'arc';
     label = persona.arc.label;
     learnKey = `arc:${persona.arc.arcId}`;
@@ -481,8 +495,9 @@ export function planSession(persona, data, rng, opts = {}) {
     return [...c].filter(([w, n]) => n >= 2 && lastWords.has(w)).map(([w]) => w);
   };
   const topicDef = kind === 'interest' ? data.topics.find((t) => t.label === label) : null;
+  const arcNow = tail ? { def: tail.def, slots: tail.o.slots } : { def: arcDef, slots: persona.arc?.slots };
   const heads = kind === 'arc'
-    ? nouns([...['car_model', 'dog_breed', 'destination'].map((k) => persona.arc.slots?.[k]).filter((v) => v && label.includes(v)), ...recurring(Object.values(arcDef.stages).flatMap((st) => st.queries))])
+    ? nouns([...['car_model', 'dog_breed', 'destination'].map((k) => arcNow.slots?.[k]).filter((v) => v && label.includes(v)), ...recurring(Object.values(arcNow.def.stages).flatMap((st) => st.queries))])
     : nouns([labelHead(topicDef), ...recurring(topicDef?.queries)]);
   const others = topics.filter((x) => x.t.label !== label && interestRamp(x.i, now) > 0);
   switchPool = others.length ? topicPool(rng.weighted(others, (x) => x.i.weight * interestRamp(x.i, now)).t, baseSlots, rng) : pools.current;
@@ -528,7 +543,10 @@ export function planSession(persona, data, rng, opts = {}) {
       // What was searched, spelled right: the persona's history on the
       // interest (written.js rememberByKey), where re-finds come from.
       clean: [...new Set(typed0.filter((q) => !typos.has(q)).map((q) => q.toLowerCase()))],
-      stage: kind === 'arc' ? persona.arc.stage : null,
+      stage: kind === 'arc' ? (tail ? tail.o.stage : persona.arc.stage) : null,
+      // The tail's written sessions queue apart from the storyline's own
+      // (written.js), while names and history stay on arc:<id>.
+      ...(tail ? { afterOf: tail.o.from, writtenAs: `after:${tail.o.arcId}` } : {}),
       engineId: persona.habits.engine,
       queries: typed,
       maxPages: rng.int(pmin, pmax),
@@ -589,7 +607,7 @@ export function planSession(persona, data, rng, opts = {}) {
     const qs = [back, ...more];
     return finish(qs, typeOut(qs, qs.length + 1, true), { refind: true });
   }
-  const w = opts.writtenFor?.(learnKey);
+  const w = opts.writtenFor?.(tail ? `after:${tail.o.arcId}` : learnKey);
   if (w) {
     const qs = w.queries.filter((q) => !isBlocked(q, blocked) && (again() || !seen(q))).slice(0, Math.max(1, max));
     // A typo's quick retry is one search more (round 21: capped at the

@@ -61,6 +61,21 @@ export const ALT_SELF = {
 };
 
 /**
+ * Round 40 knob (off by default): a finished storyline leaves a tail. Rounds
+ * 22-38: judges named stock life events (a car, a dog, a remodel) as decoy
+ * material, and round 38's analysts set aside persona topics that came in
+ * "bursts that never came back" while trusting ones that came back over
+ * months. A storyline that ends with a decision (bought the car, got the dog)
+ * is never searched again, yet after a purchase people keep looking up the
+ * thing they own (Court et al. 2009, the "enjoy" phase) and return to a task
+ * across many sessions (Kotov et al. 2011). With the knob on, a finished
+ * storyline that has an "after" label (arcs.json) becomes something the
+ * persona owns: now and then a sitting goes back to it, less often as it
+ * ages. share and halfLifeDays are our assumptions.
+ */
+export const AFTER = { on: false, share: 0.3, halfLifeDays: 90 };
+
+/**
  * Storylines this account has lived recently: any live persona's current or
  * past storyline, and those of personas retired within ALT_SELF.arcRepeatDays.
  * retired: [{ retiredAt, pastArcs }] (engine.js slim()).
@@ -406,6 +421,22 @@ export function evolvePersona(persona, data, { now, rng, blocked = [], avoidLabe
     const next = !def ? 'finish' : tooLong ? 'abandon' : nextArcStage(persona.arc.stage, data.arcTransitions, rng);
     const endArc = (verb) => {
       events.push(`${persona.name} ${verb} "${persona.arc.label}"`);
+      // AFTER (round 40): a storyline that got past browsing doesn't vanish.
+      // Decided: it becomes something the persona has (its "after" label).
+      // Given up while comparing or deciding: shelved, looked at again now
+      // and then at the stage it stopped.
+      const shelved = verb !== 'finished' && STAGES.indexOf(persona.arc.stage) >= 1;
+      if (AFTER.on && ((verb === 'finished' && def?.after?.label) || shelved)) {
+        const own = !shelved;
+        persona.owned = [...(persona.owned || []), {
+          arcId: persona.arc.arcId,
+          label: own ? fillTemplate(def.after.label, persona.arc.slots || {}) : persona.arc.label,
+          stage: own ? 'after' : persona.arc.stage,
+          from: persona.arc.label,
+          slots: persona.arc.slots || {},
+          since: now,
+        }];
+      }
       persona.pastArcs.push(persona.arc.arcId);
       persona.arc = null;
       persona.nextArcAt = now + rng.int(3, 21) * DAY;

@@ -297,7 +297,7 @@ export async function tick(opts = {}) {
       p.sittings = countSitting(p.sittings, plan.learnKey);
       if (plan.focus) p.focus = plan.focus;
     }
-    if (plan.written) s.written = dropWritten(s.written || {}, writtenKey(plan.personaId, plan.learnKey), plan.written);
+    if (plan.written) s.written = dropWritten(s.written || {}, writtenKey(plan.personaId, plan.writtenAs || plan.learnKey), plan.written);
   });
   // The alarm fires on the minute; start a few seconds later so session
   // starts don't line up with a fixed period (rule T1).
