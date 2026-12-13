@@ -11,7 +11,7 @@
 
 import { sampleQueryCount } from './behavior.js';
 import { targetStyle } from './userStyle.js';
-import { interestRamp } from './personas.js';
+import { interestRamp, WORK, jobFor } from './personas.js';
 import { isBlocked } from './text.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -87,6 +87,8 @@ export function wantedTasks(personas, data, rng, now, written = {}, opts = {}) {
   for (const p of personas || []) {
     const keys = [];
     if (p.arc) keys.push({ learnKey: `arc:${p.arc.arcId}`, label: p.arc.label, stage: p.arc.stage || null });
+    const job = WORK.on ? jobFor(p, data) : null; // round 40
+    if (job) keys.push({ learnKey: `work:${job.id}`, label: job.label, stage: 'work' });
     // The interests in focus first (planner.js FOCUS): most sessions go there.
     const focused = new Set((p.focus || []).filter((f) => f.left > 0).map((f) => f.topicId));
     const ranked = (p.interests || [])

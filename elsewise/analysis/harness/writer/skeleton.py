@@ -26,6 +26,8 @@ def make(src, dst):
             s["month"] = time.strftime("%Y-%m", time.gmtime(r["ts"] - 5 * 3600))
         if r.get("style") and "style" not in s:  # round 29: the style the app had re-read by then (simulate --style-schedule)
             s["style"] = r["style"]
+        if r.get("stage") == "work" and "stage" not in s:  # round 40: a sitting about the persona's job (simulate --work on)
+            s["stage"] = "work"
         s["n"] += 1
     with open(dst, "w") as f:
         f.write("\n".join(json.dumps(x) for x in out.values()) + "\n")

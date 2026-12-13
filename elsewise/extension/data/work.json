@@ -1,0 +1,471 @@
+{
+ "_about": "Round 40 (WORK, off by default): a persona's job and the searches it makes for it on workdays. One or more jobs per occupational group; a job's weight is its group's US employment (BLS OEWS, May 2025) split evenly across the jobs listed. Groups marked est are our estimates; the others were read from Table 1 of the May 2025 release. queries are only used without the on-device writer.",
+ "groups": {
+  "management": {
+   "millionJobs": 11.13,
+   "source": "read"
+  },
+  "business-financial": {
+   "millionJobs": 10.54,
+   "source": "read"
+  },
+  "healthcare-practitioners": {
+   "millionJobs": 9.82,
+   "source": "read"
+  },
+  "education": {
+   "millionJobs": 9.1,
+   "source": "read"
+  },
+  "construction": {
+   "millionJobs": 6.4,
+   "source": "read"
+  },
+  "science": {
+   "millionJobs": 1.47,
+   "source": "read"
+  },
+  "office-admin": {
+   "millionJobs": 18.0,
+   "source": "est"
+  },
+  "sales": {
+   "millionJobs": 13.0,
+   "source": "est"
+  },
+  "maintenance-repair": {
+   "millionJobs": 6.0,
+   "source": "est"
+  },
+  "computer-math": {
+   "millionJobs": 5.2,
+   "source": "est"
+  },
+  "legal": {
+   "millionJobs": 1.3,
+   "source": "est"
+  },
+  "community-social": {
+   "millionJobs": 2.4,
+   "source": "est"
+  },
+  "arts-media": {
+   "millionJobs": 2.3,
+   "source": "est"
+  },
+  "engineering": {
+   "millionJobs": 2.7,
+   "source": "est"
+  }
+ },
+ "jobs": [
+  {
+   "id": "operations-manager",
+   "title": "operations manager",
+   "group": "management",
+   "weight": 5.57,
+   "label": "Work as an operations manager",
+   "queries": [
+    "kpi dashboard template",
+    "smartsheet gantt",
+    "excel pivot table",
+    "vendor scorecard",
+    "osha recordkeeping",
+    "lean six sigma green belt",
+    "sop template",
+    "monday.com vs asana"
+   ]
+  },
+  {
+   "id": "restaurant-manager",
+   "title": "restaurant manager",
+   "group": "management",
+   "weight": 5.57,
+   "label": "Work as a restaurant manager",
+   "queries": [
+    "toast pos",
+    "7shifts",
+    "food cost percentage",
+    "servsafe manager",
+    "health inspection checklist",
+    "tip pooling rules",
+    "sysco order guide",
+    "restaurant labor cost"
+   ]
+  },
+  {
+   "id": "accountant",
+   "title": "accountant",
+   "group": "business-financial",
+   "weight": 3.51,
+   "label": "Work as an accountant",
+   "queries": [
+    "quickbooks reconcile",
+    "form 1099-nec",
+    "excel xlookup",
+    "asc 842",
+    "month end close checklist",
+    "irs payroll deposit schedule",
+    "accrued expenses journal entry",
+    "netsuite saved search"
+   ]
+  },
+  {
+   "id": "hr-specialist",
+   "title": "HR specialist",
+   "group": "business-financial",
+   "weight": 3.51,
+   "label": "Work as a HR specialist",
+   "queries": [
+    "fmla eligibility",
+    "i-9 form",
+    "workday absence",
+    "eeo-1 report",
+    "pto accrual policy",
+    "offer letter template",
+    "cobra notice",
+    "adp workforce now"
+   ]
+  },
+  {
+   "id": "project-coordinator",
+   "title": "project coordinator",
+   "group": "business-financial",
+   "weight": 3.51,
+   "label": "Work as a project coordinator",
+   "queries": [
+    "ms project baseline",
+    "raci chart",
+    "jira epic vs story",
+    "capm exam",
+    "meeting minutes template",
+    "smartsheet formulas",
+    "change request form",
+    "confluence templates"
+   ]
+  },
+  {
+   "id": "registered-nurse",
+   "title": "registered nurse",
+   "group": "healthcare-practitioners",
+   "weight": 4.91,
+   "label": "Work as a registered nurse",
+   "queries": [
+    "epic charting",
+    "heparin drip calculation",
+    "sbar handoff",
+    "ceu requirements",
+    "nclex",
+    "braden scale",
+    "iv compatibility chart",
+    "pyxis"
+   ]
+  },
+  {
+   "id": "pharmacy-technician",
+   "title": "pharmacy technician",
+   "group": "healthcare-practitioners",
+   "weight": 4.91,
+   "label": "Work as a pharmacy technician",
+   "queries": [
+    "ptcb",
+    "dea form 222",
+    "days supply calculation",
+    "prior authorization",
+    "ndc lookup",
+    "sig codes",
+    "pioneerrx",
+    "drug recall list"
+   ]
+  },
+  {
+   "id": "elementary-teacher",
+   "title": "elementary school teacher",
+   "group": "education",
+   "weight": 4.55,
+   "label": "Work as an elementary school teacher",
+   "queries": [
+    "iready",
+    "classroom management ideas",
+    "google classroom",
+    "phonics games",
+    "iep accommodations",
+    "teacherspayteachers",
+    "report card comments",
+    "seesaw"
+   ]
+  },
+  {
+   "id": "high-school-teacher",
+   "title": "high school teacher",
+   "group": "education",
+   "weight": 4.55,
+   "label": "Work as a high school teacher",
+   "queries": [
+    "canvas gradebook",
+    "ap exam schedule",
+    "kahoot",
+    "rubric template",
+    "powerschool",
+    "turnitin",
+    "bell ringers",
+    "lesson plan template"
+   ]
+  },
+  {
+   "id": "electrician",
+   "title": "electrician",
+   "group": "construction",
+   "weight": 3.2,
+   "label": "Work as an electrician",
+   "queries": [
+    "nec 2023",
+    "voltage drop calculator",
+    "conduit fill chart",
+    "gfci requirements",
+    "wire size chart",
+    "journeyman license renewal",
+    "box fill calculation",
+    "arc fault breaker"
+   ]
+  },
+  {
+   "id": "carpenter",
+   "title": "carpenter",
+   "group": "construction",
+   "weight": 3.2,
+   "label": "Work as a carpenter",
+   "queries": [
+    "span table",
+    "stair stringer calculator",
+    "osb vs plywood",
+    "rafter length",
+    "deck footing depth",
+    "festool",
+    "lvl beam size",
+    "building permit"
+   ]
+  },
+  {
+   "id": "lab-technician",
+   "title": "lab technician",
+   "group": "science",
+   "weight": 1.47,
+   "label": "Work as a lab technician",
+   "queries": [
+    "serial dilution calculator",
+    "sds lookup",
+    "pipette calibration",
+    "elisa protocol",
+    "biosafety level 2",
+    "centrifuge rcf to rpm",
+    "lims",
+    "molarity calculator"
+   ]
+  },
+  {
+   "id": "office-administrator",
+   "title": "office administrator",
+   "group": "office-admin",
+   "weight": 9.0,
+   "label": "Work as an office administrator",
+   "queries": [
+    "outlook shared calendar",
+    "mail merge",
+    "docusign",
+    "office supply list",
+    "excel drop down list",
+    "teams meeting link",
+    "adobe acrobat combine pdf",
+    "onboarding checklist"
+   ]
+  },
+  {
+   "id": "customer-service-rep",
+   "title": "customer service representative",
+   "group": "office-admin",
+   "weight": 9.0,
+   "label": "Work as a customer service representative",
+   "queries": [
+    "zendesk macros",
+    "de-escalation phrases",
+    "refund policy template",
+    "salesforce case",
+    "chargeback",
+    "call center metrics",
+    "email templates customer complaint",
+    "freshdesk"
+   ]
+  },
+  {
+   "id": "real-estate-agent",
+   "title": "real estate agent",
+   "group": "sales",
+   "weight": 6.5,
+   "label": "Work as a real estate agent",
+   "queries": [
+    "mls",
+    "listing description",
+    "ce credits real estate",
+    "closing costs calculator",
+    "comps",
+    "earnest money",
+    "dotloop",
+    "open house sign in sheet"
+   ]
+  },
+  {
+   "id": "insurance-agent",
+   "title": "insurance agent",
+   "group": "sales",
+   "weight": 6.5,
+   "label": "Work as an insurance agent",
+   "queries": [
+    "applied epic",
+    "ce hours insurance",
+    "umbrella policy",
+    "commercial auto quote",
+    "loss runs",
+    "certificate of insurance",
+    "acord forms",
+    "e&o insurance"
+   ]
+  },
+  {
+   "id": "hvac-technician",
+   "title": "HVAC technician",
+   "group": "maintenance-repair",
+   "weight": 3.0,
+   "label": "Work as an HVAC technician",
+   "queries": [
+    "superheat chart",
+    "r-454b",
+    "epa 608",
+    "short cycling furnace",
+    "pressure temperature chart",
+    "capacitor sizing",
+    "manual j",
+    "flame sensor"
+   ]
+  },
+  {
+   "id": "auto-mechanic",
+   "title": "auto mechanic",
+   "group": "maintenance-repair",
+   "weight": 3.0,
+   "label": "Work as an auto mechanic",
+   "queries": [
+    "torque specs",
+    "p0420",
+    "alldata",
+    "ase certification",
+    "wiring diagram",
+    "tsb lookup",
+    "snap-on",
+    "bleeding brakes abs"
+   ]
+  },
+  {
+   "id": "data-analyst",
+   "title": "data analyst",
+   "group": "computer-math",
+   "weight": 2.6,
+   "label": "Work as a data analyst",
+   "queries": [
+    "sql window functions",
+    "power bi dax",
+    "tableau calculated field",
+    "pandas groupby",
+    "excel power query",
+    "looker studio",
+    "python pivot table",
+    "sql join types"
+   ]
+  },
+  {
+   "id": "web-developer",
+   "title": "web developer",
+   "group": "computer-math",
+   "weight": 2.6,
+   "label": "Work as a web developer",
+   "queries": [
+    "css grid",
+    "react useeffect",
+    "wordpress staging",
+    "npm install error",
+    "git rebase",
+    "lighthouse score",
+    "tailwind",
+    "cors error"
+   ]
+  },
+  {
+   "id": "paralegal",
+   "title": "paralegal",
+   "group": "legal",
+   "weight": 1.3,
+   "label": "Work as a paralegal",
+   "queries": [
+    "pacer",
+    "westlaw",
+    "bluebook citation",
+    "statute of limitations",
+    "clio",
+    "notice of appearance",
+    "e-filing",
+    "certificate of service"
+   ]
+  },
+  {
+   "id": "social-worker",
+   "title": "social worker",
+   "group": "community-social",
+   "weight": 2.4,
+   "label": "Work as a social worker",
+   "queries": [
+    "case notes template",
+    "lcsw supervision hours",
+    "mandated reporter",
+    "medicaid eligibility",
+    "safety plan template",
+    "snap benefits",
+    "aswb exam",
+    "trauma informed care"
+   ]
+  },
+  {
+   "id": "graphic-designer",
+   "title": "graphic designer",
+   "group": "arts-media",
+   "weight": 2.3,
+   "label": "Work as a graphic designer",
+   "queries": [
+    "adobe illustrator",
+    "canva brand kit",
+    "pantone to cmyk",
+    "figma",
+    "indesign",
+    "font pairing",
+    "bleed and margin",
+    "mockup"
+   ]
+  },
+  {
+   "id": "civil-engineer",
+   "title": "civil engineer",
+   "group": "engineering",
+   "weight": 2.7,
+   "label": "Work as a civil engineer",
+   "queries": [
+    "civil 3d",
+    "asce 7",
+    "pe exam",
+    "manning equation",
+    "stormwater detention",
+    "autocad lisp",
+    "soil bearing capacity",
+    "rebar development length"
+   ]
+  }
+ ]
+}

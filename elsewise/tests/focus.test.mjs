@@ -206,3 +206,53 @@ test('returns (round 39 knob): off changes nothing; on, a stray sitting goes bac
     RETURNS.on = false;
   }
 });
+
+test('work (round 40 knob): off changes nothing; on, an employed persona has a steady job it searches for at work', async () => {
+  const { WORK, jobFor, leaveJob, takeJob } = await import('../extension/engine/personas.js');
+  const { planDay } = await import('../extension/engine/planner.js');
+  assert.equal(WORK.on, false, 'off in the app until judged');
+  let p = null;
+  for (let seed = 1; seed < 200 && !p; seed++) {
+    const x = generatePersona(data, { now: now - 60 * DAY, seed, blocked });
+    if (x.rhythm.workStart != null) p = x;
+  }
+  assert.ok(p, 'an employed persona');
+  const job = jobFor(p, data);
+  assert.ok(job && job.label.startsWith('Work as ') && job.queries.length >= 6);
+  assert.equal(jobFor(structuredClone(p), data).id, job.id, 'steady per persona');
+  assert.equal(jobFor({ ...p, rhythm: { ...p.rhythm, workStart: null } }, data), null, 'no work hours, no job');
+  // A weekday at 10:30 local (TZ of this process), inside the work hours.
+  const d = new Date(now);
+  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+  d.setHours(Math.max(10, p.rhythm.workStart), 30, 0, 0);
+  const atWork = d.getTime();
+  const sat = new Date(d); while (sat.getDay() !== 6) sat.setDate(sat.getDate() + 1);
+  const plans = (when) => Array.from({ length: 200 }, (_, s) => planSession(structuredClone(p), data, makeRng(s), { now: when, blocked, searchesLeft: 15 })).filter(Boolean);
+  assert.ok(plans(atWork).every((x) => x.kind !== 'work' && x.stage !== 'work'), 'knob off: no work sittings');
+  const dayStart = new Date(d); dayStart.setHours(0, 0, 0, 0);
+  const days = (n) => Array.from({ length: n }, (_, s) => planDay(p, dayStart.getTime(), makeRng(s), {})).flat();
+  const inWork = (ts) => { const h = new Date(ts).getHours() + new Date(ts).getMinutes() / 60; return h >= p.rhythm.workStart && h < p.rhythm.workEnd; };
+  const offShare = days(300).filter(inWork).length;
+  WORK.on = true;
+  try {
+    const on = plans(atWork);
+    const work = on.filter((x) => x.kind === 'work');
+    assert.ok(work.length > on.length * 0.7, `work sittings ${work.length} of ${on.length}`); // atWork 0.85
+    assert.ok(work.every((x) => x.stage === 'work' && x.label === job.label && x.learnKey === `work:${job.id}`));
+    assert.ok(plans(sat.getTime()).every((x) => x.kind !== 'work'), 'not on a weekend');
+    assert.ok(days(300).filter(inWork).length > offShare * 1.3, 'more of the day in work hours');
+    // The app asks the writer for work sessions.
+    assert.ok(wantedTasks([p], data, makeRng(1), now, {}, {}).some((t) => t.stage === 'work' && t.interest === job.label));
+    // A replacement takes over the job of the persona it replaces.
+    const freed = [];
+    leaveJob(p, data, freed);
+    assert.deepEqual(freed, [job.id]);
+    const next = { ...structuredClone(p), id: 'p_next' };
+    takeJob(next, freed);
+    assert.equal(jobFor(next, data).id, job.id);
+    assert.equal(freed.length, 0);
+  } finally {
+    WORK.on = false;
+  }
+  assert.ok(wantedTasks([p], data, makeRng(1), now, {}, {}).every((t) => t.stage !== 'work'), 'knob off: no work tasks');
+});

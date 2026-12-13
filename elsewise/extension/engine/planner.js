@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { MODEL, sampleQueryCount, meanQueryCount, sampleTransition, addTypo } from './behavior.js';
-import { typingHabits, interestRamp, ALT_SELF, TYPO_BASE } from './personas.js';
+import { typingHabits, interestRamp, ALT_SELF, TYPO_BASE, WORK, jobFor } from './personas.js';
 import { fillTemplate, isBlocked } from './text.js';
 import { targetStyle, POPULATION_STYLE } from './userStyle.js';
 const POP_FIX = POPULATION_STYLE.fix;
@@ -222,6 +222,16 @@ export function planDay(persona, dayStart, rng, { intensity = 1, isWeekend = fal
   }
   const gap = MODEL.minSessionGapMinutes / 60;
   const picked = [];
+  // WORK (round 40, off by default): on some workdays a burst of the day's
+  // sittings falls in the persona's work hours (the day's count is unchanged).
+  if (WORK.on && !isWeekend && workStart != null && rng.chance(WORK.days)) {
+    const k = Math.min(count, rng.int(...WORK.perDay));
+    const anchor = rng.range(workStart, Math.max(workStart, workEnd - 1.5));
+    for (let g = 0; picked.length < k && g < 50; g++) {
+      const h = anchor + rng.range(0, 1.5);
+      if (h < workEnd && picked.every((p) => Math.abs(p - h) >= gap)) picked.push(h);
+    }
+  }
   let guard = 0;
   while (picked.length < count && guard++ < 200) {
     const h = rng.weighted(slots) + rng.range(0, 0.25);
@@ -432,7 +442,13 @@ export function planSession(persona, data, rng, opts = {}) {
   // (round 6-8), and the bench drops a session the writer left empty, so the
   // product does the same (round 20). Nothing ready: no session.
   const ready = (key) => !opts.writtenOnly || !!opts.writtenFor?.(key);
-  const useArc = arcDef && rng.chance(ARC.share) && ready(`arc:${persona.arc.arcId}`);
+  // WORK (round 40): a weekday sitting in the persona's work hours is mostly
+  // about its job.
+  const job = WORK.on ? jobFor(persona, data) : null;
+  const at = new Date(now);
+  const clock = at.getHours() + at.getMinutes() / 60;
+  const atWork = !!job && at.getDay() >= 1 && at.getDay() <= 5 && clock >= persona.rhythm.workStart && clock < persona.rhythm.workEnd && ready(`work:${job.id}`) && rng.chance(WORK.atWork);
+  const useArc = !atWork && arcDef && rng.chance(ARC.share) && ready(`arc:${persona.arc.arcId}`);
 
   let label;
   let kind;
@@ -440,7 +456,14 @@ export function planSession(persona, data, rng, opts = {}) {
   let pools; // { current, narrower, broader }
   let switchPool;
   let focus = persona.focus || null;
-  if (useArc) {
+  if (atWork) {
+    kind = 'work';
+    label = job.label;
+    learnKey = `work:${job.id}`;
+    pools = { current: job.queries.map((q) => fillTemplate(q, baseSlots)) };
+    pools.narrower = pools.current;
+    pools.broader = pools.current;
+  } else if (useArc) {
     kind = 'arc';
     label = persona.arc.label;
     learnKey = `arc:${persona.arc.arcId}`;
@@ -481,7 +504,9 @@ export function planSession(persona, data, rng, opts = {}) {
     return [...c].filter(([w, n]) => n >= 2 && lastWords.has(w)).map(([w]) => w);
   };
   const topicDef = kind === 'interest' ? data.topics.find((t) => t.label === label) : null;
-  const heads = kind === 'arc'
+  const heads = kind === 'work'
+    ? nouns(recurring(job.queries))
+    : kind === 'arc'
     ? nouns([...['car_model', 'dog_breed', 'destination'].map((k) => persona.arc.slots?.[k]).filter((v) => v && label.includes(v)), ...recurring(Object.values(arcDef.stages).flatMap((st) => st.queries))])
     : nouns([labelHead(topicDef), ...recurring(topicDef?.queries)]);
   const others = topics.filter((x) => x.t.label !== label && interestRamp(x.i, now) > 0);
@@ -528,7 +553,7 @@ export function planSession(persona, data, rng, opts = {}) {
       // What was searched, spelled right: the persona's history on the
       // interest (written.js rememberByKey), where re-finds come from.
       clean: [...new Set(typed0.filter((q) => !typos.has(q)).map((q) => q.toLowerCase()))],
-      stage: kind === 'arc' ? persona.arc.stage : null,
+      stage: kind === 'arc' ? persona.arc.stage : kind === 'work' ? 'work' : null,
       engineId: persona.habits.engine,
       queries: typed,
       maxPages: rng.int(pmin, pmax),

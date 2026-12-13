@@ -75,6 +75,14 @@ class WriterTest(unittest.TestCase):
         self.assertTrue(any(p.match("Buying a Ford F-150") for p in pats))
         self.assertFalse(any(p.match("Drones") for p in pats))
 
+    def test_work_stage_puts_the_sitting_at_work(self) -> None:
+        # Round 40 (WORK): only the planner sends stage "work", with its knob on.
+        task = {"id": 4, "persona": "Grace, 31, early career", "interest": "Work as a registered nurse", "n": 2, "earlier": [], "stage": "work"}
+        _, user = writer.build_prompt(task, {"meanWords": 1.4, "oneWord": 0.76, "lower": 0.93, "question": 0})
+        self.assertIn("Where they are with it: at work, in the middle of the job", user)
+        _, plain = writer.build_prompt(dict(task, stage=None), {"meanWords": 1.4, "oneWord": 0.76, "lower": 0.93, "question": 0})
+        self.assertNotIn("at work", plain)
+
     def test_intents_only_when_on_steady_per_task_and_never_for_storylines(self) -> None:
         task = {"id": 7, "persona": "Grace, 21, early career", "interest": "Drones", "n": 2, "earlier": []}
         terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 0.93, "question": 0}

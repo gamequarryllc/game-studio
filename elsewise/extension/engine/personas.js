@@ -2,7 +2,7 @@
 // one real identity, not separate users. Pure functions: callers persist.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { makeRng, randomSeed } from './rng.js';
+import { makeRng, randomSeed, hashString } from './rng.js';
 import { isBlocked, labelMatches, fillTemplate } from './text.js';
 import { sampleTypist, TYPIST } from './humanInput.js';
 
@@ -59,6 +59,38 @@ export const ALT_SELF = {
   // rule 8/16 vs 4/16). Nearby is the default since round 25.
   moveRange: 'nearby',
 };
+
+/**
+ * Round 40 knob (off by default): personas have a job. Every analyst since
+ * round 25 found the owner through their work searches (troubleshooting,
+ * tools, rules and incidents in their field, in weekday bursts), while the
+ * personas' catalogue is hobbies and shopping and planDay even made them
+ * search less at work. With the knob on, an employed persona holds one job
+ * (work.json, weighted by US employment) and on some workdays a burst of its
+ * sittings falls in its work hours; a sitting in work hours on a weekday is
+ * mostly about the job. days, perDay and atWork are our assumptions.
+ */
+export const WORK = { on: false, days: 0.6, perDay: [1, 3], atWork: 0.85 };
+
+/** The persona's job: steady per persona, none without work hours. */
+export function jobFor(persona, data) {
+  if (!data?.jobs?.length || persona?.rhythm?.workStart == null) return null;
+  if (persona.jobId) return data.jobs.find((j) => j.id === persona.jobId) || null;
+  return makeRng(hashString(`${persona.id}|job`)).weighted(data.jobs, (j) => j.weight) || null;
+}
+
+/**
+ * A persona that retires leaves its job to the next employed persona, so an
+ * account shows a few steady jobs over a year, not a new one every few
+ * months. freed: job ids left by retired personas (oldest first).
+ */
+export function leaveJob(persona, data, freed) {
+  const j = WORK.on ? jobFor(persona, data) : null;
+  if (j) freed.push(j.id);
+}
+export function takeJob(persona, freed) {
+  if (WORK.on && persona?.rhythm?.workStart != null && freed.length) persona.jobId = freed.shift();
+}
 
 /**
  * Storylines this account has lived recently: any live persona's current or
@@ -166,8 +198,8 @@ export function makeStyle(rng) {
   };
 }
 
-export function makeData({ population, topics, arcs, slots, guardrails, engines }) {
-  return { population, topics: topics.topics, arcs: arcs.arcs, arcTransitions: arcs.transitions, maxArcDays: arcs.maxArcDays || 120, slots, guardrails, engines: engines.engines };
+export function makeData({ population, topics, arcs, slots, guardrails, engines, work }) {
+  return { population, jobs: work?.jobs || [], topics: topics.topics, arcs: arcs.arcs, arcTransitions: arcs.transitions, maxArcDays: arcs.maxArcDays || 120, slots, guardrails, engines: engines.engines };
 }
 
 function eligible(item, ageBand) {

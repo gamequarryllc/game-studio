@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
-import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds } from '../../extension/engine/personas.js';
+import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
 import { planDay, planSession, FOCUS, HOUR_FIT, ARC, RETURNS, styleHours } from '../../extension/engine/planner.js';
 import { countSitting } from '../../extension/engine/written.js';
@@ -100,6 +100,10 @@ if (args.stray != null) FOCUS.stray = +args.stray;
 // --returns on [--return-stray X]: research only (round 39, planner.js RETURNS).
 if (args.returns === 'on') RETURNS.on = true;
 if (args['return-stray'] != null) RETURNS.stray = +args['return-stray'];
+// --work on [--work-days X] [--work-at X]: research only (round 40, personas.js WORK).
+if (args.work === 'on') WORK.on = true;
+if (args['work-days'] != null) WORK.days = +args['work-days'];
+if (args['work-at'] != null) WORK.atWork = +args['work-at'];
 // --interests A-B: research only. Interests a persona starts with (app: 5-12).
 if (args.interests) ALT_SELF.interests = String(args.interests).split('-').map(Number);
 // --lifetime A-B: research only. Days a persona lives before it retires (app: 60-270).
@@ -112,7 +116,7 @@ if (args['move-range'] != null) ALT_SELF.moveRange = String(args['move-range']);
 if (args['hour-source'] != null) HOUR_FIT.source = String(args['hour-source']);
 if (args['tier-share']) for (const kv of args['tier-share'].split(',')) { const [k, v] = kv.split('='); ALT_SELF.tierShare[k] = +v; }
 
-const data = makeData({ population: json('population.json'), topics: json('topics.json'), arcs: json('arcs.json'), slots: json('slots.json'), guardrails: json('guardrails.json'), engines: json('engines.json') });
+const data = makeData({ population: json('population.json'), topics: json('topics.json'), arcs: json('arcs.json'), slots: json('slots.json'), guardrails: json('guardrails.json'), engines: json('engines.json'), work: json('work.json') });
 const blocked = blockedTermList(data.guardrails, []);
 const DAY = 864e5;
 // Round 6: personas pick up names from the pages they read (engine/learn.js).
@@ -128,6 +132,7 @@ for (let k = 0; k < installs; k++) {
   const rng = makeRng(hashString(`${install}:${seed0}`));
   let personas = [];
   const retired = [];
+  const freedJobs = []; // round 40: jobs left by retired personas
   const homeCity = rng.weighted(regionCities(data.population, timeZone)); // engine.js: one home area per install
   const count = rng.int(...personaRange);
   const ramp = rng.int(14, 28);
@@ -141,9 +146,16 @@ for (let k = 0; k < installs; k++) {
       userStyle = styleOn(dayStart);
       userTopics = userStyle?.topics || [];
     }
-    for (const p of personas) if (isRetired(p, dayStart)) retired.push({ retiredAt: dayStart, pastArcs: [...p.pastArcs, ...(p.arc ? [p.arc.arcId] : [])] }); // engine.js slim()
+    for (const p of personas) if (isRetired(p, dayStart)) {
+      retired.push({ retiredAt: dayStart, pastArcs: [...p.pastArcs, ...(p.arc ? [p.arc.arcId] : [])] }); // engine.js slim()
+      leaveJob(p, data, freedJobs); // round 40 (WORK on only)
+    }
     personas = personas.filter((p) => !isRetired(p, dayStart));
-    while (personas.length < count) personas.push(generatePersona(data, { now: dayStart, seed: rng.int(1, 2 ** 30), blocked, takenNames: personas.map((p) => p.name), timeZone, homeCity, userTopics, userAgeBand: args['age-band'] }));
+    while (personas.length < count) {
+      const np = generatePersona(data, { now: dayStart, seed: rng.int(1, 2 ** 30), blocked, takenNames: personas.map((p) => p.name), timeZone, homeCity, userTopics, userAgeBand: args['age-band'] });
+      takeJob(np, freedJobs);
+      personas.push(np);
+    }
     for (const p of personas) evolvePersona(p, data, { now: dayStart, rng, blocked, userTopics, takenArcIds: personas.filter((x) => x !== p && x.arc).map((x) => x.arc.arcId), usedArcIds: accountArcIds(personas, retired, dayStart) });
     if (args['names-first']) {
       for (const p of personas) {
@@ -186,7 +198,7 @@ for (let k = 0; k < installs; k++) {
           const clicks = sampleSerpClicks(rng);
           const ranks = Array.from({ length: clicks }, () => pickRank(rng, MODEL.rankWeights.length) + 1);
           const dwell = ranks.map(() => sampleDwellSeconds(rng, { speed: p.habits.readSpeed }));
-          lines.push(JSON.stringify({ source: 'persona', user: `${install}:${p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell, label: plan.label, persona: `${p.name}, ${p.age}, ${p.lifeStage}`, names: (p.learned?.[plan.learnKey] || []).map((x) => x.term).slice(0, 6), ...(schedule ? { style: wording(userStyle) } : {}) }));
+          lines.push(JSON.stringify({ source: 'persona', user: `${install}:${p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell, label: plan.label, persona: `${p.name}, ${p.age}, ${p.lifeStage}`, names: (p.learned?.[plan.learnKey] || []).map((x) => x.term).slice(0, 6), ...(plan.stage === 'work' ? { stage: 'work' } : {}), ...(schedule ? { style: wording(userStyle) } : {}) }));
           // Same steps as the runtime: type the query, scan the results page
           // (engine.js: 35% of a dwell, at least 3 s), then for each click a
           // page load, the read, and Back.

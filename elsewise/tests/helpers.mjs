@@ -15,5 +15,6 @@ export function loadData() {
     slots: readJson('slots.json'),
     guardrails: readJson('guardrails.json'),
     engines: readJson('engines.json'),
+    work: readJson('work.json'),
   });
 }

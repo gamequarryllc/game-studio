@@ -559,6 +559,11 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]], k: Optio
 
 
 STAGES = {"broad": "just starting to look into it", "narrow": "comparing a few specific options", "decision": "about to decide"}
+# Round 40 (WORK, extension personas.js): a sitting about the persona's job,
+# on a workday in its work hours. Only the planner sends this stage, and only
+# with that knob on.
+STAGES["work"] = ("at work, in the middle of the job: names of the software, forms, codes, rules, suppliers or agencies "
+                  "that come up in it, or a short how-to or error about one of them; nothing they would buy for themselves")
 
 # Round 36: analyst judges trusted interests that get more specific over the
 # months ("roth ira" then "roth ira calculator") and set aside persona topics

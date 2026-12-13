@@ -12,7 +12,7 @@ import { ensureNoiseWindow, getNoise, navigateNoise, showIdle, IDLE_URL } from '
 import { cleanHistory, measureUserStyle } from './history.js';
 import { makeRng, randomSeed } from '../engine/rng.js';
 import { MODEL, sampleDwellSeconds, scrollPlan, sampleSerpClicks } from '../engine/behavior.js';
-import { generatePersona, evolvePersona, isRetired, describePersona, typingHabits, regionCities, accountArcIds } from '../engine/personas.js';
+import { generatePersona, evolvePersona, isRetired, describePersona, typingHabits, regionCities, accountArcIds, leaveJob, takeJob } from '../engine/personas.js';
 import { samplePace, pointerHabits, readingPointerPlan } from '../engine/humanInput.js';
 import { SUGGEST, suggestPrefix, pickSuggestion, readSuggestionsInPage } from '../engine/suggest.js';
 import { dailyBudget, drawDay, sessionChance, noiseWeek } from '../engine/volume.js';
@@ -123,6 +123,7 @@ async function maintainPersonas(settings, data, now) {
     for (const p of s.personas) {
       if (isRetired(p, now)) {
         s.retired.push(slim(p));
+        leaveJob(p, data, (s.freedJobs ||= [])); // round 40 (WORK on only)
         logs.push({ type: 'persona', personaId: p.id, text: `${p.name} retired after ${Math.round((now - p.createdAt) / DAY)} days` });
       } else keep.push(p);
     }
@@ -144,6 +145,7 @@ async function maintainPersonas(settings, data, now) {
         takenNames: s.personas.map((x) => x.name),
         takenArcIds: s.personas.filter((x) => x.arc).map((x) => x.arc.arcId),
       });
+      takeJob(p, (s.freedJobs ||= []));
       s.personas.push(p);
       logs.push({ type: 'persona', personaId: p.id, text: `New persona: ${describePersona(p, data)}` });
     }
