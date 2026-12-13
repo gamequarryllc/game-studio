@@ -185,3 +185,24 @@ export function firstWeekDay({ installedAt, now = Date.now(), dismissed = false 
   const day = Math.floor((now - installedAt) / 86400000) + 1;
   return day >= 1 && day <= 7 ? day : 0;
 }
+
+/**
+ * "Last 30 days" recap for people who have had Elsewise a while: what ran,
+ * who came and went, bot checks. Null until the install is `minDays` old.
+ */
+export function recap({ state, now = Date.now(), days = 30, minDays = 14 }) {
+  const DAY = 86400000;
+  if (!state.installedAt || now - state.installedAt < minDays * DAY) return null;
+  const from = now - days * DAY;
+  const sum = { sessions: 0, searches: 0, pages: 0, bytes: 0, captchas: 0, activeDays: 0 };
+  for (const [date, d] of Object.entries(state.daily || {})) {
+    const t = new Date(`${date}T12:00:00`).getTime();
+    if (!(t >= from && t <= now)) continue;
+    for (const k of ['sessions', 'searches', 'pages', 'bytes', 'captchas']) sum[k] += d[k] || 0;
+    if (d.sessions) sum.activeDays++;
+  }
+  const all = [...(state.personas || []), ...(state.retired || [])];
+  const started = all.filter((p) => p.createdAt >= from && p.createdAt > state.installedAt + DAY).map((p) => p.name);
+  const retired = (state.retired || []).filter((p) => p.retiredAt >= from).map((p) => p.name);
+  return { days: Math.min(days, Math.floor((now - state.installedAt) / DAY)), ...sum, started, retired, current: (state.personas || []).map((p) => p.name) };
+}
