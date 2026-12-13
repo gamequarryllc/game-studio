@@ -523,7 +523,11 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]], k: Optio
     k = k or n
     terse = is_terse(style)
     purpose = intent_for(task)
-    if purpose:
+    if task.get("stage") == "work":  # round 40 freeze v2
+        ex_w = EXAMPLES_TERSE_WORK if terse else EXAMPLES_PLAIN_WORK
+        examples = "\n".join(f"- Interest: {i}: {json.dumps(q)}" for i, q in ex_w)
+        prompt = PROMPT_NAMES_WORK if terse else PROMPT_PHRASES_WORK
+    elif purpose:
         ex_i = EXAMPLES_TERSE_INTENT if terse else EXAMPLES_PLAIN_INTENT
         examples = "\n".join(f"- Interest: {i}. Purpose: {u}: {json.dumps(q)}" for i, u, q in ex_i)
         prompt = PROMPT_NAMES_INTENT if terse else PROMPT_PHRASES_INTENT
@@ -552,7 +556,7 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]], k: Optio
     earlier = [x for x in task.get("earlier") or [] if isinstance(x, str)][-WRITER["historyPerInterest"]:]
     if earlier:
         lines.append("What they already looked up on this interest, oldest first (don't repeat any; go further or sideways from where they left off): " + "; ".join(earlier) + ".")
-    elif not (purpose and purpose[0] in ("use", "own")):  # they already use or have it
+    elif not (purpose and purpose[0] in ("use", "own")) and task.get("stage") != "work":  # they already use or have it; a job is not new (round 40 v2)
         lines.append("This is their first time looking into it.")
     lines.append(f"List {k} names." if terse else f"Write {k} search{'es' if k != 1 else ''}.")
     return system, "\n".join(lines)
@@ -564,6 +568,30 @@ STAGES = {"broad": "just starting to look into it", "narrow": "comparing a few s
 # with that knob on.
 STAGES["work"] = ("at work, in the middle of the job: names of the software, forms, codes, rules, suppliers or agencies "
                   "that come up in it, or a short how-to or error about one of them; nothing they would buy for themselves")
+# Freeze v2 (before judging): v1's work sittings came back empty half the time
+# (other sittings 30%), wandered into another field (a paralegal writing
+# hospital compliance acronyms) and glued one tool to support words
+# ("zendesk status", "zendesk support portal", "zendesk help center"). The
+# shopping sentence and shopping examples of the prompt fought the stage line.
+# Work sittings now get a work sentence and work examples, and WORK_ECHO drops
+# a tool glued to a support word.
+PROMPT_NAMES_WORK = PROMPT_NAMES.replace(
+    "A sitting usually circles one or two specific things: the exact model, a newer version or one close rival, the site or app where people discuss or sell it, a part for it.",
+    "This sitting is at work: it circles one or two things the job needs today, such as the software or site they use for it, a form, code or rule, a supplier, or one task in it.")
+PROMPT_PHRASES_WORK = PROMPT_PHRASES.replace(
+    "Others narrow it down: a model number, two specific products to compare, a place, or a plain question.",
+    "This sitting is at work: the searches are about one or two things the job needs today, such as a form, a rule, an error in a tool they use, or how to do one task.")
+EXAMPLES_TERSE_WORK = [
+    ("Work as a dental hygienist", ["dentrix", "cdt codes", "cavitron"]),
+    ("Work as a bookkeeper", ["quickbooks online", "form 941", "gusto"]),
+    ("Work as a warehouse supervisor", ["kronos", "osha forklift", "uline"]),
+]
+EXAMPLES_PLAIN_WORK = [
+    ("Work as a dental hygienist", ["dentrix perio chart", "cdt code for scaling and root planing", "cavitron insert types"]),
+    ("Work as a bookkeeper", ["quickbooks online undo reconciliation", "form 941 due date", "gusto contractor payment"]),
+    ("Work as a warehouse supervisor", ["kronos timecard approval", "osha forklift recertification", "uline pallet labels"]),
+]
+WORK_ECHO = re.compile(r"(?i)\s(status( page)?|support( (portal|center))?|portal|login|sign in|help( center)?|knowledge base|api( docs)?|docs|documentation|ticket(ing)?( system)?|tutorial)$")
 
 # Round 36: analyst judges trusted interests that get more specific over the
 # months ("roth ira" then "roth ira calculator") and set aside persona topics
@@ -894,7 +922,7 @@ def allowed_years(year: int, month: int, interest: str = "") -> set:
 def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = None, style: Optional[Dict[str, Any]] = None,
           rng: Optional[random.Random] = None, year: Optional[int] = None, month: Optional[int] = None, interest: str = "",
           read: Optional[List[str]] = None, taken: Optional[List[str]] = None,
-          scores: Optional[Dict[str, float]] = None) -> List[str]:
+          scores: Optional[Dict[str, float]] = None, work: bool = False) -> List[str]:
     """The model's answer -> up to n clean searches (fewer if some are unusable).
     A short answer is topped up with names the persona read on pages about the
     interest and hasn't looked up yet (people search names they just saw:
@@ -942,6 +970,8 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
             continue
         if WRITER["depthStages"] and DEPTH_ECHO.search(q):
             continue  # "zola settings" (round 36 freeze v1)
+        if work and WORK_ECHO.search(q):
+            continue  # "zendesk support portal" (round 40 freeze v1)
         seen.add(low)
         (again if low in prior else out).append(q)
     things = WRITER["thingsPerSession"]
@@ -1081,6 +1111,8 @@ def write_session(server: Server, task: Dict[str, Any], style: Optional[Dict[str
     names = [first] if first and not first[:1].isdigit() else []
     args = dict(names=names, style=style, rng=rng, interest=str(task.get("interest", "")), read=task.get("names_read_before") or [],
                 taken=task.get("taken") or [])
+    if task.get("stage") == "work":
+        args["work"] = True  # round 40 freeze v2
     if re.fullmatch(r"\d{4}-\d{2}", str(task.get("month", ""))):  # the session's month (bench skeletons)
         args.update(year=int(task["month"][:4]), month=int(task["month"][5:]))
     scores = dict(getattr(server, "last_scores", {}) or {})

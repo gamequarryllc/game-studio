@@ -82,6 +82,15 @@ class WriterTest(unittest.TestCase):
         self.assertIn("Where they are with it: at work, in the middle of the job", user)
         _, plain = writer.build_prompt(dict(task, stage=None), {"meanWords": 1.4, "oneWord": 0.76, "lower": 0.93, "question": 0})
         self.assertNotIn("at work", plain)
+        # Freeze v2: a work sentence and work examples instead of the shopping ones,
+        # no "first time", and a tool glued to a support word is dropped.
+        system, _ = writer.build_prompt(task, {"meanWords": 1.4, "oneWord": 0.76, "lower": 0.93, "question": 0})
+        self.assertIn("This sitting is at work", system)
+        self.assertIn("dentrix", system)
+        self.assertNotIn("one close rival", system)
+        self.assertNotIn("first time", user)
+        kept = writer.parse('["zendesk support portal", "pyxis"]', 2, [], interest="Work as a registered nurse", work=True)
+        self.assertEqual(kept, ["pyxis"])
 
     def test_intents_only_when_on_steady_per_task_and_never_for_storylines(self) -> None:
         task = {"id": 7, "persona": "Grace, 21, early career", "interest": "Drones", "n": 2, "earlier": []}
