@@ -74,9 +74,8 @@ export function stackLayout(room: number, n: number): { step: number; total: num
   return { step, total, viewport, shift: Math.max(0, total - viewport) };
 }
 
-// The drawer shows how it works once, the first time it is on screen after the app starts, and says so in a line
-// under it until it has been used.
-let shown = false;
+// A line under the drawer says how it works until it has been used. The drawer itself never moves on its own: it
+// opens on the first folder and stays there until a finger moves it.
 let used = false;
 
 function Folder({
@@ -202,21 +201,6 @@ export function RoomDeck({ rooms, onOpen, room }: { rooms: DeckRoom[]; onOpen: (
     });
     return () => scrollY.removeListener(id);
   }, [scrollY, n, step]);
-
-  // Once, the first time the drawer is seen: the opening dips to the second folder and comes back, to show that it moves.
-  const ready = width !== null;
-  useEffect(() => {
-    if (!NATIVE || shown || !ready || n < 2) return;
-    shown = true;
-    const down = setTimeout(() => scroller.current?.scrollTo({ y: step, animated: true }), 650);
-    const back = setTimeout(() => {
-      if (!used) scroller.current?.scrollTo({ y: 0, animated: true });
-    }, 1500);
-    return () => {
-      clearTimeout(down);
-      clearTimeout(back);
-    };
-  }, [ready, n, step]);
 
   if (n === 0) return null;
   // Tapping the open folder goes into its room. Tapping any other brings the opening to it.
