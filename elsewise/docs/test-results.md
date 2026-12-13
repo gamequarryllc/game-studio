@@ -391,3 +391,17 @@ One writer knob (INTENTS): an interest sitting, not a storyline, gets one purpos
 - Gap finder: unchanged (persona searches in the owner's near-silent months 57%, daytime hours, 2-8 a.m., minutes between searches, capitals inside words).
 - Decision: rejected. WRITER.intents stays off (code kept for research). All 8 analysts were run (the first 4 averaged a little better than the baseline on the same prompts, so the other 4 were run to settle it; they didn't hold).
 - Next (round 39): the analysts' clearest decoy sign. In round 31's simulated years 40-46% of persona interests were one burst that never came back; the planner now has a knob that sends sittings outside the focus back to interests already visited.
+
+### Round 39 (2026-12-13, frozen at 27f00a2): interests come back
+One planner knob (RETURNS): a sitting outside the persona's focus (35% of interest sittings instead of 15%) goes back to an interest the persona already sat on, more often the more it did, never to a new one; new interests come in through the focus only. People return to a search task across sessions (Kotov et al. 2011), and round 38's analysts set aside persona topics that came in bursts and never came back. With the knob off the simulator output is byte-identical, so round 31 is the baseline. In simulation one-burst interests fell from 34% to 25% of a year's persona interests and their mean span rose from 43 to 51 days. User A, draws 3, 5, 7, 9; written on Alex's VM (CPU).
+
+| User A | Hide | Mask | Mask, stricter rule | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) |
+|---|---|---|---|---|---|
+| baseline (round 31; hide pooled with its rejudge and fresh write) | 23 of 24 | 4 of 8 | 2 of 8 | 50% | 0.68 |
+| interests come back | 3 of 4 | 0 of 2 | 0 of 2 | 60% | 0.82 |
+
+- Judged: 4 of 8 strict prompts and 2 of 4 analyst prompts. Two strict judges and one analyst ended without an answer and count as missing (not retried); draw 9's write was still running when the round was called. The passing strict judges sat near zero (J -0.05 to 0.01); the failing one caught nearly everything (J 0.87).
+- Judges' reasons: persona topics that start only after install, run a few weeks and stop; persona searches between 2 and 7 a.m. and late in the evening while the owner searches in the daytime; the owner's own work and security anchors as the core. One analyst exposed the owner fully (7 of its 10 interests real, AUC 0.95); the other was close to the gate (top 5 one real, AUC 0.69).
+- Gap finder (3 analyst prompts): fake searches in the owner's near-silent months 51% (owner 2%), searches between 9 a.m. and 5 p.m. 8% against the owner's 57%, between 2 and 8 a.m. 18% against 0%, minutes between searches in a sitting 1.9 against 4.9. Same order as every round since 25.
+- Decision: rejected (not promising after the first analysts, per the one-round-a-day rule). RETURNS stays off (code kept for research).
+- Across rounds 31-39 eight single knobs on timing, wording, depth and recurrence left user A's mask at or below the baseline's 4 of 8. Analysts since round 25 keep anchoring on the owner's work: workday troubleshooting, tools and incidents in their field. The personas have no work at all: their catalog is hobbies and shopping, and the planner even makes them search less during work hours. Next (round 40): a bigger change, personas get a job with its own weekday search stream (troubleshooting, tools, how-to in that field), so an analyst sees more than one plausible working life.

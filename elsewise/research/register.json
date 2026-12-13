@@ -965,7 +965,7 @@
           "url": "https://doi.org/10.1145/2009916.2009922"
         }
       ],
-      "verified": "read 2026-12-13 (Kotov et al. sections 1 and 4)",
+      "verified": "read 2026-12-13 (Kotov et al. sections 1 and 4). Round 39 (27f00a2, user A): hide 3 of 4 judged, mask 0 of 2 judged, owner's interests in analysts' top 5 60% against 50%, AUC 0.82 against 0.68. Not kept; off.",
       "usedIn": [
         {
           "file": "extension/engine/planner.js",
