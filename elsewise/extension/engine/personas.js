@@ -84,6 +84,24 @@ export function jobFor(persona, data) {
 }
 
 /**
+ * Round 41 (planner.js FRAGMENTS.from 'everyday'): the few everyday sites a
+ * persona uses (everyday.json, weighted by how often people search for
+ * them), steady per persona. 3 is ours.
+ */
+export function everydayFor(persona, data, n = 3) {
+  const pool = [...(data?.everyday || [])];
+  if (!pool.length || !persona?.id) return [];
+  const rng = makeRng(hashString(`${persona.id}|everyday`));
+  const out = [];
+  while (out.length < n && pool.length) {
+    const s = rng.weighted(pool, (x) => x.searchesM);
+    out.push(s.name);
+    pool.splice(pool.indexOf(s), 1);
+  }
+  return out;
+}
+
+/**
  * A persona that retires leaves its job to the next employed persona, so an
  * account shows a few steady jobs over a year, not a new one every few
  * months. freed: job ids left by retired personas (oldest first).
@@ -202,8 +220,8 @@ export function makeStyle(rng) {
   };
 }
 
-export function makeData({ population, topics, arcs, slots, guardrails, engines, work }) {
-  return { population, jobs: work?.jobs || [], topics: topics.topics, arcs: arcs.arcs, arcTransitions: arcs.transitions, maxArcDays: arcs.maxArcDays || 120, slots, guardrails, engines: engines.engines };
+export function makeData({ population, topics, arcs, slots, guardrails, engines, work, everyday }) {
+  return { population, jobs: work?.jobs || [], everyday: everyday?.sites || [], topics: topics.topics, arcs: arcs.arcs, arcTransitions: arcs.transitions, maxArcDays: arcs.maxArcDays || 120, slots, guardrails, engines: engines.engines };
 }
 
 function eligible(item, ageBand) {

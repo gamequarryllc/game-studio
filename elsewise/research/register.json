@@ -2291,6 +2291,43 @@
       "added": "2026-12-07"
     },
     {
+      "id": "fragments-everyday",
+      "area": "Wording",
+      "finding": "Round 40's strict judges caught one draw partly by its half-typed starts: they named a persona topic (one or two letters of a smart-plug brand before a search for another brand), and only about 10% of persona stubs led into the search after them. The owner's stubs in the judged year were shortcuts to everyday sites; none of the 8 followed within 10 minutes began the next search (aggregate count). userStyle.js already measures the user's share as starts of sites they visit. People search the names of sites to get to them: 20% of a sample of AltaVista queries were navigational, 24.5% by users' own account (Broder 2002). The most searched terms on Google in the US are mostly such names (Ahrefs, November 2026: chatgpt 93.8 million a month, amazon 87.0 million, youtube 84.4 million, gmail 56.8 million).",
+      "ourValue": "Round 41 arm (planner.js FRAGMENTS.from = 'everyday', research; 'topic' in the app): each persona keeps 3 everyday sites from everyday.json (25 site and tool names from Ahrefs' US top searches, spelling variants added together; events, a non-English duplicate, school and children's sites and names under 4 letters left out), weighted by monthly searches, and its half-typed starts are cut from those whatever the sitting is about, at the user's own share as before. 3 is ours.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Broder, A. (2002). A taxonomy of web search. SIGIR Forum 36(2), 3-10.",
+          "url": "https://doi.org/10.1145/792550.792552"
+        },
+        {
+          "cite": "Ahrefs (2026). Top Google Searches (November 2026), top 100 Google searches in the U.S.",
+          "url": "https://ahrefs.com/blog/top-google-searches/"
+        }
+      ],
+      "verified": "Broder 2002 read 2026-12-14 (log sample 20% navigational, survey 24.5%); Ahrefs table read 2026-12-14 (top 40 US searches with monthly volumes, updated 3 November 2026).",
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "export const FRAGMENTS"
+        },
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "export function everydayFor"
+        },
+        {
+          "file": "extension/data/everyday.json",
+          "symbol": "sites"
+        },
+        {
+          "file": "analysis/harness/writer/type.mjs",
+          "symbol": "--fragments-from"
+        }
+      ],
+      "added": "2026-12-14"
+    },
+    {
       "id": "search-gaps",
       "area": "Timing",
       "finding": "Gap finder after round 31 (12-month view, user A): persona searches in one sitting came 1.4 minutes apart on average (median 0.8) against the owner's 4.8 (median 3.0, both in the 90-day stand-in window and over the year). Strict judges named persona searches a minute or two apart in rounds 16 and 30.",

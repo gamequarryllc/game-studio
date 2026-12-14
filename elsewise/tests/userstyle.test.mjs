@@ -184,3 +184,31 @@ test('active weeks: share of whole weeks with a search and their run length (rou
   assert.equal(activeWeeks(times.slice(0, 9), 56), null); // too few searches
   assert.equal(activeWeeks(times, 21), null); // too short
 });
+
+test('fragments from everyday sites (round 41 knob): steady per persona, cut from those sites whatever the topic', async () => {
+  const { everydayFor } = await import('../extension/engine/personas.js');
+  assert.equal(FRAGMENTS.from, 'topic', 'topic names in the app until judged');
+  assert.ok(data.everyday.length >= 20 && data.everyday.every((s) => s.name.replace(/[^a-z0-9]/g, '').length >= 4 && s.searchesM > 0));
+  const now = Date.parse('2026-03-01T12:00:00Z');
+  const p = generatePersona(data, { now, seed: 9, blocked });
+  const sites = everydayFor(p, data);
+  assert.equal(sites.length, 3);
+  assert.equal(new Set(sites).size, 3);
+  assert.deepEqual(everydayFor(structuredClone(p), data), sites, 'steady per persona');
+  const style = { ...POPULATION_STYLE, fragment: 0.3 };
+  const plans = (from) => {
+    FRAGMENTS.from = from;
+    try {
+      return Array.from({ length: 300 }, (_, s) => planSession(structuredClone(p), data, makeRng(s), { now, blocked, userStyle: style, fragmentFrom: () => ['vanguard'] })).filter(Boolean);
+    } finally {
+      FRAGMENTS.from = 'topic';
+    }
+  };
+  const topic = plans('topic').filter((x) => x.fragment);
+  const every = plans('everyday').filter((x) => x.fragment);
+  assert.ok(topic.length > 20 && every.length > 20);
+  assert.ok(topic.every((x) => 'vanguard'.startsWith(x.fragment)));
+  const cut = sites.map((s) => s.replace(/[^a-z0-9]/g, ''));
+  assert.ok(every.every((x) => cut.some((s) => s.startsWith(x.fragment))), every.map((x) => x.fragment).join(','));
+  assert.ok(every.every((x) => !(x.fragment.length > 1 && 'vanguard'.startsWith(x.fragment)) || cut.some((s) => s.startsWith(x.fragment))));
+});

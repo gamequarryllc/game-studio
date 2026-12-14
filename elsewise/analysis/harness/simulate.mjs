@@ -119,7 +119,7 @@ if (args['move-range'] != null) ALT_SELF.moveRange = String(args['move-range']);
 if (args['hour-source'] != null) HOUR_FIT.source = String(args['hour-source']);
 if (args['tier-share']) for (const kv of args['tier-share'].split(',')) { const [k, v] = kv.split('='); ALT_SELF.tierShare[k] = +v; }
 
-const data = makeData({ population: json('population.json'), topics: json('topics.json'), arcs: json('arcs.json'), slots: json('slots.json'), guardrails: json('guardrails.json'), engines: json('engines.json'), work: json('work.json') });
+const data = makeData({ population: json('population.json'), topics: json('topics.json'), arcs: json('arcs.json'), slots: json('slots.json'), guardrails: json('guardrails.json'), engines: json('engines.json'), work: json('work.json'), everyday: json('everyday.json') });
 const blocked = blockedTermList(data.guardrails, []);
 const DAY = 864e5;
 // Round 6: personas pick up names from the pages they read (engine/learn.js).

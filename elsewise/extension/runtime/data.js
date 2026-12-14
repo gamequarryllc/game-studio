@@ -13,11 +13,11 @@ async function json(name) {
 
 export async function loadData() {
   if (cache) return cache;
-  const [population, topics, arcs, slots, guardrails, engines, readers, categories, work] = await Promise.all(
-    ['population', 'topics', 'arcs', 'slots', 'guardrails', 'engines', 'readers', 'categories', 'work'].map((n) => json(`${n}.json`)),
+  const [population, topics, arcs, slots, guardrails, engines, readers, categories, work, everyday] = await Promise.all(
+    ['population', 'topics', 'arcs', 'slots', 'guardrails', 'engines', 'readers', 'categories', 'work', 'everyday'].map((n) => json(`${n}.json`)),
   );
   cache = {
-    ...makeData({ population, topics, arcs, slots, guardrails, engines, work }),
+    ...makeData({ population, topics, arcs, slots, guardrails, engines, work, everyday }),
     engineSkips: engines.resultHostsToSkip,
     readers,
     categories: categories.categories,

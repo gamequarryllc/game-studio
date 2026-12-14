@@ -39,6 +39,9 @@ if (noFragAt >= 0) {
   FRAGMENTS.on = false;
   args.splice(noFragAt, 1);
 }
+// --fragments-from everyday: research only (round 41, planner.js FRAGMENTS.from).
+const fromAt = args.indexOf('--fragments-from');
+if (fromAt >= 0) FRAGMENTS.from = args.splice(fromAt, 2)[1];
 // --pace: research only (round 32). Searches in a sitting are spaced like the
 // user's own (planner.js PACE, style.gaps); fragments and typo retries keep
 // their short offsets.

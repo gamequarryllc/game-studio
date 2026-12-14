@@ -16,5 +16,6 @@ export function loadData() {
     guardrails: readJson('guardrails.json'),
     engines: readJson('engines.json'),
     work: readJson('work.json'),
+    everyday: readJson('everyday.json'),
   });
 }

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { MODEL, sampleQueryCount, meanQueryCount, sampleTransition, addTypo } from './behavior.js';
-import { typingHabits, interestRamp, ALT_SELF, TYPO_BASE, WORK, jobFor } from './personas.js';
+import { typingHabits, interestRamp, ALT_SELF, TYPO_BASE, WORK, jobFor, everydayFor } from './personas.js';
 import { fillTemplate, isBlocked } from './text.js';
 import { targetStyle, POPULATION_STYLE } from './userStyle.js';
 const POP_FIX = POPULATION_STYLE.fix;
@@ -52,7 +52,19 @@ export const ARC = { share: 0.6 };
  * hide 8 of 8 (7 of 16 without), mask 4 of 8 (1 of 8); strict judges read
  * the persona fragments as a human sign.
  */
-export const FRAGMENTS = { on: true, lengths: [[1, 0.3], [2, 0.2], [3, 0.3], [4, 0.2]] };
+export const FRAGMENTS = { on: true, lengths: [[1, 0.3], [2, 0.2], [3, 0.3], [4, 0.2]], from: 'topic' };
+/*
+ * FRAGMENTS.from, round 41 knob (research, 'topic' in the app): where the
+ * half-typed start comes from. 'topic': names the persona read or searched
+ * on the sitting's interest and the sites it went back to (as since round
+ * 31). 'everyday': the few everyday sites the persona uses
+ * (personas.js everydayFor), whatever the sitting is about. Round 40's strict
+ * judges caught one draw partly by its stubs: they pointed at a persona
+ * topic ("eu" before a smart-plug search) and only about 10% led into the
+ * search after them, while the owner's own stubs were shortcuts to everyday
+ * sites. userStyle.js measures the user's share the same way, as starts of
+ * sites they visit.
+ */
 
 /** A fragment to open a session of `n` searches with, or null. */
 export function pickFragment(rng, share, names, n) {
@@ -541,7 +553,7 @@ export function planSession(persona, data, rng, opts = {}) {
   const again = () => rng.chance(target.repeat);
   const finish = (planned, typed0, extra = {}) => {
     const [pmin, pmax] = MODEL.pagesPerSession;
-    const fragment = FRAGMENTS.on && opts.fragmentFrom ? pickFragment(rng, opts.userStyle?.fragment, opts.fragmentFrom(learnKey), typed0.length) : null;
+    const fragment = FRAGMENTS.on && opts.fragmentFrom ? pickFragment(rng, opts.userStyle?.fragment, FRAGMENTS.from === 'everyday' ? everydayFor(persona, data) : opts.fragmentFrom(learnKey), typed0.length) : null;
     const typed = fragment ? [fragment, ...typed0] : typed0;
     return {
       personaId: persona.id,
