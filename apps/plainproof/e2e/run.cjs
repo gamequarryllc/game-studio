@@ -158,6 +158,12 @@ function helpers(page) {
       await page.getByRole('tab', { name, exact: true }).click();
       await page.waitForTimeout(200);
     },
+    // Every item, to search: the search bar at the top of Rooms opens the list.
+    async openItems() {
+      await h.tab('Rooms');
+      await h.tap('rooms-search');
+      await h.visible('items-screen');
+    },
     async back() {
       await page.goBack();
       await page.waitForTimeout(300);
@@ -281,9 +287,9 @@ async function main() {
     });
 
     await step('empty states on the other tabs', async () => {
-      await h.tab('Items');
-      await h.visible('items-add-first');
-      await h.shot('04-items-empty');
+      // With nothing filed there is nothing to search: Rooms offers the first item instead.
+      assert.strictEqual(await t('rooms-search').count(), 0, 'an empty home offers a search');
+      assert.strictEqual(await page.getByRole('tab', { name: 'Items', exact: true }).count(), 0, 'the Items tab is back');
       await h.tab('Report');
       await h.visible('report-sheet');
       await h.expectText('last-backup', 'Nothing to back up yet.');
@@ -525,8 +531,10 @@ async function main() {
       await h.expectText('home-total', '$7,097');
     });
 
-    await step('items tab: search, filters, sorting and the gaps shortcut', async () => {
-      await h.tab('Items');
+    await step('every item: search from Rooms, filters, sorting and the gaps shortcut', async () => {
+      await h.openItems();
+      // The search bar on Rooms brings the keyboard up, ready to type.
+      assert.ok(await t('items-search').first().evaluate((el) => el === document.activeElement), 'the search field is not focused');
       await h.visible('items-search');
       await h.expectText('items-count', '6 items');
       await h.shot('22-items');
@@ -556,12 +564,20 @@ async function main() {
       await h.choose('Most valuable first');
       const first = await t('items-screen').first().innerText();
       assert.ok(first.indexOf('Grandmother') < first.indexOf('OLED'), 'not sorted by value');
-      await h.tab('Rooms');
+      await h.back();
+      await h.visible('rooms-screen');
       await h.tap('gap-no-value');
       await h.visible('items-screen');
       await h.expectText('items-count', '1 item found');
       await h.tap('filter-all');
-      await h.tab('Rooms');
+      await h.back();
+      await h.visible('rooms-screen');
+      // Every folder's tab carries what its room adds up to, beside the name, so rooms compare at a glance.
+      await h.expectText('room-total-Kitchen', '$2,849');
+      const kitchenTotal = await t('room-total-Kitchen').first().boundingBox();
+      const kitchenSlant = await t('room-slant-Kitchen').first().boundingBox();
+      assert.ok(kitchenTotal.x >= kitchenSlant.x + kitchenSlant.width - 0.5, 'the room total runs into the tab');
+      assert.ok(kitchenTotal.x + kitchenTotal.width <= page.viewportSize().width - 20, 'the room total runs off the folder');
     });
 
     await step('delete an item: its total goes, the rest stays', async () => {
@@ -1158,7 +1174,7 @@ async function main() {
       await h.tab('Rooms');
       await h.gone('gap-backup');
       // Deleting makes room: 21 down to 19, one more fits, then it is full again.
-      await h.tab('Items');
+      await h.openItems();
       for (const name of ['The 21st thing', 'Box of books no. 20']) {
         await h.fill('items-search', name);
         await h.tap(`item-${name}`);
@@ -1177,6 +1193,7 @@ async function main() {
       await h.visible('pro-screen');
       await h.tap('pro-close');
       await h.gone('pro-screen');
+      await h.back();
       // A backup bigger than the free version restores whole on a phone that has not paid.
       await h.tab('Settings');
       await h.tap('erase-everything');
@@ -1348,13 +1365,14 @@ async function main() {
       assert.ok(!cabinText.includes('television') && !cabinText.includes('14 Alder Lane'), 'the second place’s report shows the first place');
       await cabinReport.close();
       await h.tab('Rooms');
-      // Its things are its own: the Items tab and the search see the canoe and nothing from the first place.
-      await h.tab('Items');
+      // Its things are its own: the list of every item and its search see the canoe and nothing from the first place.
+      await h.openItems();
       await h.expectText('items-count', '1 item');
       await h.fill('items-search', 'television');
       await h.gone('items-count');
       await h.fill('items-search', '');
-      await h.tab('Rooms');
+      await h.back();
+      await h.visible('rooms-screen');
       // The cabinets: each with its own total, the open one marked.
       await h.tap('places');
       await h.visible('places-screen');
@@ -1407,8 +1425,9 @@ async function main() {
       await h.confirm();
       assert.match(await h.dialogText(), /Sample home loaded 64\d items in 8 rooms/);
       await h.confirm();
+      await h.tab('Rooms');
       let t0 = Date.now();
-      await h.tab('Items');
+      await h.tap('rooms-search');
       await h.visible('items-search');
       timings.itemsTabMs = Date.now() - t0;
       await h.shot('35-items-heavy');
@@ -1420,7 +1439,8 @@ async function main() {
       await t('items-screen').first().evaluate((el) => el.scrollTo(0, 60000));
       await page.waitForTimeout(600);
       await h.shot('36-items-heavy-scrolled');
-      await h.tab('Rooms');
+      await h.back();
+      await h.visible('rooms-screen');
       await h.shot('37-rooms-heavy');
       await h.tab('Report');
       t0 = Date.now();
@@ -1483,8 +1503,10 @@ async function main() {
         await k.tap('form-cancel');
         await k.back();
         await k.back();
-        await k.tab('Items');
+        await k.tap('rooms-search');
+        await k.visible('items-screen');
         await k.shot(`${v.label}-06-items`);
+        await k.back();
         await k.tab('Report');
         await k.shot(`${v.label}-07-report`);
         await k.tab('Settings');

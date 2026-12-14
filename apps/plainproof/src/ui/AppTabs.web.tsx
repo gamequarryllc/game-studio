@@ -28,9 +28,6 @@ export default function AppTabs() {
           <TabTrigger name="index" href="/" asChild>
             <TabButton icon="tabRooms" label="Rooms" />
           </TabTrigger>
-          <TabTrigger name="items" href="/items" asChild>
-            <TabButton icon="tabItems" label="Items" />
-          </TabTrigger>
           <TabTrigger name="report" href="/report" asChild>
             <TabButton icon="tabReport" label="Report" />
           </TabTrigger>

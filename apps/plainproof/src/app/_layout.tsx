@@ -108,6 +108,7 @@ export default function RootLayout() {
             <Stack.Screen name="welcome" options={{ headerShown: false, animation: 'fade', title: 'Welcome' }} />
             <Stack.Screen name="room/[id]" options={{ title: '' }} />
             <Stack.Screen name="item/[id]" options={{ title: '' }} />
+            <Stack.Screen name="items" options={{ title: 'All items' }} />
             <Stack.Screen name="item-form" options={{ presentation: 'modal', title: 'New item' }} />
             <Stack.Screen name="pro" options={{ presentation: 'modal', title: '' }} />
             <Stack.Screen name="places" options={{ presentation: 'modal', title: 'Places' }} />

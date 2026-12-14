@@ -9,7 +9,8 @@ import { display, space, type, useTheme } from './theme';
 // The rooms of a place as the folders in a file drawer, all of them in view at
 // once: a column of tabs, stepped across the way cut tabs are, with one folder
 // open. The open folder shows what is written on it (how many things, what
-// they add up to); the others show their tab.
+// they add up to); the others show their tab, with what the room adds up to
+// beside it, so the rooms can be compared at a glance.
 //
 // Sliding through: put a finger anywhere on the drawer and slide down, and the
 // opening travels down the column with the finger, folder by folder, with a
@@ -99,11 +100,11 @@ function Folder({
 }) {
   const { c, dark } = useTheme();
   // Three tab positions, left to right, then round again.
-  const offset = width * 0.2 * (index % 3);
+  const offset = width * 0.18 * (index % 3);
   const tabMax = Math.max(width - offset - (offset > 0 ? 44 : 30), 90);
   const label = LABELS[index % LABELS.length][dark ? 1 : 0];
 
-  const { place, writing, ink } = useMemo(() => {
+  const { place, writing, ink, beside } = useMemo(() => {
     const at = index * step;
     // Every folder after the open one sits one opening lower. This folder is "after" until the view has scrolled
     // to the folder before it, and comes up to its own place over the next step.
@@ -117,10 +118,14 @@ function Folder({
       // What is written on a folder shows only while it is the open one.
       writing: scrollY.interpolate({ inputRange: [at - step * 0.55, at, at + step * 0.55], outputRange: [0, 1, 0], ...clamp }),
       ink: scrollY.interpolate({ inputRange: [at - step, at, at + step], outputRange: [0.72, 1, 0.72], ...clamp }),
+      // The total beside the tab gives way to the big one written on the folder while it is open.
+      beside: scrollY.interpolate({ inputRange: [at - step * 0.55, at, at + step * 0.55], outputRange: [1, 0, 1], ...clamp }),
     };
   }, [index, count, step, shift, scrollY]);
 
   const said = [room.name, room.line, room.value].filter(Boolean).join(', ');
+  // Beside the tab: the room's total, or, as the folder itself says it, that its things have no value yet. An empty room shows nothing.
+  const unvalued = !room.value && room.lineTone === 'amber';
   // The open folder shows its body down to the next folder's tab row; what is written sits in that band.
   const band = step + OPEN - TAB_H;
   return (
@@ -145,6 +150,16 @@ function Folder({
             </Animated.View>
           </View>
           <View testID={`room-slant-${room.name}`} style={[styles.tabSlant, { backgroundColor: c.manilaTab }]} />
+          <Animated.View style={[styles.beside, { opacity: beside }]}>
+            {room.value || unvalued ? (
+              <Text
+                testID={`room-total-${room.name}`}
+                style={[type.footnote, type.tabular, styles.besideText, { color: unvalued ? c.amber : c.ink2 }]}
+                numberOfLines={1}>
+                {room.value ?? 'No value'}
+              </Text>
+            ) : null}
+          </Animated.View>
         </View>
         <View style={[styles.body, { height: step + OPEN + 18, backgroundColor: c.manila, borderTopColor: c.manilaEdge }, offset === 0 ? { borderTopLeftRadius: 0 } : null]}>
           <Animated.View testID={`room-writing-${room.name}`} style={[styles.writing, { height: band, opacity: writing }]}>
@@ -257,12 +272,15 @@ const styles = StyleSheet.create({
   folder: { position: 'absolute', left: 0, right: 0, top: 0 },
   tabRow: { flexDirection: 'row', height: TAB_H, marginBottom: -1, zIndex: 1 },
   // The slanted edge overlaps the last 12 points of the tab, so the name stops well short of it.
-  tab: { height: TAB_H, justifyContent: 'center', borderTopLeftRadius: 9, paddingLeft: space.m, paddingRight: space.xl },
+  tab: { height: TAB_H, flexShrink: 1, minWidth: 72, justifyContent: 'center', borderTopLeftRadius: 9, paddingLeft: space.m, paddingRight: space.xl },
   tabInk: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   tabInset: { borderTopLeftRadius: 0, paddingLeft: space.l },
   tabText: { fontWeight: '600', flexShrink: 1 },
   tabSlantLeft: { width: 24, height: TAB_H, marginRight: -12, borderTopLeftRadius: 9, transform: [{ skewX: '-24deg' }] },
   tabSlant: { width: 24, height: TAB_H, marginLeft: -12, borderTopRightRadius: 9, transform: [{ skewX: '24deg' }] },
+  // The room's total takes the room it needs at the right of the tab row; a long name gives way to it.
+  beside: { flexGrow: 1, flexShrink: 0, alignItems: 'flex-end', justifyContent: 'center', paddingRight: space.l },
+  besideText: { fontWeight: '600' },
   // Square at the foot: the next folder covers it, and a rounded foot would let the page show through beside the next folder's shoulders.
   body: { borderTopLeftRadius: 16, borderTopRightRadius: 16, borderTopWidth: 1, boxShadow: '0 -2px 8px rgba(0, 0, 0, 0.12)' },
   writing: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.m, paddingHorizontal: space.l },

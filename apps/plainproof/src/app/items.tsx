@@ -1,7 +1,6 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatMoney } from '@/domain/money';
 import { findItems, hasValue, homeSummary, itemTotalCents, plural, type ItemFilter, type ItemSort } from '@/domain/selectors';
@@ -11,24 +10,26 @@ import { openNewItem } from '@/state/nav';
 import { useDoc } from '@/state/store';
 import { Icon } from '@/ui/Icon';
 import { pick } from '@/ui/PickSheet';
-import { Button, Chip, EmptyState, RoundButton, Thumb } from '@/ui/kit';
-import { HAIRLINE, NO_OUTLINE, TAB_BAR_SPACE, radius, space, type, useTheme } from '@/ui/theme';
+import { Button, Chip, EmptyState, Thumb } from '@/ui/kit';
+import { HAIRLINE, NO_OUTLINE, radius, space, type, useTheme } from '@/ui/theme';
 
 const FILTERS: ItemFilter[] = ['all', 'no-photo', 'no-value', 'no-serial'];
 const SORT_LABELS: Record<ItemSort, string> = { recent: 'Newest first', value: 'Most valuable first', name: 'Name, A to Z' };
 
+// Every item in the place, in one list to search and filter. Opened from the search bar at the top of Rooms, and from
+// the "no photo" / "no value" shortcuts there, which arrive with their filter picked.
+
 const isFilter = (v: unknown): v is ItemFilter => typeof v === 'string' && (FILTERS as string[]).includes(v);
 
-export default function ItemsTab() {
+export default function ItemsScreen() {
   const { c } = useTheme();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const doc = useDoc();
-  const params = useLocalSearchParams<{ filter?: string }>();
+  const params = useLocalSearchParams<{ filter?: string; focus?: string }>();
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<ItemSort>('recent');
   const [filter, setFilter] = useState<ItemFilter>('all');
-  // Arriving from a "worth filling in" row on the Rooms tab picks that filter once.
+  // Arriving from a "worth filling in" shortcut on Rooms picks that filter once.
   const [seenParam, setSeenParam] = useState<string | undefined>(undefined);
   if (params.filter !== seenParam) {
     setSeenParam(params.filter);
@@ -54,12 +55,15 @@ export default function ItemsTab() {
 
   const header = (
     <View>
-      <View style={styles.titleRow}>
-        <Text accessibilityRole="header" style={[type.largeTitle, { color: c.ink, flex: 1 }]}>
-          Items
-        </Text>
-        <RoundButton testID="items-add" icon="add" label="Add an item" onPress={() => openNewItem(router)} />
-      </View>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Pressable testID="items-add" accessibilityRole="button" accessibilityLabel="Add an item" hitSlop={12} onPress={() => openNewItem(router)} style={{ paddingHorizontal: space.s, paddingVertical: 6 }}>
+              <Icon name="add" size={22} color={c.green} />
+            </Pressable>
+          ),
+        }}
+      />
       {summary.count > 0 ? (
         <>
           <View style={[styles.search, { backgroundColor: c.sunk }]}>
@@ -75,6 +79,8 @@ export default function ItemsTab() {
               autoCorrect={false}
               autoCapitalize="none"
               returnKeyType="search"
+              // Arriving from the search bar on Rooms: the keyboard is up, ready to type.
+              autoFocus={params.focus === '1'}
               clearButtonMode="while-editing"
               style={[type.body, NO_OUTLINE, { flex: 1, color: c.ink, paddingVertical: 0 }]}
             />
@@ -159,7 +165,8 @@ export default function ItemsTab() {
     <FlatList
       testID="items-screen"
       style={{ flex: 1, backgroundColor: c.paper }}
-      contentContainerStyle={{ paddingTop: insets.top + (Platform.OS === 'web' ? 22 : 10), paddingBottom: TAB_BAR_SPACE }}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={{ paddingTop: space.m, paddingBottom: space.huge + 34 }}
       data={items}
       keyExtractor={(item) => item.id}
       renderItem={renderItem}
@@ -189,7 +196,6 @@ export default function ItemsTab() {
 }
 
 const styles = StyleSheet.create({
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingHorizontal: space.xl, marginBottom: space.m },
   search: { flexDirection: 'row', alignItems: 'center', gap: space.s, marginHorizontal: space.xl, height: 38, borderRadius: 10, paddingHorizontal: 10 },
   chips: { gap: space.s, paddingHorizontal: space.xl, paddingTop: space.m },
   meta: { flexDirection: 'row', alignItems: 'center', marginHorizontal: space.xl + space.xs, marginTop: space.l, marginBottom: space.s },

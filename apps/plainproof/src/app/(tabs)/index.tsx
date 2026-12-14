@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { addRoom } from '@/domain/actions';
 import { currentPlace, placeName, totalItems } from '@/domain/library';
@@ -48,7 +48,7 @@ export default function RoomsTab() {
     if (name?.trim()) store.update((d, now) => addRoom(d, name, now).doc);
   };
 
-  // Gaps worth filling in, as short as they can be said. Each opens the Items tab with those items listed.
+  // Gaps worth filling in, as short as they can be said. Each opens the list of every item with those items listed.
   const gaps: { key: 'no-photo' | 'no-value' | 'no-serial'; text: string; said: string }[] = [];
   const noPhoto = summary.count - summary.withPhoto;
   const noValue = summary.count - summary.withValue;
@@ -94,6 +94,20 @@ export default function RoomsTab() {
           <RoundButton testID="add-item" icon="add" label="Add an item" onPress={() => openNewItem(router)} />
         </View>
       }>
+      {summary.count > 0 ? (
+        // Every item in every room, to find one: opens the list with the keyboard up.
+        <Pressable
+          testID="rooms-search"
+          accessibilityRole="button"
+          accessibilityLabel="Search all items"
+          onPress={() => router.push({ pathname: '/items', params: { focus: '1' } })}
+          style={({ pressed }) => [styles.search, { backgroundColor: c.sunk, opacity: pressed ? 0.7 : 1 }]}>
+          <Icon name="search" size={17} color={c.ink2} />
+          <Text style={[type.body, { color: c.ink2, flex: 1 }]} numberOfLines={1}>
+            Search all items
+          </Text>
+        </Pressable>
+      ) : null}
       <FolderCard
         plate
         compact
@@ -176,3 +190,7 @@ export default function RoomsTab() {
     </FittedTabScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  search: { flexDirection: 'row', alignItems: 'center', gap: space.s, marginHorizontal: space.xl, marginBottom: space.m, height: 38, borderRadius: 10, paddingHorizontal: 10 },
+});

@@ -213,13 +213,16 @@ async function main() {
     await h.back();
 
     // 4. The list, the most valuable things first.
-    await h.tab('Items');
+    await h.tap('rooms-search');
+    await h.visible('items-screen');
+    await page.evaluate(() => document.activeElement && document.activeElement.blur());
     await h.tap('items-sort');
     await h.choose('Most valuable first');
     await raw('05-items');
 
     // 5. The cabinets, with a second and a third place.
-    await h.tab('Rooms');
+    await h.back();
+    await h.visible('rooms-screen');
     await h.tap('places');
     await h.visible('places-screen');
     for (const [kind, name, thing, worth] of [['Rental property', 'Lake cabin', 'Canoe', '900'], ['Storage unit', 'Storage unit', 'Winter tires', '640']]) {
