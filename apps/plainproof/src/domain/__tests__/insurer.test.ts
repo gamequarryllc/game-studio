@@ -1,4 +1,4 @@
-import { addItem, addRooms, emptyDraft, markEmailed, setReminders, updateItem, draftFromItem } from '../actions';
+import { addItem, addRooms, emptyDraft, markReportDetails, setReminders, updateProfile, updateItem, draftFromItem } from '../actions';
 import { ageCell, ageDay, ageLabel, itemAge } from '../age';
 import { buildCsv } from '../csv';
 import { emptyDoc, parseDoc } from '../doc';
@@ -74,23 +74,41 @@ describe('item age', () => {
   });
 });
 
-describe('the dated copy', () => {
-  it('is recorded when emailed, printed on the report, and the yearly reminder counts from it', () => {
-    let doc = setReminders(home(), { yearly: true });
-    const emailedAt = NOW - 30 * DAY;
-    doc = markEmailed(doc, emailedAt);
-    expect(parseDoc(JSON.parse(JSON.stringify(doc)), NOW).meta.lastEmailedAt).toBe(emailedAt);
-    const html = buildReportHtml(doc, { generatedAt: NOW });
-    expect(html).toContain('Last copy emailed');
-    expect(html).toContain('was last emailed from this phone on');
-    const [yearly] = planReminders(libraryOf(doc), NOW);
+describe('the dated copy is gone', () => {
+  it('an older save that was emailed still loads, without it, and the report and reminder no longer mention it', () => {
+    const doc = setReminders(home(), { yearly: true });
+    const old = JSON.parse(JSON.stringify(doc));
+    old.meta.lastEmailedAt = NOW - 30 * DAY;
+    const loaded = parseDoc(old, NOW);
+    expect(loaded.items).toHaveLength(doc.items.length);
+    expect('lastEmailedAt' in loaded.meta).toBe(false);
+    const html = buildReportHtml(loaded, { generatedAt: NOW });
+    expect(html).not.toContain('emailed');
+    const [yearly] = planReminders(libraryOf(loaded), NOW);
     expect(yearly.kind).toBe('yearly');
-    expect(new Date(yearly.fireAt).getFullYear()).toBe(2027);
-    expect(new Date(yearly.fireAt).getMonth()).toBe(9);
-    expect(yearly.title).toBe('Time for this year’s copy of your inventory');
-    // Before any copy, the reminder says what to do too.
-    const never = planReminders(libraryOf(setReminders(home(), { yearly: true })), NOW)[0];
-    expect(never.body).toContain('email yourself a dated copy');
-    expect(buildReportHtml(home(), { generatedAt: NOW })).not.toContain('Last copy emailed');
+    expect(yearly.title).toBe('A year since you updated your inventory');
+    expect(yearly.body).not.toContain('email');
+  });
+});
+
+describe('the report questions', () => {
+  it('start unanswered, are remembered once gone through, and survive a reload', () => {
+    const doc = home();
+    expect(doc.meta.reportDetailsAt).toBeNull();
+    const done = markReportDetails(doc, NOW);
+    expect(done.meta.reportDetailsAt).toBe(NOW);
+    expect(markReportDetails(done, NOW + DAY)).toBe(done);
+    expect(parseDoc(JSON.parse(JSON.stringify(done)), NOW).meta.reportDetailsAt).toBe(NOW);
+    expect(parseDoc(JSON.parse(JSON.stringify(doc)), NOW).meta.reportDetailsAt).toBeNull();
+  });
+
+  it('count as answered for an older save that already has an address, insurer or policy number', () => {
+    const filled = JSON.parse(JSON.stringify(updateProfile(home(), { insurer: 'Example Mutual' })));
+    delete filled.meta.reportDetailsAt;
+    expect(parseDoc(filled, NOW).meta.reportDetailsAt).not.toBeNull();
+    // The owner's name alone is copied to every new place, so it doesn't count.
+    const named = JSON.parse(JSON.stringify(updateProfile(home(), { ownerName: 'Sam' })));
+    delete named.meta.reportDetailsAt;
+    expect(parseDoc(named, NOW).meta.reportDetailsAt).toBeNull();
   });
 });

@@ -263,13 +263,14 @@ export function markBackup(doc: Doc, now: number): Doc {
   return { ...doc, meta: { ...doc.meta, lastBackupAt: now } };
 }
 
-export function markReport(doc: Doc, now: number): Doc {
-  return { ...doc, meta: { ...doc.meta, lastReportAt: now } };
+/** Records that the Report tab's questions were gone through (answered or skipped), so the tab opens on the export screen. */
+export function markReportDetails(doc: Doc, now: number): Doc {
+  if (doc.meta.reportDetailsAt !== null) return doc;
+  return { ...doc, meta: { ...doc.meta, reportDetailsAt: now } };
 }
 
-/** Records that a dated copy of the report was emailed (the mail app said it was sent). */
-export function markEmailed(doc: Doc, now: number): Doc {
-  return { ...doc, meta: { ...doc.meta, lastEmailedAt: now } };
+export function markReport(doc: Doc, now: number): Doc {
+  return { ...doc, meta: { ...doc.meta, lastReportAt: now } };
 }
 
 // Walk-through videos, one list per room.

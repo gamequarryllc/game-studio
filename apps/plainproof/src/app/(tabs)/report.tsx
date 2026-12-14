@@ -1,25 +1,23 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentProps, type ComponentRef } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
-import { updateProfile } from '@/domain/actions';
+import { markReportDetails, updateProfile } from '@/domain/actions';
 import { displayTime, relativeDay } from '@/domain/dates';
 import { formatMoney } from '@/domain/money';
 import { reportTitle } from '@/domain/report';
 import { backupState, homeSummary, listJoin, plural, roomSummaries } from '@/domain/selectors';
-import { LIMITS, type Profile } from '@/domain/types';
+import { LIMITS, type Doc } from '@/domain/types';
 import { success } from '@/platform/haptics';
 import { MAKES_PDF } from '@/platform/exporter';
 import { useCloudBackup } from '@/state/cloudBackup';
-import { backUp, emailDatedCopy, exportSpreadsheet, makeReport, restoreFromBackup } from '@/state/operations';
-import { reminders } from '@/state/reminders';
-import { PLACE_KIND_LABELS, currentPlace, mapDocs, placeName, totalItems } from '@/domain/library';
+import { backUp, exportSpreadsheet, makeReport, restoreFromBackup } from '@/state/operations';
+import { PLACE_KIND_LABELS, currentPlace, mapDocs, placeName, totalItems, type PlaceKind } from '@/domain/library';
 import { store, useDoc, useLibrary } from '@/state/store';
 import { confirm, notify } from '@/ui/dialogs';
-import { TextRow } from '@/ui/form';
+import { useLiveText } from '@/ui/form';
 import { Button, Card, Divider, Footnote, Notice, Row, SectionLabel, TabScreen } from '@/ui/kit';
-import { display, space, type, useTheme } from '@/ui/theme';
-
+import { HAIRLINE, NO_ORPHAN, NO_OUTLINE, display, radius, space, type, useTheme } from '@/ui/theme';
 /** The first page of the report in miniature, with the real figures on it. */
 function Sheet() {
   const { c, dark } = useTheme();
@@ -74,47 +72,232 @@ function Sheet() {
   );
 }
 
-/**
- * A line of the report's heading. What is typed is kept here as typed; the saved copy is tidied (trimmed) on every
- * key, and showing that copy back would swallow each space the moment it was typed.
- */
-function HeadingRow({ stored, onType, ...row }: { stored: string; onType: (text: string) => void } & Omit<ComponentProps<typeof TextRow>, 'value' | 'onChangeText'>) {
-  const [typed, setTyped] = useState(stored);
-  const [seen, setSeen] = useState(stored);
-  // The saved value changed from outside (another place was opened, a backup was restored): show that instead.
-  if (stored !== seen) {
-    setSeen(stored);
-    if (stored !== typed.trim()) setTyped(stored);
-  }
+// The Report tab walks people through it: a few questions for the top of the report, one per screen and each one
+// skippable, then a screen with the totals and two buttons, PDF and spreadsheet. Once the questions have been gone
+// through for a place, the tab opens straight on that screen, and each answer can be changed from there.
+
+type Field = 'homeName' | 'ownerName' | 'address' | 'insurer' | 'policyNumber';
+
+interface Question {
+  field: Field;
+  /** The line on the export screen that leads back to this question. */
+  label: string;
+  ask: (kind: PlaceKind) => string;
+  why: string;
+  placeholder: (kind: PlaceKind) => string;
+  maxLength: number;
+  input: TextInputProps;
+}
+
+const QUESTIONS: Record<Field, Question> = {
+  homeName: {
+    field: 'homeName',
+    label: 'Report title',
+    ask: () => 'What should the report be called?',
+    why: 'The heading on the first page, and the name of the file.',
+    placeholder: (kind) => PLACE_KIND_LABELS[kind],
+    maxLength: LIMITS.short,
+    input: { autoCapitalize: 'words' },
+  },
+  ownerName: {
+    field: 'ownerName',
+    label: 'Your name',
+    ask: () => 'What’s your name?',
+    why: 'It goes at the top of the report, so the insurer knows whose things these are.',
+    placeholder: () => 'Your name',
+    maxLength: LIMITS.short,
+    input: { autoCapitalize: 'words', textContentType: 'name', autoComplete: 'name' },
+  },
+  address: {
+    field: 'address',
+    label: 'Address',
+    ask: (kind) => (kind === 'home' ? 'What’s the address of this home?' : 'What’s the address of this place?'),
+    why: 'The address on your policy, so the report matches it.',
+    placeholder: () => 'Street, city, state, ZIP',
+    maxLength: LIMITS.address,
+    input: { autoCapitalize: 'words', textContentType: 'fullStreetAddress', multiline: true },
+  },
+  insurer: {
+    field: 'insurer',
+    label: 'Insurer',
+    ask: () => 'Who is your insurer?',
+    why: 'The name of your insurance company. Leave it out if you’d rather.',
+    placeholder: () => 'Insurance company',
+    maxLength: LIMITS.short,
+    input: { autoCapitalize: 'words', textContentType: 'organizationName' },
+  },
+  policyNumber: {
+    field: 'policyNumber',
+    label: 'Policy number',
+    ask: () => 'What’s your policy number?',
+    why: 'It’s on your policy papers or in your insurer’s app. Leave it out if you’d rather.',
+    placeholder: () => 'Policy number',
+    maxLength: LIMITS.short,
+    input: { autoCapitalize: 'characters', autoCorrect: false },
+  },
+};
+
+/** The questions asked in turn the first time. The report title is the place's name, so it is only changed on request. */
+const GUIDED: Field[] = ['ownerName', 'address', 'insurer', 'policyNumber'];
+
+function saveField(field: Field, text: string) {
+  // The owner's name is the same on every place's report; the rest belong to the open place.
+  if (field === 'ownerName') store.updateLibrary((lib) => mapDocs(lib, (d) => updateProfile(d, { ownerName: text })));
+  else store.update((d) => updateProfile(d, { [field]: text }));
+}
+
+/** One question on its own screen, with a big field, a button to go on (or skip), and a way back. */
+function QuestionScreen({
+  question,
+  stored,
+  kind,
+  position,
+  onNext,
+  onBack,
+  onSkipAll,
+}: {
+  question: Question;
+  stored: string;
+  kind: PlaceKind;
+  /** Where this question is in the guided run; null when it was opened on its own from the export screen. */
+  position: { index: number; count: number } | null;
+  onNext: () => void;
+  onBack: (() => void) | null;
+  onSkipAll: (() => void) | null;
+}) {
+  const { c } = useTheme();
+  const [typed, setTyped] = useLiveText(stored);
+  const filled = typed.trim() !== '';
+  const last = position === null || position.index === position.count - 1;
+  const label = position === null ? 'Done' : filled ? (last ? 'Done' : 'Next') : last ? 'Skip and finish' : 'Skip';
+  const multiline = question.input.multiline === true;
   return (
-    <TextRow
-      {...row}
-      value={typed}
-      onChangeText={(text) => {
-        setTyped(text);
-        onType(text);
-      }}
-    />
+    <View testID={`question-${question.field}`} style={{ marginHorizontal: space.xl }}>
+      {position ? (
+        <View style={styles.progress} accessible accessibilityLabel={`Question ${position.index + 1} of ${position.count}`}>
+          {Array.from({ length: position.count }, (_, i) => (
+            <View key={i} style={[styles.progressBar, { backgroundColor: i <= position.index ? c.green : c.rule }]} />
+          ))}
+        </View>
+      ) : null}
+      {position ? (
+        <Text style={[type.footnote, { color: c.ink2, marginTop: space.m }]}>
+          {position.index === 0 ? `A few details for the top of your report. Skip any you like. ` : ''}
+          {`Question ${position.index + 1} of ${position.count}`}
+        </Text>
+      ) : null}
+      <Text accessibilityRole="header" style={[type.title, NO_ORPHAN, { color: c.ink, marginTop: space.l }]}>
+        {question.ask(kind)}
+      </Text>
+      <Text style={[type.subhead, NO_ORPHAN, { color: c.ink2, marginTop: space.s }]}>{question.why}</Text>
+      <TextInput
+        key={question.field}
+        testID={`answer-${question.field}`}
+        accessibilityLabel={question.label}
+        autoFocus
+        value={typed}
+        onChangeText={(text) => {
+          setTyped(text);
+          saveField(question.field, text);
+        }}
+        placeholder={question.placeholder(kind)}
+        placeholderTextColor={c.ink3}
+        selectionColor={c.green}
+        maxLength={question.maxLength}
+        returnKeyType={multiline ? 'default' : last ? 'done' : 'next'}
+        submitBehavior={multiline ? 'newline' : 'submit'}
+        onSubmitEditing={multiline ? undefined : onNext}
+        {...question.input}
+        style={[type.body, NO_OUTLINE, styles.answer, { color: c.ink, backgroundColor: c.card, borderColor: c.rule, minHeight: multiline ? 96 : 52 }]}
+      />
+      <Button testID="question-next" label={label} kind={filled || position === null ? 'primary' : 'soft'} onPress={onNext} style={{ marginTop: space.l }} />
+      <View style={styles.questionLinks}>
+        {onBack ? (
+          <Pressable testID="question-back" accessibilityRole="button" hitSlop={10} onPress={onBack}>
+            <Text style={[type.callout, { color: c.green, fontWeight: '600' }]}>Back</Text>
+          </Pressable>
+        ) : (
+          <View />
+        )}
+        {onSkipAll ? (
+          <Pressable testID="question-skip-all" accessibilityRole="button" hitSlop={10} onPress={onSkipAll}>
+            <Text style={[type.callout, { color: c.green, fontWeight: '600' }]}>Skip to export</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <Text style={[type.footnote, { color: c.ink3, marginTop: space.xl }]}>Kept only on this iPhone. You can change it any time.</Text>
+    </View>
   );
 }
 
+/** What the report will say at the top, each line leading back to its question. */
+function DetailsCard({ doc, kind, onEdit }: { doc: Doc; kind: PlaceKind; onEdit: (field: Field) => void }) {
+  const fields: Field[] = ['homeName', ...GUIDED];
+  return (
+    <Card>
+      {fields.map((field, i) => {
+        const value = doc.profile[field].replace(/\s*\n\s*/g, ', ');
+        const fallback = field === 'homeName' ? (doc.profile.homeName || PLACE_KIND_LABELS[kind]) : 'Not added';
+        return (
+          <View key={field}>
+            {i > 0 ? <Divider /> : null}
+            <Row
+              testID={`detail-${field}`}
+              title={QUESTIONS[field].label}
+              subtitle={value || fallback}
+              subtitleTone="muted"
+              chevron
+              accessibilityLabel={`${QUESTIONS[field].label}: ${value || 'not added'}. Change`}
+              onPress={() => onEdit(field)}
+            />
+          </View>
+        );
+      })}
+    </Card>
+  );
+}
+
+type Mode = { kind: 'export' } | { kind: 'guided'; index: number } | { kind: 'one'; field: Field };
+
 export default function ReportTab() {
+  const library = useLibrary();
+  // Each place has its own answers and its own place in the questions.
+  return <ReportFlow key={currentPlace(library).id} />;
+}
+
+function ReportFlow() {
   const { c } = useTheme();
   const doc = useDoc();
-  const [busy, setBusy] = useState<'report' | 'csv' | 'backup' | 'restore' | 'email' | null>(null);
+  const [busy, setBusy] = useState<'report' | 'csv' | 'backup' | 'restore' | null>(null);
   const [now] = useState(() => Date.now());
   const count = doc.items.length;
   // A restore replaces every place, so it is weighed against everything held, not only this place.
   const library = useLibrary();
   const router = useRouter();
   const held = totalItems(library);
-
   const place = currentPlace(library);
   const cloud = useCloudBackup();
-  const several = library.places.length > 1;
-  // The name, address, insurer and policy belong to the open place. The owner's name is the same on every place's report.
-  const setProfile = (patch: Partial<Profile>) => store.update((d) => updateProfile(d, patch));
-  const setOwner = (ownerName: string) => store.updateLibrary((lib) => mapDocs(lib, (d) => updateProfile(d, { ownerName })));
+  const params = useLocalSearchParams<{ show?: string; at?: string }>();
+
+  // The first visit for a place starts on the first question; after that, on the export screen.
+  // Arriving from the "Not backed up" note goes straight to the export screen, where the backup is.
+  const [mode, setMode] = useState<Mode>(() => (doc.meta.reportDetailsAt === null && params.show !== 'backup' ? { kind: 'guided', index: 0 } : { kind: 'export' }));
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+
+  const finish = () => {
+    store.update((d, at) => markReportDetails(d, at));
+    setMode({ kind: 'export' });
+    scroller.current?.scrollTo({ y: 0, animated: false });
+  };
+
+  useEffect(() => {
+    if (params.show !== 'backup') return;
+    const timer = setTimeout(() => {
+      setMode({ kind: 'export' });
+      setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 50);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [params.show, params.at]);
 
   const run = async (kind: NonNullable<typeof busy>, job: () => Promise<void>, failTitle: string, failBody: string) => {
     if (busy) return;
@@ -150,48 +333,6 @@ export default function ReportTab() {
       'Check that there is free space on this iPhone, then try again.',
     );
 
-  const emailCopy = () =>
-    run(
-      'email',
-      async () => {
-        if (count === 0) {
-          await notify('Nothing to send yet', 'Add what you own first, then email yourself a copy.');
-          return;
-        }
-        const outcome = await emailDatedCopy();
-        if (outcome === 'sent') {
-          success();
-          if (!doc.settings.reminders.yearly) {
-            const again = await confirm({
-              title: 'Remind you next year?',
-              message: 'A reminder from this iPhone in a year, to add what’s new and send the next dated copy.',
-              confirmLabel: 'Remind me',
-              cancelLabel: 'Not now',
-            });
-            if (again) {
-              const answer = await reminders.turnOn('yearly');
-              if (answer === 'denied') await notify('Notifications are off for Plainproof', 'The reminder is saved and starts as soon as you allow notifications in the Settings app, under Plainproof.');
-            }
-          }
-        } else if (outcome === 'saved') {
-          await notify('Saved as a draft', 'Plainproof notes the date only when you tap Send here, so send it from here when you’re ready.');
-        } else if (outcome === 'unavailable') {
-          if (!MAKES_PDF) {
-            await notify('Email works in the iPhone app', 'In this web preview the report opens in a new tab instead.');
-            return;
-          }
-          const share = await confirm({
-            title: 'Mail isn’t set up on this iPhone',
-            message: 'Plainproof uses the Mail app so it can tell when the copy is sent. You can still share the report to another email app, but the date won’t be noted here.',
-            confirmLabel: 'Share the report',
-          });
-          if (share) await makeReport();
-        }
-      },
-      'The copy could not be made',
-      'Try again. If it keeps happening, check there is free space on this iPhone.',
-    );
-
   const restore = () =>
     run(
       'restore',
@@ -221,22 +362,26 @@ export default function ReportTab() {
       'The file may be damaged. Nothing on this iPhone was changed.',
     );
 
+  if (mode.kind === 'guided' || mode.kind === 'one') {
+    const field = mode.kind === 'guided' ? GUIDED[mode.index] : mode.field;
+    const guided = mode.kind === 'guided';
+    return (
+      <TabScreen testID="report-screen" title="Report" scroller={scroller}>
+        <QuestionScreen
+          key={field}
+          question={QUESTIONS[field]}
+          stored={doc.profile[field]}
+          kind={place.kind}
+          position={guided ? { index: mode.index, count: GUIDED.length } : null}
+          onNext={() => (guided && mode.index < GUIDED.length - 1 ? setMode({ kind: 'guided', index: mode.index + 1 }) : finish())}
+          onBack={guided ? (mode.index > 0 ? () => setMode({ kind: 'guided', index: mode.index - 1 }) : doc.meta.reportDetailsAt !== null ? finish : null) : null}
+          onSkipAll={guided ? finish : null}
+        />
+      </TabScreen>
+    );
+  }
+
   const lastBackup = doc.meta.lastBackupAt;
-  const lastEmailed = doc.meta.lastEmailedAt;
-  const copyStale = count > 0 && (lastEmailed === null ? count >= 10 : now - lastEmailed > 365 * 86_400_000);
-  // Arriving from the "Not backed up" note on the Rooms tab brings the backup section into view.
-  const params = useLocalSearchParams<{ show?: string; at?: string }>();
-  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
-  // The yearly reminder brings the dated copy into view.
-  const copyY = useRef(0);
-  useEffect(() => {
-    if (params.show !== 'backup' && params.show !== 'copy') return;
-    const timer = setTimeout(() => {
-      if (params.show === 'backup') scroller.current?.scrollToEnd({ animated: true });
-      else scroller.current?.scrollTo({ y: Math.max(0, copyY.current - space.m), animated: true });
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [params.show, params.at]);
 
   return (
     <TabScreen testID="report-screen" title="Report" scroller={scroller}>
@@ -250,51 +395,27 @@ export default function ReportTab() {
           </Text>
         </Text>
       ) : null}
-      <View style={{ marginHorizontal: space.xl, marginTop: space.xl, gap: space.s }}>
-        <Button testID="make-report" label={MAKES_PDF ? 'Create the PDF report' : 'Open the report'} icon="report" busy={busy === 'report'} onPress={report} />
-        <Button testID="make-csv" label="Export a spreadsheet" icon="table" kind="soft" busy={busy === 'csv'} onPress={csv} />
+      <Text style={[type.headline, { color: c.ink, marginHorizontal: space.xl, marginTop: space.xl }]}>{count > 0 ? 'Your report is ready' : 'Add what you own, then export it here'}</Text>
+      <View style={{ marginHorizontal: space.xl, marginTop: space.m, gap: space.s }}>
+        <Button testID="make-report" label={MAKES_PDF ? 'Export as PDF' : 'Open the report'} icon="report" busy={busy === 'report'} onPress={report} />
+        <Button testID="make-csv" label="Export as a spreadsheet" icon="table" kind="soft" busy={busy === 'csv'} onPress={csv} />
       </View>
       {MAKES_PDF ? (
-        <Footnote>Every report has everything: each item with its photo, then the receipts, then every photo full size. It opens in the share sheet, so you can save it to Files, print it or send it to your insurer.</Footnote>
+        <Footnote>The PDF has each item with its photo, then the receipts, then every photo full size. The spreadsheet has one row per item. Both open in the share sheet, so you can save, print or send them.</Footnote>
       ) : (
         <Notice icon="phone">In this web preview the report opens in a new tab and files download. On iPhone it becomes a PDF in the share sheet.</Notice>
       )}
 
-      <SectionLabel>{place.kind === 'home' ? 'This home' : 'This place'}</SectionLabel>
-      <Card>
-        <HeadingRow key={`name-${place.id}`} testID="profile-home" label="Name" stored={doc.profile.homeName} onType={(t) => setProfile({ homeName: t })} placeholder={PLACE_KIND_LABELS[place.kind]} maxLength={LIMITS.short} autoCapitalize="words" />
-        <Divider />
-        <HeadingRow key={`address-${place.id}`} testID="profile-address" label="Address" stored={doc.profile.address} onType={(t) => setProfile({ address: t })} placeholder="Optional" maxLength={LIMITS.address} autoCapitalize="words" textContentType="fullStreetAddress" />
-        <Divider />
-        <HeadingRow key={`insurer-${place.id}`} testID="profile-insurer" label="Insurer" stored={doc.profile.insurer} onType={(t) => setProfile({ insurer: t })} placeholder="Optional" maxLength={LIMITS.short} autoCapitalize="words" />
-        <Divider />
-        <HeadingRow key={`policy-${place.id}`} testID="profile-policy" label="Policy number" stored={doc.profile.policyNumber} onType={(t) => setProfile({ policyNumber: t })} placeholder="Optional" maxLength={LIMITS.short} autoCapitalize="characters" autoCorrect={false} />
-      </Card>
-      <Footnote>{several ? `Printed at the top of the report for ${placeName(place)}. Each place keeps its own.` : 'Printed at the top of the report.'}</Footnote>
-
-      <SectionLabel>You</SectionLabel>
-      <Card>
-        <HeadingRow testID="profile-owner" label="Your name" stored={doc.profile.ownerName} onType={setOwner} placeholder="Optional" maxLength={LIMITS.short} autoCapitalize="words" textContentType="name" />
-      </Card>
-      <Footnote>{several ? 'Printed on every place’s report. Like everything else, it is kept only on this iPhone.' : 'Printed on the report. Like everything else, it is kept only on this iPhone.'}</Footnote>
-
-      <View onLayout={(e) => (copyY.current = e.nativeEvent.layout.y)}>
-        <SectionLabel>Dated copy</SectionLabel>
-        <Card style={{ padding: space.l }}>
-          <Text style={[type.subhead, { color: c.ink }]}>
-            Once a year, email yourself the report. The email’s date is kept by your mail provider, not this iPhone, so it shows what you owned before any loss.
-          </Text>
-          <Text testID="last-emailed" style={[type.footnote, { color: copyStale ? c.amber : c.ink2, marginTop: space.s, fontWeight: copyStale ? '600' : '400' }]}>
-            {lastEmailed
-              ? `Last emailed ${relativeDay(lastEmailed, Math.max(now, lastEmailed))}.${copyStale ? ' That’s over a year ago, so send this year’s.' : ''}`
-              : count > 0
-                ? 'No copy emailed yet.'
-                : 'Nothing to send yet.'}
-          </Text>
-          <Button testID="email-copy" label="Email a dated copy" icon="mail" kind="soft" busy={busy === 'email'} onPress={emailCopy} style={{ marginTop: space.l }} />
-        </Card>
-        <Footnote>Send it to your own address and keep it. It is the full PDF report, with the spreadsheet attached.</Footnote>
-      </View>
+      <SectionLabel
+        trailing={
+          <Pressable testID="details-edit-all" accessibilityRole="button" hitSlop={10} onPress={() => setMode({ kind: 'guided', index: 0 })}>
+            <Text style={[type.footnote, { color: c.green, fontWeight: '600' }]}>Go through again</Text>
+          </Pressable>
+        }>
+        At the top of the report
+      </SectionLabel>
+      <DetailsCard doc={doc} kind={place.kind} onEdit={(field) => setMode({ kind: 'one', field })} />
+      <Footnote>{library.places.length > 1 ? `Your name is on every place’s report. The rest belong to ${placeName(place)}.` : 'Tap a line to change it.'}</Footnote>
 
       <SectionLabel>Backup</SectionLabel>
       <Card style={{ padding: space.l }}>
@@ -352,5 +473,9 @@ const styles = StyleSheet.create({
   sheetLabel: { fontSize: 7.5, lineHeight: 10, letterSpacing: 0.7, textTransform: 'uppercase' },
   sheetTotals: { flexDirection: 'row', gap: 10, borderWidth: 1, borderRadius: 2, paddingHorizontal: 9, paddingVertical: 7, marginTop: 10, marginBottom: 4 },
   sheetRow: { flexDirection: 'row', paddingVertical: 4, borderBottomWidth: StyleSheet.hairlineWidth },
+  progress: { flexDirection: 'row', gap: 6, marginTop: space.s },
+  progressBar: { flex: 1, height: 4, borderRadius: 2 },
+  answer: { marginTop: space.xl, paddingHorizontal: space.l, paddingVertical: space.m, borderRadius: radius.m, borderWidth: HAIRLINE, textAlignVertical: 'top' },
+  questionLinks: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: space.l, minHeight: 32 },
 });
 

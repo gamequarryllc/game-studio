@@ -159,8 +159,8 @@ export default function SettingsTab() {
 
       <SectionLabel>Reminders</SectionLabel>
       <Card>
-        <FormRow label="Once a year, a dated copy">
-          <Switch testID="remind-yearly" accessibilityLabel="Once a year, a dated copy" value={doc.settings.reminders.yearly} onValueChange={(on) => void toggleReminder('yearly', on)} {...switchColors} />
+        <FormRow label="Once a year, a look over everything">
+          <Switch testID="remind-yearly" accessibilityLabel="Once a year, a look over everything" value={doc.settings.reminders.yearly} onValueChange={(on) => void toggleReminder('yearly', on)} {...switchColors} />
         </FormRow>
         <Divider />
         <FormRow label="When the backup is behind">
