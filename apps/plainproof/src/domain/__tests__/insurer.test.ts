@@ -170,10 +170,10 @@ describe('after-loss checklist', () => {
     doc = updateClaim(doc, 'c1', { proofAskedOn: '2026-11-12' }, NOW);
     expect(proofDueYmd(doc.claims[0])).toBe('2027-01-11');
     const proof = afterLossSteps(doc, doc.claims[0], NOW).find((s) => s.key === 'proof');
-    expect(proof).toMatchObject({ done: true, status: 'Due by Jan 11, 2027', statusTone: 'ok' });
+    expect(proof).toMatchObject({ done: true, status: 'Usually due around Jan 11, 2027. Your insurer’s letter gives the real date.', statusTone: 'ok' });
     const late = afterLossSteps(doc, doc.claims[0], NOW + 70 * DAY).find((s) => s.key === 'proof');
     expect(late).toMatchObject({ statusTone: 'todo' });
-    expect(late?.status).toContain('It was due Jan 11, 2027');
+    expect(late?.status).toContain('60 days passed on Jan 11, 2027');
     // A date in the future can't be when they asked.
     expect(updateClaim(doc, 'c1', { proofAskedOn: '2027-03-01' }, NOW).claims[0].proofAskedOn).toBeNull();
     // Kept in a save.

@@ -479,7 +479,7 @@ export default function ItemForm() {
                 <DateField testID="field-warranty" label="Warranty until" future value={draft.warrantyUntil} onChange={(ymd) => set('warrantyUntil', ymd)} />
               </FormRow>
             </Card>
-            <Footnote>A warranty can pay for a repair the insurer won’t.</Footnote>
+            <Footnote>A warranty may pay for a repair your policy doesn’t.</Footnote>
             <Card style={{ marginTop: space.m }}>
               <TextInput
                 testID="field-notes"

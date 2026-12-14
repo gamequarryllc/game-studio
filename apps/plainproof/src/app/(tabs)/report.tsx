@@ -119,11 +119,11 @@ export default function ReportTab() {
   const cover = coverage(doc);
   const policyLine =
     cover.state === 'over'
-      ? 'Your things are worth more than the policy covers'
+      ? 'Your values are above the contents limit you entered'
       : cover.state === 'close'
-        ? 'Your things are close to the policy’s limit'
+        ? 'Your values are close to the contents limit you entered'
         : cover.toSchedule.length > 0
-          ? `${plural(cover.toSchedule.length, 'item')} may need listing on the policy`
+          ? `${plural(cover.toSchedule.length, 'item')} worth asking your insurer about`
           : policyStatus(doc.policy.documents.length, cover.state === 'ok' ? formatMoney(cover.limitCents ?? 0, doc.settings.currency, { whole: true }) : null);
   const several = library.places.length > 1;
   // The name, address, insurer and policy belong to the open place. The owner's name is the same on every place's report.
@@ -292,7 +292,7 @@ export default function ReportTab() {
               <Row
                 testID={`claim-row-${i}`}
                 title={doc.claims.length === 1 ? 'Claim in progress' : claimTitle(cl)}
-                subtitle={s.count === 0 ? 'No items in it yet' : `${plural(s.count, 'item')} · ${formatMoney(s.totalCents, doc.settings.currency, { whole: true })} claimed`}
+                subtitle={s.count === 0 ? 'No items in it yet' : `${plural(s.count, 'item')} · ${formatMoney(s.totalCents, doc.settings.currency, { whole: true })} listed`}
                 chevron
                 onPress={() => router.push({ pathname: '/claim/[id]', params: { id: cl.id } })}
               />
@@ -302,12 +302,12 @@ export default function ReportTab() {
         })}
         {doc.claims.length === 0 ? (
           <>
-            <Row testID="open-claim" title="Make a claim" subtitle="After a loss: the schedule of loss for your insurer" chevron onPress={() => router.push({ pathname: '/claim/[id]', params: { id: 'new' } })} />
+            <Row testID="open-claim" title="Prepare a claim report" subtitle="After a loss: a schedule of loss to give your insurer" chevron onPress={() => router.push({ pathname: '/claim/[id]', params: { id: 'new' } })} />
             <Divider />
           </>
         ) : doc.claims.length < LIMITS.claims ? (
           <>
-            <Row testID="claim-new" title="Start another claim" subtitle="For a different loss, with its own items and package" tint onPress={startAnotherClaim} />
+            <Row testID="claim-new" title="Prepare another claim report" subtitle="For a different loss, with its own items and package" tint onPress={startAnotherClaim} />
             <Divider />
           </>
         ) : null}

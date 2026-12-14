@@ -1,7 +1,7 @@
 import { claimedItems } from './actions';
 import { displayDateTime, displayYmd } from './dates';
 import { formatMoney } from './money';
-import { claimFileLabel, claimReference, reportTitle } from './report';
+import { DISCLAIMER_FOR_INSURER, claimFileLabel, claimReference, reportTitle } from './report';
 import { claimSummary, claimTitle, lossCountLine, plural } from './selectors';
 import { LOSS_CAUSE_LABELS, LOSS_LABELS, type Claim, type Doc } from './types';
 
@@ -87,7 +87,7 @@ export function claimPackagePlan(doc: Doc, claim: Claim, opts: { generatedAt: nu
 function readMe(doc: Doc, claim: Claim, opts: { generatedAt: number; reportExt: 'pdf' | 'html'; appVersion?: string }): string {
   const summary = claimSummary(doc, claim);
   const lines: string[] = [];
-  lines.push(`Insurance claim: ${reportTitle(doc)}`);
+  lines.push(`Claim report: ${reportTitle(doc)}`);
   if (claim.name) lines.push(`Claim: ${claimTitle(claim)}`);
   if (doc.profile.ownerName) lines.push(`Prepared for: ${doc.profile.ownerName}`);
   if (doc.profile.address) lines.push(`Address: ${doc.profile.address.replace(/\s*\n\s*/g, ', ')}`);
@@ -97,7 +97,7 @@ function readMe(doc: Doc, claim: Claim, opts: { generatedAt: number; reportExt: 
   if (claim.lossDate) lines.push(`Date of loss: ${displayYmd(claim.lossDate)}`);
   if (claim.cause) lines.push(`Cause: ${LOSS_CAUSE_LABELS[claim.cause]}`);
   lines.push(`Items: ${summary.count}${summary.count ? ` (${lossCountLine(summary.byStatus)})` : ''}`);
-  lines.push(`Value claimed: ${formatMoney(summary.totalCents, doc.settings.currency)}${summary.unvalued ? `, with ${plural(summary.unvalued, 'item')} not valued` : ''}`);
+  lines.push(`Total of owner’s values: ${formatMoney(summary.totalCents, doc.settings.currency)}${summary.unvalued ? `, with ${plural(summary.unvalued, 'item')} not valued` : ''}`);
   lines.push(`Prepared: ${displayDateTime(opts.generatedAt)}${opts.appVersion ? ` with Plainproof ${opts.appVersion}` : ''}, report reference ${claimReference(doc, claim)}`);
   lines.push('');
   lines.push('In this package');
@@ -113,6 +113,7 @@ function readMe(doc: Doc, claim: Claim, opts: { generatedAt: number; reportExt: 
   if (doc.rooms.some((r) => claimedRooms.has(r.id) && r.videos.length > 0)) lines.push('- Videos: walk-through videos of the rooms the items were in.');
   if (doc.policy.documents.length > 0) lines.push('- Policy: the policy documents kept with this inventory.');
   lines.push('');
+  lines.push(DISCLAIMER_FOR_INSURER);
   lines.push('Values are the owner’s own figures: what each thing would cost to replace, or the price paid where no replacement value was given. The schedule says which. Each photo’s date taken, where the camera recorded one, is printed in the schedule. Ages are as of the date of loss.');
   if (doc.meta.lastEmailedAt !== null) lines.push(`A copy of the whole inventory was last emailed from the owner’s phone on ${displayDateTime(doc.meta.lastEmailedAt)}.`);
   if (claim.description) {

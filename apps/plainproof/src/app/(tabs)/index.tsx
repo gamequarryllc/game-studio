@@ -122,7 +122,7 @@ export default function RoomsTab() {
                 <Pressable
                   testID="gap-claim"
                   accessibilityRole="button"
-                  accessibilityLabel={claimCount !== null ? `A claim is open with ${plural(claimCount, 'item')}` : `${claims} claims are open`}
+                  accessibilityLabel={claimCount !== null ? `A claim report is open with ${plural(claimCount, 'item')}` : `${claims} claim reports are open`}
                   hitSlop={6}
                   onPress={() =>
                     claimCount !== null
