@@ -78,7 +78,8 @@ let typos = 0;
 let total = 0;
 let borrowed = 0;
 const topicId = (label) => data.topics.find((t) => t.label === label)?.id;
-const pageNamesFor = (label) => (pages && (pages[`topic:${topicId(label)}`] || pages[`label:${label}`])) || [];
+const jobId = (label) => data.jobs.find((j) => j.label === label)?.id;
+const pageNamesFor = (label) => (pages && (pages[`topic:${topicId(label)}`] || pages[`label:${label}`] || pages[`work:${jobId(label)}`])) || [];
 const history = new Map(); // persona -> searches so far
 // Re-finding (planner.js pickRefind): persona|label -> { search: last time in ms },
 // spelled right, as the extension keeps it (written.js refindHistory).
