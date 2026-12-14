@@ -1,7 +1,7 @@
 import { ageCell, ageDay, itemAge } from './age';
 import { toYmd } from './dates';
 import { itemTotalCents, unitCents } from './selectors';
-import { CATEGORY_LABELS, CONDITION_LABELS, LOSS_LABELS, type Claim, type Doc, type Item } from './types';
+import { CATEGORY_LABELS, CONDITION_LABELS, type Doc, type Item } from './types';
 
 function decimal(cents: number | null): string {
   if (cents === null) return '';
@@ -72,33 +72,22 @@ export const CSV_HEADER = [
   'Item ID',
 ] as const;
 
-/** The columns a claim schedule adds in front. */
-export const CLAIM_COLUMNS = ['Loss', 'What happened', 'Damage photos'] as const;
-
 function ageFrom(item: Item): string {
   if (item.purchaseDate) return 'Purchase date';
   if (item.yearBought !== null) return `Owner’s estimate (bought about ${item.yearBought})`;
   return '';
 }
 
-/**
- * The inventory as a spreadsheet; with a claim, only that claim's items, with what happened to each in front.
- * Ages are worked out on the claim's date of loss, or for the inventory on the day it is made (`now`).
- */
-export function buildCsv(doc: Doc, opts: { claim?: Claim | null; now?: number } = {}): string {
-  const claim = !!opts.claim;
-  const entries = new Map((opts.claim?.items ?? []).map((e) => [e.itemId, e]));
+/** The inventory as a spreadsheet. Ages are worked out on the day it is made (`now`). */
+export function buildCsv(doc: Doc, opts: { now?: number } = {}): string {
   const roomNames = new Map(doc.rooms.map((r) => [r.id, r.name]));
-  const day = ageDay(opts.claim ?? null, opts.now ?? Date.now());
-  const rows: string[] = [(claim ? [...CLAIM_COLUMNS, ...CSV_HEADER] : CSV_HEADER).join(',')];
+  const day = ageDay(opts.now ?? Date.now());
+  const rows: string[] = [CSV_HEADER.join(',')];
   for (const room of doc.rooms) {
     for (const item of doc.items) {
       if (item.roomId !== room.id) continue;
-      const entry = entries.get(item.id);
-      if (claim && !entry) continue;
       rows.push(
         [
-          ...(entry ? [LOSS_LABELS[entry.loss], csvCell(entry.note), String(entry.damagePhotos.length)] : []),
           csvCell(roomNames.get(item.roomId) ?? ''),
           csvCell(item.name),
           csvCell(item.brand),

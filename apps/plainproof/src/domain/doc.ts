@@ -2,21 +2,11 @@ import { isSafeId, newId } from './ids';
 import {
   CATEGORIES,
   CONDITIONS,
-  AFTER_LOSS_STEPS,
-  LOSS_CAUSES,
-  LOSS_STATUSES,
   DOC_VERSION,
   LIMITS,
   ROOM_ICONS,
   type Category,
   type Condition,
-  type AfterLossStep,
-  type Attachment,
-  type Claim,
-  type ClaimItem,
-  type LossCause,
-  type LossStatus,
-  type Policy,
   type Settings,
   type Video,
   type Doc,
@@ -47,17 +37,11 @@ export function emptyDoc(now: number, currency: string = DEFAULT_CURRENCY): Doc 
     profile: { homeName: '', ownerName: '', address: '', insurer: '', policyNumber: '' },
     settings: defaultSettings(currency),
     meta: { createdAt: now, onboarded: false, lastBackupAt: null, lastReportAt: null, modifiedAt: null, lastEmailedAt: null },
-    claims: [],
-    policy: emptyPolicy(),
   };
 }
 
 export function defaultSettings(currency: string = DEFAULT_CURRENCY): Settings {
   return { currency, reminders: { yearly: false, backup: false, warranty: false }, icloudBackup: false };
-}
-
-export function emptyPolicy(): Policy {
-  return { contentsLimitCents: null, deductibleCents: null, categoryLimits: {}, documents: [] };
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -122,109 +106,10 @@ function cleanVideos(v: unknown, seen: Set<string>): Video[] {
   return out;
 }
 
-export function cleanAttachments(v: unknown, seen: Set<string>, max: number): Attachment[] {
-  if (!Array.isArray(v)) return [];
-  const out: Attachment[] = [];
-  for (const x of v) {
-    if (!isRecord(x) || !isSafeId(x.id) || seen.has(x.id)) continue;
-    seen.add(x.id);
-    out.push({
-      id: x.id,
-      name: cleanText(x.name, LIMITS.short) || 'Document',
-      kind: x.kind === 'pdf' ? 'pdf' : 'image',
-      bytes: typeof x.bytes === 'number' && x.bytes > 0 ? Math.round(x.bytes) : 0,
-      addedAt: cleanTime(x.addedAt, 1),
-    });
-    if (out.length >= max) break;
-  }
-  return out;
-}
-
-function isLoss(v: unknown): v is LossStatus {
-  return (LOSS_STATUSES as readonly unknown[]).includes(v);
-}
-
 /** A rough year of purchase: a whole year from 1900 on, not after `now`'s year. */
 export function cleanYear(v: unknown, now: number): number | null {
   if (typeof v !== 'number' || !Number.isInteger(v)) return null;
   return v >= 1900 && v <= new Date(now).getFullYear() ? v : null;
-}
-
-function cleanSteps(v: unknown): Partial<Record<AfterLossStep, number>> {
-  const out: Partial<Record<AfterLossStep, number>> = {};
-  if (!isRecord(v)) return out;
-  for (const k of AFTER_LOSS_STEPS) {
-    const t = cleanTimeOrNull(v[k]);
-    if (t !== null) out[k] = t;
-  }
-  return out;
-}
-
-function cleanClaimItems(v: unknown, itemIds: Set<string>, photoIds: Set<string>): ClaimItem[] {
-  const out: ClaimItem[] = [];
-  const seen = new Set<string>();
-  for (const x of Array.isArray(v) ? v : []) {
-    // An entry for an item that has gone, or a second entry for the same item, is dropped.
-    if (!isRecord(x) || typeof x.itemId !== 'string' || !itemIds.has(x.itemId) || seen.has(x.itemId) || !isLoss(x.loss)) continue;
-    seen.add(x.itemId);
-    out.push({ itemId: x.itemId, loss: x.loss, note: cleanText(x.note, LIMITS.notes, true), damagePhotos: cleanPhotos(x.damagePhotos, LIMITS.damagePhotosPerItem, photoIds) });
-  }
-  return out;
-}
-
-function cleanClaim(v: Record<string, unknown>, id: string, items: ClaimItem[], now: number): Claim {
-  return {
-    id,
-    name: cleanText(v.name, LIMITS.short),
-    openedAt: cleanTime(v.openedAt, now),
-    lossDate: typeof v.lossDate === 'string' && isValidYmd(v.lossDate) ? v.lossDate : null,
-    cause: (LOSS_CAUSES as readonly unknown[]).includes(v.cause) ? (v.cause as LossCause) : null,
-    claimNumber: cleanText(v.claimNumber, LIMITS.short),
-    description: cleanText(v.description, LIMITS.notes, true),
-    items,
-    steps: cleanSteps(v.steps),
-    proofAskedOn: typeof v.proofAskedOn === 'string' && isValidYmd(v.proofAskedOn) ? v.proofAskedOn : null,
-  };
-}
-
-/**
- * The place's claims. Builds before several claims (1.0.1 build 64) kept one
- * claim as `claim`, with each claimed item carrying its own status and note;
- * that comes back as a single claim.
- */
-function cleanClaims(raw: Record<string, unknown>, itemIds: Set<string>, photoIds: Set<string>, legacy: ClaimItem[], now: number): Claim[] {
-  const out: Claim[] = [];
-  if (Array.isArray(raw.claims)) {
-    const ids = new Set<string>();
-    for (const c of raw.claims) {
-      if (!isRecord(c)) continue;
-      const id = isSafeId(c.id) && !ids.has(c.id) ? c.id : newId();
-      ids.add(id);
-      out.push(cleanClaim(c, id, cleanClaimItems(c.items, itemIds, photoIds), now));
-      // A file may hold more than the app lets one open; they are all kept, up to a sane bound.
-      if (out.length >= LIMITS.claims * 4) break;
-    }
-    return out;
-  }
-  if (isRecord(raw.claim) || legacy.length > 0) out.push(cleanClaim(isRecord(raw.claim) ? raw.claim : {}, newId(), legacy, now));
-  return out;
-}
-
-function cleanPolicy(v: unknown, seen: Set<string>): Policy {
-  const p = isRecord(v) ? v : {};
-  const limits: Partial<Record<Category, number>> = {};
-  if (isRecord(p.categoryLimits)) {
-    for (const k of CATEGORIES) {
-      const c = cleanCents(p.categoryLimits[k]);
-      if (c !== null) limits[k] = c;
-    }
-  }
-  return {
-    contentsLimitCents: cleanCents(p.contentsLimitCents),
-    deductibleCents: cleanCents(p.deductibleCents),
-    categoryLimits: limits,
-    documents: cleanAttachments(p.documents, seen, LIMITS.policyDocuments),
-  };
 }
 
 function cleanSettings(v: Record<string, unknown>): Settings {
@@ -243,6 +128,11 @@ const CURRENCY_RX = /^[A-Z]{3}$/;
  * Turns anything (a saved file, a backup someone picked) into a valid Doc.
  * Unknown fields are dropped, bad values are repaired, and an item whose room
  * has gone is put in a room called "Unsorted" rather than lost.
+ *
+ * Builds up to 1.0.3 also kept claims (`claims`, or `claim` and a loss on each
+ * item) and a policy (`policy`) with each place. Those were taken out of the
+ * app, so a file that still has them opens with them left out; their photos
+ * and documents are then no longer in use and are cleared away like any other.
  */
 export function parseDoc(raw: unknown, now: number): Doc {
   if (!isRecord(raw) || !Array.isArray(raw.rooms) || !Array.isArray(raw.items)) {
@@ -268,7 +158,6 @@ export function parseDoc(raw: unknown, now: number): Doc {
 
   const items: Item[] = [];
   const itemIds = new Set<string>();
-  const legacyClaimItems: ClaimItem[] = [];
   const photoIds = fileIds;
   let unsortedId: string | null = null;
   for (const it of raw.items) {
@@ -319,7 +208,6 @@ export function parseDoc(raw: unknown, now: number): Doc {
       warrantyUntil: typeof it.warrantyUntil === 'string' && isValidYmd(it.warrantyUntil) ? it.warrantyUntil : null,
     });
     itemIds.add(it.id);
-    if (isLoss(it.loss)) legacyClaimItems.push({ itemId: it.id, loss: it.loss, note: cleanText(it.lossNote, LIMITS.notes, true), damagePhotos: [] });
   }
 
   const profile = isRecord(raw.profile) ? raw.profile : {};
@@ -347,8 +235,6 @@ export function parseDoc(raw: unknown, now: number): Doc {
       modifiedAt: cleanTimeOrNull(meta.modifiedAt),
       lastEmailedAt: cleanTimeOrNull(meta.lastEmailedAt),
     },
-    claims: cleanClaims(raw, itemIds, fileIds, legacyClaimItems, now),
-    policy: cleanPolicy(raw.policy, fileIds),
   };
 }
 
@@ -373,14 +259,12 @@ export function photoIdsInUse(doc: Doc): Set<string> {
     for (const p of item.photos) ids.add(p.id);
     for (const p of item.receipts) ids.add(p.id);
   }
-  for (const claim of doc.claims) for (const e of claim.items) for (const p of e.damagePhotos) ids.add(p.id);
   return ids;
 }
 
-/** Every video and document file the document still points at, by id, with the file's name on disk. */
+/** Every video file the document still points at, by id, with the file's name on disk. */
 export function filesInUse(doc: Doc): Map<string, string> {
   const files = new Map<string, string>();
   for (const room of doc.rooms) for (const v of room.videos) files.set(v.id, `${v.id}.${v.ext}`);
-  for (const a of doc.policy.documents) files.set(a.id, `${a.id}.${a.kind === 'pdf' ? 'pdf' : 'jpg'}`);
   return files;
 }

@@ -29,7 +29,7 @@ export function parsePhotoEntryName(name: string): { id: string; size: PhotoSize
   return { id: m[1], size: m[2] ? 'thumb' : 'full' };
 }
 
-// Videos and policy documents: files/<id>.<ext>.
+// Walk-through videos (and, in backups from before 1.0.3, policy documents): files/<id>.<ext>.
 const ATTACHMENT_RX = /^([0-9a-z_-]+)\.(mov|mp4|pdf|jpg)$/;
 
 export function isAttachmentName(name: string): boolean {

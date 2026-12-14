@@ -1,14 +1,12 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentProps, type ComponentRef } from 'react';
-import { Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { addClaim, updateProfile } from '@/domain/actions';
+import { updateProfile } from '@/domain/actions';
 import { displayTime, relativeDay } from '@/domain/dates';
-import { newId } from '@/domain/ids';
 import { formatMoney } from '@/domain/money';
 import { reportTitle } from '@/domain/report';
-import { coverage } from '@/domain/coverage';
-import { backupState, claimSummary, claimTitle, homeSummary, listJoin, plural, roomSummaries } from '@/domain/selectors';
+import { backupState, homeSummary, listJoin, plural, roomSummaries } from '@/domain/selectors';
 import { LIMITS, type Profile } from '@/domain/types';
 import { success } from '@/platform/haptics';
 import { MAKES_PDF } from '@/platform/exporter';
@@ -18,7 +16,7 @@ import { reminders } from '@/state/reminders';
 import { PLACE_KIND_LABELS, currentPlace, mapDocs, placeName, totalItems } from '@/domain/library';
 import { store, useDoc, useLibrary } from '@/state/store';
 import { confirm, notify } from '@/ui/dialogs';
-import { FormRow, TextRow } from '@/ui/form';
+import { TextRow } from '@/ui/form';
 import { Button, Card, Divider, Footnote, Notice, Row, SectionLabel, TabScreen } from '@/ui/kit';
 import { display, space, type, useTheme } from '@/ui/theme';
 
@@ -103,9 +101,6 @@ function HeadingRow({ stored, onType, ...row }: { stored: string; onType: (text:
 export default function ReportTab() {
   const { c } = useTheme();
   const doc = useDoc();
-  const [includePhotos, setIncludePhotos] = useState(true);
-  const [includeReceipts, setIncludeReceipts] = useState(true);
-  const [includeAllPhotos, setIncludeAllPhotos] = useState(false);
   const [busy, setBusy] = useState<'report' | 'csv' | 'backup' | 'restore' | 'email' | null>(null);
   const [now] = useState(() => Date.now());
   const count = doc.items.length;
@@ -116,15 +111,6 @@ export default function ReportTab() {
 
   const place = currentPlace(library);
   const cloud = useCloudBackup();
-  const cover = coverage(doc);
-  const policyLine =
-    cover.state === 'over'
-      ? 'Your values are above the contents limit you entered'
-      : cover.state === 'close'
-        ? 'Your values are close to the contents limit you entered'
-        : cover.toSchedule.length > 0
-          ? `${plural(cover.toSchedule.length, 'item')} worth asking your insurer about`
-          : policyStatus(doc.policy.documents.length, cover.state === 'ok' ? formatMoney(cover.limitCents ?? 0, doc.settings.currency, { whole: true }) : null);
   const several = library.places.length > 1;
   // The name, address, insurer and policy belong to the open place. The owner's name is the same on every place's report.
   const setProfile = (patch: Partial<Profile>) => store.update((d) => updateProfile(d, patch));
@@ -144,7 +130,7 @@ export default function ReportTab() {
   };
 
   const report = () =>
-    run('report', () => makeReport({ includePhotos, includeReceipts, includeAllPhotos }).then(success), 'The report could not be made', 'Try again. If it keeps happening, try it without photos.');
+    run('report', () => makeReport().then(success), 'The report could not be made', 'Try again. If it keeps happening, check there is free space on this iPhone.');
 
   const csv = () => run('csv', exportSpreadsheet, 'The spreadsheet could not be made', 'Try again in a moment.');
 
@@ -156,7 +142,7 @@ export default function ReportTab() {
         success();
         const gaps: string[] = [];
         if (result.missing > 0) gaps.push(`${plural(result.missing, 'photo')} could not be found on this iPhone and ${result.missing === 1 ? 'is' : 'are'} not in the backup.`);
-        if (result.missingFiles > 0) gaps.push(`${plural(result.missingFiles, 'video or document', 'videos and documents')} could not be found either.`);
+        if (result.missingFiles > 0) gaps.push(`${plural(result.missingFiles, 'video')} could not be found either.`);
         if (result.skippedVideos > 0) gaps.push(`${plural(result.skippedVideos, 'video')} ${result.skippedVideos === 1 ? 'was' : 'were'} left out: with ${result.skippedVideos === 1 ? 'it' : 'them'} the file would pass 3.5 GB, more than a backup can hold.`);
         if (gaps.length > 0) await notify('Backup made, with a gap', gaps.join(' '));
       },
@@ -199,7 +185,7 @@ export default function ReportTab() {
             message: 'Plainproof uses the Mail app so it can tell when the copy is sent. You can still share the report to another email app, but the date won’t be noted here.',
             confirmLabel: 'Share the report',
           });
-          if (share) await makeReport({ includePhotos: true, includeReceipts: false, includeAllPhotos: false });
+          if (share) await makeReport();
         }
       },
       'The copy could not be made',
@@ -225,9 +211,9 @@ export default function ReportTab() {
           await notify(
             'Backup restored',
             `${plural(outcome.items, 'item')} in ${plural(outcome.rooms, 'room')}${outcome.places > 1 ? ` across ${outcome.places} places` : ''}, with ` +
-              `${listJoin([plural(outcome.photos, 'photo'), outcome.videos > 0 ? plural(outcome.videos, 'video') : '', outcome.documents > 0 ? plural(outcome.documents, 'document') : ''])}.` +
+              `${listJoin([plural(outcome.photos, 'photo'), outcome.videos > 0 ? plural(outcome.videos, 'video') : ''])}.` +
               (outcome.missing > 0 ? ` ${plural(outcome.missing, 'photo')} ${outcome.missing === 1 ? 'was' : 'were'} not in the backup and will show as blank.` : '') +
-              (outcome.missingFiles > 0 ? ` ${plural(outcome.missingFiles, 'video or document', 'videos and documents')} ${outcome.missingFiles === 1 ? 'was' : 'were'} not in it.` : ''),
+              (outcome.missingFiles > 0 ? ` ${plural(outcome.missingFiles, 'video')} ${outcome.missingFiles === 1 ? 'was' : 'were'} not in it.` : ''),
           );
         }
       },
@@ -241,24 +227,16 @@ export default function ReportTab() {
   // Arriving from the "Not backed up" note on the Rooms tab brings the backup section into view.
   const params = useLocalSearchParams<{ show?: string; at?: string }>();
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
-  // With several claims open, the note on the Rooms tab brings the claims into view instead.
-  const claimsY = useRef(0);
   // The yearly reminder brings the dated copy into view.
   const copyY = useRef(0);
   useEffect(() => {
-    if (params.show !== 'backup' && params.show !== 'claims' && params.show !== 'copy') return;
+    if (params.show !== 'backup' && params.show !== 'copy') return;
     const timer = setTimeout(() => {
       if (params.show === 'backup') scroller.current?.scrollToEnd({ animated: true });
-      else scroller.current?.scrollTo({ y: Math.max(0, (params.show === 'copy' ? copyY.current : claimsY.current) - space.m), animated: true });
+      else scroller.current?.scrollTo({ y: Math.max(0, copyY.current - space.m), animated: true });
     }, 250);
     return () => clearTimeout(timer);
   }, [params.show, params.at]);
-  const startAnotherClaim = () => {
-    const id = newId();
-    store.update((d, now) => addClaim(d, id, now));
-    router.push({ pathname: '/claim/[id]', params: { id } });
-  };
-  const switchColors = { trackColor: { true: c.green, false: c.sunk }, ...(Platform.OS === 'web' ? { activeThumbColor: '#fff' } : {}) };
 
   return (
     <TabScreen testID="report-screen" title="Report" scroller={scroller}>
@@ -277,59 +255,10 @@ export default function ReportTab() {
         <Button testID="make-csv" label="Export a spreadsheet" icon="table" kind="soft" busy={busy === 'csv'} onPress={csv} />
       </View>
       {MAKES_PDF ? (
-        <Footnote>The report opens in the share sheet, so you can save it to Files, print it or send it to your insurer.</Footnote>
+        <Footnote>Every report has everything: each item with its photo, then the receipts, then every photo full size. It opens in the share sheet, so you can save it to Files, print it or send it to your insurer.</Footnote>
       ) : (
         <Notice icon="phone">In this web preview the report opens in a new tab and files download. On iPhone it becomes a PDF in the share sheet.</Notice>
       )}
-
-      <View onLayout={(e) => (claimsY.current = e.nativeEvent.layout.y)}>
-      <SectionLabel>{doc.claims.length > 1 ? 'Claims and policy' : 'Claim and policy'}</SectionLabel>
-      <Card>
-        {doc.claims.map((cl, i) => {
-          const s = claimSummary(doc, cl);
-          return (
-            <View key={cl.id}>
-              <Row
-                testID={`claim-row-${i}`}
-                title={doc.claims.length === 1 ? 'Claim in progress' : claimTitle(cl)}
-                subtitle={s.count === 0 ? 'No items in it yet' : `${plural(s.count, 'item')} · ${formatMoney(s.totalCents, doc.settings.currency, { whole: true })} listed`}
-                chevron
-                onPress={() => router.push({ pathname: '/claim/[id]', params: { id: cl.id } })}
-              />
-              <Divider />
-            </View>
-          );
-        })}
-        {doc.claims.length === 0 ? (
-          <>
-            <Row testID="open-claim" title="Prepare a claim report" subtitle="After a loss: a schedule of loss to give your insurer" chevron onPress={() => router.push({ pathname: '/claim/[id]', params: { id: 'new' } })} />
-            <Divider />
-          </>
-        ) : doc.claims.length < LIMITS.claims ? (
-          <>
-            <Row testID="claim-new" title="Prepare another claim report" subtitle="For a different loss, with its own items and package" tint onPress={startAnotherClaim} />
-            <Divider />
-          </>
-        ) : null}
-        <Row testID="open-policy" title="Policy and coverage" subtitle={policyLine} subtitleTone={cover.state === 'over' || cover.state === 'close' || cover.toSchedule.length > 0 ? 'amber' : 'muted'} chevron onPress={() => router.push('/policy')} />
-      </Card>
-      </View>
-
-      <SectionLabel>In the report</SectionLabel>
-      <Card>
-        <FormRow label="A photo of each item">
-          <Switch testID="opt-photos" accessibilityLabel="A photo of each item" value={includePhotos} onValueChange={setIncludePhotos} {...switchColors} />
-        </FormRow>
-        <Divider />
-        <FormRow label="Receipts, at the end">
-          <Switch testID="opt-receipts" accessibilityLabel="Receipts, at the end" value={includeReceipts} onValueChange={setIncludeReceipts} {...switchColors} />
-        </FormRow>
-        <Divider />
-        <FormRow label="Every photo, full size, at the end">
-          <Switch testID="opt-all-photos" accessibilityLabel="Every photo, full size, at the end" value={includeAllPhotos} onValueChange={setIncludeAllPhotos} {...switchColors} />
-        </FormRow>
-      </Card>
-      <Footnote>For a claim, turn on every photo: the adjuster sees each one large, with the date it was taken. The file is bigger.</Footnote>
 
       <SectionLabel>{place.kind === 'home' ? 'This home' : 'This place'}</SectionLabel>
       <Card>
@@ -364,7 +293,7 @@ export default function ReportTab() {
           </Text>
           <Button testID="email-copy" label="Email a dated copy" icon="mail" kind="soft" busy={busy === 'email'} onPress={emailCopy} style={{ marginTop: space.l }} />
         </Card>
-        <Footnote>Send it to your own address and keep it. The PDF has a photo of each item, with the spreadsheet attached.</Footnote>
+        <Footnote>Send it to your own address and keep it. It is the full PDF report, with the spreadsheet attached.</Footnote>
       </View>
 
       <SectionLabel>Backup</SectionLabel>
@@ -401,7 +330,7 @@ export default function ReportTab() {
       <Card style={{ marginTop: space.m }}>
         <Row testID="restore" title="Restore from a backup" tint onPress={restore} />
       </Card>
-      <Footnote>A backup is one file with every item, photo, video and policy document in it. Save it to iCloud Drive or a computer.</Footnote>
+      <Footnote>A backup is one file with every item, photo and video in it. Save it to iCloud Drive or a computer.</Footnote>
     </TabScreen>
   );
 }
@@ -425,9 +354,3 @@ const styles = StyleSheet.create({
   sheetRow: { flexDirection: 'row', paddingVertical: 4, borderBottomWidth: StyleSheet.hairlineWidth },
 });
 
-/** The policy row's line when nothing needs attention: what is kept, and the limit it was checked against. */
-function policyStatus(documents: number, limit: string | null): string {
-  const kept = documents > 0 ? `${plural(documents, 'document')} kept` : null;
-  if (limit) return kept ? `${kept} · within the ${limit} limit` : `Within the ${limit} limit`;
-  return kept ? `${kept} · add the contents limit to check it` : 'Keep your policy here and check the limits';
-}

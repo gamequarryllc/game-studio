@@ -59,9 +59,7 @@ export function contentChanged(before: Doc, after: Doc): boolean {
     before.rooms !== after.rooms ||
     before.items !== after.items ||
     before.profile !== after.profile ||
-    before.settings !== after.settings ||
-    before.claims !== after.claims ||
-    before.policy !== after.policy
+    before.settings !== after.settings
   );
 }
 
@@ -182,7 +180,7 @@ export function libraryPhotoIds(lib: Library): Set<string> {
   return ids;
 }
 
-/** Every other file (videos, policy documents) any place still points at, by file name. */
+/** Every other file (walk-through videos) any place still points at, by file name. */
 export function libraryFileNames(lib: Library): Set<string> {
   const names = new Set<string>();
   for (const p of lib.places) for (const name of filesInUse(p.doc).values()) names.add(name);

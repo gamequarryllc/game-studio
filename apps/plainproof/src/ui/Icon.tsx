@@ -1,7 +1,7 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import type { ColorValue, StyleProp, ViewStyle } from 'react-native';
 
-import type { Category, LossCause, RoomIcon } from '@/domain/types';
+import type { Category, RoomIcon } from '@/domain/types';
 
 // One list of the symbols the app uses. On iPhone these are SF Symbols; the
 // web preview shows the nearest Material symbol, since SF Symbols only exist
@@ -47,7 +47,6 @@ const ICONS = {
   bell: { ios: 'bell', web: 'notifications' },
   cloud: { ios: 'icloud', web: 'cloud' },
   shield: { ios: 'checkmark.shield', web: 'verified_user' },
-  claim: { ios: 'exclamationmark.shield', web: 'gpp_maybe' },
   // Places
   cabinets: { ios: 'tray.2.fill', web: 'dns' },
   building: { ios: 'building.2.fill', web: 'apartment' },
@@ -88,15 +87,6 @@ const ICONS = {
   catMusic: { ios: 'guitars.fill', web: 'music_note' },
   catBooks: { ios: 'books.vertical.fill', web: 'menu_book' },
   catOther: { ios: 'square.grid.2x2.fill', web: 'category' },
-  // What caused a loss, for the claim.
-  causeFire: { ios: 'flame.fill', web: 'local_fire_department' },
-  causeSmoke: { ios: 'smoke.fill', web: 'air' },
-  causeWater: { ios: 'drop.fill', web: 'water_drop' },
-  causeStorm: { ios: 'cloud.bolt.rain.fill', web: 'thunderstorm' },
-  causeTheft: { ios: 'lock.open.fill', web: 'lock_open' },
-  causeVandalism: { ios: 'hammer.fill', web: 'broken_image' },
-  causeAccident: { ios: 'exclamationmark.triangle.fill', web: 'warning' },
-  causeOther: { ios: 'questionmark.circle.fill', web: 'help' },
 } as const satisfies Record<string, Pair>;
 
 export type IconName = keyof typeof ICONS;
@@ -138,15 +128,3 @@ const CATEGORY_ICONS: Record<Category, IconName> = {
   other: 'catOther',
 };
 export const categoryIconName = (category: Category): IconName => CATEGORY_ICONS[category];
-
-const CAUSE_ICONS: Record<LossCause, IconName> = {
-  fire: 'causeFire',
-  smoke: 'causeSmoke',
-  water: 'causeWater',
-  storm: 'causeStorm',
-  theft: 'causeTheft',
-  vandalism: 'causeVandalism',
-  accident: 'causeAccident',
-  other: 'causeOther',
-};
-export const causeIconName = (cause: LossCause): IconName => CAUSE_ICONS[cause];

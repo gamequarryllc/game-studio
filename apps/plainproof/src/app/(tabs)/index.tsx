@@ -6,7 +6,7 @@ import { addRoom } from '@/domain/actions';
 import { currentPlace, placeName, totalItems } from '@/domain/library';
 import { FREE_ITEM_LIMIT, freeItemsLeft } from '@/domain/limits';
 import { formatMoney } from '@/domain/money';
-import { backupState, claimSummary, homeSummary, plural, roomSummaries } from '@/domain/selectors';
+import { backupState, homeSummary, plural, roomSummaries } from '@/domain/selectors';
 import { usePro } from '@/pro/pro';
 import { openNewItem } from '@/state/nav';
 import { store, useDoc, useLibrary } from '@/state/store';
@@ -77,10 +77,6 @@ export default function RoomsTab() {
     opacity: pressed ? 0.7 : 1,
   });
 
-  // Open claims come first: they are what the person is in the middle of.
-  const claimCount = doc.claims.length === 1 ? claimSummary(doc, doc.claims[0]).count : null;
-  const claims = doc.claims.length;
-
   // Under the drawer: "Add a room", and the free-version line when there is one.
   const under = 44 + (left !== null ? 24 : 0);
 
@@ -115,26 +111,9 @@ export default function RoomsTab() {
         summary={summary}
         currency={currency}
         footer={
-          gaps.length > 0 || backupDue || claims > 0 ? (
+          gaps.length > 0 || backupDue ? (
             // One row, however narrow the phone: it slides sideways sooner than it wraps and pushes the drawer down.
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: space.m, marginHorizontal: -space.l }} contentContainerStyle={{ gap: 6, paddingHorizontal: space.l }}>
-              {claims > 0 ? (
-                <Pressable
-                  testID="gap-claim"
-                  accessibilityRole="button"
-                  accessibilityLabel={claimCount !== null ? `A claim report is open with ${plural(claimCount, 'item')}` : `${claims} claim reports are open`}
-                  hitSlop={6}
-                  onPress={() =>
-                    claimCount !== null
-                      ? router.push({ pathname: '/claim/[id]', params: { id: doc.claims[0].id } })
-                      : router.push({ pathname: '/report', params: { show: 'claims', at: String(Date.now()) } })
-                  }
-                  style={({ pressed }) => [chip({ pressed }), { backgroundColor: c.greenSoft }]}>
-                  <Icon name="claim" size={11} color={c.green} />
-                  <Text style={[type.caption, { color: c.green, fontWeight: '600' }]}>{claimCount !== null ? `Claim · ${plural(claimCount, 'item')}` : `${claims} claims open`}</Text>
-                  <Icon name="chevron" size={9} color={c.green} />
-                </Pressable>
-              ) : null}
               {backupDue ? (
                 <Pressable
                   testID="gap-backup"
