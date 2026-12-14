@@ -100,7 +100,10 @@ if (args.stray != null) FOCUS.stray = +args.stray;
 // --returns on [--return-stray X]: research only (round 39, planner.js RETURNS).
 if (args.returns === 'on') RETURNS.on = true;
 if (args['return-stray'] != null) RETURNS.stray = +args['return-stray'];
-// --work on [--work-days X] [--work-at X]: research only (round 40, personas.js WORK).
+// Personas hold a job (personas.js WORK, kept in round 40, on by default).
+// --work off: control (before round 40). --work on changes nothing.
+// --work-days X, --work-at X: research.
+if (args.work === 'off') WORK.on = false;
 if (args.work === 'on') WORK.on = true;
 if (args['work-days'] != null) WORK.days = +args['work-days'];
 if (args['work-at'] != null) WORK.atWork = +args['work-at'];
@@ -178,6 +181,7 @@ for (let k = 0; k < installs; k++) {
     // One activity budget (engine/budget.js), as engine.js: gates starts only.
     const minutes = level === 'full' ? null : dayMinutes(dailyMinutes(level, userStyle?.activity?.minutesPerDay, start, dayStart) * volumeScale, budget, mean);
     let usedMin = 0;
+    let lastMin = 0; // the day's last session, the one allowed to run over
     const items = personas.flatMap((p) => planDay(p, dayStart, rng, { intensity: level === 'full' ? intensity : 1, isWeekend, hours: styleHours(userStyle) }).map((at) => ({ p, at }))).sort((a, b) => a.at - b.at);
     const left = new Map(personas.map((p) => [p.id, data.guardrails.limits.maxSearchesPerPersonaPerDay]));
     items.forEach(({ p, at }, idx) => {
@@ -216,10 +220,11 @@ for (let k = 0; k < installs; k++) {
             }
           }
         }
-        usedMin += (t - at) / 60000;
+        lastMin = (t - at) / 60000;
+        usedMin += lastMin;
       }
     });
-    dayStats.push({ minutes, usedMin });
+    dayStats.push({ minutes, usedMin, lastMin });
   }
 }
 writeFileSync(out, lines.join('\n') + '\n');

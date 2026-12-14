@@ -40,5 +40,6 @@ test('a simulated 90 days never runs over the budget by more than the session al
   assert.equal(days.length, 90);
   const capped = days.filter((d) => d.usedMin >= d.minutes && d.minutes > 0);
   assert.ok(capped.length > 0, 'a 4-minute budget should bind on some days');
-  for (const d of days) assert.ok(d.usedMin <= d.minutes + 20, `day ran ${d.usedMin.toFixed(1)} min against ${d.minutes.toFixed(1)}`);
+  // Only the session that started under the budget may run past it.
+  for (const d of days) assert.ok(d.usedMin - d.lastMin < d.minutes + 1e-9, `day ran ${d.usedMin.toFixed(1)} min (last session ${d.lastMin.toFixed(1)}) against ${d.minutes.toFixed(1)}`);
 });

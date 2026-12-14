@@ -207,10 +207,11 @@ test('returns (round 39 knob): off changes nothing; on, a stray sitting goes bac
   }
 });
 
-test('work (round 40 knob): off changes nothing; on, an employed persona has a steady job it searches for at work', async () => {
+test('work (round 40, kept): an employed persona has a steady job it searches for at work; off changes nothing', async () => {
   const { WORK, jobFor, leaveJob, takeJob } = await import('../extension/engine/personas.js');
   const { planDay } = await import('../extension/engine/planner.js');
-  assert.equal(WORK.on, false, 'off in the app until judged');
+  assert.equal(WORK.on, true, 'on in the app since round 40');
+  WORK.on = false;
   let p = null;
   for (let seed = 1; seed < 200 && !p; seed++) {
     const x = generatePersona(data, { now: now - 60 * DAY, seed, blocked });
@@ -255,4 +256,5 @@ test('work (round 40 knob): off changes nothing; on, an employed persona has a s
     WORK.on = false;
   }
   assert.ok(wantedTasks([p], data, makeRng(1), now, {}, {}).every((t) => t.stage !== 'work'), 'knob off: no work tasks');
+  WORK.on = true;
 });

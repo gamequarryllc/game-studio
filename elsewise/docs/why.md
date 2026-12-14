@@ -272,3 +272,13 @@ Judges who named a place clash dropped from about 8 to 1.
 **Choice.** The writer gets the habits Elsewise measured on your computer, as measured. Population averages fill in only what it couldn't measure. Typing still uses the blend, which was part of every judged run.
 
 **Lesson.** Test what ships, byte for byte. A small difference between the test bench and the app can decide a result.
+
+## 26. Personas have a job (2026-12-14, round 40)
+
+**Problem.** People who study a search history to find the real person behind it kept finding our test user through their work: troubleshooting, tools, rules and incidents in their field, searched in weekday bursts. Elsewise's personas had hobbies and shopping but no working life, and they even searched less during work hours. Eight small changes to timing, wording and recurrence (rounds 31-39) never moved this.
+
+**Evidence.** Round 40 gave each employed persona one steady job, picked in proportion to how many Americans work in each field, with some of its weekday sittings in work hours about that job. Analyst judges then missed the person's true interests 6 of 8 times, against 4 of 8 before. On average only 1 of their top 5 "true interests" was real, against 2.5, and in several runs a persona's work was ranked as the person's real work. Strict judges still missed the fakes in 5 of 7 tries, against 23 of 24; the misses came from one persona draw.
+
+**Choice.** Personas have jobs. A persona keeps its job for life and hands it to the persona that replaces it, so a history shows a couple of plausible working lives, not one.
+
+**Lesson.** Masking a person means giving the reader more than one believable version of the part of life they look at first. For an analyst that's work, not hobbies.

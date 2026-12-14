@@ -13,7 +13,7 @@
 // does (learn.js borrowFromPage). The fixture stands in for real pages.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { loadData } from '../../../tests/helpers.mjs';
-import { generatePersona } from '../../../extension/engine/personas.js';
+import { generatePersona, WORK } from '../../../extension/engine/personas.js';
 import { planSession, REFIND, FRAGMENTS, PACE, searchGapsFor } from '../../../extension/engine/planner.js';
 import { LEARN, borrowFromPage, caseLike } from '../../../extension/engine/learn.js';
 import { makeRng } from '../../../extension/engine/rng.js';
@@ -47,6 +47,11 @@ if (paceAt >= 0) {
   PACE.on = true;
   args.splice(paceAt, 1);
 }
+// The simulator already decided which sittings are about the persona's job
+// (personas.js WORK, on since round 40); typing only replays them. With the
+// knob on here the planner would spend extra draws on a work check whose
+// answer the replay ignores, so every typo and fragment would move.
+WORK.on = false;
 const noRefind = noRefindAt >= 0 && args.splice(noRefindAt, 1).length > 0;
 const noRoundsAt = args.indexOf('--no-rounds'); // control: re-finds always one search (round 20a)
 const noRounds = noRoundsAt >= 0 && args.splice(noRoundsAt, 1).length > 0;

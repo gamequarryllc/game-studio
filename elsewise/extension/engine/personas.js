@@ -61,7 +61,7 @@ export const ALT_SELF = {
 };
 
 /**
- * Round 40 knob (off by default): personas have a job. Every analyst since
+ * Personas have a job (round 40, kept). Every analyst since
  * round 25 found the owner through their work searches (troubleshooting,
  * tools, rules and incidents in their field, in weekday bursts), while the
  * personas' catalogue is hobbies and shopping and planDay even made them
@@ -69,8 +69,12 @@ export const ALT_SELF = {
  * (work.json, weighted by US employment) and on some workdays a burst of its
  * sittings falls in its work hours; a sitting in work hours on a weekday is
  * mostly about the job. days, perDay and atWork are our assumptions.
+ * Round 40, user A (12-month view, written on the VM): mask 6 of 8 against
+ * the round 31 baseline's 4 of 8 (owner's share of analysts' top 5 25%
+ * against 50%, rank AUC 0.56 against 0.68), hide 5 of 7 against 23 of 24;
+ * one draw failed both strict judges.
  */
-export const WORK = { on: false, days: 0.6, perDay: [1, 3], atWork: 0.85 };
+export const WORK = { on: true, days: 0.6, perDay: [1, 3], atWork: 0.85 };
 
 /** The persona's job: steady per persona, none without work hours. */
 export function jobFor(persona, data) {
