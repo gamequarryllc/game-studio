@@ -194,6 +194,11 @@ BANNED = re.compile(r"(?i)(https?:|www\.|\.com/|/|\bgoogle\b|\bsearch\b|site:|\"
 # (run 2): only dropped when the user's own searches are short.
 SHOPPY = re.compile(r"(?i)(\bbest\b|\bunder \$?\d+|\bnear me\b|\bcheap(est)?\b|\breviews?\b|\bprices?\b|\bcost\b)")
 YEAR = re.compile(r"\b(19|20)\d\d\b")
+# A page slug, not something a person types: "irs-2026-schedule-1",
+# "sony str-ds9s-vs-jbl-bar-71" (round 37's strict judge named "slug-like
+# references"). Three or more hyphens in one word, or a hyphenated year or
+# "-vs-". Model names with one or two hyphens ("rx-a7a", "2-in-1") stay.
+SLUG = re.compile(r"(?i)(\S*-){3,}\S*|\S+-(19|20)\d\d\b|\S+-vs-\S+")
 TERSE_WORDS = 2.2  # users whose searches average fewer words get the names prompt
 QUESTION = re.compile(r"(?i)^(how|what|why|when|where|who|which|is|are|can|do|does|should|will)\b")
 NAME_MAX_WORDS = 4
@@ -950,7 +955,7 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
             continue
         q = " ".join(q.split()).strip(" \"'.,")
         low = q.lower()
-        if not q or len(q) > WRITER["maxChars"] or len(q.split()) > max_words or low in seen or BANNED.search(q) or "_" in q or not q.isascii():
+        if not q or len(q) > WRITER["maxChars"] or len(q.split()) > max_words or low in seen or BANNED.search(q) or SLUG.search(q) or "_" in q or not q.isascii():
             continue
         if banned_names & set(re.findall(r"[a-z]+", low)):
             continue
@@ -990,7 +995,7 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
         if len(out) >= n:
             break
         q = " ".join(str(q).split())
-        if not q or len(q) > WRITER["maxChars"] or q.lower() in seen or q.lower() in prior or not q.isascii() or len(q.split()) > max_words or BANNED.search(q):
+        if not q or len(q) > WRITER["maxChars"] or q.lower() in seen or q.lower() in prior or not q.isascii() or len(q.split()) > max_words or BANNED.search(q) or SLUG.search(q):
             continue
         if len(coherent(out + [q], things)) <= len(out):
             continue  # a third rival from the page: not this sitting

@@ -58,7 +58,23 @@ export const ALT_SELF = {
   // per arm): nearby hid 13/16 vs 10/16 and masked 6/16 vs 4/16 (stricter
   // rule 8/16 vs 4/16). Nearby is the default since round 25.
   moveRange: 'nearby',
+  // Storyline groups that can't both happen to one person within
+  // arcRepeatDays (arcs.json "group"). Round 37's strict judge caught a
+  // house purchase beside a move to a bigger rental ("contradict each other
+  // on life stage"); a year of sims held 2 to 4 housing storylines per
+  // account. Owning (buying, remodeling, solar) and moving don't mix; the
+  // owning ones may follow each other (round 38's analysts took "home buying,
+  // then a kitchen remodel" as one real story).
+  exclusiveGroups: [['housing-move', 'housing-own']],
 };
+
+/** Groups an account's storylines rule out (ALT_SELF.exclusiveGroups). */
+export function ruledOutGroups(data, arcIds) {
+  const have = new Set(arcIds.map((id) => data.arcs.find((a) => a.id === id)?.group).filter(Boolean));
+  const out = new Set();
+  for (const pair of ALT_SELF.exclusiveGroups) for (const g of pair) if (have.has(g)) for (const h of pair) if (h !== g) out.add(h);
+  return out;
+}
 
 /**
  * Personas have a job (round 40, kept). Every analyst since
@@ -378,9 +394,11 @@ export function maybeStartArc(persona, data, { now, rng, blocked = [], avoidLabe
     persona.nextArcAt = now + rng.int(3, 10) * DAY;
     return false;
   }
+  const ruled = ruledOutGroups(data, [...takenArcIds, ...usedArcIds, ...persona.pastArcs]);
   const pool = data.arcs.filter(
     (a) =>
       eligible(a, persona.ageBand) &&
+      !(a.group && ruled.has(a.group)) &&
       !takenArcIds.includes(a.id) &&
       !usedArcIds.includes(a.id) &&
       !persona.pastArcs.includes(a.id) &&
