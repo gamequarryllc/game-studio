@@ -3,8 +3,8 @@ import { displayYmd, fromYmd, toYmd } from './dates';
 import { plural } from './selectors';
 import { AFTER_LOSS_STEPS, type AfterLossStep, type Claim, type Doc } from './types';
 
-// The first days after a loss: what the policy asks of the person, as a short
-// list on the claim. The standard homeowners form (ISO HO 00 03, Duties After
+// The first days after a loss: general reminders of what a standard policy asks
+// of the person, as their own checklist. Not the insurer's instructions. The standard homeowners form (ISO HO 00 03, Duties After
 // Loss) asks them to show the damaged property, keep it, tell the police about a
 // theft, prepare the inventory, and send a signed, sworn proof of loss within 60
 // days of the insurer asking for one. A state regulator (Texas) adds: photograph
@@ -71,8 +71,8 @@ export function afterLossSteps(doc: Doc, claim: Claim, now: number): AfterLossSt
     },
     proof: {
       title: 'Note when they ask for a proof of loss',
-      body: `It is a signed, sworn form, usually due ${PROOF_OF_LOSS_DAYS} days after they ask for it. Enter the date below to see when it’s due.`,
-      status: due ? (due < today ? `It was due ${displayYmd(due)}. Ask your insurer if you need more time.` : `Due by ${displayYmd(due)}`) : null,
+      body: `It is a signed, sworn form, usually due ${PROOF_OF_LOSS_DAYS} days after they ask for it. Enter the date they asked to see roughly when.`,
+      status: due ? (due < today ? `${PROOF_OF_LOSS_DAYS} days passed on ${displayYmd(due)}. Ask your insurer if you need more time.` : `Usually due around ${displayYmd(due)}. Your insurer’s letter gives the real date.`) : null,
       statusTone: due && due < today ? 'todo' : 'ok',
     },
   };

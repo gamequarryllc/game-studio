@@ -836,7 +836,7 @@ async function main() {
       await h.tap('claim-step-keep');
       await h.expectText('claim-steps-count', '1 of 5 done');
       await h.fill('claim-proof-date', '2026-11-15');
-      await h.expectText('claim-step-proof-status', 'Due by Jan 14, 2027');
+      await h.expectText('claim-step-proof-status', 'Usually due around Jan 14, 2027. Your insurer’s letter gives the real date.');
       await h.expectText('claim-steps-count', '2 of 5 done');
       await t('claim-step-photos').first().scrollIntoViewIfNeeded();
       await h.shot('36a-claim-after-loss');
@@ -858,7 +858,7 @@ async function main() {
       watch(schedule, 'schedule');
       await schedule.waitForFunction(() => document.body && document.body.innerText.toLowerCase().includes('schedule of loss'), null, { timeout: 20000 });
       const sText = await schedule.evaluate(() => document.body.innerText);
-      for (const s of ['CL-2026-0042', 'Value claimed', 'Theft or break-in', 'back door forced', 'Taken off the wall bracket', '65-inch OLED television', 'Three-seat sofa', 'Photos of the damage', '1 photo of the damage', 'old at the loss']) {
+      for (const s of ['CL-2026-0042', 'Total of owner’s values', 'prepared by the policyholder', 'Theft or break-in', 'back door forced', 'Taken off the wall bracket', '65-inch OLED television', 'Three-seat sofa', 'Photos of the damage', '1 photo of the damage', 'old at the loss']) {
         assert.ok(sText.toLowerCase().includes(s.toLowerCase()), `the schedule of loss is missing "${s}"`);
       }
       for (const s of ['14-inch laptop', 'Hybrid bicycle']) assert.ok(!sText.includes(s), `the schedule of loss lists "${s}", which is not in the claim`);
@@ -886,7 +886,7 @@ async function main() {
       }
       assert.ok(!pkgNames.some((n) => n.includes('laptop') || n.includes('bicycle')), 'the claim package holds items not in the claim');
       const readMe = strFromU8(pkgFiles['Read me.txt']);
-      for (const s of ['Insurance claim: Fern Cottage', 'Claim number: CL-2026-0042', 'Date of loss: Nov 14, 2026', 'Cause: Theft or break-in', 'Items: 2 (1 stolen · 1 damaged)', 'Value claimed: $3,349.00']) {
+      for (const s of ['Claim report: Fern Cottage', 'Claim number: CL-2026-0042', 'Date of loss: Nov 14, 2026', 'Cause: Theft or break-in', 'Items: 2 (1 stolen · 1 damaged)', 'Total of owner’s values: $3,349.00', 'the insurer handles the claim']) {
         assert.ok(readMe.includes(s), `the read-me is missing "${s}":\n${readMe}`);
       }
       assert.ok(strFromU8(pkgFiles['Schedule of loss.html']).includes('CL-2026-0042'), 'the packaged schedule is not the claim');
@@ -904,7 +904,7 @@ async function main() {
 
     await step('several claims at once: each with its own items, totals and package', async () => {
       await h.tab('Report');
-      await h.expectText('claim-row-0', /Claim in progress.*2 items · \$3,349 claimed/);
+      await h.expectText('claim-row-0', /Claim in progress.*2 items · \$3,349 listed/);
       await h.tap('claim-new');
       await h.visible('claim-screen');
       await h.fill('claim-name', 'Burst pipe');
@@ -932,8 +932,8 @@ async function main() {
       assert.ok(readMe.includes('Claim: Burst pipe') && readMe.includes('Claim number: W-77') && !readMe.includes('CL-2026-0042'), readMe);
       await h.back();
       // The Report tab lists both; the Rooms tab says two are open and leads to them.
-      await h.expectText('claim-row-0', /Theft or break-in, Nov 14, 2026.*2 items · \$3,349 claimed/);
-      await h.expectText('claim-row-1', /Burst pipe.*2 items · \$1,899 claimed/);
+      await h.expectText('claim-row-0', /Theft or break-in, Nov 14, 2026.*2 items · \$3,349 listed/);
+      await h.expectText('claim-row-1', /Burst pipe.*2 items · \$1,899 listed/);
       await h.shot('36c-report-two-claims');
       await h.tab('Rooms');
       await h.expectText('gap-claim', /2 claims open/);
@@ -959,7 +959,7 @@ async function main() {
       await h.confirm();
       await h.visible('report-screen');
       await h.gone('claim-row-1');
-      await h.expectText('claim-row-0', /Claim in progress.*2 items · \$3,349 claimed/);
+      await h.expectText('claim-row-0', /Claim in progress.*2 items · \$3,349 listed/);
       await h.tab('Rooms');
       await h.expectText('gap-claim', /Claim · 2 items/);
     });
@@ -995,7 +995,7 @@ async function main() {
       assert.ok(pkgNames.some((n) => /^Policy\/.+\.pdf$/.test(n)), `no policy in the package: ${pkgNames.join(', ')}`);
       // Ending the claim takes the marks off; the items stay.
       await h.tap('claim-end');
-      assert.match(await h.dialogText(), /End this claim\?/);
+      assert.match(await h.dialogText(), /Close this claim report\?/);
       await h.confirm();
       await h.visible('report-screen');
       await h.visible('open-claim');

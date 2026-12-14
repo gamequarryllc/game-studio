@@ -210,7 +210,7 @@ export default function PolicyScreen() {
         ) : null}
         {cover.state === 'over' || cover.state === 'close' ? (
           <Text style={[type.footnote, { color: c.amber, fontWeight: '600' }]}>
-            {cover.state === 'over' ? 'Ask your insurer about raising the limit: a total loss would not be paid in full.' : 'Close to the limit. Worth a look at renewal, or after buying something big.'}
+            {cover.state === 'over' ? 'Your values are above the contents limit you entered. Ask your insurer whether that limit is right for you.' : 'Close to the limit. Worth a look at renewal, or after buying something big.'}
           </Text>
         ) : null}
       </Card>
@@ -253,7 +253,7 @@ export default function PolicyScreen() {
             ))}
           </Card>
           <Footnote>
-            {`Each of these is worth its kind’s special limit or more on its own (the usual limit where none is typed in). Insurers can list such pieces on the policy by name, a “scheduled item” or “rider”, so they are covered in full.`}
+            {`Each of these is worth its kind’s special limit or more on its own (the usual limit where none is typed in). Insurers can list such pieces on the policy by name, a “scheduled item” or “rider”, which can raise what is covered. Ask your insurer whether these need it.`}
           </Footnote>
         </>
       ) : null}

@@ -9,6 +9,17 @@ import { CATEGORY_LABELS, CONDITION_LABELS, LOSS_CAUSE_LABELS, LOSS_LABELS, LOSS
 // The insurance report. This builds one self-contained HTML page; on the
 // phone it is turned into a PDF, on the web preview it opens in a new tab.
 
+/**
+ * Plainproof prepares the person's own records; it does not file, judge or value
+ * a claim. Shown on the claim report screen, in the claim PDF and in the
+ * package's Read me.
+ */
+export const DISCLAIMER = 'Plainproof only organizes your records. Your insurer handles the claim and decides what is covered and what is paid.';
+
+/** The same, for the insurer reading the schedule of loss or the package. */
+export const DISCLAIMER_FOR_INSURER =
+  'This list was prepared by the policyholder, who supplied every value. Plainproof only organizes their records: the insurer handles the claim and decides what is covered and what is paid.';
+
 export interface ReportOptions {
   includePhotos: boolean;
   includeReceipts: boolean;
@@ -274,7 +285,7 @@ export function buildReportHtml(fullDoc: Doc, opts: ReportOptions): string {
   const day = ageDay(claimRecord, opts.generatedAt);
   out.push(`<style>${CSS}${pageFootCss(`${reportTitle(doc)} · Ref ${reference}`, displayTime(opts.generatedAt))}</style></head><body>`);
 
-  out.push(`<div class="kicker">${claim ? 'Insurance claim · schedule of loss' : 'Home inventory'}</div>`);
+  out.push(`<div class="kicker">${claim ? 'Schedule of loss · prepared by the policyholder' : 'Home inventory'}</div>`);
   out.push(`<h1 class="serif">${escapeHtml(reportTitle(doc))}</h1>`);
 
   const who: [string, string][] = [];
@@ -303,7 +314,7 @@ export function buildReportHtml(fullDoc: Doc, opts: ReportOptions): string {
   out.push('</table>');
 
   out.push('<div class="totals">');
-  out.push(`<div><span class="label">${claim ? 'Value claimed' : 'Total value'}</span><span class="figure serif">${money(summary.totalCents)}</span></div>`);
+  out.push(`<div><span class="label">${claim ? 'Total of owner’s values' : 'Total value'}</span><span class="figure serif">${money(summary.totalCents)}</span></div>`);
   out.push(`<div><span class="label">Items</span><span class="figure serif">${summary.count.toLocaleString('en-US')}</span></div>`);
   out.push(`<div><span class="label">Rooms</span><span class="figure serif">${rooms.filter((r) => r.count > 0).length}</span></div>`);
   out.push('</div>');
@@ -456,7 +467,7 @@ export function buildReportHtml(fullDoc: Doc, opts: ReportOptions): string {
   }
 
   out.push(
-    '<p class="closing">Values are the owner’s own figures: the replacement value where one was given, otherwise the price paid, as marked on each line. ' +
+    '<p class="closing">' + (claim ? `${DISCLAIMER_FOR_INSURER} ` : '') + 'Values are the owner’s own figures: the replacement value where one was given, otherwise the price paid, as marked on each line. ' +
       '“Recorded” is the day an item was added to this inventory; “taken” is the date the camera wrote into the photo. ' +
       `Ages are worked out from the purchase date, or from the owner’s rough year bought where marked “about”, as of ${claim ? 'the date of loss' : 'the day this was prepared'}. ` +
       (fullDoc.meta.lastEmailedAt !== null

@@ -142,13 +142,14 @@ describe('claim mode', () => {
     doc = setClaimItem(doc, 'c', doc.items[0].id, 'damaged', 'Pushed off the stand');
     doc = updatePolicy(doc, { deductibleCents: 50000 });
     const html = buildReportHtml(doc, { includePhotos: false, includeReceipts: false, generatedAt: NOW, claimId: 'c' });
-    expect(html).toContain('Insurance claim · schedule of loss');
+    expect(html).toContain('Schedule of loss · prepared by the policyholder');
     expect(html).toContain('CL-123');
     expect(html).toContain('Nov 12, 2026');
     expect(html).toContain('Theft or break-in');
     expect(html).toContain('Back door forced');
     expect(html).toContain('$500.00');
-    expect(html).toContain('Value claimed');
+    expect(html).toContain('Total of owner’s values');
+    expect(html).toContain('the insurer handles the claim and decides what is covered');
     expect(html).toContain('$7,500.00');
     expect(html).toContain('1 stolen · 1 damaged');
     expect(html).toContain('<div class="loss">Stolen</div>');

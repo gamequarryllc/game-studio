@@ -84,7 +84,7 @@ export default function ClaimItemsScreen() {
     <View style={{ flex: 1, backgroundColor: c.paper }}>
       <Stack.Screen options={{ title: 'Items in the claim', headerRight: () => <BarButton testID="claim-items-done" label="Done" bold onPress={close} /> }} />
       {!claim ? (
-        <EmptyState icon="report" title="This claim has ended" body="Your items are still in your inventory." />
+        <EmptyState icon="report" title="This claim report was closed" body="Your items are still in your inventory." />
       ) : groups.length === 0 ? (
         <EmptyState icon="box" title="Nothing to claim yet" body="Items you add to your inventory can be marked for a claim here." />
       ) : (
