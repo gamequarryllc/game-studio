@@ -158,6 +158,19 @@ function helpers(page) {
       await page.getByRole('tab', { name, exact: true }).click();
       await page.waitForTimeout(200);
     },
+    // The Report tab's export screen: the first visit for a place asks its questions first, so skip them.
+    async exportScreen() {
+      await h.tab('Report');
+      await t('report-sheet').or(t('question-skip-all')).first().waitFor({ timeout: 8000 });
+      if (await t('question-skip-all').count()) await h.tap('question-skip-all');
+      await h.visible('report-sheet');
+    },
+    // Answers the Report tab question on screen (empty to skip it) and goes on.
+    async answerQuestion(field, value) {
+      await h.visible(`question-${field}`);
+      if (value !== null) await t(`answer-${field}`).first().fill(value);
+      await h.tap('question-next');
+    },
     // Every item, to search: the search bar at the top of Rooms opens the list.
     async openItems() {
       await h.tab('Rooms');
@@ -290,10 +303,15 @@ async function main() {
       // With nothing filed there is nothing to search: Rooms offers the first item instead.
       assert.strictEqual(await t('rooms-search').count(), 0, 'an empty home offers a search');
       assert.strictEqual(await page.getByRole('tab', { name: 'Items', exact: true }).count(), 0, 'the Items tab is back');
+      // The first visit to the Report tab is a question at a time, starting with the person's name.
       await h.tab('Report');
-      await h.visible('report-sheet');
-      await h.expectText('last-backup', 'Nothing to back up yet.');
-      await h.shot('05-report-empty');
+      await h.visible('question-ownerName');
+      await h.expectText('question-next', 'Skip');
+      assert.strictEqual(await t('question-back').count(), 0, 'the first question has a Back');
+      await h.shot('05-report-question');
+      await h.tab('Settings');
+      await h.tab('Report');
+      await h.visible('question-ownerName');
       await h.tab('Settings');
       await h.visible('settings-screen');
       await h.shot('06-settings');
@@ -597,19 +615,43 @@ async function main() {
     });
 
     await step('report: always has every item, photo and receipt, and every photo full size; the spreadsheet matches', async () => {
+      // The questions, one per screen: name, address, insurer, policy number. Each one can be skipped or gone back to.
       await h.tab('Report');
-      await h.fill('profile-home', 'Fern Cottage');
+      await h.visible('question-ownerName');
       // Typed a key at a time, as on a phone: the saved copy is trimmed on every key, and the field must not lose the spaces.
-      // (Brought into view and left to settle first: in a browser, the page scrolling under a field takes the keyboard away.)
-      await t('profile-owner').first().scrollIntoViewIfNeeded();
-      await page.waitForTimeout(400);
-      await t('profile-owner').first().click();
+      await t('answer-ownerName').first().click();
       await page.waitForTimeout(300);
-      await t('profile-owner').first().pressSequentially('Sample household', { delay: 20 });
-      assert.strictEqual(await t('profile-owner').first().inputValue(), 'Sample household', 'a space typed into the name was swallowed');
-      await h.fill('profile-address', '3 Fern Road, Elm Hill');
-      await h.fill('profile-insurer', 'Example Mutual');
-      await h.fill('profile-policy', 'HO-0000000');
+      await t('answer-ownerName').first().pressSequentially('Sample household', { delay: 20 });
+      assert.strictEqual(await t('answer-ownerName').first().inputValue(), 'Sample household', 'a space typed into the name was swallowed');
+      await h.expectText('question-next', 'Next');
+      await h.tap('question-next');
+      await h.visible('question-address');
+      await h.shot('26a-report-question-address');
+      // Skipped, then gone back to.
+      await h.tap('question-next');
+      await h.visible('question-insurer');
+      await h.tap('question-back');
+      await h.answerQuestion('address', '3 Fern Road, Elm Hill');
+      await h.answerQuestion('insurer', 'Example Mutual');
+      await h.expectText('question-next', 'Skip and finish');
+      await t('answer-policyNumber').first().fill('HO-0000000');
+      await h.expectText('question-next', 'Done');
+      await h.tap('question-next');
+      // Then the export screen, with what will be at the top of the report, each line leading back to its question.
+      await h.visible('report-sheet');
+      await h.expectText('detail-ownerName', /Sample household/);
+      await h.expectText('detail-address', /3 Fern Road, Elm Hill/);
+      await h.expectText('detail-policyNumber', /HO-0000000/);
+      await h.tap('detail-homeName');
+      await h.visible('question-homeName');
+      await t('answer-homeName').first().fill('Fern Cottage');
+      await h.expectText('question-next', 'Done');
+      await h.tap('question-next');
+      await h.expectText('detail-homeName', /Fern Cottage/);
+      // Once answered, the tab opens on the export screen.
+      await h.tab('Rooms');
+      await h.tab('Report');
+      await h.visible('report-sheet');
       await h.shot('26-report');
       await h.shot('26b-report-full', { fullPage: true });
       // One report, the same every time: no switches for what goes in it, and no claim or policy on the tab.
@@ -642,8 +684,8 @@ async function main() {
       // In insurer-form order: brand, model, serial, quantity, age (from the 2021 purchase date), condition, price paid, replacement each, total.
       assert.match(csv, /Living room,65-inch OLED television,Norvik,OL65-A2,NV65A2X0418K,1,\d+\.\d,,1799\.99,1899\.00,1899\.00,Electronics,Replacement value,2021-03-04,Purchase date,Brightway Electronics/, 'the spreadsheet row for the television is wrong');
       assert.ok(rows[0].startsWith('Room,Item,Brand,Model,Serial number,Quantity,Age (years),Condition,Price paid each,Replacement value each,Total value,'), rows[0]);
-      // The dated copy: nothing emailed yet.
-      await h.expectText('last-emailed', 'No copy emailed yet.');
+      // The dated copy is gone.
+      assert.strictEqual(await t('email-copy').count(), 0, 'the dated copy is still on the Report tab');
     });
 
     await step('backup: one file with the document and every photo', async () => {
@@ -676,7 +718,7 @@ async function main() {
       await h.shot('28-report-backed-up');
       await h.tab('Rooms');
       await h.gone('gap-backup');
-      await h.tab('Report');
+      await h.exportScreen();
     });
 
     await step('the inventory survives a reload, and deep links open', async () => {
@@ -740,7 +782,7 @@ async function main() {
       await h.visible('welcome-intro');
       await h.onboard(['Kitchen']);
       await h.expectText('home-count', '1 room ready to fill');
-      await h.tab('Report');
+      await h.exportScreen();
       // A file that is not a backup is refused and changes nothing.
       await h.upload('restore', path.join(FIXTURES, 'sofa.jpg'));
       assert.match(await h.dialogText(), /That backup could not be restored/);
@@ -789,7 +831,7 @@ async function main() {
       await h.tap('video-close');
       await h.visible('room-screen');
       await h.back();
-      await h.tab('Report');
+      await h.exportScreen();
       const [report] = await Promise.all([context.waitForEvent('page'), h.tap('make-report')]);
       watch(report, 'report-video');
       await report.waitForFunction(() => document.body && document.body.innerText.includes('Summary by room'), null, { timeout: 20000 });
@@ -926,7 +968,7 @@ async function main() {
       await h.visible('room-Attic');
       await h.expectText('home-count', '21 items in 3 rooms');
       // The report, the spreadsheet and the backup carry all of it.
-      await h.tab('Report');
+      await h.exportScreen();
       const [fullReport] = await Promise.all([context.waitForEvent('page'), h.tap('make-report')]);
       watch(fullReport, 'report-free-full');
       await fullReport.waitForFunction(() => document.body && document.body.innerText.includes('Summary by room'), null, { timeout: 20000 });
@@ -971,7 +1013,7 @@ async function main() {
       await h.tap('erase-everything');
       await h.confirm();
       await h.onboard(['Kitchen']);
-      await h.tab('Report');
+      await h.exportScreen();
       await h.upload('restore', fullZip);
       assert.match(await h.dialogText(), /The backup holds 21 items in 5 rooms/);
       await h.confirm();
@@ -1117,14 +1159,18 @@ async function main() {
       await h.expectText('home-total', '$900');
       await h.expectText('home-count', '1 item in 1 room');
       // The report is this place's own, and with more than one place the Report tab says which.
+      // A new place asks the questions again. The address, insurer and policy are this place's own; the owner's name is the same everywhere.
       await h.tab('Report');
+      await h.visible('question-ownerName');
+      assert.strictEqual(await t('answer-ownerName').first().inputValue(), 'Sample household');
+      await h.answerQuestion('ownerName', 'The Marlows');
+      await h.answerQuestion('address', null);
+      assert.strictEqual(await t('answer-insurer').first().inputValue(), '', 'the second place took the first place’s insurer');
+      await h.answerQuestion('insurer', 'Lakeside Mutual');
+      await h.answerQuestion('policyNumber', null);
       await h.expectText('report-place', /This report is for Lake cabin only\. Each place has its own\./);
-      // The name, address, insurer and policy are this place's own; the owner's name is the same everywhere.
-      assert.strictEqual(await t('profile-home').first().inputValue(), 'Lake cabin');
-      assert.strictEqual(await t('profile-insurer').first().inputValue(), '', 'the second place took the first place’s insurer');
-      assert.strictEqual(await t('profile-owner').first().inputValue(), 'Sample household');
-      await h.fill('profile-owner', 'The Marlows');
-      await h.fill('profile-insurer', 'Lakeside Mutual');
+      await h.expectText('detail-homeName', /Lake cabin/);
+      await h.expectText('detail-address', /Not added/);
       await h.tap('report-change-place');
       await h.visible('places-screen');
       await h.tap('places-close');
@@ -1164,9 +1210,9 @@ async function main() {
       await h.expectText('folder-label', /^14 alder lane$/i);
       await h.expectText('home-count', /^4\d items in 8 rooms$/);
       await h.tab('Report');
-      assert.strictEqual(await t('profile-home').first().inputValue(), '14 Alder Lane');
-      assert.strictEqual(await t('profile-insurer').first().inputValue(), 'Example Mutual', 'the first place lost its own insurer');
-      assert.strictEqual(await t('profile-owner').first().inputValue(), 'The Marlows', 'the owner’s name did not follow to the other place');
+      await h.expectText('detail-homeName', /14 Alder Lane/);
+      await h.expectText('detail-insurer', /Example Mutual/);
+      await h.expectText('detail-ownerName', /The Marlows/);
       await h.tab('Rooms');
       await h.visible('room-Garage');
       // Remove the second place. The last one can't be removed: its menu has no such choice.
@@ -1182,7 +1228,7 @@ async function main() {
       await h.tap('places-close');
       await h.gone('places-screen');
       // One place again: the Report tab has nothing to tell apart.
-      await h.tab('Report');
+      await h.exportScreen();
       assert.strictEqual(await t('report-place').count(), 0, 'the Report tab still names a place when there is only one');
       await h.tab('Settings');
       await h.tap('dev-pretend-pro');
@@ -1214,7 +1260,7 @@ async function main() {
       await h.back();
       await h.visible('rooms-screen');
       await h.shot('37-rooms-heavy');
-      await h.tab('Report');
+      await h.exportScreen();
       t0 = Date.now();
       const [reportPage] = await Promise.all([context.waitForEvent('page'), h.tap('make-report')]);
       watch(reportPage, 'report-heavy');
@@ -1249,6 +1295,9 @@ async function main() {
         await k.shot(`${v.label}-01-welcome`);
         await k.onboard(['Kitchen']);
         await k.tab('Report');
+        await k.visible('question-ownerName');
+        await k.shot(`${v.label}-07a-report-question`);
+        await k.exportScreen();
         await k.upload('restore', backupZip);
         await k.confirm();
         await k.confirm();

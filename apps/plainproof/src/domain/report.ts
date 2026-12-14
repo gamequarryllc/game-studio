@@ -253,7 +253,6 @@ export function buildReportHtml(doc: Doc, opts: ReportOptions): string {
   if (doc.profile.insurer) who.push(['Insurer', escapeHtml(doc.profile.insurer)]);
   if (doc.profile.policyNumber) who.push(['Policy number', escapeHtml(doc.profile.policyNumber)]);
   who.push(['Prepared', escapeHtml(displayDateTime(opts.generatedAt))]);
-  if (doc.meta.lastEmailedAt !== null) who.push(['Last copy emailed', escapeHtml(displayDateTime(doc.meta.lastEmailedAt))]);
   who.push(['Report reference', `${escapeHtml(reference)}${opts.appVersion ? ` <span class="muted">· Plainproof ${escapeHtml(opts.appVersion)}</span>` : ''}`]);
   out.push('<table class="who">');
   for (let i = 0; i < who.length; i += 2) {
@@ -381,9 +380,6 @@ export function buildReportHtml(doc: Doc, opts: ReportOptions): string {
     '<p class="closing">Values are the owner’s own figures: the replacement value where one was given, otherwise the price paid, as marked on each line. ' +
       '“Recorded” is the day an item was added to this inventory; “taken” is the date the camera wrote into the photo. ' +
       `Ages are worked out from the purchase date, or from the owner’s rough year bought where marked “about”, as of the day this was prepared. ` +
-      (doc.meta.lastEmailedAt !== null
-        ? `A copy of this inventory was last emailed from this phone on ${escapeHtml(displayDateTime(doc.meta.lastEmailedAt))}; the email’s own date is kept by the mail provider, apart from this phone. `
-        : '') +
       `Prepared with Plainproof${opts.appVersion ? ` ${escapeHtml(opts.appVersion)}` : ''} on ${escapeHtml(displayDateTime(opts.generatedAt))}, report reference ${escapeHtml(reference)}.</p>`,
   );
   out.push('</body></html>');

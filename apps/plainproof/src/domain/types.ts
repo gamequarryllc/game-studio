@@ -163,10 +163,10 @@ export interface Meta {
   /** The last change to anything in this place (items, rooms, the report heading, settings). */
   modifiedAt: number | null;
   /**
-   * When the report was last emailed from this phone (the mail app said it was sent). The email's own date,
-   * kept by the mail provider, shows the inventory existed then, which the phone's clock alone can't.
+   * When the Report tab's questions (name, address, insurer, policy number) were last gone through or skipped.
+   * Until then the tab opens on the first question; after, it opens on the export screen.
    */
-  lastEmailedAt: number | null;
+  reportDetailsAt: number | null;
 }
 
 export interface Doc {

@@ -148,10 +148,13 @@ async function main() {
     await page.goto(url);
     await h.onboard(['Living room', 'Kitchen', 'Bedroom', 'Home office', 'Garage']);
     await h.tab('Report');
-    await h.fill('profile-home', '14 Alder Lane');
-    await h.fill('profile-owner', 'R. and J. Marlow');
-    await h.fill('profile-insurer', 'Fernbrook Mutual');
-    await h.fill('profile-policy', 'HO-48213-07');
+    for (const [field, value] of [['ownerName', 'R. and J. Marlow'], ['address', ''], ['insurer', 'Fernbrook Mutual'], ['policyNumber', 'HO-48213-07']]) {
+      await t(`answer-${field}`).first().fill(value);
+      await h.tap('question-next');
+    }
+    await h.tap('detail-homeName');
+    await t('answer-homeName').first().fill('14 Alder Lane');
+    await h.tap('question-next');
     await h.tab('Rooms');
 
     await h.tap('add-item');

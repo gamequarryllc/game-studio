@@ -1,4 +1,4 @@
-import { addItem, addRooms, emptyDraft, setOnboarded, updateProfile } from './actions';
+import { addItem, addRooms, emptyDraft, markReportDetails, setOnboarded, updateProfile } from './actions';
 import { emptyDoc } from './doc';
 import type { Category, Doc, RoomIcon } from './types';
 
@@ -125,7 +125,7 @@ const SERIAL_KINDS: Category[] = ['electronics', 'appliances', 'firearms', 'tool
 export function sampleHome(now: number): Doc {
   const next = rng(20261111);
   let doc = addRooms(emptyDoc(now), HOME.map((h) => ({ name: h.room, icon: h.icon })), now);
-  doc = updateProfile(setOnboarded(doc), {
+  doc = updateProfile(markReportDetails(setOnboarded(doc), now), {
     homeName: '14 Alder Lane',
     ownerName: 'Sample household',
     address: '14 Alder Lane\nSpringfield',

@@ -36,7 +36,7 @@ export function emptyDoc(now: number, currency: string = DEFAULT_CURRENCY): Doc 
     items: [],
     profile: { homeName: '', ownerName: '', address: '', insurer: '', policyNumber: '' },
     settings: defaultSettings(currency),
-    meta: { createdAt: now, onboarded: false, lastBackupAt: null, lastReportAt: null, modifiedAt: null, lastEmailedAt: null },
+    meta: { createdAt: now, onboarded: false, lastBackupAt: null, lastReportAt: null, modifiedAt: null, reportDetailsAt: null },
   };
 }
 
@@ -233,7 +233,15 @@ export function parseDoc(raw: unknown, now: number): Doc {
       lastBackupAt: cleanTimeOrNull(meta.lastBackupAt),
       lastReportAt: cleanTimeOrNull(meta.lastReportAt),
       modifiedAt: cleanTimeOrNull(meta.modifiedAt),
-      lastEmailedAt: cleanTimeOrNull(meta.lastEmailedAt),
+      // Saves from before the Report tab's questions: a place whose address, insurer or policy number was already filled
+      // in has answered them, so it opens on the export screen. (The owner's name is copied to every new place, so it
+      // doesn't count.)
+      reportDetailsAt:
+        'reportDetailsAt' in meta
+          ? cleanTimeOrNull(meta.reportDetailsAt)
+          : cleanText(profile.address, LIMITS.address, true) || cleanText(profile.insurer, LIMITS.short) || cleanText(profile.policyNumber, LIMITS.short)
+            ? cleanTime(meta.createdAt, now)
+            : null,
     },
   };
 }
