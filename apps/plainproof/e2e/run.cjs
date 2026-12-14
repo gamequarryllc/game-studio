@@ -596,7 +596,7 @@ async function main() {
       await h.expectText('home-count', '5 items in 3 rooms');
     });
 
-    await step('report: opens with every item, photo and receipt; the spreadsheet matches', async () => {
+    await step('report: always has every item, photo and receipt, and every photo full size; the spreadsheet matches', async () => {
       await h.tab('Report');
       await h.fill('profile-home', 'Fern Cottage');
       // Typed a key at a time, as on a phone: the saved copy is trimmed on every key, and the field must not lose the spaces.
@@ -612,6 +612,10 @@ async function main() {
       await h.fill('profile-policy', 'HO-0000000');
       await h.shot('26-report');
       await h.shot('26b-report-full', { fullPage: true });
+      // One report, the same every time: no switches for what goes in it, and no claim or policy on the tab.
+      for (const gone of ['opt-photos', 'opt-receipts', 'opt-all-photos', 'open-claim', 'open-policy']) {
+        assert.strictEqual(await t(gone).count(), 0, `${gone} is still on the Report tab`);
+      }
       const [reportPage] = await Promise.all([context.waitForEvent('page'), h.tap('make-report')]);
       watch(reportPage, 'report');
       await reportPage.waitForFunction(() => document.body && document.body.innerText.includes('Summary by room'), null, { timeout: 20000 });
@@ -620,37 +624,15 @@ async function main() {
         assert.ok(text.toLowerCase().includes(s.toLowerCase()), `the report is missing "${s}"`);
       }
       const images = await reportPage.evaluate(() => Array.from(document.images).map((i) => ({ ok: i.complete && i.naturalWidth > 0, data: i.src.startsWith('data:image/jpeg') })));
-      assert.strictEqual(images.length, 5, `expected 4 item photos and 1 receipt, found ${images.length}`);
+      // 4 items' first photos beside them, 1 receipt, then all 5 photos full size (one item has two).
+      assert.strictEqual(images.length, 10, `expected 4 item photos, 1 receipt and 5 full-size photos, found ${images.length}`);
       assert.ok(images.every((i) => i.ok && i.data), 'a report image did not load');
+      assert.ok(text.includes('Photo 1 of 1 · added '), 'the photo appendix is missing its captions');
       await reportPage.setViewportSize({ width: 816, height: 1056 });
       await reportPage.emulateMedia({ media: 'print' });
       await reportPage.screenshot({ path: path.join(SHOTS, '27-report-page.png'), fullPage: true });
       await reportPage.pdf({ path: path.join(SHOTS, 'report.pdf'), format: 'Letter', printBackground: true });
       await reportPage.close();
-
-      // Every photo, full size, in an appendix with its dates.
-      await h.tap('opt-all-photos');
-      const [allPhotos] = await Promise.all([context.waitForEvent('page'), h.tap('make-report')]);
-      watch(allPhotos, 'report-all-photos');
-      await allPhotos.waitForFunction(() => document.body && document.body.innerText.includes('Summary by room'), null, { timeout: 20000 });
-      assert.ok((await allPhotos.evaluate(() => document.body.innerText)).includes('Photo 1 of 1 · added '), 'the photo appendix is missing its captions');
-      assert.ok((await allPhotos.evaluate(() => document.images.length)) > 5, 'the photo appendix added no photos');
-      await allPhotos.setViewportSize({ width: 816, height: 1056 });
-      await allPhotos.emulateMedia({ media: 'print' });
-      await allPhotos.screenshot({ path: path.join(SHOTS, '27c-report-all-photos.png'), fullPage: true });
-      await allPhotos.close();
-      await h.tap('opt-all-photos');
-
-      // Without photos or receipts.
-      await h.tap('opt-photos');
-      await h.tap('opt-receipts');
-      const [plain] = await Promise.all([context.waitForEvent('page'), h.tap('make-report')]);
-      watch(plain, 'report-plain');
-      await plain.waitForFunction(() => document.body && document.body.innerText.includes('Summary by room'), null, { timeout: 20000 });
-      assert.strictEqual(await plain.evaluate(() => document.images.length), 0, 'photos were left in');
-      await plain.close();
-      await h.tap('opt-photos');
-      await h.tap('opt-receipts');
 
       const [download] = await Promise.all([page.waitForEvent('download'), h.tap('make-csv')]);
       assert.match(download.suggestedFilename(), /^Fern-Cottage-\d{4}-\d{2}-\d{2}\.csv$/);
@@ -795,215 +777,6 @@ async function main() {
       await h.back();
     });
 
-    await step('a claim: choose what was lost, the details, and everything the insurer gets', async () => {
-      await h.tab('Report');
-      await h.tap('open-claim');
-      await h.visible('claim-screen');
-      await h.shot('34-claim-empty');
-      await h.tap('claim-start');
-      await h.tap('claim-choose');
-      await h.visible('claim-items');
-      await page.getByRole('checkbox', { name: /^65-inch OLED television/ }).click();
-      await h.tap('claim-status-damaged');
-      await page.getByRole('checkbox', { name: /^Three-seat sofa/ }).click();
-      assert.strictEqual(await page.getByRole('checkbox', { name: /^65-inch OLED television, Stolen/ }).count(), 1, 'the television is not marked stolen');
-      assert.strictEqual(await page.getByRole('checkbox', { name: /^Three-seat sofa, oatmeal linen, Damaged/ }).count(), 1, 'the sofa is not marked damaged');
-      await h.shot('35-claim-items');
-      await h.tap('claim-items-done');
-      await h.visible('claim-screen');
-      await h.expectText('claim-count', /^2 items · 1 stolen · 1 damaged$/);
-      await h.expectText('claim-total', '$3,349');
-      await h.fill('claim-number', 'CL-2026-0042');
-      await h.fill('claim-date', '2026-11-14');
-      await h.tap('claim-cause');
-      await h.choose('Theft or break-in');
-      await h.expectText('claim-cause', /Theft or break-in/);
-      await h.fill('claim-description', 'Came home to the back door forced. The television was gone and the sofa slashed.');
-      // A note on one item, from its own screen.
-      await h.tap('claim-item-0');
-      await h.visible('item-screen');
-      await h.expectText('item-loss-0', /Stolen/);
-      await h.fill('item-loss-note-0', 'Taken off the wall bracket.');
-      await page.waitForTimeout(600);
-      // A stolen thing has no damage to photograph.
-      assert.strictEqual(await t('item-damage-0-add').count(), 0, 'a stolen item offers damage photos');
-      await h.back();
-      await h.visible('claim-screen');
-      // The after-loss checklist: a theft brings the police step; ticking one off counts it.
-      await h.visible('claim-step-police');
-      await h.expectText('claim-steps-count', '0 of 5 done');
-      await h.expectText('claim-step-photos-status', '0 of 1 damaged item has photos of the damage');
-      await h.tap('claim-step-keep');
-      await h.expectText('claim-steps-count', '1 of 5 done');
-      await h.fill('claim-proof-date', '2026-11-15');
-      await h.expectText('claim-step-proof-status', 'Usually due around Jan 14, 2027. Your insurer’s letter gives the real date.');
-      await h.expectText('claim-steps-count', '2 of 5 done');
-      await t('claim-step-photos').first().scrollIntoViewIfNeeded();
-      await h.shot('36a-claim-after-loss');
-      // The sofa was damaged: a photo of the damage, from its own screen.
-      await h.tap('claim-item-1');
-      await h.visible('item-screen');
-      await h.upload('item-damage-0-add', path.join(FIXTURES, 'sofa.jpg'));
-      await h.visible('item-damage-0-remove-0', 15000);
-      await t('item-damage-0-remove-0').first().scrollIntoViewIfNeeded();
-      await h.shot('36a-item-damage-photo');
-      await h.back();
-      await h.visible('claim-screen');
-      await h.expectText('claim-step-photos-status', '1 of 1 damaged item has photos of the damage');
-      await h.shot('36-claim');
-      await h.shot('36b-claim-full', { fullPage: true });
-
-      // The schedule of loss: only the claimed items, with the claim details.
-      const [schedule] = await Promise.all([context.waitForEvent('page'), h.tap('claim-pdf')]);
-      watch(schedule, 'schedule');
-      await schedule.waitForFunction(() => document.body && document.body.innerText.toLowerCase().includes('schedule of loss'), null, { timeout: 20000 });
-      const sText = await schedule.evaluate(() => document.body.innerText);
-      for (const s of ['CL-2026-0042', 'Total of owner’s values', 'prepared by the policyholder', 'Theft or break-in', 'back door forced', 'Taken off the wall bracket', '65-inch OLED television', 'Three-seat sofa', 'Photos of the damage', '1 photo of the damage', 'old at the loss']) {
-        assert.ok(sText.toLowerCase().includes(s.toLowerCase()), `the schedule of loss is missing "${s}"`);
-      }
-      for (const s of ['14-inch laptop', 'Hybrid bicycle']) assert.ok(!sText.includes(s), `the schedule of loss lists "${s}", which is not in the claim`);
-      await schedule.setViewportSize({ width: 816, height: 1056 });
-      await schedule.emulateMedia({ media: 'print' });
-      await schedule.screenshot({ path: path.join(SHOTS, '37-schedule-of-loss.png'), fullPage: true });
-      await schedule.close();
-
-      // The claim spreadsheet: a header and the two items, with what happened in front.
-      const [sheet] = await Promise.all([page.waitForEvent('download'), h.tap('claim-csv')]);
-      assert.match(sheet.suggestedFilename(), /^Fern-Cottage-claim-CL-2026-0042-\d{4}-\d{2}-\d{2}\.csv$/);
-      const sheetRows = fs.readFileSync(await sheet.path(), 'utf8').replace('﻿', '').trimEnd().split('\r\n');
-      assert.strictEqual(sheetRows.length, 3, `expected a header and 2 items, got ${sheetRows.length} rows`);
-      assert.ok(sheetRows[0].startsWith('Loss,What happened,'), sheetRows[0]);
-      assert.ok(sheetRows.some((r) => r.startsWith('Stolen,Taken off the wall bracket.,0,Living room,65-inch OLED television')), sheetRows.join('\n'));
-      assert.ok(sheetRows.some((r) => r.startsWith('Damaged,,1,Living room,"Three-seat sofa')), sheetRows.join('\n'));
-
-      // The claim package: one zip with everything, in folders.
-      const [pkg] = await Promise.all([page.waitForEvent('download'), h.tap('claim-package')]);
-      assert.match(pkg.suggestedFilename(), /^Fern-Cottage-claim-package-CL-2026-0042-\d{4}-\d{2}-\d{2}\.zip$/);
-      const pkgFiles = unzipSync(new Uint8Array(fs.readFileSync(await pkg.path())));
-      const pkgNames = Object.keys(pkgFiles).sort();
-      for (const n of ['Schedule of loss.html', 'Schedule of loss.csv', 'Read me.txt', 'Items/01 Living room - 65-inch OLED television/Photo 1.jpg', 'Items/01 Living room - 65-inch OLED television/Receipt 1.jpg', 'Items/02 Living room - Three-seat sofa, oatmeal linen/Photo 2.jpg', 'Items/02 Living room - Three-seat sofa, oatmeal linen/Damage 1.jpg']) {
-        assert.ok(pkgNames.includes(n), `the claim package is missing "${n}": ${pkgNames.join(', ')}`);
-      }
-      assert.ok(!pkgNames.some((n) => n.includes('laptop') || n.includes('bicycle')), 'the claim package holds items not in the claim');
-      const readMe = strFromU8(pkgFiles['Read me.txt']);
-      for (const s of ['Claim report: Fern Cottage', 'Claim number: CL-2026-0042', 'Date of loss: Nov 14, 2026', 'Cause: Theft or break-in', 'Items: 2 (1 stolen · 1 damaged)', 'Total of owner’s values: $3,349.00', 'the insurer handles the claim']) {
-        assert.ok(readMe.includes(s), `the read-me is missing "${s}":\n${readMe}`);
-      }
-      assert.ok(strFromU8(pkgFiles['Schedule of loss.html']).includes('CL-2026-0042'), 'the packaged schedule is not the claim');
-
-      // The Rooms tab says a claim is open, and leads back to it.
-      await h.back();
-      await h.visible('report-screen');
-      await h.tab('Rooms');
-      await h.expectText('gap-claim', /Claim · 2 items/);
-      await h.tap('gap-claim');
-      await h.visible('claim-screen');
-      await h.back();
-      await h.visible('rooms-screen');
-    });
-
-    await step('several claims at once: each with its own items, totals and package', async () => {
-      await h.tab('Report');
-      await h.expectText('claim-row-0', /Claim in progress.*2 items · \$3,349 listed/);
-      await h.tap('claim-new');
-      await h.visible('claim-screen');
-      await h.fill('claim-name', 'Burst pipe');
-      await h.fill('claim-number', 'W-77');
-      await h.tap('claim-choose');
-      await h.visible('claim-items');
-      await h.expectText('claim-items-for', 'For Burst pipe');
-      // The television is already in the first claim, and says so; it can go in this one too.
-      assert.strictEqual(await page.getByText('In Theft or break-in, Nov 14, 2026').count(), 2, 'the items in the first claim do not say so');
-      await h.tap('claim-status-damaged');
-      await page.getByRole('checkbox', { name: /^65-inch OLED television/ }).click();
-      await page.getByRole('checkbox', { name: /^14-inch laptop/ }).click();
-      await h.shot('35b-second-claim-items');
-      await h.tap('claim-items-done');
-      await h.expectText('claim-count', /^2 items · 2 damaged$/);
-      await h.expectText('claim-total', '$1,899');
-      const [pkg] = await Promise.all([page.waitForEvent('download'), h.tap('claim-package')]);
-      assert.match(pkg.suggestedFilename(), /^Fern-Cottage-claim-package-W-77-\d{4}-\d{2}-\d{2}\.zip$/);
-      const files = unzipSync(new Uint8Array(fs.readFileSync(await pkg.path())));
-      const names = Object.keys(files);
-      assert.ok(names.includes('Items/01 Living room - 65-inch OLED television/Photo 1.jpg'), names.join(', '));
-      assert.ok(names.some((n) => n.startsWith('Items/02 Home office - 14-inch laptop/')), names.join(', '));
-      assert.ok(!names.some((n) => n.includes('sofa')), 'the second claim’s package holds the first claim’s sofa');
-      const readMe = strFromU8(files['Read me.txt']);
-      assert.ok(readMe.includes('Claim: Burst pipe') && readMe.includes('Claim number: W-77') && !readMe.includes('CL-2026-0042'), readMe);
-      await h.back();
-      // The Report tab lists both; the Rooms tab says two are open and leads to them.
-      await h.expectText('claim-row-0', /Theft or break-in, Nov 14, 2026.*2 items · \$3,349 listed/);
-      await h.expectText('claim-row-1', /Burst pipe.*2 items · \$1,899 listed/);
-      await h.shot('36c-report-two-claims');
-      await h.tab('Rooms');
-      await h.expectText('gap-claim', /2 claims open/);
-      await h.tap('gap-claim');
-      await h.visible('report-screen');
-      await h.visible('claim-row-1');
-      // The television's own screen shows both claims, each with its own status and note.
-      await h.tab('Rooms');
-      await h.openRoom('Living room');
-      await h.tap('item-65-inch OLED television');
-      await h.expectText('item-loss-0', /Stolen/);
-      await h.expectText('item-loss-1', /Damaged/);
-      assert.strictEqual(await t('item-loss-note-0').first().inputValue(), 'Taken off the wall bracket.');
-      assert.strictEqual(await t('item-loss-note-1').first().inputValue(), '');
-      await h.shot('36d-item-in-two-claims');
-      await h.back();
-      await h.back();
-      // Ending the second claim leaves the first as it was.
-      await h.tab('Report');
-      await h.tap('claim-row-1');
-      await h.tap('claim-end');
-      assert.match(await h.dialogText(), /your other claim stays open/);
-      await h.confirm();
-      await h.visible('report-screen');
-      await h.gone('claim-row-1');
-      await h.expectText('claim-row-0', /Claim in progress.*2 items · \$3,349 listed/);
-      await h.tab('Rooms');
-      await h.expectText('gap-claim', /Claim · 2 items/);
-    });
-
-    await step('the policy: limits, the coverage check, and the policy document itself', async () => {
-      await h.tab('Report');
-      await h.tap('open-policy');
-      await h.visible('policy-screen');
-      await h.expectText('coverage-line', /Your things are worth \$6,648\. Add the contents limit above to compare\./);
-      await h.fill('policy-limit', '6,000');
-      await t('policy-limit').first().blur();
-      await h.expectText('coverage-line', /more than the \$6,000 the policy covers/);
-      await h.shot('38-policy-over');
-      await h.fill('policy-limit', '50,000');
-      await t('policy-limit').first().blur();
-      await h.expectText('coverage-line', /13% of the \$50,000 the policy covers/);
-      await h.fill('policy-deductible', '1,000');
-      await t('policy-deductible').first().blur();
-      await h.tap('policy-add');
-      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), h.choose('Choose a PDF')]);
-      await chooser.setFiles(path.join(FIXTURES, 'policy.pdf'));
-      await h.expectText('policy-doc-0', /policy/i);
-      await h.shot('39-policy');
-      await h.shot('39b-policy-full', { fullPage: true });
-      await h.back();
-      await h.expectText('open-policy', /1 document kept · within the \$50,000 limit/);
-      // The claim shows the deductible next to what is claimed.
-      await h.tap('claim-row-0');
-      await h.expectText('claim-count', /deductible \$1,000/);
-      // The package now carries the policy too.
-      const [pkg] = await Promise.all([page.waitForEvent('download'), h.tap('claim-package')]);
-      const pkgNames = Object.keys(unzipSync(new Uint8Array(fs.readFileSync(await pkg.path()))));
-      assert.ok(pkgNames.some((n) => /^Policy\/.+\.pdf$/.test(n)), `no policy in the package: ${pkgNames.join(', ')}`);
-      // Ending the claim takes the marks off; the items stay.
-      await h.tap('claim-end');
-      assert.match(await h.dialogText(), /Close this claim report\?/);
-      await h.confirm();
-      await h.visible('report-screen');
-      await h.visible('open-claim');
-      await h.tab('Rooms');
-      await h.gone('gap-claim');
-      await h.expectText('home-total', '$6,648');
-    });
-
     await step('a walk-through video: added to a room, plays, and is in the report', async () => {
       await h.openRoom('Living room');
       await h.upload('room-video-add', path.join(FIXTURES, 'walkthrough.mp4'));
@@ -1024,12 +797,11 @@ async function main() {
       await report.close();
     });
 
-    await step('backup: the video and the policy go in it too', async () => {
+    await step('backup: the video goes in it too', async () => {
       const [download] = await Promise.all([page.waitForEvent('download'), h.tap('backup-now')]);
       const files = unzipSync(new Uint8Array(fs.readFileSync(await download.path())));
       const names = Object.keys(files);
       assert.strictEqual(names.filter((n) => /^files\/[a-z0-9]+\.mp4$/.test(n)).length, 1, names.join(', '));
-      assert.strictEqual(names.filter((n) => /^files\/[a-z0-9]+\.pdf$/.test(n)).length, 1, names.join(', '));
       const video = names.find((n) => n.endsWith('.mp4'));
       assert.strictEqual(files[video].length, fs.statSync(path.join(FIXTURES, 'walkthrough.mp4')).size, 'the video in the backup is not the whole file');
       await h.expectText('last-backup', 'Last backed up today.');
@@ -1203,7 +975,7 @@ async function main() {
       await h.upload('restore', fullZip);
       assert.match(await h.dialogText(), /The backup holds 21 items in 5 rooms/);
       await h.confirm();
-      assert.match(await h.dialogText(), /Backup restored 21 items in 5 rooms, with \d+ photos, 1 video and 1 document\./);
+      assert.match(await h.dialogText(), /Backup restored 21 items in 5 rooms, with \d+ photos and 1 video\./);
       await h.confirm();
       await h.tab('Rooms');
       await h.expectText('home-count', '21 items in 3 rooms');

@@ -1,19 +1,18 @@
 import Constants from 'expo-constants';
 
-import { findClaim, markBackup, markEmailed, markReport } from '@/domain/actions';
-import { backupFileName, createBackupReader, createZipWriter, textToBytes, writeBackup, type BackupResult, type ChunkSink } from '@/domain/backup';
-import { claimPackageName, claimPackagePlan } from '@/domain/claimPackage';
+import { markBackup, markEmailed, markReport } from '@/domain/actions';
+import { backupFileName, createBackupReader, writeBackup, type BackupResult, type ChunkSink } from '@/domain/backup';
 import { buildCsv } from '@/domain/csv';
 import { emptyDoc } from '@/domain/doc';
 import { libraryFileNames, libraryOf, libraryPhotoIds, mapDocs, removePlace, totalItems, totalRooms } from '@/domain/library';
-import { buildReportHtml, claimDoc, inventoryReference, reportFileName, reportPhotoIds, reportTitle } from '@/domain/report';
+import { buildReportHtml, inventoryReference, reportFileName, reportPhotoIds, reportTitle } from '@/domain/report';
 import { displayDateTime, displayTime } from '@/domain/dates';
 import { formatMoney } from '@/domain/money';
 import { homeSummary, plural } from '@/domain/selectors';
 import { heavyHome, sampleHome } from '@/domain/sample';
 import type { Doc, Id } from '@/domain/types';
 import { beginAttachmentRestore, deleteAttachments, readAttachment, removeOrphanAttachments } from '@/platform/attachments';
-import { REPORT_EXT, cancelReport, createBackupSink, deliverReport, emailReport, type MailOutcome, pickBackupFile, prepareReport, renderReportFile, shareTextFile } from '@/platform/exporter';
+import { cancelReport, createBackupSink, deliverReport, emailReport, type MailOutcome, pickBackupFile, prepareReport, shareTextFile } from '@/platform/exporter';
 import { beginPhotoRestore, deletePhotos, readPhotoBase64, readPhotoBytes, removeOrphanPhotos } from '@/platform/photos';
 
 import { store } from './store';
@@ -24,17 +23,9 @@ export function appVersion(): string {
   return Constants.expoConfig?.version ?? '0';
 }
 
-export interface ReportChoice {
-  includePhotos: boolean;
-  includeReceipts: boolean;
-  includeAllPhotos: boolean;
-  /** A claim's schedule of loss: only that claim's items. */
-  claimId?: Id | null;
-}
-
 /** Reads the photos a report needs, as data: URIs. */
-async function reportPhotos(doc: Doc, opts: ReportChoice): Promise<Record<string, string>> {
-  const wanted = reportPhotoIds(opts.claimId != null ? claimDoc(doc, opts.claimId) : doc, opts);
+async function reportPhotos(doc: Doc): Promise<Record<string, string>> {
+  const wanted = reportPhotoIds(doc);
   const photoData: Record<string, string> = {};
   for (const id of wanted.thumbs) {
     const b64 = await readPhotoBase64(id, 'thumb');
@@ -47,14 +38,15 @@ async function reportPhotos(doc: Doc, opts: ReportChoice): Promise<Record<string
   return photoData;
 }
 
-export async function makeReport(opts: ReportChoice): Promise<void> {
+/** The report: every item with its photo, then the receipts, then every photo full size. It is the same every time. */
+export async function makeReport(): Promise<void> {
   const target = prepareReport();
   try {
     const doc = store.get();
     const now = Date.now();
-    const photoData = await reportPhotos(doc, opts);
-    const html = buildReportHtml(doc, { ...opts, generatedAt: now, photoData, appVersion: appVersion() });
-    await deliverReport(target, html, reportFileName(doc, now, findClaim(doc, opts.claimId)));
+    const photoData = await reportPhotos(doc);
+    const html = buildReportHtml(doc, { generatedAt: now, photoData, appVersion: appVersion() });
+    await deliverReport(target, html, reportFileName(doc, now));
     store.update((d) => markReport(d, now));
   } catch (e) {
     cancelReport(target);
@@ -77,69 +69,24 @@ export function datedCopyEmail(doc: Doc, now: number): { subject: string; body: 
 }
 
 /**
- * Emails a dated copy of this place's report (PDF with a photo of each item, and the spreadsheet) for the person
+ * Emails a dated copy of this place's report (the same PDF as always, and the spreadsheet) for the person
  * to send to themselves. Only a send the Mail app confirms is recorded.
  */
 export async function emailDatedCopy(): Promise<MailOutcome> {
   await store.flush();
   const doc = store.get();
   const now = Date.now();
-  const choice: ReportChoice = { includePhotos: true, includeReceipts: false, includeAllPhotos: false };
-  const html = buildReportHtml(doc, { ...choice, generatedAt: now, photoData: await reportPhotos(doc, choice), appVersion: appVersion() });
+  const html = buildReportHtml(doc, { generatedAt: now, photoData: await reportPhotos(doc), appVersion: appVersion() });
   const outcome = await emailReport({ html, csv: buildCsv(doc, { now }), baseName: reportFileName(doc, now), ...datedCopyEmail(doc, now) });
   if (outcome === 'sent') store.update((d) => markEmailed(d, now));
   return outcome;
 }
 
-/** The inventory as a spreadsheet, or with a claim id, that claim's items. */
-export async function exportSpreadsheet(claimId: Id | null = null): Promise<void> {
+/** The inventory as a spreadsheet. */
+export async function exportSpreadsheet(): Promise<void> {
   const doc = store.get();
-  const claim = findClaim(doc, claimId);
-  const name = `${reportFileName(doc, Date.now(), claim)}.csv`;
-  await shareTextFile(name, 'text/csv', 'public.comma-separated-values-text', buildCsv(doc, { claim }));
-}
-
-/** The claim package: one zip with the schedule of loss, the spreadsheet, and the claim's photos, videos and policy in folders. */
-export async function makeClaimPackage(claimId: Id): Promise<void> {
-  await store.flush();
-  const doc = store.get();
-  const claim = findClaim(doc, claimId);
-  if (!claim) throw new Error('That claim is gone.');
   const now = Date.now();
-  const version = appVersion();
-  const plan = claimPackagePlan(doc, claim, { generatedAt: now, reportExt: REPORT_EXT, appVersion: version });
-  const sink = createBackupSink(`${claimPackageName(doc, claim, now)}.zip`);
-  try {
-    const writer = createZipWriter(sink.onChunk);
-    for (const entry of plan) {
-      const { source } = entry;
-      if (source.kind === 'report') {
-        const choice: ReportChoice = { claimId: claim.id, includePhotos: true, includeReceipts: true, includeAllPhotos: true };
-        const html = buildReportHtml(doc, { ...choice, generatedAt: now, photoData: await reportPhotos(doc, choice), appVersion: version });
-        writer.add(entry.path, await renderReportFile(html), true);
-      } else if (source.kind === 'csv') {
-        writer.add(entry.path, textToBytes(buildCsv(doc, { claim })), true);
-      } else if (source.kind === 'text') {
-        writer.add(entry.path, textToBytes(source.text), true);
-      } else if (source.kind === 'photo') {
-        const bytes = await readPhotoBytes(source.id, 'full');
-        if (bytes) writer.add(entry.path, bytes);
-      } else {
-        let stream: { push(chunk: Uint8Array, final: boolean): void } | null = null;
-        await readAttachment(source.name, async (chunk, final) => {
-          if (!stream) stream = writer.stream(entry.path);
-          stream.push(chunk, final);
-          await sink.flush();
-        });
-      }
-      await sink.flush();
-    }
-    writer.end();
-    await sink.finish();
-  } catch (e) {
-    await sink.abort();
-    throw e;
-  }
+  await shareTextFile(`${reportFileName(doc, now)}.csv`, 'text/csv', 'public.comma-separated-values-text', buildCsv(doc, { now }));
 }
 
 /** Writes a backup of every place. With keep, the zip is left in the outbox (for iCloud Drive) and its uri returned. */
@@ -191,9 +138,7 @@ export type RestoreOutcome =
       missing: number;
       /** Walk-through videos restored. */
       videos: number;
-      /** Policy documents restored. */
-      documents: number;
-      /** Videos and documents the inventory names that the file did not hold (a backup may leave out videos too big for it). */
+      /** Videos the inventory names that the file did not hold (a backup may leave out videos too big for it). */
       missingFiles: number;
     };
 
@@ -249,8 +194,7 @@ export async function restoreFromBackup(
     await removeOrphanAttachments(filesInUse).catch(() => 0);
     const photos = [...inUse].filter((id) => seen.has(id)).length;
     const restoredFiles = [...filesInUse].filter((n) => seenFiles.has(n));
-    const videos = restoredFiles.filter((n) => /\.(mov|mp4)$/.test(n)).length;
-    return { kind: 'restored', ...found, photos, missing: inUse.size - photos, videos, documents: restoredFiles.length - videos, missingFiles: filesInUse.size - restoredFiles.length };
+    return { kind: 'restored', ...found, photos, missing: inUse.size - photos, videos: restoredFiles.length, missingFiles: filesInUse.size - restoredFiles.length };
   } catch (e) {
     await staging.abort();
     await fileStaging.abort();

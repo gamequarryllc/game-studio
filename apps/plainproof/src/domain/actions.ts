@@ -1,7 +1,7 @@
 import { cleanCents, cleanQuantity, cleanText, cleanYear } from './doc';
 import { isValidYmd, toYmd } from './dates';
 import { newId } from './ids';
-import { AFTER_LOSS_STEPS, CATEGORIES, CONDITIONS, LIMITS, LOSS_CAUSES, LOSS_STATUSES, ROOM_ICONS, type AfterLossStep, type Attachment, type Category, type Claim, type ClaimItem, type ClaimedItem, type Condition, type Doc, type LossStatus, type Policy, type Settings, type Video, type Id, type Item, type Photo, type Profile, type Room, type RoomIcon } from './types';
+import { CATEGORIES, CONDITIONS, LIMITS, ROOM_ICONS, type Category, type Condition, type Doc, type Settings, type Video, type Id, type Item, type Photo, type Profile, type Room, type RoomIcon } from './types';
 
 // Every change to the document is a plain function: (doc, input, now) -> new doc.
 // Nothing here touches files, the clock or the screen, so all of it is unit tested.
@@ -109,7 +109,7 @@ export function deleteRoom(doc: Doc, roomId: Id, moveItemsTo: Id | null, now: nu
   const items = target
     ? doc.items.map((it) => (it.roomId === roomId ? { ...it, roomId: target, updatedAt: now } : it))
     : doc.items.filter((it) => it.roomId !== roomId);
-  return dropFromClaims({ ...doc, rooms: doc.rooms.filter((r) => r.id !== roomId), items });
+  return { ...doc, rooms: doc.rooms.filter((r) => r.id !== roomId), items };
 }
 
 /** What the item form hands over. Money is already in cents. */
@@ -233,7 +233,7 @@ export function updateItem(doc: Doc, itemId: Id, draft: ItemDraft, now: number):
 }
 
 export function deleteItem(doc: Doc, itemId: Id): Doc {
-  return dropFromClaims({ ...doc, items: doc.items.filter((it) => it.id !== itemId) });
+  return { ...doc, items: doc.items.filter((it) => it.id !== itemId) };
 }
 
 export function updateProfile(doc: Doc, patch: Partial<Profile>): Doc {
@@ -270,152 +270,6 @@ export function markReport(doc: Doc, now: number): Doc {
 /** Records that a dated copy of the report was emailed (the mail app said it was sent). */
 export function markEmailed(doc: Doc, now: number): Doc {
   return { ...doc, meta: { ...doc.meta, lastEmailedAt: now } };
-}
-
-// Claims: a place can have several open at once, each with the items it covers.
-
-export function findClaim(doc: Doc, claimId: Id | null | undefined): Claim | null {
-  return (claimId && doc.claims.find((c) => c.id === claimId)) || null;
-}
-
-/** Opens a new, empty claim with the given id (made by the caller, so it can go straight to it). */
-export function addClaim(doc: Doc, claimId: Id, now: number): Doc {
-  if (doc.claims.length >= LIMITS.claims || doc.claims.some((c) => c.id === claimId)) return doc;
-  const claim: Claim = { id: claimId, name: '', openedAt: now, lossDate: null, cause: null, claimNumber: '', description: '', items: [], steps: {}, proofAskedOn: null };
-  return { ...doc, claims: [...doc.claims, claim] };
-}
-
-export function updateClaim(doc: Doc, claimId: Id, patch: Partial<Omit<Claim, 'id' | 'openedAt' | 'items' | 'steps'>>, now: number = Date.now()): Doc {
-  const current = findClaim(doc, claimId);
-  if (!current) return doc;
-  const merged = { ...current, ...patch };
-  const next: Claim = {
-    ...current,
-    name: cleanText(merged.name, LIMITS.short),
-    lossDate: merged.lossDate && isValidYmd(merged.lossDate) && !isFutureYmd(merged.lossDate, now) ? merged.lossDate : null,
-    cause: merged.cause && (LOSS_CAUSES as readonly string[]).includes(merged.cause) ? merged.cause : null,
-    claimNumber: cleanText(merged.claimNumber, LIMITS.short),
-    description: cleanText(merged.description, LIMITS.notes, true),
-    proofAskedOn: merged.proofAskedOn && isValidYmd(merged.proofAskedOn) && !isFutureYmd(merged.proofAskedOn, now) ? merged.proofAskedOn : null,
-  };
-  return { ...doc, claims: doc.claims.map((c) => (c.id === claimId ? next : c)) };
-}
-
-/** Ticks an after-loss step off (with when), or puts it back. */
-export function setClaimStep(doc: Doc, claimId: Id, step: AfterLossStep, done: boolean, now: number): Doc {
-  const claim = findClaim(doc, claimId);
-  if (!claim || !(AFTER_LOSS_STEPS as readonly string[]).includes(step) || step in claim.steps === done) return doc;
-  const steps = { ...claim.steps };
-  if (done) steps[step] = now;
-  else delete steps[step];
-  return { ...doc, claims: doc.claims.map((c) => (c.id === claimId ? { ...c, steps } : c)) };
-}
-
-/** The photos of the damage to one item in one claim, replaced as a whole (the item must already be in the claim). */
-export function setDamagePhotos(doc: Doc, claimId: Id, itemId: Id, photos: Photo[]): Doc {
-  const claim = findClaim(doc, claimId);
-  if (!claim || !claim.items.some((e) => e.itemId === itemId)) return doc;
-  const kept = photos.slice(0, LIMITS.damagePhotosPerItem);
-  return {
-    ...doc,
-    claims: doc.claims.map((c) => (c.id === claimId ? { ...c, items: c.items.map((e) => (e.itemId === itemId ? { ...e, damagePhotos: kept } : e)) } : c)),
-  };
-}
-
-/** Every damage photo a claim holds, or only one item's in it. */
-export function damagePhotoIds(claim: Claim | null, itemId?: Id): string[] {
-  if (!claim) return [];
-  return claim.items.filter((e) => itemId === undefined || e.itemId === itemId).flatMap((e) => e.damagePhotos.map((p) => p.id));
-}
-
-/** Every damage photo of an item, across all its claims. */
-export function itemDamagePhotoIds(doc: Doc, itemId: Id): string[] {
-  return doc.claims.flatMap((c) => damagePhotoIds(c, itemId));
-}
-
-/**
- * Puts an item in a claim with what happened to it, changes that, or takes it
- * out (null). A note given replaces the old one; leaving it out keeps it.
- */
-export function setClaimItem(doc: Doc, claimId: Id, itemId: Id, loss: LossStatus | null, note?: string): Doc {
-  const claim = findClaim(doc, claimId);
-  if (!claim || !doc.items.some((i) => i.id === itemId)) return doc;
-  if (loss !== null && !(LOSS_STATUSES as readonly string[]).includes(loss)) return doc;
-  const existing = claim.items.find((e) => e.itemId === itemId);
-  let items: ClaimItem[];
-  if (loss === null) items = claim.items.filter((e) => e.itemId !== itemId);
-  else if (existing) items = claim.items.map((e) => (e.itemId === itemId ? { ...e, loss, note: cleanText(note ?? e.note, LIMITS.notes, true) } : e));
-  else items = [...claim.items, { itemId, loss, note: cleanText(note ?? '', LIMITS.notes, true), damagePhotos: [] }];
-  return { ...doc, claims: doc.claims.map((c) => (c.id === claimId ? { ...c, items } : c)) };
-}
-
-/** Ends a claim: its details and marks go. The items themselves stay, as do any other claims. */
-export function removeClaim(doc: Doc, claimId: Id): Doc {
-  if (!findClaim(doc, claimId)) return doc;
-  return { ...doc, claims: doc.claims.filter((c) => c.id !== claimId) };
-}
-
-/** Takes deleted items out of every claim. */
-function dropFromClaims(doc: Doc): Doc {
-  if (doc.claims.length === 0) return doc;
-  const ids = new Set(doc.items.map((i) => i.id));
-  if (doc.claims.every((c) => c.items.every((e) => ids.has(e.itemId)))) return doc;
-  return { ...doc, claims: doc.claims.map((c) => ({ ...c, items: c.items.filter((e) => ids.has(e.itemId)) })) };
-}
-
-/** A claim's items, each with what happened to it in that claim, in room order. */
-export function claimedItems(doc: Doc, claimId: Id | null | undefined): ClaimedItem[] {
-  const claim = findClaim(doc, claimId);
-  if (!claim) return [];
-  const entries = new Map(claim.items.map((e) => [e.itemId, e]));
-  const order = new Map(doc.rooms.map((r, i) => [r.id, i]));
-  const out: ClaimedItem[] = [];
-  for (const item of doc.items) {
-    const e = entries.get(item.id);
-    if (e) out.push({ ...item, loss: e.loss, lossNote: e.note, damagePhotos: e.damagePhotos });
-  }
-  return out.sort((a, b) => (order.get(a.roomId) ?? 0) - (order.get(b.roomId) ?? 0));
-}
-
-/** The claims an item is in, with what happened to it in each. */
-export function claimsOf(doc: Doc, itemId: Id): { claim: Claim; entry: ClaimItem }[] {
-  const out: { claim: Claim; entry: ClaimItem }[] = [];
-  for (const claim of doc.claims) {
-    const entry = claim.items.find((e) => e.itemId === itemId);
-    if (entry) out.push({ claim, entry });
-  }
-  return out;
-}
-
-// The policy kept with a place.
-
-export function updatePolicy(doc: Doc, patch: Partial<Omit<Policy, 'documents'>>): Doc {
-  const merged = { ...doc.policy, ...patch };
-  const limits: Policy['categoryLimits'] = {};
-  for (const k of CATEGORIES) {
-    const v = merged.categoryLimits[k];
-    const c = v === undefined || v === null ? null : cleanCents(v);
-    if (c !== null) limits[k] = c;
-  }
-  return {
-    ...doc,
-    policy: {
-      ...doc.policy,
-      contentsLimitCents: merged.contentsLimitCents === null ? null : cleanCents(merged.contentsLimitCents),
-      deductibleCents: merged.deductibleCents === null ? null : cleanCents(merged.deductibleCents),
-      categoryLimits: limits,
-    },
-  };
-}
-
-export function addPolicyDocuments(doc: Doc, added: Attachment[]): Doc {
-  const room = LIMITS.policyDocuments - doc.policy.documents.length;
-  if (room <= 0 || added.length === 0) return doc;
-  return { ...doc, policy: { ...doc.policy, documents: [...doc.policy.documents, ...added.slice(0, room)] } };
-}
-
-export function removePolicyDocument(doc: Doc, id: Id): Doc {
-  return { ...doc, policy: { ...doc.policy, documents: doc.policy.documents.filter((d) => d.id !== id) } };
 }
 
 // Walk-through videos, one list per room.

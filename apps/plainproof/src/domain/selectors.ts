@@ -1,5 +1,4 @@
-import { displayTime, displayYmd } from './dates';
-import { LOSS_CAUSE_LABELS, LOSS_LABELS, LOSS_STATUSES, SERIAL_CATEGORIES, type Claim, type Doc, type Id, type Item, type LossStatus, type Room } from './types';
+import { SERIAL_CATEGORIES, type Doc, type Id, type Item, type Room } from './types';
 
 /** What one of this item is worth: its stated value, else what was paid. */
 export function unitCents(item: Item): number | null {
@@ -174,55 +173,6 @@ export function itemSubtitle(item: Item): string {
   const parts = [item.brand, item.model].filter(Boolean);
   if (item.quantity > 1) parts.push(`${item.quantity} of them`);
   return parts.join(' · ');
-}
-
-export interface ClaimSummary {
-  count: number;
-  /** What the claimed items are worth (replacement value, else price paid). */
-  totalCents: number;
-  /** Claimed items with no value at all: the adjuster will ask. */
-  unvalued: number;
-  byStatus: Record<LossStatus, number>;
-}
-
-/** The totals of one claim. An entry whose item has gone is not counted. */
-export function claimSummary(doc: Doc, claim: Claim | null): ClaimSummary {
-  const byStatus: Record<LossStatus, number> = { stolen: 0, damaged: 0, destroyed: 0, lost: 0 };
-  let count = 0;
-  let totalCents = 0;
-  let unvalued = 0;
-  if (claim) {
-    const items = new Map(doc.items.map((i) => [i.id, i]));
-    for (const e of claim.items) {
-      const item = items.get(e.itemId);
-      if (!item) continue;
-      count += 1;
-      byStatus[e.loss] += 1;
-      if (hasValue(item)) totalCents += itemTotalCents(item);
-      else unvalued += 1;
-    }
-  }
-  return { count, totalCents, unvalued, byStatus };
-}
-
-/**
- * What a claim is called on screen and in the files: the person's own name for
- * it, else what happened and when ("Theft or break-in, Nov 14, 2026"), else
- * the insurer's number, else when it was started.
- */
-export function claimTitle(claim: Claim): string {
-  if (claim.name) return claim.name;
-  const what = [claim.cause ? LOSS_CAUSE_LABELS[claim.cause] : '', displayYmd(claim.lossDate)].filter(Boolean).join(', ');
-  if (what) return what;
-  if (claim.claimNumber) return `Claim ${claim.claimNumber}`;
-  return `Claim started ${displayTime(claim.openedAt)}`;
-}
-
-/** "2 stolen · 1 damaged", in the order the statuses are listed. */
-export function lossCountLine(byStatus: Record<LossStatus, number>): string {
-  return LOSS_STATUSES.filter((k) => byStatus[k] > 0)
-    .map((k) => `${byStatus[k]} ${LOSS_LABELS[k].toLowerCase()}`)
-    .join(' · ');
 }
 
 /** A file size the way Files shows it: 820 KB, 14.2 MB, 1.3 GB. */

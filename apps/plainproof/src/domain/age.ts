@@ -1,5 +1,5 @@
 import { fromYmd, isValidYmd, toYmd } from './dates';
-import type { Claim, Item } from './types';
+import type { Item } from './types';
 
 // How old a thing is. Insurers pay the first part of a claim at actual cash
 // value, which is the cost to replace minus wear for age and condition, so
@@ -15,7 +15,7 @@ export interface Age {
 
 const YEAR_MS = 365.2425 * 86_400_000;
 
-/** The item's age on a day (YYYY-MM-DD): today for an inventory, the date of loss for a claim. Null when nothing says. */
+/** The item's age on a day (YYYY-MM-DD), usually the day the report is made. Null when nothing says. */
 export function itemAge(item: Pick<Item, 'purchaseDate' | 'yearBought'>, onYmd: string): Age | null {
   if (!isValidYmd(onYmd)) return null;
   if (item.purchaseDate && isValidYmd(item.purchaseDate)) {
@@ -40,8 +40,7 @@ export function ageCell(age: Age | null): string {
   return age.basis === 'date' ? age.years.toFixed(1) : String(age.years);
 }
 
-/** The day ages are worked out at: a claim's date of loss (or the day it was opened), else the day the report is made. */
-export function ageDay(claim: Claim | null, generatedAt: number): string {
-  if (claim) return claim.lossDate ?? toYmd(new Date(claim.openedAt));
+/** The day ages are worked out at: the day the report is made. */
+export function ageDay(generatedAt: number): string {
   return toYmd(new Date(generatedAt));
 }

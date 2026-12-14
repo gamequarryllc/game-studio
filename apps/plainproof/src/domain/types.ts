@@ -44,94 +44,6 @@ export interface Video {
   ext: 'mov' | 'mp4';
 }
 
-/** A document kept with a place: the insurance policy, as a PDF or a photo of each page. */
-export interface Attachment {
-  id: Id;
-  /** The name it had when it was added, shown in the list. */
-  name: string;
-  kind: 'pdf' | 'image';
-  bytes: number;
-  addedAt: number;
-}
-
-export const LOSS_STATUSES = ['stolen', 'damaged', 'destroyed', 'lost'] as const;
-export type LossStatus = (typeof LOSS_STATUSES)[number];
-export const LOSS_LABELS: Record<LossStatus, string> = {
-  stolen: 'Stolen',
-  damaged: 'Damaged',
-  destroyed: 'Destroyed',
-  lost: 'Lost',
-};
-
-export const LOSS_CAUSES = ['fire', 'smoke', 'water', 'storm', 'theft', 'vandalism', 'accident', 'other'] as const;
-export type LossCause = (typeof LOSS_CAUSES)[number];
-export const LOSS_CAUSE_LABELS: Record<LossCause, string> = {
-  fire: 'Fire',
-  smoke: 'Smoke',
-  water: 'Water or flood',
-  storm: 'Storm or wind',
-  theft: 'Theft or break-in',
-  vandalism: 'Vandalism',
-  accident: 'Accident',
-  other: 'Something else',
-};
-
-/** One item in a claim: what happened to it, a note for the adjuster, and photos of the damage. */
-export interface ClaimItem {
-  itemId: Id;
-  loss: LossStatus;
-  note: string;
-  /** Photos taken after the loss, showing what happened to it. The item's own photos show it before. */
-  damagePhotos: Photo[];
-}
-
-/**
- * What to do in the first days after a loss, in the order insurers ask for it.
- * The policy asks the person to show the damaged property, keep it, tell the
- * police about a theft, and send a sworn proof of loss within 60 days of the
- * insurer asking for one.
- */
-export const AFTER_LOSS_STEPS = ['photos', 'keep', 'police', 'form', 'proof'] as const;
-export type AfterLossStep = (typeof AFTER_LOSS_STEPS)[number];
-
-/**
- * A claim being made for this place. A place can have several open at once
- * (a break-in in March and a burst pipe in May are two claims, often with two
- * insurers' adjusters), each with its own items, details and package.
- */
-export interface Claim {
-  id: Id;
-  /** A name to tell claims apart ("Kitchen fire"). Empty: one is made from the cause and date. */
-  name: string;
-  openedAt: number;
-  /** YYYY-MM-DD */
-  lossDate: string | null;
-  cause: LossCause | null;
-  /** The number the insurer gave the claim. */
-  claimNumber: string;
-  /** What happened, in the person's words. */
-  description: string;
-  /** The items it covers, each once. */
-  items: ClaimItem[];
-  /** The after-loss steps the person has ticked off, with when (ms). */
-  steps: Partial<Record<AfterLossStep, number>>;
-  /** YYYY-MM-DD the insurer asked for the sworn proof of loss; it is due 60 days later. */
-  proofAskedOn: string | null;
-}
-
-/** An item as it appears in one claim's schedule: the item, with what happened to it in that claim. */
-export type ClaimedItem = Item & { loss: LossStatus; lossNote: string; damagePhotos: Photo[] };
-
-export interface Policy {
-  /** The policy's limit for personal property (contents), in cents. */
-  contentsLimitCents: number | null;
-  deductibleCents: number | null;
-  /** Lower limits the policy sets for some kinds of things (jewelry, often), in cents. */
-  categoryLimits: Partial<Record<Category, number>>;
-  /** The policy itself. */
-  documents: Attachment[];
-}
-
 export const CATEGORIES = [
   'electronics',
   'appliances',
@@ -264,8 +176,6 @@ export interface Doc {
   profile: Profile;
   settings: Settings;
   meta: Meta;
-  claims: Claim[];
-  policy: Policy;
 }
 
 export const LIMITS = {
@@ -278,12 +188,8 @@ export const LIMITS = {
   cents: 99_999_999_999,
   photosPerItem: 12,
   receiptsPerItem: 6,
-  damagePhotosPerItem: 12,
   rooms: 60,
   videosPerRoom: 6,
-  policyDocuments: 20,
-  /** Open claims in one place. More than a handful at once would be unusual; ending one makes room. */
-  claims: 12,
   /** 500 MB: a backup has to fit on a phone and in a mail attachment service. */
   videoBytes: 500_000_000,
   /** A saved file may hold more rooms than the app lets one add; they are all kept when it is opened. */

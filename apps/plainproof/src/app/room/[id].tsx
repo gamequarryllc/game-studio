@@ -2,7 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
-import { addRoomVideo, deleteRoom, itemDamagePhotoIds, moveRoom, removeRoomVideo, renameRoom, setRoomIcon } from '@/domain/actions';
+import { addRoomVideo, deleteRoom, moveRoom, removeRoomVideo, renameRoom, setRoomIcon } from '@/domain/actions';
 import { displayTime } from '@/domain/dates';
 import { newId } from '@/domain/ids';
 import { formatMoney } from '@/domain/money';
@@ -145,7 +145,7 @@ export default function RoomScreen() {
       destructive: true,
     });
     if (!sure) return;
-    const photoIds = moveTo ? [] : items.flatMap((it) => [...it.photos, ...it.receipts].map((p) => p.id).concat(itemDamagePhotoIds(doc, it.id)));
+    const photoIds = moveTo ? [] : items.flatMap((it) => [...it.photos, ...it.receipts].map((p) => p.id));
     const videoFiles = room.videos.map(videoName);
     warning();
     if (router.canGoBack()) router.back();
@@ -258,7 +258,7 @@ export default function RoomScreen() {
           <Row testID="room-video-add" title={saving ? 'Adding the video…' : room.videos.length === 0 ? 'Add a walk-through video' : 'Add another video'} subtitle={room.videos.length === 0 ? 'Insurers suggest a slow video of every room' : undefined} tint onPress={() => void addVideo()} />
         ) : null}
       </Card>
-      <Footnote>A video shows what a list can miss: the things on shelves and in drawers, and how the room looked before. It is kept in the app, goes in your backups, and goes in a claim package for this room.</Footnote>
+      <Footnote>A video shows what a list can miss: the things on shelves and in drawers, and how the room looked before. It is kept in the app and goes in your backups.</Footnote>
     </PushedScreen>
   );
 }

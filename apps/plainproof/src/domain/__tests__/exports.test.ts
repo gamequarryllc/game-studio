@@ -49,8 +49,6 @@ function home(): Doc {
 describe('the report', () => {
   const doc = home();
   const html = buildReportHtml(doc, {
-    includePhotos: true,
-    includeReceipts: true,
     generatedAt: NOW,
     photoData: { photo0001: PIXEL, rcpt00001: PIXEL },
   });
@@ -83,10 +81,9 @@ describe('the report', () => {
   });
 
   it('embeds photos and receipts only as image data', () => {
-    expect(html.split(PIXEL).length - 1).toBe(2);
+    // The photo twice (beside the item, then full size at the end) and the receipt once.
+    expect(html.split(PIXEL).length - 1).toBe(3);
     const evil = buildReportHtml(doc, {
-      includePhotos: true,
-      includeReceipts: true,
       generatedAt: NOW,
       photoData: { photo0001: 'javascript:alert(1)', rcpt00001: 'data:text/html;base64,AAAA' },
     });
@@ -95,24 +92,22 @@ describe('the report', () => {
     expect(evil).toContain('No photo');
   });
 
-  it('can leave photos and receipts out', () => {
-    const plain = buildReportHtml(doc, { includePhotos: false, includeReceipts: false, generatedAt: NOW });
-    expect(plain).not.toContain('<img');
-    expect(plain).not.toContain('>Photo<');
-    expect(plain).toContain('Receipt kept');
-    expect(reportPhotoIds(doc, { includePhotos: false, includeReceipts: false })).toEqual({ thumbs: [], full: [] });
-    expect(reportPhotoIds(doc, { includePhotos: true, includeReceipts: true })).toEqual({ thumbs: ['photo0001'], full: ['rcpt00001'] });
+  it('always has everything: a photo beside each item, the receipts, and every photo full size', () => {
+    expect(html).toContain('<th class="photo">Photo</th>');
+    expect(html).toContain('<h2 class="serif">Receipts</h2>');
+    expect(html).toContain('<h2 class="serif">Photos</h2>');
+    expect(reportPhotoIds(doc)).toEqual({ thumbs: ['photo0001'], full: ['rcpt00001', 'photo0001'] });
   });
 
   it('says so when the inventory is empty', () => {
-    const empty = buildReportHtml(emptyDoc(NOW), { includePhotos: true, includeReceipts: true, generatedAt: NOW });
+    const empty = buildReportHtml(emptyDoc(NOW), { generatedAt: NOW });
     expect(empty).toContain('Nothing has been added');
     expect(empty).toContain('Home inventory');
   });
 
   it('handles the whole sample home', () => {
     const sample = sampleHome(NOW);
-    const out = buildReportHtml(sample, { includePhotos: true, includeReceipts: false, generatedAt: NOW });
+    const out = buildReportHtml(sample, { generatedAt: NOW });
     for (const item of sample.items) expect(out).toContain(escapeHtml(item.name));
     expect(out.match(/<h2 /g)!.length).toBe(1 + sample.rooms.length);
   });
@@ -254,18 +249,12 @@ describe('the report columns', () => {
   const colgroup = (table: string | undefined) => table?.match(/<colgroup>.*?<\/colgroup>/)?.[0];
 
   it('gives every room the same columns (they used to shift from room to room)', () => {
-    const page = buildReportHtml(sampleHome(NOW), { includePhotos: true, includeReceipts: false, generatedAt: NOW });
+    const page = buildReportHtml(sampleHome(NOW), { generatedAt: NOW });
     const found = tables(page);
     expect(found.length).toBeGreaterThan(3);
     const first = colgroup(found[0]);
     expect(first).toContain('<col class="c-photo">');
     for (const table of found) expect(colgroup(table)).toBe(first);
-  });
-
-  it('leaves the photo column out when photos are off', () => {
-    const page = buildReportHtml(sampleHome(NOW), { includePhotos: false, includeReceipts: false, generatedAt: NOW });
-    expect(colgroup(tables(page)[0])).not.toContain('c-photo');
-    expect(page).not.toContain('<th class="photo">');
   });
 
   it('sizes the money columns from the longest amount, so Each and Total never touch', () => {
@@ -281,7 +270,7 @@ describe('the report columns', () => {
     draft.valueCents = 99999999999;
     draft.quantity = 2;
     doc = addItem(doc, draft, NOW).doc;
-    const page = buildReportHtml(doc, { includePhotos: true, includeReceipts: false, generatedAt: NOW });
+    const page = buildReportHtml(doc, { generatedAt: NOW });
     expect(page).toContain(`<col style="width:${huge}em"><col style="width:${huge}em">`);
     expect(page).toContain('padding-left: 8pt');
   });
@@ -299,20 +288,20 @@ describe('the foot of each report page', () => {
     expect(cssText(nasty)).not.toMatch(/["<>{}\\]/);
     let doc = addRooms(emptyDoc(NOW), [{ name: 'Hall', icon: 'hall' }], NOW);
     doc = updateProfile(doc, { homeName: nasty });
-    const page = buildReportHtml(doc, { includePhotos: false, includeReceipts: false, generatedAt: NOW });
+    const page = buildReportHtml(doc, { generatedAt: NOW });
     expect(page.match(/<\/style>/g)).toHaveLength(1);
     expect(page).not.toContain('<script>');
   });
 
   it('puts the summary’s Items column beside Value', () => {
-    const page = buildReportHtml(sampleHome(NOW), { includePhotos: true, includeReceipts: false, generatedAt: NOW });
+    const page = buildReportHtml(sampleHome(NOW), { generatedAt: NOW });
     expect(page).toMatch(/<table class="list summary"><colgroup><col><col class="c-count"><col style="width:[\d.]+em"><\/colgroup>/);
   });
 });
 
 describe('empty cells in the report', () => {
   it('are a quiet dash, not the same words down the column', () => {
-    const page = buildReportHtml(sampleHome(NOW), { includePhotos: true, includeReceipts: false, generatedAt: NOW });
+    const page = buildReportHtml(sampleHome(NOW), { generatedAt: NOW });
     expect(page).not.toContain('>Not recorded<');
     expect(page).toContain('<span class="muted" title="Not recorded">—</span>');
   });
