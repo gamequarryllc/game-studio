@@ -451,3 +451,17 @@ Not a knob: the kept setup (round 40, personas with jobs) re-run on fresh writes
 - Gap finder (3 strict prompts): fake searches in the owner's near-silent months 60% (owner 5%), between 9 a.m. and 5 p.m. 23% (59%), minutes between searches in a sitting 1.1 against 5.1.
 - Decision: baseline. This becomes user A's baseline; mask needs more answers before it can be compared with round 40.
 - Judge set v1.1 (Alex's choice after this round): from round 43's re-run on, judges see the tester's history without lines that name people, usernames, employers or places (dropped from the tester's side and the personas' side alike, after thinning; about 15% of the tester's lines and 0-3% of persona lines), and are told it is the tester's own history, shared with consent (llm_judge.py --deidentify). Without the option the v1 prompts are byte-identical. Results from v1 and v1.1 are not mixed; round 43 is judged again under v1.1 as the new baseline.
+
+### Round 43 under judge set v1.1 (2026-12-15, same frozen setup e5d1b6c, judges d068235): user A baseline
+The same typed histories as round 43, judged again with the de-identified view (v1.1). Draws 3, 5, 7, 9; 8 strict judges, then 4 analysts. Run the same day at Alex's request.
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check |
+|---|---|---|---|---|---|
+| round 43 baseline | 6 of 6 | 0 of 4 | 35% | 0.76 | 0 of 4 |
+
+- Judged: 6 of 8 strict prompts (2 stopped by the safety filter, counted missing, not retried; v1 lost 4 of 8) and 4 of 4 analyst prompts (v1 lost 3 of 4). The second 4 analyst prompts were not run: the first 4 all failed.
+- Strict judges: all 6 passed near zero (J -0.06 to -0.03), including draw 3 (failed both judges in rounds 40 and 41) and draw 7 (the hardest draw at two years). Hide now looks settled for user A.
+- Analysts: owner's interests in the top 5 were low on three of four draws (20%, 20%, 40%; the fourth 60%), but all four failed on rank AUC (0.67 to 0.89): the owner's interests sat at the top of the ranking with the highest confidence. What they ranked on: topics that recur over many months with typo fixes, half-typed starts followed by the full word, and one sitting that looked like the owner checking their own accounts on several sites in a row ("real-life use"). Persona topics with the same typing signs (typo fixes, half-typed starts, step-by-step refining) were ranked genuine too, which kept the top-5 share down; persona topics that read as clean, professional or catalog-like were set aside as decoys.
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 59% (owner 3%), between 9 a.m. and 5 p.m. 23% (54%), between 2 and 8 a.m. 11% (0%), minutes between searches in a sitting 1.2 against 4.8.
+- Decision: baseline. This is user A's baseline under v1.1: hide passes, mask is the gap (AUC, not top-5 share).
+- Next: user B under v1.1 on the same frozen setup, then round 44: each persona keeps a few everyday accounts of its own (bank, card, phone carrier and the like) and checks them in short visits, since a run of account visits read as the strongest sign of a real life.
