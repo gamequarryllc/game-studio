@@ -1,0 +1,1017 @@
+[
+ {
+  "id": "panama-city-beach:college-spring-break:2027-03-06",
+  "destinationId": "panama-city-beach",
+  "name": "College spring break",
+  "start": "2027-03-06",
+  "end": "2027-03-27",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "college",
+   "nightlife"
+  ],
+  "intensity": 5,
+  "why": "Long one of the biggest college spring-break beaches. Alcohol has been banned on the beach in March in recent years, so the parties move to clubs and condos.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "south-padre-island:college-spring-break:2027-03-06",
+  "destinationId": "south-padre-island",
+  "name": "College spring break",
+  "start": "2027-03-06",
+  "end": "2027-03-27",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "college",
+   "nightlife"
+  ],
+  "intensity": 5,
+  "why": "Texas's spring-break island; busiest when the big Texas schools are off, usually mid-March.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "fort-lauderdale:college-spring-break:2027-03-06",
+  "destinationId": "fort-lauderdale",
+  "name": "College spring break",
+  "start": "2027-03-06",
+  "end": "2027-03-27",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "college"
+  ],
+  "intensity": 3,
+  "why": "Still draws students, though calmer than its 1980s heyday.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "miami:college-spring-break:2027-03-06",
+  "destinationId": "miami",
+  "name": "College spring break",
+  "start": "2027-03-06",
+  "end": "2027-03-27",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "college",
+   "nightlife"
+  ],
+  "intensity": 3,
+  "why": "South Beach fills with students and young travellers through March.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "clearwater-beach:college-spring-break:2027-03-06",
+  "destinationId": "clearwater-beach",
+  "name": "College spring break",
+  "start": "2027-03-06",
+  "end": "2027-03-27",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "college",
+   "family"
+  ],
+  "intensity": 3,
+  "why": "A busy Gulf beach for students and families alike.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "key-west:college-spring-break:2027-03-06",
+  "destinationId": "key-west",
+  "name": "College spring break",
+  "start": "2027-03-06",
+  "end": "2027-03-27",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "college",
+   "nightlife"
+  ],
+  "intensity": 2,
+  "why": "Duval Street bars draw a 21+ spring-break crowd.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "destin:college-spring-break:2027-03-06",
+  "destinationId": "destin",
+  "name": "College spring break",
+  "start": "2027-03-06",
+  "end": "2027-03-27",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "college",
+   "family"
+  ],
+  "intensity": 3,
+  "why": "Popular with Southeastern schools; mixes students and families.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "gulf-shores:college-spring-break:2027-03-06",
+  "destinationId": "gulf-shores",
+  "name": "College spring break",
+  "start": "2027-03-06",
+  "end": "2027-03-27",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "college",
+   "family"
+  ],
+  "intensity": 3,
+  "why": "Draws Alabama and Southeastern students.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "galveston:college-spring-break:2027-03-06",
+  "destinationId": "galveston",
+  "name": "College spring break",
+  "start": "2027-03-06",
+  "end": "2027-03-27",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "college"
+  ],
+  "intensity": 3,
+  "why": "Close, cheap beach for Texas students.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "daytona-beach:college-spring-break:2027-03-06",
+  "destinationId": "daytona-beach",
+  "name": "College spring break",
+  "start": "2027-03-06",
+  "end": "2027-03-27",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "college"
+  ],
+  "intensity": 2,
+  "why": "A former spring-break capital; students still come, but Bike Week shares the month.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "lake-havasu:college-spring-break:2027-03-06",
+  "destinationId": "lake-havasu",
+  "name": "College spring break",
+  "start": "2027-03-06",
+  "end": "2027-03-27",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "college",
+   "nightlife"
+  ],
+  "intensity": 4,
+  "why": "Arizona's lake party: boats, the Bridgewater Channel and a big West Coast student crowd.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "scottsdale:college-spring-break:2027-03-06",
+  "destinationId": "scottsdale",
+  "name": "College spring break",
+  "start": "2027-03-06",
+  "end": "2027-03-27",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "college",
+   "nightlife"
+  ],
+  "intensity": 2,
+  "why": "Old Town bars and pools fill with students, often alongside spring training.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "myrtle-beach:college-spring-break:2027-03-06",
+  "destinationId": "myrtle-beach",
+  "name": "College spring break",
+  "start": "2027-03-06",
+  "end": "2027-03-27",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "college"
+  ],
+  "intensity": 2,
+  "why": "Draws Carolina and East Coast students.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "san-diego:college-spring-break:2027-03-06",
+  "destinationId": "san-diego",
+  "name": "College spring break",
+  "start": "2027-03-06",
+  "end": "2027-03-27",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "college"
+  ],
+  "intensity": 2,
+  "why": "Pacific Beach is the student stretch.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "orlando:spring-break-at-the-parks:2027-03-06",
+  "destinationId": "orlando",
+  "name": "Spring break at the parks",
+  "start": "2027-03-06",
+  "end": "2027-04-10",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "family"
+  ],
+  "intensity": 3,
+  "why": "Theme parks peak with school breaks; mostly families.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "miami:ultra-music-festival:2027-03-26",
+  "destinationId": "miami",
+  "name": "Ultra Music Festival",
+  "start": "2027-03-26",
+  "end": "2027-03-28",
+  "certainty": "confirmed",
+  "kind": "event",
+  "vibes": [
+   "festival",
+   "nightlife"
+  ],
+  "intensity": 5,
+  "why": "Three days at Bayfront Park; the peak of Miami Music Week.",
+  "sourceIds": [
+   "ultra-2027"
+  ]
+ },
+ {
+  "id": "miami:miami-music-week:2027-03-22",
+  "destinationId": "miami",
+  "name": "Miami Music Week",
+  "start": "2027-03-22",
+  "end": "2027-03-28",
+  "certainty": "usual",
+  "kind": "event",
+  "vibes": [
+   "festival",
+   "nightlife"
+  ],
+  "intensity": 4,
+  "why": "A week of club shows and pool parties around Ultra.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "indio:coachella-weekend-one:2027-04-09",
+  "destinationId": "indio",
+  "name": "Coachella, weekend one",
+  "start": "2027-04-09",
+  "end": "2027-04-11",
+  "certainty": "confirmed",
+  "kind": "event",
+  "vibes": [
+   "festival"
+  ],
+  "intensity": 5,
+  "why": "Empire Polo Club; the desert towns fill for miles around.",
+  "sourceIds": [
+   "coachella-2027"
+  ]
+ },
+ {
+  "id": "indio:coachella-weekend-two:2027-04-16",
+  "destinationId": "indio",
+  "name": "Coachella, weekend two",
+  "start": "2027-04-16",
+  "end": "2027-04-18",
+  "certainty": "confirmed",
+  "kind": "event",
+  "vibes": [
+   "festival"
+  ],
+  "intensity": 5,
+  "why": "The second weekend, same lineup.",
+  "sourceIds": [
+   "coachella-2027"
+  ]
+ },
+ {
+  "id": "indio:stagecoach:2027-04-23",
+  "destinationId": "indio",
+  "name": "Stagecoach",
+  "start": "2027-04-23",
+  "end": "2027-04-25",
+  "certainty": "usual",
+  "kind": "event",
+  "vibes": [
+   "festival"
+  ],
+  "intensity": 4,
+  "why": "The country festival that follows Coachella on the same grounds.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "daytona-beach:bike-week:2027-03-05",
+  "destinationId": "daytona-beach",
+  "name": "Bike Week",
+  "start": "2027-03-05",
+  "end": "2027-03-14",
+  "certainty": "confirmed",
+  "kind": "event",
+  "vibes": [
+   "mixed"
+  ],
+  "intensity": 4,
+  "why": "A ten-day motorcycle rally; mostly an older rider crowd, not a college scene.",
+  "sourceIds": [
+   "bike-week-2027"
+  ]
+ },
+ {
+  "id": "las-vegas:edc-las-vegas:-dusk:2027-05-14",
+  "destinationId": "las-vegas",
+  "name": "EDC Las Vegas: Dusk",
+  "start": "2027-05-14",
+  "end": "2027-05-16",
+  "certainty": "confirmed",
+  "kind": "event",
+  "vibes": [
+   "festival",
+   "nightlife"
+  ],
+  "intensity": 5,
+  "why": "The first of two EDC weekends at the Las Vegas Motor Speedway.",
+  "sourceIds": [
+   "edc-2027"
+  ]
+ },
+ {
+  "id": "las-vegas:edc-las-vegas:-dawn:2027-05-21",
+  "destinationId": "las-vegas",
+  "name": "EDC Las Vegas: Dawn",
+  "start": "2027-05-21",
+  "end": "2027-05-23",
+  "certainty": "confirmed",
+  "kind": "event",
+  "vibes": [
+   "festival",
+   "nightlife"
+  ],
+  "intensity": 5,
+  "why": "The second EDC weekend.",
+  "sourceIds": [
+   "edc-2027"
+  ]
+ },
+ {
+  "id": "las-vegas:pool-party-season:2027-04-01",
+  "destinationId": "las-vegas",
+  "name": "Pool party season",
+  "start": "2027-04-01",
+  "end": "2027-08-31",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "nightlife"
+  ],
+  "intensity": 2,
+  "why": "Day clubs open on the Strip for spring and summer.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "las-vegas:memorial-day-weekend:2027-05-28",
+  "destinationId": "las-vegas",
+  "name": "Memorial Day weekend",
+  "start": "2027-05-28",
+  "end": "2027-05-31",
+  "certainty": "usual",
+  "kind": "holiday",
+  "vibes": [
+   "nightlife"
+  ],
+  "intensity": 3,
+  "why": "One of the busiest pool weekends of the year.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "milwaukee:summerfest:2027-06-24",
+  "destinationId": "milwaukee",
+  "name": "Summerfest",
+  "start": "2027-06-24",
+  "end": "2027-06-26",
+  "certainty": "confirmed",
+  "kind": "event",
+  "vibes": [
+   "festival"
+  ],
+  "intensity": 4,
+  "why": "A big lakefront music festival over three weekends.",
+  "sourceIds": [
+   "summerfest-2027"
+  ]
+ },
+ {
+  "id": "milwaukee:summerfest:2027-07-01",
+  "destinationId": "milwaukee",
+  "name": "Summerfest",
+  "start": "2027-07-01",
+  "end": "2027-07-03",
+  "certainty": "confirmed",
+  "kind": "event",
+  "vibes": [
+   "festival"
+  ],
+  "intensity": 4,
+  "why": "A big lakefront music festival over three weekends.",
+  "sourceIds": [
+   "summerfest-2027"
+  ]
+ },
+ {
+  "id": "milwaukee:summerfest:2027-07-08",
+  "destinationId": "milwaukee",
+  "name": "Summerfest",
+  "start": "2027-07-08",
+  "end": "2027-07-10",
+  "certainty": "confirmed",
+  "kind": "event",
+  "vibes": [
+   "festival"
+  ],
+  "intensity": 4,
+  "why": "A big lakefront music festival over three weekends.",
+  "sourceIds": [
+   "summerfest-2027"
+  ]
+ },
+ {
+  "id": "los-angeles:super-bowl-lxi:2027-02-11",
+  "destinationId": "los-angeles",
+  "name": "Super Bowl LXI",
+  "start": "2027-02-11",
+  "end": "2027-02-14",
+  "certainty": "confirmed",
+  "kind": "event",
+  "vibes": [
+   "sports",
+   "nightlife"
+  ],
+  "intensity": 4,
+  "why": "The game is Sunday, Feb 14 at SoFi Stadium; parties run all week.",
+  "sourceIds": [
+   "super-bowl-lxi"
+  ]
+ },
+ {
+  "id": "austin:sxsw:2027-03-15",
+  "destinationId": "austin",
+  "name": "SXSW",
+  "start": "2027-03-15",
+  "end": "2027-03-21",
+  "certainty": "confirmed",
+  "kind": "event",
+  "vibes": [
+   "festival",
+   "nightlife"
+  ],
+  "intensity": 5,
+  "why": "Conference by day, showcases and parties all over downtown by night.",
+  "sourceIds": [
+   "sxsw-2027"
+  ]
+ },
+ {
+  "id": "rothbury:electric-forest:2027-06-24",
+  "destinationId": "rothbury",
+  "name": "Electric Forest",
+  "start": "2027-06-24",
+  "end": "2027-06-27",
+  "certainty": "confirmed",
+  "kind": "event",
+  "vibes": [
+   "festival"
+  ],
+  "intensity": 5,
+  "why": "A camping music festival in the woods at the Double JJ Resort.",
+  "sourceIds": [
+   "electric-forest-2027"
+  ]
+ },
+ {
+  "id": "scottsdale:wm-phoenix-open:2027-02-08",
+  "destinationId": "scottsdale",
+  "name": "WM Phoenix Open",
+  "start": "2027-02-08",
+  "end": "2027-02-14",
+  "certainty": "confirmed",
+  "kind": "event",
+  "vibes": [
+   "sports",
+   "nightlife"
+  ],
+  "intensity": 5,
+  "why": "Golf's biggest party: the 16th hole and the Birds Nest draw a young, loud crowd.",
+  "sourceIds": [
+   "phoenix-open-2027"
+  ]
+ },
+ {
+  "id": "scottsdale:spring-training:2027-02-20",
+  "destinationId": "scottsdale",
+  "name": "Spring training",
+  "start": "2027-02-20",
+  "end": "2027-03-28",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "sports"
+  ],
+  "intensity": 2,
+  "why": "Cactus League baseball across the Valley.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "new-orleans:mardi-gras:2027-02-05",
+  "destinationId": "new-orleans",
+  "name": "Mardi Gras",
+  "start": "2027-02-05",
+  "end": "2027-02-09",
+  "certainty": "usual",
+  "kind": "holiday",
+  "vibes": [
+   "nightlife",
+   "mixed"
+  ],
+  "intensity": 5,
+  "why": "Parades peak on the final weekend; Fat Tuesday is Feb 9, 2027.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "new-orleans:jazz-fest:2027-04-23",
+  "destinationId": "new-orleans",
+  "name": "Jazz Fest",
+  "start": "2027-04-23",
+  "end": "2027-05-02",
+  "certainty": "usual",
+  "kind": "event",
+  "vibes": [
+   "festival",
+   "mixed"
+  ],
+  "intensity": 3,
+  "why": "Two weekends at the Fair Grounds, usually late April into May.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "new-orleans:essence-festival:2027-07-02",
+  "destinationId": "new-orleans",
+  "name": "Essence Festival",
+  "start": "2027-07-02",
+  "end": "2027-07-04",
+  "certainty": "usual",
+  "kind": "event",
+  "vibes": [
+   "festival"
+  ],
+  "intensity": 3,
+  "why": "Fourth of July weekend at the Superdome, most years.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "savannah:st-patrick's-day:2027-03-12",
+  "destinationId": "savannah",
+  "name": "St. Patrick's Day",
+  "start": "2027-03-12",
+  "end": "2027-03-17",
+  "certainty": "usual",
+  "kind": "holiday",
+  "vibes": [
+   "nightlife",
+   "mixed"
+  ],
+  "intensity": 4,
+  "why": "One of the largest St. Patrick's celebrations in the U.S.; Mar 17, 2027 is a Wednesday.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "chicago:st-patrick's-river-dyeing:2027-03-13",
+  "destinationId": "chicago",
+  "name": "St. Patrick's river dyeing",
+  "start": "2027-03-13",
+  "end": "2027-03-13",
+  "certainty": "usual",
+  "kind": "holiday",
+  "vibes": [
+   "nightlife"
+  ],
+  "intensity": 3,
+  "why": "The river turns green on the Saturday before St. Patrick's Day, most years.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "chicago:lollapalooza:2027-07-29",
+  "destinationId": "chicago",
+  "name": "Lollapalooza",
+  "start": "2027-07-29",
+  "end": "2027-08-01",
+  "certainty": "usual",
+  "kind": "event",
+  "vibes": [
+   "festival"
+  ],
+  "intensity": 5,
+  "why": "Four days in Grant Park, usually late July or early August. 2027 dates are not out yet.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "louisville:kentucky-derby:2027-04-29",
+  "destinationId": "louisville",
+  "name": "Kentucky Derby",
+  "start": "2027-04-29",
+  "end": "2027-05-01",
+  "certainty": "usual",
+  "kind": "event",
+  "vibes": [
+   "sports",
+   "mixed"
+  ],
+  "intensity": 4,
+  "why": "Run on the first Saturday in May, which is May 1 in 2027.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "indianapolis:indy-500:2027-05-28",
+  "destinationId": "indianapolis",
+  "name": "Indy 500",
+  "start": "2027-05-28",
+  "end": "2027-05-30",
+  "certainty": "usual",
+  "kind": "event",
+  "vibes": [
+   "sports",
+   "mixed"
+  ],
+  "intensity": 4,
+  "why": "Run the Sunday before Memorial Day; the infield Snake Pit is the young crowd.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "lake-havasu:memorial-day-weekend:2027-05-28",
+  "destinationId": "lake-havasu",
+  "name": "Memorial Day weekend",
+  "start": "2027-05-28",
+  "end": "2027-05-31",
+  "certainty": "usual",
+  "kind": "holiday",
+  "vibes": [
+   "nightlife"
+  ],
+  "intensity": 4,
+  "why": "A big boat and pool party weekend most years.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "lake-of-the-ozarks:memorial-day-weekend:2027-05-28",
+  "destinationId": "lake-of-the-ozarks",
+  "name": "Memorial Day weekend",
+  "start": "2027-05-28",
+  "end": "2027-05-31",
+  "certainty": "usual",
+  "kind": "holiday",
+  "vibes": [
+   "nightlife"
+  ],
+  "intensity": 4,
+  "why": "A big boat and pool party weekend most years.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "miami:memorial-day-weekend:2027-05-28",
+  "destinationId": "miami",
+  "name": "Memorial Day weekend",
+  "start": "2027-05-28",
+  "end": "2027-05-31",
+  "certainty": "usual",
+  "kind": "holiday",
+  "vibes": [
+   "nightlife"
+  ],
+  "intensity": 3,
+  "why": "A big boat and pool party weekend most years.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "lake-havasu:fourth-of-july-weekend:2027-07-02",
+  "destinationId": "lake-havasu",
+  "name": "Fourth of July weekend",
+  "start": "2027-07-02",
+  "end": "2027-07-05",
+  "certainty": "usual",
+  "kind": "holiday",
+  "vibes": [
+   "nightlife",
+   "mixed"
+  ],
+  "intensity": 4,
+  "why": "July 4, 2027 is a Sunday, so the long weekend runs through Monday.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "lake-of-the-ozarks:fourth-of-july-weekend:2027-07-02",
+  "destinationId": "lake-of-the-ozarks",
+  "name": "Fourth of July weekend",
+  "start": "2027-07-02",
+  "end": "2027-07-05",
+  "certainty": "usual",
+  "kind": "holiday",
+  "vibes": [
+   "nightlife",
+   "mixed"
+  ],
+  "intensity": 4,
+  "why": "July 4, 2027 is a Sunday, so the long weekend runs through Monday.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "put-in-bay:fourth-of-july-weekend:2027-07-02",
+  "destinationId": "put-in-bay",
+  "name": "Fourth of July weekend",
+  "start": "2027-07-02",
+  "end": "2027-07-05",
+  "certainty": "usual",
+  "kind": "holiday",
+  "vibes": [
+   "nightlife",
+   "mixed"
+  ],
+  "intensity": 4,
+  "why": "July 4, 2027 is a Sunday, so the long weekend runs through Monday.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "nashville:fourth-of-july-weekend:2027-07-02",
+  "destinationId": "nashville",
+  "name": "Fourth of July weekend",
+  "start": "2027-07-02",
+  "end": "2027-07-05",
+  "certainty": "usual",
+  "kind": "holiday",
+  "vibes": [
+   "nightlife",
+   "mixed"
+  ],
+  "intensity": 4,
+  "why": "July 4, 2027 is a Sunday, so the long weekend runs through Monday.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "nashville:cma-fest:2027-06-03",
+  "destinationId": "nashville",
+  "name": "CMA Fest",
+  "start": "2027-06-03",
+  "end": "2027-06-06",
+  "certainty": "usual",
+  "kind": "event",
+  "vibes": [
+   "festival"
+  ],
+  "intensity": 4,
+  "why": "Four days of country shows downtown, usually early June.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "nashville:weekend-crowd-on-broadway:2027-02-01",
+  "destinationId": "nashville",
+  "name": "Weekend crowd on Broadway",
+  "start": "2027-02-01",
+  "end": "2027-08-31",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "nightlife"
+  ],
+  "intensity": 2,
+  "why": "Bachelorette parties and weekenders keep Lower Broadway busy year round.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "put-in-bay:summer-weekends:2027-06-01",
+  "destinationId": "put-in-bay",
+  "name": "Summer weekends",
+  "start": "2027-06-01",
+  "end": "2027-08-31",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "nightlife"
+  ],
+  "intensity": 2,
+  "why": "An island bar scene on Lake Erie, busiest on summer weekends.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "ocean-city-md:senior-week:2027-06-05",
+  "destinationId": "ocean-city-md",
+  "name": "Senior Week",
+  "start": "2027-06-05",
+  "end": "2027-06-20",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "mixed"
+  ],
+  "intensity": 4,
+  "why": "Recent high-school graduates from the Mid-Atlantic, many under 21.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "ocean-city-md:summer-on-the-boardwalk:2027-06-21",
+  "destinationId": "ocean-city-md",
+  "name": "Summer on the boardwalk",
+  "start": "2027-06-21",
+  "end": "2027-08-31",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "mixed",
+   "family"
+  ],
+  "intensity": 3,
+  "why": "A busy beach town all summer.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "panama-city-beach:summer-beach-season:2027-06-05",
+  "destinationId": "panama-city-beach",
+  "name": "Summer beach season",
+  "start": "2027-06-05",
+  "end": "2027-08-15",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "mixed",
+   "family"
+  ],
+  "intensity": 3,
+  "why": "Summer crowds, mostly families and groups of friends.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "destin:summer-beach-season:2027-06-05",
+  "destinationId": "destin",
+  "name": "Summer beach season",
+  "start": "2027-06-05",
+  "end": "2027-08-15",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "family",
+   "mixed"
+  ],
+  "intensity": 3,
+  "why": "Summer crowds, mostly families and groups of friends.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "myrtle-beach:summer-beach-season:2027-06-05",
+  "destinationId": "myrtle-beach",
+  "name": "Summer beach season",
+  "start": "2027-06-05",
+  "end": "2027-08-15",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "mixed",
+   "family"
+  ],
+  "intensity": 3,
+  "why": "Summer crowds, mostly families and groups of friends.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "gulf-shores:summer-beach-season:2027-06-05",
+  "destinationId": "gulf-shores",
+  "name": "Summer beach season",
+  "start": "2027-06-05",
+  "end": "2027-08-15",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "family"
+  ],
+  "intensity": 2,
+  "why": "Summer crowds, mostly families and groups of friends.",
+  "sourceIds": [
+   "editorial"
+  ]
+ },
+ {
+  "id": "san-diego:summer-beach-season:2027-06-05",
+  "destinationId": "san-diego",
+  "name": "Summer beach season",
+  "start": "2027-06-05",
+  "end": "2027-08-15",
+  "certainty": "usual",
+  "kind": "season",
+  "vibes": [
+   "mixed"
+  ],
+  "intensity": 2,
+  "why": "Summer crowds, mostly families and groups of friends.",
+  "sourceIds": [
+   "editorial"
+  ]
+ }
+]

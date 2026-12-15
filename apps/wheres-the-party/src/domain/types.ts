@@ -1,0 +1,69 @@
+// The shapes the app works with. The curated data lives in src/data/*.json and
+// is checked against these by src/domain/__tests__/dataset.test.ts.
+
+export type Vibe = 'college' | 'festival' | 'nightlife' | 'sports' | 'mixed' | 'family';
+
+/** "confirmed": dated by an organiser or official source. "usual": the pattern from past years. */
+export type Certainty = 'confirmed' | 'usual';
+
+export interface Area {
+  name: string;
+  lat: number;
+  lng: number;
+  /** Metres. */
+  radius: number;
+}
+
+export interface Destination {
+  id: string;
+  name: string;
+  state: string;
+  lat: number;
+  lng: number;
+  zoom: number;
+  /** Editorial "popular areas", shown on the stay map until enough people drop pins. */
+  areas: Area[];
+}
+
+export interface Period {
+  id: string;
+  destinationId: string;
+  name: string;
+  /** ISO dates, inclusive. */
+  start: string;
+  end: string;
+  certainty: Certainty;
+  kind: 'event' | 'season' | 'holiday';
+  vibes: Vibe[];
+  /** 1 (some buzz) to 5 (packed). */
+  intensity: number;
+  why: string;
+  sourceIds: string[];
+}
+
+export interface Source {
+  id: string;
+  title: string;
+  publisher: string;
+  url: string;
+  retrieved: string;
+}
+
+export type IntentLevel = 'interested' | 'planning' | 'going';
+
+export interface Intent {
+  level: IntentLevel;
+  /** geohash-6 cell of the pin, never the exact point. */
+  cell?: string;
+  updatedAt: number;
+}
+
+/** What the phone keeps. */
+export interface Doc {
+  version: 1;
+  /** Confirmed 18 or older on first run. */
+  adult: boolean;
+  saved: string[];
+  /** Keyed by intentKey(destinationId, weekStart). */
+  intents: Record<string, Intent>;
+}

@@ -96,6 +96,14 @@
       "tagline": "What's on tonight around you, on a map: dance nights, bar crawls, volunteering, shows and meetups, filtered by when, with directions a tap away.",
       "status": "building",
       "note": "The city events map, asked for by the owner on 2026-12-04 outside the list of nine. A proof of concept first: no server, free sources only (Ticketmaster with the person's own key, a nightly GitHub Actions job that reads public calendars per city, and calendar links people add). Plaintown is a working name. Built in the owner's events map conversation. Progress: apps/plaintown/PROGRESS.md"
+    },
+    {
+      "slug": "wheres-the-party",
+      "title": "Where's the Party",
+      "color": "#E2502F",
+      "tagline": "Pick the week you're free and see which U.S. destinations will be packed with people your age, and where in town they're staying.",
+      "status": "building",
+      "note": "Asked for by the owner on 2026-12-15 outside the list of nine; a proof of concept, nothing sold yet. Working name. Built in the owner's Where's the Party project. Progress: apps/wheres-the-party/PROGRESS.md"
     }
   ],
   "_apps_order_reason": "2026-11-11: the owner's order. Work them top-down, one app at a time, each to 'ready to test' (the bar in STUDIO.md, 'Apps'), ahead of all game work. Titles are working titles until each store name is chosen.",
