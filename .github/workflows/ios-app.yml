@@ -193,7 +193,7 @@ jobs:
         run: |
           set -euo pipefail
           sim_app="$(ls -d "$WORK"/sim/*.app | head -1)"
-          bundle="$(node -e 'console.log(require(process.argv[1]).expo.ios.bundleIdentifier)' "apps/$APP/app.json")"
+          bundle="$(node -e 'console.log(require(process.argv[1]).expo.ios.bundleIdentifier)' "$PWD/apps/$APP/app.json")"
           python3 tools/ios_ui_review.py --app "$sim_app" --bundle "$bundle" --out "$RUNNER_TEMP/review"
           cat "$RUNNER_TEMP/review/README.md" >> "$GITHUB_STEP_SUMMARY"
 
