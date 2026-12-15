@@ -695,12 +695,12 @@ async function main() {
     });
 
     await step('backup: one file with the document and every photo', async () => {
-      // The Rooms tab says so too, and its note leads to the backup section.
+      // The Rooms tab says so too, and its note leads to the backup section in Settings.
       await h.tab('Rooms');
       await h.expectText('gap-backup', /Not backed up/);
       await h.shot('27b-rooms-not-backed-up');
       await h.tap('gap-backup');
-      await h.visible('report-screen');
+      await h.visible('settings-screen');
       await page.waitForTimeout(900);
       const inView = await t('backup-now').first().evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; });
       assert.ok(inView, 'the note on the Rooms tab did not bring the backup section into view');
@@ -721,7 +721,7 @@ async function main() {
       assert.strictEqual(names.filter((n) => /_t\.jpg$/.test(n)).length, 6);
       assert.ok(!JSON.stringify(manifest).includes('pretend'), 'the backup carries Pro state');
       await h.expectText('last-backup', 'Last backed up today.');
-      await h.shot('28-report-backed-up');
+      await h.shot('28-settings-backed-up');
       await h.tab('Rooms');
       await h.gone('gap-backup');
       await h.exportScreen();
@@ -788,7 +788,7 @@ async function main() {
       await h.visible('welcome-intro');
       await h.onboard(['Kitchen']);
       await h.expectText('home-count', '1 room ready to fill');
-      await h.exportScreen();
+      await h.tab('Settings');
       // A file that is not a backup is refused and changes nothing.
       await h.upload('restore', path.join(FIXTURES, 'sofa.jpg'));
       assert.match(await h.dialogText(), /That backup could not be restored/);
@@ -846,6 +846,7 @@ async function main() {
     });
 
     await step('backup: the video goes in it too', async () => {
+      await h.tab('Settings');
       const [download] = await Promise.all([page.waitForEvent('download'), h.tap('backup-now')]);
       const files = unzipSync(new Uint8Array(fs.readFileSync(await download.path())));
       const names = Object.keys(files);
@@ -986,6 +987,7 @@ async function main() {
       const [sheet] = await Promise.all([page.waitForEvent('download'), h.tap('make-csv')]);
       const sheetRows = fs.readFileSync(await sheet.path(), 'utf8').trimEnd().split('\r\n');
       assert.strictEqual(sheetRows.length, 22, `expected a header and 21 items, got ${sheetRows.length} rows`);
+      await h.tab('Settings');
       const [fullDownload] = await Promise.all([page.waitForEvent('download'), h.tap('backup-now')]);
       const fullZip = path.join(SHOTS, 'free-full-backup.zip');
       await fullDownload.saveAs(fullZip);
@@ -1019,7 +1021,7 @@ async function main() {
       await h.tap('erase-everything');
       await h.confirm();
       await h.onboard(['Kitchen']);
-      await h.exportScreen();
+      await h.tab('Settings');
       await h.upload('restore', fullZip);
       assert.match(await h.dialogText(), /The backup holds 21 items in 5 rooms/);
       await h.confirm();
@@ -1179,7 +1181,7 @@ async function main() {
       assert.strictEqual(await t('answer-insurer').first().inputValue(), '', 'the second place took the first place’s insurer');
       await h.answerQuestion('insurer', 'Lakeside Mutual');
       await h.answerQuestion('policyNumber', null);
-      await h.expectText('report-place', /This report is for Lake cabin only\. Each place has its own\./);
+      await h.expectText('report-place', /For Lake cabin only\./);
       await h.expectText('detail-homeName', /Lake cabin/);
       await h.expectText('detail-address', /Not added/);
       await h.tap('report-change-place');
@@ -1280,6 +1282,7 @@ async function main() {
       const rowCount = await reportPage.evaluate(() => document.querySelectorAll('table.list tbody tr').length);
       assert.ok(rowCount > 650, `only ${rowCount} rows in the large report`);
       await reportPage.close();
+      await h.tab('Settings');
       t0 = Date.now();
       const [download] = await Promise.all([page.waitForEvent('download'), h.tap('backup-now')]);
       timings.heavyBackupMs = Date.now() - t0;
@@ -1309,6 +1312,7 @@ async function main() {
         await k.visible('question-ownerName');
         await k.shot(`${v.label}-07a-report-question`);
         await k.exportScreen();
+        await k.tab('Settings');
         await k.upload('restore', backupZip);
         await k.confirm();
         await k.confirm();

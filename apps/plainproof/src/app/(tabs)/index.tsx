@@ -120,7 +120,7 @@ export default function RoomsTab() {
                   accessibilityRole="button"
                   accessibilityLabel={backup === 'never' ? 'This inventory has not been backed up' : 'There are changes since the last backup'}
                   hitSlop={6}
-                  onPress={() => router.push({ pathname: '/report', params: { show: 'backup', at: String(Date.now()) } })}
+                  onPress={() => router.push({ pathname: '/settings', params: { show: 'backup', at: String(Date.now()) } })}
                   style={chip}>
                   <Icon name="backup" size={11} color={c.amber} />
                   <Text style={[type.caption, { color: c.amber, fontWeight: '600' }]}>{backup === 'never' ? 'Not backed up' : 'Backup out of date'}</Text>
