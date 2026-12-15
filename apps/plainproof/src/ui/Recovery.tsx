@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { DEVICE } from '@/platform/device';
+import { DEVICE, STORE } from '@/platform/device';
 import { emptyDoc } from '@/domain/doc';
 import { libraryOf } from '@/domain/library';
 import { plural } from '@/domain/selectors';
@@ -55,7 +55,7 @@ export function RecoveryScreen() {
         title={tooNew ? 'Update Plainproof to open your inventory' : 'Your inventory couldn’t be opened'}
         body={
           tooNew
-            ? 'It was saved by a newer version of the app. Update Plainproof from the App Store; nothing has been changed.'
+            ? `It was saved by a newer version of the app. Update Plainproof from ${STORE}; nothing has been changed.`
             : `The saved file is on this ${DEVICE} but could not be read. Nothing has been changed or saved over it. Restore your latest backup to carry on.`
         }
         action={

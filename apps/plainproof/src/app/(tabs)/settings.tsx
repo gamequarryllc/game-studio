@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Platform, ScrollView, Switch, Text, View } from 'react-native';
 
-import { DEVICE } from '@/platform/device';
+import { DEVICE, FEATURES, STORE, STORE_ACCOUNT } from '@/platform/device';
 import { setCurrency } from '@/domain/actions';
 import { relativeDay } from '@/domain/dates';
 import { mapDocs, totalItems } from '@/domain/library';
@@ -172,7 +172,7 @@ export default function SettingsTab() {
 
   const restorePurchase = async () => {
     if (!proState.storeOpen) {
-      await notify('Purchases aren’t switched on in this build', `There is nothing to restore here. In the App Store version this brings back Pro on a new ${DEVICE}.`);
+      await notify('Purchases aren’t switched on in this build', `There is nothing to restore here. In the ${STORE} version this brings back Pro on a new ${DEVICE}.`);
       return;
     }
     const result = await pro.restore();
@@ -180,9 +180,9 @@ export default function SettingsTab() {
       success();
       await notify('Pro is back', 'Thank you. The item limit is gone.');
     } else if (result === 'nothing') {
-      await notify('No purchase found', 'This Apple Account hasn’t bought Plainproof Pro.');
+      await notify('No purchase found', `This ${STORE_ACCOUNT} hasn’t bought Plainproof Pro.`);
     } else {
-      await notify('The App Store couldn’t be reached', 'Check your connection and try again.');
+      await notify(`${STORE} couldn’t be reached`, 'Check your connection and try again.');
     }
   };
 
@@ -244,6 +244,8 @@ export default function SettingsTab() {
       </Card>
       <Footnote>{`Only Plainproof can open a backup. Email it to yourself so it isn’t only on this ${DEVICE}.`}</Footnote>
       <Card style={{ marginTop: space.m }}>
+        {FEATURES.icloudBackup ? (
+          <>
         <FormRow label="Back up to iCloud Drive">
           <Switch testID="icloud-backup" accessibilityLabel="Back up to iCloud Drive by itself" value={cloud.on} onValueChange={(on) => void toggleCloud(on)} {...switchColors} />
         </FormRow>
@@ -260,11 +262,15 @@ export default function SettingsTab() {
           </>
         ) : null}
         <Divider />
+          </>
+        ) : null}
         <Row testID="restore" title="Restore from a backup" tint onPress={restore} />
       </Card>
-      <Text testID="icloud-status" style={[type.footnote, { color: cloud.on && (cloud.problem || !cloud.bookmark) ? c.amber : c.ink2, marginHorizontal: space.xl + space.l, marginTop: space.s }]}>
-        {cloudLine ?? 'Saves a backup to your iCloud Drive after each change.'}
-      </Text>
+      {FEATURES.icloudBackup ? (
+        <Text testID="icloud-status" style={[type.footnote, { color: cloud.on && (cloud.problem || !cloud.bookmark) ? c.amber : c.ink2, marginHorizontal: space.xl + space.l, marginTop: space.s }]}>
+          {cloudLine ?? 'Saves a backup to your iCloud Drive after each change.'}
+        </Text>
+      ) : null}
 
       <SectionLabel>Reminders</SectionLabel>
       <Card>

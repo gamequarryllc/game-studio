@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DEVICE } from '@/platform/device';
+import { DEVICE, STORE, STORE_ACCOUNT } from '@/platform/device';
 import { totalItems } from '@/domain/library';
 import { FREE_ITEM_LIMIT } from '@/domain/limits';
 import { success } from '@/platform/haptics';
@@ -65,7 +65,7 @@ export default function ProScreen() {
     } else if (result === 'pending') {
       await notify('Waiting for approval', `Pro unlocks on this ${DEVICE} as soon as the purchase is approved.`);
     } else if (result === 'unavailable') {
-      await notify('The App Store couldn’t be reached', 'Plainproof Pro can’t be bought right now. Check your connection and try again.');
+      await notify(`${STORE} couldn’t be reached`, 'Plainproof Pro can’t be bought right now. Check your connection and try again.');
     } else if (result === 'failed') {
       await notify('The purchase didn’t go through', 'You have not been charged. Try again in a moment.');
     }
@@ -74,7 +74,7 @@ export default function ProScreen() {
   const restore = async () => {
     if (await previewing()) return;
     if (!state.storeOpen) {
-      await notify(NO_STORE_TITLE, `There is nothing to restore here. In the App Store version this brings back Pro on a new ${DEVICE}.`);
+      await notify(NO_STORE_TITLE, `There is nothing to restore here. In the ${STORE} version this brings back Pro on a new ${DEVICE}.`);
       return;
     }
     const result = await pro.restore();
@@ -82,9 +82,9 @@ export default function ProScreen() {
       success();
       close();
     } else if (result === 'nothing') {
-      await notify('No purchase found', 'This Apple Account hasn’t bought Plainproof Pro.');
+      await notify('No purchase found', `This ${STORE_ACCOUNT} hasn’t bought Plainproof Pro.`);
     } else {
-      await notify('The App Store couldn’t be reached', 'Check your connection and try again.');
+      await notify(`${STORE} couldn’t be reached`, 'Check your connection and try again.');
     }
   };
 
@@ -118,7 +118,7 @@ export default function ProScreen() {
           <View style={{ marginTop: space.xxl + space.xs, gap: space.xs }}>
             <Button testID="pro-buy" label={price ? `Unlock Pro · ${price}` : 'Unlock Pro'} busy={state.busy} onPress={buy} />
             <Button testID="pro-restore" label="Restore purchase" kind="plain" disabled={state.busy} onPress={restore} />
-            <Text style={[type.footnote, { color: c.ink2, textAlign: 'center' }]}>One payment through the App Store.</Text>
+            <Text style={[type.footnote, { color: c.ink2, textAlign: 'center' }]}>{`One payment through ${STORE}.`}</Text>
           </View>
         )}
       </ScrollView>

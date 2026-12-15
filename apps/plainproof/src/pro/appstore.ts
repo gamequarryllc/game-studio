@@ -3,10 +3,13 @@ import { Platform } from 'react-native';
 
 import { PRODUCT_ID } from './config';
 
-// Buying and restoring Pro, straight from the App Store on the iPhone (StoreKit,
-// through expo-iap). There is no server in between and no account: Apple signs
-// each purchase and the iPhone checks the signature itself, so the app sends
-// nothing anywhere. The web preview has a stand-in that sells nothing: appstore.web.ts.
+// Buying and restoring Pro, straight from the store on the device: the App Store
+// (StoreKit) on iPhone and iPad, Google Play Billing on Android, both through
+// expo-iap with the same product id. There is no server in between and no account:
+// the store signs each purchase and the device checks it, so the app sends nothing
+// anywhere. On Android a purchase is acknowledged (finishTransaction) or Google
+// refunds it after three days. The web preview has a stand-in that sells nothing:
+// appstore.web.ts.
 
 type Iap = typeof import('expo-iap');
 type Purchase = import('expo-iap').Purchase;
@@ -24,9 +27,9 @@ let productFound = false;
 let waiting: ((result: BuyResult) => void) | null = null;
 let tellOwned: (owned: boolean) => void = () => {};
 
-/** Expo Go has no StoreKit module, so nothing can be bought there. */
+/** Expo Go has no store module, so nothing can be bought there. */
 export function storeAvailable(): boolean {
-  return Platform.OS === 'ios' && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+  return (Platform.OS === 'ios' || Platform.OS === 'android') && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
 }
 
 function finish(result: BuyResult) {
@@ -83,7 +86,12 @@ export async function startStore(onChange: (owned: boolean) => void): Promise<{ 
   // Loaded here, not at the top of the file: Expo Go has no StoreKit module, and loading it there would stop the app.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const mod = require('expo-iap') as Iap;
-  await mod.initConnection();
+  try {
+    await mod.initConnection();
+  } catch {
+    // No store to talk to (an Android test copy installed from a file, not from Google Play): nothing to buy here.
+    return { owned: null, price: null };
+  }
   iap = mod;
   mod.purchaseUpdatedListener((purchase) => void settle(purchase));
   mod.purchaseErrorListener((error) => {
@@ -121,7 +129,7 @@ export async function buy(): Promise<BuyResult> {
   return new Promise<BuyResult>((resolve) => {
     waiting = resolve;
     store
-      .requestPurchase({ request: { apple: { sku: PRODUCT_ID } }, type: 'in-app' })
+      .requestPurchase({ request: { apple: { sku: PRODUCT_ID }, google: { skus: [PRODUCT_ID] } }, type: 'in-app' })
       .then((result) => {
         const purchase = Array.isArray(result) ? result[0] : result;
         if (purchase) void settle(purchase);

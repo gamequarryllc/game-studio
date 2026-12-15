@@ -1,0 +1,176 @@
+name: Android app build
+
+# Builds a studio app (an Expo project in apps/) for Android on Ubuntu: a test APK for arm64 phones, signed with a
+# key that stays the same from build to build, so each new copy installs over the last. The version code is the run
+# number. Nothing here uploads to Google Play or submits anything.
+#
+#   apk         Builds the APK and keeps it as the run's artifact (Actions > this run > Artifacts).
+#   ui-review   Also photographs it on the Android Emulator, a phone and a tablet, light and dark
+#               (tools/android_ui_review.sh). A second, small job commits the pictures (JPEGs only) to
+#               apps/<app>/review-android/ on the branch it ran on (never main).
+#
+# Started by hand, or by a push to a branch named <app>-android (for example plainproof-android), which runs
+# ui-review in the playtest flavor for that app. Pushes the workflow itself makes don't start it again.
+
+on:
+  push:
+    branches: ["*-android"]
+    paths: ["apps/**", "tools/android_*", ".github/workflows/android.yml", "!apps/*/review/**", "!apps/*/review-android/**"]
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "App folder name in apps/, e.g. plainproof"
+        required: true
+        type: string
+      mode:
+        description: "apk = test APK; ui-review = APK plus emulator pictures"
+        required: true
+        type: choice
+        options: [apk, ui-review]
+        default: apk
+      flavor:
+        description: "playtest = with the Developer section (pretend Pro, sample data); release = store build"
+        required: true
+        type: choice
+        options: [playtest, release]
+        default: playtest
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref_name }}-${{ inputs.mode || 'push' }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      app: ${{ steps.pick.outputs.app }}
+      mode: ${{ steps.pick.outputs.mode }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Pick the app and the mode
+        id: pick
+        env:
+          IN_APP: ${{ inputs.app }}
+          IN_MODE: ${{ inputs.mode }}
+          IN_FLAVOR: ${{ inputs.flavor }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            IN_APP="${GITHUB_REF_NAME%-android}"; IN_MODE="ui-review"; IN_FLAVOR="playtest"
+          fi
+          case "$IN_APP" in *[!a-z0-9-]*|"") echo "::error::Bad app name"; exit 1;; esac
+          [ -f "apps/$IN_APP/app.json" ] || { echo "::error::No app at apps/$IN_APP"; exit 1; }
+          case "$IN_MODE" in apk|ui-review) ;; *) echo "::error::Bad mode"; exit 1;; esac
+          case "$IN_FLAVOR" in playtest|release) ;; *) echo "::error::Bad flavor"; exit 1;; esac
+          if [ "$IN_MODE" = "ui-review" ] && [ "$GITHUB_REF_NAME" = "main" ]; then echo "::error::Run ui-review from a work branch: the pictures are committed to it"; exit 1; fi
+          { echo "app=$IN_APP"; echo "mode=$IN_MODE"; echo "flavor=$IN_FLAVOR"; } >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/${{ steps.pick.outputs.app }}/package-lock.json
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Build the APK
+        id: build
+        env:
+          APP: ${{ steps.pick.outputs.app }}
+          FLAVOR: ${{ steps.pick.outputs.flavor }}
+          BUILD_NUMBER: ${{ github.run_number }}
+          WORK: ${{ runner.temp }}/android-app
+          EXPO_NO_TELEMETRY: "1"
+        run: |
+          set -euo pipefail
+          bash tools/android_app_build.sh "$APP" 2>&1 | tee "$RUNNER_TEMP/android_build.txt"
+          apk="$(ls "$WORK"/*.apk | head -1)"
+          echo "apk=$apk" >> "$GITHUB_OUTPUT"
+          {
+            echo "### $APP Android ($FLAVOR), version code $BUILD_NUMBER"
+            echo '```'
+            grep -E "^(package:|Signer #1|size:|== OK)" "$RUNNER_TEMP/android_build.txt" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.pick.outputs.app }}-android-${{ github.run_number }}
+          path: ${{ steps.build.outputs.apk }}
+          retention-days: 30
+
+      - name: Let the emulator use KVM
+        if: steps.pick.outputs.mode == 'ui-review'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Photograph it on a phone and a tablet
+        if: steps.pick.outputs.mode == 'ui-review'
+        env:
+          APP: ${{ steps.pick.outputs.app }}
+          APK: ${{ steps.build.outputs.apk }}
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          package="$(node -e 'console.log(require(process.argv[1]).expo.android.package)' "apps/$APP/app.json")"
+          scheme="$(node -e 'console.log(require(process.argv[1]).expo.scheme)' "apps/$APP/app.json")"
+          bash tools/android_ui_review.sh "$APK" "$package" "$scheme" "$RUNNER_TEMP/review"
+          cat "$RUNNER_TEMP/review/README.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the pictures
+        if: always() && steps.pick.outputs.mode == 'ui-review'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-review-android-${{ steps.pick.outputs.app }}
+          path: ${{ runner.temp }}/review
+          retention-days: 14
+
+  # Only the pictures: no build tools and no app code run here, and only JPEGs and the README are committed.
+  review-commit:
+    needs: build
+    if: needs.build.outputs.mode == 'ui-review'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the branch
+        uses: actions/checkout@v4
+
+      - name: Get the pictures
+        uses: actions/download-artifact@v4
+        with:
+          name: ui-review-android-${{ needs.build.outputs.app }}
+          path: ${{ runner.temp }}/review
+
+      - name: Commit them to the branch
+        env:
+          APP: ${{ needs.build.outputs.app }}
+          SRC: ${{ runner.temp }}/review
+        run: |
+          set -euo pipefail
+          dest="apps/$APP/review-android"
+          rm -rf "$dest"; mkdir -p "$dest"
+          find "$SRC" -maxdepth 1 -type f \( -name '*.jpg' -o -name 'README.md' \) -exec cp {} "$dest/" \;
+          git config user.name "Game Quarry LLC"
+          git config user.email "gamequarryllc@users.noreply.github.com"
+          git add "$dest"
+          git commit -m "$APP: Android emulator review pictures (run ${{ github.run_number }})" || exit 0
+          for i in 1 2 3; do
+            git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0
+            sleep 5
+          done
+          exit 1
