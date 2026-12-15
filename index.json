@@ -1,5 +1,5 @@
 {
- "updated": 1797210011014,
+ "updated": 1797317034074,
  "cities": [
   {
    "id": "tampa",
@@ -7,7 +7,7 @@
    "lat": 27.9506,
    "lng": -82.4572,
    "radiusKm": 40,
-   "count": 6,
+   "count": 7,
    "sources": [
     {
      "name": "Tampa Bay Dancing",
@@ -17,7 +17,7 @@
     {
      "name": "Tampa Bay History Center",
      "ok": true,
-     "count": 6
+     "count": 7
     },
     {
      "name": "Tampa Bay Swing (Meetup)",
