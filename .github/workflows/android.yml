@@ -126,8 +126,8 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          package="$(node -e 'console.log(require(process.argv[1]).expo.android.package)' "apps/$APP/app.json")"
-          scheme="$(node -e 'console.log(require(process.argv[1]).expo.scheme)' "apps/$APP/app.json")"
+          package="$(node -e 'console.log(require(process.argv[1]).expo.android.package)' "$PWD/apps/$APP/app.json")"
+          scheme="$(node -e 'console.log(require(process.argv[1]).expo.scheme)' "$PWD/apps/$APP/app.json")"
           bash tools/android_ui_review.sh "$APK" "$package" "$scheme" "$RUNNER_TEMP/review"
           cat "$RUNNER_TEMP/review/README.md" >> "$GITHUB_STEP_SUMMARY"
 
