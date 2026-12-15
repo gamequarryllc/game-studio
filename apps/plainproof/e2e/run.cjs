@@ -1156,6 +1156,15 @@ async function main() {
       await h.tap('place-add');
       await h.answer('Lake cabin');
       await h.choose('Rental property');
+      // Then it asks which rooms it has, with rooms that fit a rental: the usual four picked, more to add.
+      await h.visible('place-rooms');
+      await h.visible('pick-Owner’s closet');
+      await h.expectText('place-rooms-done', 'Add with 4 rooms');
+      await h.tap('pick-Garage');
+      await h.expectText('place-rooms-done', 'Add with 5 rooms');
+      await h.shot('39a-place-rooms');
+      await h.tap('pick-Garage');
+      await h.tap('place-rooms-done');
       await h.gone('places-screen');
       await h.visible('rooms-screen');
       await h.expectText('folder-label', /^lake cabin$/i);

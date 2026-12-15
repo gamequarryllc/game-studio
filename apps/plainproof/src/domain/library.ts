@@ -1,6 +1,6 @@
 import { DocError, cleanText, emptyDoc, filesInUse, parseDoc, photoIdsInUse } from './doc';
 import { isSafeId, newId } from './ids';
-import { addRooms, type RoomSeed } from './actions';
+import { SUGGESTED_ROOMS, addRooms, type RoomSeed } from './actions';
 import { itemTotalCents } from './selectors';
 import { LIMITS, type Doc, type Id } from './types';
 
@@ -112,37 +112,82 @@ export function placeName(place: Place): string {
   return place.doc.profile.homeName || (place.kind === 'home' ? 'Household' : PLACE_KIND_LABELS[place.kind]);
 }
 
-/** A few rooms to start a new place with, so its drawer is never empty. They can be renamed or deleted. */
-export const STARTER_ROOMS: Record<PlaceKind, readonly RoomSeed[]> = {
-  home: [
-    { name: 'Living room', icon: 'sofa' },
-    { name: 'Kitchen', icon: 'kitchen' },
-    { name: 'Bedroom', icon: 'bed' },
-    { name: 'Bathroom', icon: 'bath' },
-  ],
-  rental: [
-    { name: 'Living room', icon: 'sofa' },
-    { name: 'Kitchen', icon: 'kitchen' },
-    { name: 'Bedroom', icon: 'bed' },
-    { name: 'Bathroom', icon: 'bath' },
-  ],
-  office: [
-    { name: 'Office', icon: 'desk' },
-    { name: 'Front desk', icon: 'hall' },
-    { name: 'Storage room', icon: 'storage' },
-  ],
-  storage: [{ name: 'Unit', icon: 'box' }],
-  other: [{ name: 'Main room', icon: 'box' }],
+/**
+ * The rooms a new place offers to start with, by kind of place, and which of them
+ * start picked. A home offers the same rooms as the first-run setup; every other kind
+ * has a short list of its own. The person can add their own on top.
+ */
+export const PLACE_ROOM_CHOICES: Record<PlaceKind, { rooms: readonly RoomSeed[]; picked: readonly string[] }> = {
+  home: {
+    rooms: SUGGESTED_ROOMS,
+    picked: ['Living room', 'Kitchen', 'Bedroom', 'Bathroom'],
+  },
+  rental: {
+    rooms: [
+      { name: 'Living room', icon: 'sofa' },
+      { name: 'Kitchen', icon: 'kitchen' },
+      { name: 'Bedroom', icon: 'bed' },
+      { name: 'Bathroom', icon: 'bath' },
+      { name: 'Second bedroom', icon: 'bed' },
+      { name: 'Dining area', icon: 'dining' },
+      { name: 'Laundry', icon: 'laundry' },
+      { name: 'Owner’s closet', icon: 'storage' },
+      { name: 'Garage', icon: 'garage' },
+      { name: 'Patio and yard', icon: 'outdoor' },
+    ],
+    picked: ['Living room', 'Kitchen', 'Bedroom', 'Bathroom'],
+  },
+  office: {
+    rooms: [
+      { name: 'Office', icon: 'desk' },
+      { name: 'Front desk', icon: 'hall' },
+      { name: 'Storage room', icon: 'storage' },
+      { name: 'Meeting room', icon: 'dining' },
+      { name: 'Break room', icon: 'kitchen' },
+      { name: 'Shop floor', icon: 'box' },
+      { name: 'Workshop', icon: 'garage' },
+      { name: 'Server closet', icon: 'storage' },
+    ],
+    picked: ['Office', 'Front desk', 'Storage room'],
+  },
+  storage: {
+    rooms: [
+      { name: 'Unit', icon: 'box' },
+      { name: 'Second unit', icon: 'box' },
+      { name: 'Shelves', icon: 'storage' },
+      { name: 'Furniture', icon: 'sofa' },
+      { name: 'Vehicle bay', icon: 'garage' },
+    ],
+    picked: ['Unit'],
+  },
+  other: {
+    rooms: [
+      { name: 'Main room', icon: 'box' },
+      { name: 'Garage', icon: 'garage' },
+      { name: 'Shed', icon: 'outdoor' },
+      { name: 'Workshop', icon: 'garage' },
+      { name: 'Boat or RV', icon: 'box' },
+      { name: 'Outdoors', icon: 'outdoor' },
+    ],
+    picked: ['Main room'],
+  },
 };
 
+/** The rooms a new place starts with when nobody picks: the ones its kind starts picked. */
+export function starterRooms(kind: PlaceKind): RoomSeed[] {
+  const { rooms, picked } = PLACE_ROOM_CHOICES[kind];
+  return rooms.filter((r) => picked.includes(r.name));
+}
+
 /** Adds a place and makes it the current one. It takes the currency and the owner's name from the place before it. */
-export function addPlace(lib: Library, name: string, kind: PlaceKind, now: number): { library: Library; placeId: Id | null } {
+/** `rooms` are the rooms it starts with; without them it gets the ones its kind starts picked, so its drawer is never empty. */
+export function addPlace(lib: Library, name: string, kind: PlaceKind, now: number, rooms?: readonly RoomSeed[]): { library: Library; placeId: Id | null } {
   const clean = cleanText(name, LIMITS.name);
   if (clean === '' || lib.places.length >= MAX_PLACES) return { library: lib, placeId: null };
   const from = currentDoc(lib);
   let doc = emptyDoc(now, from.settings.currency);
   doc = { ...doc, profile: { ...doc.profile, homeName: clean, ownerName: from.profile.ownerName }, meta: { ...doc.meta, onboarded: true } };
-  doc = addRooms(doc, STARTER_ROOMS[kind], now);
+  doc = addRooms(doc, rooms && rooms.length > 0 ? rooms : starterRooms(kind), now);
   const id = newId();
   return { library: { ...lib, currentId: id, places: [...lib.places, { id, kind, doc }] }, placeId: id };
 }

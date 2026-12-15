@@ -232,6 +232,7 @@ async function main() {
       await h.tap('place-add');
       await h.answer(name);
       await h.choose(kind);
+      await h.tap('place-rooms-done');
       await h.gone('places-screen');
       await h.tap('add-item');
       await h.quickAdd(thing, worth);

@@ -1,8 +1,10 @@
-import { addItem, addRooms, emptyDraft, updateProfile } from '../actions';
+import { SUGGESTED_ROOMS, addItem, addRooms, emptyDraft, updateProfile } from '../actions';
 import { DocError, emptyDoc, serializeDoc } from '../doc';
 import {
   FREE_PLACE_LIMIT,
   MAX_PLACES,
+  PLACE_KINDS,
+  PLACE_ROOM_CHOICES,
   addPlace,
   canAddPlace,
   currentDoc,
@@ -71,6 +73,27 @@ describe('places', () => {
     expect(currentDoc(addPlace(lib, 'Unit 12', 'storage', NOW).library).rooms).toHaveLength(1);
     // The first place is untouched.
     expect(library.places[0].doc).toBe(lib.places[0].doc);
+  });
+
+  it('adds a place with the rooms picked for it', () => {
+    const lib = libraryOf(home());
+    const picked = [{ name: 'Break room', icon: 'kitchen' as const }, { name: 'Loading dock', icon: 'box' as const }];
+    expect(currentDoc(addPlace(lib, 'Shop', 'office', NOW, picked).library).rooms.map((r) => r.name)).toEqual(['Break room', 'Loading dock']);
+    // Nothing picked: the kind's usual rooms, so the drawer is never empty.
+    expect(currentDoc(addPlace(lib, 'Shop', 'office', NOW, []).library).rooms).toHaveLength(3);
+  });
+
+  it('offers each kind of place its own rooms, with the picked ones among them', () => {
+    for (const kind of PLACE_KINDS) {
+      const { rooms, picked } = PLACE_ROOM_CHOICES[kind];
+      const names = rooms.map((r) => r.name);
+      expect(new Set(names).size).toBe(names.length);
+      expect(picked.length).toBeGreaterThan(0);
+      for (const name of picked) expect(names).toContain(name);
+    }
+    expect(PLACE_ROOM_CHOICES.home.rooms).toBe(SUGGESTED_ROOMS);
+    const others = PLACE_KINDS.filter((k) => k !== 'home').map((k) => PLACE_ROOM_CHOICES[k].rooms.map((r) => r.name).join());
+    expect(new Set(others).size).toBe(others.length);
   });
 
   it('refuses a place with no name, and stops at the most it holds', () => {
