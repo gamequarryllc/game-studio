@@ -1,10 +1,12 @@
 import { Stack, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   PLACE_KINDS,
   PLACE_KIND_LABELS,
+  PLACE_ROOM_CHOICES,
   addPlace,
   canAddPlace,
   placeSummaries,
@@ -24,8 +26,10 @@ import { CabinetArt } from '@/ui/CabinetArt';
 import { ask, choose, confirm } from '@/ui/dialogs';
 import { Icon, type IconName } from '@/ui/Icon';
 import { PickSheetHost, pick } from '@/ui/PickSheet';
-import { BarButton } from '@/ui/kit';
-import { space, type, useTheme } from '@/ui/theme';
+import { BarButton, Button } from '@/ui/kit';
+import { RoomTiles, roomCountLabel, useRoomPicker } from '@/ui/RoomPicker';
+import { HAIRLINE, space, type, useTheme } from '@/ui/theme';
+import type { RoomSeed } from '@/domain/actions';
 
 // Every place the app keeps, each one a file cabinet. Tapping a cabinet opens
 // its drawer (the Rooms tab). The free version keeps one place; Pro adds more.
@@ -49,6 +53,8 @@ export default function PlacesScreen() {
   const library = useLibrary();
   const { isPro } = usePro();
   const places = placeSummaries(library);
+  // A new place, named and given a kind, while its rooms are being picked.
+  const [draft, setDraft] = useState<{ name: string; kind: PlaceKind } | null>(null);
   const mayAdd = canAddPlace(library, isPro);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -67,10 +73,27 @@ export default function PlacesScreen() {
     if (!name?.trim()) return;
     const kind = await pickKind(null);
     if (!kind) return;
-    store.updateLibrary((lib, now) => addPlace(lib, name, kind, now).library);
+    setDraft({ name, kind });
+  };
+
+  /** Adds the new place with the rooms picked; with none, it gets its kind's usual few. */
+  const create = (rooms?: readonly RoomSeed[]) => {
+    if (!draft) return;
+    const { name, kind } = draft;
+    store.updateLibrary((lib, now) => addPlace(lib, name, kind, now, rooms).library);
     success();
     close();
   };
+
+  if (draft) {
+    return (
+      <View style={{ flex: 1, backgroundColor: c.paper }}>
+        <Stack.Screen options={{ title: draft.name, headerLeft: () => <BarButton testID="place-rooms-back" label="Back" onPress={() => setDraft(null)} /> }} />
+        <PlaceRooms key={draft.kind} kind={draft.kind} onDone={create} />
+        <PickSheetHost />
+      </View>
+    );
+  }
 
   const more = async (place: PlaceSummary) => {
     const what = await choose<'rename' | 'kind' | 'delete'>({
@@ -174,7 +197,30 @@ export default function PlacesScreen() {
   );
 }
 
+/** "Which rooms does it have?" for a new place: the first-run room picker, with the rooms that fit its kind. */
+function PlaceRooms({ kind, onDone }: { kind: PlaceKind; onDone: (rooms?: readonly RoomSeed[]) => void }) {
+  const { c } = useTheme();
+  const insets = useSafeAreaInsets();
+  const rooms = useRoomPicker(PLACE_ROOM_CHOICES[kind].rooms, PLACE_ROOM_CHOICES[kind].picked);
+  return (
+    <>
+      <ScrollView testID="place-rooms" contentContainerStyle={{ padding: space.xl }}>
+        <Text accessibilityRole="header" style={[type.title, { color: c.ink }]}>
+          Which rooms does it have?
+        </Text>
+        <Text style={[type.body, { color: c.ink2, marginTop: space.s }]}>You can change these later.</Text>
+        <RoomTiles state={rooms} />
+      </ScrollView>
+      <View style={[styles.footer, { paddingBottom: insets.bottom + space.l, borderTopColor: c.rule, backgroundColor: c.paper }]}>
+        <Button testID="place-rooms-done" label={roomCountLabel(rooms.picked.size, 'Add with')} disabled={rooms.picked.size === 0} onPress={() => onDone(rooms.seeds)} />
+        <Button testID="place-rooms-skip" label="Skip" kind="plain" onPress={() => onDone()} />
+      </View>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
+  footer: { paddingHorizontal: space.xl, paddingTop: space.l, borderTopWidth: HAIRLINE },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -space.s },
   cell: { width: '50%', padding: space.s },
   tile: { borderRadius: 16, borderWidth: 1.5, paddingHorizontal: space.m, paddingTop: space.m, paddingBottom: space.l, alignItems: 'center', gap: 4 },
