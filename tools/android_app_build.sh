@@ -83,6 +83,11 @@ cp "$apk" "$out"
 # What is inside: the package, the version code and that it is signed.
 tools_dir="$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -1)"
 "$tools_dir/aapt2" dump badging "$out" 2>/dev/null | head -1 || true
-"$tools_dir/apksigner" verify --print-certs "$out" | grep -E 'Signer #1 certificate (DN|SHA-256)' || { echo "The APK is not signed" >&2; exit 1; }
+echo "build tools: $tools_dir"
+if ! signed="$("$tools_dir/apksigner" verify --print-certs "$out" 2>&1)"; then
+  echo "$signed" >&2
+  echo "The APK is not signed" >&2; exit 1
+fi
+echo "$signed" | grep -iE 'certificate (DN|SHA-256)' | head -2 | sed 's/^/Signer #1 /' || true
 echo "size: $(du -h "$out" | cut -f1)"
 say "OK: $out"
