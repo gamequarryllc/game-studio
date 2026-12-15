@@ -35,7 +35,8 @@
     "history",
     "nativeMessaging",
     "background",
-    "debugger"
+    "debugger",
+    "search"
   ],
   "host_permissions": [
     "<all_urls>"

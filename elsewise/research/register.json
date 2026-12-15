@@ -2431,6 +2431,67 @@
         }
       ],
       "added": "2026-12-13"
+    },
+    {
+      "id": "search-entry",
+      "area": "Search behaviour",
+      "finding": "A search's results address shows where it started. Google marks searches typed on its home page with source=hp and searches the browser started (address bar, right-click search) with sourceid=chrome (ghacks 2015); Bing's FORM=QBLH (home page) and FORM=CHROMN (Chrome's address bar) are commonly seen codes, not sourced. Chrome's chrome.search.query, tried here on 2026-12-15 on a Google default, loads google.com/search?q=...&sourceid=chrome&ie=UTF-8 with no referrer: the address a right-click or pasted address-bar search gives. A search typed in the address bar also carries autocomplete fields (oq, gs_lcrp) that an extension can't produce. Threat map 2026-12-15: every fake sitting started on the engine's home page (real input) or on a bare /search?q= address (no real input, or the page hidden), while most of an owner's own searches start in the address bar. We found no published share of address-bar against home-page starts.",
+      "ourValue": "entry.js ADDRESS_BAR: a search that isn't a refinement on the results page starts through the browser's own search call (chrome.search.query, Firefox browser.search) 85% of the time when real input could type it on the home page, and always when it couldn't (instead of a bare results address). The owner's own mix replaces the 85% once their local history has 20+ searches marked either way. Only when the browser's default engine is the persona's engine: the first address-bar search learns where it lands; a persona on another engine searches its own engine directly and the default is checked again weekly. Results-page refinements are unchanged.",
+      "kind": "assumption",
+      "sources": [
+        {
+          "cite": "ghacks (2015). When sharing Google links, make sure you check the url for leaks first (source=hp, sourceid=chrome).",
+          "url": "https://www.ghacks.net/2015/10/29/when-sharing-google-links-make-sure-you-check-the-url-for-leaks-first/"
+        },
+        {
+          "cite": "Chrome for Developers. chrome.search API (search.query, Chrome 87+).",
+          "url": "https://developer.chrome.com/docs/extensions/reference/api/search"
+        }
+      ],
+      "verified": "chrome.search.query address checked in Chromium on 2026-12-15 (sourceid=chrome, ie=UTF-8, no referrer). Google markers cited from a secondary source, Bing codes unsourced; neither, not re-checked against live pages (no tuning against live sites). The 85% default is ours; not judged (the judges see queries and times only).",
+      "usedIn": [
+        {
+          "file": "extension/engine/entry.js",
+          "symbol": "export const ADDRESS_BAR"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "chooseEntry"
+        },
+        {
+          "file": "extension/runtime/noiseWindow.js",
+          "symbol": "searchNoise"
+        },
+        {
+          "file": "extension/runtime/history.js",
+          "symbol": "entryShare"
+        }
+      ],
+      "added": "2026-12-15"
+    },
+    {
+      "id": "noise-window-size",
+      "area": "Window",
+      "finding": "Results pages read the window's inner size (Google search addresses can carry biw and bih, and page scripts read innerWidth). Threat map 2026-12-15: in watch mode every noise sitting ran in a 1180 x 820 window, the same in every sitting and unlike the owner's own window.",
+      "ourValue": "noiseWindow.js: watch mode opens the noise window at the size of the owner's focused browser window (else the biggest normal or maximized one; incognito and minimized windows don't count) and re-matches it when a sitting starts, unless the owner resized the noise window by hand. 1180 x 820 (FALLBACK_SIZE) only when no window of the owner's can be read. Only window sizes are read, never tabs. Hidden mode is unchanged (minimized).",
+      "kind": "assumption",
+      "sources": [],
+      "verified": "Unit-tested 2026-12-15 (tests/entry.test.mjs). Not judged (the judges see queries and times only).",
+      "usedIn": [
+        {
+          "file": "extension/runtime/noiseWindow.js",
+          "symbol": "ownWindowSize"
+        },
+        {
+          "file": "extension/runtime/noiseWindow.js",
+          "symbol": "FALLBACK_SIZE"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "matchOwnSize"
+        }
+      ],
+      "added": "2026-12-15"
     }
   ]
 }

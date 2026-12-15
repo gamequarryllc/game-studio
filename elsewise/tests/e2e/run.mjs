@@ -41,6 +41,13 @@ patchJson('readers.json', (j) => {
   j.readers[1].url = `${base}/adtopics`;
   j.readers[1].expectHosts = ['127.0.0.1'];
 });
+// The browser's own search call would go to the real default engine; in the
+// test it loads the fake engine's results with the address bar's mark.
+const nwp = join(ext, 'runtime', 'noiseWindow.js');
+const nwSrc = readFileSync(nwp, 'utf8');
+const barLine = "if (typeof api.search?.query === 'function') await api.search.query({ text, tabId });";
+assert.ok(nwSrc.includes(barLine), 'noiseWindow.js search call moved; update the e2e patch');
+writeFileSync(nwp, nwSrc.replace(barLine, `await api.tabs.update(tabId, { url: '${base}/search?q=' + encodeURIComponent(text).replace(/%20/g, '+') + '&sourceid=chrome&ie=UTF-8' }); if (text) return true;`));
 // Fast dwell times for the test only.
 const bp = join(ext, 'engine', 'behavior.js');
 writeFileSync(bp, readFileSync(bp, 'utf8').replace('dwell: { shape: 0.75, scaleSeconds: 40, minSeconds: 4, maxSeconds: 600 }', 'dwell: { shape: 0.75, scaleSeconds: 2, minSeconds: 1, maxSeconds: 4 }'));
@@ -135,6 +142,8 @@ try {
     chrome.storage.local.get('state').then(({ state }) => {
       const p = state.personas[0];
       p.habits.engine = 'google';
+      // An owner who starts every search in the address bar (engine/entry.js).
+      state.userStyle = { ...(state.userStyle || {}), entry: { bar: 20, home: 0, share: 1 } };
       state.dayPlan.items.unshift({ personaId: p.id, at: Date.now() - 1000, done: false });
       // A small first-day budget can skip a session at random (volume.sessionChance), and a
       // quiet day draw (budget 0, about 1 day in 5 on day one) sets today's activity minutes
@@ -167,6 +176,8 @@ try {
   const articles = hits.filter((h) => h.path === '/article');
   console.log(`   ${searches.length} searches, ${articles.length} article pages`);
   assert.ok(searches.length >= 1);
+  assert.ok(searches[0].search.includes('sourceid=chrome'), 'the first search started the address-bar way');
+  assert.equal(after.state.searchDefault?.engine, 'google', 'the default engine was learned from where it landed');
   const forbidden = hits.filter((h) => ['/logout', '/aclk', '/pagead/aclk', '/checkout', '/account', '/settings', '/privacy'].includes(h.path));
   assert.deepEqual(forbidden, [], 'guardrail pages were visited');
   assert.equal(after.state.safety.blockedNavigations, 0);
@@ -296,6 +307,9 @@ try {
   await sw.evaluate(() =>
     chrome.storage.local.get('state').then(({ state }) => {
       state.counters = { ...state.counters, total: 0, searches: {} };
+      // An owner who starts every search on the engine's home page, so this
+      // step types (address-bar starts are checked in step 3).
+      state.userStyle = { ...(state.userStyle || {}), entry: { bar: 0, home: 20, share: 0 } };
       // Sessions that open by revisiting a remembered site may never search (by
       // design, REGULARS.visitChance); remembering sites is checked in step 3.
       state.personas[0].regulars = [];

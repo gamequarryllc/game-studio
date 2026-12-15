@@ -282,3 +282,13 @@ Judges who named a place clash dropped from about 8 to 1.
 **Choice.** Personas have jobs. A persona keeps its job for life and hands it to the persona that replaces it, so a history shows a couple of plausible working lives, not one.
 
 **Lesson.** Masking a person means giving the reader more than one believable version of the part of life they look at first. For an analyst that's work, not hobbies.
+
+## 27. Fake searches start where yours do (2026-12-15, threat map)
+
+**Problem.** Elsewise keeps one browser window open for its personas. Google can't see that window, but it can see how each search arrives. Every fake search started either on the engine's home page, typed into its box, or as a bare results address. Most people start searches in the address bar, which marks the results address as coming from the browser itself. The window was also always 1180 by 820 pixels, a size results pages can read, the same in every sitting and unlike the owner's own window. A search engine that noticed could treat the fake searches as a second person on the account and keep them out of the owner's profile, which defeats the point.
+
+**Evidence.** Chrome gives extensions the address bar's own search call. Tried on 2026-12-15, it loads the same kind of results address as a right-click or pasted address-bar search, with the browser's default engine. Your own search history shows which way you usually start, so Elsewise can copy your mix. No judge sees this (they read searches and times), so this is a design choice, not a test result.
+
+**Choice.** A persona's search now starts through the browser's own search call 85% of the time when it could also type on the home page, or in your own measured mix once your history has enough searches to tell, and always instead of a bare results address. Refining a search on the results page is unchanged. Only personas whose engine is your browser's default start this way; the others search their own engine directly. The window opens at the size of your own browser window and follows it when a sitting starts.
+
+**Lesson.** Hiding a person also means hiding the machinery. A detail no analyst reads, like how a search arrives or a window's size, can still mark every fake search the same way.

@@ -8,7 +8,8 @@ import { api } from './api.js';
 import { loadData } from './data.js';
 import { extractNames, rememberNames, rememberSearches, borrowFromPage, caseLike } from '../engine/learn.js';
 import { getSettings, updateState, updateMeasurement, read, emptyState, emptyMeasurement, log, localDate, bumpDaily, INTENSITY } from './store.js';
-import { ensureNoiseWindow, getNoise, navigateNoise, showIdle, IDLE_URL } from './noiseWindow.js';
+import { ensureNoiseWindow, getNoise, navigateNoise, showIdle, IDLE_URL, matchOwnSize, canSearchLikeAddressBar, searchNoise } from './noiseWindow.js';
+import { ADDRESS_BAR, chooseEntry, defaultMatches, engineForUrl } from '../engine/entry.js';
 import { cleanHistory, measureUserStyle } from './history.js';
 import { makeRng, randomSeed } from '../engine/rng.js';
 import { MODEL, sampleDwellSeconds, scrollPlan, sampleSerpClicks } from '../engine/behavior.js';
@@ -345,6 +346,7 @@ async function nextDueItem(now) {
 
 async function startSession(plan, settings, data) {
   const noise = await ensureNoiseWindow(settings.watchMode);
+  if (settings.watchMode) await matchOwnSize(noise);
   const now = Date.now();
   const session = {
     id: token(),
@@ -401,19 +403,28 @@ async function navigateIfCurrent(sessionId, tabId, url) {
   return navigateNoise(tabId, url);
 }
 
+/** Can this session start a search the way the address bar does? */
+function addressBarOk(state, engineId) {
+  return ADDRESS_BAR.on && canSearchLikeAddressBar() && defaultMatches(state.searchDefault, engineId, Date.now());
+}
+
 async function search(session, data) {
   if (!session) return;
   const current = await read('state', emptyState);
   if (current.session?.id !== session.id) return; // ended (paused, closed) meanwhile
   const q = session.queries[session.qi];
   const url = searchUrl(data.engines, session.engineId, q);
-  // Real-input mode types the query on the engine's home page instead.
+  // Most searches start in the address bar (entry.js); real-input mode can
+  // also type on the engine's home page, or refine on the results page.
   const engine = data.engines.find((e) => e.id === session.engineId);
-  const typed = engine?.home && (await trustedAvailable());
+  const canType = !!engine?.home && (await trustedAvailable());
+  const entry = chooseEntry(rng, { typed: canType, refine: !!session.refineHere, barOk: addressBarOk(current, session.engineId), ownShare: current.userStyle?.entry?.share ?? null });
+  const typed = entry === 'home' || entry === 'refine';
   await updateState((s) => {
     if (!s.session || s.session.id !== session.id) return;
     s.session.step = typed ? 'home' : 'serp';
-    s.session.serpUrl = typed ? null : url;
+    s.session.entry = entry;
+    s.session.serpUrl = typed || entry === 'bar' ? null : url;
     s.session.serpClicksLeft = sampleSerpClicks(rng);
     s.session.awaitingPage = true;
     s.session.lastProgressAt = Date.now();
@@ -422,13 +433,55 @@ async function search(session, data) {
     s.counters.total++;
     bumpDaily(s, 'searches');
   });
-  await log({ type: 'search', personaId: session.personaId, sessionId: session.id, query: q, text: `${session.personaName} ${typed ? 'typed' : 'searched'} "${q}"`, url });
-  if (typed && session.refineHere) {
+  await log({ type: 'search', personaId: session.personaId, sessionId: session.id, query: q, text: `${session.personaName} ${typed ? 'typed' : 'searched'} "${q}"${entry === 'bar' ? ' (address bar)' : ''}`, url });
+  if (entry === 'refine') {
     // No navigation: run the search-box step on the results page we're on.
     const tab = await api.tabs.get(session.tabId).catch(() => null);
     if (tab?.url) return onTabComplete(session.tabId, tab.url);
   }
+  if (entry === 'bar') return searchBarIfCurrent(session.id, session.tabId, q, url);
   await navigateIfCurrent(session.id, session.tabId, typed ? engine.home : url);
+}
+
+/** The address-bar search, or the results address if the browser refuses. */
+async function searchBarIfCurrent(sessionId, tabId, q, fallback) {
+  const st = await read('state', emptyState);
+  if (st.session?.id !== sessionId) return false;
+  try {
+    if (await searchNoise(tabId, q)) return true;
+  } catch {
+    // the browser refused; fall through
+  }
+  await updateState((x) => {
+    if (x.session?.id === sessionId) Object.assign(x.session, { entry: 'url', serpUrl: fallback });
+  });
+  return navigateIfCurrent(sessionId, tabId, fallback);
+}
+
+/**
+ * An address-bar search landed. Learn which engine the browser searches
+ * with by default. If it isn't this persona's engine, the persona searches
+ * its own engine instead (and keeps doing so until a re-check), so the
+ * search lands where the persona's habits say.
+ */
+async function afterAddressBar(s, url, data) {
+  const landed = engineForUrl(data.engines, url) || 'other';
+  await updateState((st) => {
+    st.searchDefault = { engine: landed, at: Date.now() };
+    if (st.session?.id === s.id) st.session.entry = 'bar-done';
+  });
+  if (landed === s.engineId) return false;
+  await log({ type: 'session', personaId: s.personaId, text: `Your browser's default search engine isn't ${s.engineId}; searching ${s.engineId} directly` });
+  const q = s.queries[s.qi];
+  const engine = data.engines.find((e) => e.id === s.engineId);
+  const typed = !!engine?.home && (await trustedAvailable());
+  const fallback = searchUrl(data.engines, s.engineId, q);
+  await updateState((st) => {
+    if (st.session?.id !== s.id) return;
+    Object.assign(st.session, { step: typed ? 'home' : 'serp', entry: typed ? 'home' : 'url', serpUrl: typed ? null : fallback, awaitingPage: true, lastProgressAt: Date.now() });
+  });
+  await navigateIfCurrent(s.id, s.tabId, typed ? engine.home : fallback);
+  return true;
 }
 
 /** A page in the noise tab finished loading. */
@@ -437,6 +490,9 @@ export async function onTabComplete(tabId, url) {
   const s = state.session;
   if (!s || tabId !== s.tabId || !s.awaitingPage) return;
   if (!url || url.startsWith(IDLE_URL()) || url === 'about:blank') return;
+  if (s.entry === 'bar' && s.step === 'serp' && !s.serpUrl && /^https?:/.test(url)) {
+    if (await afterAddressBar(s, url, await loadData())) return;
+  }
   if (s.expectSerp) {
     // Coming back with Back: only the results page counts. A redirect hop
     // or anything else means Back didn't work; load the results instead.
@@ -585,7 +641,13 @@ async function afterHome(result, s, data, tabId) {
   });
   if (!result.box || !(await trustedAvailable())) {
     await log({ type: 'session', personaId: s.personaId, text: result.box ? 'Real input is off; searching the normal way' : 'Search box not typed into (page hidden or box not found); searching the normal way' });
-    setTimeout(() => navigateIfCurrent(s.id, s.tabId, fallback), 500 + Math.random() * 1500);
+    const bar = addressBarOk(await read('state', emptyState), s.engineId);
+    if (bar) {
+      await updateState((st) => {
+        if (st.session?.id === s.id) Object.assign(st.session, { entry: 'bar', serpUrl: null });
+      });
+    }
+    setTimeout(() => (bar ? searchBarIfCurrent(s.id, s.tabId, q, fallback) : navigateIfCurrent(s.id, s.tabId, fallback)), 500 + Math.random() * 1500);
     return { action: 'none' };
   }
   (async () => {

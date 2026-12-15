@@ -6,6 +6,7 @@
 import { api } from './api.js';
 import { queryFromUrl, measureStyle, matchTopics, dayDispersion, fixShare, hourProfile, singleShare, SEARCH_HOURS_MIN, titleMin, fragmentShare, hostLabels, searchGaps, activeWeeks } from '../engine/userStyle.js';
 import { ownActivity } from '../engine/budget.js';
+import { entryShare } from '../engine/entry.js';
 
 export async function cleanHistory(urls, sessionStartedAt) {
   if (!api.history) return 0;
@@ -67,6 +68,7 @@ export function keepUnmeasured(previous, fresh) {
   if (previous.searchHours) out.searchHours = previous.searchHours;
   if (previous.topics?.length) out.topics = previous.topics;
   if (previous.activity) out.activity = previous.activity;
+  if (previous.entry?.share != null) out.entry = previous.entry;
   return out;
 }
 
@@ -111,7 +113,9 @@ export async function measureUserStyle(installedAt, previous, now = Date.now(), 
     const activity = afterInstall ? null : ownActivity(pageTimes, pageSpan);
     // Round 31: half-typed site names, against the sites in your history.
     const fragment = fragmentShare(queries, items.filter((i) => !queryFromUrl(i.url)).flatMap((i) => hostLabels(i.url)));
-    const fresh = { ...measureStyle(queries), fragment, perDay: spanDays ? visits / spanDays : 0, dispersion: dayDispersion(times, spanDays), fix: fixShare(searches.map((i) => ({ q: queryFromUrl(i.url), t: i.lastVisitTime }))), hours: hourProfile(hourTimes), searchHours: hourProfile(times, undefined, SEARCH_HOURS_MIN), single: singleShare(times), gaps: searchGaps(times), weeks: activeWeeks(times, spanDays), topics: ids, activity, afterInstall, v: 9, at: now };
+    // Where your searches start: the address bar, or an engine's home page.
+    const entry = entryShare(searches.map((i) => i.url));
+    const fresh = { ...measureStyle(queries), fragment, entry, perDay: spanDays ? visits / spanDays : 0, dispersion: dayDispersion(times, spanDays), fix: fixShare(searches.map((i) => ({ q: queryFromUrl(i.url), t: i.lastVisitTime }))), hours: hourProfile(hourTimes), searchHours: hourProfile(times, undefined, SEARCH_HOURS_MIN), single: singleShare(times), gaps: searchGaps(times), weeks: activeWeeks(times, spanDays), topics: ids, activity, afterInstall, v: 9, at: now };
     return keepUnmeasured(previous, fresh);
   } catch {
     return previous || null;
