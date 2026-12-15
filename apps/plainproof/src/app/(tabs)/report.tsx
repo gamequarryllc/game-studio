@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
+import { DEVICE } from '@/platform/device';
 import { markReportDetails, updateProfile } from '@/domain/actions';
 import { displayTime } from '@/domain/dates';
 import { formatMoney } from '@/domain/money';
@@ -223,7 +224,7 @@ function QuestionScreen({
           </Pressable>
         ) : null}
       </View>
-      <Text style={[type.footnote, { color: c.ink3, marginTop: space.xl }]}>Stays on this iPhone.</Text>
+      <Text style={[type.footnote, { color: c.ink3, marginTop: space.xl }]}>{`Stays on this ${DEVICE}.`}</Text>
     </View>
   );
 }
@@ -296,7 +297,7 @@ function ReportFlow() {
   };
 
   const report = () =>
-    run('report', () => makeReport().then(success), 'The report could not be made', 'Try again. If it keeps happening, check there is free space on this iPhone.');
+    run('report', () => makeReport().then(success), 'The report could not be made', `Try again. If it keeps happening, check there is free space on this ${DEVICE}.`);
 
   const csv = () => run('csv', exportSpreadsheet, 'The spreadsheet could not be made', 'Try again in a moment.');
 

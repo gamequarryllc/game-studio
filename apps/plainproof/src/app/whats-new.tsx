@@ -7,6 +7,7 @@ import { appVersion } from '@/state/operations';
 import { Button } from '@/ui/kit';
 import { space, type, useTheme } from '@/ui/theme';
 import { WhatsNewArt } from '@/ui/WhatsNewArt';
+import { page } from '@/ui/layout';
 
 /** What changed in this version: a short list, each change with a small picture of it. */
 export default function WhatsNewScreen() {
@@ -19,7 +20,7 @@ export default function WhatsNewScreen() {
 
   return (
     <View testID="whats-new" style={{ flex: 1, backgroundColor: c.paper }}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xxl, paddingTop: space.huge, paddingBottom: space.xl }}>
+      <ScrollView contentContainerStyle={[page, { paddingHorizontal: space.xxl, paddingTop: space.huge, paddingBottom: space.xl }]}>
         <Text accessibilityRole="header" style={[type.largeTitle, { color: c.ink }]}>
           What’s new
         </Text>
@@ -37,7 +38,7 @@ export default function WhatsNewScreen() {
           ))}
         </View>
       </ScrollView>
-      <View style={{ paddingHorizontal: space.xxl, paddingTop: space.m, paddingBottom: insets.bottom + space.l }}>
+      <View style={[page, { paddingHorizontal: space.xxl, paddingTop: space.m, paddingBottom: insets.bottom + space.l }]}>
         <Button testID="whats-new-done" label="Continue" onPress={close} />
       </View>
     </View>

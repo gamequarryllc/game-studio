@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { DEVICE } from '@/platform/device';
 import { emptyDoc } from '@/domain/doc';
 import { libraryOf } from '@/domain/library';
 import { plural } from '@/domain/selectors';
@@ -39,7 +40,7 @@ export function RecoveryScreen() {
   const startOver = async () => {
     const ok = await confirm({
       title: 'Start with an empty inventory?',
-      message: 'A copy of the file that could not be opened is kept on this iPhone, but the app will start empty. Restoring a backup is the better choice if you have one.',
+      message: `A copy of the file that could not be opened is kept on this ${DEVICE}, but the app will start empty. Restoring a backup is the better choice if you have one.`,
       confirmLabel: 'Start over',
       destructive: true,
     });
@@ -55,7 +56,7 @@ export function RecoveryScreen() {
         body={
           tooNew
             ? 'It was saved by a newer version of the app. Update Plainproof from the App Store; nothing has been changed.'
-            : 'The saved file is on this iPhone but could not be read. Nothing has been changed or saved over it. Restore your latest backup to carry on.'
+            : `The saved file is on this ${DEVICE} but could not be read. Nothing has been changed or saved over it. Restore your latest backup to carry on.`
         }
         action={
           tooNew ? undefined : (

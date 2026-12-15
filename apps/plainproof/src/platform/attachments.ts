@@ -7,6 +7,8 @@ import { isAttachmentName } from '@/domain/backup';
 import { native } from './native';
 import type { PickedImage } from './photos';
 
+import { touchAnchor } from './touch';
+
 // Files kept beside the photos: walk-through videos and policy documents.
 // Each is one file in the app's documents folder, named by its id
 // (abc123.mov, def456.pdf, ghi789.jpg). The web preview: attachments.web.ts.
@@ -106,12 +108,12 @@ export async function previewAttachment(name: string, title: string): Promise<vo
     await native.preview(file.uri, title);
     return;
   }
-  await Sharing.shareAsync(file.uri, { dialogTitle: title });
+  await Sharing.shareAsync(file.uri, { dialogTitle: title, anchor: touchAnchor() });
 }
 
 /** Hands a file to the share sheet. */
 export async function shareAttachment(name: string, mimeType: string, UTI: string): Promise<void> {
-  await Sharing.shareAsync(fileFor(name).uri, { mimeType, UTI });
+  await Sharing.shareAsync(fileFor(name).uri, { mimeType, UTI, anchor: touchAnchor() });
 }
 
 export interface AttachmentRestore {

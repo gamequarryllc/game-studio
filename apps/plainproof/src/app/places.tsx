@@ -30,6 +30,7 @@ import { BarButton, Button } from '@/ui/kit';
 import { RoomTiles, roomCountLabel, useRoomPicker } from '@/ui/RoomPicker';
 import { HAIRLINE, space, type, useTheme } from '@/ui/theme';
 import type { RoomSeed } from '@/domain/actions';
+import { column } from '@/ui/layout';
 
 // Every place the app keeps, each one a file cabinet. Tapping a cabinet opens
 // its drawer (the Rooms tab). The free version keeps one place; Pro adds more.
@@ -124,7 +125,7 @@ export default function PlacesScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.paper }}>
       <Stack.Screen options={{ title: 'Places', headerLeft: () => <BarButton testID="places-close" label="Close" onPress={close} /> }} />
-      <ScrollView testID="places-screen" contentContainerStyle={{ padding: space.xl, paddingBottom: insets.bottom + space.huge }}>
+      <ScrollView testID="places-screen" contentContainerStyle={[column, { padding: space.xl, paddingBottom: insets.bottom + space.huge }]}>
         <View style={styles.grid}>
           {places.map((p) => (
             <View key={p.id} style={styles.cell}>
@@ -204,7 +205,7 @@ function PlaceRooms({ kind, onDone }: { kind: PlaceKind; onDone: (rooms?: readon
   const rooms = useRoomPicker(PLACE_ROOM_CHOICES[kind].rooms, PLACE_ROOM_CHOICES[kind].picked);
   return (
     <>
-      <ScrollView testID="place-rooms" contentContainerStyle={{ padding: space.xl }}>
+      <ScrollView testID="place-rooms" contentContainerStyle={[column, { padding: space.xl }]}>
         <Text accessibilityRole="header" style={[type.title, { color: c.ink }]}>
           Which rooms does it have?
         </Text>
@@ -212,8 +213,10 @@ function PlaceRooms({ kind, onDone }: { kind: PlaceKind; onDone: (rooms?: readon
         <RoomTiles state={rooms} />
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: insets.bottom + space.l, borderTopColor: c.rule, backgroundColor: c.paper }]}>
+        <View style={column}>
         <Button testID="place-rooms-done" label={roomCountLabel(rooms.picked.size, 'Add with')} disabled={rooms.picked.size === 0} onPress={() => onDone(rooms.seeds)} />
         <Button testID="place-rooms-skip" label="Skip" kind="plain" onPress={() => onDone()} />
+        </View>
       </View>
     </>
   );

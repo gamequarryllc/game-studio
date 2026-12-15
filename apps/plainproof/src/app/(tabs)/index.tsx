@@ -14,6 +14,7 @@ import { FolderCard } from '@/ui/FolderCard';
 import { ask } from '@/ui/dialogs';
 import { Button, FittedTabScreen, RoundButton } from '@/ui/kit';
 import { Icon, roomIconName } from '@/ui/Icon';
+import { useLayout } from '@/ui/layout';
 import { RoomDeck, type DeckRoom } from '@/ui/RoomDeck';
 import { space, type, useTheme } from '@/ui/theme';
 
@@ -31,6 +32,7 @@ export default function RoomsTab() {
   const left = freeItemsLeft(held, isPro);
   // The screen is laid out to fit, with nothing to scroll but the drawer: the plate, then the drawer in the height that is left.
   const [drawerRoom, setDrawerRoom] = useState<number | null>(null);
+  const { split } = useLayout();
 
   // The rooms as the folders in the drawer. A room whose things have no value says so in amber instead of showing "$0".
   const folders: DeckRoom[] = rooms.map((r) => ({
@@ -80,16 +82,10 @@ export default function RoomsTab() {
   // Under the drawer: the free-version line when there is one.
   const under = left !== null ? 24 : 0;
 
-  return (
-    <FittedTabScreen
-      testID="rooms-screen"
-      title="Rooms"
-      action={
-        <View style={{ flexDirection: 'row', gap: space.s }}>
-          <RoundButton testID="places" icon="cabinets" label="Places" onPress={() => router.push('/places')} />
-          <RoundButton testID="add-item" icon="add" label="Add an item" onPress={() => openNewItem(router)} />
-        </View>
-      }>
+  // The plate and the two add buttons, then the drawer under them. On a wide window wider than tall (an iPad on its
+  // side, the iPhone Duo open) they sit side by side instead, so the drawer keeps the full height.
+  const top = (
+    <>
       {summary.count > 0 ? (
         // Every item in every room, to find one: opens the list with the keyboard up.
         <Pressable
@@ -157,7 +153,10 @@ export default function RoomsTab() {
         {summary.count > 0 ? <Button testID="add-item-main" label="Add an item" icon="add" onPress={() => openNewItem(router)} style={styles.addItem} /> : null}
         <Button testID="add-room" kind="soft" icon="add" label="Add a room" onPress={newRoom} style={styles.addRoom} />
       </View>
-
+    </>
+  );
+  const drawer = (
+    <>
       {/* Whatever height is left belongs to the drawer; the row under it keeps its own. */}
       <View style={{ flex: 1, minHeight: 0 }} onLayout={(e) => setDrawerRoom(Math.floor(e.nativeEvent.layout.height))}>
         {drawerRoom === null ? null : (
@@ -172,11 +171,40 @@ export default function RoomsTab() {
           </Text>
         ) : null}
       </View>
+    </>
+  );
+
+  return (
+    <FittedTabScreen
+      testID="rooms-screen"
+      wide={split}
+      title="Rooms"
+      action={
+        <View style={{ flexDirection: 'row', gap: space.s }}>
+          <RoundButton testID="places" icon="cabinets" label="Places" onPress={() => router.push('/places')} />
+          <RoundButton testID="add-item" icon="add" label="Add an item" onPress={() => openNewItem(router)} />
+        </View>
+      }>
+      {split ? (
+        <View style={styles.split}>
+          <View testID="rooms-side" style={styles.side}>
+            {top}
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>{drawer}</View>
+        </View>
+      ) : (
+        <>
+          {top}
+          {drawer}
+        </>
+      )}
     </FittedTabScreen>
   );
 }
 
 const styles = StyleSheet.create({
+  split: { flex: 1, flexDirection: 'row', gap: space.l },
+  side: { width: '40%', maxWidth: 420 },
   adds: { flexDirection: 'row', gap: space.s, marginHorizontal: space.xl, marginTop: space.s },
   addItem: { flex: 1.3, minHeight: 44, paddingHorizontal: space.m },
   addRoom: { flex: 1, minHeight: 44, paddingHorizontal: space.m },

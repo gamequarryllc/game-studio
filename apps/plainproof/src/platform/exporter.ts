@@ -3,6 +3,8 @@ import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 
+import { touchAnchor } from './touch';
+
 // Getting things out of the app on the iPhone: everything leaves through the
 // share sheet, so the person chooses where it goes (Files, Mail, AirDrop).
 // The web preview has its own version: exporter.web.ts.
@@ -24,7 +26,7 @@ function fresh(name: string): File {
 
 async function share(file: File, mimeType: string, UTI: string): Promise<void> {
   if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
-  await Sharing.shareAsync(file.uri, { mimeType, UTI });
+  await Sharing.shareAsync(file.uri, { mimeType, UTI, anchor: touchAnchor() });
 }
 
 export async function shareTextFile(name: string, mimeType: string, UTI: string, text: string): Promise<void> {

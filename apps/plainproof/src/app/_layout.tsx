@@ -8,8 +8,10 @@ import { useEffect } from 'react';
 import { Platform, View } from 'react-native';
 
 import { switchPlace } from '@/domain/library';
+import { readText, removeText } from '@/platform/files';
 import { onReminderOpened } from '@/platform/notify';
-import { pro, usePro } from '@/pro/pro';
+import { rememberTouch } from '@/platform/touch';
+import { DEV_TOOLS, pro, usePro } from '@/pro/pro';
 import { cloudBackup } from '@/state/cloudBackup';
 import { reminders } from '@/state/reminders';
 import { store, useStore } from '@/state/store';
@@ -17,6 +19,7 @@ import { takeWhatsNew } from '@/state/whatsNew';
 import { DialogHost } from '@/ui/dialogs';
 import { PickSheetHost } from '@/ui/PickSheet';
 import { RecoveryScreen } from '@/ui/Recovery';
+import { WEB_PHONE_WIDTH, isWebFramed } from '@/ui/layout';
 import { useTheme } from '@/ui/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -50,6 +53,32 @@ function useReminderLinks(ready: boolean) {
       if (target.kind === 'warranty' && target.itemId && doc.items.some((i) => i.id === target.itemId)) router.push({ pathname: '/item/[id]', params: { id: target.itemId } });
       else if (target.kind === 'backup') router.push({ pathname: '/settings', params: { show: 'backup', at: String(Date.now()) } });
       else router.push('/');
+    });
+  }, [ready, router]);
+}
+
+/**
+ * The picture review on the Simulator (tools/ios_ui_review.py) leaves a note, review.json, in the app's folder saying
+ * which screen to open: { "sample": true, "pro": true, "to": "item" }. Only a build with the developer tools in reads
+ * it, and it is read once and removed.
+ */
+function useReviewNote(ready: boolean) {
+  const router = useRouter();
+  useEffect(() => {
+    if (!ready || !DEV_TOOLS || Platform.OS === 'web') return;
+    void readText('review.json').then(async (text) => {
+      if (!text) return;
+      await removeText('review.json');
+      try {
+        const note = JSON.parse(text) as { sample?: boolean; pro?: boolean; to?: string };
+        const params: Record<string, string> = {};
+        if (note.sample) params.sample = '1';
+        if (note.pro !== undefined) params.pro = note.pro ? '1' : '0';
+        if (note.to) params.to = note.to;
+        router.replace({ pathname: '/review', params });
+      } catch {
+        // Not a note this build understands.
+      }
     });
   }, [ready, router]);
 }
@@ -94,6 +123,7 @@ export default function RootLayout() {
   useWebDeepLink(ready);
   useReminderLinks(ready && storeState === 'ready');
   useWhatsNew(ready && storeState === 'ready');
+  useReviewNote(ready && storeState === 'ready');
 
   if (!ready) return <View style={{ flex: 1, backgroundColor: c.paper }} />;
 
@@ -106,9 +136,12 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={navTheme}>
       <StatusBar style={dark ? 'light' : 'dark'} />
-      {/* On a wide browser window the preview keeps the proportions of a phone. */}
-      <View style={{ flex: 1, backgroundColor: Platform.OS === 'web' ? (dark ? '#060606' : '#E3DED2') : c.paper }}>
-        <View style={{ flex: 1, width: '100%', maxWidth: Platform.OS === 'web' ? 480 : undefined, alignSelf: 'center', backgroundColor: c.paper, overflow: 'hidden' }}>
+      {/* On a wide browser window the preview keeps the proportions of a phone ("?frame=off" shows the full window, as on an iPad). */}
+      <View
+        style={{ flex: 1, backgroundColor: Platform.OS === 'web' ? (dark ? '#060606' : '#E3DED2') : c.paper }}
+        // Every tap is noted, so a share sheet on a wide screen can point at the button that opened it.
+        onTouchStart={(e) => rememberTouch(e.nativeEvent.pageX, e.nativeEvent.pageY)}>
+        <View style={{ flex: 1, width: '100%', maxWidth: isWebFramed ? WEB_PHONE_WIDTH : undefined, alignSelf: 'center', backgroundColor: c.paper, overflow: 'hidden' }}>
           {storeState === 'failed' ? (
             <RecoveryScreen />
           ) : (
@@ -141,6 +174,7 @@ export default function RootLayout() {
             <Stack.Screen name="places" options={{ presentation: 'modal', title: 'Places' }} />
             <Stack.Screen name="photo" options={{ presentation: 'fullScreenModal', headerShown: false, animation: 'fade', title: 'Photo' }} />
             <Stack.Screen name="video" options={{ presentation: 'fullScreenModal', headerShown: false, animation: 'fade', title: 'Video' }} />
+            <Stack.Screen name="review" options={{ headerShown: false, animation: 'none', title: '' }} />
             <Stack.Screen name="+not-found" options={{ title: '' }} />
           </Stack>
           )}

@@ -12,6 +12,7 @@ import { Icon } from '@/ui/Icon';
 import { pick } from '@/ui/PickSheet';
 import { Button, Chip, EmptyState, Thumb } from '@/ui/kit';
 import { HAIRLINE, NO_OUTLINE, radius, space, type, useTheme } from '@/ui/theme';
+import { column } from '@/ui/layout';
 
 const FILTERS: ItemFilter[] = ['all', 'no-photo', 'no-value', 'no-serial'];
 const SORT_LABELS: Record<ItemSort, string> = { recent: 'Newest first', value: 'Most valuable first', name: 'Name, A to Z' };
@@ -166,7 +167,7 @@ export default function ItemsScreen() {
       testID="items-screen"
       style={{ flex: 1, backgroundColor: c.paper }}
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ paddingTop: space.m, paddingBottom: space.huge + 34 }}
+      contentContainerStyle={[column, { paddingTop: space.m, paddingBottom: space.huge + 34 }]}
       data={items}
       keyExtractor={(item) => item.id}
       renderItem={renderItem}

@@ -4,6 +4,8 @@
 #
 #   tools/ios_app_build.sh <slug> check        unsigned build: proves the app compiles and packages for iPhone
 #   tools/ios_app_build.sh <slug> testflight   signs with the App Store Connect API key and uploads to TestFlight
+#   tools/ios_app_build.sh <slug> simulator    unsigned build for the iOS Simulator (playtest flavor), for the
+#                                              picture review (tools/ios_ui_review.sh); leaves it at $WORK/sim/<name>.app
 #
 # Environment:
 #   FLAVOR         release (default for check) or playtest (default for testflight).
@@ -23,16 +25,16 @@
 # a build to App Review stays a manual step in App Store Connect.
 set -euo pipefail
 
-slug="${1:?usage: tools/ios_app_build.sh <slug> check|testflight}"
+slug="${1:?usage: tools/ios_app_build.sh <slug> check|testflight|simulator}"
 mode="${2:-check}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 app="$root/apps/$slug"
 
 case "$slug" in *[!a-z0-9-]*|"") echo "Bad app name: $slug" >&2; exit 2;; esac
-case "$mode" in check|testflight) ;; *) echo "Mode must be check or testflight" >&2; exit 2;; esac
+case "$mode" in check|testflight|simulator) ;; *) echo "Mode must be check, testflight or simulator" >&2; exit 2;; esac
 [ -f "$app/app.json" ] && [ -f "$app/package.json" ] || { echo "No app at apps/$slug" >&2; exit 2; }
 
-if [ "$mode" = "testflight" ]; then FLAVOR="${FLAVOR:-playtest}"; else FLAVOR="${FLAVOR:-release}"; fi
+if [ "$mode" = "testflight" ] || [ "$mode" = "simulator" ]; then FLAVOR="${FLAVOR:-playtest}"; else FLAVOR="${FLAVOR:-release}"; fi
 case "$FLAVOR" in release|playtest) ;; *) echo "FLAVOR must be release or playtest" >&2; exit 2;; esac
 VERSION="${VERSION:-1.0.0}"
 BUILD_NUMBER="${BUILD_NUMBER:-1}"
@@ -171,6 +173,18 @@ if [ "$mode" = "check" ]; then
   xcb "$logs/build.log" "${common[@]}" -derivedDataPath "$WORK/dd" build "${unsigned[@]}"
   check_app "$WORK/dd/Build/Products/Release-iphoneos/$name.app"
   say "OK: $slug builds for iPhone (unsigned check, nothing uploaded)"
+  exit 0
+fi
+
+if [ "$mode" = "simulator" ]; then
+  say "Simulator build ($FLAVOR)"
+  xcb "$logs/sim_build.log" -workspace "$workspace" -scheme "$name" -configuration Release -sdk iphonesimulator \
+    -destination "generic/platform=iOS Simulator" -derivedDataPath "$WORK/dd-sim" build "${unsigned[@]}"
+  built="$WORK/dd-sim/Build/Products/Release-iphonesimulator/$name.app"
+  [ -s "$built/main.jsbundle" ] || { echo "The simulator app has no JavaScript bundle" >&2; exit 1; }
+  rm -rf "$WORK/sim"; mkdir -p "$WORK/sim"; cp -R "$built" "$WORK/sim/"
+  echo "simulator app: $WORK/sim/$name.app"
+  say "OK: $slug builds for the iOS Simulator"
   exit 0
 fi
 

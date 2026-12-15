@@ -13,6 +13,7 @@ import { RoomTiles, roomCountLabel, useRoomPicker } from '@/ui/RoomPicker';
 import { WelcomeArt } from '@/ui/WelcomeArt';
 import { Button } from '@/ui/kit';
 import { HAIRLINE, display, space, type, useTheme } from '@/ui/theme';
+import { page } from '@/ui/layout';
 
 /** What the app does, in three words. The picture above them carries the rest. */
 const STEPS: readonly { icon: IconName; word: string }[] = [
@@ -47,6 +48,7 @@ export default function Welcome() {
         testID={`welcome-${step}`}
         // On a tall phone the first screen sits in the middle of the space above the button instead of leaving a gap under it.
         contentContainerStyle={[
+          page,
           { paddingTop: compact ? 16 : 28, paddingHorizontal: space.xxl, paddingBottom: compact ? space.l : space.xxl },
           step === 'intro' ? styles.centered : null,
         ]}>
@@ -87,6 +89,7 @@ export default function Welcome() {
         )}
       </ScrollView>
       <View testID="welcome-footer" style={[styles.footer, { paddingBottom: insets.bottom + space.l, borderTopColor: c.rule, backgroundColor: c.paper }]}>
+        <View style={page}>
         {step === 'intro' ? (
           <>
             <Button testID="welcome-continue" label="Set up my rooms" onPress={() => setStep('rooms')} />
@@ -105,6 +108,7 @@ export default function Welcome() {
             <Button label="Back" kind="plain" onPress={() => setStep('intro')} />
           </>
         )}
+        </View>
       </View>
     </View>
   );

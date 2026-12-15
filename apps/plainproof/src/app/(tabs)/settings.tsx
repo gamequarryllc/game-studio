@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Platform, ScrollView, Switch, Text, View } from 'react-native';
 
+import { DEVICE } from '@/platform/device';
 import { setCurrency } from '@/domain/actions';
 import { relativeDay } from '@/domain/dates';
 import { mapDocs, totalItems } from '@/domain/library';
@@ -85,14 +86,14 @@ export default function SettingsTab() {
     const result = await cloudBackup.turnOn();
     const picked = cloudBackup.snapshot().folder;
     if (result === 'on' && picked && !picked.inCloud) {
-      await notify('That folder is on this iPhone', `“${picked.name}” is not in iCloud Drive, so a backup there would be lost with the phone. Choose a folder under iCloud Drive instead.`);
+      await notify(`That folder is on this ${DEVICE}`, `“${picked.name}” is not in iCloud Drive, so a backup there would be lost with the phone. Choose a folder under iCloud Drive instead.`);
     }
   };
 
   const cloudLine = !cloud.on
     ? null
     : !cloud.bookmark
-      ? 'Choose the folder again on this iPhone.'
+      ? `Choose the folder again on this ${DEVICE}.`
       : cloud.saving
         ? 'Saving a backup now…'
         : cloud.problem === 'folder-gone'
@@ -123,13 +124,13 @@ export default function SettingsTab() {
         const result = await backUp();
         success();
         const gaps: string[] = [];
-        if (result.missing > 0) gaps.push(`${plural(result.missing, 'photo')} could not be found on this iPhone and ${result.missing === 1 ? 'is' : 'are'} not in the backup.`);
+        if (result.missing > 0) gaps.push(`${plural(result.missing, 'photo')} could not be found on this ${DEVICE} and ${result.missing === 1 ? 'is' : 'are'} not in the backup.`);
         if (result.missingFiles > 0) gaps.push(`${plural(result.missingFiles, 'video')} could not be found either.`);
         if (result.skippedVideos > 0) gaps.push(`${plural(result.skippedVideos, 'video')} ${result.skippedVideos === 1 ? 'was' : 'were'} left out: with ${result.skippedVideos === 1 ? 'it' : 'them'} the file would pass 3.5 GB, more than a backup can hold.`);
         if (gaps.length > 0) await notify('Backup made, with a gap', gaps.join(' '));
       },
       'The backup could not be made',
-      'Check that there is free space on this iPhone, then try again.',
+      `Check that there is free space on this ${DEVICE}, then try again.`,
     );
 
   const restore = () =>
@@ -138,7 +139,7 @@ export default function SettingsTab() {
       async () => {
         const outcome = await restoreFromBackup((found) =>
           confirm({
-            title: 'Replace what’s on this iPhone?',
+            title: `Replace what’s on this ${DEVICE}?`,
             message:
               `The backup holds ${plural(found.items, 'item')} in ${plural(found.rooms, 'room')}${found.places > 1 ? ` across ${found.places} places` : ''}. ` +
               (count > 0 ? `It will replace the ${plural(count, 'item')} here now.` : 'This inventory is empty, so nothing is lost.'),
@@ -158,7 +159,7 @@ export default function SettingsTab() {
         }
       },
       'That backup could not be restored',
-      'The file may be damaged. Nothing on this iPhone was changed.',
+      `The file may be damaged. Nothing on this ${DEVICE} was changed.`,
     );
 
   const lastBackup = doc.meta.lastBackupAt;
@@ -171,7 +172,7 @@ export default function SettingsTab() {
 
   const restorePurchase = async () => {
     if (!proState.storeOpen) {
-      await notify('Purchases aren’t switched on in this build', 'There is nothing to restore here. In the App Store version this brings back Pro on a new iPhone.');
+      await notify('Purchases aren’t switched on in this build', `There is nothing to restore here. In the App Store version this brings back Pro on a new ${DEVICE}.`);
       return;
     }
     const result = await pro.restore();
@@ -204,7 +205,7 @@ export default function SettingsTab() {
   const erase = async () => {
     const sure = await confirm({
       title: 'Erase everything?',
-      message: 'Every room, item and photo on this iPhone will be deleted. A backup, if you made one, is not touched.',
+      message: `Every room, item and photo on this ${DEVICE} will be deleted. A backup, if you made one, is not touched.`,
       confirmLabel: 'Erase everything',
       destructive: true,
     });
@@ -241,7 +242,7 @@ export default function SettingsTab() {
         </Text>
         <Button testID="backup-now" label="Back up now" icon="backup" kind="soft" busy={busy === 'backup'} onPress={backup} style={{ marginTop: space.m }} />
       </Card>
-      <Footnote>Only Plainproof can open a backup. Email it to yourself so it isn’t only on this iPhone.</Footnote>
+      <Footnote>{`Only Plainproof can open a backup. Email it to yourself so it isn’t only on this ${DEVICE}.`}</Footnote>
       <Card style={{ marginTop: space.m }}>
         <FormRow label="Back up to iCloud Drive">
           <Switch testID="icloud-backup" accessibilityLabel="Back up to iCloud Drive by itself" value={cloud.on} onValueChange={(on) => void toggleCloud(on)} {...switchColors} />
@@ -304,7 +305,7 @@ export default function SettingsTab() {
         <Divider />
         <Row title="Version" value={appVersion()} />
       </Card>
-      <Footnote>No account, no servers. Your inventory stays on this iPhone unless you export or back it up.</Footnote>
+      <Footnote>{`No account, no servers. Your inventory stays on this ${DEVICE} unless you export or back it up.`}</Footnote>
 
       <SectionLabel>Your data</SectionLabel>
       <Card>

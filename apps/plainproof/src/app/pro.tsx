@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DEVICE } from '@/platform/device';
 import { totalItems } from '@/domain/library';
 import { FREE_ITEM_LIMIT } from '@/domain/limits';
 import { success } from '@/platform/haptics';
@@ -13,12 +14,13 @@ import { notify } from '@/ui/dialogs';
 import { Icon } from '@/ui/Icon';
 import { BarButton, Button } from '@/ui/kit';
 import { HAIRLINE, space, type, useTheme } from '@/ui/theme';
+import { page } from '@/ui/layout';
 
 const POINTS = [
   'As many items as your home holds',
   'More than one place: a rental, an office, a storage unit',
   'Pay once. It is yours for good, with no subscription',
-  'Still no account, and nothing leaves your iPhone',
+  `Still no account, and nothing leaves your ${DEVICE}`,
 ];
 
 /** Where there is no store (Expo Go, the web preview) the button says so when asked, rather than doing nothing. */
@@ -61,7 +63,7 @@ export default function ProScreen() {
       success();
       close();
     } else if (result === 'pending') {
-      await notify('Waiting for approval', 'Pro unlocks on this iPhone as soon as the purchase is approved.');
+      await notify('Waiting for approval', `Pro unlocks on this ${DEVICE} as soon as the purchase is approved.`);
     } else if (result === 'unavailable') {
       await notify('The App Store couldn’t be reached', 'Plainproof Pro can’t be bought right now. Check your connection and try again.');
     } else if (result === 'failed') {
@@ -72,7 +74,7 @@ export default function ProScreen() {
   const restore = async () => {
     if (await previewing()) return;
     if (!state.storeOpen) {
-      await notify(NO_STORE_TITLE, 'There is nothing to restore here. In the App Store version this brings back Pro on a new iPhone.');
+      await notify(NO_STORE_TITLE, `There is nothing to restore here. In the App Store version this brings back Pro on a new ${DEVICE}.`);
       return;
     }
     const result = await pro.restore();
@@ -91,7 +93,7 @@ export default function ProScreen() {
       <Stack.Screen options={{ title: 'Plainproof Pro', headerLeft: () => <BarButton testID="pro-close" label="Close" onPress={close} /> }} />
       <ScrollView
         testID="pro-screen"
-        contentContainerStyle={{ paddingHorizontal: space.xxl, paddingTop: space.xl, paddingBottom: insets.bottom + space.xxl }}>
+        contentContainerStyle={[page, { paddingHorizontal: space.xxl, paddingTop: space.xl, paddingBottom: insets.bottom + space.xxl }]}>
         <Text accessibilityRole="header" style={[type.largeTitle, { color: c.ink }]}>
           {state.isPro ? 'Pro is unlocked.' : 'Room for everything.'}
         </Text>

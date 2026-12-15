@@ -8,6 +8,14 @@ name: iOS app build
 #   testflight  Signs with the owner's App Store Connect API key and uploads the build
 #               to TestFlight. Started by hand (Actions > iOS app build > Run workflow), or by
 #               changing an app's testflight-request.json (see testflight-request.yml).
+#   ui-review   Builds for the iOS Simulator (playtest flavor) and photographs the app on
+#               iPad 11-inch, iPad 13-inch and iPhone Duo (tools/ios_ui_review.py), with no
+#               secrets and read-only access. A second, small job then commits the pictures
+#               (JPEGs only) to apps/<app>/review/ on the branch it ran on (never main), so they
+#               can be looked at without downloading anything.
+#
+# An app picks its Mac with apps/<app>/ios-runner.txt (a runner label such as xcode-27; the
+# default is macos-latest). The newest released Xcode on that Mac is used.
 #
 # The Xcode project is written fresh each time by `expo prebuild` (tools/ios_app_build.sh);
 # nothing native is kept in the repo.
@@ -27,7 +35,7 @@ on:
         description: "check = unsigned test build; testflight = sign and upload"
         required: true
         type: choice
-        options: [check, testflight]
+        options: [check, testflight, ui-review]
         default: check
       flavor:
         description: "playtest = with the Developer section (pretend Pro, sample data), for trying on a phone; release = App Store build"
@@ -53,7 +61,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-app-${{ github.event_name }}-${{ inputs.app || 'all' }}
+  group: ios-app-${{ github.event_name }}-${{ inputs.app || 'all' }}-${{ inputs.mode || 'check' }}-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -61,6 +69,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       apps: ${{ steps.pick.outputs.apps }}
+      matrix: ${{ steps.pick.outputs.matrix }}
       mode: ${{ steps.pick.outputs.mode }}
       version: ${{ steps.pick.outputs.version }}
       flavor: ${{ steps.pick.outputs.flavor }}
@@ -83,7 +92,8 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             case "$IN_APP" in *[!a-z0-9-]*|"") echo "::error::Bad app name"; exit 1;; esac
             [ -f "apps/$IN_APP/app.json" ] || { echo "::error::No app at apps/$IN_APP"; exit 1; }
-            case "$IN_MODE" in check|testflight) ;; *) echo "::error::Bad mode"; exit 1;; esac
+            case "$IN_MODE" in check|testflight|ui-review) ;; *) echo "::error::Bad mode"; exit 1;; esac
+            if [ "$IN_MODE" = "ui-review" ] && [ "$GITHUB_REF_NAME" = "main" ]; then echo "::error::Run ui-review from a work branch: the pictures are committed to it"; exit 1; fi
             echo "$IN_VERSION" | grep -Eq '^[0-9]+(\.[0-9]+){0,2}$' || { echo "::error::Version must look like 1.0.0"; exit 1; }
             case "$IN_FLAVOR" in playtest|release) ;; *) echo "::error::Bad flavor"; exit 1;; esac
             apps="[\"$IN_APP\"]"; mode="$IN_MODE"; version="$IN_VERSION"; flavor="$IN_FLAVOR"
@@ -92,6 +102,9 @@ jobs:
             apps="$(ls apps/*/app.json | sed -E 's#apps/([^/]+)/app.json#"\1"#' | paste -sd, -)"
             apps="[$apps]"; mode="check"; version="1.0.0"; flavor="release"
           fi
+          # Each app on the Mac it asks for (apps/<app>/ios-runner.txt), or macos-latest.
+          matrix="$(python3 tools/ios_runner_matrix.py "$apps")"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "apps=$apps" >> "$GITHUB_OUTPUT"
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -100,12 +113,11 @@ jobs:
 
   build:
     needs: pick
-    runs-on: macos-latest
-    timeout-minutes: 75
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
     strategy:
       fail-fast: false
-      matrix:
-        app: ${{ fromJSON(needs.pick.outputs.apps) }}
+      matrix: ${{ fromJSON(needs.pick.outputs.matrix) }}
     steps:
       - name: Check out
         uses: actions/checkout@v4
@@ -126,12 +138,19 @@ jobs:
             pods-${{ matrix.app }}-
 
       - name: Use the newest released Xcode on the runner
+        env:
+          RUNNER_LABEL: ${{ matrix.runner }}
         run: |
           set -euo pipefail
           ls -d /Applications/Xcode*.app
           newest="$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|candidate|_rc' | sort -V | tail -1)"
           if [ -n "$newest" ]; then sudo xcode-select -s "$newest"; fi
           xcodebuild -version
+          # The iPhone Duo's open screen needs an app built with Xcode 27.1 or later.
+          if [ "$RUNNER_LABEL" = "xcode-27" ]; then
+            v="$(xcodebuild -version | awk 'NR==1{print $2}')"
+            [ "$(printf '27.1\n%s\n' "$v" | sort -V | head -1)" = "27.1" ] || { echo "::error::Xcode $v is older than 27.1"; exit 1; }
+          fi
           xcodebuild -showsdks | grep -i iphoneos || true
 
       - name: Build ${{ matrix.app }} (${{ needs.pick.outputs.mode }})
@@ -149,6 +168,7 @@ jobs:
           APPLE_TEAM_ID: ${{ needs.pick.outputs.mode == 'testflight' && secrets.APPLE_TEAM_ID || '' }}
         run: |
           set -euo pipefail
+          [ "$MODE" = "ui-review" ] && MODE=simulator
           bash tools/ios_app_build.sh "$APP" "$MODE" 2>&1 | tee "$RUNNER_TEMP/ios_app_build.txt"
           {
             echo "### $APP ($MODE)"
@@ -164,3 +184,61 @@ jobs:
           name: ios-app-logs-${{ matrix.app }}
           path: ${{ runner.temp }}/ios-app/logs
           retention-days: 7
+
+      - name: Photograph ${{ matrix.app }} on iPad and iPhone Duo
+        if: needs.pick.outputs.mode == 'ui-review'
+        env:
+          APP: ${{ matrix.app }}
+          WORK: ${{ runner.temp }}/ios-app
+        run: |
+          set -euo pipefail
+          sim_app="$(ls -d "$WORK"/sim/*.app | head -1)"
+          bundle="$(node -e 'console.log(require(process.argv[1]).expo.ios.bundleIdentifier)' "apps/$APP/app.json")"
+          python3 tools/ios_ui_review.py --app "$sim_app" --bundle "$bundle" --out "$RUNNER_TEMP/review"
+          cat "$RUNNER_TEMP/review/README.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the pictures
+        if: always() && needs.pick.outputs.mode == 'ui-review'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-review-${{ matrix.app }}
+          path: ${{ runner.temp }}/review
+          retention-days: 14
+
+  # Only the pictures: no build tools and no app code run here, and only JPEGs and the README are committed.
+  review-commit:
+    needs: [pick, build]
+    if: needs.pick.outputs.mode == 'ui-review'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    strategy:
+      matrix: ${{ fromJSON(needs.pick.outputs.matrix) }}
+    steps:
+      - name: Check out the branch
+        uses: actions/checkout@v4
+
+      - name: Get the pictures
+        uses: actions/download-artifact@v4
+        with:
+          name: ui-review-${{ matrix.app }}
+          path: ${{ runner.temp }}/review
+
+      - name: Commit them to the branch
+        env:
+          APP: ${{ matrix.app }}
+          SRC: ${{ runner.temp }}/review
+        run: |
+          set -euo pipefail
+          dest="apps/$APP/review"
+          rm -rf "$dest"; mkdir -p "$dest"
+          find "$SRC" -maxdepth 1 -type f \( -name '*.jpg' -o -name 'README.md' \) -exec cp {} "$dest/" \;
+          git config user.name "Game Quarry LLC"
+          git config user.email "gamequarryllc@users.noreply.github.com"
+          git add "$dest"
+          git commit -m "$APP: Simulator review pictures (run ${{ github.run_number }})" || exit 0
+          for i in 1 2 3; do
+            git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0
+            sleep 5
+          done
+          exit 1
