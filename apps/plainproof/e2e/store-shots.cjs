@@ -1,5 +1,5 @@
 // Makes the App Store screenshots: fills the app in a headless browser with a small,
-// believable household (15 things, about $9,000), photographs five screens and the
+// believable household (15 things, about $9,000), photographs six screens and the
 // report itself, and sets each under a short caption on a 1320 x 2868 page (the 6.9-inch
 // iPhone size App Store Connect asks for). The five screens sit inside a plain phone
 // outline with a status bar, as they would be seen in the hand; the report is shown as
@@ -34,13 +34,15 @@ const PAPER = '#F5F1E8';
 // large enough to read at App Store size.
 const REPORT_W = 606;
 
+// Plainproof keeps the record and exports it; nothing here may sell claims or policies (owner, 2026-12-14).
 const SHOTS = [
   { file: '01-rooms', kind: 'phone', caption: 'Know what you own,\nbefore you need to.' },
   { file: '02-item', kind: 'phone', caption: 'A photo, a value,\na serial number.' },
   { file: '03-report', kind: 'sheet', caption: 'A clean report,\nready for your insurer.' },
-  { file: '04-claim', kind: 'phone', caption: 'After a loss, the claim\nyour insurer asks for.' },
+  { file: '04-export', kind: 'phone', caption: 'Export a PDF\nor a spreadsheet.' },
   { file: '05-items', kind: 'phone', caption: 'Everything in one list,\nmost valuable first.' },
-  { file: '06-places', kind: 'phone', caption: 'Every place you insure,\neach with its own report.' },
+  { file: '06-place-rooms', kind: 'phone', caption: 'A rental or storage unit,\nwith its own rooms.' },
+  { file: '07-backup', kind: 'phone', caption: 'Back up, and restore\non a new phone.' },
 ];
 
 // name, room, category, value, brand, model, serial, photo
@@ -71,6 +73,8 @@ async function addThing(h, t, [name, room, category, value, brand, model, serial
   await h.tap('field-category');
   await h.choose(category);
   await h.fill('field-value', value);
+  // Brand, model, serial and purchase details are folded away until asked for.
+  if (await h.t('form-more').count()) await h.tap('form-more');
   if (brand) await h.fill('field-brand', brand);
   if (model) await h.fill('field-model', model);
   if (serial) await h.fill('field-serial', serial);
@@ -123,13 +127,33 @@ async function main() {
   const { server, url } = await listen();
   const browser = await chromium.launch();
   try {
-    const context = await browser.newContext({ viewport: APP, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: UA, colorScheme: 'light', acceptDownloads: true, locale: 'en-US' });
+    const context = await browser.newContext({ viewport: APP, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: UA, colorScheme: 'light', acceptDownloads: true, locale: 'en-US', timezoneId: 'America/Chicago' });
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const h = helpers(page);
     const t = h.t;
     const tops = {};
+    // The web build says where it differs from the iPhone (a report opens in a tab, reminders never arrive). Those lines
+    // are for the web preview, so the pictures show the iPhone's wording instead.
+    const iphoneWording = () =>
+      page.evaluate(() => {
+        for (const el of Array.from(document.querySelectorAll('div, span'))) {
+          if (el.children.length === 0 && el.textContent === 'Open the report') el.textContent = 'Export as PDF';
+        }
+        // Each web-preview line goes with the box around it (a notice's icon too, an icon-font glyph), but nothing that holds other words.
+        const leaves = Array.from(document.querySelectorAll('div, span')).filter(
+          (el) => el.offsetHeight > 0 && /web preview/.test(el.textContent || '') && !Array.from(el.children).some((k) => /web preview/.test(k.textContent || '')),
+        );
+        for (const leaf of leaves) {
+          let box = leaf;
+          box.style.display = 'none';
+          while (box.parentElement && box.parentElement.offsetHeight < 160 && box.parentElement.innerText.replace(/[\uE000-\uF8FF\s]/g, '') === '') {
+            box = box.parentElement;
+            box.style.display = 'none';
+          }
+        }
+      });
     const raw = async (name) => {
       await page.waitForTimeout(500);
       await page.screenshot({ path: path.join(RAW, `${name}.png`) });
@@ -182,11 +206,12 @@ async function main() {
     await h.tap('dev-pretend-pro');
 
     // A backup, so the Rooms tab is not asking for one in the picture.
-    await h.tab('Report');
+    await h.tab('Settings');
     await Promise.all([page.waitForEvent('download'), h.tap('backup-now')]);
     await h.expectText('last-backup', 'Last backed up today.');
 
     // The report itself: the top of its first page, as the PDF lays it out.
+    await h.exportScreen();
     const [report] = await Promise.all([context.waitForEvent('page'), h.tap('make-report')]);
     await report.waitForFunction(() => document.body && document.body.innerText.includes('Summary by room'), null, { timeout: 20000 });
     // A narrower sheet than the printed page, so the words are large enough to read at App Store size; the report's own
@@ -202,6 +227,23 @@ async function main() {
     await report.screenshot({ path: path.join(RAW, '03-report.png'), clip: { x: 0, y: 0, width: REPORT_W, height: cut } });
     await report.close();
 
+    // 4. The Report tab's export screen, as the iPhone shows it.
+    await iphoneWording();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await raw('04-export');
+
+    // 7. Backup in Settings, scrolled so the backup is at the top and nothing about Pro is in the picture.
+    await h.tab('Settings');
+    await page.getByText('Restore everything on a new phone.').filter({ visible: true }).first().evaluate((el) => {
+      let box = el.parentElement;
+      while (box && box.scrollHeight <= box.clientHeight + 1) box = box.parentElement;
+      const scroller = box || document.scrollingElement;
+      const top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+      scroller.scrollTop = Math.max(0, top - 90); // the "Backup" heading stays in view above the card
+    });
+    await iphoneWording();
+    await raw('07-backup');
+
     // 1. The drawer.
     await h.tab('Rooms');
     await h.bringToFront('Living room');
@@ -215,7 +257,7 @@ async function main() {
     await h.back();
     await h.back();
 
-    // 4. The list, the most valuable things first.
+    // 5. The list, the most valuable things first.
     await h.tap('rooms-search');
     await h.visible('items-screen');
     await page.evaluate(() => document.activeElement && document.activeElement.blur());
@@ -223,7 +265,7 @@ async function main() {
     await h.choose('Most valuable first');
     await raw('05-items');
 
-    // 5. The cabinets, with a second and a third place.
+    // 6. Places: a second and a third place, each picking its rooms.
     await h.back();
     await h.visible('rooms-screen');
     await h.tap('places');
@@ -232,6 +274,9 @@ async function main() {
       await h.tap('place-add');
       await h.answer(name);
       await h.choose(kind);
+      await h.visible('place-rooms');
+      // 6. A new place starts with the rooms that fit it.
+      if (name === 'Lake cabin') await raw('06-place-rooms');
       await h.tap('place-rooms-done');
       await h.gone('places-screen');
       await h.tap('add-item');
@@ -243,33 +288,6 @@ async function main() {
     }
     await h.tap('place-14 Alder Lane');
     await h.gone('places-screen');
-    await h.tap('places');
-    await h.visible('places-screen');
-    await raw('06-places');
-    await h.tap('places-close');
-    await h.gone('places-screen');
-
-    // 4. A claim after a break-in: what was taken, the details, and the package for the adjuster.
-    // Taken last, so the open claim's note is not on the Rooms tab in the first picture.
-    await h.tab('Report');
-    await h.tap('open-claim');
-    await h.tap('claim-start');
-    await h.tap('claim-choose');
-    await h.visible('claim-items');
-    for (const name of [/^65-inch OLED television/, /^14-inch laptop/, /^Automatic wristwatch/]) {
-      await page.getByRole('checkbox', { name }).click();
-    }
-    await h.tap('claim-items-done');
-    await h.visible('claim-screen');
-    await h.expectText('claim-count', /^3 items · 3 stolen$/);
-    await h.fill('claim-name', 'Weekend break-in');
-    await h.fill('claim-number', 'FM-2026-118204');
-    await h.fill('claim-date', '2026-11-08');
-    await h.tap('claim-cause');
-    await h.choose('Theft or break-in');
-    await h.fill('claim-description', 'Back door forced while we were away for the weekend.');
-    await page.evaluate(() => document.activeElement && document.activeElement.blur());
-    await raw('04-claim');
 
     if (errors.length > 0) throw new Error('page errors: ' + errors.join('; '));
 
