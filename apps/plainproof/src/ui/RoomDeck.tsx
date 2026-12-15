@@ -47,6 +47,9 @@ const OPEN = 64;
 /** A closed folder shows its tab and this much below it, give or take: the room there is decides. */
 const STEP_MIN = 30;
 const STEP_MAX = 46;
+/** A wide drawer (an iPad, the iPhone Duo open) may space its folders further apart, so a few rooms still fill it. */
+const STEP_MAX_WIDE = 76;
+const WIDE_DRAWER = 520;
 const HINT_H = 26;
 const NATIVE = Platform.OS !== 'web';
 
@@ -67,9 +70,9 @@ const LABELS: readonly (readonly [string, string])[] = [
  * (and how far a finger slides to pass one). `shift` is how far the whole column has to move, in all, when the
  * folders do not fit: zero when they do.
  */
-export function stackLayout(room: number, n: number): { step: number; total: number; viewport: number; shift: number } {
+export function stackLayout(room: number, n: number, maxStep: number = STEP_MAX): { step: number; total: number; viewport: number; shift: number } {
   const count = Math.max(n, 1);
-  const step = Math.max(STEP_MIN, Math.min(STEP_MAX, Math.floor((room - OPEN - TAB_H) / count)));
+  const step = Math.max(STEP_MIN, Math.min(maxStep, Math.floor((room - OPEN - TAB_H) / count)));
   const total = count * step + OPEN + TAB_H;
   const viewport = Math.max(Math.min(room, total), TAB_H + OPEN + STEP_MIN);
   return { step, total, viewport, shift: Math.max(0, total - viewport) };
@@ -192,7 +195,7 @@ export function RoomDeck({ rooms, onOpen, room }: { rooms: DeckRoom[]; onOpen: (
   const frontRef = useRef(0);
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const n = rooms.length;
-  const { step, viewport, shift } = stackLayout(room - HINT_H, n);
+  const { step, viewport, shift } = stackLayout(room - HINT_H, n, width !== null && width >= WIDE_DRAWER ? STEP_MAX_WIDE : STEP_MAX);
 
   const onLayout = (e: LayoutChangeEvent) => {
     const w = e.nativeEvent.layout.width;

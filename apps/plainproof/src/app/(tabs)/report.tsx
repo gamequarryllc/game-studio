@@ -337,7 +337,7 @@ function ReportFlow() {
         <Button testID="make-report" label={MAKES_PDF ? 'Export as PDF' : 'Open the report'} icon="report" busy={busy === 'report'} onPress={report} />
         <Button testID="make-csv" label="Export as a spreadsheet" icon="table" kind="soft" busy={busy === 'csv'} onPress={csv} />
       </View>
-      <Footnote>A copy anyone can read. To move Plainproof to a new phone, use Backup in Settings.</Footnote>
+      <Footnote>{`A copy anyone can read. To move Plainproof to a new ${DEVICE}, use Backup in Settings.`}</Footnote>
       {MAKES_PDF ? null : <Notice icon="phone">In this web preview the report opens in a new tab and files download. On iPhone it becomes a PDF in the share sheet.</Notice>}
 
       <SectionLabel

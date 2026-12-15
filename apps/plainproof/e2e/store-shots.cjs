@@ -8,6 +8,12 @@
 //
 //   APP_BASE_URL=/game-studio/apps/plainproof npx expo export --platform web
 //   node e2e/store-shots.cjs [out folder]      (default: store/plainproof/screenshots)
+//   DEVICE=ipad13 node e2e/store-shots.cjs     (default: store/plainproof/screenshots-ipad13)
+//   DEVICE=duo node e2e/store-shots.cjs        (default: store/plainproof/screenshots-duo)
+//
+// DEVICE picks the page size App Store Connect asks for and the device drawn around the screen: iphone (6.9-inch,
+// 1320 x 2868), ipad13 (13-inch iPad, 2064 x 2752) or duo (iPhone Duo open, the inner display, 2007 x 2853). On the
+// iPad and the Duo the app is drawn the full width of its window ("?frame=off"), as on the device.
 //
 // The pictures come from the web build, which draws the same screens with the
 // same code; the iPhone's own tab bar, symbols and alerts differ slightly.
@@ -20,14 +26,25 @@ const { chromium } = require('playwright');
 const { listen } = require('./serve.cjs');
 const { helpers, FIXTURES, UA } = require('./run.cjs');
 
-const OUT = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', '..', 'store', 'plainproof', 'screenshots'));
+// page: the picture's size in pixels. screen: the device's screen in points. status: its status bar in points.
+// scale: points to pixels on the page. top: where the device starts on the page. dpr: pixels per point when shooting.
+const DEVICES = {
+  iphone: { page: { width: 1320, height: 2868 }, screen: { width: 393, height: 852 }, status: 54, scale: 2.672, top: 440, dpr: 3, kind: 'phone', folder: 'screenshots' },
+  ipad13: { page: { width: 2064, height: 2752 }, screen: { width: 1032, height: 1376 }, status: 24, scale: 1.56, top: 470, dpr: 2, kind: 'tablet', folder: 'screenshots-ipad13', query: 'frame=off&device=ipad', word: 'iPad' },
+  duo: { page: { width: 2007, height: 2853 }, screen: { width: 669, height: 951 }, status: 40, scale: 2.2, top: 500, dpr: 3, kind: 'tablet', folder: 'screenshots-duo', query: 'frame=off', word: 'phone' },
+};
+const DEVICE = DEVICES[process.env.DEVICE || 'iphone'];
+if (!DEVICE) throw new Error(`DEVICE must be one of ${Object.keys(DEVICES).join(', ')}`);
+const OUT = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', '..', 'store', 'plainproof', DEVICE.folder));
 const RAW = fs.mkdtempSync(path.join(os.tmpdir(), 'plainproof-store-'));
-const PAGE = { width: 1320, height: 2868 };
+const PAGE = DEVICE.page;
+/** Captions and the report sheet grow with the page, up to a point: a caption stays a caption on an iPad. */
+const KC = Math.min(PAGE.width / 1320, 1.25);
 const FONT = path.join(__dirname, '..', 'node_modules', '@expo-google-fonts', 'newsreader', '600SemiBold', 'Newsreader_600SemiBold.ttf');
 
 // A 393 x 852 point phone screen: 54 points of status bar, then the app.
-const STATUS = 54;
-const SCREEN = { width: 393, height: 852 };
+const STATUS = DEVICE.status;
+const SCREEN = DEVICE.screen;
 const APP = { width: SCREEN.width, height: SCREEN.height - STATUS };
 const PAPER = '#F5F1E8';
 // The report sheet is 1180 pixels wide on the page. It is laid out narrower than the printed page so the words are
@@ -42,7 +59,7 @@ const SHOTS = [
   { file: '04-export', kind: 'phone', caption: 'Export a PDF\nor a spreadsheet.' },
   { file: '05-items', kind: 'phone', caption: 'Everything in one list,\nmost valuable first.' },
   { file: '06-place-rooms', kind: 'phone', caption: 'A rental or storage unit,\nwith its own rooms.' },
-  { file: '07-backup', kind: 'phone', caption: 'Back up, and restore\non a new phone.' },
+  { file: '07-backup', kind: 'phone', caption: `Back up, and restore\non a new ${DEVICE.word || 'phone'}.` },
 ];
 
 // name, room, category, value, brand, model, serial, photo
@@ -94,7 +111,8 @@ async function addThing(h, t, [name, room, category, value, brand, model, serial
 
 /** A plain phone: dark edge, rounded corners, a camera cut-out, a status bar and the bar at the foot. */
 function phoneHtml(img, top) {
-  const scale = 2.672; // points to pixels on the page
+  if (DEVICE.kind === 'tablet') return tabletHtml(img, top);
+  const scale = DEVICE.scale; // points to pixels on the page
   const px = (n) => `${(n * scale).toFixed(1)}px`;
   const ink = '#1C1B18';
   return `
@@ -117,6 +135,26 @@ function phoneHtml(img, top) {
     </div>`;
 }
 
+/** A tablet or the Duo open: an even dark edge, rounded corners, a small camera, a status bar and the bar at the foot. */
+function tabletHtml(img, top) {
+  const scale = DEVICE.scale;
+  const px = (n) => `${(n * scale).toFixed(1)}px`;
+  const ink = '#1C1B18';
+  return `
+    <div class="phone tablet" style="width:${px(SCREEN.width)};height:${px(SCREEN.height)}">
+      <div class="screen" style="border-radius:${px(24)};background:${top}">
+        <img src="data:image/png;base64,${img}" style="position:absolute;left:0;top:${px(STATUS)};width:${px(APP.width)};height:${px(APP.height)}">
+        <div style="position:absolute;left:${px(22)};top:${px((STATUS - 16) / 2)};font:600 ${px(12.5)}/${px(16)} system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:${ink}">9:41</div>
+        <svg style="position:absolute;right:${px(22)};top:${px((STATUS - 11) / 2)}" width="${px(50)}" height="${px(11)}" viewBox="26 0 52 14" fill="${ink}">
+          <path d="M33.5 3.1c2.6 0 5 1 6.8 2.7l-1.3 1.4a8 8 0 0 0-11 0l-1.3-1.4a9.900 9.900 0 0 1 6.800-2.700zm0 3.700c1.600 0 3.100.6 4.200 1.700l-1.300 1.400a4.200 4.200 0 0 0-5.800 0l-1.300-1.400a6.100 6.100 0 0 1 4.200-1.700zm0 3.600c.7 0 1.300.3 1.800.7l-1.800 1.900-1.800-1.900c.5-.400 1.100-.700 1.800-.700z"/>
+          <rect x="48.500" y="1" width="24" height="12" rx="3.600" fill="none" stroke="${ink}" stroke-opacity="0.400" stroke-width="1"/><rect x="50.200" y="2.700" width="20.600" height="8.600" rx="2.200"/><rect x="74" y="4.800" width="1.600" height="4.400" rx="0.800" fill-opacity="0.450"/>
+        </svg>
+        <div style="position:absolute;left:50%;bottom:${px(6)};width:${px(150)};height:${px(5)};margin-left:${px(-75)};border-radius:${px(3)};background:${ink}"></div>
+      </div>
+      <div style="position:absolute;left:50%;top:${px(-11)};width:${px(6)};height:${px(6)};margin-left:${px(-3)};border-radius:50%;background:#2A2A2D"></div>
+    </div>`;
+}
+
 /** The report as paper: the top of its first page, large enough to read, running off the foot of the picture. */
 function sheetHtml(img) {
   return `<div class="sheet"><img src="data:image/png;base64,${img}"></div>`;
@@ -127,7 +165,7 @@ async function main() {
   const { server, url } = await listen();
   const browser = await chromium.launch();
   try {
-    const context = await browser.newContext({ viewport: APP, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: UA, colorScheme: 'light', acceptDownloads: true, locale: 'en-US', timezoneId: 'America/Chicago' });
+    const context = await browser.newContext({ viewport: APP, deviceScaleFactor: DEVICE.dpr, isMobile: true, hasTouch: true, userAgent: UA, colorScheme: 'light', acceptDownloads: true, locale: 'en-US', timezoneId: 'America/Chicago' });
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -138,6 +176,8 @@ async function main() {
     // are for the web preview, so the pictures show the iPhone's wording instead.
     const iphoneWording = () =>
       page.evaluate(() => {
+        // The Developer section is only in test builds: never in a store picture.
+        for (const dev of Array.from(document.querySelectorAll('[data-testid="dev-section"]'))) dev.style.display = 'none';
         for (const el of Array.from(document.querySelectorAll('div, span'))) {
           if (el.children.length === 0 && el.textContent === 'Open the report') el.textContent = 'Export as PDF';
         }
@@ -169,7 +209,7 @@ async function main() {
       });
     };
 
-    await page.goto(url);
+    await page.goto(DEVICE.query ? `${url}?${DEVICE.query}` : url);
     await h.onboard(['Living room', 'Kitchen', 'Bedroom', 'Home office', 'Garage']);
     await h.tab('Report');
     for (const [field, value] of [['ownerName', 'R. and J. Marlow'], ['address', ''], ['insurer', 'Fernbrook Mutual'], ['policyNumber', 'HO-48213-07']]) {
@@ -234,7 +274,7 @@ async function main() {
 
     // 7. Backup in Settings, scrolled so the backup is at the top and nothing about Pro is in the picture.
     await h.tab('Settings');
-    await page.getByText('Restore everything on a new phone.').filter({ visible: true }).first().evaluate((el) => {
+    await page.getByText(/^Restore everything on a new /).filter({ visible: true }).first().evaluate((el) => {
       let box = el.parentElement;
       while (box && box.scrollHeight <= box.clientHeight + 1) box = box.parentElement;
       const scroller = box || document.scrollingElement;
@@ -300,12 +340,13 @@ async function main() {
       await sheet.setContent(`<!doctype html><html><head><style>
         @font-face { font-family: Display; src: url(data:font/ttf;base64,${font}); }
         html, body { margin: 0; width: ${PAGE.width}px; height: ${PAGE.height}px; background: #F3EFE6; overflow: hidden; }
-        .caption { position: absolute; top: 128px; left: 0; right: 0; text-align: center; font: 600 92px/106px Display, serif; letter-spacing: -1.5px; color: #1C1B18; }
-        .phone { position: absolute; top: 440px; left: 50%; transform: translateX(-50%); box-sizing: content-box; border: 22px solid #111112; border-radius: 156px;
+        .caption { position: absolute; top: ${Math.round(128 * KC)}px; left: 0; right: 0; text-align: center; font: 600 ${Math.round(92 * KC)}px/${Math.round(106 * KC)}px Display, serif; letter-spacing: -1.5px; color: #1C1B18; }
+        .phone { position: absolute; top: ${DEVICE.top}px; left: 50%; transform: translateX(-50%); box-sizing: content-box; border: 22px solid #111112; border-radius: 156px;
                  box-shadow: 0 0 0 4px #3B3B3F, 0 0 0 6px #18181A, 0 50px 110px rgba(52, 40, 18, 0.26); background: #111112; }
         .btn { position: absolute; width: 9px; border-radius: 4px; background: #2A2A2D; }
         .screen { position: absolute; inset: 0; overflow: hidden; }
-        .sheet { position: absolute; top: 430px; left: 50%; width: 1180px; margin-left: -590px; background: #fff; border-radius: 10px; overflow: hidden;
+        .tablet { border-width: ${Math.round(26 * KC)}px; border-radius: ${Math.round((24 * DEVICE.scale) + 26 * KC)}px; }
+        .sheet { position: absolute; top: ${DEVICE.top - 10}px; left: 50%; width: ${Math.round(1180 * KC)}px; margin-left: -${Math.round(590 * KC)}px; background: #fff; border-radius: 10px; overflow: hidden;
                  box-shadow: 0 0 0 2px #E2DBCB, 0 30px 90px rgba(52, 40, 18, 0.22); }
         .sheet img { width: 100%; display: block; }
       </style></head><body><div class="caption">${lines}</div>${shot.kind === 'sheet' ? sheetHtml(img) : phoneHtml(img, tops[shot.file] || PAPER)}</body></html>`);

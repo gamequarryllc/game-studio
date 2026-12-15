@@ -86,7 +86,7 @@ export default function SettingsTab() {
     const result = await cloudBackup.turnOn();
     const picked = cloudBackup.snapshot().folder;
     if (result === 'on' && picked && !picked.inCloud) {
-      await notify(`That folder is on this ${DEVICE}`, `“${picked.name}” is not in iCloud Drive, so a backup there would be lost with the phone. Choose a folder under iCloud Drive instead.`);
+      await notify(`That folder is on this ${DEVICE}`, `“${picked.name}” is not in iCloud Drive, so a backup there would be lost with the ${DEVICE}. Choose a folder under iCloud Drive instead.`);
     }
   };
 
@@ -236,7 +236,7 @@ export default function SettingsTab() {
 
       <SectionLabel>Backup</SectionLabel>
       <Card style={{ padding: space.l }}>
-        <Text style={[type.body, { color: c.ink }]}>Restore everything on a new phone.</Text>
+        <Text style={[type.body, { color: c.ink }]}>{`Restore everything on a new ${DEVICE}.`}</Text>
         <Text testID="last-backup" style={[type.footnote, { color: lastBackup && !behind ? c.ink2 : c.amber, marginTop: 2, fontWeight: lastBackup && !behind ? '400' : '600' }]}>
           {lastBackupLine}
         </Text>
@@ -314,7 +314,7 @@ export default function SettingsTab() {
 
 
       {DEV_TOOLS ? (
-        <>
+        <View testID="dev-section">
           <SectionLabel>Developer</SectionLabel>
           <Card>
             <FormRow label="Pretend Pro is bought">
@@ -346,7 +346,7 @@ export default function SettingsTab() {
           <Text style={[type.footnote, { color: c.ink2, marginHorizontal: space.xl + space.l, marginTop: space.s }]}>
             Only in test builds. “Act as the free version” hides Pro so you see the limits and the paywall; your purchase is kept.
           </Text>
-        </>
+        </View>
       ) : null}
     </TabScreen>
   );
