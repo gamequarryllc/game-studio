@@ -164,7 +164,7 @@ function renderStatus() {
     body = 'Before any noise, Elsewise reads your Google and Meta ad profiles once in its own window. That is the "before" picture every score is compared to.';
   } else if (st.session) {
     title = st.session.kind === 'measure' ? 'Reading your ad profiles' : 'Making noise';
-    body = `A persona is browsing in the separate Elsewise window${s.watchMode ? ' (you can watch it)' : ' (hidden)'}. Your own tabs are never read or touched.`;
+    body = `A persona is browsing in the separate Elsewise window${s.watchMode ? ' (you can watch it)' : ' (hidden, which makes it slightly easier to spot)'}. Your own tabs are never read or touched.`;
   } else {
     title = 'Working as planned.';
     const next = st.dayPlan?.items?.find((i) => !i.done && i.at > now);
@@ -239,7 +239,7 @@ function renderFirstWeek(now) {
       h('div', {}, h('div', { class: 'label' }, `Your first week · day ${day} of 7`), h('div', { class: 't' }, "What's normal right now")),
       h('button', { class: 'btn small', type: 'button', onclick: async () => { await api.storage.local.set({ uiPrefs: { ...S.ui, firstWeekDismissed: true } }); } }, 'Got it, hide this')),
     h('ul', { class: 'fw' },
-      item('A window opens and browses by itself.', 'That is the personas. It opens behind your windows; minimize it, or hide it in Settings.'),
+      item('A window opens and browses by itself.', 'That is the personas. It opens behind your windows; leave it there. Minimizing it makes the fake browsing slightly easier to tell apart from yours.'),
       item('Chrome says it "is being debugged".', 'Elsewise uses that to type and scroll like a person, only in its own window. Cancel the bar and it switches to a simpler mode.'),
       item('Odd searches in your history and suggestions.', 'Those are the decoys. They are meant to be seen by Google, so they stay.'),
       item('Your ads look the same.', 'Expected. Warm-up is deliberately slow and the first check is after day 6. Big changes in week one would look fake.'),
@@ -784,7 +784,7 @@ function renderSettings() {
   fill(
     $('settings-card'),
     toggle('enabled', 'Make noise', 'The main switch.'),
-    toggle('watchMode', 'Watch mode', 'Show the noise window so you can see it working. Turn off to keep it minimized.'),
+    toggle('watchMode', 'Watch mode (recommended)', 'Keeps the noise window open, behind your other windows, so you can see it working. Turning it off minimizes the window, which slightly weakens your cover: sites can tell a page is hidden, and a person never browses a page they can\'t see. While hidden, personas still search and open pages on their own schedule, but don\'t type, scroll or click.'),
     select('personaCount', 'Personas', 'How many other versions of you run at once. In our tests 2 hid your real interests best; with 4 or more, each fake interest gets thin and is easier to set aside as a decoy. Changes take effect within a minute.', [[1, '1'], [2, '2 (recommended)'], [3, '3'], [4, '4'], [5, '5'], [6, '6']]),
     select('ageBand', 'Your age range (optional)', 'Personas are other versions of you, so they keep to your stage of life: your age range or the one next to it. Stays on this computer. Applies to new personas.', [['', 'Not set'], ...data.ageBands.map((b) => [b.id, b.id])]),
     select('volume', 'Noise volume', 'Natural starts at about your own search rate and grows to about 3 times it over 3 months. More noise shifts your ad profile faster, but it is also easier to spot: a sudden jump in searches stands out. Daily caps always apply.', [['natural', 'Natural (recommended)'], ['more', 'More (3 to 10 times your rate)'], ['max', 'Maximum (up to the daily caps from day one)']]),

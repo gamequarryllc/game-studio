@@ -120,7 +120,10 @@
         trusted = false; // fall back for the rest of this page
       }
       const target = step.screen * window.innerHeight * (0.85 + Math.random() * 0.25);
-      if (step.screen > 0) {
+      // A page nobody can see (window minimized, or covered on Windows and
+      // macOS) isn't scrolled: a person can't scroll what they can't see,
+      // and the page can tell it's hidden. It just sits, like a background tab.
+      if (step.screen > 0 && pageVisible()) {
         // Scroll in a few uneven steps, like a wheel or trackpad.
         const from = window.scrollY;
         const parts = 2 + Math.floor(Math.random() * 4);
