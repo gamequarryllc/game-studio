@@ -1,20 +1,19 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useRouter } from 'expo-router';
+import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 import { markReportDetails, updateProfile } from '@/domain/actions';
-import { displayTime, relativeDay } from '@/domain/dates';
+import { displayTime } from '@/domain/dates';
 import { formatMoney } from '@/domain/money';
 import { reportTitle } from '@/domain/report';
-import { backupState, homeSummary, listJoin, plural, roomSummaries } from '@/domain/selectors';
+import { homeSummary, plural, roomSummaries } from '@/domain/selectors';
 import { LIMITS, type Doc } from '@/domain/types';
 import { success } from '@/platform/haptics';
 import { MAKES_PDF } from '@/platform/exporter';
-import { useCloudBackup } from '@/state/cloudBackup';
-import { backUp, exportSpreadsheet, makeReport, restoreFromBackup } from '@/state/operations';
-import { PLACE_KIND_LABELS, currentPlace, mapDocs, placeName, totalItems, type PlaceKind } from '@/domain/library';
+import { exportSpreadsheet, makeReport } from '@/state/operations';
+import { PLACE_KIND_LABELS, currentPlace, mapDocs, placeName, type PlaceKind } from '@/domain/library';
 import { store, useDoc, useLibrary } from '@/state/store';
-import { confirm, notify } from '@/ui/dialogs';
+import { notify } from '@/ui/dialogs';
 import { useLiveText } from '@/ui/form';
 import { Button, Card, Divider, Footnote, Notice, Row, SectionLabel, TabScreen } from '@/ui/kit';
 import { HAIRLINE, NO_ORPHAN, NO_OUTLINE, display, radius, space, type, useTheme } from '@/ui/theme';
@@ -94,7 +93,7 @@ const QUESTIONS: Record<Field, Question> = {
     field: 'homeName',
     label: 'Report title',
     ask: () => 'What should the report be called?',
-    why: 'The heading on the first page, and the name of the file.',
+    why: 'The heading on the first page and the file name.',
     placeholder: (kind) => PLACE_KIND_LABELS[kind],
     maxLength: LIMITS.short,
     input: { autoCapitalize: 'words' },
@@ -103,7 +102,7 @@ const QUESTIONS: Record<Field, Question> = {
     field: 'ownerName',
     label: 'Full name',
     ask: () => 'What’s your full name?',
-    why: 'Your first and last name, as on your policy. It goes at the top of the report, so the insurer knows whose things these are.',
+    why: 'As it appears on your policy.',
     placeholder: () => 'First and last name',
     maxLength: LIMITS.short,
     input: { autoCapitalize: 'words', textContentType: 'name', autoComplete: 'name' },
@@ -112,7 +111,7 @@ const QUESTIONS: Record<Field, Question> = {
     field: 'address',
     label: 'Address',
     ask: (kind) => (kind === 'home' ? 'What’s the address of this home?' : 'What’s the address of this place?'),
-    why: 'The address on your policy, so the report matches it.',
+    why: 'As it appears on your policy.',
     placeholder: () => 'Street, city, state, ZIP',
     maxLength: LIMITS.address,
     input: { autoCapitalize: 'words', textContentType: 'fullStreetAddress', multiline: true },
@@ -121,7 +120,7 @@ const QUESTIONS: Record<Field, Question> = {
     field: 'insurer',
     label: 'Insurer',
     ask: () => 'Who is your insurer?',
-    why: 'The name of your insurance company. Leave it out if you’d rather.',
+    why: 'Optional.',
     placeholder: () => 'Insurance company',
     maxLength: LIMITS.short,
     input: { autoCapitalize: 'words', textContentType: 'organizationName' },
@@ -130,7 +129,7 @@ const QUESTIONS: Record<Field, Question> = {
     field: 'policyNumber',
     label: 'Policy number',
     ask: () => 'What’s your policy number?',
-    why: 'It’s on your policy papers or in your insurer’s app. Leave it out if you’d rather.',
+    why: 'Optional.',
     placeholder: () => 'Policy number',
     maxLength: LIMITS.short,
     input: { autoCapitalize: 'characters', autoCorrect: false },
@@ -182,7 +181,6 @@ function QuestionScreen({
       ) : null}
       {position ? (
         <Text style={[type.footnote, { color: c.ink2, marginTop: space.m }]}>
-          {position.index === 0 ? `A few details for the top of your report. Skip any you like. ` : ''}
           {`Question ${position.index + 1} of ${position.count}`}
         </Text>
       ) : null}
@@ -225,7 +223,7 @@ function QuestionScreen({
           </Pressable>
         ) : null}
       </View>
-      <Text style={[type.footnote, { color: c.ink3, marginTop: space.xl }]}>Kept only on this iPhone. You can change it any time.</Text>
+      <Text style={[type.footnote, { color: c.ink3, marginTop: space.xl }]}>Stays on this iPhone.</Text>
     </View>
   );
 }
@@ -268,20 +266,14 @@ export default function ReportTab() {
 function ReportFlow() {
   const { c } = useTheme();
   const doc = useDoc();
-  const [busy, setBusy] = useState<'report' | 'csv' | 'backup' | 'restore' | null>(null);
-  const [now] = useState(() => Date.now());
+  const [busy, setBusy] = useState<'report' | 'csv' | null>(null);
   const count = doc.items.length;
-  // A restore replaces every place, so it is weighed against everything held, not only this place.
   const library = useLibrary();
   const router = useRouter();
-  const held = totalItems(library);
   const place = currentPlace(library);
-  const cloud = useCloudBackup();
-  const params = useLocalSearchParams<{ show?: string; at?: string }>();
 
   // The first visit for a place starts on the first question; after that, on the export screen.
-  // Arriving from the "Not backed up" note goes straight to the export screen, where the backup is.
-  const [mode, setMode] = useState<Mode>(() => (doc.meta.reportDetailsAt === null && params.show !== 'backup' ? { kind: 'guided', index: 0 } : { kind: 'export' }));
+  const [mode, setMode] = useState<Mode>(() => (doc.meta.reportDetailsAt === null ? { kind: 'guided', index: 0 } : { kind: 'export' }));
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
 
   const finish = () => {
@@ -289,15 +281,6 @@ function ReportFlow() {
     setMode({ kind: 'export' });
     scroller.current?.scrollTo({ y: 0, animated: false });
   };
-
-  useEffect(() => {
-    if (params.show !== 'backup') return;
-    const timer = setTimeout(() => {
-      setMode({ kind: 'export' });
-      setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 50);
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [params.show, params.at]);
 
   const run = async (kind: NonNullable<typeof busy>, job: () => Promise<void>, failTitle: string, failBody: string) => {
     if (busy) return;
@@ -316,51 +299,6 @@ function ReportFlow() {
     run('report', () => makeReport().then(success), 'The report could not be made', 'Try again. If it keeps happening, check there is free space on this iPhone.');
 
   const csv = () => run('csv', exportSpreadsheet, 'The spreadsheet could not be made', 'Try again in a moment.');
-
-  const backup = () =>
-    run(
-      'backup',
-      async () => {
-        const result = await backUp();
-        success();
-        const gaps: string[] = [];
-        if (result.missing > 0) gaps.push(`${plural(result.missing, 'photo')} could not be found on this iPhone and ${result.missing === 1 ? 'is' : 'are'} not in the backup.`);
-        if (result.missingFiles > 0) gaps.push(`${plural(result.missingFiles, 'video')} could not be found either.`);
-        if (result.skippedVideos > 0) gaps.push(`${plural(result.skippedVideos, 'video')} ${result.skippedVideos === 1 ? 'was' : 'were'} left out: with ${result.skippedVideos === 1 ? 'it' : 'them'} the file would pass 3.5 GB, more than a backup can hold.`);
-        if (gaps.length > 0) await notify('Backup made, with a gap', gaps.join(' '));
-      },
-      'The backup could not be made',
-      'Check that there is free space on this iPhone, then try again.',
-    );
-
-  const restore = () =>
-    run(
-      'restore',
-      async () => {
-        const outcome = await restoreFromBackup((found) =>
-          confirm({
-            title: 'Replace what’s on this iPhone?',
-            message:
-              `The backup holds ${plural(found.items, 'item')} in ${plural(found.rooms, 'room')}${found.places > 1 ? ` across ${found.places} places` : ''}. ` +
-              (held > 0 ? `It will replace the ${plural(held, 'item')} here now.` : 'This inventory is empty, so nothing is lost.'),
-            confirmLabel: 'Replace',
-            destructive: held > 0,
-          }),
-        );
-        if (outcome.kind === 'restored') {
-          success();
-          await notify(
-            'Backup restored',
-            `${plural(outcome.items, 'item')} in ${plural(outcome.rooms, 'room')}${outcome.places > 1 ? ` across ${outcome.places} places` : ''}, with ` +
-              `${listJoin([plural(outcome.photos, 'photo'), outcome.videos > 0 ? plural(outcome.videos, 'video') : ''])}.` +
-              (outcome.missing > 0 ? ` ${plural(outcome.missing, 'photo')} ${outcome.missing === 1 ? 'was' : 'were'} not in the backup and will show as blank.` : '') +
-              (outcome.missingFiles > 0 ? ` ${plural(outcome.missingFiles, 'video')} ${outcome.missingFiles === 1 ? 'was' : 'were'} not in it.` : ''),
-          );
-        }
-      },
-      'That backup could not be restored',
-      'The file may be damaged. Nothing on this iPhone was changed.',
-    );
 
   if (mode.kind === 'guided' || mode.kind === 'one') {
     const field = mode.kind === 'guided' ? GUIDED[mode.index] : mode.field;
@@ -381,15 +319,13 @@ function ReportFlow() {
     );
   }
 
-  const lastBackup = doc.meta.lastBackupAt;
-
   return (
     <TabScreen testID="report-screen" title="Report" scroller={scroller}>
       <Sheet />
       {library.places.length > 1 ? (
         // An insurer covers one address on one policy, so each place makes its own report. Say which one this is.
         <Text testID="report-place" style={[type.footnote, { color: c.ink2, textAlign: 'center', marginHorizontal: space.xxl, marginTop: space.m }]}>
-          {`This report is for ${placeName(currentPlace(library))} only. Each place has its own. `}
+          {`For ${placeName(currentPlace(library))} only. `}
           <Text testID="report-change-place" accessibilityRole="link" style={{ color: c.green, fontWeight: '600' }} onPress={() => router.push('/places')}>
             Change place
           </Text>
@@ -400,11 +336,8 @@ function ReportFlow() {
         <Button testID="make-report" label={MAKES_PDF ? 'Export as PDF' : 'Open the report'} icon="report" busy={busy === 'report'} onPress={report} />
         <Button testID="make-csv" label="Export as a spreadsheet" icon="table" kind="soft" busy={busy === 'csv'} onPress={csv} />
       </View>
-      {MAKES_PDF ? (
-        <Footnote>The PDF has each item with its photo, then the receipts, then every photo full size. The spreadsheet has one row per item. Both open in the share sheet, so you can save, print or send them.</Footnote>
-      ) : (
-        <Notice icon="phone">In this web preview the report opens in a new tab and files download. On iPhone it becomes a PDF in the share sheet.</Notice>
-      )}
+      <Footnote>A copy anyone can read. To move Plainproof to a new phone, use Backup in Settings.</Footnote>
+      {MAKES_PDF ? null : <Notice icon="phone">In this web preview the report opens in a new tab and files download. On iPhone it becomes a PDF in the share sheet.</Notice>}
 
       <SectionLabel
         trailing={
@@ -415,43 +348,8 @@ function ReportFlow() {
         At the top of the report
       </SectionLabel>
       <DetailsCard doc={doc} kind={place.kind} onEdit={(field) => setMode({ kind: 'one', field })} />
-      <Footnote>{library.places.length > 1 ? `Your name is on every place’s report. The rest belong to ${placeName(place)}.` : 'Tap a line to change it.'}</Footnote>
+      {library.places.length > 1 ? <Footnote>{`Your name is on every place’s report. The rest is for ${placeName(place)}.`}</Footnote> : null}
 
-      <SectionLabel>Backup</SectionLabel>
-      <Card style={{ padding: space.l }}>
-        <Text style={[type.subhead, { color: c.ink }]}>
-          This inventory lives on this iPhone and nowhere else. Keep a copy somewhere the phone isn’t, so losing one doesn’t mean losing both. The easiest way is to back up now and email the file to yourself.
-        </Text>
-        <Text testID="last-backup" style={[type.footnote, { color: lastBackup && backupState(doc) !== 'behind' ? c.ink2 : c.amber, marginTop: space.s, fontWeight: lastBackup && backupState(doc) !== 'behind' ? '400' : '600' }]}>
-          {lastBackup
-            ? `Last backed up ${relativeDay(lastBackup, Math.max(now, lastBackup))}.${backupState(doc) === 'behind' ? ' You’ve made changes since, so back up again.' : ''}`
-            : count > 0
-              ? 'Not backed up yet.'
-              : 'Nothing to back up yet.'}
-        </Text>
-        {cloud.on ? (
-          // A backup that has stopped working says so here too, not only in Settings: this is where people look.
-          <Text testID="backup-icloud" style={[type.footnote, { color: !cloud.bookmark || cloud.problem ? c.amber : c.ink2, marginTop: 2, fontWeight: !cloud.bookmark || cloud.problem ? '600' : '400' }]}>
-            {!cloud.bookmark
-              ? 'The iCloud Drive backup needs its folder chosen again, in Settings.'
-              : cloud.problem === 'folder-gone'
-                ? 'The iCloud Drive folder can’t be found, so nothing is being saved there. Choose it again in Settings.'
-                : cloud.problem === 'failed'
-                  ? 'The last backup to iCloud Drive could not be saved. It tries again after your next change.'
-                  : `Saved by itself to “${cloud.folder?.name ?? 'iCloud Drive'}” in iCloud Drive after you make changes.`}
-          </Text>
-        ) : null}
-        <Button testID="backup-now" label="Back up now" icon="backup" kind="soft" busy={busy === 'backup'} onPress={backup} style={{ marginTop: space.l }} />
-      </Card>
-      {!cloud.on ? (
-        <Card style={{ marginTop: space.m }}>
-          <Row testID="backup-icloud-setup" title="Back up to iCloud Drive by itself" subtitle="Off. Turn it on in Settings." chevron onPress={() => router.push('/settings')} />
-        </Card>
-      ) : null}
-      <Card style={{ marginTop: space.m }}>
-        <Row testID="restore" title="Restore from a backup" tint onPress={restore} />
-      </Card>
-      <Footnote>A backup is one file with every item, photo and video in it. Back up now opens the share sheet: pick Mail to email it to yourself, or save it to iCloud Drive or a computer. A backup too big to attach goes by Mail Drop, whose download link lasts 30 days, so open that email and save the file to Files before then.</Footnote>
     </TabScreen>
   );
 }

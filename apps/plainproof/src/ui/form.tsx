@@ -18,7 +18,7 @@ export function FormRow({ label, children, error, testID }: { label: string; chi
   return (
     <View testID={testID} style={{ paddingHorizontal: space.l, paddingVertical: 6 }}>
       <View style={styles.row}>
-        <Text style={[type.body, { color: c.ink }]}>{label}</Text>
+        <Text style={[type.body, { color: c.ink, flexShrink: 1 }]}>{label}</Text>
         <View style={styles.rowRight}>{children}</View>
       </View>
       {error ? (

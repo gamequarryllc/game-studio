@@ -47,7 +47,7 @@ function useReminderLinks(ready: boolean) {
       }
       const doc = store.get();
       if (target.kind === 'warranty' && target.itemId && doc.items.some((i) => i.id === target.itemId)) router.push({ pathname: '/item/[id]', params: { id: target.itemId } });
-      else if (target.kind === 'backup') router.push({ pathname: '/report', params: { show: 'backup', at: String(Date.now()) } });
+      else if (target.kind === 'backup') router.push({ pathname: '/settings', params: { show: 'backup', at: String(Date.now()) } });
       else router.push('/');
     });
   }, [ready, router]);

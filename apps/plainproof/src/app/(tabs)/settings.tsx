@@ -1,26 +1,26 @@
 import * as Linking from 'expo-linking';
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Platform, Switch, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Platform, ScrollView, Switch, Text, View } from 'react-native';
 
 import { setCurrency } from '@/domain/actions';
 import { relativeDay } from '@/domain/dates';
 import { mapDocs, totalItems } from '@/domain/library';
 import { FREE_ITEM_LIMIT } from '@/domain/limits';
 import { CURRENCIES } from '@/domain/money';
-import { plural } from '@/domain/selectors';
+import { backupState, listJoin, plural } from '@/domain/selectors';
 import { success, warning } from '@/platform/haptics';
 import { DELIVERS, openSystemSettings } from '@/platform/notify';
 import { DEV_TOOLS, pro, usePro } from '@/pro/pro';
-import { BACKUP_NAME, cloudBackup, useCloudBackup } from '@/state/cloudBackup';
-import { appVersion, eraseEverything, loadSample } from '@/state/operations';
+import { cloudBackup, useCloudBackup } from '@/state/cloudBackup';
+import { appVersion, backUp, eraseEverything, loadSample, restoreFromBackup } from '@/state/operations';
 import { reminders, useReminderPermission, type ReminderKind } from '@/state/reminders';
 import { store, useDoc, useLibrary } from '@/state/store';
 import { confirm, notify } from '@/ui/dialogs';
 import { FormRow } from '@/ui/form';
 import { Icon } from '@/ui/Icon';
 import { pick } from '@/ui/PickSheet';
-import { Card, Divider, Footnote, Notice, Row, SectionLabel, TabScreen } from '@/ui/kit';
+import { Button, Card, Divider, Footnote, Notice, Row, SectionLabel, TabScreen } from '@/ui/kit';
 import { space, type, useTheme } from '@/ui/theme';
 
 export const PRIVACY_URL = 'https://gamequarryllc.github.io/game-studio/apps/privacy/';
@@ -32,8 +32,18 @@ export default function SettingsTab() {
   const doc = useDoc();
   const proState = usePro();
   const [working, setWorking] = useState(false);
-  // Every item in every place: what the free version counts, and what the sample home or an erase replaces.
+  const [busy, setBusy] = useState<'backup' | 'restore' | null>(null);
+  // Every item in every place: what the free version counts, what a restore replaces, and what the sample home or an erase replaces.
   const count = totalItems(useLibrary());
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const params = useLocalSearchParams<{ show?: string; at?: string }>();
+
+  // The Rooms tab's "Not backed up" note and the backup reminder open here; the backup section is at the top.
+  useEffect(() => {
+    if (params.show !== 'backup') return;
+    const timer = setTimeout(() => scroller.current?.scrollTo({ y: 0, animated: true }), 250);
+    return () => clearTimeout(timer);
+  }, [params.show, params.at]);
   const currency = CURRENCIES.find((k) => k.code === doc.settings.currency);
 
   const pickCurrency = async () => {
@@ -80,7 +90,7 @@ export default function SettingsTab() {
   };
 
   const cloudLine = !cloud.on
-    ? 'Off. Back up by hand from the Report tab.'
+    ? null
     : !cloud.bookmark
       ? 'Choose the folder again on this iPhone.'
       : cloud.saving
@@ -92,6 +102,72 @@ export default function SettingsTab() {
             : cloud.lastSavedAt
               ? `Last saved ${relativeDay(cloud.lastSavedAt, Math.max(now, cloud.lastSavedAt))} to “${cloud.folder?.name ?? 'iCloud Drive'}”.`
               : `Saving to “${cloud.folder?.name ?? 'iCloud Drive'}”.`;
+
+  const run = async (kind: NonNullable<typeof busy>, job: () => Promise<void>, failTitle: string, failBody: string) => {
+    if (busy) return;
+    setBusy(kind);
+    try {
+      await job();
+    } catch (e) {
+      const message = e instanceof Error && e.name === 'DocError' ? e.message : failBody;
+      await notify(failTitle, message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const backup = () =>
+    run(
+      'backup',
+      async () => {
+        const result = await backUp();
+        success();
+        const gaps: string[] = [];
+        if (result.missing > 0) gaps.push(`${plural(result.missing, 'photo')} could not be found on this iPhone and ${result.missing === 1 ? 'is' : 'are'} not in the backup.`);
+        if (result.missingFiles > 0) gaps.push(`${plural(result.missingFiles, 'video')} could not be found either.`);
+        if (result.skippedVideos > 0) gaps.push(`${plural(result.skippedVideos, 'video')} ${result.skippedVideos === 1 ? 'was' : 'were'} left out: with ${result.skippedVideos === 1 ? 'it' : 'them'} the file would pass 3.5 GB, more than a backup can hold.`);
+        if (gaps.length > 0) await notify('Backup made, with a gap', gaps.join(' '));
+      },
+      'The backup could not be made',
+      'Check that there is free space on this iPhone, then try again.',
+    );
+
+  const restore = () =>
+    run(
+      'restore',
+      async () => {
+        const outcome = await restoreFromBackup((found) =>
+          confirm({
+            title: 'Replace what’s on this iPhone?',
+            message:
+              `The backup holds ${plural(found.items, 'item')} in ${plural(found.rooms, 'room')}${found.places > 1 ? ` across ${found.places} places` : ''}. ` +
+              (count > 0 ? `It will replace the ${plural(count, 'item')} here now.` : 'This inventory is empty, so nothing is lost.'),
+            confirmLabel: 'Replace',
+            destructive: count > 0,
+          }),
+        );
+        if (outcome.kind === 'restored') {
+          success();
+          await notify(
+            'Backup restored',
+            `${plural(outcome.items, 'item')} in ${plural(outcome.rooms, 'room')}${outcome.places > 1 ? ` across ${outcome.places} places` : ''}, with ` +
+              `${listJoin([plural(outcome.photos, 'photo'), outcome.videos > 0 ? plural(outcome.videos, 'video') : ''])}.` +
+              (outcome.missing > 0 ? ` ${plural(outcome.missing, 'photo')} ${outcome.missing === 1 ? 'was' : 'were'} not in the backup and will show as blank.` : '') +
+              (outcome.missingFiles > 0 ? ` ${plural(outcome.missingFiles, 'video')} ${outcome.missingFiles === 1 ? 'was' : 'were'} not in it.` : ''),
+          );
+        }
+      },
+      'That backup could not be restored',
+      'The file may be damaged. Nothing on this iPhone was changed.',
+    );
+
+  const lastBackup = doc.meta.lastBackupAt;
+  const behind = backupState(doc) === 'behind';
+  const lastBackupLine = lastBackup
+    ? `Last backed up ${relativeDay(lastBackup, Math.max(now, lastBackup))}.${behind ? ' Changed since.' : ''}`
+    : doc.items.length > 0
+      ? 'Not backed up yet.'
+      : 'Nothing to back up yet.';
 
   const restorePurchase = async () => {
     if (!proState.storeOpen) {
@@ -139,7 +215,7 @@ export default function SettingsTab() {
   };
 
   return (
-    <TabScreen testID="settings-screen" title="Settings">
+    <TabScreen testID="settings-screen" title="Settings" scroller={scroller}>
       <Card>
         <Row
           testID="pro-row"
@@ -157,38 +233,17 @@ export default function SettingsTab() {
         <Row testID="restore-purchase" title="Restore purchase" tint onPress={restorePurchase} />
       </Card>
 
-      <SectionLabel>Reminders</SectionLabel>
-      <Card>
-        <FormRow label="Once a year, a look over everything">
-          <Switch testID="remind-yearly" accessibilityLabel="Once a year, a look over everything" value={doc.settings.reminders.yearly} onValueChange={(on) => void toggleReminder('yearly', on)} {...switchColors} />
-        </FormRow>
-        <Divider />
-        <FormRow label="When the backup is behind">
-          <Switch testID="remind-backup" accessibilityLabel="When the backup is behind" value={doc.settings.reminders.backup} onValueChange={(on) => void toggleReminder('backup', on)} {...switchColors} />
-        </FormRow>
-        <Divider />
-        <FormRow label="A month before a warranty ends">
-          <Switch testID="remind-warranty" accessibilityLabel="A month before a warranty ends" value={doc.settings.reminders.warranty} onValueChange={(on) => void toggleReminder('warranty', on)} {...switchColors} />
-        </FormRow>
+      <SectionLabel>Backup</SectionLabel>
+      <Card style={{ padding: space.l }}>
+        <Text style={[type.body, { color: c.ink }]}>Restore everything on a new phone.</Text>
+        <Text testID="last-backup" style={[type.footnote, { color: lastBackup && !behind ? c.ink2 : c.amber, marginTop: 2, fontWeight: lastBackup && !behind ? '400' : '600' }]}>
+          {lastBackupLine}
+        </Text>
+        <Button testID="backup-now" label="Back up now" icon="backup" kind="soft" busy={busy === 'backup'} onPress={backup} style={{ marginTop: space.m }} />
       </Card>
-      {anyReminder && allowed === 'denied' ? (
-        <Notice icon="bell" tone="amber">
-          {'Notifications are off for Plainproof, so these can’t arrive. '}
-          <Text accessibilityRole="link" onPress={openSystemSettings} style={{ color: c.green, fontWeight: '600' }}>
-            Open Settings
-          </Text>
-        </Notice>
-      ) : (
-        <Footnote>
-          {DELIVERS
-            ? 'Reminders come from this iPhone at 10 in the morning (a backup nudge at 6 in the evening). Nothing is sent anywhere.'
-            : 'In this web preview nothing arrives; on iPhone these are notifications from the phone itself.'}
-        </Footnote>
-      )}
-
-      <SectionLabel>iCloud Drive backup</SectionLabel>
-      <Card>
-        <FormRow label="Back up by itself">
+      <Footnote>Only Plainproof can open a backup. Email it to yourself so it isn’t only on this iPhone.</Footnote>
+      <Card style={{ marginTop: space.m }}>
+        <FormRow label="Back up to iCloud Drive">
           <Switch testID="icloud-backup" accessibilityLabel="Back up to iCloud Drive by itself" value={cloud.on} onValueChange={(on) => void toggleCloud(on)} {...switchColors} />
         </FormRow>
         {cloud.on ? (
@@ -198,22 +253,48 @@ export default function SettingsTab() {
             {cloud.bookmark ? (
               <>
                 <Divider />
-                <Row testID="icloud-now" title={cloud.saving ? 'Saving…' : 'Save a backup now'} tint onPress={() => void cloudBackup.runNow()} />
+                <Row testID="icloud-now" title={cloud.saving ? 'Saving…' : 'Save to iCloud Drive now'} tint onPress={() => void cloudBackup.runNow()} />
               </>
             ) : null}
           </>
         ) : null}
+        <Divider />
+        <Row testID="restore" title="Restore from a backup" tint onPress={restore} />
       </Card>
       <Text testID="icloud-status" style={[type.footnote, { color: cloud.on && (cloud.problem || !cloud.bookmark) ? c.amber : c.ink2, marginHorizontal: space.xl + space.l, marginTop: space.s }]}>
-        {cloudLine}
+        {cloudLine ?? 'Saves a backup to your iCloud Drive after each change.'}
       </Text>
-      <Footnote>{`A backup of every place and photo goes to “${BACKUP_NAME}” in your own iCloud Drive a little after you change something, and the one before it is kept beside it. Only you can see it. To restore, use Restore from a backup on the Report tab.`}</Footnote>
+
+      <SectionLabel>Reminders</SectionLabel>
+      <Card>
+        <FormRow label="Yearly review">
+          <Switch testID="remind-yearly" accessibilityLabel="Yearly review" value={doc.settings.reminders.yearly} onValueChange={(on) => void toggleReminder('yearly', on)} {...switchColors} />
+        </FormRow>
+        <Divider />
+        <FormRow label="When a backup is due">
+          <Switch testID="remind-backup" accessibilityLabel="When a backup is due" value={doc.settings.reminders.backup} onValueChange={(on) => void toggleReminder('backup', on)} {...switchColors} />
+        </FormRow>
+        <Divider />
+        <FormRow label="Before a warranty ends">
+          <Switch testID="remind-warranty" accessibilityLabel="Before a warranty ends" value={doc.settings.reminders.warranty} onValueChange={(on) => void toggleReminder('warranty', on)} {...switchColors} />
+        </FormRow>
+      </Card>
+      {anyReminder && allowed === 'denied' ? (
+        <Notice icon="bell" tone="amber">
+          {'Notifications are off for Plainproof. '}
+          <Text accessibilityRole="link" onPress={openSystemSettings} style={{ color: c.green, fontWeight: '600' }}>
+            Open Settings
+          </Text>
+        </Notice>
+      ) : DELIVERS ? null : (
+        <Footnote>In this web preview nothing arrives.</Footnote>
+      )}
 
       <SectionLabel>Values</SectionLabel>
       <Card>
         <Row testID="currency" title="Currency" value={currency ? currency.code : doc.settings.currency} chevron onPress={pickCurrency} />
       </Card>
-      <Footnote>Changing the currency changes the symbol, not the numbers.</Footnote>
+      <Footnote>Changes the symbol, not the numbers.</Footnote>
 
       <SectionLabel>About</SectionLabel>
       <Card>
@@ -223,13 +304,13 @@ export default function SettingsTab() {
         <Divider />
         <Row title="Version" value={appVersion()} />
       </Card>
-      <Footnote>Plainproof has no account and no servers. Your inventory never leaves this iPhone unless you export it, back it up, or turn on the iCloud Drive backup, which goes to your own iCloud.</Footnote>
+      <Footnote>No account, no servers. Your inventory stays on this iPhone unless you export or back it up.</Footnote>
 
       <SectionLabel>Your data</SectionLabel>
       <Card>
         <Row testID="erase-everything" title="Erase everything" destructive onPress={erase} />
       </Card>
-      <Footnote>Deletes every room, item and photo from this iPhone. Make a backup first if you might want them again.</Footnote>
+
 
       {DEV_TOOLS ? (
         <>
@@ -262,7 +343,7 @@ export default function SettingsTab() {
             <Row testID="dev-heavy" title="Load a very large home" subtitle="About 650 items, to see how the app copes" tint onPress={() => sample('heavy')} />
           </Card>
           <Text style={[type.footnote, { color: c.ink2, marginHorizontal: space.xl + space.l, marginTop: space.s }]}>
-            “Act as the free version” hides Pro even if it is bought, so you see the 20-item and one-place limits and the paywall. Your purchase is kept. This section is only in test builds and the web preview. It is not in the App Store version.
+            Only in test builds. “Act as the free version” hides Pro so you see the limits and the paywall; your purchase is kept.
           </Text>
         </>
       ) : null}
