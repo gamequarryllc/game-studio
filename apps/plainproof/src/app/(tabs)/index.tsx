@@ -77,8 +77,8 @@ export default function RoomsTab() {
     opacity: pressed ? 0.7 : 1,
   });
 
-  // Under the drawer: "Add a room", and the free-version line when there is one.
-  const under = 44 + (left !== null ? 24 : 0);
+  // Under the drawer: the free-version line when there is one.
+  const under = left !== null ? 24 : 0;
 
   return (
     <FittedTabScreen
@@ -151,12 +151,18 @@ export default function RoomsTab() {
         }
       />
 
+      {/* The two ways to add, always in plain sight under the summary: an item (the main thing this screen is for, and not
+          only as the + up top) and a room. With nothing added yet the card above already holds "Add your first item". */}
+      <View style={styles.adds}>
+        {summary.count > 0 ? <Button testID="add-item-main" label="Add an item" icon="add" onPress={() => openNewItem(router)} style={styles.addItem} /> : null}
+        <Button testID="add-room" kind="soft" icon="add" label="Add a room" onPress={newRoom} style={styles.addRoom} />
+      </View>
+
       {/* Whatever height is left belongs to the drawer; the row under it keeps its own. */}
       <View style={{ flex: 1, minHeight: 0 }} onLayout={(e) => setDrawerRoom(Math.floor(e.nativeEvent.layout.height))}>
         {drawerRoom === null ? null : (
           <RoomDeck rooms={folders} room={drawerRoom - under - space.m} onOpen={(id) => router.push({ pathname: '/room/[id]', params: { id } })} />
         )}
-        <Button testID="add-room" kind="plain" icon="add" label="Add a room" onPress={newRoom} style={{ alignSelf: 'center' }} />
         {left !== null ? (
           <Text testID="free-note" style={[type.footnote, { color: c.ink2, textAlign: 'center', marginHorizontal: space.xxl }]} numberOfLines={1}>
             {left === 0 ? `The free version is full at ${FREE_ITEM_LIMIT} items. ` : `Free version: ${held} of ${FREE_ITEM_LIMIT} items used. `}
@@ -171,5 +177,8 @@ export default function RoomsTab() {
 }
 
 const styles = StyleSheet.create({
+  adds: { flexDirection: 'row', gap: space.s, marginHorizontal: space.xl, marginTop: space.s },
+  addItem: { flex: 1.3, minHeight: 44, paddingHorizontal: space.m },
+  addRoom: { flex: 1, minHeight: 44, paddingHorizontal: space.m },
   search: { flexDirection: 'row', alignItems: 'center', gap: space.s, marginHorizontal: space.xl, marginBottom: space.m, height: 38, borderRadius: 10, paddingHorizontal: 10 },
 });

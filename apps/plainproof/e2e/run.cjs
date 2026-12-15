@@ -371,8 +371,14 @@ async function main() {
       const tops = [];
       for (const room of five) tops.push((await t(`room-tab-${room}`).first().boundingBox()).y);
       for (let i = 1; i < tops.length; i++) assert.ok(tops[i] > tops[i - 1] + 20, `folder ${i + 1} is not below folder ${i} (${tops.join(', ')})`);
+      // "Add an item" and "Add a room" are always in plain sight, side by side between the summary and the drawer.
+      const addItem = await t('add-item-main').first().boundingBox();
       const addRoom = await t('add-room').first().boundingBox();
-      assert.ok(tops[tops.length - 1] + 20 < addRoom.y, 'the last folder is not on the screen above the row under the drawer');
+      const plateBox = await t('home-total').first().boundingBox();
+      assert.ok(addItem && addItem.y > plateBox.y && addItem.y + addItem.height < tops[0], 'the Add an item button is not between the summary and the drawer');
+      assert.ok(Math.abs(addRoom.y - addItem.y) < 1 && addRoom.x > addItem.x + addItem.width, 'Add a room is not beside Add an item');
+      const deckBox = await t('room-deck').first().boundingBox();
+      assert.ok(tops[tops.length - 1] + 20 < deckBox.y + deckBox.height, 'the last folder is not on the screen in the drawer');
       assert.ok(await h.isOpen('Living room'), 'the first folder is not open to begin with');
       for (const room of five.slice(1)) assert.ok(!(await h.isOpen(room)), `${room} is open as well as the first folder`);
       // The open folder shows more of itself: the gap under it is wider than the gap under a closed one.
@@ -1076,19 +1082,24 @@ async function main() {
       const rest = {};
       for (const room of eight) rest[room] = await tabY(room);
       assert.ok(await h.isOpen('Living room'), 'the first folder is not open to begin with');
+      // When the eight do not quite fit, the whole column also rises a little as the opening moves down, so the open
+      // folder stays in view. The last folder never opens here, so how far it has risen is how far the column has.
+      const rise = async () => rest['Bathroom'] - (await tabY('Bathroom'));
       // Halfway to the second folder: the first is closing, the second has come halfway up, the rest have not moved yet.
       await slideTo(step / 2);
-      const mid = await tabY('Kitchen');
+      let lift = await rise();
+      const mid = (await tabY('Kitchen')) + lift;
       assert.ok(mid < rest['Kitchen'] - 20 && mid > rest['Living room'] + step - 1, `the second folder is not on its way up (${mid}, was ${rest['Kitchen']})`);
-      assert.ok(Math.abs((await tabY('Bedroom')) - rest['Bedroom']) < 1, 'a folder further down moved too soon');
+      assert.ok(Math.abs((await tabY('Bedroom')) + lift - rest['Bedroom']) < 1, 'a folder further down moved too soon');
       await h.shot('34c-rooms-sliding');
       // Two folders on: the third is open. The folders above it have closed up; the ones below are where they were.
       await slideTo(2 * step);
+      lift = await rise();
       assert.ok(await h.isOpen('Bedroom'), 'the third folder did not open');
       assert.ok(!(await h.isOpen('Living room')) && !(await h.isOpen('Kitchen')), 'a folder that was passed is still open');
-      assert.ok(Math.abs((await tabY('Living room')) - rest['Living room']) < 1, 'the first folder moved');
-      assert.ok(Math.abs((await tabY('Bedroom')) - (rest['Living room'] + 2 * step)) < 1.5, 'the third folder is not two steps under the first');
-      assert.ok(Math.abs((await tabY('Home office')) - rest['Home office']) < 1, 'the folder under the open one moved');
+      assert.ok(Math.abs((await tabY('Living room')) + lift - rest['Living room']) < 1, 'the first folder moved');
+      assert.ok(Math.abs((await tabY('Bedroom')) + lift - (rest['Living room'] + 2 * step)) < 1.5, 'the third folder is not two steps under the first');
+      assert.ok(Math.abs((await tabY('Home office')) + lift - rest['Home office']) < 1, 'the folder under the open one moved');
       await h.shot('34d-rooms-third-open');
       // Tapping the open folder goes into its room; coming back, the drawer is as it was left.
       await h.tap('room-Bedroom');
@@ -1306,10 +1317,12 @@ async function main() {
         // On every size the whole Rooms screen fits, and every folder of this small home is on it, above the row under the drawer.
         const roomsOverflow = await k.t('rooms-screen').first().evaluate((el) => el.scrollHeight - el.clientHeight);
         assert.ok(roomsOverflow <= 1, `the Rooms screen overflows by ${roomsOverflow} on the ${v.label} phone`);
-        const note = await k.t('add-room').first().boundingBox();
+        const adds = await k.t('add-item-main').first().boundingBox();
+        assert.ok(adds && adds.y > 0, `Add an item is not on the screen on the ${v.label} phone`);
+        const note = await k.t('free-note').first().boundingBox();
         for (const room of ['Living room', 'Kitchen', 'Bedroom', 'Home office']) {
           const tab = await k.t(`room-tab-${room}`).first().boundingBox();
-          assert.ok(tab.y > 0 && tab.y + tab.height < note.y, `${room} is not on the screen on the ${v.label} phone`);
+          assert.ok(tab.y > adds.y + adds.height && tab.y + tab.height < note.y, `${room} is not on the screen on the ${v.label} phone`);
         }
         assert.ok(note.y + note.height <= p.viewportSize().height - 80, `the row under the drawer is under the tab bar on the ${v.label} phone`);
         await k.shot(`${v.label}-02-rooms`);
