@@ -51,7 +51,7 @@ test('entry: default share without the owner mix, the owner mix when known', () 
     return bar / 4000;
   };
   assert.ok(Math.abs(share(null) - ADDRESS_BAR.share) < 0.03);
-  assert.ok(Math.abs(share(0.3) - 0.3) < 0.03);
+  assert.ok(Math.abs(share(0.6) - 0.6) < 0.03);
 });
 
 test('entry: only the default engine goes through the address bar', () => {
@@ -71,21 +71,24 @@ test('entry: results addresses map to engines', () => {
 });
 
 test('entry: the owner mix is read from search addresses, refinements left out', () => {
-  const bar = 'https://www.google.com/search?q=a&sourceid=chrome&ie=UTF-8';
-  const home = 'https://www.google.com/search?q=b&source=hp&ei=x';
+  const typed = 'https://www.google.com/search?q=a&oq=a&gs_lcrp=EgZjaHJvbWU&sourceid=chrome&ie=UTF-8';
+  const bar = 'https://www.google.com/search?q=a&sourceid=chrome&ie=UTF-8'; // right-click, pasted, chrome.search.query
+  const home = 'https://www.google.com/search?q=b&source=hp&ei=x&oq=b&gs_lp=y';
   const refine = 'https://www.google.com/search?q=c&sca_esv=1&ei=y';
-  const urls = [...Array(15).fill(bar), ...Array(5).fill(home), ...Array(9).fill(refine)];
-  const plain = { prior: 0.9, weight: 0 }; // the owner's own counts only
-  assert.deepEqual(entryShare(urls, plain), { bar: 15, home: 5, share: 0.75 });
+  const plain = { prior: 0.1, weight: 0 }; // the owner's own counts only
+  // Typed address-bar searches can't be copied by the browser's call: they
+  // count against it, and are copied by typing on the home page instead.
+  assert.deepEqual(entryShare([...Array(14).fill(typed), ...Array(4).fill(bar), ...Array(2).fill(home), ...Array(9).fill(refine)], plain), { typed: 14, bar: 4, home: 2, share: 0.2 });
   assert.equal(entryShare(['https://www.bing.com/search?q=a&PC=U316&FORM=CHROMN', 'https://www.bing.com/search?q=b&form=QBLH'], plain).share, 0.5);
+  assert.equal(entryShare(['https://www.google.com/search?client=firefox-b-d&q=a'], plain).share, 1); // Firefox adds no typing stats
   assert.equal(entryShare([refine, 'https://example.com/']).share, null); // nothing marked: the default applies
   // Each owner's own mix, pulled toward the default only as much as their
   // history is thin.
-  const mix = (b, h) => entryShare([...Array(b).fill(bar), ...Array(h).fill(home)]).share;
-  assert.ok(Math.abs(mix(0, 3) - 18 / 23) < 1e-9); // three home-page starts move it a little
-  assert.ok(mix(0, 200) < 0.1); // a home-page owner
-  assert.ok(mix(300, 0) > 0.99); // an address-bar owner
-  assert.ok(Math.abs(mix(150, 50) - 0.75) < 0.02); // a long history sets it
+  const mix = (b, t) => entryShare([...Array(b).fill(bar), ...Array(t).fill(typed)]).share;
+  assert.ok(Math.abs(mix(3, 0) - 5 / 23) < 1e-9); // three right-click searches move it a little
+  assert.ok(mix(0, 300) < 0.01); // types everything in the address bar: home-page typing
+  assert.ok(mix(300, 0) > 0.9); // right-clicks and pastes everything
+  assert.ok(Math.abs(mix(50, 150) - 0.25) < 0.02); // a long history sets it
 });
 
 test('address-bar search runs only in the noise tab', async () => {

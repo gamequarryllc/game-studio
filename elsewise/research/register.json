@@ -2435,24 +2435,28 @@
     {
       "id": "search-entry",
       "area": "Search behaviour",
-      "finding": "A search's results address shows where it started. Google marks searches typed on its home page with source=hp and searches the browser started (address bar, right-click search) with sourceid=chrome (ghacks 2015); Bing's FORM=QBLH (home page) and FORM=CHROMN (Chrome's address bar) are commonly seen codes, not sourced. Chrome's chrome.search.query, tried here on 2026-12-15 on a Google default, loads google.com/search?q=...&sourceid=chrome&ie=UTF-8 with no referrer: the address a right-click or pasted address-bar search gives. A search typed in the address bar also carries autocomplete fields (oq, gs_lcrp) that an extension can't produce. Threat map 2026-12-15: every fake sitting started on the engine's home page (real input) or on a bare /search?q= address (no real input, or the page hidden), while most of an owner's own searches start in the address bar. Few searches start on the engine's own site: Google gets less than 5% of its query volume on Apple devices and about 10% on Android devices from people going to its site directly (US v. Google, Memorandum Opinion 2024, finding of fact 85). No desktop figure was given, and no published split of address-bar against home-page starts was found.",
-      "ourValue": "entry.js ADDRESS_BAR: a search that isn't a refinement on the results page starts through the browser's own search call (chrome.search.query, Firefox browser.search) or is typed on the engine's home page. Each owner gets their own share, read on their computer from the marks on their own search addresses (Google sourceid=chrome / client=firefox-b against source=hp; Bing FORM=CHROMN against QBLH; DuckDuckGo t=h_), blended with the population default as if it were 20 searches ((bar + 0.9 x 20) / (marked + 20)); only the counts are kept. Population default 0.9: home-page starts take the higher 10% of finding 85. With no real input (Firefox, real input off, page hidden) it always starts the address-bar way instead of loading a bare results address. Only when the browser's default engine is the persona's engine: the first address-bar search learns where it lands; a persona on another engine searches its own engine directly and the default is checked again weekly. Results-page refinements are unchanged.",
-      "kind": "derived",
+      "finding": "A search's results address shows where it started. Google marks searches typed on its home page with source=hp and searches the browser started with sourceid=chrome (ghacks 2015). A search typed into Chrome's address bar also carries Chrome's own typing stats (oq, and a Base64 searchbox-stats field, gs_lcrp, formerly aqs; Chromium chrome_searchbox_stats.proto), and Chrome asks for suggestions as each key is typed. Chrome's chrome.search.query, tried here on 2026-12-15 on a Google default, loads google.com/search?q=...&sourceid=chrome&ie=UTF-8 with no referrer and no typing stats: the address of a right-click or pasted search, not a typed one (threat map round 11). Extensions can't type in the address bar, so no path copies a typed address-bar search. Few searches start on the engine's own site: Google gets less than 5% of its query volume on Apple devices and about 10% on Android devices from people going to its site directly (US v. Google, Memorandum Opinion 2024, finding of fact 85; mobile only). No published share of right-click or pasted searches was found.",
+      "ourValue": "entry.js ADDRESS_BAR: a search that isn't a refinement on the results page starts through the browser's own search call (chrome.search.query, Firefox browser.search) or is typed on the engine's home page with real input. Each owner's history is counted in three kinds (typed in Chrome's address bar: sourceid=chrome with oq/gs_lcrp/aqs; other browser-started: sourceid=chrome without them, Firefox client=firefox-b, Bing FORM=CHROMN; home page: source=hp, FORM=QBLH, DuckDuckGo t=h_). The browser's call copies only the second kind, so its share is that kind of all three, blended with a default of 0.1 as if it were 20 searches; typed address-bar searches go to home-page typing, which also sends keystrokes and suggestion requests. Only the counts are kept. With no real input (Firefox, real input off, page hidden) it always uses the browser's call instead of loading a bare results address. Only when the browser's default engine is the persona's: the first call learns where it lands; a persona on another engine searches its own engine directly, re-checked weekly. Results-page refinements are unchanged.",
+      "kind": "assumption",
       "sources": [
-        {
-          "cite": "United States v. Google LLC, No. 20-cv-3010 (D.D.C. Aug. 5, 2024), Memorandum Opinion, finding of fact 85.",
-          "url": "https://www.texasattorneygeneral.gov/sites/default/files/images/press/Google%20Search%20Engine%20Monopoly%20Ruling.pdf"
-        },
         {
           "cite": "ghacks (2015). When sharing Google links, make sure you check the url for leaks first (source=hp, sourceid=chrome).",
           "url": "https://www.ghacks.net/2015/10/29/when-sharing-google-links-make-sure-you-check-the-url-for-leaks-first/"
+        },
+        {
+          "cite": "Chromium. third_party/omnibox_proto/chrome_searchbox_stats.proto (searchbox stats sent as a Base64-encoded URL parameter).",
+          "url": "https://chromium.googlesource.com/chromium/src/+/da6f458c81d41f786bd1733668d49586ddd6c919/third_party/omnibox_proto/chrome_searchbox_stats.proto"
+        },
+        {
+          "cite": "United States v. Google LLC, No. 20-cv-3010 (D.D.C. Aug. 5, 2024), Memorandum Opinion, finding of fact 85.",
+          "url": "https://www.texasattorneygeneral.gov/sites/default/files/images/press/Google%20Search%20Engine%20Monopoly%20Ruling.pdf"
         },
         {
           "cite": "Chrome for Developers. chrome.search API (search.query, Chrome 87+).",
           "url": "https://developer.chrome.com/docs/extensions/reference/api/search"
         }
       ],
-      "verified": "Finding 85 read 2026-12-15 in two copies of the opinion (less than 5% on Apple devices, 10% on Android; mobile only). chrome.search.query address checked in Chromium on 2026-12-15 (sourceid=chrome, ie=UTF-8, no referrer). Google markers cited from a secondary source; Bing and DuckDuckGo codes unsourced; none re-checked against live pages (no tuning against live sites). Not judged (the judges see queries and times only).",
+      "verified": "chrome.search.query address checked in Chromium on 2026-12-15 (q, sourceid=chrome, ie=UTF-8 only; no referrer). The proto file's comment read 2026-12-15 (it doesn't name the parameter; gs_lcrp is our reading of live addresses, unverified). Finding 85 read 2026-12-15 in two copies of the opinion. Google home-page marker from a secondary source; Bing and DuckDuckGo codes unsourced; none re-checked against live pages (no tuning against live sites). The 0.1 default is ours. Not judged (the judges see queries and times only).",
       "usedIn": [
         {
           "file": "extension/engine/entry.js",
