@@ -78,7 +78,7 @@ describe('buying', () => {
     await store.startStore(owned);
     const result = store.buy();
     await tick();
-    expect(fake.store.requestPurchase).toHaveBeenCalledWith({ request: { apple: { sku: PRODUCT } }, type: 'in-app' });
+    expect(fake.store.requestPurchase).toHaveBeenCalledWith({ request: { apple: { sku: PRODUCT }, google: { skus: [PRODUCT] } }, type: 'in-app' });
     fake.emitPurchase(bought);
     await expect(result).resolves.toBe('purchased');
     expect(fake.store.finishTransaction).toHaveBeenCalledWith({ purchase: bought, isConsumable: false });
