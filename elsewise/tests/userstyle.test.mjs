@@ -185,9 +185,9 @@ test('active weeks: share of whole weeks with a search and their run length (rou
   assert.equal(activeWeeks(times, 21), null); // too short
 });
 
-test('fragments from everyday sites (round 41 knob): steady per persona, cut from those sites whatever the topic', async () => {
+test('fragments from everyday sites (round 41 knob, rejected): steady per persona, cut from those sites whatever the topic', async () => {
   const { everydayFor } = await import('../extension/engine/personas.js');
-  assert.equal(FRAGMENTS.from, 'topic', 'topic names in the app until judged');
+  assert.equal(FRAGMENTS.from, 'topic', 'topic names in the app (everyday rejected in round 41)');
   assert.ok(data.everyday.length >= 20 && data.everyday.every((s) => s.name.replace(/[^a-z0-9]/g, '').length >= 4 && s.searchesM > 0));
   const now = Date.parse('2026-03-01T12:00:00Z');
   const p = generatePersona(data, { now, seed: 9, blocked });

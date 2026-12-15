@@ -54,7 +54,7 @@ export const ARC = { share: 0.6 };
  */
 export const FRAGMENTS = { on: true, lengths: [[1, 0.3], [2, 0.2], [3, 0.3], [4, 0.2]], from: 'topic' };
 /*
- * FRAGMENTS.from, round 41 knob (research, 'topic' in the app): where the
+ * FRAGMENTS.from, round 41 knob (rejected; 'topic' in the app): where the
  * half-typed start comes from. 'topic': names the persona read or searched
  * on the sitting's interest and the sites it went back to (as since round
  * 31). 'everyday': the few everyday sites the persona uses
@@ -63,7 +63,9 @@ export const FRAGMENTS = { on: true, lengths: [[1, 0.3], [2, 0.2], [3, 0.3], [4,
  * topic ("eu" before a smart-plug search) and only about 10% led into the
  * search after them, while the owner's own stubs were shortcuts to everyday
  * sites. userStyle.js measures the user's share the same way, as starts of
- * sites they visit.
+ * sites they visit. Round 41 (user A, same writes): hide 5 of 7 either way,
+ * mask 1 of 4 against 4 of 4; analysts count a topic stub as a sign of a
+ * real interest, so 'topic' stays.
  */
 
 /** A fragment to open a session of `n` searches with, or null. */

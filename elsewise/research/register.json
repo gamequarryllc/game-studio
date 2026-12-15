@@ -2294,7 +2294,7 @@
       "id": "fragments-everyday",
       "area": "Wording",
       "finding": "Round 40's strict judges caught one draw partly by its half-typed starts: they named a persona topic (one or two letters of a smart-plug brand before a search for another brand), and only about 10% of persona stubs led into the search after them. The owner's stubs in the judged year were shortcuts to everyday sites; none of the 8 followed within 10 minutes began the next search (aggregate count). userStyle.js already measures the user's share as starts of sites they visit. People search the names of sites to get to them: 20% of a sample of AltaVista queries were navigational, 24.5% by users' own account (Broder 2002). The most searched terms on Google in the US are mostly such names (Ahrefs, November 2026: chatgpt 93.8 million a month, amazon 87.0 million, youtube 84.4 million, gmail 56.8 million).",
-      "ourValue": "Round 41 arm (planner.js FRAGMENTS.from = 'everyday', research; 'topic' in the app): each persona keeps 3 everyday sites from everyday.json (25 site and tool names from Ahrefs' US top searches, spelling variants added together; events, a non-English duplicate, school and children's sites and names under 4 letters left out), weighted by monthly searches, and its half-typed starts are cut from those whatever the sitting is about, at the user's own share as before. 3 is ours.",
+      "ourValue": "Round 41 arm, rejected (planner.js FRAGMENTS.from = 'everyday', research; 'topic' in the app): each persona keeps 3 everyday sites from everyday.json (25 site and tool names from Ahrefs' US top searches, spelling variants added together; events, a non-English duplicate, school and children's sites and names under 4 letters left out), weighted by monthly searches, and its half-typed starts are cut from those whatever the sitting is about, at the user's own share as before. 3 is ours.",
       "kind": "tuning",
       "sources": [
         {
@@ -2306,7 +2306,7 @@
           "url": "https://ahrefs.com/blog/top-google-searches/"
         }
       ],
-      "verified": "Broder 2002 read 2026-12-14 (log sample 20% navigational, survey 24.5%); Ahrefs table read 2026-12-14 (top 40 US searches with monthly volumes, updated 3 November 2026).",
+      "verified": "Broder 2002 read 2026-12-14 (log sample 20% navigational, survey 24.5%); Ahrefs table read 2026-12-14 (top 40 US searches with monthly volumes, updated 3 November 2026). Round 41 (user A, 12-month view, same writes as round 40): rejected; hide 5 of 7 (same), mask 1 of 4 against 4 of 4 on the same analyst prompts (rank AUC 0.67 against 0.40).",
       "usedIn": [
         {
           "file": "extension/engine/planner.js",

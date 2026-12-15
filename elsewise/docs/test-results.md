@@ -421,3 +421,18 @@ One knob (WORK): an employed persona holds one job (work.json, 24 jobs weighted 
 - Gap finder (3 analyst prompts): fake searches between 9 a.m. and 5 p.m. 16% (owner 57%; 8-13% in earlier rounds); in the owner's near-silent months 59% (owner 2%); between 2 and 8 a.m. 14% (owner 0%); minutes between searches in a sitting 1.8 against 4.9.
 - Decision: kept. WORK is on in the app (personas.js), the simulator's default (--work off for the old setup), and the new user A baseline (sims P5WKv1, writes P5WKv2). Mask moved for the first time since round 31 and both hide and mask are now near the gate; hide fell on one draw, whose tells are mechanical. Typing replays the simulator's work decision, so type.mjs holds the knob off (typed output unchanged). The budget test now checks the exact rule (only the session that started under the budget may run past it) instead of a 20-minute allowance, which the shifted draws crossed once with an ordinary 33-minute sitting.
 - Next (round 41): half-typed starts come from a few everyday sites each persona keeps (the most searched site names in the US), instead of names from the persona's topic, so a stub no longer points at a persona cluster. Same writes, typing only.
+
+### Round 41 (2026-12-15, frozen at 0b17f89): half-typed starts from everyday sites
+One typing knob (FRAGMENTS.from = 'everyday'): each persona keeps 3 everyday sites (the most searched site and tool names in the US, weighted by monthly searches) and cuts its half-typed starts from those instead of from names on the sitting's topic, at the user's own share as before. Round 40's strict judges on draw 3 had pointed at stubs tied to a persona topic that rarely led into the next search. Same writes as round 40; with the knob off the typed files are byte-identical to round 40's, so round 40 is the baseline. User A, draws 3, 5, 7, 9.
+
+| User A | Hide | Mask | Mask, stricter rule | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) |
+|---|---|---|---|---|---|
+| baseline (round 40, same 8 strict and the same 4 first analyst prompts) | 5 of 7 | 4 of 4 | 2 of 4 | 30% | 0.40 |
+| everyday-site stubs | 5 of 7 | 1 of 4 | 0 of 4 | 35% | 0.67 |
+
+- Judged: 7 of 8 strict prompts (one stopped by the safety filter, counted missing, not retried) and the first 4 analyst prompts; the other 4 were not run (not promising, per the one-round-a-day rule).
+- Strict judges: draw 3 failed both again (J 0.89, 0.93). They now pointed at the stubs from the other side: everyday-site stubs came a minute or two before an unrelated themed search, while the owner's own stubs stand alone. The other draws passed near zero (J -0.05 to 0.04).
+- Analysts: three of four missed on rank AUC (0.67 to 0.76). They again used typos, half-typed starts and refinements as signs of a real interest; with the stubs moved to everyday sites, persona topics lost one of those signs, and the owner's topics ranked higher.
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 60% (owner 2%), between 9 a.m. and 5 p.m. 18% (57%), between 2 and 8 a.m. 15% (0%), minutes between searches in a sitting 1.6 against 4.9.
+- Decision: rejected. FRAGMENTS.from stays 'topic' (code kept for research). Lesson: a stub cut from a persona topic is evidence an analyst counts for that topic; where the stub sits (right before the sitting) is what strict judges read, not where it is cut from.
+- Next (round 43, Dec 16-17): the kept setup re-run on fresh writes for both users, after fixing why work sittings came back empty (the bench gave work sittings no page names, so the writer repeated the job's earlier searches) and with tell-fix batch 1 merged.
