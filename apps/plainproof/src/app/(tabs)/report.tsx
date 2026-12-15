@@ -420,7 +420,7 @@ function ReportFlow() {
       <SectionLabel>Backup</SectionLabel>
       <Card style={{ padding: space.l }}>
         <Text style={[type.subhead, { color: c.ink }]}>
-          This inventory lives on this iPhone and nowhere else. Keep a copy somewhere the phone isn’t, so losing one doesn’t mean losing both.
+          This inventory lives on this iPhone and nowhere else. Keep a copy somewhere the phone isn’t, so losing one doesn’t mean losing both. The easiest way is to back up now and email the file to yourself.
         </Text>
         <Text testID="last-backup" style={[type.footnote, { color: lastBackup && backupState(doc) !== 'behind' ? c.ink2 : c.amber, marginTop: space.s, fontWeight: lastBackup && backupState(doc) !== 'behind' ? '400' : '600' }]}>
           {lastBackup
@@ -451,7 +451,7 @@ function ReportFlow() {
       <Card style={{ marginTop: space.m }}>
         <Row testID="restore" title="Restore from a backup" tint onPress={restore} />
       </Card>
-      <Footnote>A backup is one file with every item, photo and video in it. Save it to iCloud Drive or a computer.</Footnote>
+      <Footnote>A backup is one file with every item, photo and video in it. Back up now opens the share sheet: pick Mail to email it to yourself, or save it to iCloud Drive or a computer. A backup too big to attach goes by Mail Drop, whose download link lasts 30 days, so open that email and save the file to Files before then.</Footnote>
     </TabScreen>
   );
 }
