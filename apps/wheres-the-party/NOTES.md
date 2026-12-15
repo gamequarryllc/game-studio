@@ -2,22 +2,33 @@
 
 Pick the week you're free and see which U.S. destinations will be packed with people your age, and why. Tap Interested, Planning or Going, and drop a pin roughly where you'd stay; pins add up to a heat map of each town. The owner asked for it on 2026-12-15 as a proof of concept. "Where's the Party" is a working name; bundle id `com.gamequarry.wherestheparty` (change it before the app record is created if the name changes).
 
-Owner decisions (2026-12-15): proof of concept first, nothing sold (Pro decided later); as hands-off as possible to run, mostly on the phone; the shared backend is Firebase on the Blaze plan (chosen over Supabase, whose free projects pause after a quiet week); a pin-drop stay heat map is wanted; no small-group suppression of demographics, but a cell needs 3 pins before others see it (a safety rule: one pin is one person's hotel). Keep it simple: four screens. The full product and technical plan is a document in the owner's project.
+Owner decisions (2026-12-15): proof of concept first, nothing sold (Pro decided later); as hands-off as possible to run, mostly on the phone; the shared backend is Firebase on the Blaze plan (chosen over Supabase, whose free projects pause after a quiet week); a pin-drop stay heat map is wanted; no small-group suppression of demographics, but a cell needs 3 pins before others see it (a safety rule: one pin is one person's hotel). Keep it simple. The full product and technical plan is a document in the owner's project.
 
 ## Art direction: a beach-town night out
 
 - **Warm sand and deep navy by day** (`#F6F1E7`, ink `#14213D`), **the night sky after dark** (`#0D1426`).
 - **Heat is the only loud colour**, a ramp: coral `#E2502F` for Packed, amber `#E9962B` for Busy, sea-green `#2C8C7E` for Some buzz. Coral also marks your own answer.
 - **Lettering.** Bricolage Grotesque 800 and 700 (SIL Open Font License) for headings and stamps; the system font for everything you read.
-- **Motif: the tide chart.** The week strip is a row of bars, one per week, as tall as the week is lively, so the season reads at a glance: the spring-break swell in March, festival spikes, the summer plateau. The icon is three of those bars rising, the tallest ending in a pin point.
+- **Motif: the tide chart.** Every day in the date picker carries a short bar in its heat colour, so the season reads at a glance: the spring-break swell in March, festival spikes, the summer plateau. The icon is three bars rising, the tallest ending in a pin point.
 - **Honesty marks.** Every reason carries a "Confirmed" stamp (solid border) or "Usual pattern" (dashed), and a source link where there is one.
 
 Must not share a visible template with the other studio apps (guideline 4.3). Plumbing is Plaintown's; the look is its own.
 
+## Layout: map first (owner feedback 2026-12-15)
+
+The owner found the first list-and-week-strip build generic and asked for something closer to a booking app: open on a map, change the dates and the map changes, pick dates like a flight search.
+
+- **Home is a full-screen map** of the country. The best places for your dates carry a name pill in their heat colour (at most 8, and none sitting on a better one: `src/domain/labels.ts`); the rest are dots. On top: a "When" pill with your dates and nights, a bookmark button for Saved, and the filter chips. At the bottom: a row of swipeable cards in rank order. Swiping a card flies the map to it; tapping a pin scrolls to its card.
+- **When** is a calendar (Feb to Aug 2027) like a flight search: tap a first day, then a last day; each day shows a bar for how busy it is. "Show places" re-ranks the map for that range (`rankRange`).
+- **A place** opens with its stay map as a hero, round back and save buttons on it, and "Drop my pin" on the map itself; the reasons, your answer and later events sit on a sheet below.
+- **Saved** and **About** are pushed screens; there are no tabs.
+- Answers and pins are still kept per week: the week your trip starts in.
+- The web preview's map tiles (CARTO light and dark) are a stand-in. On the iPhone this is Apple Maps through `expo-maps`, which only changes the tiles, not the layout.
+
 ## How it works
 
-- **Weeks** run Saturday to Friday over the season Feb 6 to Aug 28, 2027 (`src/domain/weeks.ts`).
-- **Ranking** (`src/domain/rank.ts`): an event or holiday that touches the week counts in full; a season counts by its share of the week; usual patterns count 0.9 of a confirmed date; the strongest reason sets the score and each extra adds a quarter. Tiers: Packed >= 4.5, Busy >= 2.7, else Some buzz. Filters: Everything, Spring break, Festivals, Nightlife, Big games.
+- **Dates**: any range in Feb 1 to Aug 31, 2027. Weeks (for saved answers) run Saturday to Friday (`src/domain/weeks.ts`).
+- **Ranking** (`src/domain/rank.ts`): an event or holiday that touches your dates counts in full; a season counts by its share of your dates (up to a week); usual patterns count 0.9 of a confirmed date; the strongest reason sets the score and each extra adds a quarter. Tiers: Packed >= 4.5, Busy >= 2.7, else Some buzz. Filters: Everything, Spring break, Festivals, Nightlife, Big games.
 - **Curated data** in `src/data/*.json`: 30 destinations, 58 periods (13 confirmed with a source), editorial "popular areas" for 12 towns. Checked by `dataset.test.ts` (confirmed dates must cite a real source).
 - **Intents and pins** live in one JSON document on the phone (`src/domain/doc.ts`). A pin is stored only as a geohash-6 cell (about 1.2 km by 0.6 km).
 - **Stay map**: Apple Maps through `expo-maps` (circles for popular areas, polygons for heat cells) on the iPhone; Leaflet over OpenStreetMap on the web preview.

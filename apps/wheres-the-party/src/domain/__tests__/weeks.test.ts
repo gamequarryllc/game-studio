@@ -1,4 +1,5 @@
-import { addDays, defaultWeek, overlapDays, rangeLabel, seasonWeeks, weekLabel, weekStartOf } from '../weeks';
+import { addDays, defaultWeek, overlapDays, rangeLabel, seasonWeeks, weekLabel, weekStartOf , daysBetween, monthGrid, nights } from '../weeks';
+
 
 describe('weeks', () => {
   it('starts weeks on Saturday', () => {
@@ -33,5 +34,20 @@ describe('weeks', () => {
     expect(weekLabel('2027-02-27')).toBe('Feb 27 to Mar 5');
     expect(rangeLabel('2027-05-01', '2027-05-01')).toBe('May 1');
     expect(addDays('2027-02-27', 2)).toBe('2027-03-01');
+  });
+});
+
+describe('calendar', () => {
+  it('lays a month out Sunday first', () => {
+    const march = monthGrid(2027, 3); // Mar 1, 2027 is a Monday
+    expect(march[0]).toEqual([null, '2027-03-01', '2027-03-02', '2027-03-03', '2027-03-04', '2027-03-05', '2027-03-06']);
+    expect(march.flat().filter(Boolean)).toHaveLength(31);
+    for (const row of march) expect(row).toHaveLength(7);
+    expect(monthGrid(2027, 8)[0][0]).toBe('2027-08-01'); // a Sunday
+  });
+
+  it('counts days and nights', () => {
+    expect(daysBetween('2027-02-27', '2027-03-02')).toEqual(['2027-02-27', '2027-02-28', '2027-03-01', '2027-03-02']);
+    expect(nights('2027-03-13', '2027-03-19')).toBe(6);
   });
 });

@@ -72,3 +72,32 @@ export function rangeLabel(start: string, end: string): string {
   const sameMonth = start.slice(5, 7) === end.slice(5, 7);
   return `${shortDate(start)} to ${sameMonth ? Number(end.slice(8, 10)) : shortDate(end)}`;
 }
+
+/** The first and last day the calendar offers. */
+export const CAL_FIRST = '2027-02-01';
+export const CAL_LAST = '2027-08-31';
+
+export function daysBetween(first: string, last: string): string[] {
+  const out: string[] = [];
+  for (let d = first; d <= last; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+/** Nights in a stay from start to end. */
+export function nights(start: string, end: string): number {
+  return toDay(end) - toDay(start);
+}
+
+/** The month grid for a calendar: weeks of 7 (Sunday first), null outside the month. */
+export function monthGrid(year: number, month: number): (string | null)[][] {
+  const first = `${year}-${String(month).padStart(2, '0')}-01`;
+  const lead = (((toDay(first) - 3) % 7) + 7) % 7; // 1970-01-04 was a Sunday
+  const cells: (string | null)[] = Array(lead).fill(null);
+  for (let d = first; d.slice(5, 7) === first.slice(5, 7); d = addDays(d, 1)) cells.push(d);
+  while (cells.length % 7) cells.push(null);
+  const rows: (string | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
+  return rows;
+}
+
+export const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

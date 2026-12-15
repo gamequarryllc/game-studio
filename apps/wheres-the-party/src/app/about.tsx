@@ -18,15 +18,14 @@ export default function About() {
   const confirmed = PERIODS.filter((p) => p.certainty === 'confirmed').length;
   const linked = SOURCES.filter((s) => s.url);
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.page }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 90 }}>
-      <Text style={[type.display, { color: c.ink, paddingHorizontal: PAD }]}>About</Text>
+    <ScrollView style={{ flex: 1, backgroundColor: c.page }} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
 
-      <SectionTitle>Where the rankings come from</SectionTitle>
+      <SectionTitle style={{ marginTop: 8 }}>Where the rankings come from</SectionTitle>
       <View style={{ paddingHorizontal: PAD, gap: 10 }}>
         <Text style={[type.body, { color: c.ink }]}>
           {`${DESTINATIONS.length} U.S. destinations and ${PERIODS.length} busy periods from February to August 2027. ${confirmed} are confirmed dates from organisers; the rest are the usual pattern from past years and say so.`}
         </Text>
-        <Note>A week ranks higher when something big overlaps it. Confirmed dates count a little more than usual patterns. Packed, Busy and Some buzz are our read of how crowded it gets, not a head count.</Note>
+        <Note>Your dates rank a place higher when something big overlaps them. Confirmed dates count a little more than usual patterns. Packed, Busy and Some buzz are our read of how crowded it gets, not a head count.</Note>
       </View>
 
       <SectionTitle>Sources</SectionTitle>
@@ -52,6 +51,7 @@ export default function About() {
             void confirm({ title: 'Erase everything?', message: 'Your saved places, answers and pins on this phone are removed.', confirmLabel: 'Erase', destructive: true }).then((ok) => {
               if (!ok) return;
               void store.replace({ ...emptyDoc(), adult: true });
+              if (router.canDismiss()) router.dismissAll();
               router.replace('/');
             });
           }}

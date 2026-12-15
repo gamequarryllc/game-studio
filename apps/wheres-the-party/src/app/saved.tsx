@@ -3,7 +3,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { destination } from '@/domain/dataset';
-import { weekLabel } from '@/domain/weeks';
+import { addDays, rangeLabel } from '@/domain/weeks';
 import { useDoc } from '@/state/store';
 import { LEVEL_LABEL } from '@/ui/DestinationCard';
 import { PAD, Row, SectionTitle } from '@/ui/kit';
@@ -26,26 +26,25 @@ export default function Saved() {
   const places = doc.saved.map((id) => destination(id)).filter((d) => d !== undefined);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.page }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 90 }}>
-      <Text style={[type.display, { color: c.ink, paddingHorizontal: PAD }]}>Saved</Text>
+    <ScrollView style={{ flex: 1, backgroundColor: c.page }} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
       {trips.length === 0 && places.length === 0 ? (
-        <View style={{ paddingHorizontal: PAD, marginTop: 24 }} testID="saved-empty">
+        <View style={{ paddingHorizontal: PAD, marginTop: 12 }} testID="saved-empty">
           <Text style={[type.title, { color: c.ink }]}>Nothing saved yet</Text>
-          <Text style={[type.subhead, { color: c.ink2, marginTop: 4 }]}>Tap Interested on a destination, or the bookmark at the top of its page, and it shows up here.</Text>
+          <Text style={[type.subhead, { color: c.ink2, marginTop: 4 }]}>Tap Interested on a destination, or its bookmark, and it shows up here.</Text>
         </View>
       ) : null}
       {trips.length > 0 ? (
         <>
-          <SectionTitle>Your trips</SectionTitle>
+          <SectionTitle style={{ marginTop: 8 }}>Your trips</SectionTitle>
           <View style={{ paddingHorizontal: PAD }}>
             {trips.map((t, i) => (
               <Row
                 key={t.key}
                 testID={`trip-${t.key}`}
                 title={t.dest!.name}
-                subtitle={`${LEVEL_LABEL[t.intent.level]}  ·  week of ${weekLabel(t.week)}${t.intent.cell ? '  ·  pin dropped' : ''}`}
+                subtitle={`${LEVEL_LABEL[t.intent.level]}  ·  ${rangeLabel(t.week, addDays(t.week, 6))}${t.intent.cell ? '  ·  pin dropped' : ''}`}
                 last={i === trips.length - 1}
-                onPress={() => router.push({ pathname: '/place/[id]', params: { id: t.id, week: t.week } })}
+                onPress={() => router.push({ pathname: '/place/[id]', params: { id: t.id, start: t.week, end: addDays(t.week, 6) } })}
               />
             ))}
           </View>
@@ -61,6 +60,10 @@ export default function Saved() {
           </View>
         </>
       ) : null}
+      <SectionTitle>This app</SectionTitle>
+      <View style={{ paddingHorizontal: PAD }}>
+        <Row testID="open-about" title="Where the data comes from, and privacy" last onPress={() => router.push('/about')} />
+      </View>
     </ScrollView>
   );
 }

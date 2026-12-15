@@ -6,6 +6,8 @@ import type { ColorValue, StyleProp, ViewStyle } from 'react-native';
 type Pair = Exclude<SymbolViewProps['name'], string>;
 
 const ICONS = {
+  calendar: { ios: 'calendar', web: 'calendar_month' },
+  back: { ios: 'chevron.left', web: 'arrow_back' },
   chevron: { ios: 'chevron.right', web: 'chevron_right' },
   close: { ios: 'xmark', web: 'close' },
   check: { ios: 'checkmark', web: 'check' },

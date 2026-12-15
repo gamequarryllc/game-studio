@@ -52,7 +52,7 @@ export function CertaintyTag({ certainty }: { certainty: Certainty }) {
   );
 }
 
-export function Chip({ label, selected, onPress, testID }: { label: string; selected: boolean; onPress: () => void; testID?: string }) {
+export function Chip({ label, selected, onPress, testID, floating }: { label: string; selected: boolean; onPress: () => void; testID?: string; floating?: boolean }) {
   const { c } = useTheme();
   return (
     <Pressable
@@ -63,7 +63,7 @@ export function Chip({ label, selected, onPress, testID }: { label: string; sele
         tap();
         onPress();
       }}
-      style={[styles.chip, selected ? { backgroundColor: c.ink, borderColor: c.ink } : { borderColor: c.rule, backgroundColor: c.card }]}>
+      style={[styles.chip, selected ? { backgroundColor: c.ink, borderColor: c.ink } : { borderColor: floating ? c.card : c.rule, backgroundColor: c.card }, floating && styles.floating]}>
       <Text style={[type.subhead, { color: selected ? c.page : c.ink, fontWeight: selected ? '600' : '400' }]}>{label}</Text>
     </Pressable>
   );
@@ -117,6 +117,7 @@ const styles = StyleSheet.create({
   tag: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6, alignSelf: 'flex-start' },
   cert: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5, borderWidth: 1, alignSelf: 'flex-start' },
   chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 18, borderWidth: 1 },
+  floating: { shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
   button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, paddingHorizontal: 18, borderRadius: 12 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 13, minHeight: 52 },
 });

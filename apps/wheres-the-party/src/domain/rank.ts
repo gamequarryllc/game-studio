@@ -36,19 +36,26 @@ export function tierFor(score: number): Tier {
   return 'buzz';
 }
 
-export function periodWeight(period: Period, weekStart: string): number {
-  const days = overlapDays(period.start, period.end, weekStart, weekEnd(weekStart));
+/** How much one period counts toward the trip from start to end (inclusive). */
+export function periodWeight(period: Period, start: string, end: string = weekEnd(start)): number {
+  const days = overlapDays(period.start, period.end, start, end);
   if (days === 0) return 0;
-  const cover = period.kind === 'season' ? Math.min(1, days / 7) : 1;
+  const span = overlapDays(start, end, start, end);
+  const cover = period.kind === 'season' ? Math.min(1, days / Math.min(span, 7)) : 1;
   const sure = period.certainty === 'confirmed' ? 1 : USUAL_FACTOR;
   return period.intensity * cover * sure;
 }
 
 export function rankWeek(destinations: Destination[], periods: Period[], weekStart: string, vibe: VibeFilter = 'all'): Ranked[] {
+  return rankRange(destinations, periods, weekStart, weekEnd(weekStart), vibe);
+}
+
+/** Ranks destinations for a trip from start to end (inclusive ISO dates). */
+export function rankRange(destinations: Destination[], periods: Period[], start: string, end: string, vibe: VibeFilter = 'all'): Ranked[] {
   const byDest = new Map<string, Reason[]>();
   for (const period of periods) {
     if (vibe !== 'all' && !period.vibes.includes(vibe)) continue;
-    const weight = periodWeight(period, weekStart);
+    const weight = periodWeight(period, start, end);
     if (weight <= 0) continue;
     const list = byDest.get(period.destinationId) ?? [];
     list.push({ period, weight });
@@ -67,9 +74,16 @@ export function rankWeek(destinations: Destination[], periods: Period[], weekSta
   return out;
 }
 
-/** For the week strip: how lively each week is overall (sum of the top five scores). */
-export function weekHeat(destinations: Destination[], periods: Period[], weekStart: string): number {
-  return rankWeek(destinations, periods, weekStart)
+/** How lively one day is across the country: the sum of the top five places' scores. */
+export function dayHeat(destinations: Destination[], periods: Period[], day: string): number {
+  return rankRange(destinations, periods, day, day)
     .slice(0, 5)
     .reduce((sum, r) => sum + r.score, 0);
+}
+
+/** Every day's heat from first to last, scaled 0..1 against the busiest day. */
+export function heatByDay(destinations: Destination[], periods: Period[], days: string[]): Map<string, number> {
+  const raw = days.map((d) => dayHeat(destinations, periods, d));
+  const max = Math.max(...raw, 1);
+  return new Map(days.map((d, i) => [d, raw[i] / max]));
 }

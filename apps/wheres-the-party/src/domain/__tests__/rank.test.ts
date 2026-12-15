@@ -1,6 +1,7 @@
 import { DESTINATIONS, PERIODS } from '../dataset';
-import { periodWeight, rankWeek, tierFor } from '../rank';
+import { periodWeight, rankWeek, tierFor , heatByDay, rankRange } from '../rank';
 import type { Destination, Period } from '../types';
+
 
 const dest = (id: string): Destination => ({ id, name: id, state: 'FL', lat: 27, lng: -81, zoom: 12, areas: [] });
 const period = (over: Partial<Period>): Period => ({
@@ -58,5 +59,23 @@ describe('ranking', () => {
   it('puts Miami first the week of Ultra and Indio first on Coachella weekends', () => {
     expect(rankWeek(DESTINATIONS, PERIODS, '2027-03-27', 'festival')[0].destination.id).toBe('miami');
     expect(rankWeek(DESTINATIONS, PERIODS, '2027-04-10', 'festival')[0].destination.id).toBe('indio');
+  });
+});
+
+describe('ranking a chosen range', () => {
+  it('counts a season by its share of a short trip', () => {
+    const p = period({ kind: 'season', start: '2027-03-14', end: '2027-03-30' });
+    expect(periodWeight(p, '2027-03-13', '2027-03-15')).toBeCloseTo(3 * (2 / 3));
+    expect(periodWeight(p, '2027-03-14', '2027-03-15')).toBe(3);
+  });
+
+  it('finds a festival inside a long range', () => {
+    const top = rankRange(DESTINATIONS, PERIODS, '2027-04-05', '2027-04-20', 'festival')[0];
+    expect(top.destination.id).toBe('indio');
+  });
+
+  it('shades mid-March busier than late August', () => {
+    const heat = heatByDay(DESTINATIONS, PERIODS, ['2027-03-15', '2027-08-25']);
+    expect(heat.get('2027-03-15')!).toBeGreaterThan(heat.get('2027-08-25')!);
   });
 });

@@ -17,6 +17,8 @@ export interface Area {
 export interface Destination {
   id: string;
   name: string;
+  /** A shorter name for the map label, when the full one is long. */
+  short?: string;
   state: string;
   lat: number;
   lng: number;

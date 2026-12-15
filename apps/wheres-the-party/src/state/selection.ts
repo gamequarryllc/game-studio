@@ -1,23 +1,33 @@
 import { useSyncExternalStore } from 'react';
 
 import type { VibeFilter } from '@/domain/rank';
-import { defaultWeek } from '@/domain/weeks';
+import { addDays, CAL_FIRST, CAL_LAST, defaultWeek } from '@/domain/weeks';
 
-// The week and vibe chosen on the Weeks screen, kept while the app is open so
-// coming back from a destination lands on the same list.
+// The dates and vibe chosen on the map, kept while the app is open.
 
-interface Selection {
-  week: string;
+export interface Selection {
+  start: string;
+  end: string;
   vibe: VibeFilter;
 }
 
-let current: Selection = { week: defaultWeek(new Date().toISOString().slice(0, 10)), vibe: 'all' };
+function initial(): Selection {
+  const start = defaultWeek(new Date().toISOString().slice(0, 10));
+  return { start, end: addDays(start, 6), vibe: 'all' };
+}
+
+let current: Selection = initial();
 const listeners = new Set<() => void>();
 
 export const selection = {
   get: () => current,
   set(next: Partial<Selection>) {
-    current = { ...current, ...next };
+    const merged = { ...current, ...next };
+    // Keep the range inside the calendar and the right way round.
+    if (merged.start < CAL_FIRST) merged.start = CAL_FIRST;
+    if (merged.end > CAL_LAST) merged.end = CAL_LAST;
+    if (merged.end < merged.start) merged.end = merged.start;
+    current = merged;
     for (const l of listeners) l();
   },
   subscribe(l: () => void) {

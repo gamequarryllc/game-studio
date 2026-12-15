@@ -65,9 +65,12 @@ export default function RootLayout() {
               headerBackButtonDisplayMode: 'minimal',
               contentStyle: { backgroundColor: c.page },
             }}>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Weeks' }} />
+            <Stack.Screen name="index" options={{ headerShown: false, title: 'Map' }} />
+            <Stack.Screen name="when" options={{ presentation: 'modal', title: 'When' }} />
+            <Stack.Screen name="saved" options={{ title: 'Saved' }} />
+            <Stack.Screen name="about" options={{ title: 'About' }} />
             <Stack.Screen name="welcome" options={{ headerShown: false, animation: 'fade', title: 'Welcome' }} />
-            <Stack.Screen name="place/[id]" options={{ title: '' }} />
+            <Stack.Screen name="place/[id]" options={{ headerShown: false, title: '' }} />
             <Stack.Screen name="+not-found" options={{ title: '' }} />
           </Stack>
           <DialogHost />
