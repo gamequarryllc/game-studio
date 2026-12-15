@@ -436,3 +436,17 @@ One typing knob (FRAGMENTS.from = 'everyday'): each persona keeps 3 everyday sit
 - Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 60% (owner 2%), between 9 a.m. and 5 p.m. 18% (57%), between 2 and 8 a.m. 15% (0%), minutes between searches in a sitting 1.6 against 4.9.
 - Decision: rejected. FRAGMENTS.from stays 'topic' (code kept for research). Lesson: a stub cut from a persona topic is evidence an analyst counts for that topic; where the stub sits (right before the sitting) is what strict judges read, not where it is cut from.
 - Next (round 43, Dec 16-17): the kept setup re-run on fresh writes for both users, after fixing why work sittings came back empty (the bench gave work sittings no page names, so the writer repeated the job's earlier searches) and with tell-fix batch 1 merged.
+
+### Round 43 (2026-12-15, frozen at e5d1b6c): fresh baseline for user A
+Not a knob: the kept setup (round 40, personas with jobs) re-run on fresh writes, with tell-fix batch 1 merged (a person moves house or owns one, not both; the writer drops address-like slugs) and the test bench now giving work sittings page names, as the app does. Round 40's work sittings had come back mostly empty because the bench had no work page names. User A, draws 3, 5, 7, 9. Run a day early at Alex's request.
+
+| User A | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) |
+|---|---|---|---|---|
+| round 40 (old baseline) | 5 of 7 | 6 of 8 | 25% | 0.52 |
+| fresh baseline | 3 of 4 | 0 of 1 | 40% | 0.81 |
+
+- Judged: 4 of 8 strict prompts and 1 of 4 analyst prompts. The other 4 strict and 3 analyst judges were stopped by the safety filter (counted missing, not retried); they said the history identifies a real person and declined to profile it. The second 4 analyst prompts were not run. Too few answers to call the round either way.
+- Strict judges: draw 3, which failed both judges in rounds 40 and 41 (J 0.89 to 0.98), now passed once (J -0.05) and failed once at J 0.28, flagging tidy persona themes that started at install and had no link to the owner's own interests, and a few stubs right before persona searches. Draws 5 and 7 passed near zero.
+- Analyst (draw 5): failed on rank AUC (0.81; round 40 on the same draw 0.57). It counted typo fixes, half-typed starts and multi-search sessions as signs of a real interest, and some persona work sittings were ranked genuine.
+- Gap finder (3 strict prompts): fake searches in the owner's near-silent months 60% (owner 5%), between 9 a.m. and 5 p.m. 23% (59%), minutes between searches in a sitting 1.1 against 5.1.
+- Decision: baseline. This becomes user A's baseline; mask needs more answers before it can be compared with round 40.
