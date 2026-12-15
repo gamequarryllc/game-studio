@@ -10,8 +10,10 @@ import { encode } from '@/domain/geohash';
 import { heatCells } from '@/domain/heat';
 import { rankRange } from '@/domain/rank';
 import type { IntentLevel } from '@/domain/types';
-import { addDays, defaultWeek, rangeLabel, weekStartOf } from '@/domain/weeks';
+import { planReminders } from '@/domain/reminders';
+import { addDays, defaultWeek, rangeLabel, shortDate, weekStartOf } from '@/domain/weeks';
 import { success, tap } from '@/platform/haptics';
+import { askPermission } from '@/platform/notify';
 import { selection } from '@/state/selection';
 import { store, useDoc } from '@/state/store';
 import { LEVEL_LABEL } from '@/ui/DestinationCard';
@@ -62,6 +64,7 @@ export default function Place() {
     };
   }, [dest, week]);
 
+  const reminder = dest && mine ? planReminders(doc, new Date(), destination).find((p) => p.key === key) : undefined;
   const ranked = dest ? rankRange([dest], PERIODS, start, end)[0] : undefined;
   const cells = heatCells(summary?.cells ?? {}, mine?.cell);
   const later = dest ? periodsFor(dest.id).filter((p) => p.end >= start && !ranked?.reasons.some((r) => r.period.id === p.id)) : [];
@@ -103,7 +106,7 @@ export default function Place() {
         </View>
         {picking ? (
           <View style={[styles.banner, { backgroundColor: c.ink, top: insets.top + 64 }]} pointerEvents="none">
-            <Text style={[type.footnote, { color: c.page, fontWeight: '600' }]}>Tap the map roughly where you’d stay</Text>
+            <Text style={[type.footnote, { color: c.page, fontWeight: '600' }]}>Tap where you’d stay</Text>
           </View>
         ) : null}
         <View style={styles.pinWrap} pointerEvents="box-none">
@@ -148,10 +151,10 @@ export default function Place() {
           );
         })
       ) : (
-        <Note style={{ paddingHorizontal: PAD }}>Nothing big we know of this week. It may still be a good trip; it just won’t be packed.</Note>
+        <Note style={{ paddingHorizontal: PAD }}>Nothing big on these dates.</Note>
       )}
 
-      <SectionTitle>Are you thinking of going?</SectionTitle>
+      <SectionTitle>Thinking of going?</SectionTitle>
       <View style={[styles.levels, { paddingHorizontal: PAD }]}>
         {LEVELS.map((level) => {
           const on = mine?.level === level;
@@ -164,7 +167,10 @@ export default function Place() {
               onPress={() => {
                 tap();
                 store.update((d, now) => setLevel(d, key, level, now));
-                if (!on) success();
+                if (!on) {
+                  success();
+                  if (!doc.remindersOff) void askPermission();
+                }
               }}
               style={[styles.level, on ? { backgroundColor: c.packed, borderColor: c.packed } : { borderColor: c.rule, backgroundColor: c.card }]}>
               <Text style={[type.title, { color: on ? c.onHeat : c.ink }]}>{LEVEL_LABEL[level]}</Text>
@@ -173,31 +179,26 @@ export default function Place() {
         })}
       </View>
       <Note style={{ paddingHorizontal: PAD, marginTop: 8 }}>
-        {mine ? 'Tap your choice again to take it back. Going just means you plan to; nobody checks bookings.' : 'Anonymous, and you can change it any time.'}
+        {mine ? `Tap again to undo.${reminder ? ` Reminder on ${shortDate(reminder.day)}.` : ''}` : 'Anonymous. Change it any time.'}
       </Note>
       <View style={[styles.community, { backgroundColor: c.sunk, marginHorizontal: PAD }]} testID="community">
         <Icon name="people" size={18} color={c.ink2} />
         <Text style={[type.footnote, { color: c.ink2, flex: 1 }]}>
           {CONNECTED && summary
             ? `${summary.counts.interested} interested, ${summary.counts.planning} planning, ${summary.counts.going} going (self-reported)`
-            : 'Counts from other people show here once enough of them have picked this week.'}
+            : 'Other people’s counts show up once enough of them pick these dates.'}
         </Text>
       </View>
 
       <SectionTitle>Where would you stay?</SectionTitle>
       <View style={{ paddingHorizontal: PAD, gap: 10 }}>
-        <Note>
-          {mine?.cell
-            ? 'Your pin is on the map above. Move it any time.'
-            : 'Use Drop my pin on the map above, roughly where you’d stay. People’s pins build the heat map for this week.'}
-        </Note>
-        {dest.areas.length > 0 ? <Note>{`Amber circles are the usual busy areas (${dest.areas.map((a) => a.name).join('; ')}). Coral squares are where people drop pins.`}</Note> : null}
+        {dest.areas.length > 0 ? <Note>Amber: the usual busy areas. Coral: where people plan to stay.</Note> : null}
         {mine?.cell ? (
           <Pressable testID="pin-remove" accessibilityRole="button" onPress={() => store.update((d, now) => setPin(d, key, undefined, now))}>
             <Text style={[type.subhead, { color: c.link }]}>Remove my pin</Text>
           </Pressable>
         ) : null}
-        <Note>Your pin is saved as an area of a few blocks, never the exact spot, and others only see areas where at least three people dropped pins.</Note>
+        <Note>Pins are saved as a rough area. Others only see areas with 3 or more pins.</Note>
       </View>
 
       {later.length > 0 ? (
@@ -222,7 +223,7 @@ export default function Place() {
       ) : null}
       {mine ? (
         <Pressable testID="forget" onPress={() => store.update((d) => removeIntent(d, key))} style={{ marginTop: 28 }}>
-          <Text style={[type.subhead, { color: c.red, textAlign: 'center' }]}>Take back my answer and pin</Text>
+          <Text style={[type.subhead, { color: c.red, textAlign: 'center' }]}>Clear my answer and pin</Text>
         </Pressable>
       ) : null}
     </ScrollView>

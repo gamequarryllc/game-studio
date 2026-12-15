@@ -16,6 +16,7 @@ export function parseDocText(text: string): Doc {
   if (!raw || typeof raw !== 'object' || raw.version !== 1) throw new Error('Unknown file');
   const doc = emptyDoc();
   doc.adult = raw.adult === true;
+  if (raw.remindersOff === true) doc.remindersOff = true;
   doc.saved = Array.isArray(raw.saved) ? raw.saved.filter((s): s is string => typeof s === 'string') : [];
   for (const [key, value] of Object.entries(raw.intents ?? {})) {
     if (!value || !['interested', 'planning', 'going'].includes(value.level)) continue;
@@ -54,4 +55,11 @@ export function removeIntent(doc: Doc, key: string): Doc {
   const intents = { ...doc.intents };
   delete intents[key];
   return { ...doc, intents };
+}
+
+export function setRemindersOff(doc: Doc, off: boolean): Doc {
+  const next = { ...doc };
+  if (off) next.remindersOff = true;
+  else delete next.remindersOff;
+  return next;
 }

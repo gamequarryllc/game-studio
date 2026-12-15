@@ -5,7 +5,11 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Platform, View } from 'react-native';
 
-import { store, useStore } from '@/state/store';
+import { destination } from '@/domain/dataset';
+import { planReminders } from '@/domain/reminders';
+import { addDays } from '@/domain/weeks';
+import { applyPlan, onReminderOpened } from '@/platform/notify';
+import { store, useDoc, useStore } from '@/state/store';
 import { DialogHost } from '@/ui/dialogs';
 import { DISPLAY, useTheme } from '@/ui/theme';
 
@@ -31,6 +35,21 @@ function useWebDeepLink(ready: boolean) {
   }, [ready, router]);
 }
 
+/** Keeps the phone's waiting reminders in step with your marked trips, and opens a trip when one is tapped. */
+function useTripReminders(ready: boolean) {
+  const router = useRouter();
+  const doc = useDoc();
+  useEffect(() => {
+    if (ready) void applyPlan(planReminders(doc, new Date(), destination));
+  }, [ready, doc]);
+  useEffect(() => {
+    if (!ready) return;
+    return onReminderOpened(({ destinationId, week }) => {
+      router.push({ pathname: '/place/[id]', params: { id: destinationId, start: week, end: addDays(week, 6) } });
+    });
+  }, [ready, router]);
+}
+
 export default function RootLayout() {
   const { c, dark } = useTheme();
   const [fontsLoaded, fontError] = useFonts(FONTS);
@@ -45,6 +64,7 @@ export default function RootLayout() {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
   useWebDeepLink(ready);
+  useTripReminders(ready);
 
   if (!ready) return <View style={{ flex: 1, backgroundColor: c.page }} />;
 

@@ -91,6 +91,7 @@ async function run(browser, size, scheme) {
     await shot('04-place');
     await byId('level-going').click();
     log((await byId('forget').count()) === 1, 'tapping Going records an answer');
+    log((await byId('place').innerText()).includes('Reminder on Feb 11'), 'Going sets one reminder a month before');
     await page.evaluate(() => window.scrollTo(0, 0));
     await byId('place').evaluate((el) => el.scrollTo && el.scrollTo(0, 0));
     await byId('pin').click();
@@ -120,6 +121,14 @@ async function run(browser, size, scheme) {
     await byId('open-about').click();
     await byId('erase').waitFor();
     await shot('07-about');
+    await byId('reminders').click();
+    await page.goBack();
+    await byId('trip-panama-city-beach|2027-03-13').click();
+    await byId('place').waitFor();
+    log(!(await byId('place').innerText()).includes('Reminder on'), 'turning reminders off clears the reminder');
+    await page.goBack();
+    await byId('open-about').click();
+    await byId('erase').waitFor();
     await byId('erase').click();
     await page.getByText('Erase', { exact: true }).last().click();
     await byId('cards').waitFor();

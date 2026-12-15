@@ -68,4 +68,6 @@ export interface Doc {
   saved: string[];
   /** Keyed by intentKey(destinationId, weekStart). */
   intents: Record<string, Intent>;
+  /** Trip reminders are on unless this is set. */
+  remindersOff?: boolean;
 }

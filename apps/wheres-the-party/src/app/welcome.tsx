@@ -20,15 +20,14 @@ export default function Welcome() {
             <View key={color} style={{ width: 28, height: 10, borderRadius: 3, backgroundColor: color }} />
           ))}
         </View>
-        <Text style={[type.display, { color: c.ink }]}>Pick your week.{'\n'}See where everyone’s going.</Text>
+        <Text style={[type.display, { color: c.ink }]}>Pick your dates.{'\n'}See where everyone’s going.</Text>
         <Text style={[type.body, { color: c.ink2, marginTop: 18 }]}>
-          Spring break, festivals, big games and holiday weekends across the U.S., ranked for the week you’re free. Tap Interested or Going, and drop a pin roughly where you’d stay.
+          Spring break, festivals and big games across the U.S., ranked for your dates.
         </Text>
         <Text style={[type.footnote, { color: c.ink2, marginTop: 14 }]}>
-          No account and no name. Your pin is kept as an area of a few blocks, never the exact spot.
+          No account needed.
         </Text>
       </View>
-      <Text style={[type.footnote, { color: c.ink3, marginBottom: 12, textAlign: 'center' }]}>This app is for people 18 and older.</Text>
       <Button
         testID="welcome-adult"
         label="I’m 18 or older"

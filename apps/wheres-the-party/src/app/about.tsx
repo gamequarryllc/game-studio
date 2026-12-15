@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
-import { Linking, ScrollView, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DESTINATIONS, PERIODS, SOURCES } from '@/domain/dataset';
-import { emptyDoc } from '@/domain/doc';
-import { store } from '@/state/store';
+import { emptyDoc, setRemindersOff } from '@/domain/doc';
+import { askPermission, DELIVERS } from '@/platform/notify';
+import { store, useDoc } from '@/state/store';
 import { confirm } from '@/ui/dialogs';
 import { Note, PAD, Row, SectionTitle } from '@/ui/kit';
 import { type, useTheme } from '@/ui/theme';
@@ -15,17 +16,36 @@ export default function About() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const doc = useDoc();
   const confirmed = PERIODS.filter((p) => p.certainty === 'confirmed').length;
   const linked = SOURCES.filter((s) => s.url);
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.page }} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
 
-      <SectionTitle style={{ marginTop: 8 }}>Where the rankings come from</SectionTitle>
+      <SectionTitle style={{ marginTop: 8 }}>Notifications</SectionTitle>
+      <View style={[styles.switchRow, { marginHorizontal: PAD }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={[type.body, { color: c.ink }]}>Trip reminders</Text>
+          <Text style={[type.footnote, { color: c.ink2, marginTop: 2 }]}>One nudge a month before.</Text>
+        </View>
+        <Switch
+          testID="reminders"
+          value={!doc.remindersOff}
+          trackColor={{ true: c.packed }}
+          onValueChange={(on) => {
+            store.update((d) => setRemindersOff(d, !on));
+            if (on) void askPermission();
+          }}
+        />
+      </View>
+      {!DELIVERS ? <Note style={{ paddingHorizontal: PAD, marginTop: 6 }}>Reminders only arrive in the iPhone app.</Note> : null}
+
+      <SectionTitle>How places are ranked</SectionTitle>
       <View style={{ paddingHorizontal: PAD, gap: 10 }}>
         <Text style={[type.body, { color: c.ink }]}>
-          {`${DESTINATIONS.length} U.S. destinations and ${PERIODS.length} busy periods from February to August 2027. ${confirmed} are confirmed dates from organisers; the rest are the usual pattern from past years and say so.`}
+          {`${DESTINATIONS.length} destinations, ${PERIODS.length} busy periods, Feb to Aug 2027. ${confirmed} are confirmed dates; the rest are usual patterns.`}
         </Text>
-        <Note>Your dates rank a place higher when something big overlaps them. Confirmed dates count a little more than usual patterns. Packed, Busy and Some buzz are our read of how crowded it gets, not a head count.</Note>
+        <Note>Big events on your dates push a place up. Packed, Busy and Some buzz are estimates, not head counts.</Note>
       </View>
 
       <SectionTitle>Sources</SectionTitle>
@@ -35,9 +55,9 @@ export default function About() {
         ))}
       </View>
 
-      <SectionTitle>Your privacy</SectionTitle>
+      <SectionTitle>Privacy</SectionTitle>
       <View style={{ paddingHorizontal: PAD }}>
-        <Note>No account, no name. What you tap and where you drop a pin are kept on this phone. A pin is saved as an area of a few blocks, never the exact spot. When shared counts arrive, other people will only ever see totals and areas where at least three people dropped pins.</Note>
+        <Note>No account. Everything stays on this phone. Pins are saved as a rough area, never the exact spot.</Note>
       </View>
 
       <SectionTitle>Start over</SectionTitle>
@@ -48,7 +68,7 @@ export default function About() {
           destructive
           last
           onPress={() => {
-            void confirm({ title: 'Erase everything?', message: 'Your saved places, answers and pins on this phone are removed.', confirmLabel: 'Erase', destructive: true }).then((ok) => {
+            void confirm({ title: 'Erase everything?', message: 'Removes your saved places, answers and pins.', confirmLabel: 'Erase', destructive: true }).then((ok) => {
               if (!ok) return;
               void store.replace({ ...emptyDoc(), adult: true });
               if (router.canDismiss()) router.dismissAll();
@@ -60,3 +80,7 @@ export default function About() {
     </ScrollView>
   );
 }
+
+const styles = StyleSheet.create({
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+});

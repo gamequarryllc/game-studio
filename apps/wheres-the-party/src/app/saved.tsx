@@ -30,7 +30,7 @@ export default function Saved() {
       {trips.length === 0 && places.length === 0 ? (
         <View style={{ paddingHorizontal: PAD, marginTop: 12 }} testID="saved-empty">
           <Text style={[type.title, { color: c.ink }]}>Nothing saved yet</Text>
-          <Text style={[type.subhead, { color: c.ink2, marginTop: 4 }]}>Tap Interested on a destination, or its bookmark, and it shows up here.</Text>
+          <Text style={[type.subhead, { color: c.ink2, marginTop: 4 }]}>Mark a trip or bookmark a place to see it here.</Text>
         </View>
       ) : null}
       {trips.length > 0 ? (

@@ -25,6 +25,12 @@ The owner found the first list-and-week-strip build generic and asked for someth
 - Answers and pins are still kept per week: the week your trip starts in.
 - The web preview's map tiles (CARTO light and dark) are a stand-in. On the iPhone this is Apple Maps through `expo-maps`, which only changes the tiles, not the layout.
 
+## Trip reminders (owner idea 2026-12-15)
+
+One gentle nudge per marked trip, a month before it starts (a week before if marked later), worded by your answer ("Still interested?", "Still planning on it?", or a pin prompt for Going). Local notifications only (`src/domain/reminders.ts`, `src/platform/notify.ts`); permission is asked the first time you mark a trip; one switch in About turns them off. Tapping one opens the trip.
+
+Copy rule from the owner: keep it short. One line, not three; don't explain what the screen already shows.
+
 ## How it works
 
 - **Dates**: any range in Feb 1 to Aug 31, 2027. Weeks (for saved answers) run Saturday to Friday (`src/domain/weeks.ts`).
