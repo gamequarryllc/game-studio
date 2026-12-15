@@ -16,6 +16,11 @@ image="system-images;android-35;google_apis;x86_64"
 screens=(rooms room item items item-form report settings places)
 notes=()
 
+# ImageMagick 7 is "magick"; older runners have "convert"; some have neither.
+im="$(command -v magick || command -v convert || true)"
+if [ -z "$im" ]; then sudo apt-get install -y -qq imagemagick > /dev/null && im="$(command -v magick || command -v convert)"; fi
+echo "image tool: ${im:-none}"
+
 say() { echo "$*"; notes+=("$*"); }
 
 # The runner's command-line tools can be too old for current system images (avdmanager then fails
@@ -34,7 +39,7 @@ shoot() {
   sleep 8
   adb exec-out screencap -p > "$out/.raw.png"
   if [ -s "$out/.raw.png" ]; then
-    convert "$out/.raw.png" -resize 1000x1000 -quality 70 "$out/$name.jpg"
+    "$im" "$out/.raw.png" -resize 1000x1000 -quality 70 "$out/$name.jpg"
   else
     say "$name: no picture"
   fi
