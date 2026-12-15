@@ -18,7 +18,14 @@ notes=()
 
 say() { echo "$*"; notes+=("$*"); }
 
-yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --install "$image" "emulator" "platform-tools" > /dev/null
+# The runner's command-line tools can be too old for current system images (avdmanager then fails
+# quietly), so install the newest first and use them. A second copy lands in latest-2 when
+# "latest" already exists.
+yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --install "cmdline-tools;latest" > /dev/null
+tools="$(ls -d "$sdk"/cmdline-tools/latest-* 2>/dev/null | sort -V | tail -1)"
+tools="${tools:-$sdk/cmdline-tools/latest}"
+echo "command-line tools: $tools"
+yes | "$tools/bin/sdkmanager" --install "$image" "emulator" "platform-tools" > /dev/null
 
 shoot() {
   local name="$1" query="$2"
@@ -39,7 +46,7 @@ shoot() {
 for spec in "phone 1080 2400 420" "tablet 2560 1600 320"; do
   read -r label w h dpi <<< "$spec"
   echo "$label: making the emulator"
-  echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd -n "review-$label" -k "$image" --force > /dev/null \
+  echo no | "$tools/bin/avdmanager" create avd -n "review-$label" -k "$image" --force \
     || { say "$label: could not make the emulator"; continue; }
   cfg="$HOME/.android/avd/review-$label.avd/config.ini"
   { echo "hw.lcd.width=$w"; echo "hw.lcd.height=$h"; echo "hw.lcd.density=$dpi"; echo "hw.keyboard=yes"; echo "disk.dataPartition.size=4G"; } >> "$cfg"
