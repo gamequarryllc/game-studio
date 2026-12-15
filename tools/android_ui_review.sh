@@ -23,7 +23,7 @@ yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --install "$image" "emulator" "
 shoot() {
   local name="$1" query="$2"
   adb shell am force-stop "$package"
-  adb shell am start -W -a android.intent.action.VIEW -d "\"$scheme://review?$query\"" > /dev/null
+  timeout 40 adb shell am start -W -a android.intent.action.VIEW -d "\"$scheme://review?$query\"" > /dev/null
   sleep 8
   adb exec-out screencap -p > "$out/.raw.png"
   if [ -s "$out/.raw.png" ]; then
@@ -34,11 +34,18 @@ shoot() {
   rm -f "$out/.raw.png"
 }
 
-for device in pixel_8 pixel_tablet; do
-  label="${device/pixel_8/phone}"; label="${label/pixel_tablet/tablet}"
-  echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd -n "review-$label" -k "$image" -d "$device" --force > /dev/null
+# The runner's avdmanager may not know newer Pixel profiles, so screens are set by hand:
+# label width height density (a Pixel 8-sized phone and a Pixel Tablet-sized tablet).
+for spec in "phone 1080 2400 420" "tablet 2560 1600 320"; do
+  read -r label w h dpi <<< "$spec"
+  echo "$label: making the emulator"
+  echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd -n "review-$label" -k "$image" --force > /dev/null \
+    || { say "$label: could not make the emulator"; continue; }
+  cfg="$HOME/.android/avd/review-$label.avd/config.ini"
+  { echo "hw.lcd.width=$w"; echo "hw.lcd.height=$h"; echo "hw.lcd.density=$dpi"; echo "hw.keyboard=yes"; echo "disk.dataPartition.size=4G"; } >> "$cfg"
   "$sdk/emulator/emulator" -avd "review-$label" -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$out/.emulator-$label.log" 2>&1 &
-  adb wait-for-device
+  timeout 300 adb wait-for-device || { say "$label: the emulator did not appear"; tail -20 "$out/.emulator-$label.log"; adb emu kill > /dev/null 2>&1; sleep 5; continue; }
+  echo "$label: booting"
   for _ in $(seq 1 120); do
     [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
     sleep 5
@@ -49,7 +56,8 @@ for device in pixel_8 pixel_tablet; do
   fi
   adb shell settings put global window_animation_scale 0
   adb shell settings put global transition_animation_scale 0
-  adb install -r "$apk" > /dev/null || { say "$label: the APK did not install"; adb emu kill; sleep 5; continue; }
+  echo "$label: booted, installing"
+  timeout 300 adb install -r "$apk" > /dev/null || { say "$label: the APK did not install"; adb emu kill; sleep 5; continue; }
   say "$label: $(adb shell wm size | tr -d '\r' | tail -1), $(adb shell wm density | tr -d '\r' | tail -1)"
   for mode in light dark; do
     if [ "$mode" = dark ]; then adb shell cmd uimode night yes > /dev/null; else adb shell cmd uimode night no > /dev/null; fi

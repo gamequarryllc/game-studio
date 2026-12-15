@@ -120,6 +120,7 @@ jobs:
 
       - name: Photograph it on a phone and a tablet
         if: steps.pick.outputs.mode == 'ui-review'
+        timeout-minutes: 45
         env:
           APP: ${{ steps.pick.outputs.app }}
           APK: ${{ steps.build.outputs.apk }}
