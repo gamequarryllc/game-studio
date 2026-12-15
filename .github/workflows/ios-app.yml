@@ -187,6 +187,7 @@ jobs:
 
       - name: Photograph ${{ matrix.app }} on iPad and iPhone Duo
         if: needs.pick.outputs.mode == 'ui-review'
+        timeout-minutes: 45
         env:
           APP: ${{ matrix.app }}
           WORK: ${{ runner.temp }}/ios-app

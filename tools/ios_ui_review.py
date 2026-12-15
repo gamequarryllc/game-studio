@@ -48,12 +48,16 @@ DEVICES = [
 log_lines = []
 
 
+START = time.time()
+
+
 def say(msg):
+    msg = f'[{int(time.time() - START):>4}s] {msg}' if not msg.startswith('#') else msg
     print(msg, flush=True)
     log_lines.append(msg)
 
 
-def run(*args, check=True, capture=True, timeout=600):
+def run(*args, check=True, capture=True, timeout=180):
     r = subprocess.run(list(args), capture_output=capture, text=True, timeout=timeout)
     if check and r.returncode != 0:
         raise RuntimeError(f"{' '.join(args)} failed ({r.returncode}): {(r.stderr or r.stdout or '').strip()[:800]}")
@@ -100,6 +104,7 @@ class Device:
     def __init__(self, label, udid, bundle, out):
         self.label, self.udid, self.bundle, self.out = label, udid, bundle, out
         self.display = None  # the Duo's live display for its pose
+        self.deadline = time.time() + 12 * 60  # one slow simulator shouldn't eat the others' time
 
     def note(self, note):
         data = simctl('get_app_container', self.udid, self.bundle, 'data').strip()
@@ -124,6 +129,10 @@ class Device:
 
     def pass_(self, suffix, screens):
         for screen in screens:
+            if time.time() > self.deadline:
+                say(f'  {self.label} {suffix}: out of time, skipped the rest')
+                return
+            say(f'  {self.label} {suffix} {screen}')
             try:
                 self.shoot(screen, suffix)
             except Exception as e:  # one screen failing shouldn't lose the rest
@@ -142,8 +151,10 @@ def review_device(label, pattern, opts, app, bundle, out):
     say(f'{label}: {dtype["name"]}, {runtime["name"]}')
     udid = simctl('create', f'review-{label}', dtype['identifier'], runtime['identifier']).strip()
     try:
+        say(f'{label}: booting')
         simctl('boot', udid)
-        simctl('bootstatus', udid, '-b', timeout=900)
+        simctl('bootstatus', udid, '-b', timeout=480)
+        say(f'{label}: booted')
         simctl('status_bar', udid, 'override', '--time', '9:41', '--batteryState', 'charged', '--batteryLevel', '100',
                '--wifiBars', '3', check=False)
         simctl('install', udid, app)
