@@ -9,13 +9,17 @@
 // on: start searches through the browser's own search call (chrome.search /
 //     browser.search), the way the address bar does.
 // share: of the searches that could be typed on the engine's home page,
-//     how many start in the address bar instead when the owner's own mix
-//     is unknown (research/register.json "search-entry").
-// minOwn: the owner's own browser-started + home-page-started searches
-//     needed before their mix replaces the default.
+//     how many start in the address bar instead, for an owner whose own
+//     mix isn't known yet. Google gets under 5% of its queries on Apple
+//     devices and about 10% on Android from people going to its site
+//     directly (US v. Google, 2024, finding 85); we take the higher 10%
+//     (research/register.json "search-entry").
+// priorWeight: the owner's own marked searches are blended with that
+//     default as if it were this many searches, so a thin history moves
+//     the mix a little and a long one sets it.
 // reprobeDays: when the browser's default engine is not the persona's,
 //     try again after this long (the owner may switch engines).
-export const ADDRESS_BAR = { on: true, share: 0.85, minOwn: 20, reprobeDays: 7 };
+export const ADDRESS_BAR = { on: true, share: 0.9, priorWeight: 20, reprobeDays: 7 };
 
 /** Which engine (data/engines.json) a results address belongs to, or null. */
 export function engineForUrl(engines, url) {
@@ -61,9 +65,11 @@ export function chooseEntry(rng, { typed, refine, barOk, ownShare = null }) {
  * The owner's own mix, from their search addresses in local history:
  * searches the browser started (address bar, right-click search) against
  * searches typed on an engine's home page. Refinements on a results page
- * carry neither mark and are left out. Returns { bar, home, share|null }.
+ * carry neither mark and are left out. Every owner gets their own share:
+ * their counts blended with the population default (priorWeight), or null
+ * when nothing is marked. Only the counts are kept, never the addresses.
  */
-export function entryShare(urls, minOwn = ADDRESS_BAR.minOwn) {
+export function entryShare(urls, { prior = ADDRESS_BAR.share, weight = ADDRESS_BAR.priorWeight } = {}) {
   let bar = 0;
   let home = 0;
   for (const u of urls || []) {
@@ -78,5 +84,5 @@ export function entryShare(urls, minOwn = ADDRESS_BAR.minOwn) {
     else if (p.get('source') === 'hp' || p.get('form') === 'QBLH' || p.get('FORM') === 'QBLH' || p.get('t') === 'h_') home++;
   }
   const n = bar + home;
-  return { bar, home, share: n >= minOwn ? bar / n : null };
+  return { bar, home, share: n ? (bar + prior * weight) / (n + weight) : null };
 }

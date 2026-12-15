@@ -75,9 +75,17 @@ test('entry: the owner mix is read from search addresses, refinements left out',
   const home = 'https://www.google.com/search?q=b&source=hp&ei=x';
   const refine = 'https://www.google.com/search?q=c&sca_esv=1&ei=y';
   const urls = [...Array(15).fill(bar), ...Array(5).fill(home), ...Array(9).fill(refine)];
-  assert.deepEqual(entryShare(urls), { bar: 15, home: 5, share: 0.75 });
-  assert.equal(entryShare(urls.slice(0, 10)).share, null); // too few to trust
-  assert.equal(entryShare(['https://www.bing.com/search?q=a&PC=U316&FORM=CHROMN', 'https://www.bing.com/search?q=b&form=QBLH'], 2).share, 0.5);
+  const plain = { prior: 0.9, weight: 0 }; // the owner's own counts only
+  assert.deepEqual(entryShare(urls, plain), { bar: 15, home: 5, share: 0.75 });
+  assert.equal(entryShare(['https://www.bing.com/search?q=a&PC=U316&FORM=CHROMN', 'https://www.bing.com/search?q=b&form=QBLH'], plain).share, 0.5);
+  assert.equal(entryShare([refine, 'https://example.com/']).share, null); // nothing marked: the default applies
+  // Each owner's own mix, pulled toward the default only as much as their
+  // history is thin.
+  const mix = (b, h) => entryShare([...Array(b).fill(bar), ...Array(h).fill(home)]).share;
+  assert.ok(Math.abs(mix(0, 3) - 18 / 23) < 1e-9); // three home-page starts move it a little
+  assert.ok(mix(0, 200) < 0.1); // a home-page owner
+  assert.ok(mix(300, 0) > 0.99); // an address-bar owner
+  assert.ok(Math.abs(mix(150, 50) - 0.75) < 0.02); // a long history sets it
 });
 
 test('address-bar search runs only in the noise tab', async () => {
