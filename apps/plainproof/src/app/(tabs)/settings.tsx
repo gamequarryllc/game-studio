@@ -302,8 +302,6 @@ export default function SettingsTab() {
         <Divider />
         <Row testID="support" title="Help and support" chevron onPress={() => void Linking.openURL(SUPPORT_URL)} />
         <Divider />
-        <Row testID="whats-new-row" title="What’s new" chevron onPress={() => router.push('/whats-new')} />
-        <Divider />
         <Row title="Version" value={appVersion()} />
       </Card>
       <Footnote>No account, no servers. Your inventory stays on this iPhone unless you export or back it up.</Footnote>
