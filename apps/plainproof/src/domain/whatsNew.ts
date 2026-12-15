@@ -2,6 +2,8 @@
 // install never sees it: everything is new to them, and the welcome screen
 // already says what the app does.
 //
+// It is shown only then: there is no way back to it from Settings.
+//
 // Keep each note to a short title and one short line. The picture beside it
 // (see ui/WhatsNewArt) shows the change better than more words would.
 
@@ -59,7 +61,7 @@ export function releaseToShow(seen: string | null, current: string, freshInstall
   );
 }
 
-/** The notes for the version in use, for the Settings row. */
+/** The notes for the version in use. */
 export function releaseFor(current: string, releases: Release[] = RELEASES): Release | null {
   return releases.find((r) => r.notes.length > 0 && compareVersions(r.version, current) <= 0) ?? null;
 }
