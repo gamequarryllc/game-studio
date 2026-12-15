@@ -129,10 +129,13 @@ export function everydayFor(persona, data, n = 3) {
  * re-find a site with the same search (habit: one form per account, the
  * rest now and then). share, size, habit, second and the check weights are
  * ours: navigational searches are about 20% of all (Broder 2002), and we
- * take about half of them to be account sites, so checks come to about a
- * tenth of a persona's searches.
+ * take about half of them to be account sites, so checks should be about a
+ * tenth of the persona searches that run. share is per planned sitting:
+ * about a third of planned searches never run (no written searches ready;
+ * round 43's bench writes), and a check needs none, so 0.065 of planned
+ * sittings comes to about a tenth of the searches that run.
  */
-export const ACCOUNTS = { on: false, share: 0.1, size: [[1, 0.55], [2, 0.25], [3, 0.12], [4, 0.08]], habit: 0.8, label: 'Everyday accounts' };
+export const ACCOUNTS = { on: false, share: 0.065, size: [[1, 0.55], [2, 0.25], [3, 0.12], [4, 0.08]], habit: 0.8, label: 'Everyday accounts' };
 
 function ownShare(own, age) {
   if (typeof own === 'number') return own;
