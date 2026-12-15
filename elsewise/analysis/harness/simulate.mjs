@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
-import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob } from '../../extension/engine/personas.js';
+import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob, ACCOUNTS, leaveAccounts, takeAccounts } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
 import { planDay, planSession, FOCUS, HOUR_FIT, ARC, RETURNS, styleHours } from '../../extension/engine/planner.js';
 import { countSitting } from '../../extension/engine/written.js';
@@ -107,6 +107,14 @@ if (args.work === 'off') WORK.on = false;
 if (args.work === 'on') WORK.on = true;
 if (args['work-days'] != null) WORK.days = +args['work-days'];
 if (args['work-at'] != null) WORK.atWork = +args['work-at'];
+// --accounts on: research only (round 44, personas.js ACCOUNTS). Account
+// checks come from a random stream of their own and are added beside the
+// day's sittings, one chance per sitting that ran, so every other sitting
+// (and the searches written for it) stays byte for byte the same. In the app
+// a check takes the place of a sitting instead; the judge keeps a fixed fake
+// share, so for the test the two come to the same. --accounts-share X.
+const accountsOn = args.accounts === 'on';
+if (args['accounts-share'] != null) ACCOUNTS.share = +args['accounts-share'];
 // --interests A-B: research only. Interests a persona starts with (app: 5-12).
 if (args.interests) ALT_SELF.interests = String(args.interests).split('-').map(Number);
 // --lifetime A-B: research only. Days a persona lives before it retires (app: 60-270).
@@ -119,7 +127,7 @@ if (args['move-range'] != null) ALT_SELF.moveRange = String(args['move-range']);
 if (args['hour-source'] != null) HOUR_FIT.source = String(args['hour-source']);
 if (args['tier-share']) for (const kv of args['tier-share'].split(',')) { const [k, v] = kv.split('='); ALT_SELF.tierShare[k] = +v; }
 
-const data = makeData({ population: json('population.json'), topics: json('topics.json'), arcs: json('arcs.json'), slots: json('slots.json'), guardrails: json('guardrails.json'), engines: json('engines.json'), work: json('work.json'), everyday: json('everyday.json') });
+const data = makeData({ population: json('population.json'), topics: json('topics.json'), arcs: json('arcs.json'), slots: json('slots.json'), guardrails: json('guardrails.json'), engines: json('engines.json'), work: json('work.json'), everyday: json('everyday.json'), accounts: json('accounts.json') });
 const blocked = blockedTermList(data.guardrails, []);
 const DAY = 864e5;
 // Round 6: personas pick up names from the pages they read (engine/learn.js).
@@ -129,6 +137,7 @@ const DAY = 864e5;
 const pageNames = args['no-learn'] ? {} : JSON.parse(readFileSync(new URL('./fixtures/page_names.json', import.meta.url)));
 const lines = [];
 const dayStats = []; // persona minutes per day against the activity budget
+let accountChecks = 0;
 
 for (let k = 0; k < installs; k++) {
   const install = `i${seed0 + k}`;
@@ -142,6 +151,8 @@ for (let k = 0; k < installs; k++) {
   // Round 37: the week chain has its own random stream, so with the knob off
   // the run is byte for byte the same as before.
   const weekRng = makeRng(hashString(`${install}:${seed0}:weeks`));
+  const accRng = makeRng(hashString(`${install}:${seed0}:accounts`)); // round 44
+  const freedAccounts = [];
   let week = null;
   for (let d = 0; d < days; d++) {
     const dayStart = start + d * DAY;
@@ -152,11 +163,13 @@ for (let k = 0; k < installs; k++) {
     for (const p of personas) if (isRetired(p, dayStart)) {
       retired.push({ retiredAt: dayStart, pastArcs: [...p.pastArcs, ...(p.arc ? [p.arc.arcId] : [])] }); // engine.js slim()
       leaveJob(p, data, freedJobs); // round 40 (WORK on only)
+      if (accountsOn) leaveAccounts(p, freedAccounts);
     }
     personas = personas.filter((p) => !isRetired(p, dayStart));
     while (personas.length < count) {
       const np = generatePersona(data, { now: dayStart, seed: rng.int(1, 2 ** 30), blocked, takenNames: personas.map((p) => p.name), timeZone, homeCity, userTopics, userAgeBand: args['age-band'] });
       takeJob(np, freedJobs);
+      if (accountsOn) takeAccounts(np, freedAccounts);
       personas.push(np);
     }
     for (const p of personas) evolvePersona(p, data, { now: dayStart, rng, blocked, userTopics, takenArcIds: personas.filter((x) => x !== p && x.arc).map((x) => x.arc.arcId), usedArcIds: accountArcIds(personas, retired, dayStart) });
@@ -184,6 +197,7 @@ for (let k = 0; k < installs; k++) {
     let lastMin = 0; // the day's last session, the one allowed to run over
     const items = personas.flatMap((p) => planDay(p, dayStart, rng, { intensity: level === 'full' ? intensity : 1, isWeekend, hours: styleHours(userStyle) }).map((at) => ({ p, at }))).sort((a, b) => a.at - b.at);
     const left = new Map(personas.map((p) => [p.id, data.guardrails.limits.maxSearchesPerPersonaPerDay]));
+    const ran = []; // sittings that ran today: { p, at, end }
     items.forEach(({ p, at }, idx) => {
       {
         if (!minutesAllowStart(usedMin, minutes)) return;
@@ -222,8 +236,40 @@ for (let k = 0; k < installs; k++) {
         }
         lastMin = (t - at) / 60000;
         usedMin += lastMin;
+        ran.push({ p, at, end: t });
       }
     });
+    if (accountsOn) {
+      // One noise window: a check never overlaps a sitting (or another check).
+      const gapMs = MODEL.minSessionGapMinutes * 60000;
+      const busy = ran.map((r) => [r.at - gapMs, r.end + gapMs]);
+      for (const r of ran) {
+        if (!accRng.chance(ACCOUNTS.share / (1 - ACCOUNTS.share))) continue;
+        // A time the persona would sit down anyway; up to 3 tries to miss the day's sittings.
+        let at = null;
+        for (let k = 0; k < 3 && at == null; k++) {
+          const h = accRng.pick(planDay(r.p, dayStart, accRng, { isWeekend, hours: styleHours(userStyle) }));
+          if (h != null && !busy.some(([a, b]) => h >= a && h <= b)) at = h;
+        }
+        if (at == null) continue;
+        // ownHosts: the bench user shares no sites with personas, so checks open the site, as the app will once it passes the user's own sites.
+        const plan = planSession(r.p, data, accRng, { now: at, blocked, searchesLeft: 10, userStyle, kind: 'account', ownHosts: new Set() });
+        if (!plan) continue;
+        accountChecks++;
+        let t = at + accRng.int(0, 20000);
+        const session = `${install}:${r.p.id}:${at}:accounts`;
+        for (const q of plan.accountQueries) {
+          // Untyped: the bench types every sitting afterwards (writer/type.mjs).
+          const dwell = [sampleDwellSeconds(accRng, { speed: r.p.habits.readSpeed })]; // the site's own page, top result
+          lines.push(JSON.stringify({ source: 'persona', user: `${install}:${r.p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: [1], dwell, label: plan.label, persona: `${r.p.name}, ${r.p.age}, ${r.p.lifeStage}`, names: [], stage: 'account', ...(schedule ? { style: wording(userStyle) } : {}) }));
+          const { typist } = typingHabits(r.p);
+          const typingMs = typingPlan(accRng, q, typist, samplePace(accRng)).reduce((a, k) => a + k.delay, 0) + 300 + accRng.next() * 900;
+          const serpScan = Math.max(3, Math.round(sampleDwellSeconds(accRng, { speed: r.p.habits.readSpeed }) * 0.35));
+          t += typingMs + (accRng.range(1, 3) + serpScan + dwell[0] + accRng.range(1, 3) + accRng.range(1, 2)) * 1000;
+        }
+        busy.push([at - gapMs, t + gapMs]);
+      }
+    }
     dayStats.push({ minutes, usedMin, lastMin });
   }
 }
@@ -235,4 +281,4 @@ const over = withBudget.map((d) => d.usedMin - d.minutes).filter((x) => x > 0);
 const meanMin = dayStats.reduce((a, d) => a + d.usedMin, 0) / Math.max(1, dayStats.length);
 console.log(`persona minutes per day: mean ${meanMin.toFixed(1)}, max ${Math.max(0, ...dayStats.map((d) => d.usedMin)).toFixed(1)}; budgeted days ${withBudget.length}, over budget ${over.length} (most ${Math.max(0, ...over).toFixed(1)} min)`);
 if (args['stats-out']) writeFileSync(args['stats-out'], JSON.stringify(dayStats));
-console.log(`wrote ${lines.length} persona queries from ${installs} installs over ${days} days to ${out}`);
+console.log(`wrote ${lines.length} persona queries from ${installs} installs over ${days} days to ${out}${accountsOn ? ` (${accountChecks} account checks)` : ''}`);

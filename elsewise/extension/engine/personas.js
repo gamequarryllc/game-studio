@@ -2,7 +2,7 @@
 // one real identity, not separate users. Pure functions: callers persist.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { makeRng, randomSeed, hashString } from './rng.js';
+import { makeRng, randomSeed, hashString, weightedPick } from './rng.js';
 import { isBlocked, labelMatches, fillTemplate } from './text.js';
 import { sampleTypist, TYPIST } from './humanInput.js';
 
@@ -115,6 +115,75 @@ export function everydayFor(persona, data, n = 3) {
     pool.splice(pool.indexOf(s), 1);
   }
   return out;
+}
+
+/**
+ * Round 44 (research, off in the app): everyday accounts. Round 43's
+ * analysts ranked the owner's interests first on signs of a lived-in life,
+ * one being a sitting that visited several of the owner's own account sites
+ * in a row; personas had no accounts of their own. With the knob on, a
+ * persona keeps a few everyday accounts (accounts.json: a bank, a card, a
+ * phone carrier, home internet, streaming and payment apps, investing, a pay
+ * site with a job; owned at US adult rates, providers weighted by size) and
+ * a share of its sittings checks one or a few of them by search. People
+ * re-find a site with the same search (habit: one form per account, the
+ * rest now and then). share, size, habit, second and the check weights are
+ * ours: navigational searches are about 20% of all (Broder 2002), and we
+ * take about half of them to be account sites, so checks come to about a
+ * tenth of a persona's searches.
+ */
+export const ACCOUNTS = { on: false, share: 0.1, size: [[1, 0.55], [2, 0.25], [3, 0.12], [4, 0.08]], habit: 0.8, label: 'Everyday accounts' };
+
+function ownShare(own, age) {
+  if (typeof own === 'number') return own;
+  if (!own) return 0;
+  return age < 30 ? own.under30 : age < 50 ? own['30to49'] : own.other;
+}
+
+/**
+ * The persona's accounts, steady per persona (and passed on to the persona
+ * that replaces it, like a job). ownHosts: sites the user uses themselves;
+ * a provider there is never picked (the same draw picks among the rest), so
+ * a persona never lands in the user's own signed-in account.
+ */
+export function accountsFor(persona, data, ownHosts = null) {
+  const cats = data?.accounts || [];
+  if (!cats.length || !persona?.id) return [];
+  const rng = makeRng(hashString(`${persona.accountsKey || persona.id}|accounts`));
+  const free = (x) => !ownHosts || !ownHosts.has(x.host);
+  const out = [];
+  for (const cat of cats) {
+    const listed = cat.providers || [];
+    if (cat.pick === 'each') {
+      for (const x of listed) if (rng.chance(x.own) && free(x)) out.push({ ...x, category: cat.id, check: cat.check });
+      continue;
+    }
+    const has = rng.chance(ownShare(cat.own, persona.age));
+    const second = rng.chance(cat.second || 0);
+    const r1 = rng.next();
+    const r2 = rng.next();
+    if (!has || (cat.needsJob && persona?.rhythm?.workStart == null)) continue;
+    const pool = listed.filter(free);
+    const first = weightedPick(() => r1, pool, (x) => x.weight);
+    if (!first) continue;
+    out.push({ ...first, category: cat.id, check: cat.check });
+    const rest = pool.filter((x) => x !== first);
+    const next = second ? weightedPick(() => r2, rest, (x) => x.weight) : null;
+    if (next) out.push({ ...next, category: cat.id, check: cat.check });
+  }
+  // A category's checking is shared among its accounts (three streaming
+  // services are checked about as often as one bank).
+  const per = {};
+  for (const a of out) per[a.category] = (per[a.category] || 0) + 1;
+  return out.map((a) => ({ ...a, check: a.check / per[a.category] }));
+}
+
+/** A retiring persona's accounts go to the persona that replaces it. */
+export function leaveAccounts(persona, freed) {
+  if (persona?.id) freed.push(persona.accountsKey || persona.id);
+}
+export function takeAccounts(persona, freed) {
+  if (freed.length) persona.accountsKey = freed.shift();
 }
 
 /**
@@ -236,8 +305,8 @@ export function makeStyle(rng) {
   };
 }
 
-export function makeData({ population, topics, arcs, slots, guardrails, engines, work, everyday }) {
-  return { population, jobs: work?.jobs || [], everyday: everyday?.sites || [], topics: topics.topics, arcs: arcs.arcs, arcTransitions: arcs.transitions, maxArcDays: arcs.maxArcDays || 120, slots, guardrails, engines: engines.engines };
+export function makeData({ population, topics, arcs, slots, guardrails, engines, work, everyday, accounts }) {
+  return { population, jobs: work?.jobs || [], everyday: everyday?.sites || [], accounts: accounts?.categories || [], topics: topics.topics, arcs: arcs.arcs, arcTransitions: arcs.transitions, maxArcDays: arcs.maxArcDays || 120, slots, guardrails, engines: engines.engines };
 }
 
 function eligible(item, ageBand) {

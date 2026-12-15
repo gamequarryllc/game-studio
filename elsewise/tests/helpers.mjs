@@ -17,5 +17,6 @@ export function loadData() {
     engines: readJson('engines.json'),
     work: readJson('work.json'),
     everyday: readJson('everyday.json'),
+    accounts: readJson('accounts.json'),
   });
 }

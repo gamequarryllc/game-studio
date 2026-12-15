@@ -3,11 +3,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { MODEL, sampleQueryCount, meanQueryCount, sampleTransition, addTypo } from './behavior.js';
-import { typingHabits, interestRamp, ALT_SELF, TYPO_BASE, WORK, jobFor, everydayFor } from './personas.js';
+import { typingHabits, interestRamp, ALT_SELF, TYPO_BASE, WORK, jobFor, everydayFor, ACCOUNTS, accountsFor } from './personas.js';
 import { fillTemplate, isBlocked } from './text.js';
 import { targetStyle, POPULATION_STYLE } from './userStyle.js';
 const POP_FIX = POPULATION_STYLE.fix;
 import { LEARN, namedQuery } from './learn.js';
+import { hashString } from './rng.js';
 
 const MIN = 60 * 1000;
 const DAY = 24 * 60 * MIN;
@@ -434,6 +435,26 @@ export function natural(q, slots = {}) {
 }
 
 /**
+ * Round 44 (ACCOUNTS): which accounts one check visits (1-4, most often one;
+ * more often the categories people check most) and what the persona types
+ * for each: its habitual search for that site (ACCOUNTS.habit), else
+ * another way of searching for it. Two accounts on one site give one search.
+ */
+export function accountQueries(rng, accounts, key) {
+  const k = rng.weighted(ACCOUNTS.size);
+  const pool = accounts.slice();
+  const out = [];
+  while (out.length < k && pool.length) {
+    const a = rng.weighted(pool, (x) => x.check);
+    pool.splice(pool.indexOf(a), 1);
+    const habit = a.queries[hashString(`${key}|${a.id}`) % a.queries.length];
+    const q = rng.chance(ACCOUNTS.habit) ? habit : rng.pick(a.queries);
+    if (!out.includes(q)) out.push(q);
+  }
+  return out;
+}
+
+/**
  * Plan one session for a persona.
  * opts: { now, blocked, searchesLeft, hour }
  */
@@ -461,8 +482,13 @@ export function planSession(persona, data, rng, opts = {}) {
   const job = WORK.on ? jobFor(persona, data) : null;
   const at = new Date(now);
   const clock = at.getHours() + at.getMinutes() / 60;
-  const atWork = !!job && at.getDay() >= 1 && at.getDay() <= 5 && clock >= persona.rhythm.workStart && clock < persona.rhythm.workEnd && ready(`work:${job.id}`) && rng.chance(WORK.atWork);
-  const useArc = !atWork && arcDef && rng.chance(ARC.share) && ready(`arc:${persona.arc.arcId}`);
+  // ACCOUNTS (round 44, off in the app): now and then a sitting checks a few
+  // of the persona's own everyday accounts. opts.kind 'account' asks for one
+  // (the simulator draws those on a stream of their own).
+  const accounts = opts.kind === 'account' || (ACCOUNTS.on && rng.chance(ACCOUNTS.share)) ? accountsFor(persona, data, opts.ownHosts) : null;
+  const accountTurn = !!accounts?.length;
+  const atWork = !accountTurn && !!job && at.getDay() >= 1 && at.getDay() <= 5 && clock >= persona.rhythm.workStart && clock < persona.rhythm.workEnd && ready(`work:${job.id}`) && rng.chance(WORK.atWork);
+  const useArc = !accountTurn && !atWork && arcDef && rng.chance(ARC.share) && ready(`arc:${persona.arc.arcId}`);
 
   let label;
   let kind;
@@ -470,7 +496,14 @@ export function planSession(persona, data, rng, opts = {}) {
   let pools; // { current, narrower, broader }
   let switchPool;
   let focus = persona.focus || null;
-  if (atWork) {
+  if (accountTurn) {
+    kind = 'account';
+    label = ACCOUNTS.label;
+    learnKey = 'accounts';
+    pools = { current: accounts.flatMap((a) => a.queries) };
+    pools.narrower = pools.current;
+    pools.broader = pools.current;
+  } else if (atWork) {
     kind = 'work';
     label = job.label;
     learnKey = `work:${job.id}`;
@@ -518,7 +551,9 @@ export function planSession(persona, data, rng, opts = {}) {
     return [...c].filter(([w, n]) => n >= 2 && lastWords.has(w)).map(([w]) => w);
   };
   const topicDef = kind === 'interest' ? data.topics.find((t) => t.label === label) : null;
-  const heads = kind === 'work'
+  const heads = kind === 'account'
+    ? []
+    : kind === 'work'
     ? nouns(recurring(job.queries))
     : kind === 'arc'
     ? nouns([...['car_model', 'dog_breed', 'destination'].map((k) => persona.arc.slots?.[k]).filter((v) => v && label.includes(v)), ...recurring(Object.values(arcDef.stages).flatMap((st) => st.queries))])
@@ -612,6 +647,15 @@ export function planSession(persona, data, rng, opts = {}) {
     if (typed.length > limit) typed.length = limit; // a retry takes the place of a later search
     return typed;
   };
+  // An account check: the persona's habitual search for each site it visits,
+  // typed like a written search. No pages yet: the app does not tell the
+  // planner the user's own sites (opts.ownHosts), and a persona must never
+  // open the user's own signed-in account, so it stops at the results.
+  if (kind === 'account') {
+    const qs = accountQueries(rng, accounts, persona.accountsKey || persona.id).filter((q) => !isBlocked(q, blocked)).slice(0, Math.max(1, max));
+    if (!qs.length) return null;
+    return finish(qs, typeOut(qs, qs.length + 1, true), { learnKey: null, accountQueries: qs, accounts: accounts.filter((a) => a.queries.some((q) => qs.includes(q))).map((a) => a.id), maxPages: opts.ownHosts ? qs.length : 0 });
+  }
   // A session the on-device language model wrote for this persona and
   // interest, when one is ready (engine/written.js). No template restyling,
   // but typed with the same kept typos and retries as any other search:

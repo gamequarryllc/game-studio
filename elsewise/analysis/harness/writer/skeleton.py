@@ -11,8 +11,15 @@ import sys
 import time
 
 
+def planned(r):
+    """Round 44: an account check (simulate --accounts on) is searched as the
+    planner made it; it is never written, and it takes no session number, so
+    every other session keeps its number and its written searches."""
+    return r.get("stage") == "account"
+
+
 def sessions(rows):
-    order = list(collections.OrderedDict((r["session"], 1) for r in rows))
+    order = list(collections.OrderedDict((r["session"], 1) for r in rows if not planned(r)))
     return {s: i + 1 for i, s in enumerate(order)}
 
 
@@ -21,6 +28,8 @@ def make(src, dst):
     idx = sessions(rows)
     out = collections.OrderedDict()
     for r in rows:
+        if planned(r):
+            continue
         s = out.setdefault(r["session"], {"id": idx[r["session"]], "persona": r.get("persona"), "interest": r.get("label"), "names_read_before": r.get("names", []), "n": 0})
         if "ts" in r and "month" not in s:  # the writer's year rules use the session's month (US Eastern, fixed UTC-5)
             s["month"] = time.strftime("%Y-%m", time.gmtime(r["ts"] - 5 * 3600))
@@ -40,6 +49,9 @@ def fill(src, written, dst):
     seen = collections.Counter()
     out = []
     for r in rows:
+        if planned(r):
+            out.append(r)
+            continue
         sid = idx[r["session"]]
         if seen[sid] < len(w.get(sid, [])):  # a session the writer left short loses its last searches
             r["query"] = w[sid][seen[sid]]

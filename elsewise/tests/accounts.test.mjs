@@ -1,0 +1,126 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadData, readJson } from './helpers.mjs';
+import { generatePersona, accountsFor, leaveAccounts, takeAccounts, ACCOUNTS } from '../extension/engine/personas.js';
+import { planSession, accountQueries } from '../extension/engine/planner.js';
+import { makeRng } from '../extension/engine/rng.js';
+import { blockedTermList } from '../extension/engine/text.js';
+
+const data = loadData();
+const blocked = blockedTermList(data.guardrails);
+const now = Date.UTC(2026, 2, 2, 23);
+const personas = Array.from({ length: 60 }, (_, i) => generatePersona(data, { now, seed: 500 + i, blocked }));
+
+test('accounts data: every provider has a site and searches, shares are shares', () => {
+  const file = readJson('accounts.json');
+  for (const c of file.categories) {
+    assert.ok(['one', 'each'].includes(c.pick), c.id);
+    assert.ok(c.check > 0 && c.source, c.id);
+    for (const x of c.providers) {
+      assert.ok(x.host && x.queries.length, x.id);
+      for (const q of x.queries) assert.equal(q, q.toLowerCase(), `${x.id}: ${q}`);
+      if (c.pick === 'each') assert.ok(x.own > 0 && x.own < 1, x.id);
+      else assert.ok(x.weight > 0, x.id);
+    }
+  }
+});
+
+test('a persona keeps the same accounts, a pay site only with a job, one bank at most', () => {
+  for (const p of personas) {
+    const a = accountsFor(p, data);
+    assert.deepEqual(a, accountsFor(p, data));
+    if (p.rhythm.workStart == null) assert.ok(!a.some((x) => x.category === 'payroll'));
+    assert.ok(a.filter((x) => x.category === 'bank').length <= 1);
+    assert.ok(a.filter((x) => x.category === 'card').length <= 2);
+  }
+  const banked = personas.filter((p) => accountsFor(p, data).some((x) => x.category === 'bank')).length;
+  assert.ok(banked >= 50, `banked ${banked} of 60`);
+  // A category's checking is shared among its accounts.
+  const p = personas.find((x) => accountsFor(x, data).filter((a) => a.category === 'streaming').length >= 2);
+  const s = accountsFor(p, data).filter((a) => a.category === 'streaming');
+  assert.ok(Math.abs(s.reduce((t, a) => t + a.check, 0) - 1) < 1e-9);
+});
+
+test("the user's own sites are never a persona's account", () => {
+  for (const p of personas) {
+    const all = accountsFor(p, data);
+    const bank = all.find((x) => x.category === 'bank');
+    if (!bank) continue;
+    const mine = new Set([bank.host]);
+    const other = accountsFor(p, data, mine);
+    assert.ok(!other.some((x) => x.host === bank.host));
+    assert.ok(other.some((x) => x.category === 'bank'), 'still has a bank, another one');
+  }
+});
+
+test('a retiring persona hands its accounts to the next one', () => {
+  const [a, b] = personas;
+  const freed = [];
+  leaveAccounts(a, freed);
+  takeAccounts(b, freed);
+  assert.deepEqual(accountsFor(b, data).map((x) => x.id), accountsFor(a, data).map((x) => x.id));
+});
+
+test('an account check: habitual searches, no repeats, no pages without the user sites, no learning', () => {
+  const p = personas.find((x) => accountsFor(x, data).length >= 4);
+  const counts = {};
+  for (let s = 0; s < 300; s++) {
+    const plan = planSession(p, data, makeRng(s), { now, blocked, searchesLeft: 10, kind: 'account' });
+    assert.equal(plan.kind, 'account');
+    assert.equal(plan.learnKey, null);
+    assert.equal(plan.maxPages, 0);
+    assert.equal(new Set(plan.accountQueries).size, plan.accountQueries.length);
+    assert.ok(plan.accountQueries.length >= 1 && plan.accountQueries.length <= 4);
+    for (const q of plan.accountQueries) counts[q] = (counts[q] || 0) + 1;
+  }
+  // Each account mostly gets its one habitual search.
+  const acc = accountsFor(p, data);
+  for (const a of acc) {
+    const seen = a.queries.map((q) => counts[q] || 0);
+    const total = seen.reduce((x, y) => x + y, 0);
+    if (total >= 20 && a.queries.length > 1) assert.ok(Math.max(...seen) / total > 0.7, `${a.id}: ${seen}`);
+  }
+  const withSites = planSession(p, data, makeRng(1), { now, blocked, searchesLeft: 10, kind: 'account', ownHosts: new Set() });
+  assert.equal(withSites.maxPages, withSites.accountQueries.length);
+});
+
+test('accounts off: no account checks; on at share 1, every sitting is one', () => {
+  assert.equal(ACCOUNTS.on, false);
+  const p = personas[3];
+  for (let s = 0; s < 50; s++) assert.notEqual(planSession(p, data, makeRng(s), { now, blocked, searchesLeft: 10 })?.kind, 'account');
+  ACCOUNTS.on = true;
+  const share = ACCOUNTS.share;
+  ACCOUNTS.share = 1;
+  try {
+    assert.equal(planSession(p, data, makeRng(1), { now, blocked, searchesLeft: 10 }).kind, 'account');
+  } finally {
+    ACCOUNTS.on = false;
+    ACCOUNTS.share = share;
+  }
+  const rng = makeRng(9);
+  const q = accountQueries(rng, accountsFor(p, data), p.id);
+  assert.ok(q.length >= 1);
+});
+
+test('bench: account checks take no session number and pass through fill unwritten', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'acc-'));
+  const rows = [
+    { source: 'persona', session: 'a', ts: 1, query: 'x', label: 'L', names: [] },
+    { source: 'persona', session: 'acc', ts: 2, query: 'chase login', label: ACCOUNTS.label, names: [], stage: 'account' },
+    { source: 'persona', session: 'b', ts: 3, query: 'y', label: 'L', names: [] },
+  ];
+  writeFileSync(join(dir, 'sim.jsonl'), rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  const py = join(dirname(fileURLToPath(import.meta.url)), '..', 'analysis', 'harness', 'writer', 'skeleton.py');
+  execFileSync('python3', [py, 'make', join(dir, 'sim.jsonl'), join(dir, 'sk.jsonl')]);
+  const sk = readFileSync(join(dir, 'sk.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual(sk.map((x) => x.id), [1, 2]);
+  writeFileSync(join(dir, 'w.jsonl'), [{ id: 1, queries: ['one'] }, { id: 2, queries: ['two'] }].map((x) => JSON.stringify(x)).join('\n') + '\n');
+  execFileSync('python3', [py, 'fill', join(dir, 'sim.jsonl'), join(dir, 'w.jsonl'), join(dir, 'f.jsonl')]);
+  const f = readFileSync(join(dir, 'f.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual(f.map((r) => r.query), ['one', 'chase login', 'two']);
+});

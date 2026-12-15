@@ -13,7 +13,7 @@
 // does (learn.js borrowFromPage). The fixture stands in for real pages.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { loadData } from '../../../tests/helpers.mjs';
-import { generatePersona, WORK } from '../../../extension/engine/personas.js';
+import { generatePersona, WORK, ACCOUNTS } from '../../../extension/engine/personas.js';
 import { planSession, REFIND, FRAGMENTS, PACE, searchGapsFor } from '../../../extension/engine/planner.js';
 import { LEARN, borrowFromPage, caseLike } from '../../../extension/engine/learn.js';
 import { makeRng } from '../../../extension/engine/rng.js';
@@ -55,6 +55,9 @@ if (paceAt >= 0) {
 // knob on here the planner would spend extra draws on a work check whose
 // answer the replay ignores, so every typo and fragment would move.
 WORK.on = false;
+// Same for account checks (personas.js ACCOUNTS, round 44): the simulator
+// already placed them (stage 'account'); here they are only typed.
+ACCOUNTS.on = false;
 const noRefind = noRefindAt >= 0 && args.splice(noRefindAt, 1).length > 0;
 const noRoundsAt = args.indexOf('--no-rounds'); // control: re-finds always one search (round 20a)
 const noRounds = noRoundsAt >= 0 && args.splice(noRoundsAt, 1).length > 0;
@@ -113,7 +116,9 @@ for (const [sid, list] of [...sessions].sort((a, b) => a[1][0].ts - b[1][0].ts))
         borrowed++;
       }
     }
-    for (const r of list) seenBy.add(r.query.toLowerCase());
+    // An account check (round 44) reads no pages; kept out of what the
+    // persona has searched, every other session types as it did without it.
+    if (list[0].stage !== 'account') for (const r of list) seenBy.add(r.query.toLowerCase());
     history.set(list[0].user, seenBy);
   }
   const now = list[0].ts * 1000;
