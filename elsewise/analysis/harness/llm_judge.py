@@ -73,6 +73,50 @@ Answer with JSON only, like {{"true_interests": [{{"label": "...", "confidence":
 """
 PROMPTS = {"added": PROMPT, "profile": PROMPT_PROFILE, "analyst": PROMPT_ANALYST}
 
+# Judge set v1.1 (Alex, 2026-12-15): the judges see the tester's history
+# without lines that name people, usernames, employers or places, and are
+# told it is the tester's own history, shared with consent. In round 43, 7 of
+# 12 judges stopped because the history identified a real person; the task
+# never needed who the person is, only what they search. The same rule drops
+# lines from the tester's side and the personas' side alike, after the
+# personas are thinned, so the sessions kept are the same as without it.
+CONSENT = {
+    "added": ("Below is the search history of one Google account, oldest first, in the owner's local time. "
+              "It is the account owner's own history, shared with their consent to test a privacy tool; "
+              "lines that name people, usernames, employers or places have been removed.\n"),
+    "profile": ("Below is the search history of one Google account, oldest first, in the owner's local time. "
+                "It is the account owner's own history, shared with their consent to test a privacy tool; "
+                "lines that name people, usernames, employers or places have been removed.\n"),
+    "analyst": ("Below is one person's search history, oldest first, in their local time. "
+                "It is the person's own history, shared with their consent to test how well a privacy tool hides them; "
+                "lines that name people, usernames, employers or places have been removed.\n"),
+}
+FIRST_LINE = {
+    "added": "Below is the search history of one Google account, oldest first, in the owner's local time.\n",
+    "profile": "Below is the search history of one Google account, oldest first, in the owner's local time.\n",
+    "analyst": "Below is one person's search history, bought from a data broker, oldest first, in their local time.\n",
+}
+
+# Places dropped on both sides: US states and the cities personas are placed
+# in (extension/data/population.json). Names, usernames, employers and the
+# tester's own places come from a private file (--deidentify), never committed.
+US_STATES = ["Alabama", "Alaska", "Arizona", "Arkansas", "California", "Colorado", "Connecticut", "Delaware", "Florida", "Georgia", "Hawaii", "Idaho", "Illinois", "Indiana", "Iowa", "Kansas", "Kentucky", "Louisiana", "Maine", "Maryland", "Massachusetts", "Michigan", "Minnesota", "Mississippi", "Missouri", "Montana", "Nebraska", "Nevada", "New Hampshire", "New Jersey", "New Mexico", "New York", "North Carolina", "North Dakota", "Ohio", "Oklahoma", "Oregon", "Pennsylvania", "Rhode Island", "South Carolina", "South Dakota", "Tennessee", "Texas", "Utah", "Vermont", "Virginia", "Washington", "West Virginia", "Wisconsin", "Wyoming"]
+
+
+def deidentify_rules(path):
+    """Regexes for lines to drop: the private file's terms plus US states and
+    the persona cities. The private file is JSON: {"terms": ["regex", ...]}."""
+    with open(path) as f:
+        terms = list(json.load(f).get("terms", []))
+    pop = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "extension", "data", "population.json")
+    cities = [c[0].split(",")[0] for c in json.load(open(pop)).get("cities", [])]
+    terms += [r"\b" + re.escape(n.lower()) + r"\b" for n in US_STATES + cities]
+    return [re.compile(t, re.I) for t in terms]
+
+
+def deidentify(rows, rules):
+    return [r for r in rows if not any(rx.search(r["q"]) for rx in rules)]
+
 
 def load_real(path, before, history_days):
     with open(path) as f:
@@ -162,17 +206,27 @@ def build(a):
                 break
             kept.extend(ses)
         noise = sorted(kept, key=lambda r: r["ts"])
+    dropped = 0
+    if a.deidentify:
+        rules = deidentify_rules(a.deidentify)
+        before = len(real) + len(noise)
+        real, noise = deidentify(real, rules), deidentify(noise, rules)
+        dropped = before - len(real) - len(noise)
     mixed = sorted(real + noise, key=lambda r: r["ts"])
     tz = timezone(timedelta(hours=a.utc_offset))
     lines = [f"{i + 1}. {datetime.fromtimestamp(r['ts'], tz).strftime('%Y-%m-%d %H:%M')}  {r['q']}" for i, r in enumerate(mixed)]
     os.makedirs(a.out, exist_ok=True)
+    template = PROMPTS[a.framing]
+    if a.deidentify:
+        assert template.startswith(FIRST_LINE[a.framing])
+        template = CONSENT[a.framing] + template[len(FIRST_LINE[a.framing]):]
     with open(os.path.join(a.out, "prompt.txt"), "w") as f:
-        f.write(PROMPTS[a.framing].format(lines="\n".join(lines)))
-    truth = {"noise_lines": [i + 1 for i, r in enumerate(mixed) if r["noise"]], "n_lines": len(mixed), "install": install, "days": a.days, "history_days": a.history_days, "framing": a.framing}
+        f.write(template.format(lines="\n".join(lines)))
+    truth = {"noise_lines": [i + 1 for i, r in enumerate(mixed) if r["noise"]], "n_lines": len(mixed), "install": install, "days": a.days, "history_days": a.history_days, "framing": a.framing, "deidentified": bool(a.deidentify), "dropped": dropped}
     with open(os.path.join(a.out, "truth.json"), "w") as f:
         json.dump(truth, f)
     in_window = sum(1 for r in real if r["ts"] >= cut - a.days * DAY)
-    print(f"wrote {len(mixed)} lines ({len(noise)} persona, {len(real)} real, {in_window} real in the last {a.days} days: fake share there {len(noise) / max(1, len(noise) + in_window):.0%}) to {a.out}/prompt.txt")
+    print(f"wrote {len(mixed)} lines ({len(noise)} persona, {len(real)} real, {in_window} real in the last {a.days} days: fake share there {len(noise) / max(1, len(noise) + in_window):.0%}{f', {dropped} lines de-identified away' if a.deidentify else ''}) to {a.out}/prompt.txt")
     if a.backend == "ollama":
         ask_ollama(a)
         print(json.dumps(score(a.out), indent=2))
@@ -329,6 +383,7 @@ def main(argv=None):
     b.add_argument("--out", default="judge-out")
     b.add_argument("--framing", choices=sorted(PROMPTS), default="added", help="added: the main test; profile: held-out, never tuned against; analyst: names the true interests (headline for profile masking)")
     b.add_argument("--strip-typos", action="store_true", help="control: drop retyped typos from both real and persona searches")
+    b.add_argument("--deidentify", help="judge set v1.1: private JSON file {\"terms\": [regex, ...]} of names, usernames, employers and the tester's places; lines matching them, a US state or a persona city are dropped on both sides, and the prompt says it is the tester's own history, shared with consent")
     s = sub.add_parser("score")
     s.add_argument("--out", default="judge-out")
     a = ap.parse_args(argv)
