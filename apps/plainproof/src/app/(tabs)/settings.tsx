@@ -221,6 +221,8 @@ export default function SettingsTab() {
         <Divider />
         <Row testID="support" title="Help and support" chevron onPress={() => void Linking.openURL(SUPPORT_URL)} />
         <Divider />
+        <Row testID="whats-new-row" title="What’s new" chevron onPress={() => router.push('/whats-new')} />
+        <Divider />
         <Row title="Version" value={appVersion()} />
       </Card>
       <Footnote>Plainproof has no account and no servers. Your inventory never leaves this iPhone unless you export it, back it up, or turn on the iCloud Drive backup, which goes to your own iCloud.</Footnote>

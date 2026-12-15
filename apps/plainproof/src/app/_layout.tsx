@@ -13,6 +13,7 @@ import { pro, usePro } from '@/pro/pro';
 import { cloudBackup } from '@/state/cloudBackup';
 import { reminders } from '@/state/reminders';
 import { store, useStore } from '@/state/store';
+import { takeWhatsNew } from '@/state/whatsNew';
 import { DialogHost } from '@/ui/dialogs';
 import { PickSheetHost } from '@/ui/PickSheet';
 import { RecoveryScreen } from '@/ui/Recovery';
@@ -53,6 +54,24 @@ function useReminderLinks(ready: boolean) {
   }, [ready, router]);
 }
 
+let whatsNewChecked = false;
+
+/**
+ * After an update, What's New opens once, over the Rooms tab. It appears without sliding in, so nothing moves on
+ * its own at launch. A fresh install never sees it.
+ */
+function useWhatsNew(ready: boolean) {
+  const router = useRouter();
+  useEffect(() => {
+    if (!ready || whatsNewChecked) return;
+    whatsNewChecked = true;
+    const fresh = !store.library().places.some((p) => p.doc.meta.onboarded);
+    void takeWhatsNew(fresh).then((release) => {
+      if (release) router.push({ pathname: '/whats-new', params: { version: release.version, auto: '1' } });
+    });
+  }, [ready, router]);
+}
+
 export default function RootLayout() {
   const { c, dark } = useTheme();
   const [fontsLoaded, fontError] = useFonts({ Newsreader_500Medium, Newsreader_600SemiBold });
@@ -74,6 +93,7 @@ export default function RootLayout() {
   }, [ready]);
   useWebDeepLink(ready);
   useReminderLinks(ready && storeState === 'ready');
+  useWhatsNew(ready && storeState === 'ready');
 
   if (!ready) return <View style={{ flex: 1, backgroundColor: c.paper }} />;
 
@@ -109,6 +129,15 @@ export default function RootLayout() {
             <Stack.Screen name="items" options={{ title: 'All items' }} />
             <Stack.Screen name="item-form" options={{ presentation: 'modal', title: 'New item' }} />
             <Stack.Screen name="pro" options={{ presentation: 'modal', title: '' }} />
+            <Stack.Screen
+              name="whats-new"
+              options={({ route }) => ({
+                presentation: 'modal',
+                headerShown: false,
+                title: 'What’s new',
+                animation: (route.params as { auto?: string } | undefined)?.auto ? 'none' : 'default',
+              })}
+            />
             <Stack.Screen name="places" options={{ presentation: 'modal', title: 'Places' }} />
             <Stack.Screen name="photo" options={{ presentation: 'fullScreenModal', headerShown: false, animation: 'fade', title: 'Photo' }} />
             <Stack.Screen name="video" options={{ presentation: 'fullScreenModal', headerShown: false, animation: 'fade', title: 'Video' }} />
