@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds one app (an Expo project in apps/<slug>/) for Android: a test APK for arm64 phones. Needs Node, a JDK 17 and
+# Builds one app (an Expo project in apps/<slug>/) for Android: a test APK for arm64 phones. Needs Node, a JDK 21 and
 # the Android SDK (the "Android app build" workflow runs it on Ubuntu).
 #
 #   tools/android_app_build.sh <slug>
