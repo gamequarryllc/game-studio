@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds one app (an Expo project in apps/<slug>/) for Android: a test APK for arm64 phones. Needs Node, a JDK 21 and
+# Builds one app (an Expo project in apps/<slug>/) for Android: a test APK for arm64 phones (and the x86_64 emulator). Needs Node, a JDK 21 and
 # the Android SDK (the "Android app build" workflow runs it on Ubuntu).
 #
 #   tools/android_app_build.sh <slug>
@@ -66,11 +66,12 @@ say "Write the Android project (expo prebuild)"
 rm -rf "$app/android"
 (cd "$app" && APP_VERSION="$VERSION" APP_BUILD_NUMBER="$BUILD_NUMBER" CI=1 quiet "$logs/prebuild.log" npx expo prebuild --platform android --no-install)
 
-# Only arm64 phones: a quarter of the build time and size of all four architectures. gradle.properties may end
-# without a newline, so add one before appending, or the new line joins the last one.
+# arm64 for phones, plus x86_64 so the same APK runs on the Android Emulator (an x86_64 machine; an arm64-only
+# APK stops at once there: React Native's native code isn't found). Half the build of all four architectures.
+# gradle.properties may end without a newline, so add one before appending, or the new line joins the last one.
 props="$app/android/gradle.properties"
 [ -z "$(tail -c1 "$props")" ] || echo >> "$props"
-printf 'reactNativeArchitectures=arm64-v8a\n' >> "$props"
+printf 'reactNativeArchitectures=arm64-v8a,x86_64\n' >> "$props"
 
 say "Build the APK (gradle assembleRelease)"
 (cd "$app/android" && quiet "$logs/gradle.log" ./gradlew --no-daemon assembleRelease)
