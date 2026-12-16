@@ -48,7 +48,7 @@ const OPEN = 64;
 const STEP_MIN = 30;
 const STEP_MAX = 46;
 /** A wide drawer (an iPad, the iPhone Duo open) may space its folders further apart, so a few rooms still fill it. */
-const STEP_MAX_WIDE = 76;
+const STEP_MAX_WIDE = 132;
 const WIDE_DRAWER = 520;
 const HINT_H = 26;
 const NATIVE = Platform.OS !== 'web';

@@ -5,8 +5,8 @@ import { Platform, useWindowDimensions, type ViewStyle } from 'react-native';
 // width and height the app's window has right now, so a rotation, a fold or a
 // Split View resize lays the screen out again.
 
-/** The widest a column of text and cards gets. Wider than this, lines get too long to read. */
-export const COLUMN = 640;
+/** The widest a column of text and cards gets: most of an iPad's width, so a large screen is used, short of lines too long to read. */
+export const COLUMN = 820;
 /** Screens that read as a phone page (welcome, What's New, Pro) keep a phone's width on a large screen. */
 export const PAGE = 480;
 /** From this width the window is "wide" (an iPad, the Duo open): content sits in a centred column. */

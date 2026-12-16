@@ -13,7 +13,9 @@
 //
 // DEVICE picks the page size App Store Connect asks for and the device drawn around the screen: iphone (6.9-inch,
 // 1320 x 2868), ipad13 (13-inch iPad, 2064 x 2752) or duo (iPhone Duo open, the inner display, 2007 x 2853). On the
-// iPad and the Duo the app is drawn the full width of its window ("?frame=off"), as on the device.
+// iPad and the Duo the app is drawn the full width of its window ("?frame=off"), as on the device. The iPad pictures
+// show an 11-inch iPad's window (834 x 1194 points) drawn large and running off the foot of the page, so the app
+// reads at a size a person can see in the store; the 13-inch slot is used for every iPad.
 //
 // The pictures come from the web build, which draws the same screens with the
 // same code; the iPhone's own tab bar, symbols and alerts differ slightly.
@@ -30,7 +32,7 @@ const { helpers, FIXTURES, UA } = require('./run.cjs');
 // scale: points to pixels on the page. top: where the device starts on the page. dpr: pixels per point when shooting.
 const DEVICES = {
   iphone: { page: { width: 1320, height: 2868 }, screen: { width: 393, height: 852 }, status: 54, scale: 2.672, top: 440, dpr: 3, kind: 'phone', folder: 'screenshots' },
-  ipad13: { page: { width: 2064, height: 2752 }, screen: { width: 1032, height: 1376 }, status: 24, scale: 1.56, top: 470, dpr: 2, kind: 'tablet', folder: 'screenshots-ipad13', query: 'frame=off&device=ipad', word: 'iPad' },
+  ipad13: { page: { width: 2064, height: 2752 }, screen: { width: 834, height: 1194 }, status: 24, scale: 2.1, top: 450, dpr: 2, kind: 'tablet', folder: 'screenshots-ipad13', query: 'frame=off&device=ipad', word: 'iPad' },
   duo: { page: { width: 2007, height: 2853 }, screen: { width: 669, height: 951 }, status: 40, scale: 2.2, top: 500, dpr: 3, kind: 'tablet', folder: 'screenshots-duo', query: 'frame=off', word: 'phone' },
 };
 const DEVICE = DEVICES[process.env.DEVICE || 'iphone'];
