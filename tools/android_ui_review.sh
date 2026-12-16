@@ -77,6 +77,9 @@ for spec in "phone 1080 2400 420" "tablet 2560 1600 320"; do
       if [ "$screen" = rooms ]; then shoot "$label-$mode-$screen" "sample=1&pro=1"; else shoot "$label-$mode-$screen" "to=$screen"; fi
     done
   done
+  # Why the app stopped, if it did: the crash lines from the log, kept next to the pictures.
+  adb logcat -d -b crash > "$out/$label-crash.txt" 2>/dev/null || true
+  [ -s "$out/$label-crash.txt" ] && { say "$label: the app crashed, see $label-crash.txt"; head -60 "$out/$label-crash.txt"; } || rm -f "$out/$label-crash.txt"
   adb emu kill > /dev/null 2>&1
   sleep 8
 done

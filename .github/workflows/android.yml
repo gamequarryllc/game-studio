@@ -165,7 +165,7 @@ jobs:
           set -euo pipefail
           dest="apps/$APP/review-android"
           rm -rf "$dest"; mkdir -p "$dest"
-          find "$SRC" -maxdepth 1 -type f \( -name '*.jpg' -o -name 'README.md' \) -exec cp {} "$dest/" \;
+          find "$SRC" -maxdepth 1 -type f \( -name '*.jpg' -o -name 'README.md' -o -name '*-crash.txt' \) -exec cp {} "$dest/" \;
           git config user.name "Game Quarry LLC"
           git config user.email "gamequarryllc@users.noreply.github.com"
           git add "$dest"
