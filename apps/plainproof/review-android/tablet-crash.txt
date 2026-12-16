@@ -1,0 +1,477 @@
+--------- beginning of crash
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: FATAL EXCEPTION: main
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: Process: com.gamequarry.plainproof, PID: 2263
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: oe5: couldn't find DSO to load: libreactnative.so
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 	existing SO sources: 
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 		SoSource 0: ApplicationSoSource[DirectorySoSource[root = /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64 flags = 0]]
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 		SoSource 1: DirectApkSoSource[root = [/data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/base.apk!/lib/x86_64]]
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 		SoSource 2: DirectorySoSource[root = /system/lib64 flags = 3]
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 		SoSource 3: DirectorySoSource[root = /vendor/lib64 flags = 3]
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 	Native lib dir: /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.b(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:111)
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.o(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:157)
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.n(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.l(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:333)
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.m(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:6)
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 	at com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsCxxInterop.<clinit>(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 	at com.gamequarry.plainproof.MainApplication.onCreate(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:65)
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 	at android.app.Instrumentation.callApplicationOnCreate(Instrumentation.java:1386)
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 	at android.app.ActivityThread.handleBindApplication(ActivityThread.java:7504)
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 	at android.app.ActivityThread.-$$Nest$mhandleBindApplication(Unknown Source:0)
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2416)
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:107)
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:317)
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-16 02:59:58.968  2263  2263 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: FATAL EXCEPTION: main
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: Process: com.gamequarry.plainproof, PID: 2809
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: oe5: couldn't find DSO to load: libreactnative.so
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 	existing SO sources: 
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 		SoSource 0: ApplicationSoSource[DirectorySoSource[root = /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64 flags = 0]]
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 		SoSource 1: DirectApkSoSource[root = [/data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/base.apk!/lib/x86_64]]
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 		SoSource 2: DirectorySoSource[root = /system/lib64 flags = 3]
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 		SoSource 3: DirectorySoSource[root = /vendor/lib64 flags = 3]
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 	Native lib dir: /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.b(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:111)
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.o(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:157)
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.n(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.l(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:333)
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.m(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:6)
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 	at com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsCxxInterop.<clinit>(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 	at com.gamequarry.plainproof.MainApplication.onCreate(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:65)
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 	at android.app.Instrumentation.callApplicationOnCreate(Instrumentation.java:1386)
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 	at android.app.ActivityThread.handleBindApplication(ActivityThread.java:7504)
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 	at android.app.ActivityThread.-$$Nest$mhandleBindApplication(Unknown Source:0)
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2416)
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:107)
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:317)
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-16 03:00:13.869  2809  2809 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: FATAL EXCEPTION: main
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: Process: com.gamequarry.plainproof, PID: 3757
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: oe5: couldn't find DSO to load: libreactnative.so
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 	existing SO sources: 
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 		SoSource 0: ApplicationSoSource[DirectorySoSource[root = /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64 flags = 0]]
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 		SoSource 1: DirectApkSoSource[root = [/data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/base.apk!/lib/x86_64]]
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 		SoSource 2: DirectorySoSource[root = /system/lib64 flags = 3]
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 		SoSource 3: DirectorySoSource[root = /vendor/lib64 flags = 3]
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 	Native lib dir: /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.b(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:111)
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.o(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:157)
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.n(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.l(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:333)
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.m(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:6)
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 	at com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsCxxInterop.<clinit>(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 	at com.gamequarry.plainproof.MainApplication.onCreate(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:65)
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 	at android.app.Instrumentation.callApplicationOnCreate(Instrumentation.java:1386)
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 	at android.app.ActivityThread.handleBindApplication(ActivityThread.java:7504)
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 	at android.app.ActivityThread.-$$Nest$mhandleBindApplication(Unknown Source:0)
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2416)
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:107)
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:317)
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-16 03:00:36.182  3757  3757 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: FATAL EXCEPTION: main
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: Process: com.gamequarry.plainproof, PID: 3778
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: oe5: couldn't find DSO to load: libreactnative.so
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 	existing SO sources: 
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 		SoSource 0: ApplicationSoSource[DirectorySoSource[root = /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64 flags = 0]]
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 		SoSource 1: DirectApkSoSource[root = [/data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/base.apk!/lib/x86_64]]
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 		SoSource 2: DirectorySoSource[root = /system/lib64 flags = 3]
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 		SoSource 3: DirectorySoSource[root = /vendor/lib64 flags = 3]
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 	Native lib dir: /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.b(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:111)
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.o(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:157)
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.n(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.l(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:333)
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.m(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:6)
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 	at com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsCxxInterop.<clinit>(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 	at com.gamequarry.plainproof.MainApplication.onCreate(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:65)
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 	at android.app.Instrumentation.callApplicationOnCreate(Instrumentation.java:1386)
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 	at android.app.ActivityThread.handleBindApplication(ActivityThread.java:7504)
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 	at android.app.ActivityThread.-$$Nest$mhandleBindApplication(Unknown Source:0)
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2416)
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:107)
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:317)
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-16 03:00:37.907  3778  3778 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: FATAL EXCEPTION: main
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: Process: com.gamequarry.plainproof, PID: 3994
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: oe5: couldn't find DSO to load: libreactnative.so
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 	existing SO sources: 
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 		SoSource 0: ApplicationSoSource[DirectorySoSource[root = /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64 flags = 0]]
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 		SoSource 1: DirectApkSoSource[root = [/data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/base.apk!/lib/x86_64]]
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 		SoSource 2: DirectorySoSource[root = /system/lib64 flags = 3]
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 		SoSource 3: DirectorySoSource[root = /vendor/lib64 flags = 3]
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 	Native lib dir: /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.b(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:111)
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.o(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:157)
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.n(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.l(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:333)
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.m(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:6)
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 	at com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsCxxInterop.<clinit>(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 	at com.gamequarry.plainproof.MainApplication.onCreate(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:65)
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 	at android.app.Instrumentation.callApplicationOnCreate(Instrumentation.java:1386)
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 	at android.app.ActivityThread.handleBindApplication(ActivityThread.java:7504)
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 	at android.app.ActivityThread.-$$Nest$mhandleBindApplication(Unknown Source:0)
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2416)
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:107)
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:317)
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-16 03:00:50.556  3994  3994 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: FATAL EXCEPTION: main
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: Process: com.gamequarry.plainproof, PID: 4374
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: oe5: couldn't find DSO to load: libreactnative.so
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 	existing SO sources: 
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 		SoSource 0: ApplicationSoSource[DirectorySoSource[root = /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64 flags = 0]]
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 		SoSource 1: DirectApkSoSource[root = [/data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/base.apk!/lib/x86_64]]
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 		SoSource 2: DirectorySoSource[root = /system/lib64 flags = 3]
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 		SoSource 3: DirectorySoSource[root = /vendor/lib64 flags = 3]
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 	Native lib dir: /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.b(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:111)
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.o(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:157)
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.n(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.l(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:333)
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.m(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:6)
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 	at com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsCxxInterop.<clinit>(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 	at com.gamequarry.plainproof.MainApplication.onCreate(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:65)
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 	at android.app.Instrumentation.callApplicationOnCreate(Instrumentation.java:1386)
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 	at android.app.ActivityThread.handleBindApplication(ActivityThread.java:7504)
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 	at android.app.ActivityThread.-$$Nest$mhandleBindApplication(Unknown Source:0)
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2416)
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:107)
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:317)
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-16 03:01:05.153  4374  4374 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: FATAL EXCEPTION: main
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: Process: com.gamequarry.plainproof, PID: 4641
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: oe5: couldn't find DSO to load: libreactnative.so
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 	existing SO sources: 
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 		SoSource 0: ApplicationSoSource[DirectorySoSource[root = /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64 flags = 0]]
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 		SoSource 1: DirectApkSoSource[root = [/data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/base.apk!/lib/x86_64]]
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 		SoSource 2: DirectorySoSource[root = /system/lib64 flags = 3]
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 		SoSource 3: DirectorySoSource[root = /vendor/lib64 flags = 3]
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 	Native lib dir: /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.b(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:111)
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.o(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:157)
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.n(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.l(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:333)
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.m(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:6)
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 	at com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsCxxInterop.<clinit>(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 	at com.gamequarry.plainproof.MainApplication.onCreate(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:65)
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 	at android.app.Instrumentation.callApplicationOnCreate(Instrumentation.java:1386)
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 	at android.app.ActivityThread.handleBindApplication(ActivityThread.java:7504)
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 	at android.app.ActivityThread.-$$Nest$mhandleBindApplication(Unknown Source:0)
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2416)
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:107)
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:317)
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-16 03:01:18.298  4641  4641 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: FATAL EXCEPTION: main
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: Process: com.gamequarry.plainproof, PID: 4750
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: oe5: couldn't find DSO to load: libreactnative.so
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 	existing SO sources: 
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 		SoSource 0: ApplicationSoSource[DirectorySoSource[root = /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64 flags = 0]]
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 		SoSource 1: DirectApkSoSource[root = [/data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/base.apk!/lib/x86_64]]
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 		SoSource 2: DirectorySoSource[root = /system/lib64 flags = 3]
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 		SoSource 3: DirectorySoSource[root = /vendor/lib64 flags = 3]
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 	Native lib dir: /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.b(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:111)
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.o(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:157)
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.n(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.l(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:333)
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.m(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:6)
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 	at com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsCxxInterop.<clinit>(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 	at com.gamequarry.plainproof.MainApplication.onCreate(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:65)
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 	at android.app.Instrumentation.callApplicationOnCreate(Instrumentation.java:1386)
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 	at android.app.ActivityThread.handleBindApplication(ActivityThread.java:7504)
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 	at android.app.ActivityThread.-$$Nest$mhandleBindApplication(Unknown Source:0)
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2416)
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:107)
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:317)
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-16 03:01:31.466  4750  4750 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: FATAL EXCEPTION: main
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: Process: com.gamequarry.plainproof, PID: 4792
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: oe5: couldn't find DSO to load: libreactnative.so
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 	existing SO sources: 
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 		SoSource 0: ApplicationSoSource[DirectorySoSource[root = /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64 flags = 0]]
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 		SoSource 1: DirectApkSoSource[root = [/data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/base.apk!/lib/x86_64]]
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 		SoSource 2: DirectorySoSource[root = /system/lib64 flags = 3]
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 		SoSource 3: DirectorySoSource[root = /vendor/lib64 flags = 3]
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 	Native lib dir: /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.b(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:111)
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.o(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:157)
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.n(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.l(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:333)
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.m(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:6)
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 	at com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsCxxInterop.<clinit>(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 	at com.gamequarry.plainproof.MainApplication.onCreate(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:65)
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 	at android.app.Instrumentation.callApplicationOnCreate(Instrumentation.java:1386)
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 	at android.app.ActivityThread.handleBindApplication(ActivityThread.java:7504)
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 	at android.app.ActivityThread.-$$Nest$mhandleBindApplication(Unknown Source:0)
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2416)
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:107)
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:317)
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-16 03:01:44.005  4792  4792 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: FATAL EXCEPTION: main
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: Process: com.gamequarry.plainproof, PID: 4830
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: oe5: couldn't find DSO to load: libreactnative.so
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 	existing SO sources: 
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 		SoSource 0: ApplicationSoSource[DirectorySoSource[root = /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64 flags = 0]]
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 		SoSource 1: DirectApkSoSource[root = [/data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/base.apk!/lib/x86_64]]
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 		SoSource 2: DirectorySoSource[root = /system/lib64 flags = 3]
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 		SoSource 3: DirectorySoSource[root = /vendor/lib64 flags = 3]
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 	Native lib dir: /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.b(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:111)
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.o(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:157)
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.n(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.l(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:333)
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.m(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:6)
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 	at com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsCxxInterop.<clinit>(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 	at com.gamequarry.plainproof.MainApplication.onCreate(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:65)
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 	at android.app.Instrumentation.callApplicationOnCreate(Instrumentation.java:1386)
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 	at android.app.ActivityThread.handleBindApplication(ActivityThread.java:7504)
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 	at android.app.ActivityThread.-$$Nest$mhandleBindApplication(Unknown Source:0)
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2416)
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:107)
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:317)
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-16 03:01:55.020  4830  4830 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: FATAL EXCEPTION: main
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: Process: com.gamequarry.plainproof, PID: 4876
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: oe5: couldn't find DSO to load: libreactnative.so
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 	existing SO sources: 
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 		SoSource 0: ApplicationSoSource[DirectorySoSource[root = /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64 flags = 0]]
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 		SoSource 1: DirectApkSoSource[root = [/data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/base.apk!/lib/x86_64]]
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 		SoSource 2: DirectorySoSource[root = /system/lib64 flags = 3]
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 		SoSource 3: DirectorySoSource[root = /vendor/lib64 flags = 3]
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 	Native lib dir: /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.b(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:111)
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.o(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:157)
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.n(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.l(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:333)
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.m(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:6)
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 	at com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsCxxInterop.<clinit>(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 	at com.gamequarry.plainproof.MainApplication.onCreate(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:65)
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 	at android.app.Instrumentation.callApplicationOnCreate(Instrumentation.java:1386)
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 	at android.app.ActivityThread.handleBindApplication(ActivityThread.java:7504)
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 	at android.app.ActivityThread.-$$Nest$mhandleBindApplication(Unknown Source:0)
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2416)
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:107)
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:317)
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-16 03:02:07.694  4876  4876 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: FATAL EXCEPTION: main
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: Process: com.gamequarry.plainproof, PID: 4931
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: oe5: couldn't find DSO to load: libreactnative.so
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 	existing SO sources: 
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 		SoSource 0: ApplicationSoSource[DirectorySoSource[root = /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64 flags = 0]]
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 		SoSource 1: DirectApkSoSource[root = [/data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/base.apk!/lib/x86_64]]
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 		SoSource 2: DirectorySoSource[root = /system/lib64 flags = 3]
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 		SoSource 3: DirectorySoSource[root = /vendor/lib64 flags = 3]
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 	Native lib dir: /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.b(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:111)
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.o(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:157)
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.n(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.l(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:333)
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.m(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:6)
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 	at com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsCxxInterop.<clinit>(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 	at com.gamequarry.plainproof.MainApplication.onCreate(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:65)
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 	at android.app.Instrumentation.callApplicationOnCreate(Instrumentation.java:1386)
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 	at android.app.ActivityThread.handleBindApplication(ActivityThread.java:7504)
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 	at android.app.ActivityThread.-$$Nest$mhandleBindApplication(Unknown Source:0)
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2416)
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:107)
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:317)
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-16 03:02:19.355  4931  4931 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: FATAL EXCEPTION: main
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: Process: com.gamequarry.plainproof, PID: 4984
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: oe5: couldn't find DSO to load: libreactnative.so
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 	existing SO sources: 
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 		SoSource 0: ApplicationSoSource[DirectorySoSource[root = /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64 flags = 0]]
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 		SoSource 1: DirectApkSoSource[root = [/data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/base.apk!/lib/x86_64]]
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 		SoSource 2: DirectorySoSource[root = /system/lib64 flags = 3]
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 		SoSource 3: DirectorySoSource[root = /vendor/lib64 flags = 3]
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 	Native lib dir: /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.b(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:111)
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.o(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:157)
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.n(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.l(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:333)
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.m(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:6)
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 	at com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsCxxInterop.<clinit>(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 	at com.gamequarry.plainproof.MainApplication.onCreate(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:65)
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 	at android.app.Instrumentation.callApplicationOnCreate(Instrumentation.java:1386)
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 	at android.app.ActivityThread.handleBindApplication(ActivityThread.java:7504)
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 	at android.app.ActivityThread.-$$Nest$mhandleBindApplication(Unknown Source:0)
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2416)
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:107)
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:317)
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-16 03:03:07.570  4984  4984 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: FATAL EXCEPTION: main
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: Process: com.gamequarry.plainproof, PID: 5014
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: oe5: couldn't find DSO to load: libreactnative.so
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 	existing SO sources: 
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 		SoSource 0: ApplicationSoSource[DirectorySoSource[root = /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64 flags = 0]]
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 		SoSource 1: DirectApkSoSource[root = [/data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/base.apk!/lib/x86_64]]
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 		SoSource 2: DirectorySoSource[root = /system/lib64 flags = 3]
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 		SoSource 3: DirectorySoSource[root = /vendor/lib64 flags = 3]
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 	Native lib dir: /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.b(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:111)
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.o(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:157)
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.n(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.l(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:333)
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.m(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:6)
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 	at com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsCxxInterop.<clinit>(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 	at com.gamequarry.plainproof.MainApplication.onCreate(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:65)
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 	at android.app.Instrumentation.callApplicationOnCreate(Instrumentation.java:1386)
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 	at android.app.ActivityThread.handleBindApplication(ActivityThread.java:7504)
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 	at android.app.ActivityThread.-$$Nest$mhandleBindApplication(Unknown Source:0)
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2416)
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:107)
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:317)
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-16 03:03:19.584  5014  5014 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: FATAL EXCEPTION: main
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: Process: com.gamequarry.plainproof, PID: 5052
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: oe5: couldn't find DSO to load: libreactnative.so
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 	existing SO sources: 
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 		SoSource 0: ApplicationSoSource[DirectorySoSource[root = /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64 flags = 0]]
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 		SoSource 1: DirectApkSoSource[root = [/data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/base.apk!/lib/x86_64]]
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 		SoSource 2: DirectorySoSource[root = /system/lib64 flags = 3]
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 		SoSource 3: DirectorySoSource[root = /vendor/lib64 flags = 3]
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 	Native lib dir: /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.b(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:111)
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.o(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:157)
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.n(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.l(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:333)
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.m(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:6)
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 	at com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsCxxInterop.<clinit>(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 	at com.gamequarry.plainproof.MainApplication.onCreate(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:65)
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 	at android.app.Instrumentation.callApplicationOnCreate(Instrumentation.java:1386)
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 	at android.app.ActivityThread.handleBindApplication(ActivityThread.java:7504)
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 	at android.app.ActivityThread.-$$Nest$mhandleBindApplication(Unknown Source:0)
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2416)
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:107)
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:317)
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-16 03:03:30.826  5052  5052 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: FATAL EXCEPTION: main
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: Process: com.gamequarry.plainproof, PID: 5086
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: oe5: couldn't find DSO to load: libreactnative.so
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 	existing SO sources: 
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 		SoSource 0: ApplicationSoSource[DirectorySoSource[root = /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64 flags = 0]]
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 		SoSource 1: DirectApkSoSource[root = [/data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/base.apk!/lib/x86_64]]
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 		SoSource 2: DirectorySoSource[root = /system/lib64 flags = 3]
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 		SoSource 3: DirectorySoSource[root = /vendor/lib64 flags = 3]
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 	Native lib dir: /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.b(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:111)
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.o(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:157)
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.n(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.l(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:333)
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.m(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:6)
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 	at com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsCxxInterop.<clinit>(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 	at com.gamequarry.plainproof.MainApplication.onCreate(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:65)
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 	at android.app.Instrumentation.callApplicationOnCreate(Instrumentation.java:1386)
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 	at android.app.ActivityThread.handleBindApplication(ActivityThread.java:7504)
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 	at android.app.ActivityThread.-$$Nest$mhandleBindApplication(Unknown Source:0)
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2416)
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:107)
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:317)
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-16 03:03:42.130  5086  5086 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: FATAL EXCEPTION: main
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: Process: com.gamequarry.plainproof, PID: 5120
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: oe5: couldn't find DSO to load: libreactnative.so
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 	existing SO sources: 
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 		SoSource 0: ApplicationSoSource[DirectorySoSource[root = /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64 flags = 0]]
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 		SoSource 1: DirectApkSoSource[root = [/data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/base.apk!/lib/x86_64]]
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 		SoSource 2: DirectorySoSource[root = /system/lib64 flags = 3]
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 		SoSource 3: DirectorySoSource[root = /vendor/lib64 flags = 3]
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 	Native lib dir: /data/app/~~BZsIQ0ZMrOAGzR_OMU8BtA==/com.gamequarry.plainproof-BGWVrSzLWhrKU0Ifstb9ng==/lib/arm64
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.b(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:111)
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.o(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:157)
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.n(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.l(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:333)
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 	at com.facebook.soloader.SoLoader.m(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:6)
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 	at com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsCxxInterop.<clinit>(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:3)
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 	at com.gamequarry.plainproof.MainApplication.onCreate(r8-map-id-36be246c513e9784dd2ea72f802c553c01929d9080c2be2a42bfa81bd8eec054:65)
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 	at android.app.Instrumentation.callApplicationOnCreate(Instrumentation.java:1386)
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 	at android.app.ActivityThread.handleBindApplication(ActivityThread.java:7504)
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 	at android.app.ActivityThread.-$$Nest$mhandleBindApplication(Unknown Source:0)
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2416)
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:107)
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:317)
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-16 03:03:53.394  5120  5120 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
