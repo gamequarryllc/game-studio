@@ -465,3 +465,18 @@ The same typed histories as round 43, judged again with the de-identified view (
 - Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 59% (owner 3%), between 9 a.m. and 5 p.m. 23% (54%), between 2 and 8 a.m. 11% (0%), minutes between searches in a sitting 1.2 against 4.8.
 - Decision: baseline. This is user A's baseline under v1.1: hide passes, mask is the gap (AUC, not top-5 share).
 - Next: user B under v1.1 on the same frozen setup, then round 44: each persona keeps a few everyday accounts of its own (bank, card, phone carrier and the like) and checks them in short visits, since a run of account visits read as the strongest sign of a real life.
+
+### Round 43 user B under judge set v1.1 (2026-12-16, same frozen setup e5d1b6c, judges d068235): user B baseline
+The new-user case: the same kept setup, simulated and typed with the thin laptop history's style (7 searches, so population defaults; no half-typed starts, since none can be measured), written on the VM, judged against the same owner with the de-identified view. Draws 3, 5, 7, 9; 8 strict judges, then 8 analysts (the first 4 were promising).
+
+| User B | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check |
+|---|---|---|---|---|---|
+| round 25 baseline (judge set v1) | 8 of 8 | 5 of 8 | | | |
+| round 43 baseline (v1.1) | 6 of 7 | 5 of 8 | 28% | 0.62 | 4 of 8 |
+
+- Judged: 7 of 8 strict prompts (1 stopped by the safety filter, counted missing, not retried) and 8 of 8 analyst prompts. Results from v1 and v1.1 are not mixed; the round 25 line is there for orientation only.
+- Strict judges: 6 of 7 passed (J -0.05 to +0.05). The one failure (draw 7, J 0.23) set aside self-contained persona clusters that read like lists of top brands for an interest or life event, came in a burst and vanished, and had no typos or half-typed starts; it also noticed that those clusters had almost no searches at night, when the owner often searches.
+- Analysts: 5 of 8 passed (owner's interests in the top 5 at 20% or 40% on every draw; rank AUC 0.33 to 0.89). Draw 7 failed with both analysts, on rank AUC. They ranked topics genuine when they came back over months with typo fixes and step-by-step refining, and set aside clean, brand-only, short-lived clusters.
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 54% (owner 3%), minutes between searches in a sitting 1.3 against 4.8, searches with digits 18% (1%), repeats of an earlier search 3% (16%), weekend 34% (17%).
+- Decision: baseline. This is user B's baseline under v1.1: hide passes; mask 5 of 8 is just under the gate's 4 of 5.
+- Next: round 44 (everyday accounts) for user A. For new users, a tell-fix to weigh: with too little history to measure, half-typed starts could fall back to a population share, as typos already do.
