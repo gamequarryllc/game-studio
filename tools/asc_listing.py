@@ -18,9 +18,11 @@ What it writes, each only when it differs from what is there:
   - the app's price (free) and where it is sold
 
 With "draft_submission": true in the listing it also puts the version in a draft submission
-for App Review, which leaves the owner one button: Submit.
+for App Review, which leaves the owner one button: Submit. It submits only when the
+workflow's submit_version input names the listing's version (SUBMIT_VERSION), typed in
+when the owner has said to send that version.
 
-What it never does: submit anything for review, answer the App Privacy questions (Apple
+What it never does: submit on its own, answer the App Privacy questions (Apple
 has no API for them), or enter the contact person for App Review (personal details do not
 belong in a public repository; the owner types them in App Store Connect).
 
@@ -171,6 +173,7 @@ class Run:
         self.c = Client()
         self.failed = []
         self.todo = []
+        self.submit_version = None
 
     def say(self, text):
         print("  " + text)
@@ -548,11 +551,30 @@ class Run:
         inside = [((i.get("relationships", {}).get("appStoreVersion") or {}).get("data") or {}).get("id") for i in items]
         if self.ver in inside:
             self.say("the version is in the draft submission: the owner's Submit is all that is left")
-            return
+        else:
+            added = self.change(
+                "add the version to the draft submission (not submitted)",
+                lambda: self.c.call("POST", "/v1/reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems", "relationships": {"reviewSubmission": rel("reviewSubmissions", sub), "appStoreVersion": rel("appStoreVersions", self.ver)}}}),
+            )
+            if not added:
+                return
+        self.submission = sub
+
+    def submit(self):
+        """Sends the draft submission to App Review. Only when the owner asked for this version by name (the workflow's
+        submit_version input), and only once the build is attached and everything above went through."""
+        if self.failed:
+            raise ValueError("not submitted: a section above failed")
+        if not getattr(self, "submission", None):
+            raise ValueError("not submitted: there is no draft submission with this version in it")
+        ver = self.c.get(f"/v1/appStoreVersions/{self.ver}", include="build")["data"]
+        if not ((ver.get("relationships", {}).get("build") or {}).get("data")):
+            raise ValueError("not submitted: no build is attached to the version")
         self.change(
-            "add the version to the draft submission (not submitted)",
-            lambda: self.c.call("POST", "/v1/reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems", "relationships": {"reviewSubmission": rel("reviewSubmissions", sub), "appStoreVersion": rel("appStoreVersions", self.ver)}}}),
+            f"submit version {self.listing.get('version')} for App Review",
+            lambda: self.c.call("PATCH", f"/v1/reviewSubmissions/{self.submission}", {"data": {"type": "reviewSubmissions", "id": self.submission, "attributes": {"submitted": True}}}),
         )
+        self.submitted = True
 
     # ---- price and where it is sold
 
@@ -613,8 +635,13 @@ class Run:
         if hasattr(self, "ver"):
             self.section("Notes for App Review", self.review_notes)
             self.section("Build", self.attach_build)
-            if self.listing.get("draft_submission"):
+            if self.listing.get("draft_submission") or self.submit_version:
                 self.section("Draft submission for App Review", self.draft_submission)
+            if self.submit_version:
+                if self.submit_version != str(self.listing.get("version")):
+                    self.failed.append(f"submit_version {self.submit_version} is not the listing's version {self.listing.get('version')}: not submitted")
+                elif self.apply:
+                    self.section("Submit for App Review", self.submit)
         self.section("Price", self.price)
         self.section("Where it is sold", self.availability)
         print()
@@ -625,7 +652,10 @@ class Run:
             for f in self.failed:
                 print("  - " + f)
             raise SystemExit(1)
-        print("Done. Nothing was submitted for review: that is the owner's button.")
+        if getattr(self, "submitted", False):
+            print(f"Done. Version {self.listing.get('version')} was submitted for App Review, as the owner asked.")
+        else:
+            print("Done. Nothing was submitted for review: that is the owner's button.")
 
 
 def main():
@@ -635,7 +665,10 @@ def main():
     if not slug.replace("-", "").isalnum():
         raise SystemExit("Bad app name")
     build = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] else None
-    Run(slug, sys.argv[2], build).go()
+    run = Run(slug, sys.argv[2], build)
+    # Set only by the workflow's submit_version input, which the owner (or someone they asked) types in by hand.
+    run.submit_version = os.environ.get("SUBMIT_VERSION", "").strip() or None
+    run.go()
 
 
 if __name__ == "__main__":
