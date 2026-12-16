@@ -1,10 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tap } from '@/platform/haptics';
 
 import { Icon, type IconName } from './Icon';
+import { useLayout } from './layout';
 import { HAIRLINE, display, space, type, useTheme } from './theme';
 
 // The app's own sheet for picking one value (a room, a category, a condition): the
@@ -92,7 +93,8 @@ export function PickSheetHost() {
   }, [me]);
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  // On a wide window (an iPad, the Duo open) the sheet is a card in the middle, as the system's own pickers are there.
+  const { height, wide } = useLayout();
   const active = useSyncExternalStore(
     (l) => {
       listeners.add(l);
@@ -114,10 +116,16 @@ export function PickSheetHost() {
   return (
     <Modal visible={!!request} transparent animationType="fade" onRequestClose={() => close(null)} onDismiss={settle} statusBarTranslucent>
       {request ? (
-        <View style={[StyleSheet.absoluteFill, styles.wrap, { backgroundColor: c.scrim }]} testID="dialog">
+        <View style={[StyleSheet.absoluteFill, wide ? styles.wrapWide : styles.wrap, { backgroundColor: c.scrim }]} testID="dialog">
           <Pressable style={StyleSheet.absoluteFill} onPress={() => close(null)} accessibilityLabel="Close" accessibilityRole="button" />
-          <View style={[styles.sheet, { backgroundColor: c.paper, maxHeight: height - insets.top - space.xxl, paddingBottom: insets.bottom + space.m }]} accessibilityViewIsModal>
-            <View style={[styles.grabber, { backgroundColor: c.rule }]} />
+          <View
+            style={[
+              styles.sheet,
+              wide ? styles.sheetWide : null,
+              { backgroundColor: c.paper, maxHeight: height - insets.top - space.xxl, paddingBottom: wide ? space.m : insets.bottom + space.m },
+            ]}
+            accessibilityViewIsModal>
+            {wide ? <View style={{ height: space.m }} /> : <View style={[styles.grabber, { backgroundColor: c.rule }]} />}
             <View style={styles.head}>
               <Text accessibilityRole="header" style={[styles.title, { color: c.ink }]}>
                 {request.title}
@@ -201,6 +209,8 @@ export function PickSheetHost() {
 
 const styles = StyleSheet.create({
   wrap: { justifyContent: 'flex-end' },
+  wrapWide: { justifyContent: 'center', alignItems: 'center', padding: space.xxl },
+  sheetWide: { width: '100%', maxWidth: 480, borderRadius: 22 },
   sheet: { borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingTop: space.s },
   grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, marginBottom: space.m },
   head: { paddingHorizontal: space.xxl, paddingBottom: space.l },

@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { PixelRatio, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { PixelRatio, StyleSheet, Text, View } from 'react-native';
 
 import { figureSize, formatMoney } from '@/domain/money';
 import { plural, type HomeSummary } from '@/domain/selectors';
 
 import { fitSideBySide } from './fit';
+import { useLayout } from './layout';
 import { space, type, useTheme } from './theme';
 
 // What a home adds up to, and how much of it is properly documented. On the
@@ -70,8 +71,7 @@ export function FolderCard({
   const id = (name: string) => (sample ? `sample-${name}` : name);
   // The two meters share a row when both fit; with long counts, a narrow
   // screen or large text they go one above the other instead of colliding.
-  const { width } = useWindowDimensions();
-  const inside = Math.min(width, MAX_WIDTH) - 2 * space.xl - 2 * space.l;
+  const inside = useLayout().columnWidth - 2 * space.xl - 2 * space.l;
   const sideBySide = fitSideBySide(
     [
       ['Photographed', `${summary.withPhoto} of ${summary.count}`],
@@ -148,7 +148,6 @@ export function FolderCard({
 const TAB_HEIGHT = 28;
 const METER_GAP = space.l;
 /** The web preview never draws the app wider than this (the root layout). */
-const MAX_WIDTH = 480;
 
 const styles = StyleSheet.create({
   wrap: { marginHorizontal: space.xl },

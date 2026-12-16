@@ -430,9 +430,22 @@ class Run:
             self.say("description, keywords, promotional text and support link are as listed")
 
     def screenshots(self):
-        folder = os.path.join(self.dir, "screenshots")
+        # One set per display size: "screenshot_sets" in the listing ([{"type", "folder", "optional"}]); without it,
+        # the iPhone set alone from screenshots/. An optional set (the iPhone Duo, whose type Apple's API spec doesn't
+        # list yet) only warns when App Store Connect refuses it.
+        sets = self.listing.get("screenshot_sets") or [{"type": self.listing.get("screenshot_display_type", "APP_IPHONE_67"), "folder": "screenshots"}]
+        for entry in sets:
+            if entry.get("optional"):
+                try:
+                    self.screenshot_set(entry["type"], entry["folder"])
+                except Exception as e:  # noqa: BLE001 - an optional set must not stop the rest
+                    self.say(f"{entry['type']}: not uploaded ({str(e)[:300]}); upload the pictures in {entry['folder']}/ by hand in App Store Connect")
+            else:
+                self.screenshot_set(entry["type"], entry["folder"])
+
+    def screenshot_set(self, kind, folder_name):
+        folder = os.path.join(self.dir, folder_name)
         files = sorted(f for f in os.listdir(folder) if f[:2].isdigit() and f.endswith(".png"))
-        kind = self.listing.get("screenshot_display_type", "APP_IPHONE_67")
         sets = self.c.get(f"/v1/appStoreVersionLocalizations/{self.loc}/appScreenshotSets")["data"]
         shot_set = next((s for s in sets if s["attributes"]["screenshotDisplayType"] == kind), None)
         have = []

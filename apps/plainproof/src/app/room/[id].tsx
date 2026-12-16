@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
+import { DEVICE } from '@/platform/device';
 import { addRoomVideo, deleteRoom, moveRoom, removeRoomVideo, renameRoom, setRoomIcon } from '@/domain/actions';
 import { displayTime } from '@/domain/dates';
 import { newId } from '@/domain/ids';
@@ -99,7 +100,7 @@ export default function RoomScreen() {
       store.update((d, now) => addRoomVideo(d, room.id, { ...video, addedAt: now }));
       success();
     } catch {
-      await notify('That video could not be added', 'Check that there is free space on this iPhone, then try again.');
+      await notify('That video could not be added', `Check that there is free space on this ${DEVICE}, then try again.`);
     } finally {
       setSaving(false);
     }

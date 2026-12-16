@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { deleteItem } from '@/domain/actions';
 import { ageLabel, itemAge } from '@/domain/age';
@@ -14,6 +14,7 @@ import { store, useDoc } from '@/state/store';
 import { confirm } from '@/ui/dialogs';
 import { Icon } from '@/ui/Icon';
 import { BarButton, Button, Card, Divider, EmptyState, Notice, PushedScreen, SectionLabel, Thumb } from '@/ui/kit';
+import { useLayout } from '@/ui/layout';
 import { radius, space, type, useTheme } from '@/ui/theme';
 
 function Fact({ label, value, mono, testID }: { label: string; value: string; mono?: boolean; testID?: string }) {
@@ -31,7 +32,7 @@ function Fact({ label, value, mono, testID }: { label: string; value: string; mo
 export default function ItemScreen() {
   const { c } = useTheme();
   const router = useRouter();
-  const { width: windowWidth } = useWindowDimensions();
+  const { columnWidth: width } = useLayout();
   const { id } = useLocalSearchParams<{ id: string }>();
   const doc = useDoc();
   const item = doc.items.find((it) => it.id === id);
@@ -48,7 +49,6 @@ export default function ItemScreen() {
 
   const room = doc.rooms.find((r) => r.id === item.roomId);
   const currency = doc.settings.currency;
-  const width = Math.min(windowWidth, 480);
   const photoWidth = width - space.xl * 2;
   const each = unitCents(item);
   const edit = () => router.push({ pathname: '/item-form', params: { id: item.id } });

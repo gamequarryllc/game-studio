@@ -1,4 +1,4 @@
-import { ActionSheetIOS, Alert, Platform } from 'react-native';
+import { ActionSheetIOS, Alert, Dimensions, Platform } from 'react-native';
 
 // Questions the app asks: on iPhone these are the system's own alerts and
 // action sheets. The web preview draws its own (dialogs.web.tsx). Both files
@@ -41,7 +41,10 @@ export function notify(title: string, message?: string): Promise<void> {
 
 export function choose<T extends string>(opts: { title?: string; message?: string; choices: Choice<T>[] }): Promise<T | null> {
   return new Promise((resolve) => {
-    if (Platform.OS === 'ios') {
+    // The system's action sheet, where it has somewhere to come from: an iPhone (it rises from the bottom) or an iPad
+    // (a popover in the middle). The iPhone Duo open is a phone with a wide screen, where an action sheet would need a
+    // button to point at, so there, and on Android, the same choices come as an alert.
+    if (Platform.OS === 'ios' && (Platform.isPad || Dimensions.get('window').width < 600)) {
       const labels = [...opts.choices.map((ch) => ch.label), 'Cancel'];
       const destructive = opts.choices.map((ch, i) => (ch.destructive ? i : -1)).filter((i) => i >= 0);
       ActionSheetIOS.showActionSheetWithOptions(
@@ -65,7 +68,7 @@ export function choose<T extends string>(opts: { title?: string; message?: strin
 export function ask(opts: { title: string; message?: string; placeholder?: string; initial?: string; confirmLabel: string }): Promise<string | null> {
   return new Promise((resolve) => {
     if (Platform.OS !== 'ios') {
-      // Alert.prompt only exists on iPhone, which is the only place this app ships.
+      // Alert.prompt only exists on iOS.
       resolve(null);
       return;
     }

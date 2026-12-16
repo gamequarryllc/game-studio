@@ -3,6 +3,7 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DEVICE } from '@/platform/device';
 import { addItem, addRoom, draftFromItem, emptyDraft, isFutureYmd, updateItem, type ItemDraft } from '@/domain/actions';
 import { displayYmd, toYmd } from '@/domain/dates';
 import { readReceipt, serialCandidates } from '@/domain/scan';
@@ -23,6 +24,7 @@ import { categoryIconName, roomIconName } from '@/ui/Icon';
 import { PickSheetHost, pick } from '@/ui/PickSheet';
 import { BarButton, Button, Card, Divider, Footnote, Row, SectionLabel } from '@/ui/kit';
 import { NO_OUTLINE, space, type, useTheme } from '@/ui/theme';
+import { column } from '@/ui/layout';
 
 /** An amount as the field shows it: grouped, as it reads after the person moves on. */
 function moneyText(cents: number | null): string {
@@ -156,7 +158,7 @@ export default function ItemForm() {
   const scanSerial = async () => {
     const source = await choose<'camera' | 'library' | 'photo'>({
       title: 'Read the serial number',
-      message: 'Take a close, sharp photo of the label. The text is read on this iPhone.',
+      message: `Take a close, sharp photo of the label. The text is read on this ${DEVICE}.`,
       choices: [
         { key: 'camera', label: 'Photograph the label' },
         { key: 'library', label: 'Choose a photo of it' },
@@ -324,7 +326,7 @@ export default function ItemForm() {
         testID="item-form"
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
-        contentContainerStyle={{ paddingTop: space.m, paddingBottom: insets.bottom + space.huge }}>
+        contentContainerStyle={[column, { paddingTop: space.m, paddingBottom: insets.bottom + space.huge }]}>
         <PhotoStrip
           testID="photos"
           photos={draft.photos}

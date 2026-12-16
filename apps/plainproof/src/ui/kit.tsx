@@ -19,6 +19,7 @@ import { tap } from '@/platform/haptics';
 import { usePhotoUri } from '@/platform/photos';
 
 import { Icon, type IconName } from './Icon';
+import { COLUMN, column } from './layout';
 import { HAIRLINE, NO_ORPHAN, TAB_BAR_SPACE, radius, space, type, useTheme } from './theme';
 
 // The small set of pieces every screen is built from.
@@ -48,13 +49,15 @@ export function TabScreen({
       contentContainerStyle={{ paddingTop: insets.top + (Platform.OS === 'web' ? 22 : 10), paddingBottom: TAB_BAR_SPACE }}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag">
-      <View style={styles.titleRow}>
-        <Text accessibilityRole="header" style={[type.largeTitle, { color: c.ink, flex: 1 }]} numberOfLines={2}>
-          {title}
-        </Text>
-        {action}
+      <View style={column}>
+        <View style={styles.titleRow}>
+          <Text accessibilityRole="header" style={[type.largeTitle, { color: c.ink, flex: 1 }]} numberOfLines={2}>
+            {title}
+          </Text>
+          {action}
+        </View>
+        {children}
       </View>
-      {children}
     </ScrollView>
   );
 }
@@ -63,11 +66,25 @@ export function TabScreen({
  * A tab screen that does not scroll: its parts are laid out to fit one screen, and whichever of them has `flex: 1`
  * takes the height that is left. The Rooms tab uses it, so the only thing that moves there is the drawer.
  */
-export function FittedTabScreen({ title, action, children, testID }: { title: string; action?: ReactNode; children: ReactNode; testID?: string }) {
+export function FittedTabScreen({
+  title,
+  action,
+  children,
+  testID,
+  wide,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+  testID?: string;
+  /** Use the whole width (for a screen that lays out two panes itself) instead of the centred column. */
+  wide?: boolean;
+}) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View testID={testID} style={{ flex: 1, backgroundColor: c.paper, paddingTop: insets.top + (Platform.OS === 'web' ? 22 : 10), paddingBottom: TAB_BAR_SPACE }}>
+      <View style={[{ flex: 1 }, wide ? { width: '100%', maxWidth: COLUMN + 460, alignSelf: 'center', paddingHorizontal: space.l } : column]}>
       <View style={styles.titleRow}>
         <Text accessibilityRole="header" style={[type.largeTitle, { color: c.ink, flex: 1 }]} numberOfLines={1}>
           {title}
@@ -75,6 +92,7 @@ export function FittedTabScreen({ title, action, children, testID }: { title: st
         {action}
       </View>
       {children}
+      </View>
     </View>
   );
 }
@@ -92,9 +110,9 @@ export function PushedScreen({ children, testID, bottom }: { children: ReactNode
         contentContainerStyle={{ paddingBottom: insets.bottom + space.huge }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive">
-        {children}
+        <View style={column}>{children}</View>
       </ScrollView>
-      {bottom}
+      {bottom ? <View style={column}>{bottom}</View> : null}
     </View>
   );
 }
