@@ -108,7 +108,7 @@ async function main() {
       await each(['ipad-11-portrait', 'ipad-13-landscape', 'duo-open'], 'room');
       await h.tap('item-65-inch OLED television');
       await h.visible('item-screen');
-      await each(['ipad-11-portrait', 'ipad-13-landscape', 'duo-folded', 'duo-open'], 'item');
+      await each(['ipad-11-portrait', 'ipad-13-portrait', 'ipad-13-landscape', 'duo-folded', 'duo-open'], 'item');
       await h.back();
       await h.back();
       await page.setViewportSize(SIZES['ipad-11-portrait']);
@@ -122,7 +122,7 @@ async function main() {
       if (await t('dialog-cancel').count()) await h.tap('dialog-cancel');
       await h.back();
       await h.exportScreen();
-      await each(['ipad-11-portrait', 'ipad-13-landscape', 'duo-open'], 'report');
+      await each(['ipad-11-portrait', 'ipad-13-portrait', 'ipad-13-landscape', 'duo-open'], 'report');
       await h.tab('Settings');
       await each(['ipad-11-portrait', 'ipad-13-landscape', 'duo-open'], 'settings');
       await h.tab('Rooms');
