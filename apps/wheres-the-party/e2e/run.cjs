@@ -88,12 +88,18 @@ async function run(browser, size, scheme) {
     await byId('card-panama-city-beach').click();
     await byId('place').waitFor();
     log((await page.locator('[data-testid^="reason-"]').count()) > 0, 'the destination page lists why it is busy');
+    const off = await byId('schools-off').innerText();
+    log(/\d+ schools off: .*Florida/.test(off) && off.includes('more'), `spring break lists the schools off (${off.slice(0, 60)})`);
+    await byId('schools-off').click();
+    log(!(await byId('schools-off').innerText()).includes('more'), 'tapping the list shows every school');
     await shot('04-place');
     await byId('level-going').click();
     log((await byId('forget').count()) === 1, 'tapping Going records an answer');
     log((await byId('place').innerText()).includes('Reminder on Feb 11'), 'Going sets one reminder a month before');
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await byId('place').evaluate((el) => el.scrollTo && el.scrollTo(0, 0));
+    // Back to the top of the page, where the stay map is.
+    await byId('stay-map').evaluate((el) => {
+      for (let n = el.parentElement; n; n = n.parentElement) if (n.scrollTop) n.scrollTop = 0;
+    });
     await byId('pin').click();
     const map = byId('stay-map');
     const box = await map.boundingBox();

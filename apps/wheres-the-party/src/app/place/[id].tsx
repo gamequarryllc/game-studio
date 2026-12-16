@@ -11,6 +11,7 @@ import { heatCells } from '@/domain/heat';
 import { rankRange } from '@/domain/rank';
 import type { IntentLevel } from '@/domain/types';
 import { planReminders } from '@/domain/reminders';
+import { isCollegeSpringBreak, schoolsOff } from '@/domain/schools';
 import { addDays, defaultWeek, rangeLabel, shortDate, weekStartOf } from '@/domain/weeks';
 import { success, tap } from '@/platform/haptics';
 import { askPermission } from '@/platform/notify';
@@ -27,6 +28,7 @@ import { HAIRLINE, type, useTheme } from '@/ui/theme';
 
 const LEVELS: IntentLevel[] = ['interested', 'planning', 'going'];
 const HERO = 340;
+const SCHOOLS_SHOWN = 5;
 
 function RoundButton({ icon, label, onPress, testID }: { icon: 'back' | 'bookmark' | 'bookmarkFill'; label: string; onPress: () => void; testID: string }) {
   const { c } = useTheme();
@@ -53,6 +55,7 @@ export default function Place() {
   const mine = doc.intents[key];
   const saved = dest ? doc.saved.includes(dest.id) : false;
   const [picking, setPicking] = useState(false);
+  const [allSchools, setAllSchools] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
 
   useEffect(() => {
@@ -65,6 +68,7 @@ export default function Place() {
   }, [dest, week]);
 
   const reminder = dest && mine ? planReminders(doc, new Date(), destination).find((p) => p.key === key) : undefined;
+  const off = schoolsOff(start, end);
   const ranked = dest ? rankRange([dest], PERIODS, start, end)[0] : undefined;
   const cells = heatCells(summary?.cells ?? {}, mine?.cell);
   const later = dest ? periodsFor(dest.id).filter((p) => p.end >= start && !ranked?.reasons.some((r) => r.period.id === p.id)) : [];
@@ -141,6 +145,25 @@ export default function Place() {
               </View>
               <Text style={[type.footnote, { color: c.ink2, marginTop: 2 }]}>{rangeLabel(period.start, period.end)}</Text>
               <Text style={[type.subhead, { color: c.ink, marginTop: 6 }]}>{period.why}</Text>
+              {isCollegeSpringBreak(period.id) && off.length > 0 ? (
+                <Pressable
+                  testID="schools-off"
+                  accessibilityRole="button"
+                  disabled={off.length <= SCHOOLS_SHOWN}
+                  onPress={() => setAllSchools((v) => !v)}
+                  style={{ marginTop: 8 }}>
+                  <Text style={[type.footnote, { color: c.ink2 }]}>
+                    <Text style={{ color: c.ink, fontWeight: '600' }}>{`${off.length} ${off.length === 1 ? 'school' : 'schools'} off: `}</Text>
+                    {allSchools || off.length <= SCHOOLS_SHOWN
+                      ? off.map((x) => x.name).join(', ')
+                      : `${off
+                          .slice(0, SCHOOLS_SHOWN)
+                          .map((x) => x.name)
+                          .join(', ')}, `}
+                    {!allSchools && off.length > SCHOOLS_SHOWN ? <Text style={{ color: c.link }}>{`+${off.length - SCHOOLS_SHOWN} more`}</Text> : null}
+                  </Text>
+                </Pressable>
+              ) : null}
               {links.map((s) => (
                 <Pressable key={s!.id} accessibilityRole="link" onPress={() => void Linking.openURL(s!.url)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}>
                   <Text style={[type.footnote, { color: c.link }]}>{`Source: ${s!.publisher}`}</Text>

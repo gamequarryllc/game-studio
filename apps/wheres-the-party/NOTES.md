@@ -31,6 +31,10 @@ One gentle nudge per marked trip, a month before it starts (a week before if mar
 
 Copy rule from the owner: keep it short. One line, not three; don't explain what the screen already shows.
 
+## Schools on spring break (owner idea 2026-12-16)
+
+A college spring break reason lists the schools off for at least 3 days of your dates (or all of a shorter trip), e.g. "16 schools off: Florida, Illinois, ... +11 more"; tap for all. 36 schools' 2027 breaks in `src/data/schools.json`, from a roundup that cites each registrar (source `spring-break-schools-2027`). Next: more schools, and letting the count raise a beach's spring-break score.
+
 ## How it works
 
 - **Dates**: any range in Feb 1 to Aug 31, 2027. Weeks (for saved answers) run Saturday to Friday (`src/domain/weeks.ts`).
