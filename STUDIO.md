@@ -240,6 +240,7 @@ Loads on a phone from the play link in landscape, touch controls work, the core 
 
 ## Block log (newest first; roll entries older than a week into one summary line)
 
+- 2026-12-16 wheres-the-party builder: with the owner signed in, registered the app ID `com.gamequarry.wherestheparty` and created the App Store Connect record "Where's the Party"; added `testflight-request.json` for the first playtest upload (1.0.0).
 - 2026-12-15 wheres-the-party builder: **trip reminders** (one local notification a month before each marked trip, off switch in About) and shorter copy everywhere, both owner asks.
 - 2026-12-15 wheres-the-party builder: **map-first redesign** after owner feedback ("looks generic; make it like a booking app"). Home is a full-screen map with a When pill, filters and swipeable ranked cards; a flight-search style calendar picks a date range with busyness per day; place pages open on the stay map. Tabs removed. Browser run rewritten.
 - 2026-12-15 wheres-the-party builder: **Where's the Party, first build (the bones)** (`apps/wheres-the-party/`, bundle id `com.gamequarry.wherestheparty`). Weeks strip and ranked list from a curated dataset (30 destinations, 58 periods, 13 confirmed with sources), destination page with reasons, Interested/Planning/Going and a pin drop on a stay map (geohash-6 cells), Saved, About. Everything on the phone for now. 29 unit tests, 17-step browser run. TestFlight waits on the owner's app record.

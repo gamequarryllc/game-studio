@@ -57,5 +57,5 @@ Copy rule from the owner: keep it short. One line, not three; don't explain what
 
 ## Owner actions
 
-1. **Create the app record** in App Store Connect (Apps > + > New App): iOS, name "Where's the Party" (or another; it can change later), bundle id `com.gamequarry.wherestheparty` (register it under Certificates, Identifiers & Profiles first if it isn't offered), SKU `wherestheparty`. Then tell Claude, who adds `testflight-request.json` to start the first upload.
+1. ~~Create the app record~~ Done 2026-12-16: app ID registered and the App Store Connect record "Where's the Party" created (SKU `wherestheparty`). The first playtest upload was requested the same day.
 2. **Later, for shared counts:** create a Firebase project on the Blaze plan (a card on file; expected cost $0 at test scale) and add an iOS app with the bundle id above. Claude will give exact steps when it's time.
