@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CONNECTED, fetchSummary, type Summary } from '@/community';
@@ -11,6 +11,7 @@ import { heatCells } from '@/domain/heat';
 import { rankRange } from '@/domain/rank';
 import type { IntentLevel } from '@/domain/types';
 import { planReminders } from '@/domain/reminders';
+import { shareText } from '@/domain/share';
 import { isCollegeSpringBreak, schoolsOff } from '@/domain/schools';
 import { addDays, defaultWeek, rangeLabel, shortDate, weekStartOf } from '@/domain/weeks';
 import { success, tap } from '@/platform/haptics';
@@ -30,7 +31,7 @@ const LEVELS: IntentLevel[] = ['interested', 'planning', 'going'];
 const HERO = 340;
 const SCHOOLS_SHOWN = 5;
 
-function RoundButton({ icon, label, onPress, testID }: { icon: 'back' | 'bookmark' | 'bookmarkFill'; label: string; onPress: () => void; testID: string }) {
+function RoundButton({ icon, label, onPress, testID }: { icon: 'back' | 'bookmark' | 'bookmarkFill' | 'share'; label: string; onPress: () => void; testID: string }) {
   const { c } = useTheme();
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} hitSlop={6} onPress={onPress} style={[styles.round, { backgroundColor: c.card }]}>
@@ -98,6 +99,16 @@ export default function Place() {
         />
         <View style={[styles.topBar, { top: insets.top + 8 }]} pointerEvents="box-none">
           <RoundButton testID="back" label="Back" icon="back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <RoundButton
+              testID="share"
+              label="Share"
+              icon="share"
+              onPress={() => {
+                tap();
+                void Share.share({ message: shareText(dest.name, start, end, ranked?.reasons[0]?.period.name, off.length) }).catch(() => {});
+              }}
+            />
           <RoundButton
             testID="save"
             label={saved ? 'Remove from saved' : 'Save'}
@@ -107,6 +118,7 @@ export default function Place() {
               store.update((d) => toggleSaved(d, dest.id));
             }}
           />
+          </View>
         </View>
         {picking ? (
           <View style={[styles.banner, { backgroundColor: c.ink, top: insets.top + 64 }]} pointerEvents="none">
@@ -178,15 +190,15 @@ export default function Place() {
       )}
 
       <SectionTitle>Thinking of going?</SectionTitle>
-      <View style={[styles.levels, { paddingHorizontal: PAD }]}>
+      <View style={[styles.levels, { marginHorizontal: PAD, backgroundColor: c.sunk }]} accessibilityRole="radiogroup">
         {LEVELS.map((level) => {
           const on = mine?.level === level;
           return (
             <Pressable
               key={level}
               testID={`level-${level}`}
-              accessibilityRole="button"
-              accessibilityState={{ selected: on }}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on, checked: on }}
               onPress={() => {
                 tap();
                 store.update((d, now) => setLevel(d, key, level, now));
@@ -195,8 +207,8 @@ export default function Place() {
                   if (!doc.remindersOff) void askPermission();
                 }
               }}
-              style={[styles.level, on ? { backgroundColor: c.packed, borderColor: c.packed } : { borderColor: c.rule, backgroundColor: c.card }]}>
-              <Text style={[type.title, { color: on ? c.onHeat : c.ink }]}>{LEVEL_LABEL[level]}</Text>
+              style={[styles.level, on && { backgroundColor: c.packed, shadowColor: c.shadow }]}>
+              <Text style={[type.subhead, { color: on ? c.onHeat : c.ink, fontWeight: on ? '700' : '500' }]}>{LEVEL_LABEL[level]}</Text>
             </Pressable>
           );
         })}
@@ -259,8 +271,8 @@ const styles = StyleSheet.create({
   pinWrap: { position: 'absolute', right: PAD, bottom: 34 },
   sheet: { marginTop: -22, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: PAD, paddingTop: 20 },
   reason: { paddingHorizontal: PAD, paddingVertical: 14, borderBottomWidth: HAIRLINE },
-  levels: { flexDirection: 'row', gap: 8 },
-  level: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 12, borderWidth: 1 },
+  levels: { flexDirection: 'row', padding: 3, borderRadius: 12 },
+  level: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 9, shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
   community: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12, marginTop: 14 },
   banner: { position: 'absolute', alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14 },
 });

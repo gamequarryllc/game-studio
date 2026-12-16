@@ -49,9 +49,13 @@ async function run(browser, size, scheme) {
     log(true, 'first run opens on the welcome screen');
     await shot('01-welcome');
     await byId('welcome-adult').click();
+    await byId('when-done').waitFor();
+    log((await byId('when-summary').innerText()).includes('Mar 13 to 19'), 'first run asks for dates, starting on spring break peak');
+    await shot('01b-first-dates');
+    await byId('when-done').click();
     await byId('discover-map').waitFor();
     await byId('cards').waitFor();
-    log(true, 'the 18+ answer opens on the map');
+    log(true, 'then opens on the map');
     await page.locator('.wtp-pill').first().waitFor();
     log((await page.locator('.wtp-pill').count()) >= 3, 'the map labels the top places');
     await shot('02-map-default');

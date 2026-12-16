@@ -11,8 +11,12 @@ export interface Selection {
   vibe: VibeFilter;
 }
 
+/** Before it comes round, the app opens on the busiest spring break week. */
+export const SPRING_BREAK_PEAK = '2027-03-13';
+
 function initial(): Selection {
-  const start = defaultWeek(new Date().toISOString().slice(0, 10));
+  const today = new Date().toISOString().slice(0, 10);
+  const start = today < SPRING_BREAK_PEAK ? SPRING_BREAK_PEAK : defaultWeek(today);
   return { start, end: addDays(start, 6), vibe: 'all' };
 }
 

@@ -62,19 +62,23 @@ export function StayMap({ center, areas, cells, picking, onPick, style }: StayMa
     if (!g) return;
     g.clearLayers();
     for (const a of areas) {
-      g.addLayer(L.circle([a.lat, a.lng], { radius: a.radius, color: c.busy, weight: 1, opacity: 0.7, fillColor: c.busy, fillOpacity: 0.18, interactive: false }));
+      g.addLayer(L.circle([a.lat, a.lng], { radius: a.radius, stroke: false, fillColor: c.busy, fillOpacity: 0.22, interactive: false }));
     }
     for (const cell of cells) {
       const latlngs = cell.corners.map((p) => [p.lat, p.lng] as [number, number]);
       g.addLayer(
         L.polygon(latlngs, {
-          color: cell.mine ? c.ink : c.packed,
-          weight: cell.mine ? 2.5 : 0.5,
+          stroke: false,
           fillColor: c.packed,
           fillOpacity: 0.15 + 0.5 * cell.level,
           interactive: false,
         }),
       );
+      if (cell.mine) {
+        const lat = cell.corners.reduce((t, p) => t + p.lat, 0) / cell.corners.length;
+        const lng = cell.corners.reduce((t, p) => t + p.lng, 0) / cell.corners.length;
+        g.addLayer(L.circleMarker([lat, lng], { radius: 9, color: '#FFFFFF', weight: 3, fillColor: c.packed, fillOpacity: 1, interactive: false }));
+      }
     }
   }, [areas, cells, c]);
 

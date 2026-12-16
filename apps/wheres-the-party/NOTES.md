@@ -35,6 +35,10 @@ Copy rule from the owner: keep it short. One line, not three; don't explain what
 
 A college spring break reason lists the schools off for at least 3 days of your dates (or all of a shorter trip), e.g. "16 schools off: Florida, Illinois, ... +11 more"; tap for all. 36 schools' 2027 breaks in `src/data/schools.json`, from a roundup that cites each registrar (source `spring-break-schools-2027`). Next: more schools, and letting the count raise a beach's spring-break score.
 
+## Polish round (owner ask 2026-12-16: "make it launch-ready")
+
+From the owner's iPhone recording plus a fresh-eyes critic (verdict "almost"): top 8 places carry their rank as numbered pins matching the cards ("1 of 14"); other places are small dots (circles, not Apple balloons); cards lead with rank, name, tier and the key reason ("College spring break · 16 schools off"); first run asks "When are you free?" and starts on the spring break peak (Mar 13-19); the picker opens on your month and only Busy/Packed days get bars; place pages have Share, a real pin for your spot (bed icon) and a segmented Interested/Planning/Going; welcome shows the app's name, icon and a live top-3 example; large titles on Saved and About. Left from the critic: overlapping pins in Florida (clustering), SF Pro body text.
+
 ## How it works
 
 - **Dates**: any range in Feb 1 to Aug 31, 2027. Weeks (for saved answers) run Saturday to Friday (`src/domain/weeks.ts`).

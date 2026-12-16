@@ -4,5 +4,6 @@
 - 2026-12-15: Map-first redesign after the owner's feedback: full-screen map home with date pill, filters and swipeable cards; flight-search style range calendar with busyness per day; place page with the stay map as a hero. 37 unit tests, browser run rewritten for the new flow at two sizes and dark mode.
 - 2026-12-15: Trip reminders (one local nudge a month before each marked trip, switch in About) and a pass to shorten the app's text. 42 unit tests.
 - 2026-12-16: App record created; TestFlight 1.0.0 (221). Spring break reasons list the schools off on your dates (36 schools). Second TestFlight build requested.
+- 2026-12-16: Polish round toward launch (numbered pins, clearer cards, first-run date prompt, share, segmented answer, new welcome). Third TestFlight build requested.
 - Waiting on the owner: the App Store Connect app record (NOTES.md, "Owner actions"), then the first TestFlight playtest build.
 - Next: school break calendars; Ticketmaster weekly job; critic review of the map-first layout; Firebase community counts.

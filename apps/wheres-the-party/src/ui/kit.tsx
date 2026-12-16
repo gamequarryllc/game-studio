@@ -46,8 +46,8 @@ export function CertaintyTag({ certainty }: { certainty: Certainty }) {
   const { c } = useTheme();
   const confirmed = certainty === 'confirmed';
   return (
-    <View style={[styles.cert, { borderColor: confirmed ? c.ink : c.ink3, borderStyle: confirmed ? 'solid' : 'dashed' }]}>
-      <Text style={[type.caption, { color: confirmed ? c.ink : c.ink2, fontWeight: '600' }]}>{confirmed ? 'Confirmed' : 'Usual pattern'}</Text>
+    <View style={[styles.cert, { backgroundColor: confirmed ? c.ink : c.sunk }]}>
+      <Text style={[type.caption, { color: confirmed ? c.page : c.ink2, fontWeight: '600' }]}>{confirmed ? 'Confirmed' : 'Usual pattern'}</Text>
     </View>
   );
 }
@@ -115,7 +115,7 @@ export function Row({ title, subtitle, onPress, trailing, testID, last, destruct
 
 const styles = StyleSheet.create({
   tag: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6, alignSelf: 'flex-start' },
-  cert: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5, borderWidth: 1, alignSelf: 'flex-start' },
+  cert: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, alignSelf: 'flex-start' },
   chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 18, borderWidth: 1 },
   floating: { shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
   button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, paddingHorizontal: 18, borderRadius: 12 },

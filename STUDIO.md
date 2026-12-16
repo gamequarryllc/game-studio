@@ -240,6 +240,7 @@ Loads on a phone from the play link in landscape, touch controls work, the core 
 
 ## Block log (newest first; roll entries older than a week into one summary line)
 
+- 2026-12-16 wheres-the-party builder: polish round toward launch after the owner's TestFlight recording and a critic pass (almost): numbered pins matching cards, first-run date prompt, share, new welcome, segmented answer. Third playtest build requested.
 - 2026-12-16 wheres-the-party builder: owner idea from TestFlight: spring break reasons list the colleges off on your dates (36 schools' 2027 breaks). Second playtest build requested.
 - 2026-12-16 wheres-the-party builder: with the owner signed in, registered the app ID `com.gamequarry.wherestheparty` and created the App Store Connect record "Where's the Party"; added `testflight-request.json` for the first playtest upload (1.0.0).
 - 2026-12-15 wheres-the-party builder: **trip reminders** (one local notification a month before each marked trip, off switch in About) and shorter copy everywhere, both owner asks.

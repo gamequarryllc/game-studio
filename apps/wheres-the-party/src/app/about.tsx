@@ -31,7 +31,9 @@ export default function About() {
         <Switch
           testID="reminders"
           value={!doc.remindersOff}
-          trackColor={{ true: c.packed }}
+          trackColor={{ true: c.packed, false: c.sunk }}
+          thumbColor="#FFFFFF"
+          ios_backgroundColor={c.sunk}
           onValueChange={(on) => {
             store.update((d) => setRemindersOff(d, !on));
             if (on) void askPermission();

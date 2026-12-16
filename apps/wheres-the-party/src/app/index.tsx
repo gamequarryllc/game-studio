@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DESTINATIONS, PERIODS } from '@/domain/dataset';
 import { intentKey } from '@/domain/doc';
-import { labelPlaces } from '@/domain/labels';
 import { rankRange, type VibeFilter } from '@/domain/rank';
 import { nights, rangeLabel, weekStartOf } from '@/domain/weeks';
 import { tap } from '@/platform/haptics';
@@ -28,9 +27,12 @@ const VIBES: { key: VibeFilter; label: string }[] = [
   { key: 'nightlife', label: 'Nightlife' },
   { key: 'sports', label: 'Big games' },
 ];
-const US = { lat: 35.5, lng: -95, zoom: 3.4 };
+// The lower 48, framed so the beaches clear the cards along the bottom.
+const US = { lat: 32.5, lng: -96, zoom: 3.6 };
 
 const GAP = 10;
+// How many of the top places carry their rank on the map.
+const NUMBERED = 8;
 
 export default function Home() {
   const { c } = useTheme();
@@ -49,12 +51,18 @@ export default function Home() {
 
   const ranked = useMemo(() => rankRange(DESTINATIONS, PERIODS, start, end, vibe), [start, end, vibe]);
   const markers = useMemo(() => {
-    const labelled = labelPlaces(ranked.map(({ destination: d }) => ({ id: d.id, lat: d.lat, lng: d.lng, label: d.short ?? d.name })));
-    return ranked.map((r) => ({
+    // The top places carry their rank, the same number as their card; the one
+    // you're looking at also shows its name.
+    return ranked.map((r, i) => ({
         id: r.destination.id,
         lat: r.destination.lat,
         lng: r.destination.lng,
-        label: labelled.has(r.destination.id) || r.destination.id === selectedId ? (r.destination.short ?? r.destination.name) : undefined,
+        label:
+          r.destination.id === selectedId
+            ? `${i + 1}  ${r.destination.short ?? r.destination.name}`
+            : i < NUMBERED
+              ? String(i + 1)
+              : undefined,
         color: heatColor(r.tier, c),
         textColor: c.onHeat,
       }));
@@ -103,7 +111,7 @@ export default function Home() {
             <Icon name="calendar" size={20} color={c.packed} />
             <View style={{ flex: 1 }}>
               <Text style={[type.caption, { color: c.ink2, fontWeight: '600' }]}>When</Text>
-              <Text testID="when-label" style={[type.title, { color: c.ink }]} numberOfLines={1}>
+              <Text testID="when-label" style={[type.title, { color: c.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                 {rangeLabel(start, end)}
                 <Text style={[type.subhead, { color: c.ink2, fontWeight: '400' }]}>{n > 0 ? `  ·  ${n} nights` : '  ·  one day'}</Text>
               </Text>
@@ -152,7 +160,10 @@ export default function Home() {
                 key={item.destination.id}
                 ranked={item}
                 place={index + 1}
+                total={ranked.length}
                 width={cardWidth}
+                start={start}
+                end={end}
                 mine={doc.intents[intentKey(item.destination.id, weekStartOf(start))]?.level}
                 onPress={() => router.push({ pathname: '/place/[id]', params: { id: item.destination.id, start, end } })}
               />

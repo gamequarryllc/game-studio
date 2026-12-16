@@ -5,8 +5,8 @@ import { Platform, Text, View } from 'react-native';
 import type { DiscoverMapHandle, DiscoverMapProps } from './discoverTypes';
 import { type, useTheme } from './theme';
 
-// The home map on the iPhone: Apple Maps with muted streets. The busiest
-// places this week are label pills in their heat colour; the rest are dots.
+// The home map on the iPhone: Apple Maps with muted streets. The top places
+// for your dates are numbered pills in their heat colour; the rest are dots.
 // The web preview draws its own (DiscoverMap.web.tsx).
 
 export const DiscoverMap = forwardRef<DiscoverMapHandle, DiscoverMapProps>(function DiscoverMap({ markers, selectedId, initial, onMarkerPress, style }, ref) {
@@ -33,8 +33,10 @@ export const DiscoverMap = forwardRef<DiscoverMapHandle, DiscoverMapProps>(funct
         })),
     [markers, selectedId, c],
   );
+  // Places outside the top few are small heat-coloured dots (circles, which
+  // stay small, rather than Apple's balloon markers).
   const dots = useMemo(
-    () => markers.filter((m) => !m.label).map((m) => ({ id: m.id, coordinates: { latitude: m.lat, longitude: m.lng }, tintColor: m.color, systemImage: 'circle.fill' })),
+    () => markers.filter((m) => !m.label).map((m) => ({ id: m.id, center: { latitude: m.lat, longitude: m.lng }, radius: 45000, color: `${m.color}D9`, lineColor: '#FFFFFF', lineWidth: 1.5 })),
     [markers],
   );
 
@@ -52,12 +54,11 @@ export const DiscoverMap = forwardRef<DiscoverMapHandle, DiscoverMapProps>(funct
       style={style}
       cameraPosition={start}
       annotations={annotations}
-      markers={dots}
+      circles={dots}
       colorScheme={AppleMaps.MapColorScheme.AUTOMATIC}
       properties={{ mapType: AppleMaps.MapType.STANDARD, isTrafficEnabled: false, selectionEnabled: false, emphasis: 'MUTED' as never }}
       uiSettings={{ compassEnabled: false, scaleBarEnabled: false, togglePitchEnabled: false, myLocationButtonEnabled: false }}
       onAnnotationClick={(a) => a.id && onMarkerPress(a.id)}
-      onMarkerClick={(m) => m.id && onMarkerPress(m.id)}
     />
   );
 });

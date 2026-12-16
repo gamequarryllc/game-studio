@@ -7,7 +7,7 @@ import { type, useTheme } from './theme';
 
 // Apple Maps on the iPhone. Popular areas are soft circles; heat cells are
 // coral squares whose strength follows how many pins they hold; your own
-// cell has a navy outline. The web preview draws its own: StayMap.web.tsx.
+// pin is a coral map pin. The web preview draws its own: StayMap.web.tsx.
 
 function alpha(hex: string, a: number): string {
   const n = Math.round(Math.max(0, Math.min(1, a)) * 255)
@@ -26,9 +26,8 @@ export function StayMap({ center, areas, cells, picking, onPick, style }: StayMa
         id: `area-${i}`,
         center: { latitude: a.lat, longitude: a.lng },
         radius: a.radius,
-        color: alpha(c.busy, 0.18),
-        lineColor: alpha(c.busy, 0.7),
-        lineWidth: 1,
+        color: alpha(c.busy, 0.22),
+        lineWidth: 0,
       })),
     [areas, c],
   );
@@ -39,9 +38,25 @@ export function StayMap({ center, areas, cells, picking, onPick, style }: StayMa
         id: cell.cell,
         coordinates: cell.corners.map((p) => ({ latitude: p.lat, longitude: p.lng })),
         color: alpha(c.packed, 0.15 + 0.5 * cell.level),
-        lineColor: cell.mine ? c.ink : alpha(c.packed, 0.8),
-        lineWidth: cell.mine ? 2.5 : 0.5,
+        lineWidth: 0,
       })),
+    [cells, c],
+  );
+
+  // Your own pin is a real map pin at the middle of your area.
+  const markers = useMemo(
+    () =>
+      cells
+        .filter((cell) => cell.mine)
+        .map((cell) => ({
+          id: 'mine',
+          coordinates: {
+            latitude: cell.corners.reduce((t, p) => t + p.lat, 0) / cell.corners.length,
+            longitude: cell.corners.reduce((t, p) => t + p.lng, 0) / cell.corners.length,
+          },
+          tintColor: c.packed,
+          systemImage: 'bed.double.fill',
+        })),
     [cells, c],
   );
 
@@ -59,6 +74,7 @@ export function StayMap({ center, areas, cells, picking, onPick, style }: StayMa
       cameraPosition={start}
       circles={circles}
       polygons={polygons}
+      markers={markers}
       colorScheme={AppleMaps.MapColorScheme.AUTOMATIC}
       properties={{ mapType: AppleMaps.MapType.STANDARD, isTrafficEnabled: false, selectionEnabled: false, emphasis: 'MUTED' as never }}
       uiSettings={{ compassEnabled: false, scaleBarEnabled: false, togglePitchEnabled: false, myLocationButtonEnabled: false }}

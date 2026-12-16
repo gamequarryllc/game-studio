@@ -21,13 +21,24 @@ function heat(): Map<string, number> {
   return cachedHeat;
 }
 
-export function Calendar({ start, end, onPick }: { start: string; end: string | null; onPick: (day: string) => void }) {
+export function Calendar({
+  start,
+  end,
+  onPick,
+  onMonthLayout,
+}: {
+  start: string;
+  end: string | null;
+  onPick: (day: string) => void;
+  /** Where each month starts, so the picker can open on your month. */
+  onMonthLayout?: (month: number, y: number) => void;
+}) {
   const { c } = useTheme();
   const levels = useMemo(() => heat(), []);
   return (
     <View>
       {MONTHS.map((m) => (
-        <View key={m} style={{ marginBottom: 22 }} testID={`month-${m}`}>
+        <View key={m} style={{ marginBottom: 22 }} testID={`month-${m}`} onLayout={(e) => onMonthLayout?.(m, e.nativeEvent.layout.y)}>
           <Text style={[type.heading, { color: c.ink, marginBottom: 8, marginLeft: 4 }]}>{`${MONTH_NAMES[m - 1]} 2027`}</Text>
           <View style={styles.row}>
             {WEEKDAYS.map((w, i) => (
@@ -43,7 +54,8 @@ export function Calendar({ start, end, onPick }: { start: string; end: string | 
                 const h = levels.get(day) ?? 0;
                 const isEnd = day === start || day === end;
                 const inside = end !== null && day > start && day < end;
-                const color = h > 0.7 ? c.packed : h > 0.4 ? c.busy : c.buzz;
+                // Only busy days get a bar, so the bars mean something.
+                const color = h > 0.7 ? c.packed : h > 0.4 ? c.busy : null;
                 return (
                   <Pressable
                     key={day}
@@ -58,7 +70,7 @@ export function Calendar({ start, end, onPick }: { start: string; end: string | 
                     {inside ? <View style={[styles.band, { backgroundColor: c.sunk }]} /> : null}
                     <View style={[styles.day, isEnd && { backgroundColor: c.ink }]}>
                       <Text style={[type.subhead, { color: isEnd ? c.page : c.ink, fontWeight: isEnd ? '700' : '500' }]}>{Number(day.slice(8, 10))}</Text>
-                      <View style={[styles.heat, { backgroundColor: color, width: 6 + 16 * h, opacity: isEnd ? 0.95 : 0.85 }]} />
+                      <View style={[styles.heat, { backgroundColor: color ?? 'transparent', width: 6 + 16 * h, opacity: isEnd ? 0.95 : 0.85 }]} />
                     </View>
                   </Pressable>
                 );

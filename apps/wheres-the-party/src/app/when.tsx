@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { nights, rangeLabel } from '@/domain/weeks';
@@ -19,6 +19,16 @@ export default function When() {
   const [start, setStart] = useState(current.start);
   const [end, setEnd] = useState<string | null>(current.end);
 
+  // Open on the month your dates are in, not on February.
+  const scroller = useRef<ScrollViewInstance>(null);
+  const [openMonth] = useState(() => Number(current.start.slice(5, 7)));
+  const scrolled = useRef(false);
+  const onMonthLayout = (m: number, y: number) => {
+    if (m !== openMonth || scrolled.current) return;
+    scrolled.current = true;
+    scroller.current?.scrollTo({ y: Math.max(0, y - 8), animated: false });
+  };
+
   const pick = (day: string) => {
     if (end === null && day >= start) setEnd(day);
     else {
@@ -35,7 +45,6 @@ export default function When() {
         {[
           ['Packed', c.packed],
           ['Busy', c.busy],
-          ['Some buzz', c.buzz],
         ].map(([label, color]) => (
           <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <View style={{ width: 14, height: 4, borderRadius: 2, backgroundColor: color }} />
@@ -43,8 +52,8 @@ export default function When() {
           </View>
         ))}
       </View>
-      <ScrollView contentContainerStyle={{ padding: PAD - 8, paddingTop: 16, paddingBottom: 140 }}>
-        <Calendar start={start} end={end} onPick={pick} />
+      <ScrollView ref={scroller} contentContainerStyle={{ padding: PAD - 8, paddingTop: 16, paddingBottom: 140 }}>
+        <Calendar start={start} end={end} onPick={pick} onMonthLayout={onMonthLayout} />
       </ScrollView>
       <View style={[styles.foot, { backgroundColor: c.glass, borderTopColor: c.rule, paddingBottom: insets.bottom + 14 }]}>
         <Text testID="when-summary" style={[type.subhead, { color: c.ink, flex: 1 }]} numberOfLines={2}>

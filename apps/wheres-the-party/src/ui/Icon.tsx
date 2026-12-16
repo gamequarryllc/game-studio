@@ -20,9 +20,7 @@ const ICONS = {
   trash: { ios: 'trash', web: 'delete' },
   hand: { ios: 'hand.raised.fill', web: 'privacy_tip' },
   people: { ios: 'person.3.fill', web: 'groups' },
-  tabWeeks: { ios: 'calendar', web: 'calendar_month' },
-  tabSaved: { ios: 'bookmark.fill', web: 'bookmark' },
-  tabAbout: { ios: 'info.circle.fill', web: 'info' },
+  share: { ios: 'square.and.arrow.up', web: 'ios_share' },
 } as const satisfies Record<string, Pair>;
 
 export type IconName = keyof typeof ICONS;
