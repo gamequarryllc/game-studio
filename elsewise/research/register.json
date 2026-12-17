@@ -2612,7 +2612,7 @@
       "id": "lasting-knob",
       "area": "Personas",
       "finding": "Rounds 43-44's analysts (user A, de-identified view) ranked the owner's interests first because they come back month after month through the whole year and go deeper each time, while each persona's take on an interest ended when the persona retired (2 to 9 months); the next persona on the same topic started over. People keep leisure activities for years: in a Swedish panel followed for 34 years (1968-2002, 495 people), taking part in an activity 10 and 34 years earlier predicted taking part later (Agahi, Ahacic & Parker 2006).",
-      "ourValue": "Round 45 arm (personas.js LASTING, off in the app): a retiring persona hands the interest it sat on most (not one of the user's own starting interests) to the persona that replaces it, with the names it read, its earlier searches and its sitting count. The new persona keeps it at the weight of its own strongest interest, already grown in; if it can't have it (age band, blocked, the user's own or real interests) the interest ends there. One interest per retirement (carry 1). In the simulator the handed-on rows carry the first persona's line (thread), and the writer bench continues that persona's earlier searches on it. In round 45's four simulated years 3-4 interests were handed on per year, each becoming one of the install's top three interests and spanning 230-332 days.",
+      "ourValue": "Round 45 arm, rejected (personas.js LASTING, off in the app): a retiring persona hands the interest it sat on most (not one of the user's own starting interests) to the persona that replaces it, with the names it read, its earlier searches and its sitting count. The new persona keeps it at the weight of its own strongest interest, already grown in; if it can't have it (age band, blocked, the user's own or real interests) the interest ends there. One interest per retirement (carry 1). In the simulator the handed-on rows carry the first persona's line (thread), and the writer bench continues that persona's earlier searches on it. In round 45's four simulated years 3-4 interests were handed on per year, each becoming one of the install's top three interests and spanning 230-332 days.",
       "kind": "assumption",
       "sources": [
         {
@@ -2620,7 +2620,7 @@
           "url": "https://doi.org/10.1093/geronb/61.6.S340"
         }
       ],
-      "verified": "Agahi et al. 2006 abstract read 2026-12-17 (no share of activities kept is given there). Which interest, how many and its weight are ours. Not yet judged.",
+      "verified": "Agahi et al. 2006 abstract read 2026-12-17 (no share of activities kept is given there). Which interest, how many and its weight are ours. Round 45 (user A, 12-month view, against round 46 on the same typing code): rejected; hide 8 of 8 (J up to +0.16 against +0.02), mask 2 of 4 against 4 of 4 on the same analyst prompts (rank AUC 0.62 against 0.52).",
       "usedIn": [
         {
           "file": "extension/engine/personas.js",

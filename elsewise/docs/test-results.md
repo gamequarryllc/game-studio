@@ -525,3 +525,18 @@ No new knob: the setup kept for user A so far (re-finds on, round 46; everyday a
 - Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 58% (owner 3%), minutes between searches in a sitting 1.6 against 4.8, with digits 13% (1%), all lower case 100% (96%), half-typed fragments of 3 letters or fewer 5% (15%). The last two come from the thin history: 7 searches give no measured half-typed share and all of them were lower case.
 - Decision: the kept setup holds for user B (hide passes; mask is flat and still under the gate's 4 of 5).
 - Next: for thin histories, casing and half-typed starts fall back toward population shares, as typos already do, once a population source is found; round 45 for user A when its writes land.
+
+### Round 45 (2026-12-17, frozen at 372674e, judges d068235): some fake interests last all year (user A)
+One knob: a retiring persona hands the interest it sat on most to the persona that replaces it, with what it had read and searched, so the new persona carries it on (personas.js LASTING, research; off in the app). In the four simulated years 3-4 interests were handed on per year, each became one of the install's top three and ran 230-332 days. New written searches (the handed-on sittings continue the first persona's searches), typed with re-finds on, against round 46 (S46) on the same typing code (its typed files rebuilt byte for byte). Draws 3, 5, 7, 9, judged one by one as each write landed; 8 strict judges, then 4 analysts (not promising, so no second 4).
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check |
+|---|---|---|---|---|---|
+| round 46 baseline (S46), same 4 analyst prompts | 7 of 7 | 4 of 4 | 25% | 0.52 | 2 of 4 |
+| interests handed on | 8 of 8 | 2 of 4 | 40% | 0.62 | 1 of 4 |
+
+- Judged: all 12 prompts; no judge was stopped by the safety filter.
+- Strict judges: all 8 passed, but higher than the baseline's (J -0.05 to +0.16, against -0.05 to +0.02); on two draws the judges caught 9-16% of the fakes.
+- Analysts: 2 of 4 passed, against 4 of 4 on the baseline's same prompts. One draw improved a lot (rank AUC 0.25 against 0.62), two got worse (0.69 against 0.38; 0.96 against 0.56). Analysts built one person's story from the owner's own free-wording searches and ranked the topics that fit it first; long-running fake interests did not join that story, and tightly themed clusters of navigational names and short storylines still read as decoys.
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 61% (owner 3%), minutes between searches in a sitting 1.2 against 4.8, between 2 and 8 a.m. 14% (0%), between 9 a.m. and 5 p.m. 27% (54%).
+- Decision: rejected; LASTING stays off (code kept for later rounds).
+- Next: user A re-check of the account checks with the pre-ship data fixes (typing only, same writes as round 46); then a fresh set of user A writes with the writer tell-fix (no service names that exist only outside the US) as a repeat run of the kept setup. Round 48 (user B: no one-off side topics) is on the VM.
