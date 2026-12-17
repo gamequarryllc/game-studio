@@ -292,3 +292,14 @@ Judges who named a place clash dropped from about 8 to 1.
 **Choice.** A persona's search starts the closest way Elsewise can copy. It counts, on your computer, your own right-click and pasted searches, your searches typed in the address bar, and your searches on the engine's home page. It copies the right-click and pasted ones with the browser's search call. The rest it types on the engine's home page, which at least sends real keystrokes and suggestion requests the way the address bar does. With little history it assumes right-click and pasted searches are few. With no way to type, it always uses the browser's call instead of a bare results address. Only personas whose engine is your browser's default start this way; the others search their own engine directly. A search typed into Chrome's address bar can't be copied by any extension, so someone with the full search addresses could still tell most fake searches from yours. The window opens at the size of your own browser window and follows it when a sitting starts. It stays visible by default, behind your other windows: a minimized window's pages tell sites nobody can see them. You can still hide it, with a warning that this slightly weakens your cover; while hidden, personas keep searching and opening pages but don't type, scroll or click.
 
 **Lesson.** Hiding a person also means hiding the machinery. A detail no analyst reads, like how a search arrives or a window's size, can still mark every fake search the same way.
+
+## 29. Re-finds are back (2026-12-17, round 46)
+
+**Problem.** Real people look up the same few things again: a site they use, a product they're still weighing. In the year-long view the judges read, our test user repeated an earlier search about one time in six, the personas about one in twenty. Analysts read repeats like that as a sign of a real, ongoing interest. Re-finds had been off since round 26 (entry 21), when they didn't help.
+
+**Evidence.** Round 46 turned them back on, with everything else frozen and the same written searches as round 44. Strict judges still missed the fakes 7 of 7 times. Analysts missed the person's true interests 6 of 8 times, against 3 of 8 before, and ranked the real interests lower on average (rank score 0.54 against 0.63, where 0.5 is a coin toss). The gain was uneven: clear on two of the four simulated years, slightly worse on the other two.
+
+**Choice.** Re-finds are on again: now and then a persona's sitting is one search it made days or weeks earlier, mostly a short name, never more often than you repeat your own searches.
+
+**Lesson.** A setting that didn't help in one setup can help in another. Round 26's personas had no jobs or everyday accounts; with those, a persona that also comes back to its own searches looks more like one person's life.
+

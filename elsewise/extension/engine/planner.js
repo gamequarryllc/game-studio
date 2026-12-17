@@ -25,10 +25,12 @@ const DAY = 24 * 60 * MIN;
 export const REFIND = {
   // Round 26: re-finds on against off, on a frozen commit with the same
   // written searches (12-month view, 32 judges each): hide 13/16 both, mask
-  // 5/16 on vs 6/16 off (stricter rule 4/16 vs 8/16). Every 12-month round
-  // since 21 ran with re-finds off, so off is what passed. Research setting:
-  // type.mjs --refind.
-  on: false,
+  // 5/16 on vs 6/16 off (stricter rule 4/16 vs 8/16), so they went off.
+  // Round 46 (judge set v1.1, with jobs and account checks, user A): the
+  // owner repeated earlier searches 16% of the time in the judges' view, the
+  // personas 4%. Re-finds on: hide 7/7, mask 6/8 against 3/7 (rank AUC 0.54
+  // against 0.63). On again. Control: type.mjs --no-refind.
+  on: true,
   minGapDays: 2, // within a day or two a repeat is the same errand (Teevan et al. 2007)
   shortWords: 2, // a navigational repeat is a name or two
   shortShare: 0.8, // Sanderson & Dumais 2007: ~80% of repeats navigational

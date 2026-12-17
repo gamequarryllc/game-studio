@@ -27,7 +27,7 @@ const typeSeed = seedAt >= 0 ? args.splice(seedAt, 2)[1] : '';
 const noTyposAt = args.indexOf('--no-typos'); // control: page names only, no typing
 const noTypos = noTyposAt >= 0 && args.splice(noTyposAt, 1).length > 0;
 const noRefindAt = args.indexOf('--no-refind'); // control: no re-finding (before round 20)
-// --refind: research only (round 26). Re-finds are off in the app since round 26 (planner.js REFIND.on).
+// --refind: changes nothing since round 46 (re-finds on in the app again, planner.js REFIND.on); --no-refind is the control.
 if (args.includes('--refind')) REFIND.on = true;
 // Half-typed site names at the user's own share (planner.js FRAGMENTS, on
 // since round 31). --no-fragments: control (before round 31). --fragments is

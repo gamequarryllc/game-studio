@@ -38,12 +38,12 @@ test('a re-find is an earlier search on the interest, days old, short ones first
   const share = f / (f + (1 - f) * m);
   assert.ok(share > 0.07 && share < 0.13, `share ${share}`);
   assert.equal(REFIND.minGapDays, 2);
-  assert.equal(REFIND.on, false, 'round 26: re-finds off in the app');
+  assert.equal(REFIND.on, true, 'round 46: re-finds on in the app again');
 });
 
 test('a planned re-find is one search, never above the user\'s own repeat share, and leaves the written session queued', () => {
   const was = REFIND.on;
-  REFIND.on = true; // research setting (off in the app since round 26)
+  REFIND.on = true; // on in the app since round 46
   try {
     const p = generatePersona(data, { now: now - 40 * DAY, seed: 31, blocked });
     const session = { queries: ['fresh pick'], at: now };
@@ -144,7 +144,7 @@ test('a round of familiar sites: short earlier searches, days old, one per other
 
 test('with rounds the re-find share of searches still follows the user\'s own', () => {
   const was = REFIND.on;
-  REFIND.on = true; // research setting (off in the app since round 26)
+  REFIND.on = true; // on in the app since round 46
   try {
     const p = generatePersona(data, { now: now - 40 * DAY, seed: 32, blocked });
     const hist = () => [['old favourite', now - 15 * DAY]];

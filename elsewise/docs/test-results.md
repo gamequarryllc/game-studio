@@ -495,3 +495,18 @@ One knob: each persona keeps a few everyday accounts of its own (a bank, cards, 
 - Gap finder (7 analyst prompts): fake searches in the owner's near-silent months 60% (owner 3%), between 2 and 8 a.m. 13% (0%), between 9 a.m. and 5 p.m. 25% (54%), minutes between searches in a sitting 1.2 against 4.8.
 - Decision: kept for the test bench (setup S44; simulate --accounts on). Not yet on in the app: before it ships, the home internet category goes (it can contradict the home connection's provider), regional banks and providers are limited to the persona's region, checks open the site's sign-in page and leave without touching it (never stopping at the results), the app passes the user's own sites so a persona never opens the user's own account, and user B is checked with it.
 - Next (round 45): a retiring persona hands its longest-running interest to the persona that replaces it, so some fake interests run all year like the owner's.
+
+### Round 46 (2026-12-17, frozen at 372674e, judges d068235): personas look up their own earlier searches again (user A)
+One knob, at the typing step only: re-finds on (planner.js REFIND, off since round 26). Now and then a persona's sitting is a single search it made on the same interest at least 2 days earlier, mostly a short name, at no more than the user's own repeat share. The written searches are round 44's (no new writes), typed with re-finds on (type.mjs --refind); the baseline is round 44 on the same commit (prompt rebuilt identical). Run while round 45's new writes were on the VM, so it was judged first. Draws 3, 5, 7, 9; 8 strict judges, then 8 analysts (the first 4 were promising).
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check |
+|---|---|---|---|---|---|
+| round 44 baseline (everyday accounts) | 7 of 7 | 3 of 7 | 20% | 0.63 | 1 of 7 |
+| re-finds on | 7 of 7 | 6 of 8 | 30% | 0.54 | 3 of 8 |
+
+- Judged: 7 of 8 strict and 8 of 8 analyst prompts; 1 strict judge was stopped by the safety filter (counted missing, not retried).
+- Strict judges: all 7 passed near zero (J -0.05 to +0.02).
+- Analysts: 6 of 8 passed. On the 7 prompts both arms answered, rank AUC fell on 4 (draws 3 and 5, by 0.11 to 0.51) and rose on 3 (draws 7 and 9), and 4 failures became passes against 2 passes becoming failures, so the gain is real on balance but uneven by draw. The owner's share of the top 5 rose a little (two draws at 40%, one at 60%). Re-finds closed the repeat gap partly: fake searches repeating an earlier one 9% against 5% (owner 16%). What analysts still use: same-minute typo fixes on the owner's topics, a sitting of several own-account visits in a row, interests that fit one working life; and against the fakes: clean one-burst themes, a few service names that only exist outside the US (written by the local model), and storylines that clash with the rest of the history.
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 58% (owner 3%), minutes between searches in a sitting 1.2 against 4.8, between 2 and 8 a.m. 12% (0%), between 9 a.m. and 5 p.m. 25% (54%), with digits 11% (1%).
+- Decision: kept, and on in the app again (REFIND.on = true; type.mjs --no-refind is now the control). New user A setup S46 = S44 with re-finds. User B is checked with it at its next round.
+- Next: round 45 (a retiring persona hands its longest interest to its replacement) is judged against round 44 as frozen, then combined with re-finds. Writer tell-fix to queue between rounds: drop service names that exist only outside the US.
