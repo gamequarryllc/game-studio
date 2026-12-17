@@ -510,3 +510,18 @@ One knob, at the typing step only: re-finds on (planner.js REFIND, off since rou
 - Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 58% (owner 3%), minutes between searches in a sitting 1.2 against 4.8, between 2 and 8 a.m. 12% (0%), between 9 a.m. and 5 p.m. 25% (54%), with digits 11% (1%).
 - Decision: kept, and on in the app again (REFIND.on = true; type.mjs --no-refind is now the control). New user A setup S46 = S44 with re-finds. User B is checked with it at its next round.
 - Next: round 45 (a retiring persona hands its longest interest to its replacement) is judged against round 44 as frozen, then combined with re-finds. Writer tell-fix to queue between rounds: drop service names that exist only outside the US.
+
+### Round 47 (2026-12-17, commit 7488133, judges d068235): user B check of the kept setup
+No new knob: the setup kept for user A so far (re-finds on, round 46; everyday account checks with the pre-ship data fixes: no home internet, no regional banks), run for the new-user case. Same written searches as user B's round 43 baseline (the account checks add no writes, and the main simulated year is byte for byte the same); typed with the thin laptop style. Account checks came to 11-14% of persona searches. The baseline is round 43 user B, typed at an earlier commit (re-typing it now differs by one search in one draw), so this compares against the gate and round 43's numbers rather than a rebuilt baseline. Draws 3, 5, 7, 9; 8 strict judges and 8 analysts.
+
+| User B, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check |
+|---|---|---|---|---|---|
+| round 43 baseline | 6 of 7 | 5 of 8 | 28% | 0.62 | 4 of 8 |
+| kept setup (re-finds + account checks) | 8 of 8 | 4 of 8 | 25% | 0.59 | 4 of 8 |
+
+- Judged: all 16 prompts; no judge was stopped by the safety filter.
+- Strict judges: all 8 passed (J -0.05 to +0.04); round 43's one failure (draw 7) passed this time.
+- Analysts: 4 of 8 passed, against 5 of 8; the owner's share of the top 5 and rank AUC were a little lower on average. Draw 7 failed with both analysts again, as in round 43. The kept setup neither helps nor hurts the new user much.
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 58% (owner 3%), minutes between searches in a sitting 1.6 against 4.8, with digits 13% (1%), all lower case 100% (96%), half-typed fragments of 3 letters or fewer 5% (15%). The last two come from the thin history: 7 searches give no measured half-typed share and all of them were lower case.
+- Decision: the kept setup holds for user B (hide passes; mask is flat and still under the gate's 4 of 5).
+- Next: for thin histories, casing and half-typed starts fall back toward population shares, as typos already do, once a population source is found; round 45 for user A when its writes land.
