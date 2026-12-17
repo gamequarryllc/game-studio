@@ -7,6 +7,7 @@ import { api } from './api.js';
 import { queryFromUrl, measureStyle, matchTopics, dayDispersion, fixShare, hourProfile, singleShare, SEARCH_HOURS_MIN, titleMin, fragmentShare, hostLabels, searchGaps, activeWeeks } from '../engine/userStyle.js';
 import { ownActivity } from '../engine/budget.js';
 import { entryShare } from '../engine/entry.js';
+import { accountHostOf } from '../engine/personas.js';
 
 export async function cleanHistory(urls, sessionStartedAt) {
   if (!api.history) return 0;
@@ -120,4 +121,31 @@ export async function measureUserStyle(installedAt, previous, now = Date.now(), 
   } catch {
     return previous || null;
   }
+}
+
+/**
+ * ACCOUNTS: times of your visits in the last 90 days to the given provider
+ * sites (accounts.json), from the browser history: { host: [times] }. The
+ * noise tab's own loads are told apart afterwards (personas.js
+ * ownAccountHosts). Nothing else of the history is read or kept. Null if
+ * the history can't be read.
+ */
+export async function accountSiteVisits(hosts, now = Date.now()) {
+  if (!api.history) return null;
+  const since = now - 90 * 864e5;
+  const out = {};
+  try {
+    for (const host of hosts) {
+      const items = await api.history.search({ text: host, startTime: since, maxResults: 50 });
+      const times = [];
+      for (const it of items) {
+        if (accountHostOf(it.url, [host]) !== host) continue;
+        for (const v of await api.history.getVisits({ url: it.url })) if (v.visitTime >= since) times.push(v.visitTime);
+      }
+      if (times.length) out[host] = times;
+    }
+  } catch {
+    return null;
+  }
+  return out;
 }

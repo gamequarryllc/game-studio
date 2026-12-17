@@ -2640,6 +2640,34 @@
         }
       ],
       "added": "2026-12-17"
+    },
+    {
+      "id": "accounts-runtime",
+      "area": "Accounts",
+      "finding": "Threat map round 12: a search for a site's name that never opens the site is not how people use such searches, and a persona must never land in the user's own signed-in account (saved-password fill). The guardrails already refuse any link with login, sign-in, /auth or /account in its address.",
+      "ourValue": "App wiring for ACCOUNTS (still off): an account check clicks the first result on the site it searched for (a typo or half-typed start gets no click), reads it, follows no link. The user's own provider sites are read from the last 90 days of browser history once a day (ACCOUNT_REREAD_MS, ours); a visit within 3 minutes of a noted noise-tab load on that site counts as the persona's (ACCOUNT_SLACK_MS, ours); noise loads are noted for 100 days, at most 300 a site (ours). Without a readable history, no click-through. A retiring persona's accounts go to the persona that replaces it.",
+      "kind": "tuning",
+      "sources": [],
+      "verified": "wiring checked 2026-12-17 by unit tests (tests/accounts.test.mjs); simulator and typing outputs byte-identical with it; an end-to-end run with the knob on is still to do before ACCOUNTS.on",
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "export function ownAccountHosts"
+        },
+        {
+          "file": "extension/runtime/history.js",
+          "symbol": "export async function accountSiteVisits"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "async function ownAccountsNow"
+        },
+        {
+          "file": "extension/content/page.js",
+          "symbol": "task.onlyHosts"
+        }
+      ],
+      "added": "2026-12-17"
     }
   ]
 }

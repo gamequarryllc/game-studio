@@ -650,13 +650,17 @@ export function planSession(persona, data, rng, opts = {}) {
     return typed;
   };
   // An account check: the persona's habitual search for each site it visits,
-  // typed like a written search. No pages yet: the app does not tell the
-  // planner the user's own sites (opts.ownHosts), and a persona must never
-  // open the user's own signed-in account, so it stops at the results.
+  // typed like a written search, then a click through to that site
+  // (accountSites: lowercased search -> its site; a typo or half-typed
+  // start has none, so its results get no click). Only when the caller
+  // passed the user's own sites (opts.ownHosts), which accountsFor never
+  // picks, so a persona never opens the user's own signed-in account;
+  // without them it stops at the results.
   if (kind === 'account') {
     const qs = accountQueries(rng, accounts, persona.accountsKey || persona.id).filter((q) => !isBlocked(q, blocked)).slice(0, Math.max(1, max));
     if (!qs.length) return null;
-    return finish(qs, typeOut(qs, qs.length + 1, true), { learnKey: null, accountQueries: qs, accounts: accounts.filter((a) => a.queries.some((q) => qs.includes(q))).map((a) => a.id), maxPages: opts.ownHosts ? qs.length : 0 });
+    const sites = Object.fromEntries(qs.map((q) => [q.toLowerCase(), accounts.find((a) => a.queries.includes(q))?.host]).filter(([, h]) => h));
+    return finish(qs, typeOut(qs, qs.length + 1, true), { learnKey: null, accountQueries: qs, accounts: accounts.filter((a) => a.queries.some((q) => qs.includes(q))).map((a) => a.id), maxPages: opts.ownHosts ? qs.length : 0, ...(opts.ownHosts ? { accountSites: sites } : {}) });
   }
   // A session the on-device language model wrote for this persona and
   // interest, when one is ready (engine/written.js). No template restyling,

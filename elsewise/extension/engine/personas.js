@@ -190,6 +190,46 @@ export function takeAccounts(persona, freed) {
   if (freed.length) persona.accountsKey = freed.shift();
 }
 
+/** Every provider site in accounts.json. */
+export function accountHosts(data) {
+  return [...new Set((data?.accounts || []).flatMap((c) => (c.providers || []).map((p) => p.host)).filter(Boolean))];
+}
+
+/** The provider site a URL is on (the host itself or one of its subdomains), or null. */
+export function accountHostOf(url, hosts) {
+  let h;
+  try {
+    h = new URL(url).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  return hosts.find((x) => h === x || h.endsWith(`.${x}`)) || null;
+}
+
+/**
+ * Which provider sites the user goes to themselves, so personas never pick
+ * them (accountsFor ownHosts): a site with a visit in the browser history
+ * that no persona made. visits: { host: [visit times] } from the history;
+ * noise: { host: [times] } noted when the noise tab loaded a page there. A
+ * visit within ACCOUNT_SLACK_MS of a noted load counts as the persona's.
+ */
+export const ACCOUNT_SLACK_MS = 3 * 60 * 1000;
+export function ownAccountHosts(visits, noise = {}) {
+  const out = new Set();
+  for (const [host, times] of Object.entries(visits || {})) {
+    const ours = noise?.[host] || [];
+    if (times.some((t) => !ours.some((n) => Math.abs(n - t) <= ACCOUNT_SLACK_MS))) out.add(host);
+  }
+  return out;
+}
+
+/** Note a noise-tab load on a provider site (kept 100 days, at most 300 per site). */
+export function noteAccountVisit(noted, host, now) {
+  const out = noted || {};
+  out[host] = [...(out[host] || []).filter((t) => now - t < 100 * 864e5), now].slice(-300);
+  return out;
+}
+
 /**
  * A persona that retires leaves its job to the next employed persona, so an
  * account shows a few steady jobs over a year, not a new one every few

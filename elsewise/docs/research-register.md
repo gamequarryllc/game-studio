@@ -4,7 +4,7 @@
 
 Every behaviour number Elsewise uses, where it comes from and how strong the evidence is. The data lives in [`research/register.json`](../research/register.json); change it in the same commit as any behaviour number.
 
-**105 entries:** 13 study, 11 derived, 49 tuning, 25 assumption, 7 proposal.
+**106 entries:** 13 study, 11 derived, 50 tuning, 25 assumption, 7 proposal.
 
 **Kinds:** *study*: Number taken directly from a published study. *derived*: Computed from study numbers (interpolated, rescaled or combined). The method is in 'ourValue'. *tuning*: Our own starting value, informed by a study's direction but not its numbers. To be tuned against M4 and the adversary harness. *assumption*: A modelling choice with no direct data. Highest priority to test. *proposal*: A target or threshold we set for ourselves (metrics, gates). Pending sign-off or pre-registration.
 
@@ -215,7 +215,13 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 |---|---|---|---|---|---|---|
 | **noise-window-size** | Results pages read the window's inner size (Google search addresses can carry biw and bih, and page scripts read innerWidth). Threat map 2026-12-15: in watch mode every noise sitting ran in a 1180 x 820 window, the same in every sitting and unlike the owner's own window. | noiseWindow.js: watch mode opens the noise window at the size of the owner's focused browser window (else the biggest normal or maximized one; incognito and minimized windows don't count) and re-matches it when a sitting starts, unless the owner resized the noise window by hand. 1180 x 820 (FALLBACK_SIZE) only when no window of the owner's can be read. Only window sizes are read, never tabs. Hidden mode is unchanged (minimized). | assumption | _none_ | Unit-tested 2026-12-15 (tests/entry.test.mjs). Not judged (the judges see queries and times only). | `extension/runtime/noiseWindow.js`, `extension/runtime/noiseWindow.js`, `extension/runtime/engine.js` |
 
+## Accounts
+
+| What | Finding | Elsewise uses | Kind | Source | Verified | Code |
+|---|---|---|---|---|---|---|
+| **accounts-runtime** | Threat map round 12: a search for a site's name that never opens the site is not how people use such searches, and a persona must never land in the user's own signed-in account (saved-password fill). The guardrails already refuse any link with login, sign-in, /auth or /account in its address. | App wiring for ACCOUNTS (still off): an account check clicks the first result on the site it searched for (a typo or half-typed start gets no click), reads it, follows no link. The user's own provider sites are read from the last 90 days of browser history once a day (ACCOUNT_REREAD_MS, ours); a visit within 3 minutes of a noted noise-tab load on that site counts as the persona's (ACCOUNT_SLACK_MS, ours); noise loads are noted for 100 days, at most 300 a site (ours). Without a readable history, no click-through. A retiring persona's accounts go to the persona that replaces it. | tuning | _none_ | wiring checked 2026-12-17 by unit tests (tests/accounts.test.mjs); simulator and typing outputs byte-identical with it; an end-to-end run with the knob on is still to do before ACCOUNTS.on | `extension/engine/personas.js`, `extension/runtime/history.js`, `extension/runtime/engine.js`, `extension/content/page.js` |
+
 ## To do
 
 - Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, lowercase-searches, interest-depth-stages, suggestion-rate, written-session-queue, pace-after-install, named-session-openers, typo-retry, off-hours-when-user-active, writer-repeat-cap, persona-interest-count, storyline-once-per-year, style-capital-first, writer-year-window, fragment-lengths, search-gap-draw, arc-session-share, search-entry, noise-window-size, accounts-knob, accounts-providers, lasting-knob.
-- Cited but not yet re-read in the original: 21 of 105.
+- Cited but not yet re-read in the original: 21 of 106.

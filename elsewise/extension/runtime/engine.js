@@ -10,10 +10,10 @@ import { extractNames, rememberNames, rememberSearches, borrowFromPage, caseLike
 import { getSettings, updateState, updateMeasurement, read, emptyState, emptyMeasurement, log, localDate, bumpDaily, INTENSITY } from './store.js';
 import { ensureNoiseWindow, getNoise, navigateNoise, showIdle, IDLE_URL, matchOwnSize, canSearchLikeAddressBar, searchNoise } from './noiseWindow.js';
 import { ADDRESS_BAR, chooseEntry, defaultMatches, engineForUrl } from '../engine/entry.js';
-import { cleanHistory, measureUserStyle } from './history.js';
+import { cleanHistory, measureUserStyle, accountSiteVisits } from './history.js';
 import { makeRng, randomSeed } from '../engine/rng.js';
 import { MODEL, sampleDwellSeconds, scrollPlan, sampleSerpClicks } from '../engine/behavior.js';
-import { generatePersona, evolvePersona, isRetired, describePersona, typingHabits, regionCities, accountArcIds, leaveJob, takeJob, leaveInterest, takeInterest } from '../engine/personas.js';
+import { generatePersona, evolvePersona, isRetired, describePersona, typingHabits, regionCities, accountArcIds, leaveJob, takeJob, leaveInterest, takeInterest, ACCOUNTS, leaveAccounts, takeAccounts, accountHosts, accountHostOf, ownAccountHosts, noteAccountVisit } from '../engine/personas.js';
 import { samplePace, pointerHabits, readingPointerPlan } from '../engine/humanInput.js';
 import { SUGGEST, suggestPrefix, pickSuggestion, readSuggestionsInPage } from '../engine/suggest.js';
 import { dailyBudget, drawDay, sessionChance, noiseWeek } from '../engine/volume.js';
@@ -126,6 +126,7 @@ async function maintainPersonas(settings, data, now) {
         s.retired.push(slim(p));
         leaveJob(p, data, (s.freedJobs ||= [])); // round 40 (WORK on only)
         leaveInterest(p, (s.freedInterests ||= [])); // round 45 (LASTING on only)
+        if (ACCOUNTS.on) leaveAccounts(p, (s.freedAccounts ||= [])); // round 44: its accounts go to the next persona
         logs.push({ type: 'persona', personaId: p.id, text: `${p.name} retired after ${Math.round((now - p.createdAt) / DAY)} days` });
       } else keep.push(p);
     }
@@ -149,6 +150,7 @@ async function maintainPersonas(settings, data, now) {
       });
       takeJob(p, (s.freedJobs ||= []));
       takeInterest(p, data, (s.freedInterests ||= []), { now, blocked, avoidLabels, userTopics });
+      if (ACCOUNTS.on) takeAccounts(p, (s.freedAccounts ||= []));
       s.personas.push(p);
       logs.push({ type: 'persona', personaId: p.id, text: `New persona: ${describePersona(p, data)}` });
     }
@@ -281,10 +283,13 @@ export async function tick(opts = {}) {
   const engineRest = state.backoff?.[persona.habits.engine] > now;
 
   const userStyle = state.userStyle;
+  // ACCOUNTS: the provider sites you go to yourself, which personas never
+  // pick; null (no click-through) when the history can't be read.
+  const ownHosts = ACCOUNTS.on && !engineRest && !skipForVolume ? await ownAccountsNow(state, data, now) : null;
   const writtenFor = settings.writer ? (learnKey) => peekWritten(state.written, writtenKey(persona.id, learnKey), now) : null;
   const refindFrom = (learnKey) => refindHistory(persona, learnKey);
   const refindAll = () => refindAllHistory(persona);
-  const plan = engineRest || skipForVolume ? null : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle, writtenFor, writtenOnly: !!(writtenFor && state.writerStatus?.available), refindFrom, refindAll, fragmentFrom: (key) => [...(persona.learned?.[key] || []).map((x) => x.term), ...(persona.regulars || []).flatMap((r) => hostLabels(r.url))], burst: (state.counters?.budget || 0) / Math.max(1, state.counters?.budgetMean || 0) });
+  const plan = engineRest || skipForVolume ? null : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle, writtenFor, writtenOnly: !!(writtenFor && state.writerStatus?.available), refindFrom, refindAll, ...(ownHosts ? { ownHosts } : {}), fragmentFrom: (key) => [...(persona.learned?.[key] || []).map((x) => x.term), ...(persona.regulars || []).flatMap((r) => hostLabels(r.url))], burst: (state.counters?.budget || 0) / Math.max(1, state.counters?.budgetMean || 0) });
   await updateState((s) => {
     const it = s.dayPlan.items.find((i) => i.personaId === item.personaId && i.at === item.at);
     if (it) {
@@ -346,6 +351,25 @@ async function nextDueItem(now) {
 
 // ---------------------------------------------------------------- sessions
 
+const ACCOUNT_REREAD_MS = DAY;
+/**
+ * The provider sites (accounts.json) you visit yourself: read from your
+ * browser history once a day, leaving out the visits the noise tab made
+ * (state.accountVisits). Only those site names are kept, nothing else of
+ * your history. Null if the history can't be read.
+ */
+async function ownAccountsNow(state, data, now) {
+  const kept = state.ownAccounts;
+  if (kept && now - kept.at < ACCOUNT_REREAD_MS) return new Set(kept.hosts);
+  const visits = await accountSiteVisits(accountHosts(data), now);
+  if (!visits) return null;
+  const hosts = [...ownAccountHosts(visits, state.accountVisits)];
+  await updateState((s) => {
+    s.ownAccounts = { at: now, hosts };
+  });
+  return new Set(hosts);
+}
+
 async function startSession(plan, settings, data) {
   const noise = await ensureNoiseWindow(settings.watchMode);
   if (settings.watchMode) await matchOwnSize(noise);
@@ -363,6 +387,7 @@ async function startSession(plan, settings, data) {
     engineId: plan.engineId,
     qi: 0,
     pagesLeft: plan.maxPages,
+    accountSites: plan.accountSites || null,
     serpClicksLeft: 0,
     step: 'serp',
     depth: 0,
@@ -427,7 +452,8 @@ async function search(session, data) {
     s.session.step = typed ? 'home' : 'serp';
     s.session.entry = entry;
     s.session.serpUrl = typed || entry === 'bar' ? null : url;
-    s.session.serpClicksLeft = sampleSerpClicks(rng);
+    // An account check opens the site it searched for, once; nothing else.
+    s.session.serpClicksLeft = session.accountSites ? (session.accountSites[String(q).toLowerCase()] ? 1 : 0) : sampleSerpClicks(rng);
     s.session.awaitingPage = true;
     s.session.lastProgressAt = Date.now();
     s.session.waitUntil = null;
@@ -504,6 +530,14 @@ export async function onTabComplete(tabId, url) {
     });
   }
   const data = await loadData();
+  // ACCOUNTS: note the noise tab's loads on provider sites, so the history
+  // read in ownAccountsNow can tell them from yours.
+  const accountSite = ACCOUNTS.on && s.kind === 'noise' ? accountHostOf(url, accountHosts(data)) : null;
+  if (accountSite) {
+    await updateState((st) => {
+      st.accountVisits = noteAccountVisit(st.accountVisits, accountSite, Date.now());
+    });
+  }
   const settings = await getSettings();
   const persona = state.personas.find((p) => p.id === s.personaId);
   const tk = token();
@@ -529,10 +563,13 @@ export async function onTabComplete(tabId, url) {
     let dwell = sampleDwellSeconds(rng, { speed: persona?.habits.readSpeed ?? 1 });
     if (s.step === 'serp') dwell = Math.max(3, Math.round(dwell * 0.35)); // results pages are scanned, not read
     const plan = scrollPlan(rng, dwell, 8, s.step);
+    // On an account check: on the results, only the site searched for; on the
+    // site, no link at all (no sign-in page, no fields touched).
+    const site = s.accountSites ? s.accountSites[String(s.queries[s.qi] || '').toLowerCase()] || null : null;
     const wantsLink =
       s.step === 'serp'
         ? s.serpClicksLeft > 0 && s.pagesLeft > 0
-        : s.pagesLeft > 0 && s.depth < MODEL.maxLinkDepth && rng.chance(persona?.habits.followChance ?? MODEL.followLinkChance);
+        : !s.accountSites && s.pagesLeft > 0 && s.depth < MODEL.maxLinkDepth && rng.chance(persona?.habits.followChance ?? MODEL.followLinkChance);
     // Where the pointer goes while each screen is read (humanInput.js POINTER).
     const habits = trusted && persona ? pointerHabits(makeRng(`${persona.id}:pointer`)) : null;
     task = {
@@ -542,6 +579,7 @@ export async function onTabComplete(tabId, url) {
       plan,
       pointer: habits ? { tightness: habits.tightness, steps: plan.map((p) => readingPointerPlan(rng, p.seconds * 1000, habits)) } : null,
       pick: wantsLink,
+      ...(s.step === 'serp' && s.accountSites ? { onlyHosts: site ? [site] : [] } : {}),
       keywords: [...tokens(s.queries[s.qi] || ''), ...tokens(s.label || '')],
       rankWeights: MODEL.rankWeights,
       guard: {

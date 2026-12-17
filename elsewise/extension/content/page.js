@@ -229,6 +229,11 @@
     const list = candidates(task);
     if (!list.length) return null;
     const keywords = (task.keywords || []).map(norm).filter((k) => k.length > 2);
+    if (task.kind === 'serp' && task.onlyHosts) {
+      // An account check: the first result on the site searched for, or none.
+      const on = (h) => task.onlyHosts.some((x) => h === x || h.endsWith(`.${x}`));
+      return list.find((c) => on(c.host)) || null;
+    }
     if (task.kind === 'serp') {
       // Results in page order; relevant ones stay, then rank bias picks one.
       const relevant = list.filter((c) => relevance(c, keywords) > 0);

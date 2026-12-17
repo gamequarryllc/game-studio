@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadData, readJson } from './helpers.mjs';
-import { generatePersona, accountsFor, leaveAccounts, takeAccounts, ACCOUNTS } from '../extension/engine/personas.js';
+import { generatePersona, accountsFor, leaveAccounts, takeAccounts, ACCOUNTS, accountHosts, accountHostOf, ownAccountHosts, noteAccountVisit, ACCOUNT_SLACK_MS } from '../extension/engine/personas.js';
 import { planSession, accountQueries } from '../extension/engine/planner.js';
 import { makeRng } from '../extension/engine/rng.js';
 import { blockedTermList } from '../extension/engine/text.js';
@@ -88,6 +88,37 @@ test('an account check: habitual searches, no repeats, no pages without the user
   assert.ok(total >= 100 && top / total > 0.75, `${top}/${total}`);
   const withSites = planSession(p, data, makeRng(1), { now, blocked, searchesLeft: 10, kind: 'account', ownHosts: new Set() });
   assert.equal(withSites.maxPages, withSites.accountQueries.length);
+  // Each search it planned leads to its site; typos and half-typed starts lead nowhere.
+  const hosts = new Set(accountsFor(p, data).map((a) => a.host));
+  for (const q of withSites.accountQueries) assert.ok(hosts.has(withSites.accountSites[q.toLowerCase()]), q);
+  assert.equal(Object.keys(withSites.accountSites).length, withSites.accountQueries.length);
+  assert.equal(planSession(p, data, makeRng(1), { now, blocked, searchesLeft: 10, kind: 'account' }).accountSites, undefined, 'no click-through without the user sites');
+});
+
+test('the user own provider sites: told apart from the noise tab visits, never picked', () => {
+  const all = accountHosts(data);
+  assert.ok(all.includes('chase.com') && all.length > 50);
+  assert.equal(accountHostOf('https://secure.chase.com/web/auth', all), 'chase.com');
+  assert.equal(accountHostOf('https://notchase.com/', all), null);
+  assert.equal(accountHostOf('not a url', all), null);
+  const t = now - 5 * 864e5;
+  // A persona's own load (within the slack) is not yours; a visit an hour later is.
+  const noted = noteAccountVisit(undefined, 'chase.com', t);
+  assert.deepEqual([...ownAccountHosts({ 'chase.com': [t + 20000] }, noted)], []);
+  assert.deepEqual([...ownAccountHosts({ 'chase.com': [t + 20000, t + 3600e3] }, noted)], ['chase.com']);
+  assert.deepEqual([...ownAccountHosts({ 'wellsfargo.com': [t] }, noted)], ['wellsfargo.com']);
+  assert.ok(ACCOUNT_SLACK_MS >= 60e3 && ACCOUNT_SLACK_MS <= 10 * 60e3);
+  // Notes keep 100 days and at most 300 a site.
+  let n = noteAccountVisit(undefined, 'chase.com', t - 120 * 864e5);
+  n = noteAccountVisit(n, 'chase.com', t);
+  assert.deepEqual(n['chase.com'], [t]);
+  for (let i = 0; i < 400; i++) n = noteAccountVisit(n, 'chase.com', t + i);
+  assert.equal(n['chase.com'].length, 300);
+  // A persona whose bank is yours gets another one in its place.
+  const p = personas.find((x) => accountsFor(x, data).some((a) => a.category === 'bank'));
+  const bank = accountsFor(p, data).find((a) => a.category === 'bank');
+  const swapped = accountsFor(p, data, new Set([bank.host]));
+  assert.ok(!swapped.some((a) => a.host === bank.host));
 });
 
 test('accounts off: no account checks; on at share 1, every sitting is one', () => {
