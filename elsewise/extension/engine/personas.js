@@ -203,6 +203,68 @@ export function takeJob(persona, freed) {
 }
 
 /**
+ * Round 45 knob (research, off in the app): an interest outlives its persona.
+ * Rounds 43-44's analysts ranked the owner's topics first because they run
+ * through the whole year, coming back month after month, while every persona
+ * interest ends when its persona retires (2 to 9 months, ALT_SELF.lifetimeDays).
+ * People keep hobbies for years: in a 34-year Swedish panel, taking part in a
+ * leisure activity 10 and 34 years earlier predicted taking part later
+ * (Agahi, Ahacic & Parker 2006). With the knob on, a retiring persona hands
+ * the interest it sat on most, with the names it read and its earlier
+ * searches, to the persona that replaces it, which keeps it at the weight of
+ * its own strongest interest, already grown in. Handed on again at the next
+ * retirement, a few fake interests span the year. carry: interests handed on
+ * per retirement (ours).
+ */
+export const LASTING = { on: false, carry: 1 };
+
+/** freed: interests left by retired personas (oldest first). */
+export function leaveInterest(persona, freed) {
+  if (!LASTING.on || !persona?.interests) return;
+  const been = (i) => persona.sittings?.[`topic:${i.topicId}`] || 0;
+  const list = persona.interests
+    .filter((i) => i.tier !== 'own' && i.fadeEndAt == null && been(i) > 0)
+    .sort((a, b) => been(b) - been(a) || b.weight - a.weight);
+  for (const i of list.slice(0, LASTING.carry)) {
+    const key = `topic:${i.topicId}`;
+    freed.push({
+      topicId: i.topicId,
+      tier: i.tier,
+      root: persona.carried?.[key] || persona.id, // the persona that first had it
+      sittings: been(i),
+      learned: (persona.learned?.[key] || []).map((x) => ({ ...x })),
+      earlier: [...(persona.byKey?.[key] || [])],
+    });
+  }
+}
+
+/**
+ * The next new persona takes the oldest interest left behind, unless it
+ * can't have it (age band, blocked, the user's own or real interests); then
+ * the interest ends there. opts: { now, blocked, avoidLabels, userTopics }.
+ */
+export function takeInterest(persona, data, freed, { now = persona.createdAt, blocked = [], avoidLabels = [], userTopics = [] } = {}) {
+  if (!LASTING.on || !freed.length) return null;
+  const h = freed.shift();
+  const t = data.topics.find((x) => x.id === h.topicId);
+  if (!t || !eligible(t, persona.ageBand) || itemBlocked(t, blocked) || overlapsReal(t, avoidLabels) || userTopics.includes(t.id)) return null;
+  const key = `topic:${t.id}`;
+  const top = Math.max(0, ...persona.interests.filter((i) => i.tier !== 'own').map((i) => i.weight));
+  let it = persona.interests.find((i) => i.topicId === t.id);
+  if (!it) persona.interests.push((it = { topicId: t.id, weight: 0, tier: h.tier || 'medium' }));
+  it.weight = Math.max(it.weight, top || 0.1);
+  it.startAt = Math.min(it.startAt ?? now, now - ALT_SELF.rampDays * DAY); // already grown in
+  it.carried = true;
+  normalizeWeights(persona.interests);
+  persona.carried = { ...(persona.carried || {}), [key]: h.root };
+  persona.sittings = { ...(persona.sittings || {}), [key]: (persona.sittings?.[key] || 0) + h.sittings };
+  if (h.learned?.length) persona.learned = { ...(persona.learned || {}), [key]: h.learned };
+  if (h.earlier?.length) persona.byKey = { ...(persona.byKey || {}), [key]: [...h.earlier, ...(persona.byKey?.[key] || [])] };
+  recordLabels(persona, data);
+  return t.id;
+}
+
+/**
  * Storylines this account has lived recently: any live persona's current or
  * past storyline, and those of personas retired within ALT_SELF.arcRepeatDays.
  * retired: [{ retiredAt, pastArcs }] (engine.js slim()).

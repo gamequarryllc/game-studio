@@ -1317,8 +1317,10 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
     with Server(binary, mpath, sampling_for(model), gpu=gpu) as srv:
         t1 = time.time()
         for task in tasks:
-            key = (task["persona"], task["interest"])
-            taken = [q for (p, i), qs in history.items() if i == task["interest"] and p != task["persona"] for q in qs]
+            # Round 45: an interest a retired persona handed on (skeleton
+            # "thread") continues that persona's earlier searches.
+            key = (task.get("thread") or task["persona"], task["interest"])
+            taken = [q for (p, i), qs in history.items() if i == task["interest"] and p != key[0] for q in qs]
             arc = any(pat.match(str(task["interest"])) for pat in arcs)
             task = dict(task, earlier=history.get(key, []), taken=taken, **({"arc": True} if arc and WRITER["intents"] else {}), **({} if arc else {"sittings": sittings.get(key, 0)}))
             sittings[key] = sittings.get(key, 0) + 1

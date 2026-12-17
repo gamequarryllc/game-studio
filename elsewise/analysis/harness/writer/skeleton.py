@@ -37,6 +37,8 @@ def make(src, dst):
             s["style"] = r["style"]
         if r.get("stage") == "work" and "stage" not in s:  # round 40: a sitting about the persona's job (simulate --work on)
             s["stage"] = "work"
+        if r.get("thread") and "thread" not in s:  # round 45: an interest handed on by a retired persona (simulate --lasting on)
+            s["thread"] = r["thread"]
         s["n"] += 1
     with open(dst, "w") as f:
         f.write("\n".join(json.dumps(x) for x in out.values()) + "\n")

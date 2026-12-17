@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
-import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob, ACCOUNTS, leaveAccounts, takeAccounts } from '../../extension/engine/personas.js';
+import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob, ACCOUNTS, leaveAccounts, takeAccounts, LASTING, leaveInterest, takeInterest } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
 import { planDay, planSession, FOCUS, HOUR_FIT, ARC, RETURNS, styleHours } from '../../extension/engine/planner.js';
 import { countSitting } from '../../extension/engine/written.js';
@@ -115,6 +115,12 @@ if (args['work-at'] != null) WORK.atWork = +args['work-at'];
 // share, so for the test the two come to the same. --accounts-share X.
 const accountsOn = args.accounts === 'on';
 if (args['accounts-share'] != null) ACCOUNTS.share = +args['accounts-share'];
+// --lasting on: research only (round 45, personas.js LASTING). A retiring
+// persona hands the interest it sat on most to its replacement. Its rows then
+// carry thread: the line of the persona that first had it, so the writer
+// bench continues that persona's earlier searches (skeleton.py, writer.py).
+if (args.lasting === 'on') LASTING.on = true;
+if (args['lasting-carry'] != null) LASTING.carry = +args['lasting-carry'];
 // --interests A-B: research only. Interests a persona starts with (app: 5-12).
 if (args.interests) ALT_SELF.interests = String(args.interests).split('-').map(Number);
 // --lifetime A-B: research only. Days a persona lives before it retires (app: 60-270).
@@ -138,6 +144,7 @@ const pageNames = args['no-learn'] ? {} : JSON.parse(readFileSync(new URL('./fix
 const lines = [];
 const dayStats = []; // persona minutes per day against the activity budget
 let accountChecks = 0;
+let carriedCount = 0; // round 45: interests handed on
 
 for (let k = 0; k < installs; k++) {
   const install = `i${seed0 + k}`;
@@ -153,6 +160,8 @@ for (let k = 0; k < installs; k++) {
   const weekRng = makeRng(hashString(`${install}:${seed0}:weeks`));
   const accRng = makeRng(hashString(`${install}:${seed0}:accounts`)); // round 44
   const freedAccounts = [];
+  const freedInterests = []; // round 45
+  const lineOf = {}; // persona id -> its line in the rows (round 45 threads)
   let week = null;
   for (let d = 0; d < days; d++) {
     const dayStart = start + d * DAY;
@@ -164,12 +173,15 @@ for (let k = 0; k < installs; k++) {
       retired.push({ retiredAt: dayStart, pastArcs: [...p.pastArcs, ...(p.arc ? [p.arc.arcId] : [])] }); // engine.js slim()
       leaveJob(p, data, freedJobs); // round 40 (WORK on only)
       if (accountsOn) leaveAccounts(p, freedAccounts);
+      leaveInterest(p, freedInterests); // round 45 (LASTING on only)
     }
     personas = personas.filter((p) => !isRetired(p, dayStart));
     while (personas.length < count) {
       const np = generatePersona(data, { now: dayStart, seed: rng.int(1, 2 ** 30), blocked, takenNames: personas.map((p) => p.name), timeZone, homeCity, userTopics, userAgeBand: args['age-band'] });
       takeJob(np, freedJobs);
       if (accountsOn) takeAccounts(np, freedAccounts);
+      if (takeInterest(np, data, freedInterests, { now: dayStart, blocked, userTopics })) carriedCount++;
+      lineOf[np.id] = `${np.name}, ${np.age}, ${np.lifeStage}`;
       personas.push(np);
     }
     for (const p of personas) evolvePersona(p, data, { now: dayStart, rng, blocked, userTopics, takenArcIds: personas.filter((x) => x !== p && x.arc).map((x) => x.arc.arcId), usedArcIds: accountArcIds(personas, retired, dayStart) });
@@ -216,7 +228,7 @@ for (let k = 0; k < installs; k++) {
           const clicks = sampleSerpClicks(rng);
           const ranks = Array.from({ length: clicks }, () => pickRank(rng, MODEL.rankWeights.length) + 1);
           const dwell = ranks.map(() => sampleDwellSeconds(rng, { speed: p.habits.readSpeed }));
-          lines.push(JSON.stringify({ source: 'persona', user: `${install}:${p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell, label: plan.label, persona: `${p.name}, ${p.age}, ${p.lifeStage}`, names: (p.learned?.[plan.learnKey] || []).map((x) => x.term).slice(0, 6), ...(plan.stage === 'work' ? { stage: 'work' } : {}), ...(schedule ? { style: wording(userStyle) } : {}) }));
+          lines.push(JSON.stringify({ source: 'persona', user: `${install}:${p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell, label: plan.label, persona: `${p.name}, ${p.age}, ${p.lifeStage}`, names: (p.learned?.[plan.learnKey] || []).map((x) => x.term).slice(0, 6), ...(plan.stage === 'work' ? { stage: 'work' } : {}), ...(p.carried?.[plan.learnKey] ? { thread: lineOf[p.carried[plan.learnKey]] } : {}), ...(schedule ? { style: wording(userStyle) } : {}) }));
           // Same steps as the runtime: type the query, scan the results page
           // (engine.js: 35% of a dwell, at least 3 s), then for each click a
           // page load, the read, and Back.
@@ -281,4 +293,4 @@ const over = withBudget.map((d) => d.usedMin - d.minutes).filter((x) => x > 0);
 const meanMin = dayStats.reduce((a, d) => a + d.usedMin, 0) / Math.max(1, dayStats.length);
 console.log(`persona minutes per day: mean ${meanMin.toFixed(1)}, max ${Math.max(0, ...dayStats.map((d) => d.usedMin)).toFixed(1)}; budgeted days ${withBudget.length}, over budget ${over.length} (most ${Math.max(0, ...over).toFixed(1)} min)`);
 if (args['stats-out']) writeFileSync(args['stats-out'], JSON.stringify(dayStats));
-console.log(`wrote ${lines.length} persona queries from ${installs} installs over ${days} days to ${out}${accountsOn ? ` (${accountChecks} account checks)` : ''}`);
+console.log(`wrote ${lines.length} persona queries from ${installs} installs over ${days} days to ${out}${accountsOn ? ` (${accountChecks} account checks)` : ''}${LASTING.on ? ` (${carriedCount} interests handed on)` : ''}`);
