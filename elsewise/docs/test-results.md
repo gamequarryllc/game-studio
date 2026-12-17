@@ -540,3 +540,18 @@ One knob: a retiring persona hands the interest it sat on most to the persona th
 - Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 61% (owner 3%), minutes between searches in a sitting 1.2 against 4.8, between 2 and 8 a.m. 14% (0%), between 9 a.m. and 5 p.m. 27% (54%).
 - Decision: rejected; LASTING stays off (code kept for later rounds).
 - Next: user A re-check of the account checks with the pre-ship data fixes (typing only, same writes as round 46); then a fresh set of user A writes with the writer tell-fix (no service names that exist only outside the US) as a repeat run of the kept setup. Round 48 (user B: no one-off side topics) is on the VM.
+
+### Round 49 (2026-12-17, commit 2309a17, judges d068235): user A re-check of the account checks with their pre-ship fixes
+One change, at the data only: the account checks as they would ship (no home internet; no regional banks, since we have no sourced branch maps; no UScellular, sold in 2025), against round 46 (S46), whose checks still had the old data. The simulated year is byte for byte the same outside the account checks, which come from a stream of their own; same written searches (no new writes), typed with re-finds on. The new data gave 28-48 typed account searches per draw (old 19-40), and 3 re-found searches per draw changed with them. Draws 3, 5, 7, 9; 8 strict judges and 8 analysts.
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check |
+|---|---|---|---|---|---|
+| round 46 baseline (S46, old account data) | 7 of 7 | 6 of 8 | 30% | 0.54 | 3 of 8 |
+| account checks with the pre-ship fixes | 8 of 8 | 2 of 8 | 22% | 0.69 | 1 of 8 |
+
+- Judged: all 16 prompts; no judge was stopped by the safety filter.
+- Strict judges: all 8 passed (J -0.06 to +0.10).
+- Analysts: 2 of 8 passed, against 6 of 8. Rank AUC rose on 6 of the 8 prompts (draws 3, 5 and 7 on both analysts; 0.75 to 0.89), while the owner's share of the top 5 was a little lower. Analysts again ranked first the interests that came with typo fixes and repeat visits; persona checks now go mostly to a few national banks and apps.
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 57% (owner 3%), minutes between searches in a sitting 1.1 against 4.8, between 2 and 8 a.m. 13% (0%), between 9 a.m. and 5 p.m. 27% (54%).
+- Decision: the account checks as they would ship do not keep round 46's masking. They stay off in the app; S46's bench numbers depended on account data since dropped for realism.
+- Next (round 50): the same writes with no account checks at all, to see whether the fixed checks help, hurt or do nothing.
