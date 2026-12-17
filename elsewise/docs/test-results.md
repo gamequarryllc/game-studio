@@ -555,3 +555,19 @@ One change, at the data only: the account checks as they would ship (no home int
 - Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 57% (owner 3%), minutes between searches in a sitting 1.1 against 4.8, between 2 and 8 a.m. 13% (0%), between 9 a.m. and 5 p.m. 27% (54%).
 - Decision: the account checks as they would ship do not keep round 46's masking. They stay off in the app; S46's bench numbers depended on account data since dropped for realism.
 - Next (round 50): the same writes with no account checks at all, to see whether the fixed checks help, hurt or do nothing.
+
+### Round 50 (2026-12-17, commit f029cbb, judges d068235): no account checks at all (user A)
+One knob, against round 49: no account checks (the simulator run without them; every other simulated sitting, written search and typing draw is the same, apart from a few re-found searches that drew from the account searches). This tells whether the checks as they would ship help, hurt or do nothing. Same writes as rounds 44, 46 and 49; typed with re-finds on. Draws 3, 5, 7, 9; 8 strict judges and 8 analysts.
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check |
+|---|---|---|---|---|---|
+| round 46 (old account data) | 7 of 7 | 6 of 8 | 30% | 0.54 | 3 of 8 |
+| round 49 (account checks with the pre-ship fixes) | 8 of 8 | 2 of 8 | 22% | 0.69 | 1 of 8 |
+| no account checks | 8 of 8 | 4 of 8 | 30% | 0.62 | 3 of 8 |
+
+- Judged: all 16 prompts; no judge was stopped by the safety filter.
+- Strict judges: all 8 passed (J -0.06 to 0.00).
+- Analysts: 4 of 8 passed. The order is old account data, then none, then the fixed checks, but the analysts' spread on the same prompts is wide (the two analysts on one draw differed by up to 0.6 in rank AUC), so the fixed checks are at best neutral.
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 59% (owner 3%), minutes between searches in a sitting 1.3 against 4.8, between 2 and 8 a.m. 11% (0%), between 9 a.m. and 5 p.m. 23% (54%).
+- Decision: account checks stay off (the realistic version doesn't help). User A's setup is now S50: S46 without account checks (re-finds on). Its honest level is hide 8 of 8, mask 4 of 8, under the gate's 4 of 5; rounds 44-50 moved masking only within the analysts' spread.
+- Next: the bigger change agreed for when masking stalls. Round 51 raises the fake share from 67% to 75% on the same typed searches (the judges' view only), now that hiding has room to spare (J at or below 0 on every strict judge).
