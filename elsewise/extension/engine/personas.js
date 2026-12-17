@@ -123,8 +123,8 @@ export function everydayFor(persona, data, n = 3) {
  * one being a sitting that visited several of the owner's own account sites
  * in a row; personas had no accounts of their own. With the knob on, a
  * persona keeps a few everyday accounts (accounts.json: a bank, a card, a
- * phone carrier, home internet, streaming and payment apps, investing, a pay
- * site with a job; owned at US adult rates, providers weighted by size) and
+ * phone carrier, streaming and payment apps, investing, a pay site with a
+ * job; owned at US adult rates, providers weighted by size) and
  * a share of its sittings checks one or a few of them by search. People
  * re-find a site with the same search (habit: one form per account, the
  * rest now and then). share, size, habit, second and the check weights are
@@ -153,7 +153,8 @@ export function accountsFor(persona, data, ownHosts = null) {
   const cats = data?.accounts || [];
   if (!cats.length || !persona?.id) return [];
   const rng = makeRng(hashString(`${persona.accountsKey || persona.id}|accounts`));
-  const free = (x) => !ownHosts || !ownHosts.has(x.host);
+  // A regional provider only for a persona living where it serves (metros).
+  const free = (x) => (!ownHosts || !ownHosts.has(x.host)) && (!x.metros || x.metros.includes(persona.city));
   const out = [];
   for (const cat of cats) {
     const listed = cat.providers || [];

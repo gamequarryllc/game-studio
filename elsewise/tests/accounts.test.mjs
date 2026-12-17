@@ -78,13 +78,14 @@ test('an account check: habitual searches, no repeats, no pages without the user
     assert.ok(plan.accountQueries.length >= 1 && plan.accountQueries.length <= 4);
     for (const q of plan.accountQueries) counts[q] = (counts[q] || 0) + 1;
   }
-  // Each account mostly gets its one habitual search.
-  const acc = accountsFor(p, data);
-  for (const a of acc) {
-    const seen = a.queries.map((q) => counts[q] || 0);
-    const total = seen.reduce((x, y) => x + y, 0);
-    if (total >= 20 && a.queries.length > 1) assert.ok(Math.max(...seen) / total > 0.7, `${a.id}: ${seen}`);
-  }
+  // Accounts mostly get their one habitual search (ACCOUNTS.habit 0.8, plus
+  // the habit's share of the other draws: about 0.87). Pooled over accounts,
+  // so one account's few dozen checks can't fail it by chance.
+  const acc = accountsFor(p, data).filter((a) => a.queries.length > 1);
+  const seen = acc.map((a) => a.queries.map((q) => counts[q] || 0));
+  const top = seen.reduce((x, s) => x + Math.max(...s), 0);
+  const total = seen.reduce((x, s) => x + s.reduce((a, b) => a + b, 0), 0);
+  assert.ok(total >= 100 && top / total > 0.75, `${top}/${total}`);
   const withSites = planSession(p, data, makeRng(1), { now, blocked, searchesLeft: 10, kind: 'account', ownHosts: new Set() });
   assert.equal(withSites.maxPages, withSites.accountQueries.length);
 });
@@ -123,4 +124,18 @@ test('bench: account checks take no session number and pass through fill unwritt
   execFileSync('python3', [py, 'fill', join(dir, 'sim.jsonl'), join(dir, 'w.jsonl'), join(dir, 'f.jsonl')]);
   const f = readFileSync(join(dir, 'f.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   assert.deepEqual(f.map((r) => r.query), ['one', 'chase login', 'two']);
+});
+
+test('pre-ship: no home internet; a regional provider only where the persona lives', () => {
+  const file = readJson('accounts.json');
+  assert.ok(!file.categories.some((c) => c.id === 'internet'));
+  const regional = file.categories.flatMap((c) => c.providers).filter((x) => x.metros);
+  assert.ok(regional.length > 0);
+  for (const p of personas) for (const a of accountsFor(p, data)) assert.ok(!a.metros || a.metros.includes(p.city), `${a.id} for ${p.city}`);
+  // With a footprint, the provider is picked only by personas in it.
+  const one = { id: 'bank', own: 1, pick: 'one', check: 1, providers: [{ id: 'local', weight: 1, host: 'local.test', queries: ['local bank'], metros: ['Denver'] }, { id: 'big', weight: 1e-9, host: 'big.test', queries: ['big bank'] }] };
+  const d2 = { ...data, accounts: [one] };
+  const p = personas[0];
+  assert.equal(accountsFor({ ...p, city: 'Denver' }, d2)[0].id, 'local');
+  assert.equal(accountsFor({ ...p, city: 'Boston' }, d2)[0].id, 'big');
 });

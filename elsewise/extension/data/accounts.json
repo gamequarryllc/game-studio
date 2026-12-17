@@ -1,5 +1,5 @@
 {
- "_about": "Round 44 (ACCOUNTS, research, off in the app): the everyday accounts a persona keeps and checks, by search, now and then. Categories: own = share of US adults who have one (sources below; brokerage by age band, Gallup); pick 'one' = one provider per persona, weighted; pick 'each' = each service on its own chance. Provider weights are rounded approximations of each provider's US customers, deposits or card spending from public company and industry reports (not re-read; see the register entry accounts-providers); check = how much of a persona's account checking goes to the category (ours). queries = the ways people search their way to the site; a persona keeps one as its habit. host = the site, so the app can leave out sites the user uses themselves.",
+ "_about": "Round 44 (ACCOUNTS, research, off in the app): the everyday accounts a persona keeps and checks, by search, now and then. Categories: own = share of US adults who have one (sources below; brokerage by age band, Gallup); pick 'one' = one provider per persona, weighted; pick 'each' = each service on its own chance. Provider weights are rounded approximations of each provider's US customers, deposits or card spending from public company and industry reports (not re-read; see the register entry accounts-providers); check = how much of a persona's account checking goes to the category (ours). queries = the ways people search their way to the site; a persona keeps one as its habit. host = the site, so the app can leave out sites the user uses themselves. metros (pre-ship fix after threat map round 12) = the home metros (population.json cities) a regional provider serves; a provider with metros is picked only by personas living in one of them, so no persona banks where its bank has no branches. Regional banks' branch footprints are not sourced yet (FDIC BankFind could not be reached from the bench), so their lists are empty and they are never picked; the national banks, online banks and card issuers remain. Home internet was dropped: a persona's internet provider would contradict the provider of the IP address every search comes from.",
  "categories": [
   {
    "id": "bank",
@@ -63,7 +63,8 @@
       "us bank",
       "us bank login",
       "usbank"
-     ]
+     ],
+     "metros": []
     },
     {
      "id": "pnc",
@@ -74,7 +75,8 @@
       "pnc",
       "pnc bank",
       "pnc login"
-     ]
+     ],
+     "metros": []
     },
     {
      "id": "truist",
@@ -84,7 +86,8 @@
      "queries": [
       "truist",
       "truist login"
-     ]
+     ],
+     "metros": []
     },
     {
      "id": "capital-one-bank",
@@ -105,7 +108,8 @@
      "queries": [
       "td bank",
       "td bank login"
-     ]
+     ],
+     "metros": []
     },
     {
      "id": "citizens",
@@ -115,7 +119,8 @@
      "queries": [
       "citizens bank",
       "citizens bank login"
-     ]
+     ],
+     "metros": []
     },
     {
      "id": "navy-federal",
@@ -136,7 +141,8 @@
      "queries": [
       "fifth third",
       "fifth third bank"
-     ]
+     ],
+     "metros": []
     },
     {
      "id": "huntington",
@@ -146,7 +152,8 @@
      "queries": [
       "huntington bank",
       "huntington login"
-     ]
+     ],
+     "metros": []
     },
     {
      "id": "ally",
@@ -166,7 +173,8 @@
      "queries": [
       "keybank",
       "key bank login"
-     ]
+     ],
+     "metros": []
     },
     {
      "id": "regions",
@@ -176,7 +184,8 @@
      "queries": [
       "regions bank",
       "regions login"
-     ]
+     ],
+     "metros": []
     },
     {
      "id": "usaa",
@@ -332,7 +341,7 @@
    "own": 0.91,
    "pick": "one",
    "check": 1,
-   "source": "Pew Research Center, Feb-June 2025: 91% of US adults own a smartphone",
+   "source": "Pew Research Center, Feb-June 2025: 91% of US adults own a smartphone. UScellular left out: T-Mobile closed its purchase of UScellular's wireless operations on 1 Aug 2025.",
    "providers": [
     {
      "id": "verizon",
@@ -429,132 +438,6 @@
      "queries": [
       "mint mobile",
       "mint mobile login"
-     ]
-    },
-    {
-     "id": "us-cellular",
-     "name": "UScellular",
-     "weight": 1,
-     "host": "uscellular.com",
-     "queries": [
-      "us cellular",
-      "uscellular login"
-     ]
-    }
-   ]
-  },
-  {
-   "id": "internet",
-   "own": 0.78,
-   "pick": "one",
-   "check": 0.7,
-   "source": "Pew Research Center, Feb-June 2025: 78% of US adults have home broadband",
-   "providers": [
-    {
-     "id": "xfinity",
-     "name": "Xfinity",
-     "weight": 31,
-     "host": "xfinity.com",
-     "queries": [
-      "xfinity",
-      "xfinity login",
-      "comcast",
-      "xfinity pay bill"
-     ]
-    },
-    {
-     "id": "spectrum",
-     "name": "Spectrum",
-     "weight": 30,
-     "host": "spectrum.net",
-     "queries": [
-      "spectrum",
-      "spectrum login",
-      "spectrum internet",
-      "spectrum pay bill"
-     ]
-    },
-    {
-     "id": "att-internet",
-     "name": "AT&T Internet",
-     "weight": 14,
-     "host": "att.com",
-     "queries": [
-      "att internet",
-      "at&t fiber",
-      "att login"
-     ]
-    },
-    {
-     "id": "fios",
-     "name": "Verizon Fios",
-     "weight": 7,
-     "host": "verizon.com",
-     "queries": [
-      "verizon fios",
-      "fios login"
-     ]
-    },
-    {
-     "id": "tmobile-home",
-     "name": "T-Mobile Home Internet",
-     "weight": 7,
-     "host": "t-mobile.com",
-     "queries": [
-      "t-mobile home internet",
-      "tmobile home internet login"
-     ]
-    },
-    {
-     "id": "cox",
-     "name": "Cox",
-     "weight": 6,
-     "host": "cox.com",
-     "queries": [
-      "cox",
-      "cox login",
-      "cox internet"
-     ]
-    },
-    {
-     "id": "verizon-home",
-     "name": "Verizon Home Internet",
-     "weight": 5,
-     "host": "verizon.com",
-     "queries": [
-      "verizon home internet",
-      "verizon 5g home"
-     ]
-    },
-    {
-     "id": "optimum",
-     "name": "Optimum",
-     "weight": 4,
-     "host": "optimum.net",
-     "queries": [
-      "optimum",
-      "optimum login",
-      "optimum internet"
-     ]
-    },
-    {
-     "id": "frontier",
-     "name": "Frontier",
-     "weight": 3,
-     "host": "frontier.com",
-     "queries": [
-      "frontier internet",
-      "frontier login"
-     ]
-    },
-    {
-     "id": "starlink",
-     "name": "Starlink",
-     "weight": 2,
-     "host": "starlink.com",
-     "queries": [
-      "starlink",
-      "starlink login"
      ]
     }
    ]
