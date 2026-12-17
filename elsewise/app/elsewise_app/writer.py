@@ -199,6 +199,13 @@ YEAR = re.compile(r"\b(19|20)\d\d\b")
 # references"). Three or more hyphens in one word, or a hyphenated year or
 # "-vs-". Model names with one or two hyphens ("rx-a7a", "2-in-1") stay.
 SLUG = re.compile(r"(?i)(\S*-){3,}\S*|\S+-(19|20)\d\d\b|\S+-vs-\S+")
+# Services that only exist outside the US (tell-fix batch 2, after round 46):
+# the local model wrote "freeagent" for taxes and "rightmove" for home
+# buying, and an analyst judge set those aside as decoys that "clash with a
+# US banking profile". Personas live in the US, so a search naming one of
+# these is dropped. Common UK, Canadian, Australian and Indian brands with no
+# US service; the list is ours.
+NOT_US = re.compile(r"(?i)\b(rightmove|zoopla|onthemarket|freeagent|hmrc|gov\.uk|argos|tesco|sainsbury'?s?|asda|ocado|waitrose|morrisons|greggs|currys|gumtree|john lewis|screwfix|wickes|b&q|halifax|natwest|lloyds bank|barclaycard|monzo|starling bank|hargreaves lansdown|moneysupermarket|comparethemarket|gocompare|deliveroo|dvla|council tax|bbc iplayer|itvx|nhs|canadian tire|loblaws|shoppers drug mart|wealthsimple|questrade|rogers wireless|telus|bunnings|jb hi-?fi|commbank|westpac|realestate\.com\.au|flipkart|paytm|zomato|swiggy)\b")
 TERSE_WORDS = 2.2  # users whose searches average fewer words get the names prompt
 QUESTION = re.compile(r"(?i)^(how|what|why|when|where|who|which|is|are|can|do|does|should|will)\b")
 NAME_MAX_WORDS = 4
@@ -955,7 +962,7 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
             continue
         q = " ".join(q.split()).strip(" \"'.,")
         low = q.lower()
-        if not q or len(q) > WRITER["maxChars"] or len(q.split()) > max_words or low in seen or BANNED.search(q) or SLUG.search(q) or "_" in q or not q.isascii():
+        if not q or len(q) > WRITER["maxChars"] or len(q.split()) > max_words or low in seen or BANNED.search(q) or SLUG.search(q) or "_" in q or not q.isascii() or NOT_US.search(q):
             continue
         if banned_names & set(re.findall(r"[a-z]+", low)):
             continue
@@ -995,7 +1002,7 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
         if len(out) >= n:
             break
         q = " ".join(str(q).split())
-        if not q or len(q) > WRITER["maxChars"] or q.lower() in seen or q.lower() in prior or not q.isascii() or len(q.split()) > max_words or BANNED.search(q) or SLUG.search(q):
+        if not q or len(q) > WRITER["maxChars"] or q.lower() in seen or q.lower() in prior or not q.isascii() or len(q.split()) > max_words or BANNED.search(q) or SLUG.search(q) or NOT_US.search(q):
             continue
         if len(coherent(out + [q], things)) <= len(out):
             continue  # a third rival from the page: not this sitting
