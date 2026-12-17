@@ -586,3 +586,18 @@ The bigger change agreed for when masking stalls: one knob, the fake share in th
 - Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 58% (owner 3%), minutes between searches in a sitting 1.5 against 4.8, between 2 and 8 a.m. 13% (0%), between 9 a.m. and 5 p.m. 23% (54%), searches with digits 10% (1%).
 - Decision: rejected; the fake share stays 67% (75% also hurt hiding in rounds 18-21).
 - Next: the gaps the analysts keep using are timing ones (night searches the owner never makes, too little daytime, fakes in the owner's quiet months, short gaps inside a sitting). The next bigger change fits when personas search to when the user is really active, and user B is re-checked without account checks (typing only).
+
+### Round 52 (2026-12-17, commit 43dd9b2, judges d068235): no account checks at all (user B)
+The user B side of round 50: one knob against round 47 (user B's kept setup, which still had account checks), no account checks at all. The simulated year without them is byte for byte round 44's user B baseline year; the written searches are the same as round 47's (no new writes), typed with re-finds on. Without the account sittings the typing draws shift a little, so 11-31 other typed searches per draw differ (re-finds and typos). Draws 3, 5, 7, 9; 8 strict judges and 8 analysts.
+
+| User B, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check |
+|---|---|---|---|---|---|
+| round 47 (kept setup, with account checks) | 8 of 8 | 4 of 8 | 25% | 0.59 | 4 of 8 |
+| no account checks | 8 of 8 | 4 of 8 | 18% | 0.63 | 4 of 8 |
+
+- Judged: all 16 prompts; no judge was stopped by the safety filter.
+- Strict judges: all 8 passed (J -0.06 to +0.15).
+- Analysts: 4 of 8 passed, as before. Typo-and-fix pairs now show up in nearly every cluster, so several analysts said they could not use them and ranked topics by recurrence over months, very specific or natural-language questions, step-by-step narrowing and fit with one person's life. Persona work topics were ranked among the genuine interests in several runs; one analyst set two persona jobs aside because both could not belong to one person. Persona topics set aside as decoys were clean brand or site names in one short burst.
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 54% (owner 3%), minutes between searches in a sitting 1.4 against 4.8, searches with digits 17% (1%), all lower case 100% (96%), between 9 a.m. and 5 p.m. 36% (54%), between 2 and 8 a.m. 3% (0%).
+- Decision: account checks stay off for user B too (no gain). User B's setup is now S52, which matches the app; its level is hide 8 of 8, mask 4 of 8, the same as user A's S50.
+- Next (round 53, user A, on the VM): personas with a job search for it on every workday instead of 60% of them (WORK.days 1.0, never swept before; work searches are the persona searches analysts most often take for real). In simulation work rises from 11-21% to 25-29% of persona searches and daytime searches from 20-29% to 31-41%.
