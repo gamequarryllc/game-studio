@@ -539,6 +539,13 @@ class ServiceTest(unittest.TestCase):
         raw = json.dumps(["thing 1"])
         self.assertEqual(writer.parse(raw, 1, earlier + ["thing 1"], style={"repeat": 0.1}), [])
 
+    def test_services_that_only_exist_outside_the_us_are_dropped(self) -> None:
+        # Tell-fix batch 2 (round 46): "freeagent" for taxes, "rightmove" for a home.
+        raw = json.dumps(["freeagent pro", "turbotax", "rightmove"])
+        self.assertEqual(writer.parse(raw, 3, [], interest="Taxes"), ["turbotax"])
+        kept = writer.parse(json.dumps(["zillow"]), 3, [], interest="Buying a first home", read=["Rightmove", "Redfin"])
+        self.assertNotIn("Rightmove", kept)
+
 
 if __name__ == "__main__":
     unittest.main()
