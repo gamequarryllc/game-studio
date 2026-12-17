@@ -2517,7 +2517,7 @@
           "url": "https://doi.org/10.1145/1277741.1277770"
         }
       ],
-      "verified": "Broder 2002 read 2026-12-14. Teevan et al. 2007 cited, not re-read. Share, sizes, habit and check weights are ours.",
+      "verified": "Broder 2002 read 2026-12-14. Teevan et al. 2007 cited, not re-read. Share, sizes, habit and check weights are ours. Round 44 (user A, judge set v1.1, same writes as round 43): hide 7 of 7 (baseline 6 of 6), mask 3 of 7 against 1 of 8 (owner's share of analysts' top 5 20% against 33%, rank AUC 0.63 against 0.69); kept for the test bench, off in the app until the pre-ship changes in docs/test-results.md.",
       "usedIn": [
         {
           "file": "extension/engine/personas.js",

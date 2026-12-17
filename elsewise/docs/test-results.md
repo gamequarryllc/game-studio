@@ -480,3 +480,18 @@ The new-user case: the same kept setup, simulated and typed with the thin laptop
 - Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 54% (owner 3%), minutes between searches in a sitting 1.3 against 4.8, searches with digits 18% (1%), repeats of an earlier search 3% (16%), weekend 34% (17%).
 - Decision: baseline. This is user B's baseline under v1.1: hide passes; mask 5 of 8 is just under the gate's 4 of 5.
 - Next: round 44 (everyday accounts) for user A. For new users, a tell-fix to weigh: with too little history to measure, half-typed starts could fall back to a population share, as typos already do.
+
+### Round 44 (2026-12-16, frozen at 85998df, judges d068235): personas keep everyday accounts (user A)
+One knob: each persona keeps a few everyday accounts of its own (a bank, cards, a phone carrier, home internet, streaming and payment apps, investing, a pay site with a job; owned at US adult rates) and 6.5% of its planned sittings check one to four of them by search (personas.js ACCOUNTS, research; off in the app). The simulator adds the checks on a random stream of their own, so every other sitting, its written searches and its typing are byte for byte round 43's; account checks came to 7-14% of persona searches. Baseline: round 43 under v1.1 on the same commit (prompts rebuilt identical), with its second 4 analysts run now for a like-for-like comparison. Draws 3, 5, 7, 9; run the same evening as user B's round 43, since Alex moved to two rounds a day.
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check |
+|---|---|---|---|---|---|
+| round 43 baseline (8 analysts) | 6 of 6 | 1 of 8 | 33% | 0.69 | 1 of 8 |
+| everyday accounts | 7 of 7 | 3 of 7 | 20% | 0.63 | 1 of 7 |
+
+- Judged: 7 of 8 strict and 7 of 8 analyst prompts; 1 strict and 1 analyst judge were stopped by the safety filter (counted missing, not retried). The baseline's second 4 analysts all answered.
+- Strict judges: all 7 passed near zero (J -0.05 to 0.00).
+- Analysts: the owner's share of the top 5 fell to 20% on every draw (baseline 20-60%), and rank AUC was lower on 4 of the 7 shared prompts, higher on 2. Analysts now list account visits as an interest of their own ("banking logins"), drawing persona checks and the owner's together. What still ranks the owner first: interests that run the whole year with same-minute typo fixes and half-typed starts before the full word. Persona interests last at most a persona's life (60-270 days).
+- Gap finder (7 analyst prompts): fake searches in the owner's near-silent months 60% (owner 3%), between 2 and 8 a.m. 13% (0%), between 9 a.m. and 5 p.m. 25% (54%), minutes between searches in a sitting 1.2 against 4.8.
+- Decision: kept for the test bench (setup S44; simulate --accounts on). Not yet on in the app: before it ships, the home internet category goes (it can contradict the home connection's provider), regional banks and providers are limited to the persona's region, checks open the site's sign-in page and leave without touching it (never stopping at the results), the app passes the user's own sites so a persona never opens the user's own account, and user B is checked with it.
+- Next (round 45): a retiring persona hands its longest-running interest to the persona that replaces it, so some fake interests run all year like the owner's.
