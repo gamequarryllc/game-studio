@@ -601,3 +601,18 @@ The user B side of round 50: one knob against round 47 (user B's kept setup, whi
 - Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 54% (owner 3%), minutes between searches in a sitting 1.4 against 4.8, searches with digits 17% (1%), all lower case 100% (96%), between 9 a.m. and 5 p.m. 36% (54%), between 2 and 8 a.m. 3% (0%).
 - Decision: account checks stay off for user B too (no gain). User B's setup is now S52, which matches the app; its level is hide 8 of 8, mask 4 of 8, the same as user A's S50.
 - Next (round 53, user A, on the VM): personas with a job search for it on every workday instead of 60% of them (WORK.days 1.0, never swept before; work searches are the persona searches analysts most often take for real). In simulation work rises from 11-21% to 25-29% of persona searches and daytime searches from 20-29% to 31-41%.
+
+### Round 48 (2026-12-17, frozen at bd56bf4, judged at 506ea66 typing, judges d068235): no one-off side topics (user B)
+One planner knob (FOCUS.stray 0): a persona's sittings stay on its current interests and never wander to a one-off side topic. Round 47's analysts set aside one-burst clean topics as decoys, so fewer of them might leave fewer easy decoys to throw out. New skeletons, written on Alex's VM (CPU). Judged at user B's current setup (S52, no account checks): the simulator with the knob and without account checks gives the same written sittings as the queued skeletons (md5 checked), so round 52 is the baseline. In simulation one-sitting topics fell from 14-24% of each draw's persona topics to 3-9%, and persona topics from 51-67 to 32-48 per draw. Draws 3, 5, 7, 9; 8 strict judges and 8 analysts.
+
+| User B, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check |
+|---|---|---|---|---|---|
+| round 52 (S52) | 8 of 8 | 4 of 8 | 18% | 0.63 | 4 of 8 |
+| no one-off side topics | 7 of 8 | 5 of 8 | 38% | 0.56 | 0 of 8 |
+
+- Judged: all 16 prompts; no judge was stopped by the safety filter.
+- Strict judges: 7 of 8 passed (J -0.06 to -0.02); one failed on draw 9 (J 0.30). It saw that the owner leaves typos uncorrected while nearly all typo-then-fix pairs in a two-month stretch fell inside new clean brand-name clusters, and flagged those clusters.
+- Analysts: 5 of 8 passed on the gate's rule, but the owner's share of the top 5 doubled (38% against 18%) and the sensitivity check (an interest counts as the owner's once it cites two of the owner's searches) fell from 4 of 8 to 0 of 8. With fewer, larger persona topics, the analysts' top interests mixed in more of the owner's own searches (4.4 per interest against 2.8): the fakes outvote the owner inside a cluster, but the cluster still names the owner's interest.
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 60% (owner 3%), minutes between searches in a sitting 1.8 against 4.8, searches with digits 14% (1%), all lower case 100% (96%), searches retyped within 3 minutes 3.5% (0%).
+- Decision: rejected. FOCUS.stray stays as it is; the extra pass comes from the analysts' clusters mixing real and fake searches, not from hiding the owner's interests.
+- Next: round 53 (user A, a job searched on every workday) is on the VM. Candidate tell-fix for a thin history: how often a typo gets fixed right away falls back to a population rate that may be too high for owners who leave their typos.
