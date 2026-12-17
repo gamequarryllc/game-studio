@@ -571,3 +571,18 @@ One knob, against round 49: no account checks (the simulator run without them; e
 - Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 59% (owner 3%), minutes between searches in a sitting 1.3 against 4.8, between 2 and 8 a.m. 11% (0%), between 9 a.m. and 5 p.m. 23% (54%).
 - Decision: account checks stay off (the realistic version doesn't help). User A's setup is now S50: S46 without account checks (re-finds on). Its honest level is hide 8 of 8, mask 4 of 8, under the gate's 4 of 5; rounds 44-50 moved masking only within the analysts' spread.
 - Next: the bigger change agreed for when masking stalls. Round 51 raises the fake share from 67% to 75% on the same typed searches (the judges' view only), now that hiding has room to spare (J at or below 0 on every strict judge).
+
+### Round 51 (2026-12-17, commit bc8c31e, judges d068235): fake share 75% instead of 67% (user A)
+The bigger change agreed for when masking stalls: one knob, the fake share in the judges' view (3 fakes per owner search instead of 2; measured 78% against 71%), against round 50 (S50). Same typed searches as round 50; only the judges' view changes. Draws 3, 5, 7, 9; 8 strict judges and 8 analysts.
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check |
+|---|---|---|---|---|---|
+| round 50 (S50, 67%) | 8 of 8 | 4 of 8 | 30% | 0.62 | 3 of 8 |
+| fake share 75% | 8 of 8 | 3 of 8 | 20% | 0.66 | 2 of 8 |
+
+- Judged: all 16 prompts; no judge was stopped by the safety filter.
+- Strict judges: all 8 passed (J -0.06 to +0.17); hiding has room to spare at either share.
+- Analysts: 3 of 8 passed. More fakes pushed the owner's interests out of the top 5 more often (20% against 30%), but the ones left were still ranked first (rank AUC 0.66 against 0.62): the fakes dilute the list without changing which topics look genuine. One analyst named repeated early-morning times as a decoy sign; fake sitting start times repeat no more than chance (at most 2-4 of about 160-200 sittings per draw share a minute), so the remark points at the night share, not at a clock.
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 58% (owner 3%), minutes between searches in a sitting 1.5 against 4.8, between 2 and 8 a.m. 13% (0%), between 9 a.m. and 5 p.m. 23% (54%), searches with digits 10% (1%).
+- Decision: rejected; the fake share stays 67% (75% also hurt hiding in rounds 18-21).
+- Next: the gaps the analysts keep using are timing ones (night searches the owner never makes, too little daytime, fakes in the owner's quiet months, short gaps inside a sitting). The next bigger change fits when personas search to when the user is really active, and user B is re-checked without account checks (typing only).
