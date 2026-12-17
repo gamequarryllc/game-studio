@@ -293,6 +293,16 @@ Judges who named a place clash dropped from about 8 to 1.
 
 **Lesson.** Hiding a person also means hiding the machinery. A detail no analyst reads, like how a search arrives or a window's size, can still mark every fake search the same way.
 
+## 28. Personas keep everyday accounts, but only believable ones (2026-12-17, round 44 and threat map round 12)
+
+**Problem.** Analyst judges kept picking out our test user by signs of a lived-in life. One of them was a sitting that went to several of the person's own account sites in a row: bank, card, phone bill. Personas had hobbies, storylines and jobs, but no bank and no bills.
+
+**Evidence.** Round 44 gave each persona a few everyday accounts, owned at US adult rates (a bank for 96% of households, a credit card for 82% of adults, streaming and payment apps at their surveyed shares), and had about a tenth of its searches go to them, the way people search a site's name to get there. Analysts then missed the person's true interests 3 of 7 times, against 1 of 8 before, and strict judges still missed the fakes 7 of 7 times. The threat map then found three ways this could give the noise away to someone who holds more than the search history: a persona's home internet provider can only contradict the provider of the address every search comes from; a regional bank with no branches where you live doesn't fit; and a search for a site's name that never opens the site isn't how people use those searches.
+
+**Choice.** Account checks stay off in the app until they pass a re-check. Home internet is gone. A regional bank is picked only by a persona who lives where it has branches, and since we have no sourced branch maps yet, personas use national and online banks only. In the app a check will open the site's own sign-in page and leave without touching anything, and never on a site you use yourself, so your saved passwords are never filled in for a persona. A retiring persona hands its accounts to the persona that replaces it.
+
+**Lesson.** Account checks blur the search history, not your accounts. What really ties you to a bank is your transactions and your credit file, which no amount of searching changes.
+
 ## 29. Re-finds are back (2026-12-17, round 46)
 
 **Problem.** Real people look up the same few things again: a site they use, a product they're still weighing. In the year-long view the judges read, our test user repeated an earlier search about one time in six, the personas about one in twenty. Analysts read repeats like that as a sign of a real, ongoing interest. Re-finds had been off since round 26 (entry 21), when they didn't help.
