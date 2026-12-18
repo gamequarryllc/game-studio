@@ -56,9 +56,8 @@ describe('ranking', () => {
     expect(top).toEqual(expect.arrayContaining(['panama-city-beach', 'south-padre-island']));
   });
 
-  it('puts Miami first the week of Ultra and Indio first on Coachella weekends', () => {
+  it('puts Miami first the week of Ultra', () => {
     expect(rankWeek(DESTINATIONS, PERIODS, '2027-03-27', 'festival')[0].destination.id).toBe('miami');
-    expect(rankWeek(DESTINATIONS, PERIODS, '2027-04-10', 'festival')[0].destination.id).toBe('indio');
   });
 });
 
@@ -69,9 +68,11 @@ describe('ranking a chosen range', () => {
     expect(periodWeight(p, '2027-03-14', '2027-03-15')).toBe(3);
   });
 
-  it('finds a festival inside a long range', () => {
-    const top = rankRange(DESTINATIONS, PERIODS, '2027-04-05', '2027-04-20', 'festival')[0];
-    expect(top.destination.id).toBe('indio');
+  it('finds Mardi Gras inside a long range', () => {
+    const top = rankRange(DESTINATIONS, PERIODS, '2027-02-01', '2027-02-14')
+      .slice(0, 3)
+      .map((r) => r.destination.id);
+    expect(top).toContain('new-orleans');
   });
 
   it('shades mid-March busier than late August', () => {

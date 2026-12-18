@@ -314,57 +314,6 @@
   ]
  },
  {
-  "id": "indio:coachella-weekend-one:2027-04-09",
-  "destinationId": "indio",
-  "name": "Coachella, weekend one",
-  "start": "2027-04-09",
-  "end": "2027-04-11",
-  "certainty": "confirmed",
-  "kind": "event",
-  "vibes": [
-   "festival"
-  ],
-  "intensity": 5,
-  "why": "Empire Polo Club; the desert towns fill for miles around.",
-  "sourceIds": [
-   "coachella-2027"
-  ]
- },
- {
-  "id": "indio:coachella-weekend-two:2027-04-16",
-  "destinationId": "indio",
-  "name": "Coachella, weekend two",
-  "start": "2027-04-16",
-  "end": "2027-04-18",
-  "certainty": "confirmed",
-  "kind": "event",
-  "vibes": [
-   "festival"
-  ],
-  "intensity": 5,
-  "why": "The second weekend, same lineup.",
-  "sourceIds": [
-   "coachella-2027"
-  ]
- },
- {
-  "id": "indio:stagecoach:2027-04-23",
-  "destinationId": "indio",
-  "name": "Stagecoach",
-  "start": "2027-04-23",
-  "end": "2027-04-25",
-  "certainty": "usual",
-  "kind": "event",
-  "vibes": [
-   "festival"
-  ],
-  "intensity": 4,
-  "why": "The country festival that follows Coachella on the same grounds.",
-  "sourceIds": [
-   "editorial"
-  ]
- },
- {
   "id": "daytona-beach:bike-week:2027-03-05",
   "destinationId": "daytona-beach",
   "name": "Bike Week",
@@ -452,57 +401,6 @@
   ]
  },
  {
-  "id": "milwaukee:summerfest:2027-06-24",
-  "destinationId": "milwaukee",
-  "name": "Summerfest",
-  "start": "2027-06-24",
-  "end": "2027-06-26",
-  "certainty": "confirmed",
-  "kind": "event",
-  "vibes": [
-   "festival"
-  ],
-  "intensity": 4,
-  "why": "A big lakefront music festival over three weekends.",
-  "sourceIds": [
-   "summerfest-2027"
-  ]
- },
- {
-  "id": "milwaukee:summerfest:2027-07-01",
-  "destinationId": "milwaukee",
-  "name": "Summerfest",
-  "start": "2027-07-01",
-  "end": "2027-07-03",
-  "certainty": "confirmed",
-  "kind": "event",
-  "vibes": [
-   "festival"
-  ],
-  "intensity": 4,
-  "why": "A big lakefront music festival over three weekends.",
-  "sourceIds": [
-   "summerfest-2027"
-  ]
- },
- {
-  "id": "milwaukee:summerfest:2027-07-08",
-  "destinationId": "milwaukee",
-  "name": "Summerfest",
-  "start": "2027-07-08",
-  "end": "2027-07-10",
-  "certainty": "confirmed",
-  "kind": "event",
-  "vibes": [
-   "festival"
-  ],
-  "intensity": 4,
-  "why": "A big lakefront music festival over three weekends.",
-  "sourceIds": [
-   "summerfest-2027"
-  ]
- },
- {
   "id": "los-angeles:super-bowl-lxi:2027-02-11",
   "destinationId": "los-angeles",
   "name": "Super Bowl LXI",
@@ -536,23 +434,6 @@
   "why": "Conference by day, showcases and parties all over downtown by night.",
   "sourceIds": [
    "sxsw-2027"
-  ]
- },
- {
-  "id": "rothbury:electric-forest:2027-06-24",
-  "destinationId": "rothbury",
-  "name": "Electric Forest",
-  "start": "2027-06-24",
-  "end": "2027-06-27",
-  "certainty": "confirmed",
-  "kind": "event",
-  "vibes": [
-   "festival"
-  ],
-  "intensity": 5,
-  "why": "A camping music festival in the woods at the Double JJ Resort.",
-  "sourceIds": [
-   "electric-forest-2027"
   ]
  },
  {
@@ -691,42 +572,6 @@
   ],
   "intensity": 5,
   "why": "Four days in Grant Park, usually late July or early August. 2027 dates are not out yet.",
-  "sourceIds": [
-   "editorial"
-  ]
- },
- {
-  "id": "louisville:kentucky-derby:2027-04-29",
-  "destinationId": "louisville",
-  "name": "Kentucky Derby",
-  "start": "2027-04-29",
-  "end": "2027-05-01",
-  "certainty": "usual",
-  "kind": "event",
-  "vibes": [
-   "sports",
-   "mixed"
-  ],
-  "intensity": 4,
-  "why": "Run on the first Saturday in May, which is May 1 in 2027.",
-  "sourceIds": [
-   "editorial"
-  ]
- },
- {
-  "id": "indianapolis:indy-500:2027-05-28",
-  "destinationId": "indianapolis",
-  "name": "Indy 500",
-  "start": "2027-05-28",
-  "end": "2027-05-30",
-  "certainty": "usual",
-  "kind": "event",
-  "vibes": [
-   "sports",
-   "mixed"
-  ],
-  "intensity": 4,
-  "why": "Run the Sunday before Memorial Day; the infield Snake Pit is the young crowd.",
   "sourceIds": [
    "editorial"
   ]

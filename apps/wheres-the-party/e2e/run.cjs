@@ -80,18 +80,17 @@ async function run(browser, size, scheme) {
 
     await pickRange('2027-03-13', '2027-03-19');
     log((await byId('when-label').innerText()).includes('Mar 13'), 'the When pill shows the picked dates');
-    await byId('vibe-college').click();
     const first = await firstCard();
-    log(['place-panama-city-beach', 'place-south-padre-island'].includes(first), `spring break dates put a spring-break beach first (${first})`);
-    await shot('03-spring-break');
-
-    await pickRange('2027-03-26', '2027-03-28');
-    await byId('vibe-festival').click();
-    log((await firstCard()) === 'place-miami', 'Ultra weekend puts Miami first for festivals');
+    log(['place-panama-city-beach', 'place-south-padre-island', 'place-austin'].includes(first), `spring break dates put a big spring break spot first (${first})`);
+    await byId('kind-beach').click();
+    log(['place-panama-city-beach', 'place-south-padre-island'].includes(await firstCard()), 'Beaches shows only beaches');
+    await shot('03-beaches');
+    await byId('kind-city').click();
+    log(!['place-panama-city-beach', 'place-south-padre-island'].includes(await firstCard()), 'Cities shows only cities');
     await pickRange('2027-08-29', '2027-08-31');
-    await byId('vibe-sports').click();
-    log(await byId('empty').isVisible(), 'dates with nothing for the filter say so');
-    await byId('vibe-all').click();
+    await byId('kind-desert').click();
+    log(await byId('empty').isVisible(), 'dates with nothing of that kind say so');
+    await byId('kind-all').click();
 
     await pickRange('2027-03-13', '2027-03-19');
     await byId('place-panama-city-beach').click();

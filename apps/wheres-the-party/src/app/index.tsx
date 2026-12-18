@@ -5,11 +5,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DESTINATIONS, PERIODS } from '@/domain/dataset';
 import { intentKey, toggleSaved } from '@/domain/doc';
-import { rankRange, type VibeFilter } from '@/domain/rank';
+import { rankRange } from '@/domain/rank';
 import { crowdLine, sampleSummary } from '@/domain/social';
 import { nights, rangeLabel, weekStartOf } from '@/domain/weeks';
 import { tap } from '@/platform/haptics';
-import { selection, useSelection } from '@/state/selection';
+import { type KindFilter, selection, useSelection } from '@/state/selection';
 import { store, useDoc } from '@/state/store';
 import { DestinationCard } from '@/ui/DestinationCard';
 import { DiscoverMap } from '@/ui/DiscoverMap';
@@ -19,15 +19,15 @@ import { PlaceCard } from '@/ui/PlaceCard';
 import { HAIRLINE, heatColor, type, useTheme } from '@/ui/theme';
 
 // Explore, laid out like a stays app: your dates in the search pill, the
-// kinds of trip as tabs, then the places ranked for those dates as big
+// kinds of place as tabs, then the places ranked for those dates as big
 // listings. A floating button swaps the list for the map.
 
-const VIBES: { key: VibeFilter; label: string; icon: IconName }[] = [
+const KINDS: { key: KindFilter; label: string; icon: IconName }[] = [
   { key: 'all', label: 'All', icon: 'grid' },
-  { key: 'college', label: 'Spring break', icon: 'sun' },
-  { key: 'festival', label: 'Festivals', icon: 'music' },
-  { key: 'nightlife', label: 'Nightlife', icon: 'moon' },
-  { key: 'sports', label: 'Big games', icon: 'trophy' },
+  { key: 'beach', label: 'Beaches', icon: 'beach' },
+  { key: 'city', label: 'Cities', icon: 'city' },
+  { key: 'lake', label: 'Lakes', icon: 'lake' },
+  { key: 'desert', label: 'Desert', icon: 'desert' },
 ];
 // The lower 48, framed so the beaches clear the cards along the bottom.
 const US = { lat: 32.5, lng: -96, zoom: 3.6 };
@@ -42,17 +42,20 @@ export default function Home() {
   const router = useRouter();
   const doc = useDoc();
   const { width } = useWindowDimensions();
-  const { start, end, vibe } = useSelection();
+  const { start, end, kind } = useSelection();
   const map = useRef<DiscoverMapHandle>(null);
   const list = useRef<ScrollViewInstance>(null);
   const [mode, setMode] = useState<'list' | 'map'>('list');
   // The picked place belongs to one set of dates and filter; new ones clear it.
-  const selKey = `${start}|${end}|${vibe}`;
+  const selKey = `${start}|${end}|${kind}`;
   const [picked, setPicked] = useState<{ key: string; id: string } | null>(null);
   const selectedId = picked?.key === selKey ? picked.id : null;
   const setSelectedId = (id: string) => setPicked({ key: selKey, id });
 
-  const ranked = useMemo(() => rankRange(DESTINATIONS, PERIODS, start, end, vibe), [start, end, vibe]);
+  const ranked = useMemo(
+    () => rankRange(DESTINATIONS, PERIODS, start, end).filter((r) => kind === 'all' || r.destination.setting === kind),
+    [start, end, kind],
+  );
   const markers = useMemo(() => {
     // The top places carry their rank, the same number as their card; the one
     // you're looking at also shows its name.
@@ -87,7 +90,7 @@ export default function Home() {
 
   const empty = (
     <View testID="empty" style={styles.emptyBox}>
-      <Text style={[type.title, { color: c.ink, textAlign: 'center' }]}>Nothing like that on these dates</Text>
+      <Text style={[type.title, { color: c.ink, textAlign: 'center' }]}>Nothing busy like that on these dates</Text>
       <Text style={[type.subhead, { color: c.ink2, marginTop: 4, textAlign: 'center' }]}>Try other dates, or switch to All.</Text>
     </View>
   );
@@ -129,17 +132,17 @@ export default function Home() {
           </Pressable>
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} style={{ flexGrow: 0 }}>
-          {VIBES.map((v) => {
-            const on = vibe === v.key;
+          {KINDS.map((v) => {
+            const on = kind === v.key;
             return (
               <Pressable
                 key={v.key}
-                testID={`vibe-${v.key}`}
+                testID={`kind-${v.key}`}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: on }}
                 onPress={() => {
                   tap();
-                  selection.set({ vibe: v.key });
+                  selection.set({ kind: v.key });
                   list.current?.scrollTo({ y: 0, animated: false });
                 }}
                 style={[styles.tab, { borderBottomColor: on ? c.ink : 'transparent' }]}>

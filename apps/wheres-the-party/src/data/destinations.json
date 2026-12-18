@@ -306,63 +306,12 @@
   "setting": "beach"
  },
  {
-  "id": "indio",
-  "name": "Indio and Palm Springs",
-  "state": "CA",
-  "lat": 33.7206,
-  "lng": -116.2156,
-  "zoom": 11,
-  "areas": [],
-  "short": "Indio",
-  "setting": "desert"
- },
- {
   "id": "chicago",
   "name": "Chicago",
   "state": "IL",
   "lat": 41.8781,
   "lng": -87.6298,
   "zoom": 12,
-  "areas": [],
-  "setting": "city"
- },
- {
-  "id": "milwaukee",
-  "name": "Milwaukee",
-  "state": "WI",
-  "lat": 43.0389,
-  "lng": -87.9065,
-  "zoom": 12,
-  "areas": [],
-  "setting": "city"
- },
- {
-  "id": "rothbury",
-  "name": "Rothbury",
-  "state": "MI",
-  "lat": 43.5097,
-  "lng": -86.342,
-  "zoom": 12,
-  "areas": [],
-  "setting": "forest"
- },
- {
-  "id": "louisville",
-  "name": "Louisville",
-  "state": "KY",
-  "lat": 38.2527,
-  "lng": -85.7585,
-  "zoom": 12,
-  "areas": [],
-  "setting": "city"
- },
- {
-  "id": "indianapolis",
-  "name": "Indianapolis",
-  "state": "IN",
-  "lat": 39.7684,
-  "lng": -86.1581,
-  "zoom": 11,
   "areas": [],
   "setting": "city"
  },

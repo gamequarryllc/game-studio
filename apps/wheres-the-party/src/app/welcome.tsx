@@ -16,8 +16,8 @@ import { type, useTheme } from '@/ui/theme';
 // and the 18+ confirmation folded into the start button.
 
 const PEAK_END = addDays(SPRING_BREAK_PEAK, 6);
-// A beach, a city night and a festival, fanned out like postcards.
-const FAN = ['las-vegas', 'miami', 'rothbury'].map((id) => destination(id)!);
+// A city night, a beach and a lake, fanned out like postcards.
+const FAN = ['las-vegas', 'miami', 'lake-havasu'].map((id) => destination(id)!);
 const TILT = ['-9deg', '0deg', '9deg'];
 
 export default function Welcome() {
@@ -47,7 +47,7 @@ export default function Welcome() {
           ))}
         </View>
         <Text style={[type.display, { color: c.ink, marginTop: 24 }]}>Pick your dates.{'\n'}See where everyone’s going.</Text>
-        <Text style={[type.body, { color: c.ink2, marginTop: 14 }]}>Spring break, festivals and big games across the U.S., ranked for your dates.</Text>
+        <Text style={[type.body, { color: c.ink2, marginTop: 14 }]}>Beaches, cities and lakes across the U.S., ranked by how busy they are on your dates.</Text>
 
         <View style={[styles.sample, { backgroundColor: c.card, shadowColor: c.shadow }]} accessible accessibilityLabel={`Example: the top spring break spots for ${rangeLabel(SPRING_BREAK_PEAK, PEAK_END)}`}>
           <Text style={[type.caption, { color: c.ink2, fontWeight: '600' }]}>{`Spring break, ${rangeLabel(SPRING_BREAK_PEAK, PEAK_END)}`}</Text>

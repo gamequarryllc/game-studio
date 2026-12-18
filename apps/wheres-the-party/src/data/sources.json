@@ -1,14 +1,58 @@
 [
-  { "id": "ultra-2027", "title": "Ultra Miami 2027 dates announced", "publisher": "We Rave You", "url": "https://weraveyou.com/2026/04/ultra-miami-2027-dates-tickets/", "retrieved": "2026-12-15" },
-  { "id": "coachella-2027", "title": "Coachella announce dates for 2027", "publisher": "NME", "url": "https://www.nme.com/news/music/coachella-announce-dates-for-2027-and-how-to-get-tickets-3941844", "retrieved": "2026-12-15" },
-  { "id": "bike-week-2027", "title": "Daytona Beach Bike Week 2027", "publisher": "Daytona Beach CVB", "url": "https://www.daytonabeach.com/event/daytona-beach-bike-week-2027/54626/", "retrieved": "2026-12-15" },
-  { "id": "edc-2027", "title": "EDC Las Vegas introduces Dusk Till Dawn 2027", "publisher": "Insomniac", "url": "https://press.insomniac.com/blog/edc-las-vegas-introduces-new-dusk-till-dawn-2027-12-day-festival-concept-spanning-two-consecutive-weekends", "retrieved": "2026-12-15" },
-  { "id": "summerfest-2027", "title": "Summerfest announces 2027 dates", "publisher": "FOX6 Milwaukee", "url": "https://www.fox6now.com/news/summerfest-attendance-2027-dates-announced", "retrieved": "2026-12-15" },
-  { "id": "super-bowl-lxi", "title": "Super Bowl LXI event info", "publisher": "NFL", "url": "https://www.nfl.com/news/super-bowl-lxi-event-info-overview", "retrieved": "2026-12-15" },
-  { "id": "sxsw-2027", "title": "SXSW 2027", "publisher": "SXSW", "url": "https://sxsw.com/tag/sxsw-2027/", "retrieved": "2026-12-15" },
-  { "id": "electric-forest-2027", "title": "Electric Forest 2027 dates", "publisher": "EDM Identity", "url": "https://edmidentity.com/2026/11/25/electric-forest-2027-dates/", "retrieved": "2026-12-15" },
-  { "id": "phoenix-open-2027", "title": "WM Phoenix Open", "publisher": "Experience Scottsdale", "url": "https://www.experiencescottsdale.com/event/wm-phoenix-open/374417/", "retrieved": "2026-12-15" },
-  { "id": "spring-break-trends-2026", "title": "Spring break 2026 travel trends", "publisher": "Google", "url": "https://blog.google/products-and-platforms/products/search/spring-break-2026-travel-trends/", "retrieved": "2026-12-15" },
-  { "id": "editorial", "title": "Curated from past years' patterns; 2027 dates not yet confirmed", "publisher": "Where's the Party", "url": "", "retrieved": "2026-12-15" },
-  { "id": "spring-break-schools-2027", "title": "College spring break 2027 dates (from each school's registrar)", "publisher": "Fresh Calendars", "url": "https://freshcalendars.com/news/college-spring-break-2027-dates-universities/", "retrieved": "2026-12-16" }
+  {
+    "id": "ultra-2027",
+    "title": "Ultra Miami 2027 dates announced",
+    "publisher": "We Rave You",
+    "url": "https://weraveyou.com/2026/04/ultra-miami-2027-dates-tickets/",
+    "retrieved": "2026-12-15"
+  },
+  {
+    "id": "bike-week-2027",
+    "title": "Daytona Beach Bike Week 2027",
+    "publisher": "Daytona Beach CVB",
+    "url": "https://www.daytonabeach.com/event/daytona-beach-bike-week-2027/54626/",
+    "retrieved": "2026-12-15"
+  },
+  {
+    "id": "edc-2027",
+    "title": "EDC Las Vegas introduces Dusk Till Dawn 2027",
+    "publisher": "Insomniac",
+    "url": "https://press.insomniac.com/blog/edc-las-vegas-introduces-new-dusk-till-dawn-2027-12-day-festival-concept-spanning-two-consecutive-weekends",
+    "retrieved": "2026-12-15"
+  },
+  {
+    "id": "super-bowl-lxi",
+    "title": "Super Bowl LXI event info",
+    "publisher": "NFL",
+    "url": "https://www.nfl.com/news/super-bowl-lxi-event-info-overview",
+    "retrieved": "2026-12-15"
+  },
+  {
+    "id": "sxsw-2027",
+    "title": "SXSW 2027",
+    "publisher": "SXSW",
+    "url": "https://sxsw.com/tag/sxsw-2027/",
+    "retrieved": "2026-12-15"
+  },
+  {
+    "id": "phoenix-open-2027",
+    "title": "WM Phoenix Open",
+    "publisher": "Experience Scottsdale",
+    "url": "https://www.experiencescottsdale.com/event/wm-phoenix-open/374417/",
+    "retrieved": "2026-12-15"
+  },
+  {
+    "id": "editorial",
+    "title": "Curated from past years' patterns; 2027 dates not yet confirmed",
+    "publisher": "Where's the Party",
+    "url": "",
+    "retrieved": "2026-12-15"
+  },
+  {
+    "id": "spring-break-schools-2027",
+    "title": "College spring break 2027 dates (from each school's registrar)",
+    "publisher": "Fresh Calendars",
+    "url": "https://freshcalendars.com/news/college-spring-break-2027-dates-universities/",
+    "retrieved": "2026-12-16"
+  }
 ]

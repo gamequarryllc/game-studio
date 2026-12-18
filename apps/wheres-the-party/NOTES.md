@@ -47,6 +47,10 @@ Covers are drawn, not photos: flat travel-poster scenes (beach, city, desert, la
 
 Critic (verdict "almost") also flagged: no tab bar (Saved is the heart button), calendar day underlines are dense in March, overlapping Florida pins. Left for later.
 
+## Vacation spots only (owner call 2026-12-18)
+
+The owner wants a simple app for finding vacation spots by how busy they are, not an events app. Explore tabs are now kinds of place (All, Beaches, Cities, Lakes, Desert) instead of Spring break / Festivals / Nightlife / Big games. Event-only places were removed (Indio, Rothbury, Indianapolis, Louisville, Milwaukee): 25 places left. Events like Mardi Gras or SXSW stay only as the reason a spot is busy.
+
 ## Cold start and the sample crowd (owner ask 2026-12-18)
 
 The app is useful with nobody on it because the ranking comes from the curated calendar. Community numbers fade in per place-week: listings show "N going" and place pages show counts only from 10 people (SHOW_FROM in src/domain/social.ts); below that the page says "Be one of the first to say you're going". Stay-map cells already need 3 pins. About > Preview > Sample crowd fills every place with a made-up crowd sized by how busy the week is (counts, pins, typical nights), with a "Numbers are made up" banner on Explore. Remove or hide the switch before the public launch.

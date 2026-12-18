@@ -27,10 +27,10 @@ const ICONS = {
   list: { ios: 'list.bullet', web: 'format_list_bulleted' },
   search: { ios: 'magnifyingglass', web: 'search' },
   grid: { ios: 'square.grid.2x2.fill', web: 'apps' },
-  sun: { ios: 'sun.max.fill', web: 'wb_sunny' },
-  music: { ios: 'music.note', web: 'music_note' },
-  moon: { ios: 'moon.stars.fill', web: 'nightlife' },
-  trophy: { ios: 'sportscourt.fill', web: 'sports_football' },
+  beach: { ios: 'beach.umbrella.fill', web: 'beach_access' },
+  city: { ios: 'building.2.fill', web: 'location_city' },
+  lake: { ios: 'sailboat.fill', web: 'sailing' },
+  desert: { ios: 'sun.dust.fill', web: 'landscape' },
   school: { ios: 'graduationcap.fill', web: 'school' },
 } as const satisfies Record<string, Pair>;
 

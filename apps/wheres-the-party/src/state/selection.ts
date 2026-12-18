@@ -1,14 +1,17 @@
 import { useSyncExternalStore } from 'react';
 
-import type { VibeFilter } from '@/domain/rank';
+import type { Setting } from '@/domain/types';
 import { addDays, CAL_FIRST, CAL_LAST, defaultWeek } from '@/domain/weeks';
 
-// The dates and vibe chosen on the map, kept while the app is open.
+/** All places, or one kind: beaches, cities, lakes, desert. */
+export type KindFilter = Setting | 'all';
+
+// The dates and kind of place chosen on Explore, kept while the app is open.
 
 export interface Selection {
   start: string;
   end: string;
-  vibe: VibeFilter;
+  kind: KindFilter;
 }
 
 /** Before it comes round, the app opens on the busiest spring break week. */
@@ -17,7 +20,7 @@ export const SPRING_BREAK_PEAK = '2027-03-13';
 function initial(): Selection {
   const today = new Date().toISOString().slice(0, 10);
   const start = today < SPRING_BREAK_PEAK ? SPRING_BREAK_PEAK : defaultWeek(today);
-  return { start, end: addDays(start, 6), vibe: 'all' };
+  return { start, end: addDays(start, 6), kind: 'all' };
 }
 
 let current: Selection = initial();
