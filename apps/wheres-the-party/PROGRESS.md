@@ -6,5 +6,6 @@
 - 2026-12-16: App record created; TestFlight 1.0.0 (221). Spring break reasons list the schools off on your dates (36 schools). Second TestFlight build requested.
 - 2026-12-16: Polish round toward launch (numbered pins, clearer cards, first-run date prompt, share, segmented answer, new welcome). Third TestFlight build requested.
 - 2026-12-18: Launch look: Airbnb-style Explore list with drawn covers, Map/List toggle, icon tabs, listing-style place page with sticky bottom bar, Saved grid, new welcome. 46 unit tests, browser run updated. Fourth TestFlight build requested.
+- 2026-12-18: Cold-start rules (counts appear per place from 10 people) and a Sample crowd switch in About to preview the app busy. 48 unit tests. Fifth TestFlight build requested.
 - Waiting on the owner: the App Store Connect app record (NOTES.md, "Owner actions"), then the first TestFlight playtest build.
 - Next: school break calendars; Ticketmaster weekly job; critic review of the map-first layout; Firebase community counts.

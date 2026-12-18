@@ -20,6 +20,7 @@ export function PlaceCard({
   place,
   saved,
   mine,
+  crowd,
   start,
   end,
   onPress,
@@ -29,6 +30,7 @@ export function PlaceCard({
   place: number;
   saved: boolean;
   mine?: IntentLevel;
+  crowd?: string | null;
   start: string;
   end: string;
   onPress: () => void;
@@ -91,6 +93,12 @@ export function PlaceCard({
             {detail}
           </Text>
         </View>
+        {crowd ? (
+          <View style={styles.detailRow} testID={`crowd-${d.id}`}>
+            <Icon name="people" size={14} color={c.packed} />
+            <Text style={[type.subhead, { color: c.ink, fontWeight: '600' }]}>{crowd}</Text>
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );

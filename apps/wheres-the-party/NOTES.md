@@ -47,6 +47,10 @@ Covers are drawn, not photos: flat travel-poster scenes (beach, city, desert, la
 
 Critic (verdict "almost") also flagged: no tab bar (Saved is the heart button), calendar day underlines are dense in March, overlapping Florida pins. Left for later.
 
+## Cold start and the sample crowd (owner ask 2026-12-18)
+
+The app is useful with nobody on it because the ranking comes from the curated calendar. Community numbers fade in per place-week: listings show "N going" and place pages show counts only from 10 people (SHOW_FROM in src/domain/social.ts); below that the page says "Be one of the first to say you're going". Stay-map cells already need 3 pins. About > Preview > Sample crowd fills every place with a made-up crowd sized by how busy the week is (counts, pins, typical nights), with a "Numbers are made up" banner on Explore. Remove or hide the switch before the public launch.
+
 ## How it works
 
 - **Dates**: any range in Feb 1 to Aug 31, 2027. Weeks (for saved answers) run Saturday to Friday (`src/domain/weeks.ts`).

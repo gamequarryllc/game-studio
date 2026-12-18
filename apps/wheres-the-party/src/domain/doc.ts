@@ -17,6 +17,7 @@ export function parseDocText(text: string): Doc {
   const doc = emptyDoc();
   doc.adult = raw.adult === true;
   if (raw.remindersOff === true) doc.remindersOff = true;
+  if (raw.sample === true) doc.sample = true;
   doc.saved = Array.isArray(raw.saved) ? raw.saved.filter((s): s is string => typeof s === 'string') : [];
   for (const [key, value] of Object.entries(raw.intents ?? {})) {
     if (!value || !['interested', 'planning', 'going'].includes(value.level)) continue;
@@ -61,5 +62,12 @@ export function setRemindersOff(doc: Doc, off: boolean): Doc {
   const next = { ...doc };
   if (off) next.remindersOff = true;
   else delete next.remindersOff;
+  return next;
+}
+
+export function setSample(doc: Doc, on: boolean): Doc {
+  const next = { ...doc };
+  if (on) next.sample = true;
+  else delete next.sample;
   return next;
 }

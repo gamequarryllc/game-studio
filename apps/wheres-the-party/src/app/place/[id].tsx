@@ -12,6 +12,7 @@ import { rankRange, TIER_LABEL } from '@/domain/rank';
 import type { IntentLevel } from '@/domain/types';
 import { planReminders } from '@/domain/reminders';
 import { shareText } from '@/domain/share';
+import { crowdDetail, sampleSummary, SHOW_FROM, total } from '@/domain/social';
 import { isCollegeSpringBreak, schoolsOff } from '@/domain/schools';
 import { addDays, defaultWeek, nights, rangeLabel, shortDate, weekStartOf } from '@/domain/weeks';
 import { success, tap } from '@/platform/haptics';
@@ -75,7 +76,8 @@ export default function Place() {
   const reminder = dest && mine ? planReminders(doc, new Date(), destination).find((p) => p.key === key) : undefined;
   const off = schoolsOff(start, end);
   const ranked = dest ? rankRange([dest], PERIODS, start, end)[0] : undefined;
-  const cells = heatCells(summary?.cells ?? {}, mine?.cell);
+  const crowd = dest && doc.sample ? sampleSummary(dest, week, ranked?.score ?? 0) : CONNECTED ? summary : null;
+  const cells = heatCells(crowd?.cells ?? {}, mine?.cell);
   const later = dest ? periodsFor(dest.id).filter((p) => p.end >= start && !ranked?.reasons.some((r) => r.period.id === p.id)) : [];
 
   if (!dest) {
@@ -210,9 +212,8 @@ export default function Place() {
         <View style={[styles.community, { backgroundColor: c.sunk, marginHorizontal: PAD }]} testID="community">
           <Icon name="people" size={18} color={c.ink2} />
           <Text style={[type.footnote, { color: c.ink2, flex: 1 }]}>
-            {CONNECTED && summary
-              ? `${summary.counts.interested} interested, ${summary.counts.planning} planning, ${summary.counts.going} going (self-reported)`
-              : 'Other people’s counts show up once enough of them pick these dates.'}
+            {crowdDetail(crowd)}
+            {crowd?.medianNights && total(crowd) >= SHOW_FROM ? `. Most stay ${crowd.medianNights} nights.` : ''}
           </Text>
         </View>
 

@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DESTINATIONS, PERIODS } from '@/domain/dataset';
 import { intentKey, toggleSaved } from '@/domain/doc';
 import { rankRange, type VibeFilter } from '@/domain/rank';
+import { crowdLine, sampleSummary } from '@/domain/social';
 import { nights, rangeLabel, weekStartOf } from '@/domain/weeks';
 import { tap } from '@/platform/haptics';
 import { selection, useSelection } from '@/state/selection';
@@ -152,6 +153,13 @@ export default function Home() {
 
       {mode === 'list' ? (
         <ScrollView ref={list} testID="list" style={{ flex: 1 }} contentContainerStyle={[styles.listBody, { paddingBottom: insets.bottom + 96 }]}>
+          {doc.sample ? (
+            <Pressable testID="sample-banner" accessibilityRole="button" onPress={() => router.push('/about')} style={[styles.sample, { backgroundColor: c.sunk }]}>
+              <Icon name="people" size={16} color={c.ink2} />
+              <Text style={[type.footnote, { color: c.ink2, flex: 1 }]}>Sample crowd on. Numbers are made up.</Text>
+              <Text style={[type.footnote, { color: c.link, fontWeight: '600' }]}>Turn off</Text>
+            </Pressable>
+          ) : null}
           {ranked.length === 0
             ? empty
             : ranked.map((item, index) => (
@@ -163,6 +171,7 @@ export default function Home() {
                   end={end}
                   saved={doc.saved.includes(item.destination.id)}
                   mine={doc.intents[intentKey(item.destination.id, week)]?.level}
+                  crowd={doc.sample ? crowdLine(sampleSummary(item.destination, week, item.score)) : null}
                   onPress={() => open(item.destination.id)}
                   onToggleSave={() => store.update((d) => toggleSaved(d, item.destination.id))}
                 />
@@ -245,6 +254,7 @@ const styles = StyleSheet.create({
   tabs: { paddingHorizontal: 20, gap: 26, paddingTop: 14 },
   tab: { alignItems: 'center', gap: 5, paddingBottom: 10, borderBottomWidth: 2 },
   listBody: { paddingHorizontal: 20, paddingTop: 20, gap: 30, maxWidth: 560, width: '100%', alignSelf: 'center' },
+  sample: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, marginBottom: -12 },
   emptyBox: { paddingVertical: 40, paddingHorizontal: 20 },
   emptyCard: { borderRadius: 18, marginBottom: 12, shadowOpacity: 0.16, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },

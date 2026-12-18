@@ -74,4 +74,6 @@ export interface Doc {
   intents: Record<string, Intent>;
   /** Trip reminders are on unless this is set. */
   remindersOff?: boolean;
+  /** Show a made-up crowd so the app can be seen as if launched. */
+  sample?: boolean;
 }
