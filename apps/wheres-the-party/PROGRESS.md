@@ -10,5 +10,6 @@
 - 2026-12-18: Simplified to vacation spots: place-kind tabs, event-only places removed (25 left). Sixth TestFlight build requested.
 - 2026-12-18: Settings button (gear) on Explore; Sample crowd now at the top of Settings. Seventh TestFlight build requested.
 - 2026-12-18: Stay map reworked: one tap places a fixed half-mile circle (tap again to move), others' spots as a soft glow; Settings large-title overlap fixed. Eighth TestFlight build requested.
+- 2026-12-18: Fixed stay-map taps being swallowed by drawn circles on iPhone. Ninth TestFlight build requested.
 - Waiting on the owner: the App Store Connect app record (NOTES.md, "Owner actions"), then the first TestFlight playtest build.
 - Next: school break calendars; Ticketmaster weekly job; critic review of the map-first layout; Firebase community counts.

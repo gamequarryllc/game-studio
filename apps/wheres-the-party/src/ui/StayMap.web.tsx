@@ -72,7 +72,7 @@ export function StayMap({ center, areas, cells, mine, picking, onPick, style }: 
       }
     }
     if (mine) {
-      g.addLayer(L.circle([mine.lat, mine.lng], { radius: mine.radius, color: c.packed, weight: 2.5, fillColor: c.packed, fillOpacity: 0.22, interactive: false }));
+      g.addLayer(L.circle([mine.lat, mine.lng], { radius: mine.radius, color: c.packed, weight: 3, fill: false, interactive: false }));
     }
   }, [areas, cells, mine, c]);
 
