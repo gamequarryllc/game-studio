@@ -146,7 +146,8 @@ class WriterTest(unittest.TestCase):
             system, user = writer.build_prompt(asked, terse, 4)
             self.assertNotIn(writer.NAMES_NO_QUESTION, system)
             self.assertIn(writer.NAMES_ASK, system)
-            self.assertIn(writer.ASK_LINE, user)
+            self.assertIn(writer.ASK_LINE.format(example=writer.ask_example(asked)), user)
+            self.assertEqual(len({writer.ask_example(dict(task, id=i)) for i in range(200)}), len(writer.ASK_EXAMPLES))  # every form comes up
             self.assertIn("List 4 items: 3 names and one question.", user)
         self.assertEqual(writer.build_prompt(dict(asked, id=task["id"]), terse), off)  # knob off again: the usual prompt
 
@@ -160,7 +161,14 @@ class WriterTest(unittest.TestCase):
         self.assertEqual(writer.parse(text, 1, [], style=terse, ask=True), ["why does my boox go 7 keep freezing on the home screen"])
         first = json.dumps(["how do i send library books to a boox", "boox palma", "calibre"])
         self.assertEqual(writer.parse(first, 3, [], style=terse, ask=True), ["how do i send library books to a boox", "boox palma", "calibre"])
-        self.assertEqual(writer.parse(json.dumps([writer.ASK_EXAMPLE, "calibre"]), 2, [], style=terse, ask=True), ["calibre"])  # the prompt's example
+        for ex in writer.ASK_EXAMPLES:
+            self.assertEqual(writer.parse(json.dumps([ex, "calibre"]), 2, [], style=terse, ask=True), ["calibre"])  # the prompt's examples
+        # a sentence's weakest word scores lower than a name's: the question has its own floor
+        q = "why does my boox go 7 keep freezing on the home screen"
+        scores = {q: -3.2, "boox go 7": -0.5, "calibre": -2.5}
+        self.assertEqual(writer.parse(json.dumps(["boox go 7", q, "calibre"]), 3, [], style=terse, ask=True, scores=scores), ["boox go 7", q])
+        self.assertEqual(writer.parse(json.dumps(["boox go 7", q]), 2, [], style=terse, ask=True, scores={q: -4.5}), ["boox go 7"])
+        self.assertEqual(writer.parse(json.dumps(["boox go 7", q]), 2, [], style=terse, scores=scores), ["boox go 7"])  # knob off: no question
         # no usable question: names as usual
         self.assertEqual(writer.parse(json.dumps(["boox palma", "calibre"]), 2, [], style=terse, ask=True), ["boox palma", "calibre"])
         # a question asked before is not asked again: the next one is

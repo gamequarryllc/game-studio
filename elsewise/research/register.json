@@ -2673,7 +2673,7 @@
       "id": "ask-knob",
       "area": "Search writer",
       "finding": "Analyst judges (rounds 46-53) named an owner's plain-language questions about one exact thing as a mark of a real interest. In the gap finder (user A, rounds 50-53) about 3% of the owner's searches were questions and none of the personas' were, because the names prompt for users under 2.2 words forbids questions. Across a large query log, 3.2% of queries are plainly questions (White, Richardson & Yih 2015).",
-      "ourValue": "Round 55 arm (writer.py WRITER ask, bench --ask; off in the app). For a user under 2.2 words, a sitting asks one plain question (any length up to the usual 12-word cap, question mark dropped, at most one per sitting, never one the persona asked before; the rest stay names) with chance min(1, questionTarget x searches in the sitting), drawn from the task's own id, so the expected share of persona searches that are questions equals questionTarget. questionTarget is the user's own question share blended with the population's 3.2% at weight n/(n+60) (userStyle.js targetStyle, sent by writerStyle); 2.2% for user A's 29-search window, 2.9% for user B's 7. Bench --reuse writes only the sittings that ask and keeps every other sitting's earlier searches, so the arm differs from its baseline only there.",
+      "ourValue": "Round 55 arm (writer.py WRITER ask, bench --ask; off in the app). For a user under 2.2 words, a sitting asks one plain question (any length up to the usual 12-word cap, question mark dropped, at most one per sitting, never one the persona asked before; the rest stay names) with chance min(1, questionTarget x searches in the sitting), drawn from the task's own id, so the expected share of persona searches that are questions equals questionTarget. questionTarget is the user's own question share blended with the population's 3.2% at weight n/(n+60) (userStyle.js targetStyle, sent by writerStyle); 2.2% for user A's 29-search window, 2.9% for user B's 7. Bench --reuse writes only the sittings that ask and keeps every other sitting's earlier searches, so the arm differs from its baseline only there. Freeze v2 (before judging): v1's single example made nearly every question 'why does my ...', and the -2.0 logprob cut for made-up names dropped most questions (a sentence's weakest word scored -1.4 to -3.6; 14 of 41 asking sittings kept one for user A, 7 of 26 for user B). Each asking sitting is now shown one of five question forms (how long, what, can you, why does my, do you need), drawn from its id, and the question's floor is -4.0 (ASK_MIN_LOGPROB, ours); replaying v1's answers with that floor keeps a question in 39 of 41 and 21 of 26.",
       "kind": "derived",
       "sources": [
         {
@@ -2693,6 +2693,10 @@
         {
           "file": "extension/engine/userStyle.js",
           "symbol": "questionTarget: target.question"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "ASK_MIN_LOGPROB = -4.0"
         }
       ],
       "verified": "3.2% as in the question-searches entry (checked 2026-12-05); the per-sitting rule and one question per sitting are ours; not judged yet",

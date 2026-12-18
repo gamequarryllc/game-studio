@@ -224,9 +224,22 @@ NAME_MAX_WORDS = 4
 # own question share.
 NAMES_NO_QUESTION = "Never a URL, a description, a question or a list of words."
 NAMES_ASK = "Never a URL, a description or a list of words, and no question except the one asked for below."
-ASK_EXAMPLE = "why does my bambino plus steam wand sputter"
+# Freeze v2 (before judging): with one example ("why does my ...") nearly
+# every question the model wrote took that form, and the logprob cut meant
+# for made-up names dropped most of them (a sentence's weakest word scored
+# -1.4 to -3.6; 14 of 41 asked sittings kept a question for user A, 7 of 26
+# for user B). Now each asking sitting is shown one of several forms, and the
+# question has its own, looser floor.
+ASK_EXAMPLES = [
+    "how long does a bambino plus take to heat up",
+    "what grind size for a bambino plus",
+    "can you use pre ground coffee in a bambino plus",
+    "why does my bambino plus steam wand sputter",
+    "do you need to descale a bambino plus",
+]
+ASK_MIN_LOGPROB = -4.0  # ours: v1's questions scored -1.4 to -3.6 on their weakest token
 ASK_LINE = ("One item is a question they typed in plain words, the way they would ask a friend, about one exact thing here: "
-            f"a problem with it, a size or fit, a rule, or how to do one step (like \"{ASK_EXAMPLE}\").")
+            "a problem with it, a size or fit, a rule, or how to do one step (like \"{example}\").")
 
 
 # ---------------------------------------------------------------- files
@@ -592,7 +605,7 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]], k: Optio
     elif not (purpose and purpose[0] in ("use", "own")) and task.get("stage") != "work":  # they already use or have it; a job is not new (round 40 v2)
         lines.append("This is their first time looking into it.")
     if ask:
-        lines.append(ASK_LINE)
+        lines.append(ASK_LINE.format(example=ask_example(task)))
         lines.append(f"List {k} items: {k - 1} names and one question.")
     else:
         lines.append(f"List {k} names." if terse else f"Write {k} search{'es' if k != 1 else ''}.")
@@ -713,6 +726,12 @@ def ask_for(task: Dict[str, Any], style: Optional[Dict[str, Any]]) -> bool:
         n = 1
     rng = random.Random(f"ask|{task.get('id')}|{task.get('persona')}|{task.get('interest')}")
     return rng.random() < min(1.0, question_target(style) * max(1, n))
+
+
+def ask_example(task: Dict[str, Any]) -> str:
+    """The example question an asking sitting is shown (freeze v2): one form
+    per sitting, drawn from the task's own id."""
+    return random.Random(f"askform|{task.get('id')}|{task.get('persona')}|{task.get('interest')}").choice(ASK_EXAMPLES)
 
 
 def schema_for(n: int) -> Dict[str, Any]:
@@ -993,7 +1012,7 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
     # popular real names and left the obscure or made-up ones. They wait as a
     # last resort instead.
     prior = {e.strip().lower() for e in earlier} | {e.strip().lower() for e in taken or []}
-    seen = set(EXAMPLE) | (EXAMPLE_INTENT if WRITER["intents"] else set()) | ({ASK_EXAMPLE} if ask else set())
+    seen = set(EXAMPLE) | (EXAMPLE_INTENT if WRITER["intents"] else set()) | (set(ASK_EXAMPLES) if ask else set())
     items = [q for q in _items(text) if isinstance(q, str)]
     known = {w for x in [interest, *(read or []), *earlier, *(taken or []), *items] for w in re.findall(r"[a-z0-9]{4,}", str(x).lower())}
     again: List[str] = []
@@ -1009,10 +1028,10 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
     asked: Optional[str] = None  # ASK: the sitting's one question
     pos: Dict[str, int] = {}
     for i, q in enumerate(items):
-        if scores and scores.get(q, 0.0) < WRITER["minLogprob"]:
+        question = ask and bool(QUESTION.match(q.strip(" \"'.,")) or q.strip(" \"'.,").endswith("?"))
+        if scores and scores.get(q, 0.0) < (ASK_MIN_LOGPROB if question else WRITER["minLogprob"]):
             continue
         q = " ".join(q.split()).strip(" \"'.,")
-        question = ask and bool(QUESTION.match(q) or q.endswith("?"))
         if question:
             q = q.rstrip("? ")  # most typed questions carry no question mark
         low = q.lower()
