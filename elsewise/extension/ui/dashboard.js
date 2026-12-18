@@ -450,7 +450,21 @@ function lastLogLine() {
   return e ? `${e.text} · ${ago(e.at)}` : 'Nothing yet.';
 }
 
+function renderAvoided() {
+  const ids = S.settings.avoidTopics || [];
+  const el = $('avoided');
+  el.style.display = ids.length ? '' : 'none';
+  if (!ids.length) return;
+  fill(el, h('div', { class: 'label' }, 'Topics you turned off'),
+    h('p', { class: 'muted', style: 'margin:6px 0 8px' }, 'No persona takes these up, and any that held them dropped them. Tap one to allow it again.'),
+    h('div', { class: 'chips' }, ids.map((id) => {
+      const t = data.topics.find((x) => x.id === id);
+      return h('button', { class: 'chip', type: 'button', title: 'Allow again', onclick: () => api.runtime.sendMessage({ type: 'avoid-topic', topicId: id, avoid: false }) }, t?.label || id, h('span', { 'aria-hidden': 'true' }, ' ↺'));
+    })));
+}
+
 function renderPersonas() {
+  renderAvoided();
   const now = Date.now();
   const list = S.state.personas;
   if (!list.length) {
@@ -461,14 +475,19 @@ function renderPersonas() {
       list.map((p, pi) => {
         const stages = ['broad', 'narrow', 'decision'];
         const si = p.arc ? stages.indexOf(p.arc.stage) : -1;
-        const interests = [...p.interests].sort((a, b) => b.weight - a.weight).map((i) => data.topics.find((t) => t.id === i.topicId)?.label).filter(Boolean);
+        const interests = [...p.interests].sort((a, b) => b.weight - a.weight).map((i) => data.topics.find((t) => t.id === i.topicId)).filter(Boolean);
+        const others = list.filter((x) => x.id !== p.id && !x.paused).length;
         return h(
           'div',
-          { class: 'card', style: 'display:flex;flex-direction:column;gap:10px' },
+          { class: `card${p.paused ? ' persona-paused' : ''}`, style: 'display:flex;flex-direction:column;gap:10px' },
           h('div', { style: 'display:flex;gap:12px;align-items:center' }, h('div', { class: 'avatar', style: `background:${PALETTE[pi % PALETTE.length]}` }, p.name.slice(0, 2).toUpperCase()), h('div', {}, h('div', { style: 'font-weight:600;font-size:16px' }, `${p.name}, ${p.age}`), h('div', { class: 'muted' }, `${p.lifeStage} · ${p.city}`))),
           h('div', {}, h('div', { class: 'label' }, 'Storyline'), h('div', { style: 'margin-top:4px' }, p.arc ? p.arc.label : 'Between storylines'), p.arc ? h('div', { class: 'stages', 'aria-label': `Stage: ${p.arc.stage}` }, stages.map((x, i) => h('span', { class: i < si ? 'done' : i === si ? 'now' : '', title: x }))) : null, p.arc ? h('div', { class: 'muted', style: 'margin-top:4px;font-size:12px' }, `${p.arc.stage} stage until ${new Date(p.arc.stageEndsAt).toLocaleDateString()}`) : null),
-          h('div', {}, h('div', { class: 'label' }, 'Interests'), h('div', { class: 'chips' }, interests.slice(0, 8).map((t) => h('span', { class: 'chip' }, t)))),
-          h('div', { style: 'display:flex;justify-content:space-between;align-items:center' }, h('span', { class: 'muted', style: 'font-size:12px' }, `Retires in ${Math.max(0, Math.round((p.retireAt - now) / DAY))} days · awake ${fmtH(p.rhythm.wake)}–${fmtH(p.rhythm.sleep)}`), h('button', { class: 'btn small', type: 'button', onclick: () => api.runtime.sendMessage({ type: 'veto-persona', personaId: p.id }) }, 'Replace')),
+          h('div', {}, h('div', { class: 'label' }, 'Interests'), h('div', { class: 'chips' }, interests.slice(0, 8).map((t) => h('button', { class: 'chip chip-x', type: 'button', title: `Not this topic: keep every persona off ${t.label}`, onclick: () => api.runtime.sendMessage({ type: 'avoid-topic', topicId: t.id, avoid: true }) }, t.label, h('span', { 'aria-hidden': 'true' }, ' ×'))))),
+          p.paused ? h('p', { class: 'note paused-note' }, `Paused by you. ${others === 1 ? 'Your one other persona takes its share of the day, so it searches more and one persona alone is easier to spot.' : `The other ${others} personas share its time, so each searches a little more.`} It still retires on schedule.`) : null,
+          h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px' }, h('span', { class: 'muted', style: 'font-size:12px' }, `Retires in ${Math.max(0, Math.round((p.retireAt - now) / DAY))} days · awake ${fmtH(p.rhythm.wake)}–${fmtH(p.rhythm.sleep)}`),
+            h('span', { style: 'display:flex;gap:6px' },
+              h('button', { class: 'btn small', type: 'button', title: p.paused ? '' : others === 1 ? 'Your other persona will take its share and search more' : 'The others share its time while it is paused', onclick: async (e) => { const r = await api.runtime.sendMessage({ type: 'pause-persona', personaId: p.id, paused: !p.paused }).catch(() => null); if (!r?.ok) e.target.textContent = r?.reason || 'Could not change'; } }, p.paused ? 'Resume' : 'Pause'),
+              h('button', { class: 'btn small', type: 'button', onclick: () => api.runtime.sendMessage({ type: 'veto-persona', personaId: p.id }) }, 'Replace'))),
         );
       }),
     );
