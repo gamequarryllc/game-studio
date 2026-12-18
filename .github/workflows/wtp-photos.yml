@@ -1,0 +1,66 @@
+name: Where's the Party photos
+
+# Every week, finds real, freely licensed photos of each place (Pexels and
+# Unsplash, plus an optional quick look by Claude) and writes photos.json to
+# the wheres-the-party-photos branch, which the app reads from
+# raw.githubusercontent.com. Idle until the owner adds the PEXELS_API_KEY /
+# UNSPLASH_ACCESS_KEY repository secrets. main is never touched.
+
+on:
+  schedule:
+    - cron: "41 10 * * 1" # Mondays
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "apps/wheres-the-party/photos/**"
+      - "apps/wheres-the-party/src/data/destinations.json"
+      - ".github/workflows/wtp-photos.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wtp-photos
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check out the photos branch (or start it)
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --heads origin wheres-the-party-photos >/dev/null; then
+            git fetch --depth 1 origin wheres-the-party-photos
+            git worktree add out FETCH_HEAD
+          else
+            git worktree add --detach out
+            (cd out && git checkout --orphan wheres-the-party-photos && git rm -rfq . && git clean -fdq)
+          fi
+
+      - name: Find photos
+        env:
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: npx --yes tsx@4 apps/wheres-the-party/photos/build.ts --out out
+
+      - name: Publish
+        run: |
+          set -euo pipefail
+          cd out
+          git config user.name "Claude"
+          git config user.email "noreply@anthropic.com"
+          git add -A
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
+          git commit -qm "Photos $(date -u +%Y-%m-%d)"
+          git push origin HEAD:refs/heads/wheres-the-party-photos

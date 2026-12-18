@@ -25,6 +25,7 @@
     "dist",
     "dist-ios",
     "e2e",
-    "feeds"
+    "feeds",
+    "photos"
   ]
 }

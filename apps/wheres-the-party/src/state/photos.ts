@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
-// Real photos of each place, from a photo list published outside the app
-// (the source is still being chosen; NOTES.md, "Real photos"). Read once per
-// launch; when it can't be read, or a place has none, the drawn cover stays.
+// Real photos of each place, found every week by the photo job
+// (photos/build.ts) and published to the wheres-the-party-photos branch of the
+// studio repo. Read once per launch; when it can't be read, or a place has none, the drawn cover stays.
 // Nothing about the person is sent.
 
 export interface PlacePhoto {
