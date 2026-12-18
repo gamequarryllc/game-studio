@@ -14,7 +14,8 @@
     "radius": 900
    }
   ],
-  "short": "Panama City Bch"
+  "short": "Panama City Bch",
+  "setting": "beach"
  },
  {
   "id": "south-padre-island",
@@ -31,7 +32,8 @@
     "radius": 800
    }
   ],
-  "short": "South Padre"
+  "short": "South Padre",
+  "setting": "beach"
  },
  {
   "id": "daytona-beach",
@@ -47,7 +49,8 @@
     "lng": -81.006,
     "radius": 800
    }
-  ]
+  ],
+  "setting": "beach"
  },
  {
   "id": "fort-lauderdale",
@@ -64,7 +67,8 @@
     "radius": 900
    }
   ],
-  "short": "Ft. Lauderdale"
+  "short": "Ft. Lauderdale",
+  "setting": "beach"
  },
  {
   "id": "miami",
@@ -87,7 +91,8 @@
     "radius": 800
    }
   ],
-  "short": "Miami"
+  "short": "Miami",
+  "setting": "beach"
  },
  {
   "id": "clearwater-beach",
@@ -97,7 +102,8 @@
   "lng": -82.827,
   "zoom": 13,
   "areas": [],
-  "short": "Clearwater"
+  "short": "Clearwater",
+  "setting": "beach"
  },
  {
   "id": "key-west",
@@ -113,7 +119,8 @@
     "lng": -81.802,
     "radius": 600
    }
-  ]
+  ],
+  "setting": "beach"
  },
  {
   "id": "destin",
@@ -122,7 +129,8 @@
   "lat": 30.3935,
   "lng": -86.4958,
   "zoom": 12,
-  "areas": []
+  "areas": [],
+  "setting": "beach"
  },
  {
   "id": "orlando",
@@ -131,7 +139,8 @@
   "lat": 28.5384,
   "lng": -81.3789,
   "zoom": 11,
-  "areas": []
+  "areas": [],
+  "setting": "city"
  },
  {
   "id": "gulf-shores",
@@ -140,7 +149,8 @@
   "lat": 30.246,
   "lng": -87.7008,
   "zoom": 12,
-  "areas": []
+  "areas": [],
+  "setting": "beach"
  },
  {
   "id": "myrtle-beach",
@@ -149,7 +159,8 @@
   "lat": 33.6891,
   "lng": -78.8867,
   "zoom": 12,
-  "areas": []
+  "areas": [],
+  "setting": "beach"
  },
  {
   "id": "galveston",
@@ -158,7 +169,8 @@
   "lat": 29.3013,
   "lng": -94.7977,
   "zoom": 12,
-  "areas": []
+  "areas": [],
+  "setting": "beach"
  },
  {
   "id": "new-orleans",
@@ -174,7 +186,8 @@
     "lng": -90.0644,
     "radius": 800
    }
-  ]
+  ],
+  "setting": "city"
  },
  {
   "id": "nashville",
@@ -190,7 +203,8 @@
     "lng": -86.777,
     "radius": 600
    }
-  ]
+  ],
+  "setting": "city"
  },
  {
   "id": "savannah",
@@ -199,7 +213,8 @@
   "lat": 32.0809,
   "lng": -81.0912,
   "zoom": 13,
-  "areas": []
+  "areas": [],
+  "setting": "city"
  },
  {
   "id": "austin",
@@ -215,7 +230,8 @@
     "lng": -97.739,
     "radius": 800
    }
-  ]
+  ],
+  "setting": "city"
  },
  {
   "id": "las-vegas",
@@ -231,7 +247,8 @@
     "lng": -115.1728,
     "radius": 1800
    }
-  ]
+  ],
+  "setting": "city"
  },
  {
   "id": "scottsdale",
@@ -247,7 +264,8 @@
     "lng": -111.926,
     "radius": 800
    }
-  ]
+  ],
+  "setting": "desert"
  },
  {
   "id": "lake-havasu",
@@ -264,7 +282,8 @@
     "radius": 1200
    }
   ],
-  "short": "Lake Havasu"
+  "short": "Lake Havasu",
+  "setting": "lake"
  },
  {
   "id": "san-diego",
@@ -273,7 +292,8 @@
   "lat": 32.7157,
   "lng": -117.1611,
   "zoom": 11,
-  "areas": []
+  "areas": [],
+  "setting": "beach"
  },
  {
   "id": "los-angeles",
@@ -282,7 +302,8 @@
   "lat": 34.0522,
   "lng": -118.2437,
   "zoom": 10,
-  "areas": []
+  "areas": [],
+  "setting": "beach"
  },
  {
   "id": "indio",
@@ -292,7 +313,8 @@
   "lng": -116.2156,
   "zoom": 11,
   "areas": [],
-  "short": "Indio"
+  "short": "Indio",
+  "setting": "desert"
  },
  {
   "id": "chicago",
@@ -301,7 +323,8 @@
   "lat": 41.8781,
   "lng": -87.6298,
   "zoom": 12,
-  "areas": []
+  "areas": [],
+  "setting": "city"
  },
  {
   "id": "milwaukee",
@@ -310,7 +333,8 @@
   "lat": 43.0389,
   "lng": -87.9065,
   "zoom": 12,
-  "areas": []
+  "areas": [],
+  "setting": "city"
  },
  {
   "id": "rothbury",
@@ -319,7 +343,8 @@
   "lat": 43.5097,
   "lng": -86.342,
   "zoom": 12,
-  "areas": []
+  "areas": [],
+  "setting": "forest"
  },
  {
   "id": "louisville",
@@ -328,7 +353,8 @@
   "lat": 38.2527,
   "lng": -85.7585,
   "zoom": 12,
-  "areas": []
+  "areas": [],
+  "setting": "city"
  },
  {
   "id": "indianapolis",
@@ -337,7 +363,8 @@
   "lat": 39.7684,
   "lng": -86.1581,
   "zoom": 11,
-  "areas": []
+  "areas": [],
+  "setting": "city"
  },
  {
   "id": "lake-of-the-ozarks",
@@ -347,7 +374,8 @@
   "lng": -92.68,
   "zoom": 11,
   "areas": [],
-  "short": "Ozarks"
+  "short": "Ozarks",
+  "setting": "lake"
  },
  {
   "id": "put-in-bay",
@@ -356,7 +384,8 @@
   "lat": 41.6533,
   "lng": -82.8216,
   "zoom": 14,
-  "areas": []
+  "areas": [],
+  "setting": "lake"
  },
  {
   "id": "ocean-city-md",
@@ -366,6 +395,7 @@
   "lng": -75.0849,
   "zoom": 12,
   "areas": [],
-  "short": "Ocean City"
+  "short": "Ocean City",
+  "setting": "beach"
  }
 ]

@@ -114,7 +114,7 @@ export function Row({ title, subtitle, onPress, trailing, testID, last, destruct
 }
 
 const styles = StyleSheet.create({
-  tag: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6, alignSelf: 'flex-start' },
+  tag: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6, alignSelf: 'center' },
   cert: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, alignSelf: 'flex-start' },
   chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 18, borderWidth: 1 },
   floating: { shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 },

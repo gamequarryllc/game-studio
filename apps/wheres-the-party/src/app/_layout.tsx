@@ -85,7 +85,7 @@ export default function RootLayout() {
               headerBackButtonDisplayMode: 'default',
               contentStyle: { backgroundColor: c.page },
             }}>
-            <Stack.Screen name="index" options={{ headerShown: false, title: 'Map' }} />
+            <Stack.Screen name="index" options={{ headerShown: false, title: 'Explore' }} />
             <Stack.Screen name="when" options={{ presentation: 'modal', title: 'When are you free?' }} />
             <Stack.Screen name="saved" options={{ title: 'Saved', headerLargeTitle: true }} />
             <Stack.Screen name="about" options={{ title: 'About', headerLargeTitle: true }} />

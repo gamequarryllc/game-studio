@@ -53,12 +53,19 @@ async function run(browser, size, scheme) {
     log((await byId('when-summary').innerText()).includes('Mar 13 to 19'), 'first run asks for dates, starting on spring break peak');
     await shot('01b-first-dates');
     await byId('when-done').click();
+    await byId('list').waitFor();
+    log((await page.locator('[data-testid^="place-"]').count()) >= 3, 'then opens on a list of places for those dates');
+    await shot('02-list-default');
+    await byId('heart-miami').click();
+    log((await byId('heart-miami').getAttribute('aria-label')).startsWith('Remove'), 'the heart on a listing saves it');
+    await byId('toggle-view').click();
     await byId('discover-map').waitFor();
     await byId('cards').waitFor();
-    log(true, 'then opens on the map');
     await page.locator('.wtp-pill').first().waitFor();
-    log((await page.locator('.wtp-pill').count()) >= 3, 'the map labels the top places');
-    await shot('02-map-default');
+    log((await page.locator('.wtp-pill').count()) >= 3, 'the Map button shows the places on a map');
+    await shot('02b-map');
+    await byId('toggle-view').click();
+    await byId('list').waitFor();
 
     const pickRange = async (a, b) => {
       await byId('when').click();
@@ -69,28 +76,27 @@ async function run(browser, size, scheme) {
       await byId('when-done').click();
       await byId('when-label').waitFor();
     };
-    const firstCard = () => page.locator('[data-testid^="card-"]').first().getAttribute('data-testid');
+    const firstCard = () => page.locator('[data-testid^="place-"]').first().getAttribute('data-testid');
 
     await pickRange('2027-03-13', '2027-03-19');
     log((await byId('when-label').innerText()).includes('Mar 13'), 'the When pill shows the picked dates');
     await byId('vibe-college').click();
     const first = await firstCard();
-    log(['card-panama-city-beach', 'card-south-padre-island'].includes(first), `spring break dates put a spring-break beach first (${first})`);
+    log(['place-panama-city-beach', 'place-south-padre-island'].includes(first), `spring break dates put a spring-break beach first (${first})`);
     await shot('03-spring-break');
 
     await pickRange('2027-03-26', '2027-03-28');
     await byId('vibe-festival').click();
-    log((await firstCard()) === 'card-miami', 'Ultra weekend puts Miami first for festivals');
+    log((await firstCard()) === 'place-miami', 'Ultra weekend puts Miami first for festivals');
     await pickRange('2027-08-29', '2027-08-31');
     await byId('vibe-sports').click();
     log(await byId('empty').isVisible(), 'dates with nothing for the filter say so');
     await byId('vibe-all').click();
 
     await pickRange('2027-03-13', '2027-03-19');
-    await byId('pin-panama-city-beach').dispatchEvent('click');
-    await page.waitForTimeout(400);
-    await byId('card-panama-city-beach').click();
+    await byId('place-panama-city-beach').click();
     await byId('place').waitFor();
+    log((await byId('bar-cta').innerText()).includes('going'), 'the bottom bar asks if you are going');
     log((await page.locator('[data-testid^="reason-"]').count()) > 0, 'the destination page lists why it is busy');
     const off = await byId('schools-off').innerText();
     log(/\d+ schools off: .*Florida/.test(off) && off.includes('more'), `spring break lists the schools off (${off.slice(0, 60)})`);
@@ -100,10 +106,8 @@ async function run(browser, size, scheme) {
     await byId('level-going').click();
     log((await byId('forget').count()) === 1, 'tapping Going records an answer');
     log((await byId('place').innerText()).includes('Reminder on Feb 11'), 'Going sets one reminder a month before');
-    // Back to the top of the page, where the stay map is.
-    await byId('stay-map').evaluate((el) => {
-      for (let n = el.parentElement; n; n = n.parentElement) if (n.scrollTop) n.scrollTop = 0;
-    });
+    log((await byId('bar-cta').innerText()).includes('Going'), 'the bottom bar shows your answer');
+    await byId('stay-map').evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await byId('pin').click();
     const map = byId('stay-map');
     const box = await map.boundingBox();
@@ -115,13 +119,14 @@ async function run(browser, size, scheme) {
     await byId('save').click();
 
     await byId('back').click();
-    await byId('card-panama-city-beach').waitFor();
-    log((await byId('card-panama-city-beach').innerText()).includes('You: Going'), 'the card shows your answer');
+    await byId('place-panama-city-beach').waitFor();
+    log((await byId('place-panama-city-beach').innerText()).includes('You: Going'), 'the listing shows your answer');
 
     await byId('open-saved').click();
     await byId('trip-panama-city-beach|2027-03-13').waitFor();
     log(true, 'Saved lists the trip');
-    log(await byId('saved-panama-city-beach').isVisible(), 'Saved lists the bookmarked place');
+    log(await byId('saved-panama-city-beach').isVisible(), 'Saved lists the hearted place');
+    log(await byId('saved-miami').isVisible(), 'and the one hearted from the list');
     await shot('06-saved');
 
     await page.reload();
@@ -141,7 +146,7 @@ async function run(browser, size, scheme) {
     await byId('erase').waitFor();
     await byId('erase').click();
     await page.getByText('Erase', { exact: true }).last().click();
-    await byId('cards').waitFor();
+    await byId('list').waitFor();
     await byId('open-saved').click();
     await byId('saved-empty').waitFor();
     log(true, 'erase clears answers and saved places');

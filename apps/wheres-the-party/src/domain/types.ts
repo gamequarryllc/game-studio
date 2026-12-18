@@ -1,6 +1,9 @@
 // The shapes the app works with. The curated data lives in src/data/*.json and
 // is checked against these by src/domain/__tests__/dataset.test.ts.
 
+/** The kind of scene on a place's cover. */
+export type Setting = 'beach' | 'city' | 'desert' | 'lake' | 'forest';
+
 export type Vibe = 'college' | 'festival' | 'nightlife' | 'sports' | 'mixed' | 'family';
 
 /** "confirmed": dated by an organiser or official source. "usual": the pattern from past years. */
@@ -23,6 +26,7 @@ export interface Destination {
   lat: number;
   lng: number;
   zoom: number;
+  setting: Setting;
   /** Editorial "popular areas", shown on the stay map until enough people drop pins. */
   areas: Area[];
 }

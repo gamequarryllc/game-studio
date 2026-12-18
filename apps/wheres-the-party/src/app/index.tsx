@@ -4,28 +4,29 @@ import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, useWi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DESTINATIONS, PERIODS } from '@/domain/dataset';
-import { intentKey } from '@/domain/doc';
+import { intentKey, toggleSaved } from '@/domain/doc';
 import { rankRange, type VibeFilter } from '@/domain/rank';
 import { nights, rangeLabel, weekStartOf } from '@/domain/weeks';
 import { tap } from '@/platform/haptics';
 import { selection, useSelection } from '@/state/selection';
-import { useDoc } from '@/state/store';
+import { store, useDoc } from '@/state/store';
 import { DestinationCard } from '@/ui/DestinationCard';
 import { DiscoverMap } from '@/ui/DiscoverMap';
 import type { DiscoverMapHandle } from '@/ui/discoverTypes';
-import { Icon } from '@/ui/Icon';
-import { Chip } from '@/ui/kit';
-import { heatColor, type, useTheme } from '@/ui/theme';
+import { Icon, type IconName } from '@/ui/Icon';
+import { PlaceCard } from '@/ui/PlaceCard';
+import { HAIRLINE, heatColor, type, useTheme } from '@/ui/theme';
 
-// Home: the whole map. Your dates float at the top, the places that are busy
-// then are labels on the map and cards along the bottom.
+// Explore, laid out like a stays app: your dates in the search pill, the
+// kinds of trip as tabs, then the places ranked for those dates as big
+// listings. A floating button swaps the list for the map.
 
-const VIBES: { key: VibeFilter; label: string }[] = [
-  { key: 'all', label: 'Everything' },
-  { key: 'college', label: 'Spring break' },
-  { key: 'festival', label: 'Festivals' },
-  { key: 'nightlife', label: 'Nightlife' },
-  { key: 'sports', label: 'Big games' },
+const VIBES: { key: VibeFilter; label: string; icon: IconName }[] = [
+  { key: 'all', label: 'All', icon: 'grid' },
+  { key: 'college', label: 'Spring break', icon: 'sun' },
+  { key: 'festival', label: 'Festivals', icon: 'music' },
+  { key: 'nightlife', label: 'Nightlife', icon: 'moon' },
+  { key: 'sports', label: 'Big games', icon: 'trophy' },
 ];
 // The lower 48, framed so the beaches clear the cards along the bottom.
 const US = { lat: 32.5, lng: -96, zoom: 3.6 };
@@ -43,6 +44,7 @@ export default function Home() {
   const { start, end, vibe } = useSelection();
   const map = useRef<DiscoverMapHandle>(null);
   const list = useRef<ScrollViewInstance>(null);
+  const [mode, setMode] = useState<'list' | 'map'>('list');
   // The picked place belongs to one set of dates and filter; new ones clear it.
   const selKey = `${start}|${end}|${vibe}`;
   const [picked, setPicked] = useState<{ key: string; id: string } | null>(null);
@@ -54,24 +56,26 @@ export default function Home() {
     // The top places carry their rank, the same number as their card; the one
     // you're looking at also shows its name.
     return ranked.map((r, i) => ({
-        id: r.destination.id,
-        lat: r.destination.lat,
-        lng: r.destination.lng,
-        label:
-          r.destination.id === selectedId
-            ? `${i + 1}  ${r.destination.short ?? r.destination.name}`
-            : i < NUMBERED
-              ? String(i + 1)
-              : undefined,
-        color: heatColor(r.tier, c),
-        textColor: c.onHeat,
-      }));
+      id: r.destination.id,
+      lat: r.destination.lat,
+      lng: r.destination.lng,
+      label:
+        r.destination.id === selectedId
+          ? `${i + 1}  ${r.destination.short ?? r.destination.name}`
+          : i < NUMBERED
+            ? String(i + 1)
+            : undefined,
+      color: heatColor(r.tier, c),
+      textColor: c.onHeat,
+    }));
   }, [ranked, c, selectedId]);
 
   if (!doc.adult) return <Redirect href="/welcome" />;
 
   const cardWidth = Math.min(width, 480) - 48;
   const n = nights(start, end);
+  const week = weekStartOf(start);
+  const open = (id: string) => router.push({ pathname: '/place/[id]', params: { id, start, end } });
 
   const focus = (index: number) => {
     const r = ranked[index];
@@ -80,24 +84,16 @@ export default function Home() {
     map.current?.flyTo({ lat: r.destination.lat, lng: r.destination.lng, zoom: 5.5 });
   };
 
+  const empty = (
+    <View testID="empty" style={styles.emptyBox}>
+      <Text style={[type.title, { color: c.ink, textAlign: 'center' }]}>Nothing like that on these dates</Text>
+      <Text style={[type.subhead, { color: c.ink2, marginTop: 4, textAlign: 'center' }]}>Try other dates, or switch to All.</Text>
+    </View>
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: c.page }}>
-      <DiscoverMap
-        ref={map}
-        style={StyleSheet.absoluteFill}
-        markers={markers}
-        selectedId={selectedId}
-        initial={US}
-        onMarkerPress={(id) => {
-          tap();
-          const index = ranked.findIndex((r) => r.destination.id === id);
-          if (index < 0) return;
-          setSelectedId(id);
-          list.current?.scrollTo({ x: index * (cardWidth + GAP), animated: true });
-        }}
-      />
-
-      <View style={[styles.top, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
+      <View style={[styles.header, { paddingTop: insets.top + 8, backgroundColor: c.page, borderBottomColor: c.rule }]}>
         <View style={styles.topRow}>
           <Pressable
             testID="when"
@@ -107,79 +103,151 @@ export default function Home() {
               tap();
               router.push('/when');
             }}
-            style={({ pressed }) => [styles.when, { backgroundColor: c.card, shadowColor: c.shadow, opacity: pressed ? 0.85 : 1 }]}>
-            <Icon name="calendar" size={20} color={c.packed} />
-            <View style={{ flex: 1 }}>
-              <Text style={[type.caption, { color: c.ink2, fontWeight: '600' }]}>When</Text>
-              <Text testID="when-label" style={[type.title, { color: c.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+            style={({ pressed }) => [styles.search, { backgroundColor: c.card, shadowColor: c.shadow, borderColor: c.glassEdge, opacity: pressed ? 0.85 : 1 }]}>
+            <Icon name="search" size={19} color={c.ink} />
+            <View style={{ flex: 1, alignItems: 'center' }}>
+              <Text testID="when-label" style={[type.title, { color: c.ink, fontSize: 15 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                 {rangeLabel(start, end)}
-                <Text style={[type.subhead, { color: c.ink2, fontWeight: '400' }]}>{n > 0 ? `  ·  ${n} nights` : '  ·  one day'}</Text>
+              </Text>
+              <Text style={[type.caption, { color: c.ink2 }]} numberOfLines={1}>
+                {`${n > 0 ? `${n} ${n === 1 ? 'night' : 'nights'}` : 'One day'}  ·  ${ranked.length} busy`}
               </Text>
             </View>
+            <Icon name="calendar" size={19} color={c.ink3} />
           </Pressable>
           <Pressable
             testID="open-saved"
             accessibilityRole="button"
-            accessibilityLabel="Saved trips"
+            accessibilityLabel="Saved"
             onPress={() => {
               tap();
               router.push('/saved');
             }}
-            style={({ pressed }) => [styles.round, { backgroundColor: c.card, shadowColor: c.shadow, opacity: pressed ? 0.85 : 1 }]}>
-            <Icon name="bookmark" size={20} color={c.ink} />
+            style={({ pressed }) => [styles.round, { borderColor: c.rule, backgroundColor: c.card, opacity: pressed ? 0.7 : 1 }]}>
+            <Icon name="heart" size={20} color={c.ink} />
           </Pressable>
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }} style={{ marginTop: 10, flexGrow: 0 }}>
-          {VIBES.map((v) => (
-            <Chip key={v.key} testID={`vibe-${v.key}`} label={v.label} selected={vibe === v.key} onPress={() => selection.set({ vibe: v.key })} floating />
-          ))}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} style={{ flexGrow: 0 }}>
+          {VIBES.map((v) => {
+            const on = vibe === v.key;
+            return (
+              <Pressable
+                key={v.key}
+                testID={`vibe-${v.key}`}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                onPress={() => {
+                  tap();
+                  selection.set({ vibe: v.key });
+                  list.current?.scrollTo({ y: 0, animated: false });
+                }}
+                style={[styles.tab, { borderBottomColor: on ? c.ink : 'transparent' }]}>
+                <Icon name={v.icon} size={22} color={on ? c.ink : c.ink3} />
+                <Text style={[type.caption, { color: on ? c.ink : c.ink2, fontWeight: on ? '700' : '500' }]}>{v.label}</Text>
+              </Pressable>
+            );
+          })}
         </ScrollView>
       </View>
 
-      <View style={[styles.bottom, { paddingBottom: insets.bottom + 14 }]} pointerEvents="box-none">
-        {ranked.length === 0 ? (
-          <View testID="empty" style={[styles.empty, { width: cardWidth, backgroundColor: c.card, shadowColor: c.shadow }]}>
-            <Text style={[type.title, { color: c.ink }]}>Nothing like that on these dates</Text>
-            <Text style={[type.subhead, { color: c.ink2, marginTop: 4 }]}>Try other dates, or switch to Everything.</Text>
+      {mode === 'list' ? (
+        <ScrollView ref={list} testID="list" style={{ flex: 1 }} contentContainerStyle={[styles.listBody, { paddingBottom: insets.bottom + 96 }]}>
+          {ranked.length === 0
+            ? empty
+            : ranked.map((item, index) => (
+                <PlaceCard
+                  key={item.destination.id}
+                  ranked={item}
+                  place={index + 1}
+                  start={start}
+                  end={end}
+                  saved={doc.saved.includes(item.destination.id)}
+                  mine={doc.intents[intentKey(item.destination.id, week)]?.level}
+                  onPress={() => open(item.destination.id)}
+                  onToggleSave={() => store.update((d) => toggleSaved(d, item.destination.id))}
+                />
+              ))}
+        </ScrollView>
+      ) : (
+        <View style={{ flex: 1 }}>
+          <DiscoverMap
+            ref={map}
+            style={StyleSheet.absoluteFill}
+            markers={markers}
+            selectedId={selectedId}
+            initial={US}
+            onMarkerPress={(id) => {
+              tap();
+              const index = ranked.findIndex((r) => r.destination.id === id);
+              if (index < 0) return;
+              setSelectedId(id);
+              list.current?.scrollTo({ x: index * (cardWidth + GAP), animated: true });
+            }}
+          />
+          <View style={[styles.bottom, { paddingBottom: insets.bottom + 76 }]} pointerEvents="box-none">
+            {ranked.length === 0 ? (
+              <View style={[styles.emptyCard, { width: cardWidth, backgroundColor: c.card, shadowColor: c.shadow }]}>{empty}</View>
+            ) : (
+              // Keyed by the dates and filter, so new ones start again at the first card.
+              <ScrollView
+                key={selKey}
+                ref={list}
+                testID="cards"
+                style={{ alignSelf: 'stretch' }}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                snapToInterval={cardWidth + GAP}
+                decelerationRate="fast"
+                contentContainerStyle={{ paddingHorizontal: 24, gap: GAP, paddingVertical: 12 }}
+                onMomentumScrollEnd={(e) => focus(Math.round(e.nativeEvent.contentOffset.x / (cardWidth + GAP)))}>
+                {ranked.map((item, index) => (
+                  <DestinationCard
+                    key={item.destination.id}
+                    ranked={item}
+                    place={index + 1}
+                    total={ranked.length}
+                    width={cardWidth}
+                    start={start}
+                    end={end}
+                    mine={doc.intents[intentKey(item.destination.id, week)]?.level}
+                    onPress={() => open(item.destination.id)}
+                  />
+                ))}
+              </ScrollView>
+            )}
           </View>
-        ) : (
-          // Keyed by the dates and filter, so new ones start again at the first card.
-          <ScrollView
-            key={selKey}
-            ref={list}
-            testID="cards"
-            style={{ alignSelf: 'stretch' }}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            snapToInterval={cardWidth + GAP}
-            decelerationRate="fast"
-            contentContainerStyle={{ paddingHorizontal: 24, gap: GAP, paddingVertical: 12 }}
-            onMomentumScrollEnd={(e) => focus(Math.round(e.nativeEvent.contentOffset.x / (cardWidth + GAP)))}>
-            {ranked.map((item, index) => (
-              <DestinationCard
-                key={item.destination.id}
-                ranked={item}
-                place={index + 1}
-                total={ranked.length}
-                width={cardWidth}
-                start={start}
-                end={end}
-                mine={doc.intents[intentKey(item.destination.id, weekStartOf(start))]?.level}
-                onPress={() => router.push({ pathname: '/place/[id]', params: { id: item.destination.id, start, end } })}
-              />
-            ))}
-          </ScrollView>
-        )}
+        </View>
+      )}
+
+      <View style={[styles.toggleWrap, { bottom: insets.bottom + 20 }]} pointerEvents="box-none">
+        <Pressable
+          testID="toggle-view"
+          accessibilityRole="button"
+          accessibilityLabel={mode === 'list' ? 'Show map' : 'Show list'}
+          onPress={() => {
+            tap();
+            setMode(mode === 'list' ? 'map' : 'list');
+          }}
+          style={({ pressed }) => [styles.toggle, { backgroundColor: c.ink, shadowColor: c.shadow, transform: [{ scale: pressed ? 0.96 : 1 }] }]}>
+          <Text style={[type.subhead, { color: c.page, fontWeight: '600' }]}>{mode === 'list' ? 'Map' : 'List'}</Text>
+          <Icon name={mode === 'list' ? 'map' : 'list'} size={16} color={c.page} />
+        </Pressable>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  top: { position: 'absolute', left: 0, right: 0, top: 0 },
-  topRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 16 },
-  when: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 18, shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 5 },
-  round: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 5 },
+  header: { borderBottomWidth: HAIRLINE, zIndex: 2 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20 },
+  search: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingVertical: 9, borderRadius: 999, borderWidth: HAIRLINE, shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 4 },
+  round: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  tabs: { paddingHorizontal: 20, gap: 26, paddingTop: 14 },
+  tab: { alignItems: 'center', gap: 5, paddingBottom: 10, borderBottomWidth: 2 },
+  listBody: { paddingHorizontal: 20, paddingTop: 20, gap: 30, maxWidth: 560, width: '100%', alignSelf: 'center' },
+  emptyBox: { paddingVertical: 40, paddingHorizontal: 20 },
+  emptyCard: { borderRadius: 18, marginBottom: 12, shadowOpacity: 0.16, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
-  empty: { borderRadius: 18, padding: 18, marginBottom: 12, shadowOpacity: 0.16, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } },
+  toggleWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 13, borderRadius: 999, shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
 });

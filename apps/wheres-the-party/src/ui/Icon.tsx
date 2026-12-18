@@ -21,6 +21,17 @@ const ICONS = {
   hand: { ios: 'hand.raised.fill', web: 'privacy_tip' },
   people: { ios: 'person.3.fill', web: 'groups' },
   share: { ios: 'square.and.arrow.up', web: 'ios_share' },
+  heart: { ios: 'heart', web: 'favorite_border' },
+  heartFill: { ios: 'heart.fill', web: 'favorite' },
+  map: { ios: 'map.fill', web: 'map' },
+  list: { ios: 'list.bullet', web: 'format_list_bulleted' },
+  search: { ios: 'magnifyingglass', web: 'search' },
+  grid: { ios: 'square.grid.2x2.fill', web: 'apps' },
+  sun: { ios: 'sun.max.fill', web: 'wb_sunny' },
+  music: { ios: 'music.note', web: 'music_note' },
+  moon: { ios: 'moon.stars.fill', web: 'nightlife' },
+  trophy: { ios: 'sportscourt.fill', web: 'sports_football' },
+  school: { ios: 'graduationcap.fill', web: 'school' },
 } as const satisfies Record<string, Pair>;
 
 export type IconName = keyof typeof ICONS;

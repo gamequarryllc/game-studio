@@ -18,6 +18,7 @@ describe('curated dataset', () => {
       expect(d.lng).toBeGreaterThan(-125);
       expect(d.lng).toBeLessThan(-66);
       expect(d.state).toMatch(/^[A-Z]{2}$/);
+      expect(['beach', 'city', 'desert', 'lake', 'forest']).toContain(d.setting);
       for (const a of d.areas) expect(Math.abs(a.lat - d.lat) + Math.abs(a.lng - d.lng)).toBeLessThan(0.3);
     }
   });

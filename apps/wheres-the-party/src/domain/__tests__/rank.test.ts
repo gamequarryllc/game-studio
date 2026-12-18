@@ -3,7 +3,7 @@ import { periodWeight, rankWeek, tierFor , heatByDay, rankRange } from '../rank'
 import type { Destination, Period } from '../types';
 
 
-const dest = (id: string): Destination => ({ id, name: id, state: 'FL', lat: 27, lng: -81, zoom: 12, areas: [] });
+const dest = (id: string): Destination => ({ id, name: id, state: 'FL', lat: 27, lng: -81, zoom: 12, setting: 'beach', areas: [] });
 const period = (over: Partial<Period>): Period => ({
   id: Math.random().toString(),
   destinationId: 'a',

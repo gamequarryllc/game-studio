@@ -39,6 +39,14 @@ A college spring break reason lists the schools off for at least 3 days of your 
 
 From the owner's iPhone recording plus a fresh-eyes critic (verdict "almost"): top 8 places carry their rank as numbered pins matching the cards ("1 of 14"); other places are small dots (circles, not Apple balloons); cards lead with rank, name, tier and the key reason ("College spring break · 16 schools off"); first run asks "When are you free?" and starts on the spring break peak (Mar 13-19); the picker opens on your month and only Busy/Packed days get bars; place pages have Share, a real pin for your spot (bed icon) and a segmented Interested/Planning/Going; welcome shows the app's name, icon and a live top-3 example; large titles on Saved and About. Left from the critic: overlapping pins in Florida (clustering), SF Pro body text.
 
+## Launch look (owner ask 2026-12-18: "copy Airbnb, get it to a launch-ready free app")
+
+Explore is now laid out like a stays app: a search pill with your dates, kind-of-trip tabs with icons and an underline, and the ranked places as big listings (cover, heat badge, heart to save, name, reason, "16 schools on break"). A floating Map button swaps to the map with numbered pins and cards; List swaps back. Place pages open on the cover, keep the stay map further down in a rounded card, and have a sticky bottom bar (dates, nights, heat, "Are you going?" or your answer). Saved shows trips with cover thumbnails and hearted places as a grid. Welcome fans out three covers.
+
+Covers are drawn, not photos: flat travel-poster scenes (beach, city, desert, lake, forest) in src/ui/Cover.tsx, with time of day and details seeded by the place id, plus landmarks per place (high-rises, piers, lifeguard stands, bridges, islands). Licensed photos were tried first: Wikimedia is blocked from the build workspace, so licences and images couldn't be checked, and a drawn set needs no network or credits. Real photos can come later if the owner wants them.
+
+Critic (verdict "almost") also flagged: no tab bar (Saved is the heart button), calendar day underlines are dense in March, overlapping Florida pins. Left for later.
+
 ## How it works
 
 - **Dates**: any range in Feb 1 to Aug 31, 2027. Weeks (for saved answers) run Saturday to Friday (`src/domain/weeks.ts`).
