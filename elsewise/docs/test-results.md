@@ -616,3 +616,18 @@ One planner knob (FOCUS.stray 0): a persona's sittings stay on its current inter
 - Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 60% (owner 3%), minutes between searches in a sitting 1.8 against 4.8, searches with digits 14% (1%), all lower case 100% (96%), searches retyped within 3 minutes 3.5% (0%).
 - Decision: rejected. FOCUS.stray stays as it is; the extra pass comes from the analysts' clusters mixing real and fake searches, not from hiding the owner's interests.
 - Next: round 53 (user A, a job searched on every workday) is on the VM. Candidate tell-fix for a thin history: how often a typo gets fixed right away falls back to a population rate that may be too high for owners who leave their typos.
+
+### Round 53 (2026-12-18, frozen at 43dd9b2, judges d068235): a job searched on every workday (user A)
+One planner knob, never swept before: WORK.days, the share of workdays on which an employed persona's sittings move into its work hours, 1.0 instead of 0.6. Persona work searches were the persona searches analysts most often took for real (round 40), and they also fill the daytime hours where fakes are thin. New skeletons, written on Alex's VM (CPU) at 43dd9b2 (the writer is the same as for round 50's writes); typed at HEAD; round 50 (S50) is the baseline. In the typed searches work rose from 13-18% to 16-21% of persona searches (many work sittings still come back empty: 31-43% of all sittings in these writes). Draws 3, 5, 7, 9; 8 strict judges and the first 4 analysts.
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check |
+|---|---|---|---|---|---|
+| round 50 (S50), same 4 first analyst prompts | 8 of 8 | 3 of 4 | 30% | 0.53 | 2 of 4 |
+| work on every workday | 8 of 8 | 1 of 4 | 45% | 0.72 | 1 of 4 |
+
+- Judged: 12 prompts; no judge was stopped by the safety filter. The other 4 analysts were not run (not promising).
+- Strict judges: all 8 passed (J -0.06 to +0.10), a little higher than the baseline's (-0.06 to 0.00).
+- Analysts: 1 of 4 passed. They ranked persona work topics among the genuine interests again, but also ranked the owner's own long-running topics, account sign-ins and typo fixes first; more work searches did not push those down.
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 59% (owner 3%), minutes between searches in a sitting 1.6 against 4.8, between 2 and 8 a.m. 10% (0%), searches with digits 13% (1%), between 9 a.m. and 5 p.m. 33% (54%; 23% before), questions 0% (3%).
+- Decision: rejected. WORK.days stays 0.6.
+- Next (round 54): a repeat run of user A's kept setup on fresh writes with the merged writer fix (queue 29, on the VM now), to see how far the same setup moves between write sets. Then, for users who type short searches, fakes get the user's own small share of plain-language questions (owner about 3%, fakes 0%: the short-search writer prompt forbids questions), since analysts keep naming natural-language questions as signs of a real interest.
