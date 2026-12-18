@@ -124,6 +124,92 @@ class WriterTest(unittest.TestCase):
             self.assertEqual(writer.parse(json.dumps(["runna", "lando norris", "skydio"]), 3, []), ["skydio"])  # its example names are never kept
         self.assertEqual(writer.parse(json.dumps(["runna", "skydio"]), 2, []), ["runna", "skydio"])  # knob off: kept
 
+    def test_ask_only_when_on_for_terse_users_near_the_target(self) -> None:
+        task = {"id": 3, "persona": "Grace, 21, early career", "interest": "E-readers", "n": 1, "earlier": []}
+        terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 0.93, "question": 0, "questionTarget": 0.25}
+        plain = {"meanWords": 3.4, "oneWord": 0.1, "lower": 0.9, "question": 0.1, "questionTarget": 0.25}
+        off = writer.build_prompt(task, terse)
+        self.assertFalse(writer.ask_for(task, terse))  # knob off
+        self.assertIn(writer.NAMES_NO_QUESTION, off[0])
+        self.assertEqual(writer.question_target({"question": 0.02}), 0.02)  # no blended target: own share
+        self.assertEqual(writer.question_target({"question": 0.02, "questionTarget": 0.03}), 0.03)
+        self.assertEqual(writer.question_target(None), 0.0)
+        with mock.patch.dict(writer.WRITER, {"ask": True}):
+            self.assertFalse(writer.ask_for(task, plain))  # phrase users ask at their own share already
+            got = sum(writer.ask_for(dict(task, id=i), terse) for i in range(4000)) / 4000
+            self.assertAlmostEqual(got, 0.25, delta=0.03)  # target x 1 search
+            got3 = sum(writer.ask_for(dict(task, id=i, n=2), terse) for i in range(4000)) / 4000
+            self.assertAlmostEqual(got3, 0.5, delta=0.03)  # target x 2 searches
+            self.assertTrue(all(writer.ask_for(dict(task, id=i, n=4), terse) for i in range(50)))  # capped at 1
+            asked = next(dict(task, id=i) for i in range(100) if writer.ask_for(dict(task, id=i), terse))
+            self.assertEqual(writer.ask_for(dict(asked), terse), True)  # same task, same choice
+            system, user = writer.build_prompt(asked, terse, 4)
+            self.assertNotIn(writer.NAMES_NO_QUESTION, system)
+            self.assertIn(writer.NAMES_ASK, system)
+            self.assertIn(writer.ASK_LINE, user)
+            self.assertIn("List 4 items: 3 names and one question.", user)
+        self.assertEqual(writer.build_prompt(dict(asked, id=task["id"]), terse), off)  # knob off again: the usual prompt
+
+    def test_ask_keeps_one_question_where_the_model_put_it(self) -> None:
+        terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 1.0, "question": 0}
+        text = json.dumps(["boox go 7", "why does my boox go 7 keep freezing on the home screen?", "is the boox go 7 waterproof", "calibre"])
+        # knob off: both questions are over the names cap
+        self.assertEqual(writer.parse(text, 2, [], style=terse), ["boox go 7", "calibre"])
+        kept = writer.parse(text, 2, [], style=terse, ask=True)
+        self.assertEqual(kept, ["boox go 7", "why does my boox go 7 keep freezing on the home screen"])  # no "?", one question only
+        self.assertEqual(writer.parse(text, 1, [], style=terse, ask=True), ["why does my boox go 7 keep freezing on the home screen"])
+        first = json.dumps(["how do i send library books to a boox", "boox palma", "calibre"])
+        self.assertEqual(writer.parse(first, 3, [], style=terse, ask=True), ["how do i send library books to a boox", "boox palma", "calibre"])
+        self.assertEqual(writer.parse(json.dumps([writer.ASK_EXAMPLE, "calibre"]), 2, [], style=terse, ask=True), ["calibre"])  # the prompt's example
+        # no usable question: names as usual
+        self.assertEqual(writer.parse(json.dumps(["boox palma", "calibre"]), 2, [], style=terse, ask=True), ["boox palma", "calibre"])
+        # a question asked before is not asked again: the next one is
+        self.assertEqual(writer.parse(text, 2, ["why does my boox go 7 keep freezing on the home screen"], style=terse, ask=True), ["boox go 7", "is the boox go 7 waterproof"])
+
+    def test_bench_reuse_writes_only_the_sessions_the_knob_changes(self) -> None:
+        terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 1.0, "question": 0, "questionTarget": 0.3}
+        tasks = [{"id": i, "persona": "Grace, 21, early career", "interest": f"Reading {i}", "n": 1} for i in range(40)]  # no shared history
+        d = Path(self.tmp.name)
+        (d / "sk.jsonl").write_text("".join(json.dumps(t) + "\n" for t in tasks))
+        (d / "old.jsonl").write_text("".join(json.dumps({"id": t["id"], "queries": [f"boox go {t['id']}"]}) + "\n" for t in tasks))
+
+        class FakeServer:
+            load_seconds = 0.0
+            last_scores: dict = {}
+
+            def __init__(self, *a, **k) -> None:
+                self.calls = 0
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def chat(self, system, user, schema, max_tokens=200, temperature=None):
+                return json.dumps(["how do i send library books to a boox", "boox palma", "calibre", "pocketbook era"]), {}
+
+            def usage(self):
+                return {}
+
+        manifest = {"models": {"m": {"file": "m.gguf", "size": 1}}, "runtime": {writer.platform_key(False): {"asset": "rt", "size": 1}}}
+        with mock.patch.object(writer, "load_manifest", return_value=manifest), mock.patch.object(writer, "ensure_runtime", return_value=d), \
+                mock.patch.object(writer, "ensure_model", return_value=d / "m.gguf"), mock.patch.object(writer, "_battery_watts", return_value=None), \
+                mock.patch.object(writer, "Server", FakeServer), mock.patch.dict(writer.WRITER, {"ask": True}):
+            res = writer.bench("m", d / "sk.jsonl", d / "new.jsonl", terse, log=lambda *_: None, reuse=d / "old.jsonl")
+            asked = {t["id"] for t in tasks if writer.ask_for(t, terse)}
+            rows = [json.loads(l) for l in (d / "new.jsonl").read_text().splitlines()]
+            self.assertTrue(0 < len(asked) < 40)
+            self.assertEqual(res["reused_sessions"], 40 - len(asked))
+            for r in rows:
+                if r["id"] in asked:
+                    self.assertEqual(r["queries"], ["how do i send library books to a boox"])
+                else:
+                    self.assertEqual(r["queries"], [f"boox go {r['id']}"])  # the earlier write, untouched
+            (d / "short.jsonl").write_text(json.dumps({"id": 0, "queries": []}) + "\n")
+            with self.assertRaises(ValueError):
+                writer.bench("m", d / "sk.jsonl", d / "x.jsonl", terse, log=lambda *_: None, reuse=d / "short.jsonl")
+
     def test_parse_drops_page_slugs_but_keeps_model_names(self) -> None:
         text = json.dumps(["irs-2026-schedule-1", "sony str-ds9s-vs-jbl-bar-71", "esp-wroom-32-v2", "rpi-pico-usb-c", "therm-a-rest neoair", "rx-a7a"])
         self.assertEqual(writer.parse(text, 6, []), ["therm-a-rest neoair", "rx-a7a"])  # one and two hyphens stay

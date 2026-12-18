@@ -112,6 +112,9 @@ WRITER = {
     # gets one purpose: use a site, deal with a thing they have, follow
     # something, or shop (INTENTS).
     "intents": False,
+    # Round 55 knob (off until judged): a terse user's sitting sometimes asks
+    # one plain question (ASK).
+    "ask": False,
     "startTimeout": 180,
 }
 
@@ -209,6 +212,21 @@ NOT_US = re.compile(r"(?i)\b(rightmove|zoopla|onthemarket|freeagent|hmrc|gov\.uk
 TERSE_WORDS = 2.2  # users whose searches average fewer words get the names prompt
 QUESTION = re.compile(r"(?i)^(how|what|why|when|where|who|which|is|are|can|do|does|should|will)\b")
 NAME_MAX_WORDS = 4
+# Round 55 (ASK): analysts kept naming the owner's few plain-language
+# questions as a mark of a real interest, and the names prompt forbids
+# questions, so a terse user's personas asked none (gap finder, rounds 50-53:
+# about 3% of the owner's searches were questions, 0% of the fakes'). With
+# the knob on, a terse user's sitting asks one question, with chance
+# (question target) x (searches in the sitting), so questions come out near
+# the target share of persona searches. The target is the user's own question
+# share blended with the population's 3.2% (White, Richardson & Yih 2015) by
+# userStyle.js targetStyle, sent as questionTarget; without it, the style's
+# own question share.
+NAMES_NO_QUESTION = "Never a URL, a description, a question or a list of words."
+NAMES_ASK = "Never a URL, a description or a list of words, and no question except the one asked for below."
+ASK_EXAMPLE = "why does my bambino plus steam wand sputter"
+ASK_LINE = ("One item is a question they typed in plain words, the way they would ask a friend, about one exact thing here: "
+            f"a problem with it, a size or fit, a rule, or how to do one step (like \"{ASK_EXAMPLE}\").")
 
 
 # ---------------------------------------------------------------- files
@@ -548,6 +566,9 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]], k: Optio
         examples = "\n".join(f"- Interest: {i}: {json.dumps(q)}" for i, q in ex)
         prompt = PROMPT_NAMES if terse else PROMPT_PHRASES
     system = prompt.format(k=k, today=time.strftime("%B %Y", time.localtime(task.get("now") or time.time())), examples=examples, **style_numbers(style))
+    ask = terse and ask_for(task, style)
+    if ask:
+        system = system.replace(NAMES_NO_QUESTION, NAMES_ASK)
     lines = [f"Person: {persona_without_name(task['persona'])}, lives in the US.", f"Interest this sitting: {task['interest']}."]
     if purpose:
         lines.append(f"Purpose this sitting: {purpose[2] if terse else purpose[3]}.")
@@ -570,7 +591,11 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]], k: Optio
         lines.append("What they already looked up on this interest, oldest first (don't repeat any; go further or sideways from where they left off): " + "; ".join(earlier) + ".")
     elif not (purpose and purpose[0] in ("use", "own")) and task.get("stage") != "work":  # they already use or have it; a job is not new (round 40 v2)
         lines.append("This is their first time looking into it.")
-    lines.append(f"List {k} names." if terse else f"Write {k} search{'es' if k != 1 else ''}.")
+    if ask:
+        lines.append(ASK_LINE)
+        lines.append(f"List {k} items: {k - 1} names and one question.")
+    else:
+        lines.append(f"List {k} names." if terse else f"Write {k} search{'es' if k != 1 else ''}.")
     return system, "\n".join(lines)
 
 
@@ -664,6 +689,30 @@ def intent_for(task: Dict[str, Any]) -> Optional[Tuple[str, float, str, str]]:
 
 def is_terse(style: Optional[Dict[str, Any]]) -> bool:
     return style_numbers(style)["meanWords"] < TERSE_WORDS
+
+
+def question_target(style: Optional[Dict[str, Any]]) -> float:
+    """Share of searches that should be questions (ASK): the blended target
+    the extension sends, else the style's own question share."""
+    s = style or {}
+    try:
+        return max(0.0, min(1.0, float(s.get("questionTarget", s.get("question")) or 0)))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def ask_for(task: Dict[str, Any], style: Optional[Dict[str, Any]]) -> bool:
+    """Whether this sitting asks one plain question (ASK): knob on, a terse
+    user, and a draw from the task's own id at (question target) x (searches
+    in the sitting), so a retried task keeps its choice."""
+    if not WRITER["ask"] or not is_terse(style):
+        return False
+    try:
+        n = int(task.get("n", 1))
+    except (TypeError, ValueError):
+        n = 1
+    rng = random.Random(f"ask|{task.get('id')}|{task.get('persona')}|{task.get('interest')}")
+    return rng.random() < min(1.0, question_target(style) * max(1, n))
 
 
 def schema_for(n: int) -> Dict[str, Any]:
@@ -934,7 +983,7 @@ def allowed_years(year: int, month: int, interest: str = "") -> set:
 def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = None, style: Optional[Dict[str, Any]] = None,
           rng: Optional[random.Random] = None, year: Optional[int] = None, month: Optional[int] = None, interest: str = "",
           read: Optional[List[str]] = None, taken: Optional[List[str]] = None,
-          scores: Optional[Dict[str, float]] = None, work: bool = False) -> List[str]:
+          scores: Optional[Dict[str, float]] = None, work: bool = False, ask: bool = False) -> List[str]:
     """The model's answer -> up to n clean searches (fewer if some are unusable).
     A short answer is topped up with names the persona read on pages about the
     interest and hasn't looked up yet (people search names they just saw:
@@ -944,7 +993,7 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
     # popular real names and left the obscure or made-up ones. They wait as a
     # last resort instead.
     prior = {e.strip().lower() for e in earlier} | {e.strip().lower() for e in taken or []}
-    seen = set(EXAMPLE) | (EXAMPLE_INTENT if WRITER["intents"] else set())
+    seen = set(EXAMPLE) | (EXAMPLE_INTENT if WRITER["intents"] else set()) | ({ASK_EXAMPLE} if ask else set())
     items = [q for q in _items(text) if isinstance(q, str)]
     known = {w for x in [interest, *(read or []), *earlier, *(taken or []), *items] for w in re.findall(r"[a-z0-9]{4,}", str(x).lower())}
     again: List[str] = []
@@ -957,12 +1006,17 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
     month = month or int(time.strftime("%m"))
     years = allowed_years(year, month, interest)
     out: List[str] = []
-    for q in items:
+    asked: Optional[str] = None  # ASK: the sitting's one question
+    pos: Dict[str, int] = {}
+    for i, q in enumerate(items):
         if scores and scores.get(q, 0.0) < WRITER["minLogprob"]:
             continue
         q = " ".join(q.split()).strip(" \"'.,")
+        question = ask and bool(QUESTION.match(q) or q.endswith("?"))
+        if question:
+            q = q.rstrip("? ")  # most typed questions carry no question mark
         low = q.lower()
-        if not q or len(q) > WRITER["maxChars"] or len(q.split()) > max_words or low in seen or BANNED.search(q) or SLUG.search(q) or "_" in q or not q.isascii() or NOT_US.search(q):
+        if not q or len(q) > WRITER["maxChars"] or len(q.split()) > (WRITER["maxWords"] if question else max_words) or low in seen or BANNED.search(q) or SLUG.search(q) or "_" in q or not q.isascii() or NOT_US.search(q):
             continue
         if banned_names & set(re.findall(r"[a-z]+", low)):
             continue
@@ -985,8 +1039,14 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
         if work and WORK_ECHO.search(q):
             continue  # "zendesk support portal" (round 40 freeze v1)
         seen.add(low)
+        if question:
+            if asked is None and low not in prior:
+                asked, pos[q] = q, i
+            continue  # one question a sitting; the rest are names
+        pos.setdefault(q, i)
         (again if low in prior else out).append(q)
     things = WRITER["thingsPerSession"]
+    n_all, n = n, n - (1 if asked else 0)
     if rng and len(out) > n:
         # The model's first answers are its most stock ones; a random n of the
         # good ones, in order, varies sessions on the same interest (round 11).
@@ -998,6 +1058,7 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
         out = min(picks, key=lambda qs: (-len(qs), style_gap(qs, st) if st else 0.0))
     else:
         out = coherent(out, things)
+    out = out[:n]
     for q in read or []:
         if len(out) >= n:
             break
@@ -1007,14 +1068,17 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
         if len(coherent(out + [q], things)) <= len(out):
             continue  # a third rival from the page: not this sitting
         seen.add(q.lower())
+        pos.setdefault(q, len(items) + len(out))
         out.append(q)
-    if not out and again and repeat_allowed(earlier, style):
+    if not out and not asked and again and repeat_allowed(earlier, style):
         out = again[:1]  # one search done before, rather than nothing
+    if asked:
+        out = sorted(out + [asked], key=lambda q: pos.get(q, len(items)))  # where the model put it
     # Phone-style sessions at the user's own share of first-letter-only
     # capitals when known (round 22), else at their non-lowercase share.
     phone_pct = st["capFirstPct"] if st and st.get("capFirstPct") is not None else (100 - st["lowerPct"] if st else 0)
     phone = bool(st and rng and rng.random() >= 1 - phone_pct / 100)
-    return [cased(q, st, phone) for q in out[:n]]
+    return [cased(q, st, phone) for q in out[:n_all]]
 
 
 def degenerate(items: List[Any]) -> bool:
@@ -1125,6 +1189,8 @@ def write_session(server: Server, task: Dict[str, Any], style: Optional[Dict[str
                 taken=task.get("taken") or [])
     if task.get("stage") == "work":
         args["work"] = True  # round 40 freeze v2
+    if ask_for(task, style):
+        args["ask"] = True  # round 55 (ASK)
     if re.fullmatch(r"\d{4}-\d{2}", str(task.get("month", ""))):  # the session's month (bench skeletons)
         args.update(year=int(task["month"][:4]), month=int(task["month"][5:]))
     scores = dict(getattr(server, "last_scores", {}) or {})
@@ -1155,7 +1221,7 @@ def write_batch(server: Server, tasks: List[Dict[str, Any]], style: Optional[Dic
             n = max(1, min(8, int(t.get("n", 1))))
             key = str(t.get("key", ""))
             interest = str(t.get("interest", ""))[:80]
-            task = {"persona": str(t.get("persona", ""))[:80], "interest": interest, "n": n,
+            task = {"id": t.get("id", ""), "persona": str(t.get("persona", ""))[:80], "interest": interest, "n": n,
                     "stage": t.get("stage"), "names_read_before": t.get("names_read_before") or [],
                     "earlier": [x for x in (t.get("earlier") or []) if isinstance(x, str)] + history.get(key, []),
                     "taken": [x for x in (t.get("taken") or []) if isinstance(x, str)]
@@ -1300,16 +1366,27 @@ def _battery_watts() -> Optional[float]:
     return None
 
 
-def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]] = None, log=print, gpu: bool = False) -> Dict[str, Any]:
+def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]] = None, log=print, gpu: bool = False,
+          reuse: Optional[Path] = None) -> Dict[str, Any]:
     """Write every session of a skeleton file in order, like the product would
     (each session sees the persona's own earlier searches on that interest),
-    and measure what it costs."""
+    and measure what it costs. With `reuse` (an earlier bench output of the
+    same skeleton), only the sessions a knob changes (ASK) are written; every
+    other session keeps its earlier searches, so an arm differs from its
+    baseline only where the knob acts (the writer has no seed)."""
     manifest = load_manifest()
     t0 = time.time()
     binary = ensure_runtime(manifest, gpu=gpu)
     mpath = ensure_model(manifest, model)
     fetched = time.time() - t0
     tasks = [json.loads(l) for l in skeleton.read_text().splitlines() if l.strip()]
+    kept: Optional[Dict[Any, List[str]]] = None
+    if reuse is not None:
+        kept = {r["id"]: r["queries"] for r in (json.loads(l) for l in reuse.read_text().splitlines() if l.strip())}
+        missing = [t["id"] for t in tasks if t["id"] not in kept]
+        if missing:
+            raise ValueError(f"{reuse} lacks {len(missing)} of the skeleton's sessions (first: {missing[0]})")
+    reused = 0
     idle = []
     for _ in range(5):  # baseline draw before writing, if unplugged
         w = _battery_watts()
@@ -1334,8 +1411,16 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
             # Round 29: a session may carry the style the app had re-read by
             # then (simulate --style-schedule); it overrides the file's numbers.
             st = {**(style or {}), **task["style"]} if isinstance(task.get("style"), dict) else style
+            if kept is not None and not ask_for(task, st):
+                qs = list(kept[task["id"]])
+                raws.append({"id": task["id"], "reused": True, "kept": qs})
+                history.setdefault(key, []).extend(qs)
+                rows.append({"id": task["id"], "queries": qs})
+                reused += 1
+                continue
             qs, tm, text = write_session(srv, task, st)
-            raws.append({"id": task["id"], "raw": text, "scores": tm.get("scores") or {}, "retry_scores": tm.get("retry_scores") or {}, "kept": qs})
+            raws.append({"id": task["id"], "raw": text, "scores": tm.get("scores") or {}, "retry_scores": tm.get("retry_scores") or {}, "kept": qs,
+                         **({"ask": True} if ask_for(task, st) else {})})
             if len(qs) < int(task["n"]):
                 short += 1
             history.setdefault(key, []).extend(qs)
@@ -1364,8 +1449,8 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
         "model": model, "file": spec["file"], "model_mb": round(spec["size"] / 1e6), "runtime": manifest["runtime"][platform_key(gpu)]["asset"],
         "runtime_mb": round(manifest["runtime"][platform_key(gpu)]["size"] / 1e6), "gpu": gpu, "download_and_check_s": round(fetched, 1),
         "threads": threads(), "cpu_count": os.cpu_count(), "load_s": round(load, 1), "sessions": len(tasks),
-        "searches": sum(len(r["queries"]) for r in rows), "short_sessions": short, "schema_fallbacks": fallbacks, "write_s": round(wall, 1),
-        "s_per_session": round(wall / max(1, len(tasks)), 2), "gen_tok_per_s": round(gen_tok / (gen_ms / 1000), 1) if gen_ms else None,
+        "searches": sum(len(r["queries"]) for r in rows), "reused_sessions": reused, "short_sessions": short, "schema_fallbacks": fallbacks, "write_s": round(wall, 1),
+        "s_per_session": round(wall / max(1, len(tasks) - reused), 2), "gen_tok_per_s": round(gen_tok / (gen_ms / 1000), 1) if gen_ms else None,
         "prompt_tok_per_s": round(pr_tok / (pr_ms / 1000), 1) if pr_ms else None, **use,
         "battery_idle_w": round(sum(idle) / len(idle), 1) if idle else None,
         "battery_writing_w": round(sum(watts) / len(watts), 1) if watts else None, **match,
@@ -1390,6 +1475,8 @@ def cli(argv: List[str]) -> int:
     pb.add_argument("--gpu", action="store_true", help="use the pinned Vulkan build with every layer on the GPU (diagnostics)")
     pb.add_argument("--depth", action="store_true", help="round 36 arm: interests get a stage from earlier sittings (DEPTH)")
     pb.add_argument("--intents", action="store_true", help="round 38 arm: each interest sitting gets one purpose (INTENTS)")
+    pb.add_argument("--ask", action="store_true", help="round 55 arm: a terse user's sitting sometimes asks one plain question (ASK)")
+    pb.add_argument("--reuse", type=Path, help="earlier output of the same skeleton: write only the sessions the knob changes, keep the rest")
     pn = sub.add_parser("names", help="build known_names.txt from a site ranking (Tranco CSV or zip)")
     pn.add_argument("ranking", type=Path)
     pn.add_argument("--top", type=int)
@@ -1411,7 +1498,12 @@ def cli(argv: List[str]) -> int:
         if a.intents:
             WRITER["intents"] = True
             print("sitting purposes on (round 38 arm)")
-        bench(a.model, a.skeleton, a.out, style, gpu=a.gpu)
+        if a.ask:
+            WRITER["ask"] = True
+            print("plain questions on (round 55 arm)")
+        if a.reuse and not a.ask:
+            p.error("--reuse only makes sense with a knob that changes some sessions (--ask)")
+        bench(a.model, a.skeleton, a.out, style, gpu=a.gpu, reuse=a.reuse)
     elif a.cmd == "clean":
         shutil.rmtree(writer_dir(), ignore_errors=True)
         print("Deleted", writer_dir())

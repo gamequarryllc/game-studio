@@ -40,11 +40,13 @@ test('few searches lean on the population, many on the user', () => {
 
 test('the writer gets the user\'s own numbers, not the blend (round 35)', () => {
   const own = { n: 29, oneWord: 0.76, lower: 0.93, question: 0, capFirst: 0.034, meanWords: 1.41 };
-  assert.deepEqual(writerStyle(own), { oneWord: 0.76, lower: 0.93, question: 0, capFirst: 0.034, meanWords: 1.41 });
+  assert.deepEqual(writerStyle(own), { oneWord: 0.76, lower: 0.93, question: 0, capFirst: 0.034, meanWords: 1.41, questionTarget: targetStyle(own).question });
+  assert.ok(Math.abs(writerStyle(own).questionTarget - (60 / 89) * POPULATION_STYLE.question) < 1e-9); // ASK: blended, not the own 0
   const none = writerStyle(null); // nothing measured: population defaults, no meanWords
   assert.equal(none.capFirst, POPULATION_STYLE.capFirst);
   assert.equal(none.oneWord, POPULATION_STYLE.oneWord);
   assert.ok(!('meanWords' in none));
+  assert.equal(none.questionTarget, POPULATION_STYLE.question);
   assert.equal(writerStyle({ n: 10, oneWord: 1, lower: 1, question: 0, meanWords: 1 }).capFirst, POPULATION_STYLE.capFirst); // not measured yet
 });
 

@@ -2668,6 +2668,35 @@
         }
       ],
       "added": "2026-12-17"
+    },
+    {
+      "id": "ask-knob",
+      "area": "Search writer",
+      "finding": "Analyst judges (rounds 46-53) named an owner's plain-language questions about one exact thing as a mark of a real interest. In the gap finder (user A, rounds 50-53) about 3% of the owner's searches were questions and none of the personas' were, because the names prompt for users under 2.2 words forbids questions. Across a large query log, 3.2% of queries are plainly questions (White, Richardson & Yih 2015).",
+      "ourValue": "Round 55 arm (writer.py WRITER ask, bench --ask; off in the app). For a user under 2.2 words, a sitting asks one plain question (any length up to the usual 12-word cap, question mark dropped, at most one per sitting, never one the persona asked before; the rest stay names) with chance min(1, questionTarget x searches in the sitting), drawn from the task's own id, so the expected share of persona searches that are questions equals questionTarget. questionTarget is the user's own question share blended with the population's 3.2% at weight n/(n+60) (userStyle.js targetStyle, sent by writerStyle); 2.2% for user A's 29-search window, 2.9% for user B's 7. Bench --reuse writes only the sittings that ask and keeps every other sitting's earlier searches, so the arm differs from its baseline only there.",
+      "kind": "derived",
+      "sources": [
+        {
+          "cite": "White, Richardson & Yih (2015), Questions vs. queries in informational search tasks, WWW Companion, Table 1",
+          "url": "https://scottyih.org/files/QvQ_MSRTR.pdf"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def ask_for"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def question_target"
+        },
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "questionTarget: target.question"
+        }
+      ],
+      "verified": "3.2% as in the question-searches entry (checked 2026-12-05); the per-sitting rule and one question per sitting are ours; not judged yet",
+      "added": "2026-12-18"
     }
   ]
 }

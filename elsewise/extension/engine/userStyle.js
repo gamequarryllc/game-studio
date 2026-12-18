@@ -228,12 +228,15 @@ export function targetStyle(user) {
  * letters from 3% to 8%, and strict judges caught the personas more often
  * (hide 5 of 8 against 8 of 8); every judged writer run used the measured
  * numbers. Typing (planner.js) still uses targetStyle.
+ * questionTarget (round 55, ASK, read by the writer only with that knob on):
+ * the blended question share, so a terse user with few searches and no
+ * questions yet still asks one now and then, as people do (3.2%).
  */
 export function writerStyle(user) {
   const target = targetStyle(user);
   const own = user?.n ? user : null;
   const pick = (k) => (own && own[k] != null ? own[k] : target[k]);
-  return { oneWord: pick('oneWord'), lower: pick('lower'), question: pick('question'), capFirst: pick('capFirst'), ...(own && own.meanWords != null ? { meanWords: own.meanWords } : {}) };
+  return { oneWord: pick('oneWord'), lower: pick('lower'), question: pick('question'), capFirst: pick('capFirst'), ...(own && own.meanWords != null ? { meanWords: own.meanWords } : {}), questionTarget: target.question };
 }
 
 const FILLER = new Set(['best', 'cheap', 'top', 'good', 'affordable', 'budget', 'easy', 'new', 'used', 'review', 'reviews', 'price', 'cost', 'near', 'me', 'for', 'in', 'the', 'a', 'to', 'of', 'and', 'vs', 'how', 'what', 'is', 'are', 'tips', 'ideas', 'guide', 'worth', 'it', 'options', 'deals', 'list', 'reddit']);
