@@ -293,3 +293,10 @@ ul.fw li b { display: block; color: var(--ink); font-weight: 600; }
 ul.recap-notes { margin: 8px 0 10px; padding-left: 18px; font-size: 14px; color: var(--ink2); line-height: 1.55; }
 ul.recap-notes li::marker { color: var(--ink3); }
 .recap a { font-weight: 500; font-size: 14px; }
+
+/* persona controls */
+button.chip { cursor: pointer; font: inherit; font-size: 12px; }
+.chip-x:hover { border-color: var(--ink); color: var(--ink); }
+.chip-x span, #avoided .chip span { color: var(--ink3); }
+.persona-paused { opacity: .7; border-style: dashed; }
+.paused-note { margin: 0; font-size: 13px; }

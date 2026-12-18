@@ -64,6 +64,16 @@ function baselineLabels(measurement) {
   return Object.values(measurement.baseline || {}).flatMap((b) => b.topics || []);
 }
 
+/** Personas the user hasn't paused: the only ones that plan or ask the writer. */
+export const activePersonas = (personas = []) => personas.filter((p) => !p.paused);
+
+/** Ad labels of the topics the user marked "Not this topic". Empty by default. */
+export function avoidedLabels(data, settings) {
+  const ids = settings.avoidTopics || [];
+  if (!ids.length) return [];
+  return data.topics.filter((t) => ids.includes(t.id)).flatMap((t) => [t.label, ...(t.adLabels || [])]);
+}
+
 // ---------------------------------------------------------------- personas
 
 const timeZone = () => {
@@ -76,7 +86,9 @@ const timeZone = () => {
 
 async function maintainPersonas(settings, data, now) {
   const measurement = await read('measurement', emptyMeasurement);
-  const avoidLabels = baselineLabels(measurement);
+  // "Not this topic" (settings.avoidTopics, topic ids) joins the real labels:
+  // no new interests or storylines pick them, and held ones are dropped.
+  const avoidLabels = [...baselineLabels(measurement), ...avoidedLabels(data, settings)];
   const blocked = blockedFor(data, settings);
   const logs = [];
   const st0 = await read('state', emptyState);
@@ -127,7 +139,7 @@ async function maintainPersonas(settings, data, now) {
         leaveJob(p, data, (s.freedJobs ||= [])); // round 40 (WORK on only)
         leaveInterest(p, (s.freedInterests ||= [])); // round 45 (LASTING on only)
         if (ACCOUNTS.on) leaveAccounts(p, (s.freedAccounts ||= [])); // round 44: its accounts go to the next persona
-        logs.push({ type: 'persona', personaId: p.id, text: `${p.name} retired after ${Math.round((now - p.createdAt) / DAY)} days` });
+        logs.push({ type: 'persona', personaId: p.id, text: `${p.name} retired after ${Math.round((now - p.createdAt) / DAY)} days${p.paused ? '. It was paused; the new persona that takes over is running' : ''}` });
       } else keep.push(p);
     }
     s.personas = keep;
@@ -198,10 +210,12 @@ async function ensureDayPlan(settings, now, limitsTotal = 60) {
       const minutes = dayMinutes(dailyMinutes(settings.volume, s.userStyle?.activity?.minutesPerDay, s.installedAt, now), budget, mean);
       s.counters = { date: today, searches: {}, total: 0, budget, budgetMean: mean, minutes, minutesUsed: 0 };
     }
-    const live = new Set(s.personas.map((p) => p.id));
+    // A persona paused by the user plans nothing; the day's budget is shared,
+    // so the others pick up its share. No rng draw for it.
+    const live = new Set(s.personas.filter((p) => !p.paused).map((p) => p.id));
     s.dayPlan.items = s.dayPlan.items.filter((i) => live.has(i.personaId));
     for (const p of s.personas) {
-      if (s.dayPlan.planned.includes(p.id)) continue;
+      if (p.paused || s.dayPlan.planned.includes(p.id)) continue;
       const starts = planDay(p, midnight.getTime(), rng, { intensity: (INTENSITY[settings.intensity] ?? 1) * rampFactor(s.ramp, now), isWeekend, hours: styleHours(s.userStyle) });
       for (const at of starts) if (at > now) s.dayPlan.items.push({ personaId: p.id, at, done: false });
       s.dayPlan.planned.push(p.id);
@@ -325,7 +339,7 @@ async function askWriter(settings, data, now) {
   if (!settings.writer || !nativeConnected() || !state.writerStatus?.available) return;
   if (now - (state.written?.lastAsk || 0) < ASK_EVERY) return;
   const written = pruneWritten(state.written || {}, state.personas.map((p) => p.id), now);
-  const tasks = wantedTasks(state.personas, data, rng, now, written, { userStyle: state.userStyle }).slice(0, 24);
+  const tasks = wantedTasks(activePersonas(state.personas), data, rng, now, written, { userStyle: state.userStyle }).slice(0, 24);
   const style = writerStyle(state.userStyle);
   if (tasks.length) sendNative({ type: 'write', tasks, style });
   await updateState((s) => {
@@ -1032,9 +1046,10 @@ export async function runSessionNow() {
   await updateState((s) => {
     const items = (s.dayPlan?.items || []).filter((i) => !i.done).sort((a, b) => a.at - b.at);
     let it = items[0];
-    if (!it && s.personas.length) {
+    const active = s.personas.filter((p) => !p.paused);
+    if (!it && active.length) {
       // Today's plan is used up: add one session for a random persona.
-      it = { personaId: rng.pick(s.personas).id, at: now, done: false };
+      it = { personaId: rng.pick(active).id, at: now, done: false };
       s.dayPlan.items.push(it);
     }
     if (!it) return;
@@ -1177,6 +1192,50 @@ export async function vetoPersona(personaId) {
   const state = await read('state', emptyState);
   if (state.session?.personaId === personaId) await endSession('persona replaced');
   await maintainPersonas(await getSettings(), await loadData(), Date.now());
+}
+
+/**
+ * Pause or resume one persona (user action). Refused when it would leave no
+ * persona running. Resuming plans its remaining slots for today.
+ */
+export async function setPersonaPaused(personaId, paused) {
+  let result = { ok: false, reason: 'No such persona' };
+  await updateState((s) => {
+    const p = s.personas.find((x) => x.id === personaId);
+    if (!p) return;
+    if (paused && !s.personas.some((x) => x.id !== personaId && !x.paused)) {
+      result = { ok: false, reason: 'At least one persona has to keep running. Pause Elsewise instead.' };
+      return;
+    }
+    if (paused) p.paused = true;
+    else delete p.paused;
+    if (s.dayPlan) {
+      s.dayPlan.items = s.dayPlan.items.filter((i) => i.personaId !== personaId || i.done);
+      s.dayPlan.planned = (s.dayPlan.planned || []).filter((id) => id !== personaId);
+    }
+    result = { ok: true, name: p.name };
+  });
+  if (!result.ok) return result;
+  await log({ type: 'persona', personaId, text: paused ? `You paused ${result.name}; the others share its time` : `You resumed ${result.name}` });
+  const state = await read('state', emptyState);
+  if (paused && state.session?.personaId === personaId) await endSession('persona paused');
+  if (!paused) {
+    const data = await loadData();
+    await ensureDayPlan(await getSettings(), Date.now(), data.guardrails.limits.maxSearchesPerDayTotal);
+  }
+  return result;
+}
+
+/** Mark a topic "Not this topic" (or undo). Applied at the next persona upkeep, run now. */
+export async function setTopicAvoided(topicId, avoid) {
+  const settings = await getSettings();
+  const cur = new Set(settings.avoidTopics || []);
+  if (avoid) cur.add(topicId);
+  else cur.delete(topicId);
+  const next = { ...settings, avoidTopics: [...cur] };
+  await api.storage.local.set({ settings: next });
+  await maintainPersonas(next, await loadData(), Date.now());
+  return { ok: true };
 }
 
 export async function correctLabel(topicKey, label) {

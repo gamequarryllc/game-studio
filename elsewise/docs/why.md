@@ -313,3 +313,13 @@ Judges who named a place clash dropped from about 8 to 1.
 
 **Lesson.** A setting that didn't help in one setup can help in another. Round 26's personas had no jobs or everyday accounts; with those, a persona that also comes back to its own searches looks more like one person's life.
 
+
+## 30. You can pause one persona or turn a topic off, and neither went through the judges (2026-12-18, UI round 6)
+
+**Problem.** People who have run Elsewise for a month or two asked for small controls, not just an on/off switch. Two kept coming up: "this persona's storyline is awkward right now, give it a break" and "I don't want anything about this topic in my history".
+
+**Evidence.** None needed for the defaults: with no persona paused and no topic turned off, the engine takes the same paths and the same random draws as before. The year-long simulator run (seed 3, 25-34, 365 days, two personas) gives a byte-identical file before and after the change.
+
+**Choice.** Pause one persona: it plans no sessions until you resume it, and still retires on schedule. The day's budget is shared, so the others pick up its share and each searches a little more. The Personas page says so, and you can't pause the last running persona (pause Elsewise instead). Not this topic: the topic and its ad labels join your real interests in the list personas stay away from, so no new interest or storyline picks it up and personas that already hold it drop it. It only steers away from a topic. There's no "more of this topic", because decoys the user picks would follow the user's own tastes.
+
+**Lesson.** These are your choices, outside the defaults the judges test. Using them changes what the noise looks like in ways nobody has measured, so neither one went through a judge round.
