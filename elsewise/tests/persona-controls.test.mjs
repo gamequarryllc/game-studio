@@ -101,3 +101,11 @@ test('a paused persona gets no new plan and the run-now fallback skips it', asyn
   assert.ok(!st.dayPlan.planned.includes(ps[0].id));
   assert.ok(!st.dayPlan.items.some((i) => i.personaId === ps[0].id));
 });
+
+test('a paused persona never asks the on-device writer for sessions', () => {
+  const ps = [{ id: 'a' }, { id: 'b', paused: true }, { id: 'c' }];
+  assert.deepEqual(engine.activePersonas(ps).map((p) => p.id), ['a', 'c']);
+  assert.deepEqual(engine.activePersonas([{ id: 'x' }]).map((p) => p.id), ['x'], 'unchanged when nothing is paused');
+  const src = readFileSync(join(here, '..', 'extension', 'runtime', 'engine.js'), 'utf8');
+  assert.match(src, /wantedTasks\(activePersonas\(state\.personas\)/, 'askWriter passes running personas only');
+});

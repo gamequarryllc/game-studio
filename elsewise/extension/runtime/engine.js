@@ -64,6 +64,9 @@ function baselineLabels(measurement) {
   return Object.values(measurement.baseline || {}).flatMap((b) => b.topics || []);
 }
 
+/** Personas the user hasn't paused: the only ones that plan or ask the writer. */
+export const activePersonas = (personas = []) => personas.filter((p) => !p.paused);
+
 /** Ad labels of the topics the user marked "Not this topic". Empty by default. */
 export function avoidedLabels(data, settings) {
   const ids = settings.avoidTopics || [];
@@ -136,7 +139,7 @@ async function maintainPersonas(settings, data, now) {
         leaveJob(p, data, (s.freedJobs ||= [])); // round 40 (WORK on only)
         leaveInterest(p, (s.freedInterests ||= [])); // round 45 (LASTING on only)
         if (ACCOUNTS.on) leaveAccounts(p, (s.freedAccounts ||= [])); // round 44: its accounts go to the next persona
-        logs.push({ type: 'persona', personaId: p.id, text: `${p.name} retired after ${Math.round((now - p.createdAt) / DAY)} days` });
+        logs.push({ type: 'persona', personaId: p.id, text: `${p.name} retired after ${Math.round((now - p.createdAt) / DAY)} days${p.paused ? '. It was paused; the new persona that takes over is running' : ''}` });
       } else keep.push(p);
     }
     s.personas = keep;
@@ -336,7 +339,7 @@ async function askWriter(settings, data, now) {
   if (!settings.writer || !nativeConnected() || !state.writerStatus?.available) return;
   if (now - (state.written?.lastAsk || 0) < ASK_EVERY) return;
   const written = pruneWritten(state.written || {}, state.personas.map((p) => p.id), now);
-  const tasks = wantedTasks(state.personas, data, rng, now, written, { userStyle: state.userStyle }).slice(0, 24);
+  const tasks = wantedTasks(activePersonas(state.personas), data, rng, now, written, { userStyle: state.userStyle }).slice(0, 24);
   const style = writerStyle(state.userStyle);
   if (tasks.length) sendNative({ type: 'write', tasks, style });
   await updateState((s) => {
