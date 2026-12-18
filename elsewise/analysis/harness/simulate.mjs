@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
 import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob, ACCOUNTS, leaveAccounts, takeAccounts, LASTING, leaveInterest, takeInterest, AFTER } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
-import { planDay, planSession, FOCUS, HOUR_FIT, ARC, RETURNS, styleHours } from '../../extension/engine/planner.js';
+import { planDay, planSession, ownedThreads, FOCUS, HOUR_FIT, ARC, RETURNS, styleHours } from '../../extension/engine/planner.js';
 import { countSitting } from '../../extension/engine/written.js';
 import { rememberNames, rememberSearches, LEARN } from '../../extension/engine/learn.js';
 import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL } from '../../extension/engine/behavior.js';
@@ -122,7 +122,12 @@ if (args['accounts-share'] != null) ACCOUNTS.share = +args['accounts-share'];
 if (args.lasting === 'on') LASTING.on = true;
 if (args['lasting-carry'] != null) LASTING.carry = +args['lasting-carry'];
 // --after on [--after-share X] [--after-half DAYS]: research only (round 40 candidate, run as round 56, personas.js AFTER).
-// Tail rows carry afterOf: the storyline's own label, so the writer bench
+// Tail sittings are drawn on a stream of their own and added beside the day's
+// sittings (as account checks are), so with the same seed every other sitting
+// is byte for byte the same and only the tails need writing. In the app a
+// tail takes the place of a sitting; here it is added, at the same share of
+// all sittings (a few more sittings a year). Rows carry stage 'after' (owned)
+// or 'shelved', and afterOf: the storyline's own label, so the writer bench
 // continues that storyline's earlier searches (skeleton.py, writer.py).
 if (args.after === 'on') AFTER.on = true;
 if (args['after-share'] != null) AFTER.share = +args['after-share'];
@@ -150,6 +155,7 @@ const pageNames = args['no-learn'] ? {} : JSON.parse(readFileSync(new URL('./fix
 const lines = [];
 const dayStats = []; // persona minutes per day against the activity budget
 let accountChecks = 0;
+const tailCount = { after: 0, shelved: 0 }; // AFTER: tail sittings by kind
 let carriedCount = 0; // round 45: interests handed on
 
 for (let k = 0; k < installs; k++) {
@@ -165,12 +171,14 @@ for (let k = 0; k < installs; k++) {
   // the run is byte for byte the same as before.
   const weekRng = makeRng(hashString(`${install}:${seed0}:weeks`));
   const accRng = makeRng(hashString(`${install}:${seed0}:accounts`)); // round 44
+  const afterRng = makeRng(hashString(`${install}:${seed0}:after`)); // round 56
   const freedAccounts = [];
   const freedInterests = []; // round 45
   const lineOf = {}; // persona id -> its line in the rows (round 45 threads)
   let week = null;
   for (let d = 0; d < days; d++) {
     const dayStart = start + d * DAY;
+    const dayFrom = lines.length; // round 56: tail sittings slot in among the day's rows
     if (schedule) {
       userStyle = styleOn(dayStart);
       userTopics = userStyle?.topics || [];
@@ -221,7 +229,7 @@ for (let k = 0; k < installs; k++) {
         if (!minutesAllowStart(usedMin, minutes)) return;
         if (level !== 'full' && !rng.chance(sessionChance(budget - usedTotal, items.length - idx, burst))) return;
         const searchesLeft = Math.min(left.get(p.id), capTotal - usedTotal); // as engine.js: the budget gates starts only
-        const plan = planSession(p, data, rng, { now: at, blocked, searchesLeft, userStyle, burst });
+        const plan = planSession(p, data, rng, { now: at, blocked, searchesLeft, userStyle, burst, tails: false });
         if (!plan) return;
         usedTotal += plan.queries.length;
         left.set(p.id, left.get(p.id) - plan.queries.length);
@@ -288,6 +296,49 @@ for (let k = 0; k < installs; k++) {
         busy.push([at - gapMs, t + gapMs]);
       }
     }
+    if (AFTER.on) {
+      // Round 56: after each sitting, a tail sitting with chance share/(1-share),
+      // so tails are about AFTER.share x the freshest weight of all sittings.
+      const gapMs = MODEL.minSessionGapMinutes * 60000;
+      const busy = ran.map((r) => [r.at - gapMs, r.end + gapMs]);
+      for (const r of ran) {
+        const owned = ownedThreads(r.p, data, r.at);
+        if (!owned.length) continue;
+        const share = Math.min(0.9, AFTER.share * Math.max(...owned.map((x) => x.w)));
+        if (!afterRng.chance(share / (1 - share))) continue;
+        let at = null;
+        for (let k = 0; k < 3 && at == null; k++) {
+          const h = afterRng.pick(planDay(r.p, dayStart, afterRng, { isWeekend, hours: styleHours(userStyle) }));
+          if (h != null && !busy.some(([a, b]) => h >= a && h <= b)) at = h;
+        }
+        if (at == null) continue;
+        // A copy: a tail leaves the persona's state as it was, so the sittings after it run as before.
+        const plan = planSession(structuredClone(r.p), data, afterRng, { now: at, blocked, searchesLeft: data.guardrails.limits.maxSearchesPerPersonaPerDay, userStyle, kind: 'after' });
+        if (!plan) continue;
+        const stage = plan.stage === 'after' ? 'after' : 'shelved';
+        tailCount[stage]++;
+        let t = at + afterRng.int(0, 20000);
+        const session = `${install}:${r.p.id}:${at}:after`;
+        const block = [];
+        for (const q of plan.queries) {
+          const clicks = sampleSerpClicks(afterRng);
+          const ranks = Array.from({ length: clicks }, () => pickRank(afterRng, MODEL.rankWeights.length) + 1);
+          const dwell = ranks.map(() => sampleDwellSeconds(afterRng, { speed: r.p.habits.readSpeed }));
+          block.push({ ts: Math.round(t / 1000), line: JSON.stringify({ source: 'persona', user: `${install}:${r.p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell, label: plan.label, persona: `${r.p.name}, ${r.p.age}, ${r.p.lifeStage}`, names: (r.p.learned?.[plan.learnKey] || []).map((x) => x.term).slice(0, 6), stage, afterOf: plan.afterOf, ...(schedule ? { style: wording(userStyle) } : {}) }) });
+          const { typist } = typingHabits(r.p);
+          const typingMs = typingPlan(afterRng, q, typist, samplePace(afterRng)).reduce((a, k) => a + k.delay, 0) + 300 + afterRng.next() * 900;
+          const serpScan = Math.max(3, Math.round(sampleDwellSeconds(afterRng, { speed: r.p.habits.readSpeed }) * 0.35));
+          const perClick = dwell.reduce((a, b) => a + b + afterRng.range(1, 3) + afterRng.range(1, 2), 0);
+          t += typingMs + (afterRng.range(1, 3) + serpScan + perClick) * 1000;
+        }
+        if (!block.length) continue;
+        // Slot the whole sitting in before the first of today's rows that comes later; the other rows keep their order.
+        let i = dayFrom;
+        while (i < lines.length && JSON.parse(lines[i]).ts <= block[0].ts) i++;
+        lines.splice(i, 0, ...block.map((b) => b.line));
+        busy.push([at - gapMs, t + gapMs]);
+      }
+    }
     dayStats.push({ minutes, usedMin, lastMin });
   }
 }
@@ -299,4 +350,4 @@ const over = withBudget.map((d) => d.usedMin - d.minutes).filter((x) => x > 0);
 const meanMin = dayStats.reduce((a, d) => a + d.usedMin, 0) / Math.max(1, dayStats.length);
 console.log(`persona minutes per day: mean ${meanMin.toFixed(1)}, max ${Math.max(0, ...dayStats.map((d) => d.usedMin)).toFixed(1)}; budgeted days ${withBudget.length}, over budget ${over.length} (most ${Math.max(0, ...over).toFixed(1)} min)`);
 if (args['stats-out']) writeFileSync(args['stats-out'], JSON.stringify(dayStats));
-console.log(`wrote ${lines.length} persona queries from ${installs} installs over ${days} days to ${out}${accountsOn ? ` (${accountChecks} account checks)` : ''}${LASTING.on ? ` (${carriedCount} interests handed on)` : ''}`);
+console.log(`wrote ${lines.length} persona queries from ${installs} installs over ${days} days to ${out}${accountsOn ? ` (${accountChecks} account checks)` : ''}${LASTING.on ? ` (${carriedCount} interests handed on)` : ''}${AFTER.on ? ` (tail sittings: ${tailCount.after} owned, ${tailCount.shelved} shelved)` : ''}`);

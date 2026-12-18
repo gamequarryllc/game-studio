@@ -2706,7 +2706,7 @@
       "id": "storyline-tail",
       "area": "Persona behaviour",
       "finding": "Life-event storylines (buying a car, getting a dog, a remodel) ran for weeks and then were never searched again. In four simulated years of user A (round 31 setup) about 7-8 storylines started per account-year; 4 of 30 ended with a decision and 26 were given up, 13 of them after the persona had already compared options. Judges in rounds 22-38 named stock life events as decoy material, and round 38's analysts set aside persona topics that came in 'bursts that never came back'. After a purchase people keep engaging with what they bought (the 'enjoy' phase, Court et al. 2009), and people return to a search task across sessions (Kotov et al. 2011).",
-      "ourValue": "Built as a round 40 candidate, judged as round 56 (personas.js AFTER, off until judged): a storyline that ends with a decision and has an 'after' label in arcs.json ('Owning a {car_model}') becomes something the persona has; one given up while comparing or deciding is shelved under its own label at the stage it stopped. A sitting goes back to the freshest such thread with chance 0.3 x 0.5^(age / 90 days). In simulation (user A, 4 draws, alone on the round 31 setup) 0-20 of about 240-300 sessions a year were tails and one-burst threads moved from 33-41% to 29-44%: a small change on its own. share 0.3 and the 90-day half-life are ours.",
+      "ourValue": "Built as a round 40 candidate, judged as round 56 (personas.js AFTER, off until judged): a storyline that ends with a decision and has an 'after' label in arcs.json ('Owning a {car_model}') becomes something the persona has; one given up while comparing or deciding is shelved under its own label at the stage it stopped. A sitting goes back to the freshest such thread with chance 0.3 x 0.5^(age / 90 days). In simulation (user A, 4 draws, alone on the round 31 setup) 0-20 of about 240-300 sessions a year were tails and one-burst threads moved from 33-41% to 29-44%: a small change on its own. share 0.3 and the 90-day half-life are ours. Round 56 run (simulate --after on): tail sittings come on a stream of their own beside the year's sittings at the same share (in the app a tail takes a sitting's place), so every other sitting, written search and typing draw stays byte for byte the same and only the tails are written; user A draws 3, 5, 7, 9 got 16-23 tail sittings a year each (0-9 owned, 7-22 shelved), about 6-8% more persona sittings.",
       "kind": "tuning",
       "sources": [
         {
@@ -2743,6 +2743,18 @@
         {
           "file": "analysis/harness/simulate.mjs",
           "symbol": "--after"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "export function ownedThreads"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "afterRng"
+        },
+        {
+          "file": "analysis/harness/writer/skeleton.py",
+          "symbol": "def tail"
         }
       ],
       "added": "2026-12-13"

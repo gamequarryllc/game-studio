@@ -257,7 +257,9 @@ test('work (round 40, kept): an employed persona has a steady job it searches fo
   }
   assert.ok(wantedTasks([p], data, makeRng(1), now, {}, {}).every((t) => t.stage !== 'work'), 'knob off: no work tasks');
   WORK.on = true;
-test('after (round 40 knob): off changes nothing; on, a storyline past browsing leaves a tail', async () => {
+});
+
+test('after (round 56 knob, built for round 40): off changes nothing; on, a storyline past browsing leaves a tail', async () => {
   const { AFTER, evolvePersona } = await import('../extension/engine/personas.js');
   assert.equal(AFTER.on, false, 'off in the app until judged');
   const car = data.arcs.find((a) => a.id === 'car-buying');
@@ -300,6 +302,13 @@ test('after (round 40 knob): off changes nothing; on, a storyline past browsing 
     const tails = plans.filter((x) => x.stage === 'after');
     assert.ok(tails.length > 60 && tails.length < 180, `tail sittings ${tails.length} of ${plans.length}`); // about 30% when fresh
     assert.ok(tails.every((x) => x.label === 'Owning a Honda CR-V' && x.learnKey === 'arc:car-buying' && x.writtenAs === 'after:car-buying' && x.afterOf === 'Buying a Honda CR-V'));
+    // The simulator draws tails on a stream of their own: tails false keeps
+    // them out of an ordinary sitting, kind 'after' asks for one.
+    const plain = Array.from({ length: 100 }, (_, s) => planSession(structuredClone(p), data, makeRng(s), { now: now + DAY, blocked, searchesLeft: 15, tails: false })).filter(Boolean);
+    assert.ok(plain.length > 50 && plain.every((x) => !x.afterOf));
+    const forced = planSession(structuredClone(p), data, makeRng(3), { now: now + DAY, blocked, searchesLeft: 15, kind: 'after' });
+    assert.equal(forced.stage, 'after');
+    assert.equal(planSession(structuredClone(off.p), data, makeRng(3), { now: now + DAY, blocked, searchesLeft: 15, kind: 'after' }), null, 'nothing kept: no tail sitting');
     // A year on, much less often (half-life 90 days).
     const later = Array.from({ length: 400 }, (_, s) => planSession(structuredClone(p), data, makeRng(s), { now: now + 365 * DAY, blocked, searchesLeft: 15 })).filter(Boolean);
     assert.ok(later.filter((x) => x.stage === 'after').length < tails.length / 4);

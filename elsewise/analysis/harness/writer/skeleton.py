@@ -18,9 +18,18 @@ def planned(r):
     return r.get("stage") == "account"
 
 
+def tail(r):
+    """Round 56 (AFTER): a tail sitting (simulate --after on) is drawn on a
+    stream of its own beside the year's sittings. It is numbered after all of
+    them, so every other session keeps its number and its written searches
+    (writer bench --reuse writes only the tails)."""
+    return r.get("stage") in ("after", "shelved")
+
+
 def sessions(rows):
-    order = list(collections.OrderedDict((r["session"], 1) for r in rows if not planned(r)))
-    return {s: i + 1 for i, s in enumerate(order)}
+    order = list(collections.OrderedDict((r["session"], 1) for r in rows if not planned(r) and not tail(r)))
+    tails = list(collections.OrderedDict((r["session"], 1) for r in rows if tail(r)))
+    return {s: i + 1 for i, s in enumerate(order + tails)}
 
 
 def make(src, dst):
@@ -41,6 +50,8 @@ def make(src, dst):
             s["thread"] = r["thread"]
         if r.get("stage") == "after" and "stage" not in s:  # round 56 (AFTER): a finished storyline comes back (simulate --after on)
             s["stage"], s["after_of"] = "after", r.get("afterOf")
+        if tail(r):  # round 56: a shelved storyline continues under its own label, at the stage it stopped
+            s["tail"] = True
         s["n"] += 1
     with open(dst, "w") as f:
         f.write("\n".join(json.dumps(x) for x in out.values()) + "\n")

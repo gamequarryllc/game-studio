@@ -227,6 +227,49 @@ class WriterTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 writer.bench("m", d / "sk.jsonl", d / "x.jsonl", terse, log=lambda *_: None, reuse=d / "short.jsonl")
 
+    def test_bench_reuse_writes_the_tail_sittings_and_keeps_the_rest(self) -> None:
+        # Round 56 (AFTER): tail sittings are new sessions numbered after the
+        # year's own; --reuse keeps every other session and writes only them.
+        style = {"meanWords": 2.4, "oneWord": 0.3, "lower": 1.0, "question": 0}
+        tasks = [{"id": i, "persona": "Grace, 21, early career", "interest": "Buying a Honda CR-V", "n": 1} for i in range(1, 6)]
+        tasks.insert(3, {"id": 6, "persona": "Grace, 21, early career", "interest": "Owning a Honda CR-V", "n": 1, "stage": "after", "after_of": "Buying a Honda CR-V", "tail": True})
+        d = Path(self.tmp.name)
+        (d / "sk.jsonl").write_text("".join(json.dumps(t) + "\n" for t in tasks))
+        (d / "old.jsonl").write_text("".join(json.dumps({"id": i, "queries": [f"cr-v {i}"]}) + "\n" for i in range(1, 6)))
+        seen = []
+
+        class FakeServer:
+            load_seconds = 0.0
+            last_scores: dict = {}
+
+            def __init__(self, *a, **k) -> None:
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def chat(self, system, user, schema, max_tokens=200, temperature=None):
+                seen.append(user)
+                return json.dumps(["cr-v oil change interval", "cr-v floor mats"]), {}
+
+            def usage(self):
+                return {}
+
+        manifest = {"models": {"m": {"file": "m.gguf", "size": 1}}, "runtime": {writer.platform_key(False): {"asset": "rt", "size": 1}}}
+        with mock.patch.object(writer, "load_manifest", return_value=manifest), mock.patch.object(writer, "ensure_runtime", return_value=d), \
+                mock.patch.object(writer, "ensure_model", return_value=d / "m.gguf"), mock.patch.object(writer, "_battery_watts", return_value=None), \
+                mock.patch.object(writer, "Server", FakeServer):
+            res = writer.bench("m", d / "sk.jsonl", d / "new.jsonl", style, log=lambda *_: None, reuse=d / "old.jsonl")
+        rows = {r["id"]: r["queries"] for r in (json.loads(l) for l in (d / "new.jsonl").read_text().splitlines())}
+        self.assertEqual(res["reused_sessions"], 5)
+        self.assertEqual([rows[i] for i in range(1, 6)], [[f"cr-v {i}"] for i in range(1, 6)])  # untouched
+        self.assertTrue(rows[6])
+        self.assertEqual(len(seen), 1)
+        self.assertIn("cr-v 3", seen[0])  # the tail continues the storyline's own earlier searches
+
     def test_parse_drops_page_slugs_but_keeps_model_names(self) -> None:
         text = json.dumps(["irs-2026-schedule-1", "sony str-ds9s-vs-jbl-bar-71", "esp-wroom-32-v2", "rpi-pico-usb-c", "therm-a-rest neoair", "rx-a7a"])
         self.assertEqual(writer.parse(text, 6, []), ["therm-a-rest neoair", "rx-a7a"])  # one and two hyphens stay

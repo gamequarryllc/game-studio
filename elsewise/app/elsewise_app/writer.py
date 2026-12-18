@@ -1397,7 +1397,8 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
     """Write every session of a skeleton file in order, like the product would
     (each session sees the persona's own earlier searches on that interest),
     and measure what it costs. With `reuse` (an earlier bench output of the
-    same skeleton), only the sessions a knob changes (ASK) are written; every
+    same skeleton), only the sessions a knob changes (ASK) or adds (AFTER's
+    tail sittings) are written; every
     other session keeps its earlier searches, so an arm differs from its
     baseline only where the knob acts (the writer has no seed)."""
     manifest = load_manifest()
@@ -1409,7 +1410,8 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
     kept: Optional[Dict[Any, List[str]]] = None
     if reuse is not None:
         kept = {r["id"]: r["queries"] for r in (json.loads(l) for l in reuse.read_text().splitlines() if l.strip())}
-        missing = [t["id"] for t in tasks if t["id"] not in kept]
+        # Round 56 (AFTER): tail sittings (skeleton "tail") are new sessions, written fresh.
+        missing = [t["id"] for t in tasks if t["id"] not in kept and not t.get("tail")]
         if missing:
             raise ValueError(f"{reuse} lacks {len(missing)} of the skeleton's sessions (first: {missing[0]})")
     reused = 0
@@ -1440,7 +1442,7 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
             # Round 29: a session may carry the style the app had re-read by
             # then (simulate --style-schedule); it overrides the file's numbers.
             st = {**(style or {}), **task["style"]} if isinstance(task.get("style"), dict) else style
-            if kept is not None and not ask_for(task, st):
+            if kept is not None and task["id"] in kept and not task.get("tail") and not ask_for(task, st):
                 qs = list(kept[task["id"]])
                 raws.append({"id": task["id"], "reused": True, "kept": qs})
                 history.setdefault(key, []).extend(qs)
@@ -1505,7 +1507,7 @@ def cli(argv: List[str]) -> int:
     pb.add_argument("--depth", action="store_true", help="round 36 arm: interests get a stage from earlier sittings (DEPTH)")
     pb.add_argument("--intents", action="store_true", help="round 38 arm: each interest sitting gets one purpose (INTENTS)")
     pb.add_argument("--ask", action="store_true", help="round 55 arm: a terse user's sitting sometimes asks one plain question (ASK)")
-    pb.add_argument("--reuse", type=Path, help="earlier output of the same skeleton: write only the sessions the knob changes, keep the rest")
+    pb.add_argument("--reuse", type=Path, help="earlier output of the same skeleton: write only the sessions the knob changes or adds, keep the rest")
     pn = sub.add_parser("names", help="build known_names.txt from a site ranking (Tranco CSV or zip)")
     pn.add_argument("ranking", type=Path)
     pn.add_argument("--top", type=int)
@@ -1530,8 +1532,8 @@ def cli(argv: List[str]) -> int:
         if a.ask:
             WRITER["ask"] = True
             print("plain questions on (round 55 arm)")
-        if a.reuse and not a.ask:
-            p.error("--reuse only makes sense with a knob that changes some sessions (--ask)")
+        if a.reuse and not a.ask and not any('"tail": true' in l for l in a.skeleton.read_text().splitlines()):
+            p.error("--reuse only makes sense with a knob that changes or adds some sessions (--ask, or a skeleton with AFTER's tail sittings)")
         bench(a.model, a.skeleton, a.out, style, gpu=a.gpu, reuse=a.reuse)
     elif a.cmd == "clean":
         shutil.rmtree(writer_dir(), ignore_errors=True)

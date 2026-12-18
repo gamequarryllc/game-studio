@@ -460,6 +460,17 @@ export function accountQueries(rng, accounts, key) {
  * Plan one session for a persona.
  * opts: { now, blocked, searchesLeft, hour }
  */
+/**
+ * AFTER: the storylines a persona finished (or shelved part way), each with
+ * its weight now: 0.5 ^ (age / AFTER.halfLifeDays). A sitting goes back to
+ * one with chance AFTER.share x the freshest weight.
+ */
+export function ownedThreads(persona, data, now) {
+  return (persona.owned || [])
+    .map((o) => ({ o, def: data.arcs.find((a) => a.id === o.arcId), w: 0.5 ** (Math.max(0, now - o.since) / (AFTER.halfLifeDays * DAY)) }))
+    .filter((x) => x.def);
+}
+
 export function planSession(persona, data, rng, opts = {}) {
   const now = opts.now ?? Date.now();
   const hour = opts.hour ?? new Date(now).getHours();
@@ -489,14 +500,21 @@ export function planSession(persona, data, rng, opts = {}) {
   // (the simulator draws those on a stream of their own).
   const accounts = opts.kind === 'account' || (ACCOUNTS.on && rng.chance(ACCOUNTS.share)) ? accountsFor(persona, data, opts.ownHosts) : null;
   const accountTurn = !!accounts?.length;
-  const atWork = !accountTurn && !!job && at.getDay() >= 1 && at.getDay() <= 5 && clock >= persona.rhythm.workStart && clock < persona.rhythm.workEnd && ready(`work:${job.id}`) && rng.chance(WORK.atWork);
+  // opts.kind 'after' asks for a tail sitting (the simulator draws those on a
+  // stream of their own, so the rest of the year stays as it was);
+  // opts.tails false keeps them out of an ordinary sitting.
+  const forcedTail = opts.kind === 'after';
+  const atWork = !accountTurn && !forcedTail && !!job && at.getDay() >= 1 && at.getDay() <= 5 && clock >= persona.rhythm.workStart && clock < persona.rhythm.workEnd && ready(`work:${job.id}`) && rng.chance(WORK.atWork);
   // AFTER (built for round 40, judged as round 56, off by default): now and then a sitting goes
   // back to a storyline the persona finished, less often as it ages
   // (personas.js). Work and account turns come first.
-  const owned = AFTER.on && !accountTurn && !atWork
-    ? (persona.owned || []).map((o) => ({ o, def: data.arcs.find((a) => a.id === o.arcId), w: 0.5 ** (Math.max(0, now - o.since) / (AFTER.halfLifeDays * DAY)) })).filter((x) => x.def && ready(`after:${x.o.arcId}`))
+  const owned = (forcedTail || (AFTER.on && opts.tails !== false)) && !accountTurn && !atWork
+    ? ownedThreads(persona, data, now).filter((x) => ready(`after:${x.o.arcId}`))
     : [];
-  const tail = owned.length && rng.chance(AFTER.share * Math.max(...owned.map((x) => x.w))) ? rng.weighted(owned, (x) => x.w) : null;
+  const tail = forcedTail
+    ? (owned.length ? rng.weighted(owned, (x) => x.w) : null)
+    : owned.length && rng.chance(AFTER.share * Math.max(...owned.map((x) => x.w))) ? rng.weighted(owned, (x) => x.w) : null;
+  if (forcedTail && !tail) return null;
   const useArc = !accountTurn && !atWork && !tail && arcDef && rng.chance(ARC.share) && ready(`arc:${persona.arc.arcId}`);
 
   let label;
