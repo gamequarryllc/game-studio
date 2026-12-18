@@ -2699,7 +2699,7 @@
           "symbol": "ASK_MIN_LOGPROB = -4.0"
         }
       ],
-      "verified": "3.2% as in the question-searches entry (checked 2026-12-05); the per-sitting rule and one question per sitting are ours; not judged yet",
+      "verified": "3.2% as in the question-searches entry (checked 2026-12-05); the per-sitting rule, one question per sitting, the five forms and the -4.0 floor are ours. Round 55 (both users, 12-month view): rejected; hide 7 of 8 (user A) and 8 of 8 (user B) as the baselines, mask 1 of 4 against 2 of 4 (A) and 2 of 4 against 2 of 4 (B); analysts named the persona questions as neat decoys that connect to nothing else.",
       "added": "2026-12-18"
     }
   ]

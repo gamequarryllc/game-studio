@@ -646,3 +646,19 @@ No knob: the same simulated year and skeletons as round 50 (S50), written a seco
 - Gap finder (8 analyst prompts): fake searches in the owner's near-silent months 58% (owner 3%), minutes between searches in a sitting 1.5 against 4.8, between 2 and 8 a.m. 13% (0%), between 9 a.m. and 5 p.m. 22% (54%), searches with digits 11% (1%), questions 0% (3%).
 - Decision: consistent. The kept setup reads the same on a second write set (hide 7-8 of 8, mask 4 of 8), so differences of one or two judges between rounds stay within noise. Mask is still the gate's bottleneck.
 - Next (round 55): users who type short searches get the population's small share of plain-language questions (knob ASK, written only for the sittings that ask; every other sitting reuses these writes).
+
+### Round 55 (2026-12-18, writes at d548b66 with --reuse, typed at 176cb4b, judges d068235): short-search typists' personas now and then ask a plain question (both users)
+One writer knob, ASK (off in the app): for a user under 2.2 words a sitting asks one plain-language question with chance (question target) x (searches in the sitting); the target is the user's own question share blended with the population's 3.2% (2.2% for user A, 2.9% for user B). The names prompt forbade questions, so personas of short-search typists asked none while about 3% of the owner's searches are questions. Only the sittings that ask were written (41 of 1,045 for user A, 26 of 1,144 for user B, on Alex's VM); every other sitting reuses the baseline's writes byte for byte (round 54's for user A, round 52's for user B), and typing is seeded per sitting, so the arms differ from their baselines only there. A first write (queue 30, 176cb4b) was not judged: the logprob cut for made-up names dropped most questions and nearly all of them read "why does my ..."; freeze v2 shows one of five question forms per sitting and gives questions their own floor, after which 58 of 67 asking sittings kept a question. Draws 3, 5, 7, 9 per user; 8 strict judges and the first 4 analysts per user, against the baselines' same analyst prompts.
+
+| Judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check |
+|---|---|---|---|---|---|
+| User A, round 54 (S50b) | 7 of 8 | 2 of 4 | 20% | 0.64 | 1 of 4 |
+| User A, plain questions | 7 of 8 | 1 of 4 | 35% | 0.64 | 2 of 4 |
+| User B, round 52 (S52) | 8 of 8 | 2 of 4 | 25% | 0.74 | 2 of 4 |
+| User B, plain questions | 8 of 8 | 2 of 4 | 20% | 0.59 | 2 of 4 |
+
+- Judged: 24 prompts; no judge was stopped by the safety filter. The other 4 analysts per user were not run (not promising).
+- Gap finder (4 analyst prompts each): questions went from 0% of persona searches to 3.8% for user A and 1.3% for user B (owner 2.9%); searches of 4 or more words from 3.0% to 5.6% for user A (owner 5.8%). Fake searches in the owner's near-silent months stayed at 54-58% (owner 3%).
+- Strict judges: user A's one failure (J +0.74, draw 3, the same draw as the baseline's) set aside a steady stream of persona topics that starts at install, never shares a minute with the owner's searches and stops in the autumn; questions played no part.
+- Analysts: several named the persona questions as decoys: neat "how do I" or "why does my" questions that never connect to the person's other activity, a few that fit no one (an example's verb carried over to the wrong thing), and some that don't fit the persona's situation. They kept the owner's questions as genuine because those carry typos or a natural follow-up.
+- Decision: rejected. Closing the question gap did not help, as with closing the volume gap in round 30: what a question says and how it fits a life matters more than how many there are. ASK stays off.
