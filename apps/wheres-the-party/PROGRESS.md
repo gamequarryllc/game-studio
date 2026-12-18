@@ -8,5 +8,6 @@
 - 2026-12-18: Launch look: Airbnb-style Explore list with drawn covers, Map/List toggle, icon tabs, listing-style place page with sticky bottom bar, Saved grid, new welcome. 46 unit tests, browser run updated. Fourth TestFlight build requested.
 - 2026-12-18: Cold-start rules (counts appear per place from 10 people) and a Sample crowd switch in About to preview the app busy. 48 unit tests. Fifth TestFlight build requested.
 - 2026-12-18: Simplified to vacation spots: place-kind tabs, event-only places removed (25 left). Sixth TestFlight build requested.
+- 2026-12-18: Settings button (gear) on Explore; Sample crowd now at the top of Settings. Seventh TestFlight build requested.
 - Waiting on the owner: the App Store Connect app record (NOTES.md, "Owner actions"), then the first TestFlight playtest build.
 - Next: school break calendars; Ticketmaster weekly job; critic review of the map-first layout; Firebase community counts.

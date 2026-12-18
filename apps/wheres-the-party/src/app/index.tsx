@@ -109,7 +109,7 @@ export default function Home() {
             }}
             style={({ pressed }) => [styles.search, { backgroundColor: c.card, shadowColor: c.shadow, borderColor: c.glassEdge, opacity: pressed ? 0.85 : 1 }]}>
             <Icon name="search" size={19} color={c.ink} />
-            <View style={{ flex: 1, alignItems: 'center' }}>
+            <View style={{ flex: 1, alignItems: 'center', marginRight: 19 }}>
               <Text testID="when-label" style={[type.title, { color: c.ink, fontSize: 15 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                 {rangeLabel(start, end)}
               </Text>
@@ -117,7 +117,6 @@ export default function Home() {
                 {`${n > 0 ? `${n} ${n === 1 ? 'night' : 'nights'}` : 'One day'}  ·  ${ranked.length} busy`}
               </Text>
             </View>
-            <Icon name="calendar" size={19} color={c.ink3} />
           </Pressable>
           <Pressable
             testID="open-saved"
@@ -129,6 +128,17 @@ export default function Home() {
             }}
             style={({ pressed }) => [styles.round, { borderColor: c.rule, backgroundColor: c.card, opacity: pressed ? 0.7 : 1 }]}>
             <Icon name="heart" size={20} color={c.ink} />
+          </Pressable>
+          <Pressable
+            testID="open-settings"
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+            onPress={() => {
+              tap();
+              router.push('/about');
+            }}
+            style={({ pressed }) => [styles.round, { borderColor: c.rule, backgroundColor: c.card, opacity: pressed ? 0.7 : 1 }]}>
+            <Icon name="settings" size={20} color={c.ink} />
           </Pressable>
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} style={{ flexGrow: 0 }}>
@@ -251,8 +261,8 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   header: { borderBottomWidth: HAIRLINE, zIndex: 2 },
-  topRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20 },
-  search: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingVertical: 9, borderRadius: 999, borderWidth: HAIRLINE, shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 4 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 },
+  search: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, borderWidth: HAIRLINE, shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 4 },
   round: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   tabs: { paddingHorizontal: 20, gap: 26, paddingTop: 14 },
   tab: { alignItems: 'center', gap: 5, paddingBottom: 10, borderBottomWidth: 2 },

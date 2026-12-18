@@ -99,7 +99,7 @@ export default function Saved() {
       ) : null}
       <SectionTitle>This app</SectionTitle>
       <View style={{ paddingHorizontal: PAD }}>
-        <Row testID="open-about" title="Where the data comes from, and privacy" last onPress={() => router.push('/about')} />
+        <Row testID="open-about" title="Settings, sources and privacy" last onPress={() => router.push('/about')} />
       </View>
     </ScrollView>
   );

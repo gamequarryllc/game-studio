@@ -22,7 +22,23 @@ export default function About() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.page }} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
 
-      <SectionTitle style={{ marginTop: 8 }}>Notifications</SectionTitle>
+      <SectionTitle style={{ marginTop: 8 }}>Preview</SectionTitle>
+      <View style={[styles.switchRow, { marginHorizontal: PAD }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={[type.body, { color: c.ink }]}>Sample crowd</Text>
+          <Text style={[type.footnote, { color: c.ink2, marginTop: 2 }]}>Made-up counts and pins, to see the app busy.</Text>
+        </View>
+        <Switch
+          testID="sample"
+          value={doc.sample === true}
+          trackColor={{ true: c.packed, false: c.sunk }}
+          thumbColor="#FFFFFF"
+          ios_backgroundColor={c.sunk}
+          onValueChange={(on) => store.update((d) => setSample(d, on))}
+        />
+      </View>
+
+      <SectionTitle>Notifications</SectionTitle>
       <View style={[styles.switchRow, { marginHorizontal: PAD }]}>
         <View style={{ flex: 1 }}>
           <Text style={[type.body, { color: c.ink }]}>Trip reminders</Text>
@@ -41,22 +57,6 @@ export default function About() {
         />
       </View>
       {!DELIVERS ? <Note style={{ paddingHorizontal: PAD, marginTop: 6 }}>Reminders only arrive in the iPhone app.</Note> : null}
-
-      <SectionTitle>Preview</SectionTitle>
-      <View style={[styles.switchRow, { marginHorizontal: PAD }]}>
-        <View style={{ flex: 1 }}>
-          <Text style={[type.body, { color: c.ink }]}>Sample crowd</Text>
-          <Text style={[type.footnote, { color: c.ink2, marginTop: 2 }]}>Made-up counts and pins, to see the app busy.</Text>
-        </View>
-        <Switch
-          testID="sample"
-          value={doc.sample === true}
-          trackColor={{ true: c.packed, false: c.sunk }}
-          thumbColor="#FFFFFF"
-          ios_backgroundColor={c.sunk}
-          onValueChange={(on) => store.update((d) => setSample(d, on))}
-        />
-      </View>
 
       <SectionTitle>How places are ranked</SectionTitle>
       <View style={{ paddingHorizontal: PAD, gap: 10 }}>

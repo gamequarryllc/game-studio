@@ -88,7 +88,7 @@ export default function RootLayout() {
             <Stack.Screen name="index" options={{ headerShown: false, title: 'Explore' }} />
             <Stack.Screen name="when" options={{ presentation: 'modal', title: 'When are you free?' }} />
             <Stack.Screen name="saved" options={{ title: 'Saved', headerLargeTitle: true }} />
-            <Stack.Screen name="about" options={{ title: 'About', headerLargeTitle: true }} />
+            <Stack.Screen name="about" options={{ title: 'Settings', headerLargeTitle: true }} />
             <Stack.Screen name="welcome" options={{ headerShown: false, animation: 'fade', title: 'Welcome' }} />
             <Stack.Screen name="place/[id]" options={{ headerShown: false, title: '' }} />
             <Stack.Screen name="+not-found" options={{ title: '' }} />

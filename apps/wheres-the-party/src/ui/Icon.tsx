@@ -26,6 +26,7 @@ const ICONS = {
   map: { ios: 'map.fill', web: 'map' },
   list: { ios: 'list.bullet', web: 'format_list_bulleted' },
   search: { ios: 'magnifyingglass', web: 'search' },
+  settings: { ios: 'gearshape', web: 'settings' },
   grid: { ios: 'square.grid.2x2.fill', web: 'apps' },
   beach: { ios: 'beach.umbrella.fill', web: 'beach_access' },
   city: { ios: 'building.2.fill', web: 'location_city' },
