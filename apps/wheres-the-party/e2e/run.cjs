@@ -31,6 +31,12 @@ async function run(browser, size, scheme) {
   const { server, url } = await listen(0);
   const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: SHOTS ? 2 : 1, colorScheme: scheme, hasTouch: true });
   for (const t of ['https://tile.openstreetmap.org/**', 'https://*.basemaps.cartocdn.com/**']) await ctx.route(t, (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
+  // The photo list: answered with one photo for Miami whose image is a grey
+  // square, so the run checks photos and credits without the network.
+  await ctx.route('https://raw.githubusercontent.com/**', (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ version: 1, updated: '2026-12-18', places: { miami: { checked: '2026-12-18', photos: [{ url: 'https://photos.test/miami.png', source: 'Pexels', author: 'Test Photographer', authorUrl: 'https://www.pexels.com/', page: 'https://www.pexels.com/', alt: 'Friends on the beach' }] } } }) }),
+  );
+  await ctx.route('https://photos.test/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
   const page = await ctx.newPage();
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -56,6 +62,7 @@ async function run(browser, size, scheme) {
     await byId('list').waitFor();
     log((await page.locator('[data-testid^="place-"]').count()) >= 3, 'then opens on a list of places for those dates');
     await shot('02-list-default');
+    log((await byId('place-miami').locator('img').count()) >= 1, 'a place with a photo shows it on its listing');
     await byId('heart-miami').click();
     log((await byId('heart-miami').getAttribute('aria-label')).startsWith('Remove'), 'the heart on a listing saves it');
     await byId('toggle-view').click();

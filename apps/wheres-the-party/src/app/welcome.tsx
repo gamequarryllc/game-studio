@@ -8,7 +8,7 @@ import { rankRange } from '@/domain/rank';
 import { addDays, rangeLabel } from '@/domain/weeks';
 import { SPRING_BREAK_PEAK } from '@/state/selection';
 import { store } from '@/state/store';
-import { Cover } from '@/ui/Cover';
+import { PlaceImage } from '@/ui/PlaceImage';
 import { Button, PAD, TierTag } from '@/ui/kit';
 import { type, useTheme } from '@/ui/theme';
 
@@ -41,7 +41,7 @@ export default function Welcome() {
                 { backgroundColor: c.card, shadowColor: c.shadow, zIndex: i === 1 ? 2 : 1, transform: [{ translateX: (i - 1) * 92 }, { translateY: i === 1 ? -6 : 8 }, { rotate: TILT[i] }] },
               ]}>
               <View style={styles.postcardImage}>
-                <Cover destination={d} style={StyleSheet.absoluteFill} />
+                <PlaceImage destination={d} style={StyleSheet.absoluteFill} />
               </View>
             </View>
           ))}
@@ -54,7 +54,7 @@ export default function Welcome() {
           {top.map((r, i) => (
             <View key={r.destination.id} style={[styles.row, i > 0 && { borderTopColor: c.rule, borderTopWidth: StyleSheet.hairlineWidth }]}>
               <View style={[styles.thumb, { backgroundColor: c.sunk }]}>
-                <Cover destination={r.destination} style={StyleSheet.absoluteFill} />
+                <PlaceImage destination={r.destination} style={StyleSheet.absoluteFill} />
               </View>
               <Text style={[type.title, { color: c.ink, flex: 1 }]} numberOfLines={1}>
                 {`${i + 1}. ${r.destination.name}`}

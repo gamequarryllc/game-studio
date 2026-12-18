@@ -6,7 +6,7 @@ import { destination } from '@/domain/dataset';
 import { addDays, rangeLabel } from '@/domain/weeks';
 import { tap } from '@/platform/haptics';
 import { useDoc } from '@/state/store';
-import { Cover } from '@/ui/Cover';
+import { PlaceImage } from '@/ui/PlaceImage';
 import { LEVEL_LABEL } from '@/ui/DestinationCard';
 import { PAD, Row, SectionTitle } from '@/ui/kit';
 import { HAIRLINE, type, useTheme } from '@/ui/theme';
@@ -53,7 +53,7 @@ export default function Saved() {
                 }}
                 style={({ pressed }) => [styles.trip, i < trips.length - 1 && { borderBottomWidth: HAIRLINE, borderBottomColor: c.rule }, { opacity: pressed ? 0.6 : 1 }]}>
                 <View style={[styles.thumb, { backgroundColor: c.sunk }]}>
-                  <Cover destination={t.dest!} style={StyleSheet.absoluteFill} />
+                  <PlaceImage destination={t.dest!} style={StyleSheet.absoluteFill} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={[type.title, { color: c.ink }]} numberOfLines={1}>
@@ -86,7 +86,7 @@ export default function Saved() {
                 }}
                 style={({ pressed }) => ({ width: tile, opacity: pressed ? 0.8 : 1 })}>
                 <View style={[styles.tile, { width: tile, height: tile, backgroundColor: c.sunk }]}>
-                  <Cover destination={d} style={StyleSheet.absoluteFill} />
+                  <PlaceImage destination={d} style={StyleSheet.absoluteFill} />
                 </View>
                 <Text style={[type.title, { color: c.ink, marginTop: 8, fontSize: 15 }]} numberOfLines={1}>
                   {d.short ?? d.name}

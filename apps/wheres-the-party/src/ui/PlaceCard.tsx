@@ -6,7 +6,7 @@ import type { IntentLevel } from '@/domain/types';
 import { rangeLabel } from '@/domain/weeks';
 import { tap } from '@/platform/haptics';
 
-import { Cover } from './Cover';
+import { PlaceImage } from './PlaceImage';
 import { LEVEL_LABEL } from './DestinationCard';
 import { Icon } from './Icon';
 import { heatColor, type, useTheme } from './theme';
@@ -53,7 +53,7 @@ export function PlaceCard({
       }}
       style={({ pressed }) => ({ opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] })}>
       <View style={[styles.photo, { backgroundColor: c.sunk }]}>
-        <Cover destination={d} style={StyleSheet.absoluteFill} />
+        <PlaceImage destination={d} style={StyleSheet.absoluteFill} />
         <View style={[styles.badge, { backgroundColor: c.card }]}>
           <View style={[styles.dot, { backgroundColor: heatColor(ranked.tier, c) }]} />
           <Text style={[type.footnote, { color: c.ink, fontWeight: '700' }]}>{TIER_LABEL[ranked.tier]}</Text>

@@ -19,7 +19,8 @@ import { success, tap } from '@/platform/haptics';
 import { askPermission } from '@/platform/notify';
 import { selection } from '@/state/selection';
 import { store, useDoc } from '@/state/store';
-import { Cover } from '@/ui/Cover';
+import { PlaceImage } from '@/ui/PlaceImage';
+import { usePhoto } from '@/state/photos';
 import { LEVEL_LABEL } from '@/ui/DestinationCard';
 import { Icon } from '@/ui/Icon';
 import { CertaintyTag, Note, PAD, SectionTitle, TierTag } from '@/ui/kit';
@@ -61,6 +62,7 @@ export default function Place() {
   const [allSchools, setAllSchools] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
   const scroller = useRef<ScrollViewInstance>(null);
+  const photo = usePhoto(params.id);
   const [levelsY, setLevelsY] = useState(0);
 
   useEffect(() => {
@@ -94,7 +96,17 @@ export default function Place() {
     <View style={{ flex: 1, backgroundColor: c.page }}>
       <ScrollView ref={scroller} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: insets.bottom + 110 }} testID="place">
         <View style={{ height: HERO + insets.top, backgroundColor: c.sunk }}>
-          <Cover destination={dest} style={StyleSheet.absoluteFill} />
+          <PlaceImage destination={dest} style={StyleSheet.absoluteFill} />
+          {photo ? (
+            <Pressable
+              testID="photo-credit"
+              accessibilityRole="link"
+              accessibilityLabel={`Photo by ${photo.author} on ${photo.source}`}
+              onPress={() => void Linking.openURL(photo.page)}
+              style={styles.credit}>
+              <Text style={[type.caption, { color: '#FFFFFF' }]} numberOfLines={1}>{`Photo: ${photo.author} / ${photo.source}`}</Text>
+            </Pressable>
+          ) : null}
           <View style={[styles.topBar, { top: insets.top + 8 }]} pointerEvents="box-none">
             <RoundButton testID="back" label="Back" icon="back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
             <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -299,6 +311,7 @@ export default function Place() {
 }
 
 const styles = StyleSheet.create({
+  credit: { position: 'absolute', right: 12, bottom: 34, maxWidth: '70%', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.45)' },
   facts: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   mapCard: { height: 260, borderRadius: 16, overflow: 'hidden', marginTop: 6 },
