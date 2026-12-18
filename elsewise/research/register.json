@@ -2718,7 +2718,7 @@
           "url": "https://doi.org/10.1145/2009916.2009922"
         }
       ],
-      "verified": "Kotov et al. read 2026-12-13 (see interest-returns); Court et al. cited 2026-12-07 for the stage model only. No numbers taken from either source.",
+      "verified": "Kotov et al. read 2026-12-13 (see interest-returns); Court et al. cited 2026-12-07 for the stage model only. No numbers taken from either source. Judged round 56 (user A, 2026-12-18): hide 7 of 8 and mask 4 of 8, the same as its baseline; 46 of 80 tail sittings came back empty from the writer. Stays off.",
       "usedIn": [
         {
           "file": "extension/engine/personas.js",

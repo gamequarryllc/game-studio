@@ -662,3 +662,18 @@ One writer knob, ASK (off in the app): for a user under 2.2 words a sitting asks
 - Strict judges: user A's one failure (J +0.74, draw 3, the same draw as the baseline's) set aside a steady stream of persona topics that starts at install, never shares a minute with the owner's searches and stops in the autumn; questions played no part.
 - Analysts: several named the persona questions as decoys: neat "how do I" or "why does my" questions that never connect to the person's other activity, a few that fit no one (an example's verb carried over to the wrong thing), and some that don't fit the persona's situation. They kept the owner's questions as genuine because those carry typos or a natural follow-up.
 - Decision: rejected. Closing the question gap did not help, as with closing the volume gap in round 30: what a question says and how it fits a life matters more than how many there are. ASK stays off.
+
+### Round 56 (2026-12-18, frozen at 27e1dd1, writes with --reuse, judges d068235): a life event the persona finished or gave up part way comes back now and then (user A)
+One knob, AFTER (off in the app, built for round 40 and brought up to date): a storyline that ends with a decision becomes something the persona has ("Owning a ..."), and one given up while comparing or deciding is shelved; a later sitting goes back to the freshest such thread with chance 0.3 x 0.5^(age / 90 days). The simulator draws these tail sittings on a stream of their own beside the year's sittings, at the same share, so every other sitting, written search and typing draw is byte for byte the same as round 54's (S50b) and only the tails were written (80 sittings on Alex's VM). 46 of the 80 came back empty (the writer drops names the persona already searched, and a storyline's tail mostly repeats them), so 34 tail sittings were left, 5-13 per draw, about 2-5% of persona sittings. Draws 3, 5, 7, 9; 8 strict judges and 8 analysts, against round 54's same prompts.
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check |
+|---|---|---|---|---|---|
+| round 54 (S50b) | 7 of 8 | 4 of 8 | 25% | 0.66 | 2 of 8 |
+| storyline tails | 7 of 8 | 4 of 8 | 30% | 0.62 | 2 of 8 |
+
+- Judged: all 16 prompts; no judge was stopped by the safety filter.
+- Strict judges: one failure (J +0.50, draw 7), on whole topic clusters that don't fit one life, some in a tight daytime window; tails played no part.
+- Analysts: the first 4 passed 3 of 4 against the baseline's 2 of 4, so the other 4 were run; those passed 1 of 4 (baseline 2 of 4). Over 8 it is a tie, within the analysts' spread.
+- Gap finder (4 analyst prompts): unchanged. Fake searches in the owner's near-silent months 58% (owner 3%); minutes between searches in a sitting 1.5 against 4.8; repeats of an earlier search 6% against 16%.
+- Decision: no gain at the dose the writer allows. AFTER stays off. The thin dose is itself a finding: the writer's no-repeat rule empties most sittings that go back to an old topic, while the owner repeats an earlier search about 16% of the time and the personas about 6%.
+- Next: user B's repeat run on fresh writes (queue 32 part 2, the consistency rule) is on the VM overnight; it also gives user B a baseline at the newer writer.
