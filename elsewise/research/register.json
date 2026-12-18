@@ -2433,6 +2433,31 @@
       "added": "2026-12-13"
     },
     {
+      "id": "one-job",
+      "area": "Persona behaviour",
+      "finding": "With two personas each drawing a job on its own (WORK, round 40), every simulated year of user A showed two unrelated professions (for example nurse and paralegal, carpenter and customer service rep), each with 9-46 work sittings. Round 56's judges set work clusters aside as decoys, one analyst because one person is unlikely to work in two fields. Most adults hold one job: 5.4% of employed people in the US held more than one job in 2025 (BLS Current Population Survey, Table 36, annual average).",
+      "ourValue": "Round 58 candidate (personas.js WORK.oneJob, off until judged): every employed persona of an install holds the install's one job, the first employed persona's weighted draw. In simulation (user A, draws 3, 5, 7, 9) each year then shows one profession with 28-47 work sittings, against two with 31-52 together before.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "U.S. Bureau of Labor Statistics. Labor Force Statistics from the Current Population Survey, Table 36: Multiple jobholders by selected characteristics, 2025 annual averages (11 months; October 2025 not collected).",
+          "url": "https://www.bls.gov/cps/cpsaat36.htm"
+        }
+      ],
+      "verified": "Table read 2026-12-18: multiple jobholder rate 5.4% of employed, 16 years and over, 2025. Used only as the reason for one job per person; no number taken into code.",
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "export function oneJobFor"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--one-job"
+        }
+      ],
+      "added": "2026-12-18"
+    },
+    {
       "id": "search-entry",
       "area": "Search behaviour",
       "finding": "A search's results address shows where it started. Google marks searches typed on its home page with source=hp and searches the browser started with sourceid=chrome (ghacks 2015). A search typed into Chrome's address bar also carries Chrome's own typing stats (oq, and a Base64 searchbox-stats field, gs_lcrp, formerly aqs; Chromium chrome_searchbox_stats.proto), and Chrome asks for suggestions as each key is typed. Chrome's chrome.search.query, tried here on 2026-12-15 on a Google default, loads google.com/search?q=...&sourceid=chrome&ie=UTF-8 with no referrer and no typing stats: the address of a right-click or pasted search, not a typed one (threat map round 11). Extensions can't type in the address bar, so no path copies a typed address-bar search. Few searches start on the engine's own site: Google gets less than 5% of its query volume on Apple devices and about 10% on Android devices from people going to its site directly (US v. Google, Memorandum Opinion 2024, finding of fact 85; mobile only). No published share of right-click or pasted searches was found.",

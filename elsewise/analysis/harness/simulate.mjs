@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
-import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob, ACCOUNTS, leaveAccounts, takeAccounts, LASTING, leaveInterest, takeInterest, AFTER } from '../../extension/engine/personas.js';
+import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob, ACCOUNTS, leaveAccounts, takeAccounts, LASTING, leaveInterest, takeInterest, AFTER, oneJobFor } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
 import { planDay, planSession, ownedThreads, FOCUS, HOUR_FIT, ARC, RETURNS, styleHours } from '../../extension/engine/planner.js';
 import { countSitting } from '../../extension/engine/written.js';
@@ -130,6 +130,9 @@ if (args['lasting-carry'] != null) LASTING.carry = +args['lasting-carry'];
 // or 'shelved', and afterOf: the storyline's own label, so the writer bench
 // continues that storyline's earlier searches (skeleton.py, writer.py).
 if (args.after === 'on') AFTER.on = true;
+// --one-job on: research only (round 58, personas.js WORK.oneJob). Every
+// employed persona of an install holds the install's one job.
+if (args['one-job'] === 'on') WORK.oneJob = true;
 if (args['after-share'] != null) AFTER.share = +args['after-share'];
 if (args['after-half'] != null) AFTER.halfLifeDays = +args['after-half'];
 // --interests A-B: research only. Interests a persona starts with (app: 5-12).
@@ -174,6 +177,7 @@ for (let k = 0; k < installs; k++) {
   const afterRng = makeRng(hashString(`${install}:${seed0}:after`)); // round 56
   const freedAccounts = [];
   const freedInterests = []; // round 45
+  let installJob = null; // round 58 (WORK.oneJob): the account's one job
   const lineOf = {}; // persona id -> its line in the rows (round 45 threads)
   let week = null;
   for (let d = 0; d < days; d++) {
@@ -193,6 +197,7 @@ for (let k = 0; k < installs; k++) {
     while (personas.length < count) {
       const np = generatePersona(data, { now: dayStart, seed: rng.int(1, 2 ** 30), blocked, takenNames: personas.map((p) => p.name), timeZone, homeCity, userTopics, userAgeBand: args['age-band'] });
       takeJob(np, freedJobs);
+      installJob = oneJobFor(np, data, installJob);
       if (accountsOn) takeAccounts(np, freedAccounts);
       if (takeInterest(np, data, freedInterests, { now: dayStart, blocked, userTopics })) carriedCount++;
       lineOf[np.id] = `${np.name}, ${np.age}, ${np.lifeStage}`;

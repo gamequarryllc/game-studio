@@ -90,7 +90,24 @@ export function ruledOutGroups(data, arcIds) {
  * against 50%, rank AUC 0.56 against 0.68), hide 5 of 7 against 23 of 24;
  * one draw failed both strict judges.
  */
-export const WORK = { on: true, days: 0.6, perDay: [1, 3], atWork: 0.85 };
+export const WORK = { on: true, days: 0.6, perDay: [1, 3], atWork: 0.85, oneJob: false };
+
+/**
+ * Round 58 knob (research, off in the app): one job per account. With two
+ * personas each holding a job drawn on its own, every simulated year showed
+ * two unrelated professions (nurse and paralegal, carpenter and customer
+ * service), and round 56's judges set work clusters aside as decoys because
+ * one person is unlikely to work in two fields. With WORK.oneJob every
+ * employed persona of an install holds the install's one job (the first
+ * employed persona's draw), so the work searches read as one career. held:
+ * the install's job id so far (null at first); returns it.
+ */
+export function oneJobFor(persona, data, held) {
+  if (!WORK.on || !WORK.oneJob || persona?.rhythm?.workStart == null) return held;
+  const id = held || jobFor(persona, data)?.id || null;
+  if (id) persona.jobId = id;
+  return id;
+}
 
 /** The persona's job: steady per persona, none without work hours. */
 export function jobFor(persona, data) {

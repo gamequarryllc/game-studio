@@ -323,3 +323,27 @@ test('after (round 56 knob, built for round 40): off changes nothing; on, a stor
   const none = wantedTasks([off.p], data, makeRng(1), now, {}, {});
   assert.ok(none.every((x) => x.stage !== 'after'), 'knob off: no tail tasks');
 });
+
+test('one job per account (round 58 knob): off changes nothing; on, every employed persona holds the first one\'s job', async () => {
+  const { WORK, jobFor, oneJobFor } = await import('../extension/engine/personas.js');
+  const employed = [];
+  for (let seed = 1; employed.length < 4 && seed < 400; seed++) {
+    const p = generatePersona(data, { now, seed, blocked });
+    if (p.rhythm.workStart != null) employed.push(p);
+  }
+  assert.equal(WORK.oneJob, false, 'off in the app until judged');
+  assert.equal(oneJobFor(employed[0], data, null), null, 'knob off: nothing set');
+  assert.ok(!employed[0].jobId);
+  WORK.oneJob = true;
+  try {
+    let held = null;
+    for (const p of employed) held = oneJobFor(p, data, held);
+    assert.ok(held);
+    assert.ok(employed.every((p) => jobFor(p, data).id === held), 'one job for all');
+    const idle = { ...structuredClone(employed[0]), id: 'p_idle', jobId: undefined, rhythm: { ...employed[0].rhythm, workStart: null } };
+    assert.equal(oneJobFor(idle, data, held), held);
+    assert.equal(jobFor(idle, data), null, 'no work hours: no job');
+  } finally {
+    WORK.oneJob = false;
+  }
+});
