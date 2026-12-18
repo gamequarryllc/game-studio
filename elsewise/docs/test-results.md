@@ -631,3 +631,18 @@ One planner knob, never swept before: WORK.days, the share of workdays on which 
 - Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 59% (owner 3%), minutes between searches in a sitting 1.6 against 4.8, between 2 and 8 a.m. 10% (0%), searches with digits 13% (1%), between 9 a.m. and 5 p.m. 33% (54%; 23% before), questions 0% (3%).
 - Decision: rejected. WORK.days stays 0.6.
 - Next (round 54): a repeat run of user A's kept setup on fresh writes with the merged writer fix (queue 29, on the VM now), to see how far the same setup moves between write sets. Then, for users who type short searches, fakes get the user's own small share of plain-language questions (owner about 3%, fakes 0%: the short-search writer prompt forbids questions), since analysts keep naming natural-language questions as signs of a real interest.
+
+### Round 54 (2026-12-18, writes at 506ea66, typed at 176cb4b, judges d068235): repeat run of user A's kept setup on fresh writes
+No knob: the same simulated year and skeletons as round 50 (S50), written a second time on Alex's VM (CPU) at the commit with the merged writer fix (searches naming services that only exist outside the US are dropped). The writer has no seed, so this measures how far one setup moves between write sets, and it is the first of the repeat runs a passing setup must pass before it ships. Typing at 176cb4b reproduces round 50's typed files byte for byte from round 50's fills, so only the writes differ. These writes (S50b) are the baseline for later user A rounds. Draws 3, 5, 7, 9; 8 strict judges and 8 analysts.
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check |
+|---|---|---|---|---|---|
+| round 50 (S50), first write set | 8 of 8 | 4 of 8 | 30% | 0.62 | 3 of 8 |
+| round 54 (S50b), second write set | 7 of 8 | 4 of 8 | 25% | 0.66 | 2 of 8 |
+
+- Judged: 16 prompts; no judge was stopped by the safety filter.
+- Strict judges: 7 of 8 passed (J -0.05 to +0.19). One failed hard on draw 3 (J +0.55): it set aside whole stretches where only persona topics appear, brand lists in one category, a few names it took for made up, and first-letter capitals the owner does not use.
+- Analysts: 4 of 8 passed, the same count as the first write set; draw by draw the two sets agree on three of four draws.
+- Gap finder (8 analyst prompts): fake searches in the owner's near-silent months 58% (owner 3%), minutes between searches in a sitting 1.5 against 4.8, between 2 and 8 a.m. 13% (0%), between 9 a.m. and 5 p.m. 22% (54%), searches with digits 11% (1%), questions 0% (3%).
+- Decision: consistent. The kept setup reads the same on a second write set (hide 7-8 of 8, mask 4 of 8), so differences of one or two judges between rounds stay within noise. Mask is still the gate's bottleneck.
+- Next (round 55): users who type short searches get the population's small share of plain-language questions (knob ASK, written only for the sittings that ask; every other sitting reuses these writes).
