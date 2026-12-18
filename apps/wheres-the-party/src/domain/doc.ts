@@ -21,7 +21,11 @@ export function parseDocText(text: string): Doc {
   doc.saved = Array.isArray(raw.saved) ? raw.saved.filter((s): s is string => typeof s === 'string') : [];
   for (const [key, value] of Object.entries(raw.intents ?? {})) {
     if (!value || !['interested', 'planning', 'going'].includes(value.level)) continue;
-    doc.intents[key] = { level: value.level, updatedAt: Number(value.updatedAt) || 0, ...(typeof value.cell === 'string' ? { cell: value.cell } : {}) };
+    doc.intents[key] = {
+      level: value.level,
+      updatedAt: Number(value.updatedAt) || 0,
+      ...(typeof value.cell === 'string' ? { cell: value.cell } : {}),
+    };
   }
   return doc;
 }
@@ -44,7 +48,7 @@ export function setLevel(doc: Doc, key: string, level: IntentLevel, now: number)
   return { ...doc, intents };
 }
 
-/** A pin needs an intent; dropping one makes you "interested" if you were nothing yet. */
+/** Your area needs an intent; marking one makes you "interested" if you were nothing yet. */
 export function setPin(doc: Doc, key: string, cell: string | undefined, now: number): Doc {
   const current: Intent = doc.intents[key] ?? { level: 'interested', updatedAt: now };
   const next: Intent = { level: current.level, updatedAt: now };

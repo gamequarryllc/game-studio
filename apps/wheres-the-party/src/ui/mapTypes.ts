@@ -10,9 +10,11 @@ export interface StayMapProps {
   center: { lat: number; lng: number; zoom: number };
   /** Editorial "popular areas", drawn as soft circles. */
   areas: Area[];
-  /** Heat cells, drawn as shaded squares; yours is outlined. */
+  /** Where other people plan to stay, drawn as soft overlapping circles. */
   cells: HeatCell[];
-  /** When true, a tap on the map drops your pin there. */
+  /** Your own area, drawn as an outlined circle. */
+  mine?: { lat: number; lng: number; radius: number } | null;
+  /** When true, a tap on the map puts the middle of your area there. */
   picking: boolean;
   onPick: (lat: number, lng: number) => void;
   style?: StyleProp<ViewStyle>;

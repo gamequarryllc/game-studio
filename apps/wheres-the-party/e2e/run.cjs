@@ -107,13 +107,17 @@ async function run(browser, size, scheme) {
     log((await byId('place').innerText()).includes('Reminder on Feb 11'), 'Going sets one reminder a month before');
     log((await byId('bar-cta').innerText()).includes('Going'), 'the bottom bar shows your answer');
     await byId('stay-map').evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await byId('pin').click();
+    log((await byId('pin-hint').count()) === 1, 'the stay map asks you to tap where you would stay');
     const map = byId('stay-map');
     const box = await map.boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.6);
     await page.waitForTimeout(200);
-    log((await byId('pin-remove').count()) === 1, 'a tap on the map drops the pin');
-    log((await page.locator('.leaflet-overlay-pane path').count()) >= 1, 'your pin shows as a cell on the map');
+    log((await byId('pin-remove').count()) === 1, 'a tap on the map marks your area');
+    log((await page.locator('.leaflet-overlay-pane path').count()) >= 1, 'your area shows as a circle on the map');
+    const before = await page.locator('.leaflet-overlay-pane path').last().getAttribute('d');
+    await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.4);
+    await page.waitForTimeout(200);
+    log((await page.locator('.leaflet-overlay-pane path').last().getAttribute('d')) !== before, 'another tap moves it');
     await shot('05-pinned');
     await byId('save').click();
 

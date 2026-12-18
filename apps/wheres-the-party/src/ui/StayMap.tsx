@@ -5,9 +5,8 @@ import { Platform, Text, View } from 'react-native';
 import type { StayMapProps } from './mapTypes';
 import { type, useTheme } from './theme';
 
-// Apple Maps on the iPhone. Popular areas are soft circles; heat cells are
-// coral squares whose strength follows how many pins they hold; your own
-// pin is a coral map pin. The web preview draws its own: StayMap.web.tsx.
+// Apple Maps on the iPhone. Everything is a circle: popular areas, where
+// people plan to stay (blending into a heat map), and your own area. The web preview draws its own: StayMap.web.tsx.
 
 function alpha(hex: string, a: number): string {
   const n = Math.round(Math.max(0, Math.min(1, a)) * 255)
@@ -16,48 +15,49 @@ function alpha(hex: string, a: number): string {
   return `${hex}${n}`;
 }
 
-export function StayMap({ center, areas, cells, picking, onPick, style }: StayMapProps) {
+// Each busy spot is five faint rings, so overlapping spots fade into a heat map.
+const HEAT_RINGS = [800, 620, 450, 290, 140];
+
+export function StayMap({ center, areas, cells, mine, picking, onPick, style }: StayMapProps) {
   const { c } = useTheme();
   const [start] = useState(() => ({ coordinates: { latitude: center.lat, longitude: center.lng }, zoom: center.zoom }));
 
+  // Popular areas in amber; everyone's planned stays as soft coral circles
+  // that pile up into a heat map; your own area outlined on top.
   const circles = useMemo(
-    () =>
-      areas.map((a, i) => ({
+    () => [
+      ...areas.map((a, i) => ({
         id: `area-${i}`,
         center: { latitude: a.lat, longitude: a.lng },
         radius: a.radius,
-        color: alpha(c.busy, 0.22),
+        color: alpha(c.busy, 0.2),
         lineWidth: 0,
       })),
-    [areas, c],
-  );
-
-  const polygons = useMemo(
-    () =>
-      cells.map((cell) => ({
-        id: cell.cell,
-        coordinates: cell.corners.map((p) => ({ latitude: p.lat, longitude: p.lng })),
-        color: alpha(c.packed, 0.15 + 0.5 * cell.level),
-        lineWidth: 0,
-      })),
-    [cells, c],
-  );
-
-  // Your own pin is a real map pin at the middle of your area.
-  const markers = useMemo(
-    () =>
-      cells
-        .filter((cell) => cell.mine)
-        .map((cell) => ({
-          id: 'mine',
-          coordinates: {
-            latitude: cell.corners.reduce((t, p) => t + p.lat, 0) / cell.corners.length,
-            longitude: cell.corners.reduce((t, p) => t + p.lng, 0) / cell.corners.length,
-          },
-          tintColor: c.packed,
-          systemImage: 'bed.double.fill',
-        })),
-    [cells, c],
+      ...cells
+        .filter((cell) => !cell.mine)
+        .flatMap((cell) =>
+          HEAT_RINGS.map((radius, i) => ({
+            id: `${cell.cell}-${i}`,
+            center: { latitude: cell.center.lat, longitude: cell.center.lng },
+            radius,
+            color: alpha(c.packed, 0.025 + 0.06 * cell.level),
+            lineWidth: 0,
+          })),
+        ),
+      ...(mine
+        ? [
+            {
+              id: 'mine',
+              center: { latitude: mine.lat, longitude: mine.lng },
+              radius: mine.radius,
+              color: alpha(c.packed, 0.22),
+              lineColor: c.packed,
+              lineWidth: 2.5,
+            },
+          ]
+        : []),
+    ],
+    [areas, cells, mine, c],
   );
 
   if (Platform.OS !== 'ios') {
@@ -73,8 +73,6 @@ export function StayMap({ center, areas, cells, picking, onPick, style }: StayMa
       style={style}
       cameraPosition={start}
       circles={circles}
-      polygons={polygons}
-      markers={markers}
       colorScheme={AppleMaps.MapColorScheme.AUTOMATIC}
       properties={{ mapType: AppleMaps.MapType.STANDARD, isTrafficEnabled: false, selectionEnabled: false, emphasis: 'MUTED' as never }}
       uiSettings={{ compassEnabled: false, scaleBarEnabled: false, togglePitchEnabled: false, myLocationButtonEnabled: false }}

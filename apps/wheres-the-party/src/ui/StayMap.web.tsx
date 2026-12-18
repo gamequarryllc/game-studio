@@ -23,7 +23,7 @@ if (typeof document !== 'undefined' && !document.getElementById('wtp-map-style')
   document.head.appendChild(tag);
 }
 
-export function StayMap({ center, areas, cells, picking, onPick, style }: StayMapProps) {
+export function StayMap({ center, areas, cells, mine, picking, onPick, style }: StayMapProps) {
   const { c, dark } = useTheme();
   const host = useRef<unknown>(null);
   const map = useRef<L.Map | null>(null);
@@ -65,22 +65,16 @@ export function StayMap({ center, areas, cells, picking, onPick, style }: StayMa
       g.addLayer(L.circle([a.lat, a.lng], { radius: a.radius, stroke: false, fillColor: c.busy, fillOpacity: 0.22, interactive: false }));
     }
     for (const cell of cells) {
-      const latlngs = cell.corners.map((p) => [p.lat, p.lng] as [number, number]);
-      g.addLayer(
-        L.polygon(latlngs, {
-          stroke: false,
-          fillColor: c.packed,
-          fillOpacity: 0.15 + 0.5 * cell.level,
-          interactive: false,
-        }),
-      );
-      if (cell.mine) {
-        const lat = cell.corners.reduce((t, p) => t + p.lat, 0) / cell.corners.length;
-        const lng = cell.corners.reduce((t, p) => t + p.lng, 0) / cell.corners.length;
-        g.addLayer(L.circleMarker([lat, lng], { radius: 9, color: '#FFFFFF', weight: 3, fillColor: c.packed, fillOpacity: 1, interactive: false }));
+      if (cell.mine) continue;
+      // Five faint rings each, so overlapping spots fade into a heat map.
+      for (const radius of [800, 620, 450, 290, 140]) {
+        g.addLayer(L.circle([cell.center.lat, cell.center.lng], { radius, stroke: false, fillColor: c.packed, fillOpacity: 0.025 + 0.06 * cell.level, interactive: false }));
       }
     }
-  }, [areas, cells, c]);
+    if (mine) {
+      g.addLayer(L.circle([mine.lat, mine.lng], { radius: mine.radius, color: c.packed, weight: 2.5, fillColor: c.packed, fillOpacity: 0.22, interactive: false }));
+    }
+  }, [areas, cells, mine, c]);
 
   useEffect(() => {
     const el = host.current as unknown as HTMLElement | null;

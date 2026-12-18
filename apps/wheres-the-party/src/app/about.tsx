@@ -20,13 +20,13 @@ export default function About() {
   const confirmed = PERIODS.filter((p) => p.certainty === 'confirmed').length;
   const linked = SOURCES.filter((s) => s.url);
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.page }} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+    <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: c.page }} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
 
       <SectionTitle style={{ marginTop: 8 }}>Preview</SectionTitle>
       <View style={[styles.switchRow, { marginHorizontal: PAD }]}>
         <View style={{ flex: 1 }}>
           <Text style={[type.body, { color: c.ink }]}>Sample crowd</Text>
-          <Text style={[type.footnote, { color: c.ink2, marginTop: 2 }]}>Made-up counts and pins, to see the app busy.</Text>
+          <Text style={[type.footnote, { color: c.ink2, marginTop: 2 }]}>Made-up counts and stays, to see the app busy.</Text>
         </View>
         <Switch
           testID="sample"
@@ -75,18 +75,18 @@ export default function About() {
 
       <SectionTitle>Privacy</SectionTitle>
       <View style={{ paddingHorizontal: PAD }}>
-        <Note>No account. Everything stays on this phone. Pins are saved as a rough area, never the exact spot.</Note>
+        <Note>No account. Everything stays on this phone. Where you’d stay is kept as a rough area, never an exact spot.</Note>
       </View>
 
       <SectionTitle>Start over</SectionTitle>
       <View style={{ paddingHorizontal: PAD }}>
         <Row
           testID="erase"
-          title="Erase my answers and pins"
+          title="Erase my answers and spots"
           destructive
           last
           onPress={() => {
-            void confirm({ title: 'Erase everything?', message: 'Removes your saved places, answers and pins.', confirmLabel: 'Erase', destructive: true }).then((ok) => {
+            void confirm({ title: 'Erase everything?', message: 'Removes your saved places, answers and spots.', confirmLabel: 'Erase', destructive: true }).then((ok) => {
               if (!ok) return;
               void store.replace({ ...emptyDoc(), adult: true });
               if (router.canDismiss()) router.dismissAll();

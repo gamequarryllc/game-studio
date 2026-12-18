@@ -57,9 +57,12 @@ export interface Source {
 
 export type IntentLevel = 'interested' | 'planning' | 'going';
 
+/** "Where I'd stay" is one fixed circle, about half a mile across town: nothing to choose, and nobody can cover the map. */
+export const AREA_RADIUS = 800;
+
 export interface Intent {
   level: IntentLevel;
-  /** geohash-6 cell of the pin, never the exact point. */
+  /** Geohash of the middle of your area (7 characters, about 150 m); shared only as its 6-character parent. */
   cell?: string;
   updatedAt: number;
 }

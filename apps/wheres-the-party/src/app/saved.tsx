@@ -31,7 +31,7 @@ export default function Saved() {
   const places = doc.saved.map((id) => destination(id)).filter((d) => d !== undefined);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.page }} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+    <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: c.page }} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
       {trips.length === 0 && places.length === 0 ? (
         <View style={{ paddingHorizontal: PAD, marginTop: 12 }} testID="saved-empty">
           <Text style={[type.title, { color: c.ink }]}>Nothing saved yet</Text>
@@ -60,7 +60,7 @@ export default function Saved() {
                     {t.dest!.name}
                   </Text>
                   <Text style={[type.footnote, { color: c.ink2 }]} numberOfLines={1}>
-                    {`${rangeLabel(t.week, addDays(t.week, 6))}${t.intent.cell ? '  ·  pin dropped' : ''}`}
+                    {`${rangeLabel(t.week, addDays(t.week, 6))}${t.intent.cell ? '  ·  spot marked' : ''}`}
                   </Text>
                 </View>
                 <View style={[styles.level, { backgroundColor: t.intent.level === 'going' ? c.packed : c.sunk }]}>

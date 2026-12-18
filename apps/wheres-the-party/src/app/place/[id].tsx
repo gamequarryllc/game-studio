@@ -6,10 +6,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CONNECTED, fetchSummary, type Summary } from '@/community';
 import { destination, PERIODS, periodsFor, source } from '@/domain/dataset';
 import { intentKey, removeIntent, setLevel, setPin, toggleSaved } from '@/domain/doc';
-import { encode } from '@/domain/geohash';
+import { center, encode } from '@/domain/geohash';
 import { heatCells } from '@/domain/heat';
 import { rankRange, TIER_LABEL } from '@/domain/rank';
-import type { IntentLevel } from '@/domain/types';
+import { AREA_RADIUS, type IntentLevel } from '@/domain/types';
 import { planReminders } from '@/domain/reminders';
 import { shareText } from '@/domain/share';
 import { crowdDetail, sampleSummary, SHOW_FROM, total } from '@/domain/social';
@@ -22,7 +22,7 @@ import { store, useDoc } from '@/state/store';
 import { Cover } from '@/ui/Cover';
 import { LEVEL_LABEL } from '@/ui/DestinationCard';
 import { Icon } from '@/ui/Icon';
-import { CertaintyTag, Chip, Note, PAD, SectionTitle, TierTag } from '@/ui/kit';
+import { CertaintyTag, Note, PAD, SectionTitle, TierTag } from '@/ui/kit';
 import { StayMap } from '@/ui/StayMap';
 import { HAIRLINE, type, useTheme } from '@/ui/theme';
 
@@ -58,7 +58,6 @@ export default function Place() {
   const key = dest ? intentKey(dest.id, week) : '';
   const mine = doc.intents[key];
   const saved = dest ? doc.saved.includes(dest.id) : false;
-  const [picking, setPicking] = useState(false);
   const [allSchools, setAllSchools] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
   const scroller = useRef<ScrollViewInstance>(null);
@@ -77,7 +76,8 @@ export default function Place() {
   const off = schoolsOff(start, end);
   const ranked = dest ? rankRange([dest], PERIODS, start, end)[0] : undefined;
   const crowd = dest && doc.sample ? sampleSummary(dest, week, ranked?.score ?? 0) : CONNECTED ? summary : null;
-  const cells = heatCells(crowd?.cells ?? {}, mine?.cell);
+  const cells = heatCells(crowd?.cells ?? {}, undefined);
+  const myArea = mine?.cell ? { ...center(mine.cell), radius: AREA_RADIUS } : null;
   const later = dest ? periodsFor(dest.id).filter((p) => p.end >= start && !ranked?.reasons.some((r) => r.period.id === p.id)) : [];
 
   if (!dest) {
@@ -220,33 +220,30 @@ export default function Place() {
         <SectionTitle>Where would you stay?</SectionTitle>
         <View style={[styles.mapCard, { marginHorizontal: PAD, backgroundColor: c.sunk }]}>
           <StayMap
-            center={dest.areas[0] ? { lat: dest.areas[0].lat, lng: dest.areas[0].lng, zoom: 13 } : { lat: dest.lat, lng: dest.lng, zoom: dest.zoom }}
+            center={dest.areas[0] ? { lat: dest.areas[0].lat, lng: dest.areas[0].lng, zoom: 12.5 } : { lat: dest.lat, lng: dest.lng, zoom: dest.zoom }}
             areas={dest.areas}
             cells={cells}
-            picking={picking}
+            mine={myArea}
+            picking
             onPick={(lat, lng) => {
-              store.update((d, now) => setPin(d, key, encode(lat, lng), now));
-              setPicking(false);
+              store.update((d, now) => setPin(d, key, encode(lat, lng, 7), now));
               success();
             }}
             style={{ flex: 1 }}
           />
-          {picking ? (
-            <View style={[styles.banner, { backgroundColor: c.ink }]} pointerEvents="none">
+          {!mine?.cell ? (
+            <View testID="pin-hint" style={[styles.banner, { backgroundColor: c.ink }]} pointerEvents="none">
               <Text style={[type.footnote, { color: c.page, fontWeight: '600' }]}>Tap where you’d stay</Text>
             </View>
           ) : null}
-          <View style={styles.pinWrap} pointerEvents="box-none">
-            <Chip testID="pin" floating selected={picking} label={picking ? 'Cancel' : mine?.cell ? 'Move my pin' : 'Drop my pin'} onPress={() => setPicking((p) => !p)} />
-          </View>
         </View>
         <View style={{ paddingHorizontal: PAD, gap: 10, marginTop: 10 }}>
-          <Note>{`${dest.areas.length > 0 ? 'Amber: the usual spots. Coral: where people plan to stay. ' : ''}Pins are kept as a rough area and only shown once 3 people pick it.`}</Note>
           {mine?.cell ? (
             <Pressable testID="pin-remove" accessibilityRole="button" onPress={() => store.update((d, now) => setPin(d, key, undefined, now))}>
-              <Text style={[type.subhead, { color: c.link }]}>Remove my pin</Text>
+              <Text style={[type.subhead, { color: c.link }]}>Remove my spot</Text>
             </Pressable>
           ) : null}
+          <Note>{`${dest.areas.length > 0 ? 'Amber: popular spots. Coral: where people plan to stay. ' : ''}Tap again to move yours.`}</Note>
         </View>
 
         {later.length > 0 ? (
@@ -271,7 +268,7 @@ export default function Place() {
         ) : null}
         {mine ? (
           <Pressable testID="forget" onPress={() => store.update((d) => removeIntent(d, key))} style={{ marginTop: 28 }}>
-            <Text style={[type.subhead, { color: c.red, textAlign: 'center' }]}>Clear my answer and pin</Text>
+            <Text style={[type.subhead, { color: c.red, textAlign: 'center' }]}>Clear my answer and spot</Text>
           </Pressable>
         ) : null}
       </ScrollView>
@@ -309,7 +306,6 @@ const styles = StyleSheet.create({
   cta: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 20, paddingVertical: 13, borderRadius: 12 },
   topBar: { position: 'absolute', left: PAD, right: PAD, flexDirection: 'row', justifyContent: 'space-between' },
   round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
-  pinWrap: { position: 'absolute', right: 12, bottom: 12 },
   sheet: { marginTop: -22, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: PAD, paddingTop: 20 },
   reason: { paddingHorizontal: PAD, paddingVertical: 14, borderBottomWidth: HAIRLINE },
   levels: { flexDirection: 'row', padding: 3, borderRadius: 12 },

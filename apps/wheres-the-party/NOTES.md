@@ -47,6 +47,10 @@ Covers are drawn, not photos: flat travel-poster scenes (beach, city, desert, la
 
 Critic (verdict "almost") also flagged: no tab bar (Saved is the heart button), calendar day underlines are dense in March, overlapping Florida pins. Left for later.
 
+## Where I'd stay: one tap, one circle (owner 2026-12-18)
+
+The owner found dropping pins clunky and rejected any sizing control ("more choice; keep it low friction"). Now: tap the stay map once and your spot is a fixed circle about half a mile across (AREA_RADIUS 800 m); tap again to move it. No mode, no button, no sizes, so nobody can cover the map. Everyone else's spots render as five faint rings each that blend into a soft heat glow (still only cells with 3+ people). Judge every feature for friction before adding a choice.
+
 ## Vacation spots only (owner call 2026-12-18)
 
 The owner wants a simple app for finding vacation spots by how busy they are, not an events app. Explore tabs are now kinds of place (All, Beaches, Cities, Lakes, Desert) instead of Spring break / Festivals / Nightlife / Big games. Event-only places were removed (Indio, Rothbury, Indianapolis, Louisville, Milwaukee): 25 places left. Events like Mardi Gras or SXSW stay only as the reason a spot is busy.
