@@ -730,7 +730,7 @@ What changed: one knob, `WORK.oneJob` (`simulate --one-job on`). The personas of
 | User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check |
 |---|---|---|---|---|---|
 | S50b (round 54) | 7 of 8 | 4 of 8 | 25% | 0.66 | 2 of 8 |
-| one job per account | 6 of 8 | 1 of 4 | 45% | 0.72 | 1 of 4 |
+| one job per account | 6 of 8 | 1 of 4 | 35% | 0.72 | 1 of 4 |
 
 - Judged: 12 prompts; no judge was stopped by the safety filter. The label check was not run (no tagged copies of these simulated years).
 - Strict judges: the two failures (draw 7, J +0.82; draw 9, J +0.80) both split the year into two voices: the owner's, running the whole span, and a second one that starts at install after a quiet spell, built from tidy brand lists per topic, with life events that start and stop abruptly and rarely share a sitting with the owner. One also noted fake details that clash with each other. Neither named a second profession.
