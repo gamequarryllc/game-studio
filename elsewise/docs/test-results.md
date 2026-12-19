@@ -679,3 +679,19 @@ One knob, AFTER (off in the app, built for round 40 and brought up to date): a s
 - Gap finder (4 analyst prompts): unchanged. Fake searches in the owner's near-silent months 58% (owner 3%); minutes between searches in a sitting 1.5 against 4.8; repeats of an earlier search 6% against a much higher share for the owner.
 - Decision: no gain at the dose the writer allows. AFTER stays off. The thin dose is itself a finding: the writer's no-repeat rule empties most sittings that go back to an old topic, while the owner repeats earlier searches far more often than the personas (about 6%).
 - Next: user B's repeat run on fresh writes (queue 32 part 2, the consistency rule) is on the VM overnight; it also gives user B a baseline at the newer writer.
+
+### Calibration run (2026-12-19, judges d068235, no code change): how noisy is one round?
+Not a round: 72 fresh judges on the two kept setups, to measure how far one round's 8 analysts can be off. Half re-judged the exact prompts of round 54 (user A, S50b) and round 52 (user B, S52) with new judge instances; half judged new samples of the same simulated years (prompt build seeds 4-6 instead of 2-3, same writes and typing). Pooled with the earlier runs of the same setups (round 50 for user A, round 57 draws 3-7 for user B).
+
+| Judge set v1.1 | Mask (analysts) | 95% range | Hide (strict) | 95% range |
+|---|---|---|---|---|
+| User A, S50b writes (round 54 + 20 new) | 8 of 28 | 15-47% | 21 of 24 | 69-96% |
+| User A, all runs of the setup | 12 of 36 (33%) | 20-50% | 29 of 32 (91%) | 76-97% |
+| User B, S52 writes (round 52 + 20 new) | 10 of 28 | 21-54% | 24 of 24 | 86-100% |
+| User B, all runs of the setup | 13 of 34 (38%) | 24-55% | 28 of 30 (93%) | 79-98% |
+
+- No judge was stopped by the safety filter.
+- Judge noise: on the same prompts a second analyst agreed with the first on 6 of 8 prompts for each user, but passed 2 of 8 where the first run passed 4 of 8 (both users). Strict judges agreed on 15 of 16.
+- Year noise is larger than judge noise: user A's draw 9 passed 6 of 7 analysts while draws 3, 5 and 7 passed 1, 1 and 0 of 7. User B's draws passed 4, 3, 2 and 1 of 7.
+- Label check (persona searches that started on the owner's own topics, counted as the owner's when they lead an item): user A 6 of 28 pass instead of 8; user B 11 of 28 instead of 10. User A's draws 3 and 5 fail mostly on such items; draw 7 fails on the owner's core alone.
+- Reading: the mask rate of the kept setups is about one in three, not one in two; hide is about nine in ten. The gate (mask about 4 in 5) is further away than round-level counts of 4 of 8 suggested. A one-round difference of 2 of 8 analysts is within noise; arms are now also read against these pooled rates.
