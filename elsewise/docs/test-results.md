@@ -13,7 +13,7 @@ Every judged test of Elsewise's search noise, in order, including the ones that 
 - **Analyst judge (mask).** A fresh AI judge plays a data buyer who knows decoy tools exist, and lists this person's true interests with evidence. A run passes when at most 2 of the top 5 interests are really the owner's and real interests aren't ranked above fake ones (rank AUC ≤ 0.65).
 - **Fake share.** Persona searches divided by all searches in the judged window.
 - **Judges.** Every judge is a fresh AI session that sees only its prompt. It never learns which code produced the history, and judges are never reused for tuning. Verdicts are close to all-or-nothing, so each setting gets several judges and several draws.
-- **Ship gate.** About 3 of 4 strict judges and 4 of 5 analyst runs must pass, with 8 or more judges per setting. That has to hold for both users, on fresh draws, on a 12-month view, and with a judge from a second model family.
+- **Ship gate.** About 3 of 4 strict judges must pass, and analyst runs must pass at 80% of the perfect-mask ceiling, which is about 55% of runs (from 2026-12-19; it was 4 of 5 before, see "Mask target" below), with 8 or more judges per setting. That has to hold for both users, on fresh draws, on a 12-month view, and with a judge from a second model family.
 - **Round discipline (from round 22).** Code is frozen while a round runs. Every setting is compared against a baseline rerun on the same commit, one knob at a time. Fixes land only between rounds.
 - **Gap finder (from round 29).** Every round, `analysis/harness/gaps.py` compares what the judges saw of the real searches with the fake ones on every trait it can measure (length, casing, fragments, digits, shopping words, repeats, retypes, hours, weekends, session shape, searches per day, months the owner is quiet) and ranks the gaps (Cohen's h for shares, standardized difference for averages: 0.2 small, 0.5 medium, 0.8 large). It also counts the themes in the judges' own reasons. The biggest gap goes into the next round's single knob, and each round's top gaps are logged here.
 
@@ -737,3 +737,17 @@ What changed: one knob, `WORK.oneJob` (`simulate --one-job on`). The personas of
 - Analysts: only draw 9 passed, which is that year's usual result. Against the kept setup's pooled rates by draw (draw 9 about 6 in 7, draws 3, 5 and 7 about 1 in 10), the expected count for these four analysts is about 1.
 - Gap finder (analyst prompts): fake searches in the owner's near-silent months 64-68%; searches with digits 8-11% against the owner's very few.
 - Decision: rejected, no gain. One job per account stays off (`WORK.oneJob`); the simulator flag stays for later rounds.
+
+### Mask target (2026-12-19, no code change): what a perfect mask could score
+Not a round. Question: how often would an analyst run pass if the fakes hid the owner perfectly? Method (`analysis/harness/perfect_mask.py`): take all 155 saved analyst answers of judge set v1.1 (rounds 44 to 61 and the calibration run, both users), keep each answer's items and which of them are really the owner's (fixed by the lines each item cites), shuffle the order 2,000 times (an analyst who can't tell owner from fake ranks at random), and score every shuffle with the unchanged gate rule.
+
+| Judge set v1.1, 155 answers | Perfect-mask pass rate | Actual pass rate |
+|---|---|---|
+| User A (99 answers) | 68% | 35% |
+| User B (56 answers) | 67% | 46% |
+| By owner items an answer lists: 1, 2, 3, 4, 5 | 60%, 73%, 74%, 70%, 51% | |
+
+- Why the ceiling is below 100%: an answer that lists one owner item fails when chance puts it in the top 4 (AUC rule), and one that lists several fails when chance puts 3 of them in the top 5. The old target of 4 in 5 runs was above what any mask can reach with this rule.
+- New mask target: 80% of the ceiling, about 55% of analyst runs, pooled over repeat runs (Alex, 2026-12-19). The judges, their prompts and the per-answer rule stay frozen; only the share of runs that must pass changes. Hide stays at about 3 of 4.
+- Where the kept setups stand: user A at about half the ceiling, user B at about two thirds of it.
+
