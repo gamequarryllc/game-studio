@@ -751,3 +751,17 @@ Not a round. Question: how often would an analyst run pass if the fakes hid the 
 - New mask target: 80% of the ceiling, about 55% of analyst runs, pooled over repeat runs (Alex, 2026-12-19). The judges, their prompts and the per-answer rule stay frozen; only the share of runs that must pass changes. Hide stays at about 3 of 4.
 - Where the kept setups stand: user A at about half the ceiling, user B at about two thirds of it.
 
+### Round 59 (2026-12-19, freeze 1207c77, typed at HEAD, judges d068235): fewer, deeper fake themes
+What changed: one knob, `CONCENTRATE` (`simulate --concentrate on`). Each persona keeps 2 or 3 interests for its whole life instead of adding and dropping one each month, wanders off to one-off side topics less often (0.3 of the usual rate), and its own-topic start is scaled so it stays about 6% of its searches. Why: the masking post-mortem found analysts rank the owner's themes above fake ones mostly on depth. Only about 6% of fake themes reach 8 sittings in a year, and the owner's themes beat a listed fake theme in about half of the pairs once the fake one has 8 or more sittings, against about 9 in 10 when it has 1 to 3. New simulated years from the same seeds, written fresh on the VM (empty sittings 30-37%, as in the kept setup). User A, draws 3, 5, 7, 9; 8 strict judges and 4 analysts (one per draw).
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
+|---|---|---|---|---|---|---|
+| S50b (round 54) | 7 of 8 | 4 of 8 | 25% | 0.66 | 2 of 8 | n/a |
+| fewer, deeper fake themes | 5 of 8 | 1 of 4 | 35% | 0.68 | 1 of 4 | 1 of 4 |
+
+- Judged: 12 prompts; no judge was stopped by the safety filter. Label check run on tagged copies of the same simulated years (byte-identical apart from the tags).
+- Strict judges: three failures (draw 5, J +0.85; draw 7, J +0.73 and +0.95). All three split the year into a second stream that starts at install and keeps going through months when the owner is silent. Its themes read as tidy ad categories that each list the usual top brands, and several unrelated professions sit in one account. Two also noticed that short half-typed fragments other than the owner's own come only right before a fake search and never stand alone. Against the kept setup's pooled hide rate (29 of 32), 5 of 8 is a real drop.
+- Analysts: only draw 3 passed. Draw 9, which passed about 6 in 7 analysts under the kept setup, failed: with fewer themes per persona, the owner's own themes again stood out at the top of the list.
+- Gap finder (analyst prompts): fake searches in the owner's near-silent months 67-76% (kept setup 55-59%); searches with digits 12-18% against the owner's very few.
+- Decision: rejected. Deeper themes made the fake stream easier to see (hide down) without hiding the owner better (mask not up). `CONCENTRATE` stays off; the simulator flag stays for later rounds.
+
