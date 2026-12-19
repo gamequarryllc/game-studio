@@ -105,7 +105,7 @@ WRITER = {
     "maxWords": 12,           # longer outputs are dropped (names: NAME_MAX_WORDS)
     "maxChars": 80,
     "historyPerInterest": 12, # earlier searches shown to the model
-    "benchHistory": "product",  # round 61: bench shows/filters what the product would ("all": every earlier search of the year)
+    "benchHistory": "all",  # every earlier search of the year, as all judged rounds had; "product" = the app's short memory before round 61 (rejected: repeats leak, test-results round 61)
     # Round 36 knob (off until judged): an interest (not a storyline) gets a
     # stage from how many sittings the persona already spent on it (DEPTH).
     "depthStages": False,
@@ -1557,7 +1557,8 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
         load = srv.load_seconds
     out.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
     out.with_suffix(".raw.jsonl").write_text("\n".join(json.dumps(r) for r in raws) + "\n", encoding="utf-8")
-    spec = manifest["models"][model]
+    spec = manifest["models"].get(model, {})  # a replay may name a model this manifest no longer lists
+    rt = manifest.get("runtime", {}).get(platform_key(gpu), {})
     qs_all = [q for r in rows for q in r["queries"]]
     words = [len(q.split()) for q in qs_all] or [0]
     match = {"out_mean_words": round(sum(words) / len(words), 2), "out_one_word": round(sum(1 for w in words if w == 1) / len(words), 2),
@@ -1565,8 +1566,8 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
              "out_lower": round(sum(1 for q in qs_all if q == q.lower()) / max(1, len(qs_all)), 2),
              "target": style_numbers(style)}
     result = {
-        "model": model, "file": spec["file"], "model_mb": round(spec["size"] / 1e6), "runtime": manifest["runtime"][platform_key(gpu)]["asset"],
-        "runtime_mb": round(manifest["runtime"][platform_key(gpu)]["size"] / 1e6), "gpu": gpu, "download_and_check_s": round(fetched, 1),
+        "model": model, "file": spec.get("file"), "model_mb": round(spec.get("size", 0) / 1e6), "runtime": rt.get("asset"),
+        "runtime_mb": round(rt.get("size", 0) / 1e6), "gpu": gpu, "download_and_check_s": round(fetched, 1),
         "threads": threads(), "cpu_count": os.cpu_count(), "load_s": round(load, 1), "sessions": len(tasks),
         "searches": sum(len(r["queries"]) for r in rows), "reused_sessions": reused, "short_sessions": short, "schema_fallbacks": fallbacks, "write_s": round(wall, 1),
         "s_per_session": round(wall / max(1, len(tasks) - reused), 2), "gen_tok_per_s": round(gen_tok / (gen_ms / 1000), 1) if gen_ms else None,
@@ -1597,7 +1598,7 @@ def cli(argv: List[str]) -> int:
     pb.add_argument("--ask", action="store_true", help="round 55 arm: a terse user's sitting sometimes asks one plain question (ASK)")
     pb.add_argument("--reuse", type=Path, help="earlier output of the same skeleton: write only the sessions the knob changes or adds, keep the rest")
     pb.add_argument("--replay", type=Path, help="an earlier bench's .raw.jsonl of the same skeleton: no model; its saved answers go through today's selection")
-    pb.add_argument("--history", choices=["product", "all"], default="product", help="what each session is shown and filtered against (all = before round 61)")
+    pb.add_argument("--history", choices=["product", "all"], default="all", help="what each session is shown and filtered against (all = every earlier search of the year, as judged; product = the app's short memory before round 61)")
     pn = sub.add_parser("names", help="build known_names.txt from a site ranking (Tranco CSV or zip)")
     pn.add_argument("ranking", type=Path)
     pn.add_argument("--top", type=int)

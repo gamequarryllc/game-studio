@@ -709,3 +709,17 @@ No knob: the consistency rule's repeat for user B. The same simulated years as r
 - Gap finder (draw 9 analyst prompts): fake searches in the owner's near-silent months 67-70%; searches with digits 11% against the owner's very few; minutes between searches in a sitting 1-2 against 3.
 - With the calibration run, user B's setup has passed 15 of 36 analysts (42%) and 30 of 32 strict judges (94%) over all runs.
 - Decision: consistent with round 52 within the judges' spread; the setup holds on hide and stays far from the mask gate. Round 58 (one job per account, user A) targets the two-professions tell; rounds 59-61 target the mask.
+
+### Round 61 (2026-12-19, bench 1af1634, replay of round 54's writes, typed at HEAD, judges d068235): the app's short memory for past searches
+What changed: nothing in the persona plan. The bench had shown the writer every search a persona made on an interest all year and banned every other persona's searches on it, even of personas long retired; the app shows the persona's own last 12 and bans only what personas alive at the time searched lately (written.js). That made a third of the bench's sittings empty. The writer's saved answers for S50b (round 54) were replayed without a model under the app's rule: a replay of the old rule reproduced all four write files byte for byte first. Under the app's rule empty sittings fell from 33% to 13% and searches rose 30%; the judge build samples the same fake share either way. Draws 3, 5, 7, 9; 4 strict judges and 8 analysts (the other 4 strict judges were not run, see the pacing rule).
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
+|---|---|---|---|---|---|---|
+| S50b (round 54) | 7 of 8 | 4 of 8 | 25% | 0.66 | 2 of 8 | 2 of 8 |
+| the app's short memory | 3 of 4 | 0 of 8 | 35% | 0.74 | 2 of 8 | 0 of 8 |
+
+- Judged: 12 prompts; no judge was stopped by the safety filter.
+- All 8 analysts fail on rank order (AUC 0.67-0.81); 7 of 8 keep the owner's share of their top 5 at 40% or less. The strict failure is draw 7 (J +0.32).
+- Why: the searches the old rule had banned are mostly short brand and product names that another persona, often a retired one, had already searched. Exact repeats among the fake lines the judges saw rose from 8% to 20% and one-word searches from 70% to 78%; in the write files, searches repeating another persona's earlier search went from 2% to 21%. Many personas re-searching one short vocabulary reads as one tidy list, so the owner's own searches stand out more.
+- Against the pooled rate of user A's kept setup (12 of 36), 0 of 8 is unlikely to be chance alone (about 4%).
+- Decision: rejected. The bench goes back to every search of the year (`bench --history all`, default again); the app is the one to change: it must remember and avoid the year's searches of all its personas, retired ones included, as every judged round assumed. The replay tool stays (`bench --replay`).
