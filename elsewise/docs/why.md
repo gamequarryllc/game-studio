@@ -330,6 +330,25 @@ Judges who named a place clash dropped from about 8 to 1.
 
 **Evidence.** We replayed round 54's saved writer answers without the model. Under the bench's old rule, the replay rebuilt all four write files byte for byte. Under the app's rule, empty sittings fell from 33% to 13%. But searches repeating another persona's earlier search rose from 2% to 21%: mostly short brand and product names that a retired persona had already looked up. Analysts found the person's true interests 8 times out of 8, against 4 of 8 for the same answers under the year-long rule.
 
-**Choice.** The app now remembers every persona's searches per interest for a year, retired personas included (written.js `rememberYear`, at most 400 per persona and interest). The writer avoids all of them. The model is still shown only the last 12, and the bench keeps the year-long rule as its default. The searches stay on your device like the activity log already does, and drop off after a year.
+**Choice.** The app now remembers every persona's searches per interest for a year, retired personas included (written.js `rememberYear`, at most 400 per persona and interest). The writer avoids all of them. The model is still shown only the last 12, and the bench keeps the year-long rule as its default. The searches stay on your device and drop off after a year (32 says what that means if someone copies your browser).
 
 **Lesson.** The bench has to do what the app does, and the app has to do what passed the judges. When the two disagree, replay the saved answers both ways before deciding which one to change.
+
+## 32. A week of detail, then totals (2026-12-19, threat map)
+
+**Problem.** Elsewise kept a running record of what the personas did: every search with its words, address and exact time, every page read, pictures of pages, the ads they saw, and the address of every bot-check page (up to 3,000 log lines, 200 pictures and 5,000 ads, with no time limit). Infostealer malware copies whole browser profiles, history included, and stolen profiles end up in large breach compilations. Whoever holds such a copy could lay that record over your history and strip out every fake search: an answer key.
+
+**Evidence.** The threat map (rounds 5 and 16). No judge round is needed: what the personas do doesn't change, only what Elsewise keeps about it afterwards. None of the views needs older detail: the Sessions view shows about the last 25 sessions, and the measurement reads 7 days of ads.
+
+**Choice.** The activity log, page pictures, ads seen and bot-check pages keep their detail for 7 days (runtime/forget.js, checked at most once an hour). After that, search, page and session lines go, and the day's totals stay (sessions, searches, pages, minutes, bot checks). Persona changes, measurement notes and safety notes stay, without addresses and with the day only. Bot checks stay as a count for the safety record.
+
+**What still stays longer, and why.** Three things still hold past searches word for word, because the personas need them to behave like people:
+
+- each persona's searches of the last 90 days, so Elsewise never mistakes them for yours when it learns your style from your history, and so re-finds and repeats stay at a person's pace;
+- the year of searches per interest that the writer avoids (31). Round 61 showed what a short memory does: the writer repeated other personas' searches, and analysts found the real interests 8 times out of 8;
+- the personas themselves (interests, storylines, ages), and the day-0 picture of your ad profiles that every measurement compares against.
+
+Hashing these lists wouldn't help: someone who also has your history can hash each of your searches and check it against them. So this change shrinks the answer key a stolen profile holds; it doesn't remove it. Full-disk encryption and a screen lock protect the rest (README, "Not covered"). The browser also keeps extension data in a small database that tidies itself over time, so a deleted line can stay on disk for a while.
+
+**Lesson.** Keep only what a feature needs, for as long as it needs it, and say plainly what stays.
+

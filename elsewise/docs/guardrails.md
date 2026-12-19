@@ -16,5 +16,5 @@ Elsewise only reads and browses. Every rule below is enforced in code and, where
 | History | Noise stays in your history by default. Optional cleaning removes noise visits after each session, except pages you had visited yourself. With Chrome Sync on, Chrome applies deletions to the synced copy too, which would label the noise, so cleaning is off by default |
 | Nothing that syncs to your account | Personas never create bookmarks, saved passwords, autofill entries or reading-list items: Elsewise has no bookmarks permission, and the only key combination real input sends is Ctrl+A inside the search box (never Ctrl+D, Ctrl+C or Ctrl+V), so it never touches bookmarks or the clipboard. Bookmarks sync to your Google account, as history deletions do |
 | No deletion or opt-out requests | They would confirm which data is real |
-| Transparent | Every action is in the local activity log. One click turns it off |
+| Transparent | Every action of the last week is in the local activity log (older days keep totals and safety notes). One click turns it off |
 | No telemetry | Nothing is sent anywhere |

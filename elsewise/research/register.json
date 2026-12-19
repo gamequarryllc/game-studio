@@ -2887,6 +2887,50 @@
         }
       ],
       "added": "2026-12-19"
+    },
+    {
+      "id": "mask-gate-target",
+      "area": "Detection resistance",
+      "finding": "Shuffling the item order of all 155 saved analyst answers of judge set v1.1 (rounds 44 to 61 and the calibration run), 2,000 times each, and scoring every shuffle with the unchanged per-answer rule (owner share of the top 5 <= 0.4 and rank AUC <= 0.65) passes 68% for user A and 67% for user B: what a perfect mask could score. By owner items an answer lists: 1 item 60%, 2 73%, 3 74%, 4 70%, 5 51%. Actual pass rates of the same answers: 35% (A) and 46% (B).",
+      "ourValue": "Mask part of the ship gate: analyst runs pass at 80% of the perfect-mask ceiling, about 55% of runs, pooled over repeat runs (was 4 of 5, above the ceiling). Judges, prompts and the per-answer rule stay frozen. Hide stays at about 3 of 4 strict judges.",
+      "kind": "proposal",
+      "sources": [
+        {
+          "cite": "Elsewise perfect-mask check 2026-12-19 (docs/test-results.md, Mask target); Alex's decision 2026-12-19"
+        }
+      ],
+      "verified": "n/a",
+      "usedIn": [
+        {
+          "file": "analysis/harness/perfect_mask.py",
+          "symbol": "def passes"
+        }
+      ],
+      "added": "2026-12-19"
+    },
+    {
+      "id": "detail-retention-days",
+      "area": "Privacy on this computer",
+      "finding": "Infostealer malware copies whole browser profiles, history included. A local list of every persona search with its words, address and exact time then tells whoever holds the copy which searches in the history were fake. Detail older than a week isn't needed by any view: the Sessions view shows about the last 25 sessions and the measurement uses 7 days of ads.",
+      "ourValue": "The activity log, page pictures, ads the personas saw and bot-check pages keep detail for 7 days (DETAIL_DAYS). After that: searches, pages and session lines go (day totals stay in state.daily); persona, measurement and safety lines stay without addresses, at day precision; bot checks stay as a count. Checked at most once an hour. Persona search memories (90 days for self-exclusion and re-finds, a year for the writer's no-repeat rule) are not shortened: see docs/why.md 32.",
+      "kind": "proposal",
+      "sources": [
+        {
+          "cite": "Elsewise threat map rounds 5 and 16 (local answer key; infostealers); Alex's decision 2026-12-19"
+        }
+      ],
+      "verified": "n/a",
+      "usedIn": [
+        {
+          "file": "extension/runtime/forget.js",
+          "symbol": "export const DETAIL_DAYS = 7"
+        },
+        {
+          "file": "extension/runtime/store.js",
+          "symbol": "export async function forgetOld"
+        }
+      ],
+      "added": "2026-12-19"
     }
   ]
 }

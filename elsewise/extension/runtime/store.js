@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { api } from './api.js';
+import { forgetLog, forgetRecent, forgetCaptchas } from './forget.js';
 
 export const DEFAULT_SETTINGS = {
   enabled: true,
@@ -96,6 +97,33 @@ export function log(entry) {
     list.push({ at: Date.now(), ...entry });
     if (list.length > LOG_MAX) list.splice(0, list.length - LOG_MAX);
   });
+}
+
+const HOUR = 3600000;
+
+/**
+ * At most once an hour: the activity log, page pictures, ads seen and
+ * bot-check pages keep their detail for a week, then only totals (forget.js).
+ * Lists are rewritten only when something is old enough to go.
+ */
+export async function forgetOld(now = Date.now()) {
+  const { forgotAt = 0 } = await api.storage.local.get('forgotAt');
+  if (now - forgotAt < HOUR && forgotAt <= now) return false;
+  await api.storage.local.set({ forgotAt: now });
+  const got = await api.storage.local.get(['log', 'thumbs', 'measurement']);
+  const swap = (list, kept) => {
+    if (kept !== list) list.splice(0, list.length, ...kept);
+  };
+  if (got.log && forgetLog(got.log, now) !== got.log) await update('log', () => [], (list) => swap(list, forgetLog(list, now)));
+  if (got.thumbs && forgetRecent(got.thumbs, now) !== got.thumbs) await update('thumbs', () => [], (list) => swap(list, forgetRecent(list, now)));
+  const m = got.measurement;
+  if (m && (forgetRecent(m.adSamples, now) !== m.adSamples || forgetCaptchas(m.captchas, now) !== m.captchas)) {
+    await updateMeasurement((x) => {
+      if (Array.isArray(x.adSamples)) swap(x.adSamples, forgetRecent(x.adSamples, now));
+      if (Array.isArray(x.captchas)) swap(x.captchas, forgetCaptchas(x.captchas, now));
+    });
+  }
+  return true;
 }
 
 export function localDate(ts = Date.now()) {

@@ -3,7 +3,7 @@
 
 import { api } from './runtime/api.js';
 import { tick, onTabComplete, onPageDone, onNoiseTabClosed, vetoPersona, correctLabel, setPersonaPaused, setTopicAvoided, runMeasurementNow, runSessionNow, cleanStoredReads, statusSummary, endSession, onInput, onNoiseUrl, forgetNoiseWindow } from './runtime/engine.js';
-import { read, emptyState, updateState, getSettings, log, DEFAULT_SETTINGS } from './runtime/store.js';
+import { read, emptyState, updateState, getSettings, log, forgetOld, DEFAULT_SETTINGS } from './runtime/store.js';
 import { addWritten } from './engine/written.js';
 import { applyWatchMode, adoptIdleTab, isNoiseTab } from './runtime/noiseWindow.js';
 import { connectNative, sendNative, setNativeHandlers } from './runtime/native.js';
@@ -63,6 +63,8 @@ api.runtime.onStartup.addListener(async () => {
 api.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name !== TICK) return;
   connectNative();
+  // A week of detail about the personas' browsing, then totals only (runtime/forget.js).
+  await forgetOld().catch(() => {});
   try {
     await tick();
   } catch (e) {

@@ -1,6 +1,6 @@
 // Small screenshots of noise pages for the "What it did" view. Only the
 // noise window is ever captured, images stay in this browser's extension
-// storage, and only the latest few hundred are kept. A hidden (minimized)
+// storage, and only the last week's are kept (at most 200; forget.js). A hidden (minimized)
 // noise window can't be captured, so those pages show without a picture.
 // SPDX-License-Identifier: GPL-3.0-or-later
 

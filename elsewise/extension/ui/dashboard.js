@@ -541,9 +541,9 @@ const fmtH = (x) => `${String(Math.floor(x) % 24).padStart(2, '0')}:${String(Mat
 const LOG_TYPES = [['all', 'All'], ['search', 'Searches'], ['page', 'Pages'], ['persona', 'Personas'], ['measure', 'Measurement'], ['safety', 'Safety'], ['captcha', 'Bot checks']];
 
 const ACT_MODES = [
-  ['stories', 'Sessions', 'Each session as a little story: what the persona searched and the pages it read. Pictures are taken in the noise window and stay on this computer.'],
-  ['ads', 'Ads it saw', 'Ads shown to the personas in the last 30 days, newest first. None were clicked. Over the weeks these should drift toward the personas\' interests.'],
-  ['log', 'Full log', 'Every action the noise took, newest first. This is also the safety audit trail.'],
+  ['stories', 'Sessions', 'Each session of the last week as a little story: what the persona searched and the pages it read. Pictures are taken in the noise window and stay on this computer. After a week only the day\'s totals are kept.'],
+  ['ads', 'Ads it saw', 'Ads shown to the personas in the last week, newest first. None were clicked. Over the weeks these should drift toward the personas\' interests.'],
+  ['log', 'Full log', 'Every action the noise took in the last week, newest first. Older days keep only persona changes, measurements and safety notes, without addresses. This is also the safety audit trail.'],
 ];
 // Muted print colours; vermillion is kept for "live" state only.
 const PALETTE = ['#2f6a4c', '#3346a8', '#8f3b6e', '#a2760f', '#1f7584', '#6b5b45'];
@@ -621,7 +621,7 @@ function renderStories() {
 
 function renderAdWall() {
   const who = personaInfo();
-  const since = Date.now() - 30 * DAY;
+  const since = Date.now() - 7 * DAY;
   const ads = S.measurement.adSamples.filter((a) => a.at >= since).reverse();
   const seen = new Set();
   const unique = ads.filter((a) => {
@@ -648,7 +648,7 @@ function renderLog() {
   if (!rows.length) return fill($('log-body'), h('tr', {}, h('td', { class: 'empty' }, 'Nothing here yet.')));
   fill(
     $('log-body'),
-    rows.map((e) => h('tr', {}, h('td', { class: 't' }, time(e.at)), h('td', {}, h('span', { class: `pill ${e.type === 'captcha' || e.type === 'safety' || e.type === 'error' ? 'warn' : e.type === 'persona' ? 'violet' : 'grey'}` }, e.type)), h('td', {}, h('div', {}, e.text), e.url ? h('a', { href: e.url, target: '_blank', rel: 'noopener noreferrer' }, e.url) : null, e.personaId && names[e.personaId] && !String(e.text).includes(names[e.personaId]) ? h('div', { class: 'muted' }, names[e.personaId]) : null))),
+    rows.map((e) => h('tr', {}, h('td', { class: 't' }, e.day ? shortDate(e.at) : time(e.at)), h('td', {}, h('span', { class: `pill ${e.type === 'captcha' || e.type === 'safety' || e.type === 'error' ? 'warn' : e.type === 'persona' ? 'violet' : 'grey'}` }, e.type)), h('td', {}, h('div', {}, e.text), e.url ? h('a', { href: e.url, target: '_blank', rel: 'noopener noreferrer' }, e.url) : null, e.personaId && names[e.personaId] && !String(e.text).includes(names[e.personaId]) ? h('div', { class: 'muted' }, names[e.personaId]) : null))),
   );
 }
 
