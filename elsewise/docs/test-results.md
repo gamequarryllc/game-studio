@@ -695,3 +695,17 @@ Not a round: 72 fresh judges on the two kept setups, to measure how far one roun
 - Year noise is larger than judge noise: user A's draw 9 passed 6 of 7 analysts while draws 3, 5 and 7 passed 1, 1 and 0 of 7. User B's draws passed 4, 3, 2 and 1 of 7.
 - Label check (persona searches that started on the owner's own topics, counted as the owner's when they lead an item): user A 6 of 28 pass instead of 8; user B 11 of 28 instead of 10. User A's draws 3 and 5 fail mostly on such items; draw 7 fails on the owner's core alone.
 - Reading: the mask rate of the kept setups is about one in three, not one in two; hide is about nine in ten. The gate (mask about 4 in 5) is further away than round-level counts of 4 of 8 suggested. A one-round difference of 2 of 8 analysts is within noise; arms are now also read against these pooled rates.
+
+### Round 57 (2026-12-19, writes at 27e1dd1, typed at HEAD, judges d068235): repeat run of user B's kept setup on fresh writes
+No knob: the consistency rule's repeat for user B. The same simulated years as round 52 (S52), written again by the writer at 27e1dd1, typed with user B's style and judged with fresh judges. Draws 3, 5, 7, 9; 16 judges.
+
+| User B, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
+|---|---|---|---|---|---|---|
+| round 52 (S52) | 8 of 8 | 4 of 8 | 18% | 0.63 | 4 of 8 | 4 of 8 |
+| repeat on fresh writes | 6 of 8 | 5 of 8 | 25% | 0.57 | 4 of 8 | 4 of 8 |
+
+- Judged: all 16 prompts; no judge was stopped by the safety filter.
+- Strict judges: both failures are on draw 7 (J +0.20, just over the line, and J +0.68). The second set aside many tidy topic clusters that fit neither the owner nor each other, among them two unrelated professions in one year, and mixed-topic bursts a minute or two apart; timing played no part.
+- Gap finder (draw 9 analyst prompts): fake searches in the owner's near-silent months 67-70%; searches with digits 11% against the owner's very few; minutes between searches in a sitting 1-2 against 3.
+- With the calibration run, user B's setup has passed 15 of 36 analysts (42%) and 30 of 32 strict judges (94%) over all runs.
+- Decision: consistent with round 52 within the judges' spread; the setup holds on hide and stays far from the mask gate. Round 58 (one job per account, user A) targets the two-professions tell; rounds 59-61 target the mask.
