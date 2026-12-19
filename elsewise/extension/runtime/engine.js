@@ -8,7 +8,8 @@ import { api } from './api.js';
 import { loadData } from './data.js';
 import { extractNames, rememberNames, rememberSearches, borrowFromPage, caseLike } from '../engine/learn.js';
 import { getSettings, updateState, updateMeasurement, read, emptyState, emptyMeasurement, log, localDate, bumpDaily, INTENSITY } from './store.js';
-import { ensureNoiseWindow, getNoise, navigateNoise, showIdle, IDLE_URL, matchOwnSize, canSearchLikeAddressBar, searchNoise } from './noiseWindow.js';
+import { ensureNoiseWindow, getNoise, navigateNoise, showIdle, IDLE_URL, matchOwnSize, canSearchLikeAddressBar, searchNoise, isNoiseTab } from './noiseWindow.js';
+import { isPublicWebUrl } from '../engine/publicUrl.js';
 import { ADDRESS_BAR, chooseEntry, defaultMatches, engineForUrl } from '../engine/entry.js';
 import { cleanHistory, measureUserStyle, accountSiteVisits } from './history.js';
 import { makeRng, randomSeed } from '../engine/rng.js';
@@ -430,7 +431,7 @@ async function startSession(plan, settings, data) {
   });
   await log({ type: 'session', personaId: plan.personaId, sessionId: session.id, label: plan.label, text: `${plan.personaName} woke up: ${plan.label}${plan.written ? ' (searches written on this computer)' : ''}` });
   const persona = (await read('state', emptyState)).personas.find((p) => p.id === plan.personaId);
-  const regs = (persona?.regulars || []).filter((r) => !isBlocked(r.url, blockedFor(data, settings)) && !urlMatches(r.url, data.guardrails.neverFollowUrl.patterns));
+  const regs = (persona?.regulars || []).filter((r) => isPublicWebUrl(r.url) && !isBlocked(r.url, blockedFor(data, settings)) && !urlMatches(r.url, data.guardrails.neverFollowUrl.patterns));
   if (regs.length && rng.chance(REGULARS.visitChance)) {
     const visit = rng.weighted(regs, (r) => r.n);
     // Read the site first; the session's searches come after it, or not at all.
@@ -444,6 +445,15 @@ async function startSession(plan, settings, data) {
     return;
   }
   await search(session, data);
+}
+
+/**
+ * Run a script in the noise tab, and only there (metric M8): the session's
+ * tab id alone isn't proof, so it is checked again right before.
+ */
+async function noiseScript(tabId, details) {
+  if (!(await isNoiseTab(tabId))) throw new Error('not the noise tab');
+  return api.scripting.executeScript({ ...details, target: { ...details.target, tabId } });
 }
 
 /** Navigate only if this session is still the running one. */
@@ -541,6 +551,7 @@ export async function onTabComplete(tabId, url) {
   const s = state.session;
   if (!s || tabId !== s.tabId || !s.awaitingPage) return;
   if (!url || url.startsWith(IDLE_URL()) || url === 'about:blank') return;
+  if (!(await isNoiseTab(tabId))) return;
   if (s.entry === 'bar' && s.step === 'serp' && !s.serpUrl && /^https?:/.test(url)) {
     if (await afterAddressBar(s, url, await loadData())) return;
   }
@@ -635,9 +646,9 @@ export async function onTabComplete(tabId, url) {
     }, 2500);
   }
   try {
-    await api.scripting.executeScript({ target: { tabId }, files: ['content/page.js'] });
-    await api.scripting.executeScript({
-      target: { tabId },
+    await noiseScript(tabId, { target: {}, files: ['content/page.js'] });
+    await noiseScript(tabId, {
+      target: {},
       func: (t) => {
         window.__elsewise.run(t);
         return true;
@@ -666,7 +677,7 @@ export async function onPageDone(msg, sender) {
 
 async function sampleFrames(tabId, data) {
   try {
-    const res = await api.scripting.executeScript({ target: { tabId, allFrames: true }, func: sampleAdsInFrame, args: [data.guardrails.adClickUrl.patterns] });
+    const res = await noiseScript(tabId, { target: { allFrames: true }, func: sampleAdsInFrame, args: [data.guardrails.adClickUrl.patterns] });
     return res.flatMap((r) => r.result || []);
   } catch {
     return [];
@@ -748,7 +759,7 @@ async function pickFromSuggestions(tabId, prefix, s) {
   await new Promise((r) => setTimeout(r, rng.int(...SUGGEST.lookMs)));
   let found;
   try {
-    const [res] = await api.scripting.executeScript({ target: { tabId }, func: readSuggestionsInPage });
+    const [res] = await noiseScript(tabId, { target: {}, func: readSuggestionsInPage });
     found = res?.result;
   } catch {
     return false;
@@ -778,8 +789,11 @@ export async function onInput(msg, sender) {
     else if (msg.op === 'wheel') await trustedWheel(tabId, Math.max(-5000, Math.min(5000, Number(msg.dy) || 0)), view);
     else if (msg.op === 'click' && msg.box) {
       // Only links that already passed the guardrails get here: the click
-      // target is the URL afterPage approved, rechecked by the page script.
-      await trustedClick(tabId, { x: +msg.box.x, y: +msg.box.y, w: +msg.box.w, h: +msg.box.h }, view);
+      // target is the URL afterPage approved, rechecked by the page script,
+      // and once more at the click point just before the button goes down
+      // (trustedInput.js: a page could move the link or cover it meanwhile).
+      if (!s.clickUrl || !isPublicWebUrl(s.clickUrl)) return { ok: false };
+      await trustedClick(tabId, { x: +msg.box.x, y: +msg.box.y, w: +msg.box.w, h: +msg.box.h }, view, { link: s.clickUrl });
     } else return { ok: false };
     return { ok: true };
   } catch (e) {
@@ -796,6 +810,17 @@ export async function onNoiseUrl(tabId, url) {
   const state = await read('state', emptyState);
   const s = state.session;
   if (!s || s.kind !== 'noise' || tabId !== s.tabId || !/^https?:/.test(url || '')) return;
+  if (!isPublicWebUrl(url)) {
+    // A redirect to your own computer or local network: stop and leave it
+    // (endSession sends the tab back to the idle page). The address itself
+    // isn't kept, it may name a device of yours.
+    await updateState((st) => {
+      st.safety.incidents = [...(st.safety.incidents || []), { at: Date.now(), kind: 'local-network address' }].slice(-100);
+    });
+    await log({ type: 'safety', personaId: s.personaId, text: 'Landed on a local-network address; stopped the session' });
+    await endSession('guardrail');
+    return;
+  }
   const data = await loadData();
   const g = data.guardrails;
   const ad = urlMatches(url, g.adClickUrl.patterns);
@@ -871,6 +896,7 @@ async function afterPage(result, tabId) {
   const picked = result.picked?.url;
   const g = data.guardrails;
   const safe = (u) => {
+    if (!isPublicWebUrl(u)) return 'guard';
     if (urlMatches(u, g.adClickUrl.patterns)) return 'ad';
     if (urlMatches(u, g.neverFollowUrl.patterns) || isBlocked(`${u} ${result.picked?.text || ''}`, blockedFor(data, settings))) return 'guard';
     return 'ok';
@@ -893,12 +919,14 @@ async function afterPage(result, tabId) {
         st.session.serpClicksLeft--;
         st.session.pagesLeft--;
         st.session.openedHosts.push(hostOf(picked));
+        st.session.clickUrl = picked;
       });
       return { action: (await trustedAvailable()) ? 'click' : 'go', url: picked };
     } else if (cur.step === 'read' && cur.pagesLeft > 0 && cur.depth < MODEL.maxLinkDepth) {
       await updateState((st) => {
         Object.assign(st.session, { depth: st.session.depth + 1, awaitingPage: true, lastProgressAt: Date.now() });
         st.session.pagesLeft--;
+        st.session.clickUrl = picked;
       });
       return { action: (await trustedAvailable()) ? 'click' : 'go', url: picked };
     }
@@ -916,8 +944,7 @@ async function afterPage(result, tabId) {
     setTimeout(async () => {
       const st = await read('state', emptyState);
       if (st.session?.id !== cur.id) return;
-      const ok = await api.scripting
-        .executeScript({ target: { tabId: cur.tabId }, func: (n) => history.go(-n), args: [steps] })
+      const ok = await noiseScript(cur.tabId, { target: {}, func: (n) => history.go(-n), args: [steps] })
         .then(() => true)
         .catch(() => false);
       if (!ok) return navigateIfCurrent(cur.id, cur.tabId, cur.serpUrl);
@@ -971,7 +998,7 @@ export function addRegulars(list, urls, skips, now) {
     let origin;
     try {
       const x = new URL(u);
-      if (!/^https?:$/.test(x.protocol) || skips.some((k) => (x.hostname + x.pathname).includes(k))) continue;
+      if (!isPublicWebUrl(x.href) || skips.some((k) => (x.hostname + x.pathname).includes(k))) continue;
       origin = x.origin + '/';
     } catch {
       continue;
@@ -1019,6 +1046,21 @@ export async function endSession(reason) {
   const who = ended.kind === 'measure' ? 'Measurement' : `${ended.personaName}'s session`;
   const extra = removed ? `; removed ${removed} noise pages from local history` : '';
   await log({ type: 'session', personaId: ended.personaId, text: `${who} ended (${reason})${extra}` });
+}
+
+/**
+ * The browser started (or Elsewise was installed or updated). Tab and window
+ * ids start again after a restart, so the stored noise window may now be the
+ * id of one of your tabs: forget it, and end any session left over from
+ * before. The session's minutes count only up to its last progress.
+ */
+export async function forgetNoiseWindow(reason) {
+  await updateState((st) => {
+    st.noise = { windowId: null, tabId: null };
+    const s = st.session;
+    if (s?.startedAt) s.startedAt = Date.now() - Math.max(0, (s.lastProgressAt || s.startedAt) - s.startedAt);
+  });
+  await endSession(reason);
 }
 
 export async function onNoiseTabClosed(tabId) {

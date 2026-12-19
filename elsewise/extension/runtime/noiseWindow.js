@@ -6,6 +6,7 @@
 
 import { api } from './api.js';
 import { updateState, read, emptyState, log } from './store.js';
+import { isPublicWebUrl } from '../engine/publicUrl.js';
 
 export const IDLE_URL = () => api.runtime.getURL('ui/idle.html');
 
@@ -19,10 +20,16 @@ async function exists(windowId, tabId) {
   }
 }
 
-/** Is this tab the noise tab? Every action checks this first (metric M8). */
+/**
+ * Is this tab the noise tab? Every action checks this first (metric M8).
+ * Tab and window ids start again after a browser restart, so a tab of
+ * yours could get the old noise tab's id: the tab must also still be in the
+ * noise window (and background.js forgets the noise window at startup).
+ */
 export async function isNoiseTab(tabId) {
   const state = await read('state', emptyState);
-  return tabId != null && tabId === state.noise.tabId;
+  if (tabId == null || tabId !== state.noise?.tabId || state.noise.windowId == null) return false;
+  return exists(state.noise.windowId, tabId);
 }
 
 export async function getNoise() {
@@ -135,6 +142,14 @@ export async function navigateNoise(tabId, url) {
       s.safety.blockedNavigations++;
     });
     await log({ type: 'safety', text: 'Refused to navigate a tab that is not the noise tab' });
+    return false;
+  }
+  if (!isPublicWebUrl(url)) {
+    // Security check: never your own computer or local network.
+    await updateState((s) => {
+      s.safety.blockedNavigations++;
+    });
+    await log({ type: 'safety', text: 'Refused to open a local-network or non-web address in the noise tab' });
     return false;
   }
   await api.tabs.update(tabId, { url, muted: true });

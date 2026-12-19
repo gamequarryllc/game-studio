@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Where Elsewise keeps its files on each platform."""
+import logging
 import os
 import sys
 from pathlib import Path
@@ -59,14 +60,51 @@ def flatpak_state_dir(flatpak_root: Path) -> Path:
     return flatpak_root / "data" / "elsewise" / "state"
 
 
-def shared_dirs() -> list:
-    """Every folder a native host may be using: ours, plus one per Flatpak
-    browser that has Elsewise installed. The sandboxed host only knows its own."""
-    dirs = [data_dir()]
+_refused: set = set()
+
+
+def flatpak_roots() -> list:
+    """~/.var/app/<id> for every Flatpak browser we know."""
+    return [Path.home() / ".var" / "app" / fid for fid in FLATPAK_IDS]
+
+
+def shared_locations() -> list:
+    """(folder, trusted root) for every folder a native host may be using: ours,
+    plus one per Flatpak browser that has Elsewise installed. The sandboxed host
+    only knows its own. A Flatpak's folder can be changed from inside its
+    sandbox, so it is only used if it and every folder between it and the
+    Flatpak's own root are real folders of ours (no symlinks)."""
+    from . import safefs
+
+    d = data_dir()
+    out = [(d, d)]
     if in_sandbox() or platform() != "linux":
-        return dirs
-    for fid in FLATPAK_IDS:
-        d = flatpak_state_dir(Path.home() / ".var" / "app" / fid)
-        if d.is_dir():
-            dirs.append(d)
-    return dirs
+        return out
+    for root in flatpak_roots():
+        d = flatpak_state_dir(root)
+        if not os.path.lexists(d):
+            continue
+        if safefs.is_real_dir(d, root):
+            out.append((d, root))
+        elif d not in _refused:
+            _refused.add(d)
+            logging.getLogger("elsewise").warning("ignoring %s: it, or a folder above it, is a symlink or not ours", d)
+    return out
+
+
+def shared_dirs() -> list:
+    return [d for d, _ in shared_locations()]
+
+
+def trusted_root(path: Path) -> Path:
+    """The folder from which `path` must be reached without following symlinks:
+    the Flatpak's own root for a file in a Flatpak's area, else its own folder."""
+    path = Path(path)
+    if not in_sandbox():
+        for root in flatpak_roots():
+            try:
+                path.relative_to(root)
+            except ValueError:
+                continue
+            return root
+    return path.parent

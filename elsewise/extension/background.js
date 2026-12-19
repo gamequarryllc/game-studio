@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { api } from './runtime/api.js';
-import { tick, onTabComplete, onPageDone, onNoiseTabClosed, vetoPersona, correctLabel, setPersonaPaused, setTopicAvoided, runMeasurementNow, runSessionNow, cleanStoredReads, statusSummary, endSession, onInput, onNoiseUrl } from './runtime/engine.js';
+import { tick, onTabComplete, onPageDone, onNoiseTabClosed, vetoPersona, correctLabel, setPersonaPaused, setTopicAvoided, runMeasurementNow, runSessionNow, cleanStoredReads, statusSummary, endSession, onInput, onNoiseUrl, forgetNoiseWindow } from './runtime/engine.js';
 import { read, emptyState, updateState, getSettings, log, DEFAULT_SETTINGS } from './runtime/store.js';
 import { addWritten } from './engine/written.js';
-import { applyWatchMode, adoptIdleTab } from './runtime/noiseWindow.js';
+import { applyWatchMode, adoptIdleTab, isNoiseTab } from './runtime/noiseWindow.js';
 import { connectNative, sendNative, setNativeHandlers } from './runtime/native.js';
 import { setPageHidden } from './runtime/trustedInput.js';
 
@@ -36,7 +36,17 @@ async function setup() {
   connectNative();
 }
 
+// Tab and window ids start again when the browser restarts, so the noise
+// window saved before may now be the id of one of your tabs. Forget it (and
+// any session left over) when the browser starts and when Elsewise is
+// installed or updated. A service-worker restart fires neither event, so a
+// running session isn't cut short by one. The idle page's hello waits for
+// this, so a window the background app opened is adopted after it.
+let forgetting = Promise.resolve();
+const forgetStale = (reason) => (forgetting = forgetNoiseWindow(reason).catch(() => {}));
+
 api.runtime.onInstalled.addListener(async (details) => {
+  await forgetStale(details.reason === 'install' ? 'installed' : 'updated');
   if (details.reason === 'install') {
     await api.storage.local.set({ settings: { ...DEFAULT_SETTINGS } });
     await log({ type: 'setup', text: 'Elsewise installed. First step: a day-0 snapshot of your ad profiles, before any noise.' });
@@ -45,7 +55,10 @@ api.runtime.onInstalled.addListener(async (details) => {
   await setup();
 });
 
-api.runtime.onStartup.addListener(setup);
+api.runtime.onStartup.addListener(async () => {
+  await forgetStale('browser restarted');
+  await setup();
+});
 
 api.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name !== TICK) return;
@@ -87,6 +100,8 @@ api.tabs.onCreated.addListener(async (tab) => {
   const state = await read('state', emptyState);
   const n = state.noise;
   if (n.tabId == null || tab.id === n.tabId || tab.openerTabId !== n.tabId) return;
+  // Only pop-ups from the real noise tab (its id could be stale; see above).
+  if (!(await isNoiseTab(n.tabId))) return;
   const url = tab.pendingUrl || tab.url || '';
   if (isWeb(url)) return closePopup(tab.id);
   if (url === '' || url === 'about:blank') popupWatch.set(tab.id, Date.now() + 5000);
@@ -138,7 +153,7 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     case 'status':
       return reply(statusSummary());
     case 'idle-hello':
-      return reply(getSettings().then((st) => adoptIdleTab(sender.tab, st.watchMode)).then((ok) => ({ ok })));
+      return reply(forgetting.then(getSettings).then((st) => adoptIdleTab(sender.tab, st.watchMode)).then((ok) => ({ ok })));
     default:
       return false;
   }
