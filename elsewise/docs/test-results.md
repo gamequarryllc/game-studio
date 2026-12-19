@@ -723,3 +723,17 @@ What changed: nothing in the persona plan. The bench had shown the writer every 
 - Why: the searches the old rule had banned are mostly short brand and product names that another persona, often a retired one, had already searched. Exact repeats among the fake lines the judges saw rose from 8% to 20% and one-word searches from 70% to 78%; in the write files, searches repeating another persona's earlier search went from 2% to 21%. Many personas re-searching one short vocabulary reads as one tidy list, so the owner's own searches stand out more.
 - Against the pooled rate of user A's kept setup (12 of 36), 0 of 8 is unlikely to be chance alone (about 4%).
 - Decision: rejected. The bench goes back to every search of the year (`bench --history all`, default again); the app is the one to change: it must remember and avoid the year's searches of all its personas, retired ones included, as every judged round assumed. The replay tool stays (`bench --replay`).
+
+### Round 58 (2026-12-19, freeze 3266792, typed at HEAD, judges d068235): one job per account
+What changed: one knob, `WORK.oneJob` (`simulate --one-job on`). The personas of one account share one line of work instead of each having its own, so a year never holds two unrelated professions (US multiple jobholders: 5.4% of the employed, BLS 2025). Why: in round 56 and round 57, judges set work clusters aside because one person can't work in two unrelated fields. New simulated years from the same seeds (the knob changes the draws), written fresh on the VM. User A, draws 3, 5, 7, 9; 8 strict judges and 4 analysts (one per draw), as the pacing rule asks.
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check |
+|---|---|---|---|---|---|
+| S50b (round 54) | 7 of 8 | 4 of 8 | 25% | 0.66 | 2 of 8 |
+| one job per account | 6 of 8 | 1 of 4 | 45% | 0.72 | 1 of 4 |
+
+- Judged: 12 prompts; no judge was stopped by the safety filter. The label check was not run (no tagged copies of these simulated years).
+- Strict judges: the two failures (draw 7, J +0.82; draw 9, J +0.80) both split the year into two voices: the owner's, running the whole span, and a second one that starts at install after a quiet spell, built from tidy brand lists per topic, with life events that start and stop abruptly and rarely share a sitting with the owner. One also noted fake details that clash with each other. Neither named a second profession.
+- Analysts: only draw 9 passed, which is that year's usual result. Against the kept setup's pooled rates by draw (draw 9 about 6 in 7, draws 3, 5 and 7 about 1 in 10), the expected count for these four analysts is about 1.
+- Gap finder (analyst prompts): fake searches in the owner's near-silent months 64-68%; searches with digits 8-11% against the owner's very few.
+- Decision: rejected, no gain. One job per account stays off (`WORK.oneJob`); the simulator flag stays for later rounds.

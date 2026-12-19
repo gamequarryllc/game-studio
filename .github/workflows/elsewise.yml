@@ -42,8 +42,7 @@ jobs:
           CHROME_PATH="$CHROME_PATH" node tests/e2e/run.mjs
 
   firefox-e2e:
-    # Tracker row 46. New: the step may fail without failing the check until
-    # it has passed on a few runs; then continue-on-error goes.
+    # Tracker row 46.
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -54,7 +53,6 @@ jobs:
         with:
           node-version: 22
       - name: End-to-end test in Firefox
-        continue-on-error: true
         env:
           SE_AVOID_STATS: "true" # no Selenium Manager usage pings
         # The runner image ships Firefox and geckodriver.
