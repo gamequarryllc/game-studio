@@ -2863,6 +2863,30 @@
         }
       ],
       "added": "2026-12-19"
+    },
+    {
+      "id": "writer-year-memory",
+      "area": "Search writer",
+      "finding": "Round 61 replayed the writer's saved answers for round 54 (user A, four simulated years) without a model. Under the bench rule then in use, which avoided every search of the year by any persona on the interest, retired ones included, the replay rebuilt all four write files byte for byte. Under the app's rule then in use, which avoided only the persona's own last 12 and the last 12 of personas alive at the time, empty sittings fell from 33% to 13%. Searches repeating another persona's earlier search rose from 2% to 21%, and exact repeats among the fake lines judges saw from 8% to 20%. Analysts masked 0 of 8, against 4 of 8 for the same answers under the year-long rule (pooled rate of that setup 12 of 36).",
+      "ourValue": "The app remembers each persona's searches per interest for 365 days (WRITTEN.yearDays), at most 400 per persona and interest (WRITTEN.yearPerKey; a year of one interest is far fewer). Retired personas keep theirs. Writer tasks carry all of them as earlier/taken, capped at 400 each so a request stays under the app's 1 MB message limit. The model is still shown only the last 12 (writer.py historyPerInterest). The bench default is the year-long rule again (bench --history all).",
+      "kind": "tuning",
+      "sources": [],
+      "verified": "Replay and judge round 61 run 2026-12-19 (docs/test-results.md round 61); aggregate figures only.",
+      "usedIn": [
+        {
+          "file": "extension/engine/written.js",
+          "symbol": "export function rememberYear"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "rememberYear(p.wrote"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "\"benchHistory\": \"all\""
+        }
+      ],
+      "added": "2026-12-19"
     }
   ]
 }

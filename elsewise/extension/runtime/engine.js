@@ -24,7 +24,7 @@ import { sampleAdsInFrame } from '../content/ads.js';
 import { trustedAvailable, click as trustedClick, wheel as trustedWheel, hover as trustedHover, type as trustedType, detach as trustedDetach } from './trustedInput.js';
 import { captureThumb } from './thumbs.js';
 import { userIdleMs, nativeConnected, sendNative } from './native.js';
-import { writtenKey, peekWritten, dropWritten, wantedTasks, markPending, pruneWritten, rememberByKey, countSitting, refindHistory, refindAllHistory } from '../engine/written.js';
+import { writtenKey, peekWritten, dropWritten, wantedTasks, markPending, pruneWritten, rememberByKey, rememberYear, yearHistory, countSitting, refindHistory, refindAllHistory } from '../engine/written.js';
 import { writerStyle, hostLabels } from '../engine/userStyle.js';
 
 const MIN = 60 * 1000;
@@ -177,7 +177,13 @@ function slim(p) {
   const recent = Object.fromEntries(Object.entries(p.recent || {}).filter(([, at]) => Date.now() - at < 90 * DAY));
   // A storyline still running at retirement counts as lived (accountArcIds).
   const pastArcs = [...(p.pastArcs || []), ...(p.arc ? [p.arc.arcId] : [])];
-  return { id: p.id, name: p.name, age: p.age, lifeStage: p.lifeStage, createdAt: p.createdAt, retiredAt: Date.now(), injectedLabels: p.injectedLabels, pastArcs, recent };
+  // Its last year of searches per interest stay too, so later personas'
+  // written searches avoid them (round 61, written.js rememberYear).
+  const now = Date.now();
+  const year = Object.fromEntries([...new Set([...Object.keys(p.byKey || {}), ...Object.keys(p.wrote || {})])]
+    .map((k) => [k, yearHistory(p, k).map(([q, at]) => [q, at || p.recent?.[q] || now])]));
+  const wrote = rememberYear(year, null, [], now);
+  return { id: p.id, name: p.name, age: p.age, lifeStage: p.lifeStage, createdAt: p.createdAt, retiredAt: now, injectedLabels: p.injectedLabels, pastArcs, recent, wrote };
 }
 
 /**
@@ -319,6 +325,7 @@ export async function tick(opts = {}) {
     if (p) {
       p.recent = rememberSearches(p.recent, plan.searched, now);
       p.byKey = rememberByKey(p.byKey, plan.learnKey, plan.clean || plan.searched);
+      p.wrote = rememberYear(p.wrote, plan.learnKey, plan.clean || plan.searched, now);
       p.sittings = countSitting(p.sittings, plan.learnKey);
       if (plan.focus) p.focus = plan.focus;
     }
@@ -340,7 +347,8 @@ async function askWriter(settings, data, now) {
   if (!settings.writer || !nativeConnected() || !state.writerStatus?.available) return;
   if (now - (state.written?.lastAsk || 0) < ASK_EVERY) return;
   const written = pruneWritten(state.written || {}, state.personas.map((p) => p.id), now);
-  const tasks = wantedTasks(activePersonas(state.personas), data, rng, now, written, { userStyle: state.userStyle }).slice(0, 24);
+  const others = [...state.personas, ...(state.retired || [])]; // round 61: every persona's last year is avoided
+  const tasks = wantedTasks(activePersonas(state.personas), data, rng, now, written, { userStyle: state.userStyle, others }).slice(0, 24);
   const style = writerStyle(state.userStyle);
   if (tasks.length) sendNative({ type: 'write', tasks, style });
   await updateState((s) => {

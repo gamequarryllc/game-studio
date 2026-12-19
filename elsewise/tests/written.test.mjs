@@ -189,3 +189,30 @@ test('a typo in a one-search written session can get its quick retry (round 21)'
   assert.ok(typo > 10, `typos seen: ${typo}`);
   assert.ok(fixed > typo * 0.3 && fixed < typo * 0.9, `retried ${fixed} of ${typo}`);
 });
+
+test('writer tasks avoid every persona\'s last year on the interest, retired ones too (round 61)', async () => {
+  const { rememberYear, yearHistory } = await import('../extension/engine/written.js');
+  const [a, b] = [1, 2].map((s) => generatePersona(data, { now: now - 40 * DAY, seed: 950 + s, blocked }));
+  const shared = wantedTasks([a, b], data, makeRng(1), now, {}).find((t) => t.key.startsWith(`${a.id}|`)).key.split('|').slice(1).join('|');
+  // a's own searches: 20 sittings over the year, more than the old 12.
+  for (let i = 0; i < 20; i++) a.wrote = rememberYear(a.wrote, shared, [`own search ${i}`], now - (300 - i * 10) * DAY);
+  a.byKey = { [shared]: Array.from({ length: 12 }, (_, i) => `own search ${i + 8}`) };
+  // A retired persona searched the interest months ago; b only long ago.
+  const gone = { id: 'gone', wrote: rememberYear({}, shared, ['Kindle Paperwhite'], now - 200 * DAY) };
+  b.wrote = rememberYear({}, shared, ['kobo libra colour'], now - 380 * DAY); // older than a year: forgotten
+  const tasks = wantedTasks([a, b], data, makeRng(2), now, {}, { others: [a, b, gone] });
+  const mine = tasks.find((t) => t.key === writtenKey(a.id, shared));
+  assert.equal(mine.earlier.length, 20);
+  assert.deepEqual(mine.earlier.slice(-2), ['own search 18', 'own search 19']);
+  assert.ok(mine.taken.includes('kindle paperwhite'), 'a retired persona\'s search is avoided');
+  assert.ok(!mine.taken.includes('kobo libra colour'), 'b\'s search from over a year ago is not');
+  // Without others (older callers) only the personas passed in count.
+  assert.ok(!wantedTasks([a, b], data, makeRng(2), now, {}).find((t) => t.key === mine.key).taken.includes('kindle paperwhite'));
+  // A repeat moves to the end with its new time; a year later all of it is gone.
+  const again = rememberYear(a.wrote, shared, ['OWN SEARCH 0'], now);
+  assert.deepEqual(again[shared].at(-1), ['own search 0', now]);
+  assert.equal(again[shared].filter(([q]) => q === 'own search 0').length, 1);
+  assert.deepEqual(rememberYear(again, null, [], now + 400 * DAY), {});
+  // Personas from before round 61 keep only their last-12 list: it still counts, as oldest.
+  assert.deepEqual(yearHistory({ byKey: { k: ['x', 'y'] }, wrote: { k: [['y', 5], ['z', 6]] } }, 'k'), [['x', 0], ['y', 5], ['z', 6]]);
+});

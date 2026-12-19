@@ -323,3 +323,13 @@ Judges who named a place clash dropped from about 8 to 1.
 **Choice.** Pause one persona: it plans no sessions until you resume it, and still retires on schedule. The day's budget is shared, so the others pick up its share and each searches a little more. The Personas page says so, and you can't pause the last running persona (pause Elsewise instead). Not this topic: the topic and its ad labels join your real interests in the list personas stay away from, so no new interest or storyline picks it up and personas that already hold it drop it. It only steers away from a topic. There's no "more of this topic", because decoys the user picks would follow the user's own tastes.
 
 **Lesson.** These are your choices, outside the defaults the judges test. Using them changes what the noise looks like in ways nobody has measured, so neither one went through a judge round.
+
+## 31. Personas avoid a whole year of each other's searches (2026-12-19, round 61)
+
+**Problem.** The test bench and the app remembered past fake searches differently. The bench made the writer drop any search a persona had already made on an interest that year, and any search another persona had made on it, retired personas included. The app avoided only the persona's own last 12 and the last 12 of the personas running at the time. All the judged rounds used the bench's rule, so the app was not the thing that passed them. The bench's rule also left a third of its sittings with nothing to search, which is why we tried the app's rule in the bench.
+
+**Evidence.** We replayed round 54's saved writer answers without the model. Under the bench's old rule, the replay rebuilt all four write files byte for byte. Under the app's rule, empty sittings fell from 33% to 13%. But searches repeating another persona's earlier search rose from 2% to 21%: mostly short brand and product names that a retired persona had already looked up. Analysts found the person's true interests 8 times out of 8, against 4 of 8 for the same answers under the year-long rule.
+
+**Choice.** The app now remembers every persona's searches per interest for a year, retired personas included (written.js `rememberYear`, at most 400 per persona and interest). The writer avoids all of them. The model is still shown only the last 12, and the bench keeps the year-long rule as its default. The searches stay on your device like the activity log already does, and drop off after a year.
+
+**Lesson.** The bench has to do what the app does, and the app has to do what passed the judges. When the two disagree, replay the saved answers both ways before deciding which one to change.
