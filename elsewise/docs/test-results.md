@@ -702,7 +702,7 @@ No knob: the consistency rule's repeat for user B. The same simulated years as r
 | User B, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
 |---|---|---|---|---|---|---|
 | round 52 (S52) | 8 of 8 | 4 of 8 | 18% | 0.63 | 4 of 8 | 4 of 8 |
-| repeat on fresh writes | 6 of 8 | 5 of 8 | 25% | 0.57 | 4 of 8 | 4 of 8 |
+| repeat on fresh writes | 6 of 8 | 5 of 8 | 25% | 0.54 | 4 of 8 | 4 of 8 |
 
 - Judged: all 16 prompts; no judge was stopped by the safety filter.
 - Strict judges: both failures are on draw 7 (J +0.20, just over the line, and J +0.68). The second set aside many tidy topic clusters that fit neither the owner nor each other, among them two unrelated professions in one year, and mixed-topic bursts a minute or two apart; timing played no part.
