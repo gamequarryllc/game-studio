@@ -159,6 +159,7 @@ async function maintainPersonas(settings, data, now) {
         blocked,
         takenNames: s.personas.map((x) => x.name),
         takenArcIds: s.personas.filter((x) => x.arc).map((x) => x.arc.arcId),
+        replacement: (s.retired?.length || 0) > 0, // OWN_ONCE (round 60, off): only install-time personas open on the user's topics
       });
       takeJob(p, (s.freedJobs ||= []));
       takeInterest(p, data, (s.freedInterests ||= []), { now, blocked, avoidLabels, userTopics });

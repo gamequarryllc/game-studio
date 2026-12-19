@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
-import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob, ACCOUNTS, leaveAccounts, takeAccounts, LASTING, leaveInterest, takeInterest, AFTER, oneJobFor, CONCENTRATE } from '../../extension/engine/personas.js';
+import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob, ACCOUNTS, leaveAccounts, takeAccounts, LASTING, leaveInterest, takeInterest, AFTER, oneJobFor, CONCENTRATE, OWN_ONCE } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
 import { planDay, planSession, ownedThreads, FOCUS, HOUR_FIT, ARC, RETURNS, styleHours } from '../../extension/engine/planner.js';
 import { countSitting } from '../../extension/engine/written.js';
@@ -137,6 +137,13 @@ if (args['one-job'] === 'on') WORK.oneJob = true;
 // deeper fake themes: 2-3 interests a persona, no new ones month by month,
 // a third of interest sittings return to interests already sat on.
 if (args.concentrate === 'on') CONCENTRATE.on = true;
+// --own-once on: research only (round 60, personas.js OWN_ONCE). Only the
+// personas made at install open on the user's own topics; replacements don't.
+if (args['own-once'] === 'on') OWN_ONCE.on = true;
+// --tier-tag: analysis only. Each persona row carries the tier of its
+// interest (own, near, medium, far), so the label check can tell fake
+// searches that sit on the user's own topics from the rest.
+const tierTag = !!args['tier-tag'];
 if (args['after-share'] != null) AFTER.share = +args['after-share'];
 if (args['after-half'] != null) AFTER.halfLifeDays = +args['after-half'];
 // --interests A-B: research only. Interests a persona starts with (app: 5-12).
@@ -199,7 +206,7 @@ for (let k = 0; k < installs; k++) {
     }
     personas = personas.filter((p) => !isRetired(p, dayStart));
     while (personas.length < count) {
-      const np = generatePersona(data, { now: dayStart, seed: rng.int(1, 2 ** 30), blocked, takenNames: personas.map((p) => p.name), timeZone, homeCity, userTopics, userAgeBand: args['age-band'] });
+      const np = generatePersona(data, { now: dayStart, seed: rng.int(1, 2 ** 30), blocked, takenNames: personas.map((p) => p.name), timeZone, homeCity, userTopics, userAgeBand: args['age-band'], replacement: retired.length > 0 });
       takeJob(np, freedJobs);
       installJob = oneJobFor(np, data, installJob);
       if (accountsOn) takeAccounts(np, freedAccounts);
@@ -251,7 +258,7 @@ for (let k = 0; k < installs; k++) {
           const clicks = sampleSerpClicks(rng);
           const ranks = Array.from({ length: clicks }, () => pickRank(rng, MODEL.rankWeights.length) + 1);
           const dwell = ranks.map(() => sampleDwellSeconds(rng, { speed: p.habits.readSpeed }));
-          lines.push(JSON.stringify({ source: 'persona', user: `${install}:${p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell, label: plan.label, persona: `${p.name}, ${p.age}, ${p.lifeStage}`, names: (p.learned?.[plan.learnKey] || []).map((x) => x.term).slice(0, 6), ...(plan.stage === 'work' ? { stage: 'work' } : {}), ...(plan.stage === 'after' ? { stage: 'after', afterOf: plan.afterOf } : {}), ...(p.carried?.[plan.learnKey] ? { thread: lineOf[p.carried[plan.learnKey]] } : {}), ...(schedule ? { style: wording(userStyle) } : {}) }));
+          lines.push(JSON.stringify({ source: 'persona', user: `${install}:${p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell, label: plan.label, persona: `${p.name}, ${p.age}, ${p.lifeStage}`, names: (p.learned?.[plan.learnKey] || []).map((x) => x.term).slice(0, 6), ...(plan.stage === 'work' ? { stage: 'work' } : {}), ...(plan.stage === 'after' ? { stage: 'after', afterOf: plan.afterOf } : {}), ...(p.carried?.[plan.learnKey] ? { thread: lineOf[p.carried[plan.learnKey]] } : {}), ...(schedule ? { style: wording(userStyle) } : {}), ...(tierTag ? { tier: p.interests.find((i) => `topic:${i.topicId}` === plan.learnKey)?.tier || plan.stage || 'arc' } : {}) }));
           // Same steps as the runtime: type the query, scan the results page
           // (engine.js: 35% of a dwell, at least 3 s), then for each click a
           // page load, the read, and Back.

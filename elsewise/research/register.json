@@ -2807,6 +2807,30 @@
         }
       ],
       "added": "2026-12-19"
+    },
+    {
+      "id": "own-once",
+      "area": "Persona behaviour",
+      "finding": "A label check of user A's simulated years (draws 3, 5, 7, 9, every fake search tagged with the tier of its interest; aggregate only) found the own start (each new persona opening on one or two of the user's own topics, ALT_SELF.ownStart) makes about 5% of fake searches but 23% of the fake searches that land inside the user's real themes; 60-100% of those per year come from personas that replaced a retired one months after install. In 26 of 67 analyst answers for user A an item led by such searches was listed, 25 of them in the top five: the analyst named a real interest through fake searches, which the gate rule counts as a miss. Counting those items as found lowers passes from 30 to 23 of 67.",
+      "ourValue": "Round 60 candidate (personas.js OWN_ONCE, off until judged): only the personas made when the account starts open on the user's topics; a persona that replaces a retired one starts on its near interests (ALT_SELF.startDays.near). Its own-start draws still happen, so the rest of the persona is unchanged. In simulation (user A, 16 draws) own-topic searches fall from 5.9% to 1.3% of fake searches; total fake volume is unchanged within draw noise (0.98x).",
+      "kind": "tuning",
+      "sources": [],
+      "verified": "Aggregate figures computed 2026-12-19 from simulated years (analysis/harness/simulate.mjs --tier-tag) joined with the round 44-57 judge answers (scratch only; nothing from the owner's history is kept in the repo).",
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "export const OWN_ONCE"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "replacement:"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--own-once"
+        }
+      ],
+      "added": "2026-12-19"
     }
   ]
 }

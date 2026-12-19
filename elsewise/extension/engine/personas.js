@@ -354,6 +354,23 @@ export const AFTER = { on: false, share: 0.3, halfLifeDays: 90 };
 export const CONCENTRATE = { on: false, interests: [2, 3], returnsStray: 0.3 };
 
 /**
+ * Round 60 knob (research, off until judged): the own start only at install.
+ * Every persona opens on one or two of the user's own topics (ALT_SELF.ownStart),
+ * including each persona that replaces a retired one months later. A check of
+ * user A's simulated years with every search tagged by tier found the own
+ * start makes 5% of fake searches but 23% of the fake searches that land
+ * inside the user's real themes, most of them (60-100% per year) from
+ * replacement personas; in 26 of 67 analyst answers an item led by such
+ * searches was listed, mostly in the top five. A real theme that comes back
+ * at full strength each time a persona is replaced reads as the owner's,
+ * which is the opposite of masking. With the knob on, only the personas made
+ * when the account starts open on the user's topics; a replacement starts on
+ * its near interests (ALT_SELF.startDays.near), so the account as a whole
+ * still starts on the user and drifts away. The numbers are ours.
+ */
+export const OWN_ONCE = { on: false };
+
+/**
  * Storylines this account has lived recently: any live persona's current or
  * past storyline, and those of personas retired within ALT_SELF.arcRepeatDays.
  * retired: [{ retiredAt, pastArcs }] (engine.js slim()).
@@ -558,7 +575,10 @@ export function generatePersona(data, opts = {}) {
   // CONCENTRATE (round 59) leaves the own start's share of a new persona's
   // attention as it was: with fewer other interests the seed weighs less.
   const ownWeight = CONCENTRATE.on ? nInterests / ((ALT_SELF.interests[0] + ALT_SELF.interests[1]) / 2) : 1;
-  const seeds = ownPool.slice(0, nOwn).map((t) => ({ topicId: t.id, weight: ownWeight, tier: 'own', startAt: now, fadeEndAt: now + rng.int(...ALT_SELF.ownStart.fadeDays) * DAY }));
+  let seeds = ownPool.slice(0, nOwn).map((t) => ({ topicId: t.id, weight: ownWeight, tier: 'own', startAt: now, fadeEndAt: now + rng.int(...ALT_SELF.ownStart.fadeDays) * DAY }));
+  // OWN_ONCE (round 60): a persona that replaces a retired one skips the own
+  // start (drawn anyway, so the rest of the persona is the same).
+  if (OWN_ONCE.on && opts.replacement) seeds = [];
   // Something to search on day one: the earliest interest starts now.
   const first = interests.reduce((a, b) => (b.startAt < a.startAt ? b : a), interests[0]);
   if (first && !seeds.length) first.startAt = now;

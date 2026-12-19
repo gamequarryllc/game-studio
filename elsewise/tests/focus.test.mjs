@@ -369,3 +369,33 @@ test('concentrate (round 59 knob): off changes nothing; on, a persona keeps 2-3 
   }
   assert.deepEqual(generatePersona(data, { now, seed: 7, blocked }), before, 'knob off again: same persona');
 });
+
+test('own once (round 60 knob): off changes nothing; on, only install-time personas open on the user\'s topics', async () => {
+  const { OWN_ONCE } = await import('../extension/engine/personas.js');
+  assert.equal(OWN_ONCE.on, false, 'off in the app until judged');
+  const userTopics = ['home-diy'];
+  const owns = (p) => p.interests.filter((i) => i.tier === 'own').length;
+  const before = [];
+  let seeded = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const p = generatePersona(data, { now, seed, blocked, userTopics, replacement: true });
+    assert.deepEqual(p, generatePersona(data, { now, seed, blocked, userTopics }), 'knob off: the replacement flag changes nothing');
+    before.push(p);
+    if (owns(p)) seeded++;
+  }
+  assert.ok(seeded >= 5, 'knob off: replacements open on the user\'s topic too');
+  OWN_ONCE.on = true;
+  try {
+    for (let seed = 1; seed <= 20; seed++) {
+      const install = generatePersona(data, { now, seed, blocked, userTopics });
+      const repl = generatePersona(data, { now, seed, blocked, userTopics, replacement: true });
+      assert.equal(owns(install), owns(before[seed - 1]), `seed ${seed}: install persona keeps the own start`);
+      assert.equal(owns(repl), 0, `seed ${seed}: replacement opens on the user's topic`);
+      assert.equal(repl.retireAt, install.retireAt, `seed ${seed}: the rest of the persona is the same`);
+      assert.ok(repl.interests.some((i) => i.startAt === now), `seed ${seed}: something to search on day one`);
+    }
+  } finally {
+    OWN_ONCE.on = false;
+  }
+  assert.deepEqual(generatePersona(data, { now, seed: 7, blocked, userTopics, replacement: true }), before[6], 'knob off again: same persona');
+});
