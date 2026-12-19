@@ -13,9 +13,9 @@ export const VOLUME = {
     max: null, // only the fixed daily caps, from day one
   },
   // Variance-to-mean ratio of searches per day when there is no history to
-  // measure (assumption; one volunteer measured 3.6 over 90 days, 5.6 over a
-  // year). Capped so a few huge days in someone's history can't make the
-  // noise all-or-nothing.
+  // measure (assumption; one volunteer measured several times Poisson's over
+  // 90 days, more over a year). Capped so a few huge days in someone's
+  // history can't make the noise all-or-nothing.
   dispersion: 3,
   maxDispersion: 8,
   meanSearchesPerSession: 1.5, // Jansen et al.: 72% one query, 16% two, 12% three or more
@@ -28,7 +28,7 @@ export const VOLUME = {
   follow: { on: false, days: 14, floor: 0.1, cap: 2 },
   // Round 37 knob (research, off until judged). Judges keep naming a steady
   // fake stream that runs at the same rate in every window; in round 31's
-  // judge views 68-70% of weeks held none of the owner's searches against
+  // judge views most weeks held none of the owner's searches against
   // 2-4% for the fakes. With 'on', the noise has its own active and quiet
   // weeks: a two-state chain over weeks since install, at the user's own
   // share of active weeks and run length, measured locally before install

@@ -21,9 +21,10 @@ export const ALT_SELF = {
   maxActiveArcs: 2, // storylines running at once across all personas (round 7, tuning)
   // Days after creation an interest of each tier starts.
   startDays: { near: [0, 4], medium: [4, 21], far: [14, 45] },
-  // Alex decided 2026-12-06: personas start on the user's own interests (as
-  // read on the device) and drift away from them. Round 16's judges kept
-  // flagging hobbies "with no link to anything the owner searched before".
+  // The project decided 2026-12-06: personas start on the user's own
+  // interests (as read on the device) and drift away from them. Round 16's
+  // judges kept flagging hobbies "with no link to anything the owner
+  // searched before".
   // Each persona opens with 1-2 of the user's topics at full weight, which
   // fade to nothing over 3-8 weeks while near, then medium and far interests
   // ramp in and new ones grow out of them. Early on this adds weight to the
@@ -78,11 +79,11 @@ export function ruledOutGroups(data, arcIds) {
 
 /**
  * Personas have a job (round 40, kept). Every analyst since
- * round 25 found the owner through their work searches (troubleshooting,
- * tools, rules and incidents in their field, in weekday bursts), while the
- * personas' catalogue is hobbies and shopping and planDay even made them
- * search less at work. With the knob on, an employed persona holds one job
- * (work.json, weighted by US employment) and on some workdays a burst of its
+ * round 25 found the owner through their work searches (in weekday
+ * bursts), while the personas' catalogue is hobbies and shopping and
+ * planDay even made them search less at work. With the knob on, an
+ * employed persona holds one job (work.json, weighted by US employment)
+ * and on some workdays a burst of its
  * sittings falls in its work hours; a sitting in work hours on a weekday is
  * mostly about the job. days, perDay and atWork are our assumptions.
  * Round 40, user A (12-month view, written on the VM): mask 6 of 8 against

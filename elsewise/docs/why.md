@@ -157,7 +157,7 @@ No ad clicks (that's ad fraud), no purchases, sign-ups or form filling, no solvi
 
 **Problem.** The first spec ran 3 to 6 personas (default 4) on the idea that more storylines make more confusion. All personas share one daily budget, so every extra persona means fewer searches for each one. Alex asked for every mixing variable to be measured instead of guessed.
 
-**Evidence.** Round 21 sweep: two-thirds fake share, 90 days, searches written by the on-device model, a strict judge (spot the fakes) and an analyst judge (name the real interests), Alex-style and new-user styles, several persona draws each:
+**Evidence.** Round 21 sweep: two-thirds fake share, 90 days, searches written by the on-device model, a strict judge (spot the fakes) and an analyst judge (name the real interests), volunteer-style and new-user styles, several persona draws each:
 
 | Personas | Hide (strict judge passes) | Mask (analyst misses the real interests) |
 |---|---|---|
@@ -178,7 +178,7 @@ Hiding holds at every count. Masking gets worse with each persona added: each fa
 
 **Problem.** Two settings shape how personas change over a year: how fast their interests drift, and how long each persona lives before a new one takes over. Both were first guesses. Alex asked for each to be tested on a 12-month view, one at a time, so the results can't get tangled.
 
-**Evidence.** Round 22 froze the code, reran the current settings as a baseline, and changed one thing per arm. 2 personas, two-thirds fake share, a full year, Alex-style and new-user styles, two persona draws each, 16 judges per arm:
+**Evidence.** Round 22 froze the code, reran the current settings as a baseline, and changed one thing per arm. 2 personas, two-thirds fake share, a full year, volunteer-style and new-user styles, two persona draws each, 16 judges per arm:
 
 | Setting | Hide (strict judge passes) | Mask (analyst misses the real interests) |
 |---|---|---|
@@ -275,7 +275,7 @@ Judges who named a place clash dropped from about 8 to 1.
 
 ## 26. Personas have a job (2026-12-14, round 40)
 
-**Problem.** People who study a search history to find the real person behind it kept finding our test user through their work: troubleshooting, tools, rules and incidents in their field, searched in weekday bursts. Elsewise's personas had hobbies and shopping but no working life, and they even searched less during work hours. Eight small changes to timing, wording and recurrence (rounds 31-39) never moved this.
+**Problem.** People who study a search history to find the real person behind it kept finding our test user through their work searches, in weekday bursts. Elsewise's personas had hobbies and shopping but no working life, and they even searched less during work hours. Eight small changes to timing, wording and recurrence (rounds 31-39) never moved this.
 
 **Evidence.** Round 40 gave each employed persona one steady job, picked in proportion to how many Americans work in each field, with some of its weekday sittings in work hours about that job. Analyst judges then missed the person's true interests 6 of 8 times, against 4 of 8 before. On average only 1 of their top 5 "true interests" was real, against 2.5, and in several runs a persona's work was ranked as the person's real work. Strict judges still missed the fakes in 5 of 7 tries, against 23 of 24; the misses came from one persona draw.
 

@@ -27,9 +27,9 @@ export const REFIND = {
   // written searches (12-month view, 32 judges each): hide 13/16 both, mask
   // 5/16 on vs 6/16 off (stricter rule 4/16 vs 8/16), so they went off.
   // Round 46 (judge set v1.1, with jobs and account checks, user A): the
-  // owner repeated earlier searches 16% of the time in the judges' view, the
-  // personas 4%. Re-finds on: hide 7/7, mask 6/8 against 3/7 (rank AUC 0.54
-  // against 0.63). On again. Control: type.mjs --no-refind.
+  // owner repeated earlier searches far more often in the judges' view than
+  // the personas (4%). Re-finds on: hide 7/7, mask 6/8 against 3/7 (rank
+  // AUC 0.54 against 0.63). On again. Control: type.mjs --no-refind.
   on: true,
   minGapDays: 2, // within a day or two a repeat is the same errand (Teevan et al. 2007)
   shortWords: 2, // a navigational repeat is a name or two
@@ -225,8 +225,8 @@ export function planDay(persona, dayStart, rng, { intensity = 1, isWeekend = fal
     }
   }
   // Round 22: with the persona's own day shape, persona searches still sat
-  // in other hours than the owner's (hour-of-day distance 0.41-0.48; none
-  // after midnight for an owner with a fifth of their activity then), and a
+  // in other hours than the owner's (hour-of-day distance 0.41-0.48; almost
+  // none late at night for an owner often active then), and a
   // year-long judge said so. Blend in the user's own hour shares directly.
   if (Array.isArray(hours) && hours.length === 24 && HOUR_FIT.follow > 0) {
     const sum = slots.reduce((a, [, w]) => a + w, 0) || 1;
@@ -259,10 +259,11 @@ export function planDay(persona, dayStart, rng, { intensity = 1, isWeekend = fal
 
 /**
  * Round 7: searches at hours the user is never online gave personas away
- * (an AI judge spotted 5-7 am searches from a late riser). With the user's
- * own hour-of-day profile (userStyle.hourProfile, from local history before
- * install), each slot is weighted by how active the user is then, smoothed
- * over neighbouring hours, with a small floor so no hour is impossible.
+ * (an AI judge spotted searches in hours the owner is inactive). With the
+ * user's own hour-of-day profile (userStyle.hourProfile, from local history
+ * before install), each slot is weighted by how active the user is then,
+ * smoothed over neighbouring hours, with a small floor so no hour is
+ * impossible.
  */
 export const HOUR_FIT = { floor: 0.05, offDay: 0.5, offDayMin: 0.25, follow: 0.7, userFloor: 0, source: 'all' };
 
@@ -270,8 +271,8 @@ export const HOUR_FIT = { floor: 0.05, offDay: 0.5, offDayMin: 0.25, follow: 0.7
  * Round 27 knob: which of the user's hour profiles persona searches follow.
  * 'all' = every page visited (the profile so far); 'searches' = the user's own
  * searches, when there are at least SEARCH_HOURS_MIN of them, else 'all'.
- * Round 26's judges caught user A's persona searches at 2-6 a.m.: the
- * owner's own searches never fell between 1 and 11 a.m., but some page
+ * Round 26's judges caught user A's persona searches at night: the
+ * owner's own searches never fell in those hours, but some page
  * visits did, and search history shows searches. Round 27 (user A, 16
  * judges): 'searches' hid 1/8 against 5/8 and masked 2/8 against 1/8, so
  * 'all' stays.

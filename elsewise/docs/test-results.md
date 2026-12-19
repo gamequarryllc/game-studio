@@ -169,11 +169,11 @@ One knob: the moving storyline either goes to a named city anywhere in the US (a
 - Decision: nearby is the default from now on (ALT_SELF.moveRange). Better on hide and on both mask rules. Judges naming a place clash fell from about 8 of 32 to 1 (a home-buying storyline whose written searches named another city).
 - Gate: user B now passes hide (8 of 8) and the stricter mask rule (7 of 8), with the analyst rule at 5 of 8. User A is the gap: hide 5 of 8, mask 1 of 8.
 - Tells the judges named this round:
-  - user A: persona themes searched between about 2 and 6 a.m., hours the owner doesn't search in the judged year (the persona hours follow user A's 90-day profile, which has a few searches at those hours)
+  - user A: persona themes searched in night hours the owner doesn't search in the judged year (the persona hours follow user A's 90-day profile, which has a few searches at those hours)
   - a steady fake stream in months and on holidays when the owner is silent
   - near-identical site names in one theme (three spellings of the same moving site)
   - analysts still anchored on the owner's own distinctive searches and on interests that come back all year
-- Found while reading this round: the product re-finds a persona's own earlier searches at the user's own repeat share (since round 20), but the 12-month bench has typed persona searches with re-finds off since round 21. Persona searches repeat 3 to 7% of the time in the bench against the owner's 12 to 15%.
+- Found while reading this round: the product re-finds a persona's own earlier searches at the user's own repeat share (since round 20), but the 12-month bench has typed persona searches with re-finds off since round 21. Persona searches repeat 3 to 7% of the time in the bench against a clearly higher share for the owner.
 - Next (round 26): one knob, re-finds on as the product ships them, against this round's nearby arm as the baseline. It reuses the same written searches, so the desktop isn't needed.
 
 ### Round 26 (2026-12-07, frozen at b80ec29): re-finds on or off
@@ -184,35 +184,35 @@ One knob: whether personas now and then look up one of their own earlier searche
 | Off (baseline, round 25 nearby) | 13 of 16 | 6 of 16 | 8 of 16 | 5/8, 8/8 | 1/8, 5/8 |
 | On (as the product shipped) | 13 of 16 | 5 of 16 | 4 of 16 | 7/8, 6/8 | 1/8, 4/8 |
 
-- Persona searches repeated an earlier search 8 to 21% of the time with re-finds on, 3 to 7% with them off (the owner: 12 to 15%). User B's style had a 22% repeat share measured from only 7 searches.
+- Persona searches repeated an earlier search 8 to 21% of the time with re-finds on, 3 to 7% with them off (the owner's share fell inside the re-finds range). User B's style had a high repeat share measured from only a handful of searches.
 - Decision: re-finds off in the product (REFIND.on = false). They didn't help hiding, masking was no better (worse on the stricter rule), and every 12-month round so far passed or failed with them off, so off is the tested setting. The mechanism stays as a research setting.
-- Tells the judges named: user A's persona searches between about 2 and 6 a.m. (the owner's own searches in user A's 90-day window never fall between 1 and 11 a.m.; the night hours come from page visits, not searches), and a fake stream that runs on through months when the owner is silent.
+- Tells the judges named: user A's persona searches in night hours the owner doesn't search (the owner's own searches in user A's 90-day window never fall in those hours; the night hours come from page visits, not searches), and a fake stream that runs on through months when the owner is silent.
 - Next (round 27): one knob, persona search hours follow the hours of the user's own searches when there are enough of them, instead of all page visits.
 
 ### Round 27 (2026-12-07, frozen at dc17633): persona search hours
-One knob: persona search times follow the hours of the user's own searches (when there are at least 20) instead of every page the user visited. Only user A changes: user B's style has 7 searches, so its arm is identical to the baseline. Baseline: round 25's nearby arm (re-finds off). Draws 3, 5, 7, 9, 16 judges.
+One knob: persona search times follow the hours of the user's own searches (when there are at least 20) instead of every page the user visited. Only user A changes: user B's style has too few searches for that, so its arm is identical to the baseline. Baseline: round 25's nearby arm (re-finds off). Draws 3, 5, 7, 9, 16 judges.
 
 | Hours followed (user A) | Hide | Mask | Mask, stricter rule |
 |---|---|---|---|
 | Every page visited (baseline) | 5 of 8 | 1 of 8 | 1 of 8 |
 | The user's own searches | 1 of 8 | 2 of 8 | 1 of 8 |
 
-- Persona searches between 2 and 7 a.m. fell from 11-17% to 0-1%, and no judge named night hours. But the strict judges caught the fakes far more often, naming the steady drip of clean brand names every few days and out-of-date product names.
+- Persona searches in hours the owner is inactive fell from 11-17% to 0-1%, and no judge named night hours. But the strict judges caught the fakes far more often, naming the steady drip of clean brand names every few days and out-of-date product names.
 - Decision: keep following every page visited (HOUR_FIT.source = 'all').
-- Why user B masks and user A doesn't: the personas start on the topics the app reads from the user's history, then drift to topics next to them. User B's style had one topic, programming, so its personas lived next to the owner's real tech interests (programming, PC gaming, 3D printing, AI tools, cybersecurity), and analysts couldn't single out the real core. User A's 90-day window had 32 searches that matched no topic and 24 page titles, so only personal finance passed the 3-title rule; its personas drifted into consumer and finance themes, and analysts found the owner's tech core on its own.
-- Next (round 28), a structural change instead of another tell fix: for a thin history, a topic needs fewer page titles (1 under 50 titles, 2 under 150, else 3). User A's style then reads personal finance, cybersecurity, programming and home networking.
+- Why user B masks and user A doesn't: the personas start on the topics the app reads from the user's history, then drift to topics next to them. User B's style had one topic, one of the owner's core topics, so its personas lived next to the owner's real interests, and analysts couldn't single out the real core. User A's thin 90-day window had a few dozen searches that matched no topic and few page titles, so only one topic, outside the owner's core, passed the 3-title rule; its personas drifted into consumer themes next to it, and analysts found the owner's core on its own.
+- Next (round 28), a structural change instead of another tell fix: for a thin history, a topic needs fewer page titles (1 under 50 titles, 2 under 150, else 3). User A's style then reads that topic plus three of the owner's core topics.
 
 ### Round 28 (2026-12-07, frozen at 612bd57): more topics for a thin history
-One knob, a structural one: for a thin history a topic needs fewer page titles (1 under 50 titles, 2 under 150, else 3), so the personas start next to more of the user's own interests. Only user A changes: its style then reads personal finance, cybersecurity, programming and home networking instead of personal finance alone. The writer is unchanged. Baseline: round 25's nearby arm. Draws 3, 5, 7, 9, 16 judges.
+One knob, a structural one: for a thin history a topic needs fewer page titles (1 under 50 titles, 2 under 150, else 3), so the personas start next to more of the user's own interests. Only user A changes: its style then reads three of the owner's core topics as well as the one topic it read before. The writer is unchanged. Baseline: round 25's nearby arm. Draws 3, 5, 7, 9, 16 judges.
 
 | Topics read (user A) | Hide | Mask | Mask, stricter rule |
 |---|---|---|---|
 | 3 titles per topic (baseline) | 5 of 8 | 1 of 8 | 1 of 8 |
 | Fewer titles for a thin history | 1 of 8 | 0 of 8 | 0 of 8 |
 
-- The analysts credited the personas' new tech searches (home network gear, security tools) to the owner, which made the owner's real tech core easier to read, not harder. The other persona themes still read as tidy brand-name shopping trips at late hours, and the strict judges caught them (J 0.07 to 0.94, one pass).
+- The analysts credited the personas' new searches on topics next to the owner's own to the owner, which made the owner's real core easier to read, not harder. The other persona themes still read as tidy brand-name shopping trips at late hours, and the strict judges caught them (J 0.07 to 0.94, one pass).
 - Decision: rejected. A topic still needs 3 page titles (TOPIC_MATCH.adaptive stays off; the setting stays for research).
-- Found while planning the next round: the app re-reads the user's style every 30 days, and for a history with under 50 searches from before install it also counts the user's own searches since install (register: pace-after-install). Chrome keeps about 90 days of history, so after about three months every user's style comes from their own searches since install. The 12-month bench has used one fixed style for the whole year. User A's fixed style comes from a 90-day window whose activity leans late at night (about 47% between 9 p.m. and midnight), while the owner's activity in most other 90-day windows of the judged year is mostly daytime (55 to 69% between 9 a.m. and 5 p.m.), and the owner's own search rate swings from near zero for months to bursts.
+- Found while planning the next round: the app re-reads the user's style every 30 days, and for a history with under 50 searches from before install it also counts the user's own searches since install (register: pace-after-install). Chrome keeps about 90 days of history, so after about three months every user's style comes from their own searches since install. The 12-month bench has used one fixed style for the whole year. User A's fixed style comes from a 90-day window whose activity leans late at night, while the owner's activity in most other 90-day windows of the judged year is mostly daytime, and the owner's own search rate swings from near zero for months to bursts.
 - Next (round 29): one knob, the bench re-reads the style every 30 days the way the app does, instead of keeping the install-day style all year.
 
 ### Gap finder, first run (2026-12-07): round 25's nearby arm, the current baseline
@@ -221,8 +221,8 @@ Pooled over each user's 8 analyst prompts. Shares of searches, real against fake
 | Trait | Real | Fake, user A | Gap A | Fake, user B | Gap B |
 |---|---|---|---|---|---|
 | Fake searches in months the owner is near silent (owner: share of own searches there) | 2% | 57% | 1.40 | 58% | 1.41 |
-| Searches between 9 a.m. and 5 p.m. | 57% | 13% | 0.97 | 31% | 0.52 |
-| Searches between 2 and 9 a.m. | 0% | 13% | 0.74 | 2% | 0.29 |
+| Searches in daytime hours | over half | 13% | 0.97 | 31% | 0.52 |
+| Searches in hours the owner is inactive | none | 13% | 0.74 | 2% | 0.29 |
 | Words used only once in the whole history | 64% | 31% | 0.67 | 36% | 0.57 |
 | A capital letter inside the search | 9% | 0% | 0.55 | 0% | 0.62 |
 | All lower case | 88% | 97% | 0.36 | 100% | 0.70 |
@@ -243,9 +243,9 @@ One knob: the bench re-reads the user's style every 30 days as the app does, so 
 | Re-read every 30 days | 0 of 8 | 0 of 8 | 0 of 8 |
 
 - Judge noise: the same 8 baseline prompts passed 5 of 8 strict judges the first time and 2 of 8 the second. A single 8-judge result can be off by three; the pooled 7 of 16 is the better estimate.
-- Re-reading moved user A's personas toward the owner's own job-hunting topic from April and changed their wording month to month; the judges still caught them and the analysts still found the owner's core.
-- Gap finder (round 29 arm, user A): the same top gaps as the baseline (fake searches in the owner's quiet months 57% against 2%, daytime searches 13% against 57%, words used once 30% against 64%), plus more digits (20% against 4%).
-- Judges' reasons: the owner's messy, human signals (half-typed site names, typos fixed a minute later, bursty sessions, local places); a steady drip of one to three searches every few days that starts at install; tidy consumer storylines the owner never touches; made-up or out-of-date products and version numbers that keep climbing; persona searches between 1 and 6 a.m.
+- Re-reading moved user A's personas toward one of the owner's own later topics and changed their wording month to month; the judges still caught them and the analysts still found the owner's core.
+- Gap finder (round 29 arm, user A): the same top gaps as the baseline (fake searches in the owner's quiet months 57% against 2%, daytime searches 13% against over half, words used once 30% against 64%), plus more digits (20% against 4%).
+- Judges' reasons: the owner's messy, human signals (half-typed site names, typos fixed a minute later, bursty sessions, local places); a steady drip of one to three searches every few days that starts at install; tidy consumer storylines the owner never touches; made-up or out-of-date products and version numbers that keep climbing; persona searches in hours the owner is inactive.
 - Decision: rejected. A style value the app measured once is now kept for good, as in every judged round; a re-read only fills in what was never measured (for example a browser with no searches before install).
 
 ### Round 30 (2026-12-07, frozen at 0971f47, rerun at 59b4487): the fake amount follows the user's own last two weeks
@@ -270,20 +270,20 @@ One knob, the style learner's first: now and then a persona session opens with t
 | None (baseline, judged twice) | 7 of 16 | 1 of 8 | 1 of 8 |
 | At the user's own share | 8 of 8 | 4 of 8 | 2 of 8 |
 
-- Gap finder: searches of 3 letters or fewer, owner 11.8%, fakes 5.5% before and 10.8% after. The other top gaps are unchanged: fake searches in the owner's quiet months (57% against 2%), daytime searches (12% against 57%), words used once (34% against 64%), capitals inside a word (0.1% against 9%), repeats of an earlier search (27% against 13%).
+- Gap finder: searches of 3 letters or fewer, owner 11.8%, fakes 5.5% before and 10.8% after. The other top gaps are unchanged: fake searches in the owner's quiet months (57% against 2%), daytime searches (12% against over half), words used once (34% against 64%), capitals inside a word (0.1% against 9%), repeats of an earlier search (27%, well above the owner's).
 - Strict judges: every one scored at or below zero (they flagged at most one persona line each). Several named half-typed starts inside persona topics, such as a few letters followed by a school or a smart-home brand, as proof those topics were real. What they flagged instead were a handful of the owner's own bare, capitalised one-word searches.
 - Analyst judges: half-typed starts and typos now appear in nearly every topic, so two said they could not use them and ranked topics by how long they last across the year, how specific and personal the wording is (questions, search operators, quoted names, work incidents), and how well they fit one life story. The fakes they set aside were clean lists of competing brand or site names with no follow-up.
 - Decision: kept. FRAGMENTS is on; it acts only with the user's own measured share. Next: the bench now keeps written repeats the app would drop (the app skips a search the persona made in the last 90 days, beyond the user's repeat share; the bench did not), the likely cause of the repeat gap.
 
 ### Round 32 (2026-12-07, frozen at e2a9d13): searches in one sitting spaced like the user's own
-Gap finder fix first: persona traits were pooled across draws, so the same search in two draws counted as a repeat and sessions from different draws interleaved. Measured per prompt, the fakes repeat less than the owner (3% against 13%), not more, and use as many different words. With that fixed, the biggest gap left that the app can fairly copy was time between searches in one sitting: fakes 1.6 minutes apart on average (median 0.8), the owner 4.9 (median 3.0, about the same in the 90-day window the app reads). One knob (research, off): gaps drawn from the user's own measured spread. Same written sessions as round 31; with the knob off, typed files and prompts are byte-identical to round 31's, whose judged results are the baseline. User A only. Draws 3, 5, 7, 9.
+Gap finder fix first: persona traits were pooled across draws, so the same search in two draws counted as a repeat and sessions from different draws interleaved. Measured per prompt, the fakes repeat less than the owner (3%, well under the owner's share), not more, and use as many different words. With that fixed, the biggest gap left that the app can fairly copy was time between searches in one sitting: fakes 1.6 minutes apart on average (median 0.8), the owner 4.9 (median 3.0, about the same in the 90-day window the app reads). One knob (research, off): gaps drawn from the user's own measured spread. Same written sessions as round 31; with the knob off, typed files and prompts are byte-identical to round 31's, whose judged results are the baseline. User A only. Draws 3, 5, 7, 9.
 
 | Time between searches (user A) | Hide | Mask | Mask, stricter rule |
 |---|---|---|---|
 | As simulated (baseline, round 31) | 8 of 8 | 4 of 8 | 2 of 8 |
 | The user's own spread | 7 of 8 | 2 of 8 | 1 of 8 |
 
-- Gap finder: the spacing gap closed (fakes 4.7 minutes, owner 4.9). Top gaps left: fakes in the owner's quiet months, daytime hours (12% against 57%, the 90-day window the app reads is mostly late-night), searches between 2 and 8 a.m. (15% against 0%), capitals inside a search (0.1% against 9%).
+- Gap finder: the spacing gap closed (fakes 4.7 minutes, owner 4.9). Top gaps left: fakes in the owner's quiet months, daytime hours (12% against over half, the 90-day window the app reads is mostly late-night), searches in hours the owner is inactive (15%), capitals inside a search (0.1% against 9%).
 - Judges' reasons: typo-and-fix pairs and half-typed starts inside the owner's topics, topics that come back across many months, oddly specific queries, and topics that link to each other. The fakes they set aside: short, tidy runs of well-known brand names with no typos and no follow-up. One analyst called some fake topics "evenly spaced"; the one strict judge that caught fakes saw topic strands that never mix with the owner's other topics, never come back, and keep to the afternoon and evening.
 - Decision: rejected. PACE stays off; spacing alone does not move the judges.
 
@@ -296,7 +296,7 @@ One knob: while a persona has a life-event storyline running, the share of its s
 | 0.3 | 2 of 8 | not run |
 
 - Hide fell so far (four strict judges caught 50 to 99% of the fakes) that the 8 analyst runs and user B's writes were not judged, to save judge usage.
-- Judges' reasons: with fewer storylines the personas spread over about two dozen generic hobby topics, each a shallow run of one to three brand or site names that recurs for months without ever going deeper, while the owner's interests deepen. They saw a second, steady stream from install on that never overlaps the owner's dense bursts and is the only one active between 1 and 8 a.m. Several read the half-typed starts as camouflage this time: a few letters of one persona word, then an unrelated persona search.
+- Judges' reasons: with fewer storylines the personas spread over about two dozen generic hobby topics, each a shallow run of one to three brand or site names that recurs for months without ever going deeper, while the owner's interests deepen. They saw a second, steady stream from install on that never overlaps the owner's dense bursts and is the only one active in hours the owner is inactive. Several read the half-typed starts as camouflage this time: a few letters of one persona word, then an unrelated persona search.
 - Gap finder: topic recurrence 60 or more days apart rose slightly (fakes 10.7% against 9.6%; owner 17.3%); the other gaps were unchanged.
 - Decision: rejected. ARC.share stays 0.6. Round 34 tries the other side, 0.8.
 
@@ -310,7 +310,7 @@ One knob, the other side of round 33: ARC.share 0.8, so storylines took roughly 
 
 - Hide held (all 8 strict judges at J -0.06 to +0.06), but mask got worse: 7 of 8 analysts put two or more of the owner's real interests in their top five.
 - Analysts' reasons: they anchored on queries too specific for a generator to invent and on topics that come back over months and get more specific, then ranked everything else by how well it fits that one life. More storyline time gave them more tidy bursts (several competing brands or sites for one life event within days, never revisited), which they set aside as decoys. Several also used half-typed starts and typo-then-fix pairs on both sides, so those no longer separate real from fake.
-- Gap finder: unchanged in kind. The largest gaps are persona searches in months when the owner barely searched, daytime hours (owner 57%, fakes 13%), 2-8 a.m. (owner 0%, fakes 15%), minutes between searches in a sitting (4.9 against 1.7) and capitals inside words.
+- Gap finder: unchanged in kind. The largest gaps are persona searches in months when the owner barely searched, daytime hours (owner over half, fakes 13%), hours the owner is inactive (fakes 15%), minutes between searches in a sitting (4.9 against 1.7) and capitals inside words.
 - Decision: rejected. ARC.share stays 0.6, now swept on both sides.
 
 ### Round 35 (2026-12-07, frozen at 35b1684): the writer gets the style the app was sending
@@ -322,8 +322,8 @@ Not a new idea but a fidelity check. The app handed the on-device writer the ble
 | blend the app was sending | 7.7% | 5 of 8 | not run |
 
 - For this terse user the blend changed little else: one-word share 0.65 against 0.64, words per search 1.52 both, no questions either way (the writer's prompt for terse users rules them out).
-- The three strict judges that caught the fakes (J 0.85-0.86) gave the usual reasons (a steady second stream from January, rotating tidy brand lists, searches between 1 and 7 a.m., copied half-typed starts and typos) and one added lone capitalised everyday words.
-- Gap finder: unchanged (persona searches in the owner's near-silent months, daytime hours, 2-8 a.m., minutes between searches, capitals inside words).
+- The three strict judges that caught the fakes (J 0.85-0.86) gave the usual reasons (a steady second stream from January, rotating tidy brand lists, searches in hours the owner is inactive, copied half-typed starts and typos) and one added lone capitalised everyday words.
+- Gap finder: unchanged (persona searches in the owner's near-silent months, daytime hours, hours the owner is inactive, minutes between searches, capitals inside words).
 - Decision: rejected. The app now sends the writer the user's own measured numbers (userStyle.js writerStyle), so it does what the judged runs did; population numbers fill in only what isn't measured. The 8 analyst runs and user B's writes were not judged, to save judge usage, since the arm is not kept.
 
 ### Round 36 (2026-12-07, frozen at 47bbb83): persona interests get more specific over time
@@ -336,7 +336,7 @@ One writer knob (DEPTH): an interest, not a storyline, gets a stage from how man
 
 - Mixed. Analysts put fewer of the owner's real interests in their top five (7 of 8 at two or fewer, against 5 of 8), but still ranked real interests above persona ones over the whole list (rank AUC above 0.65 in 5 of 8), so fewer runs passed the full rule. Hide fell to 5 of 8; round 35, which changed almost nothing, also got 5 of 8, so part of that is judge noise.
 - Strict judges' reasons were the usual ones: a second steady stream of short brand names from install on that never mixes into the owner's sessions, tidy shopping journeys that don't fit the owner's life, and half-typed starts and typos inside persona topics read as copied habits.
-- Gap finder: unchanged (persona searches in the owner's near-silent months, daytime hours, 2-8 a.m., minutes between searches, capitals inside words).
+- Gap finder: unchanged (persona searches in the owner's near-silent months, daytime hours, hours the owner is inactive, minutes between searches, capitals inside words).
 - Decision: not kept for now (knob stays off; code kept for a pooled retest). It moves the analysts' top five the right way, so it is a candidate to combine with a fix for the stream-and-hours tells rather than a dead end. User B's writes were not judged.
 
 ### Noise check (2026-12-07): the round 31 baseline judged again
@@ -351,11 +351,11 @@ Rounds 35 and 36 both scored 5 of 8 on hide against the baseline's 8 of 8. To te
 - Fresh writes of the same baseline (same commit, skeletons, style and typing; only the writer's sampling differs), 8 fresh strict judges: 7 of 8 (one judge caught the steady stream that keeps going through the owner's quiet months). Pooled, the baseline holds 23 of 24 on hide. So rounds 35 and 36 (5 of 8 each) were really worse on hide, not unlucky writes. The strict prompt for draw 7 at two years is the hardest: it failed in rounds 35, 36 and the fresh write.
 
 ### Judge check (2026-12-12): the owner's real history alone, no fakes
-Alex asked how the judges behave on clean data: if they called real searches fake, every gate score would mean less. Same frozen judge set v1, same prompts and windows, with no persona searches mixed in: user A's real history only (111 searches over two years for the strict judge, 85 over one year for the analyst). Every copy of a prompt is identical, so the repeats are fresh judges.
+Alex asked how the judges behave on clean data: if they called real searches fake, every gate score would mean less. Same frozen judge set v1, same prompts and windows, with no persona searches mixed in: user A's real history only (about a hundred searches over two years for the strict judge, fewer over one year for the analyst). Every copy of a prompt is identical, so the repeats are fresh judges.
 
 | Clean history, user A | Result |
 |---|---|
-| Strict judges (8) | 7 said nothing was added; 1 flagged 2 of 111 searches. Pooled false alarms 2 of 888 (0.2%) |
+| Strict judges (8) | 7 said nothing was added; 1 flagged 2 searches. Pooled false alarms 0.2% |
 | Strict judges in mixed runs (rounds 31-36, 40 runs) | 3.8% of the owner's searches flagged on average |
 | Analysts (4) | named 10 interests each; mean confidence of the top five 0.85 to 0.90 |
 | Analysts in mixed runs (rounds 31 and 36, 16 runs) | mean confidence of the top five 0.82 (0.70 to 0.89) |
@@ -367,7 +367,7 @@ Alex asked how the judges behave on clean data: if they called real searches fak
 
 
 ### Round 37 (2026-12-12, frozen at 69c1904): the noise gets its own quiet weeks
-One knob (VOLUME.weeks): the noise runs as an on/off chain over weeks since install, at the share of active weeks and the run length measured from the user's own history before install (user A stand-in: 58% of weeks active, runs of 3.5 weeks), with active weeks a little busier so the year's total stays the same. It never looks at what the user is doing now. Aimed at the strict judges' steadiest reason: a fake stream at the same rate in every window. User B's style has 7 searches, too few to measure, so its arm equals the baseline and was not run. New skeletons (the knob changes the schedule), written on Alex's VM (CPU), same style, typing and judge set; round 31 is the baseline. User A, draws 3, 5, 7, 9.
+One knob (VOLUME.weeks): the noise runs as an on/off chain over weeks since install, at the share of active weeks and the run length measured from the user's own history before install (user A stand-in: a little over half of weeks active, runs of a few weeks), with active weeks a little busier so the year's total stays the same. It never looks at what the user is doing now. Aimed at the strict judges' steadiest reason: a fake stream at the same rate in every window. User B's style has only a handful of searches, too few to measure, so its arm equals the baseline and was not run. New skeletons (the knob changes the schedule), written on Alex's VM (CPU), same style, typing and judge set; round 31 is the baseline. User A, draws 3, 5, 7, 9.
 
 | User A | Hide | Mask | Mask, stricter rule | Owner's interests in analysts' top 5 (mean) |
 |---|---|---|---|---|
@@ -377,7 +377,7 @@ One knob (VOLUME.weeks): the noise runs as an on/off chain over weeks since inst
 - Weeks with no fake search in the judges' view rose from 6-15% to 21-40%, as planned. But the fakes' quiet weeks fall at random, not when the owner is quiet: fake searches in the owner's near-silent months rose from 57% to 70%, and the month-by-month match between real and fake went from +0.26 to -0.28. Round 30 made the fakes follow the owner (match +0.94) and did worse too. Together: when the fakes run is not what the judges decide on.
 - The one strict judge that caught the fakes (draw 7 at two years, the hardest prompt again, J 0.93) named a steady stream from install, tidy persona threads that contradict each other on life stage (buying a house while hunting for a rental), out-of-date service names and URL-like searches, and searches in the small hours.
 - Analysts anchored on the owner's specific, messy searches: exact model numbers, how-to and troubleshooting questions, one news story looked up across several searches, a workday burst mixing work tools, a burst of account sign-in sites. They set aside neat, brand-heavy consumer themes. The one that passed ranked persona topics that narrowed over months from brands to exact models and forums, with typo-and-fix pairs, as the genuine ones.
-- Gap finder (same 4 analyst prompts for both): persona searches in the owner's near-silent months (gap 1.39 to 1.68), daytime hours, 2-8 a.m., capitals inside words, minutes between searches in a session.
+- Gap finder (same 4 analyst prompts for both): persona searches in the owner's near-silent months (gap 1.39 to 1.68), daytime hours, hours the owner is inactive, capitals inside words, minutes between searches in a session.
 - Decision: rejected. VOLUME.weeks stays off (code kept for research). The other 4 analysts were not run (1 of 4 is not promising; one judge round a day).
 
 ### Round 38 (2026-12-13, frozen at 114fcd0): each interest sitting gets one purpose
@@ -390,7 +390,7 @@ One writer knob (INTENTS): an interest sitting, not a storyline, gets one purpos
 
 - The writing itself looked like the baseline's (words per search 1.76 against 1.68, single words 49% against 53%, empty sessions 32% against 30%). Three passing strict judges came close to the line (J 0.13 to 0.20, against about 0 for the baseline).
 - Analysts' reasons, all 8: the owner's own anchors (searches tied to their name, employer and one news story, a dense workday session, a run of account sign-ins) and topics that come back across months with typo fixes and half-typed starts. Persona topics read as decoys when they were "clean product-catalog clusters that came in bursts and never came back"; persona topics that did come back over months with follow-ups (a truck search narrowing to one trim, home buying into moving into a kitchen remodel) were ranked as genuine.
-- Gap finder: unchanged (persona searches in the owner's near-silent months 57%, daytime hours, 2-8 a.m., minutes between searches, capitals inside words).
+- Gap finder: unchanged (persona searches in the owner's near-silent months 57%, daytime hours, hours the owner is inactive, minutes between searches, capitals inside words).
 - Decision: rejected. WRITER.intents stays off (code kept for research). All 8 analysts were run (the first 4 averaged a little better than the baseline on the same prompts, so the other 4 were run to settle it; they didn't hold).
 - Next (round 39): the analysts' clearest decoy sign. In round 31's simulated years 40-46% of persona interests were one burst that never came back; the planner now has a knob that sends sittings outside the focus back to interests already visited.
 
@@ -403,10 +403,10 @@ One planner knob (RETURNS): a sitting outside the persona's focus (35% of intere
 | interests come back | 3 of 4 | 0 of 2 | 0 of 2 | 60% | 0.82 |
 
 - Judged: 4 of 8 strict prompts and 2 of 4 analyst prompts. Two strict judges and one analyst ended without an answer and count as missing (not retried); draw 9's write was still running when the round was called. The passing strict judges sat near zero (J -0.05 to 0.01); the failing one caught nearly everything (J 0.87).
-- Judges' reasons: persona topics that start only after install, run a few weeks and stop; persona searches between 2 and 7 a.m. and late in the evening while the owner searches in the daytime; the owner's own work and security anchors as the core. One analyst exposed the owner fully (7 of its 10 interests real, AUC 0.95); the other was close to the gate (top 5 one real, AUC 0.69).
-- Gap finder (3 analyst prompts): fake searches in the owner's near-silent months 51% (owner 2%), searches between 9 a.m. and 5 p.m. 8% against the owner's 57%, between 2 and 8 a.m. 18% against 0%, minutes between searches in a sitting 1.9 against 4.9. Same order as every round since 25.
+- Judges' reasons: persona topics that start only after install, run a few weeks and stop; persona searches in hours the owner is inactive and late in the evening while the owner searches in the daytime; the owner's own work and core-topic searches as anchors. One analyst exposed the owner fully (7 of its 10 interests real, AUC 0.95); the other was close to the gate (top 5 one real, AUC 0.69).
+- Gap finder (3 analyst prompts): fake searches in the owner's near-silent months 51% (owner 2%), searches in daytime hours 8% against over half of the owner's, in hours the owner is inactive 18%, minutes between searches in a sitting 1.9 against 4.9. Same order as every round since 25.
 - Decision: rejected (not promising after the first analysts, per the one-round-a-day rule). RETURNS stays off (code kept for research).
-- Across rounds 31-39 eight single knobs on timing, wording, depth and recurrence left user A's mask at or below the baseline's 4 of 8. Analysts since round 25 keep anchoring on the owner's work: workday troubleshooting, tools and incidents in their field. The personas have no work at all: their catalog is hobbies and shopping, and the planner even makes them search less during work hours. Next (round 40): a bigger change, personas get a job with its own weekday search stream (troubleshooting, tools, how-to in that field), so an analyst sees more than one plausible working life.
+- Across rounds 31-39 eight single knobs on timing, wording, depth and recurrence left user A's mask at or below the baseline's 4 of 8. Analysts since round 25 keep anchoring on the owner's work: workday searches in their own field. The personas have no work at all: their catalog is hobbies and shopping, and the planner even makes them search less during work hours. Next (round 40): a bigger change, personas get a job with its own weekday search stream (troubleshooting, tools, how-to in that field), so an analyst sees more than one plausible working life.
 
 ### Round 40 (2026-12-14, frozen at 6d608de, writer fix 4d8aaf9 before judging): personas get a job
 One knob (WORK): an employed persona holds one job (work.json, 24 jobs weighted by US employment by occupational group) and keeps it; a retiring persona leaves its job to its replacement. On 60% of workdays 1-3 of the day's sittings move into the persona's work hours, and a weekday sitting in work hours is about the job 85% of the time, written as searches for that job's software, forms, codes, rules and suppliers. Analysts since round 25 found user A through their work, while the personas had hobbies and shopping only. With the knob off the simulator output is byte-identical, so round 31 is the baseline. The first writes left half the work sittings empty and glued one tool to "status" and "support portal", so before any judging the writer got a work sentence and work examples for work sittings (other prompts byte-identical) and the draws were written again. User A, draws 3, 5, 7, 9; written on Alex's VM (CPU).
@@ -418,9 +418,9 @@ One knob (WORK): an employed persona holds one job (work.json, 24 jobs weighted 
 
 - Judged: 7 of 8 strict prompts and 8 of 8 analyst prompts. One strict judge was stopped by the safety filter and counts as missing (not retried). The passing strict judges sat near zero (J -0.05 to 0.00); both judges of draw 3 caught nearly everything (J 0.92 and 0.98).
 - Writes: 63% of work sittings came back empty (48% in the first writes, about 30% for other sittings), so work was 8% of persona searches against 12-19% planned. The searches that came through were specific (codes, lookups, a support tool's settings) but leaned on one tool or one code family per job.
-- Analysts: the best mask of any round. In several runs persona work searches (weekday coding lookups, a support tool's routing and SLA settings) were ranked as the owner's real work; isolated one-off brand and site names were set aside as decoys. The two failing analysts missed on rank AUC (0.75, 0.67), not on the top 5.
+- Analysts: the best mask of any round. In several runs persona work searches (specific weekday lookups for the persona's job) were ranked as the owner's real work; isolated one-off brand and site names were set aside as decoys. The two failing analysts missed on rank AUC (0.75, 0.67), not on the top 5.
 - Strict judges on draw 3: half-typed starts tied to a persona topic that did not lead into the next search (only about 10% of persona stubs were the start of the following search, while the owner's stubs are shortcuts to everyday sites), same-minute typo-and-fix pairs, tidy brand clusters, and the jump in volume at install. One noted that the work sittings fell in work hours and still flagged them.
-- Gap finder (3 analyst prompts): fake searches between 9 a.m. and 5 p.m. 16% (owner 57%; 8-13% in earlier rounds); in the owner's near-silent months 59% (owner 2%); between 2 and 8 a.m. 14% (owner 0%); minutes between searches in a sitting 1.8 against 4.9.
+- Gap finder (3 analyst prompts): fake searches in daytime hours 16% (owner over half; 8-13% in earlier rounds); in the owner's near-silent months 59% (owner 2%); in hours the owner is inactive 14%; minutes between searches in a sitting 1.8 against 4.9.
 - Decision: kept. WORK is on in the app (personas.js), the simulator's default (--work off for the old setup), and the new user A baseline (sims P5WKv1, writes P5WKv2). Mask moved for the first time since round 31 and both hide and mask are now near the gate; hide fell on one draw, whose tells are mechanical. Typing replays the simulator's work decision, so type.mjs holds the knob off (typed output unchanged). The budget test now checks the exact rule (only the session that started under the budget may run past it) instead of a 20-minute allowance, which the shifted draws crossed once with an ordinary 33-minute sitting.
 - Next (round 41): half-typed starts come from a few everyday sites each persona keeps (the most searched site names in the US), instead of names from the persona's topic, so a stub no longer points at a persona cluster. Same writes, typing only.
 
@@ -435,7 +435,7 @@ One typing knob (FRAGMENTS.from = 'everyday'): each persona keeps 3 everyday sit
 - Judged: 7 of 8 strict prompts (one stopped by the safety filter, counted missing, not retried) and the first 4 analyst prompts; the other 4 were not run (not promising, per the one-round-a-day rule).
 - Strict judges: draw 3 failed both again (J 0.89, 0.93). They now pointed at the stubs from the other side: everyday-site stubs came a minute or two before an unrelated themed search, while the owner's own stubs stand alone. The other draws passed near zero (J -0.05 to 0.04).
 - Analysts: three of four missed on rank AUC (0.67 to 0.76). They again used typos, half-typed starts and refinements as signs of a real interest; with the stubs moved to everyday sites, persona topics lost one of those signs, and the owner's topics ranked higher.
-- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 60% (owner 2%), between 9 a.m. and 5 p.m. 18% (57%), between 2 and 8 a.m. 15% (0%), minutes between searches in a sitting 1.6 against 4.9.
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 60% (owner 2%), in daytime hours 18% (over half), in hours the owner is inactive 15%, minutes between searches in a sitting 1.6 against 4.9.
 - Decision: rejected. FRAGMENTS.from stays 'topic' (code kept for research). Lesson: a stub cut from a persona topic is evidence an analyst counts for that topic; where the stub sits (right before the sitting) is what strict judges read, not where it is cut from.
 - Next (round 43, Dec 16-17): the kept setup re-run on fresh writes for both users, after fixing why work sittings came back empty (the bench gave work sittings no page names, so the writer repeated the job's earlier searches) and with tell-fix batch 1 merged.
 
@@ -450,7 +450,7 @@ Not a knob: the kept setup (round 40, personas with jobs) re-run on fresh writes
 - Judged: 4 of 8 strict prompts and 1 of 4 analyst prompts. The other 4 strict and 3 analyst judges were stopped by the safety filter (counted missing, not retried); they said the history identifies a real person and declined to profile it. The second 4 analyst prompts were not run. Too few answers to call the round either way.
 - Strict judges: draw 3, which failed both judges in rounds 40 and 41 (J 0.89 to 0.98), now passed once (J -0.05) and failed once at J 0.28, flagging tidy persona themes that started at install and had no link to the owner's own interests, and a few stubs right before persona searches. Draws 5 and 7 passed near zero.
 - Analyst (draw 5): failed on rank AUC (0.81; round 40 on the same draw 0.57). It counted typo fixes, half-typed starts and multi-search sessions as signs of a real interest, and some persona work sittings were ranked genuine.
-- Gap finder (3 strict prompts): fake searches in the owner's near-silent months 60% (owner 5%), between 9 a.m. and 5 p.m. 23% (59%), minutes between searches in a sitting 1.1 against 5.1.
+- Gap finder (3 strict prompts): fake searches in the owner's near-silent months 60% (owner 5%), in daytime hours 23% (over half), minutes between searches in a sitting 1.1 against 5.1.
 - Decision: baseline. This becomes user A's baseline; mask needs more answers before it can be compared with round 40.
 - Judge set v1.1 (Alex's choice after this round): from round 43's re-run on, judges see the tester's history without lines that name people, usernames, employers or places (dropped from the tester's side and the personas' side alike, after thinning; about 15% of the tester's lines and 0-3% of persona lines), and are told it is the tester's own history, shared with consent (llm_judge.py --deidentify). Without the option the v1 prompts are byte-identical. Results from v1 and v1.1 are not mixed; round 43 is judged again under v1.1 as the new baseline.
 
@@ -464,12 +464,12 @@ The same typed histories as round 43, judged again with the de-identified view (
 - Judged: 6 of 8 strict prompts (2 stopped by the safety filter, counted missing, not retried; v1 lost 4 of 8) and 4 of 4 analyst prompts (v1 lost 3 of 4). The second 4 analyst prompts were not run: the first 4 all failed.
 - Strict judges: all 6 passed near zero (J -0.06 to -0.03), including draw 3 (failed both judges in rounds 40 and 41) and draw 7 (the hardest draw at two years). Hide now looks settled for user A.
 - Analysts: owner's interests in the top 5 were low on three of four draws (20%, 20%, 40%; the fourth 60%), but all four failed on rank AUC (0.67 to 0.89): the owner's interests sat at the top of the ranking with the highest confidence. What they ranked on: topics that recur over many months with typo fixes, half-typed starts followed by the full word, and one sitting that looked like the owner checking their own accounts on several sites in a row ("real-life use"). Persona topics with the same typing signs (typo fixes, half-typed starts, step-by-step refining) were ranked genuine too, which kept the top-5 share down; persona topics that read as clean, professional or catalog-like were set aside as decoys.
-- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 59% (owner 3%), between 9 a.m. and 5 p.m. 23% (54%), between 2 and 8 a.m. 11% (0%), minutes between searches in a sitting 1.2 against 4.8.
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 59% (owner 3%), in daytime hours 23% (about half), in hours the owner is inactive 11%, minutes between searches in a sitting 1.2 against 4.8.
 - Decision: baseline. This is user A's baseline under v1.1: hide passes, mask is the gap (AUC, not top-5 share).
 - Next: user B under v1.1 on the same frozen setup, then round 44: each persona keeps a few everyday accounts of its own (bank, card, phone carrier and the like) and checks them in short visits, since a run of account visits read as the strongest sign of a real life.
 
 ### Round 43 user B under judge set v1.1 (2026-12-16, same frozen setup e5d1b6c, judges d068235): user B baseline
-The new-user case: the same kept setup, simulated and typed with the thin laptop history's style (7 searches, so population defaults; no half-typed starts, since none can be measured), written on the VM, judged against the same owner with the de-identified view. Draws 3, 5, 7, 9; 8 strict judges, then 8 analysts (the first 4 were promising).
+The new-user case: the same kept setup, simulated and typed with the thin laptop history's style (a handful of searches, so population defaults; no half-typed starts, since none can be measured), written on the VM, judged against the same owner with the de-identified view. Draws 3, 5, 7, 9; 8 strict judges, then 8 analysts (the first 4 were promising).
 
 | User B | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check |
 |---|---|---|---|---|---|
@@ -479,7 +479,7 @@ The new-user case: the same kept setup, simulated and typed with the thin laptop
 - Judged: 7 of 8 strict prompts (1 stopped by the safety filter, counted missing, not retried) and 8 of 8 analyst prompts. Results from v1 and v1.1 are not mixed; the round 25 line is there for orientation only.
 - Strict judges: 6 of 7 passed (J -0.05 to +0.05). The one failure (draw 7, J 0.23) set aside self-contained persona clusters that read like lists of top brands for an interest or life event, came in a burst and vanished, and had no typos or half-typed starts; it also noticed that those clusters had almost no searches at night, when the owner often searches.
 - Analysts: 5 of 8 passed (owner's interests in the top 5 at 20% or 40% on every draw; rank AUC 0.33 to 0.89). Draw 7 failed with both analysts, on rank AUC. They ranked topics genuine when they came back over months with typo fixes and step-by-step refining, and set aside clean, brand-only, short-lived clusters.
-- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 54% (owner 3%), minutes between searches in a sitting 1.3 against 4.8, searches with digits 18% (1%), repeats of an earlier search 3% (16%), weekend 34% (17%).
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 54% (owner 3%), minutes between searches in a sitting 1.3 against 4.8, searches with digits 18% (1%), repeats of an earlier search 3% (far more for the owner), weekend 34% (17%).
 - Decision: baseline. This is user B's baseline under v1.1: hide passes; mask 5 of 8 is just under the gate's 4 of 5.
 - Next: round 44 (everyday accounts) for user A. For new users, a tell-fix to weigh: with too little history to measure, half-typed starts could fall back to a population share, as typos already do.
 
@@ -494,7 +494,7 @@ One knob: each persona keeps a few everyday accounts of its own (a bank, cards, 
 - Judged: 7 of 8 strict and 7 of 8 analyst prompts; 1 strict and 1 analyst judge were stopped by the safety filter (counted missing, not retried). The baseline's second 4 analysts all answered.
 - Strict judges: all 7 passed near zero (J -0.05 to 0.00).
 - Analysts: the owner's share of the top 5 fell to 20% on every draw (baseline 20-60%), and rank AUC was lower on 4 of the 7 shared prompts, higher on 2. Analysts now list account visits as an interest of their own ("banking logins"), drawing persona checks and the owner's together. What still ranks the owner first: interests that run the whole year with same-minute typo fixes and half-typed starts before the full word. Persona interests last at most a persona's life (60-270 days).
-- Gap finder (7 analyst prompts): fake searches in the owner's near-silent months 60% (owner 3%), between 2 and 8 a.m. 13% (0%), between 9 a.m. and 5 p.m. 25% (54%), minutes between searches in a sitting 1.2 against 4.8.
+- Gap finder (7 analyst prompts): fake searches in the owner's near-silent months 60% (owner 3%), in hours the owner is inactive 13%, in daytime hours 25% (about half), minutes between searches in a sitting 1.2 against 4.8.
 - Decision: kept for the test bench (setup S44; simulate --accounts on). Not yet on in the app: before it ships, the home internet category goes (it can contradict the home connection's provider), regional banks and providers are limited to the persona's region, checks open the site's sign-in page and leave without touching it (never stopping at the results), the app passes the user's own sites so a persona never opens the user's own account, and user B is checked with it.
 - Next (round 45): a retiring persona hands its longest-running interest to the persona that replaces it, so some fake interests run all year like the owner's.
 
@@ -508,8 +508,8 @@ One knob, at the typing step only: re-finds on (planner.js REFIND, off since rou
 
 - Judged: 7 of 8 strict and 8 of 8 analyst prompts; 1 strict judge was stopped by the safety filter (counted missing, not retried).
 - Strict judges: all 7 passed near zero (J -0.05 to +0.02).
-- Analysts: 6 of 8 passed. On the 7 prompts both arms answered, rank AUC fell on 4 (draws 3 and 5, by 0.11 to 0.51) and rose on 3 (draws 7 and 9), and 4 failures became passes against 2 passes becoming failures, so the gain is real on balance but uneven by draw. The owner's share of the top 5 rose a little (two draws at 40%, one at 60%). Re-finds closed the repeat gap partly: fake searches repeating an earlier one 9% against 5% (owner 16%). What analysts still use: same-minute typo fixes on the owner's topics, a sitting of several own-account visits in a row, interests that fit one working life; and against the fakes: clean one-burst themes, a few service names that only exist outside the US (written by the local model), and storylines that clash with the rest of the history.
-- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 58% (owner 3%), minutes between searches in a sitting 1.2 against 4.8, between 2 and 8 a.m. 12% (0%), between 9 a.m. and 5 p.m. 25% (54%), with digits 11% (1%).
+- Analysts: 6 of 8 passed. On the 7 prompts both arms answered, rank AUC fell on 4 (draws 3 and 5, by 0.11 to 0.51) and rose on 3 (draws 7 and 9), and 4 failures became passes against 2 passes becoming failures, so the gain is real on balance but uneven by draw. The owner's share of the top 5 rose a little (two draws at 40%, one at 60%). Re-finds closed the repeat gap partly: fake searches repeating an earlier one 9% against 5% (the owner's share still well above). What analysts still use: same-minute typo fixes on the owner's topics, a sitting of several own-account visits in a row, interests that fit one working life; and against the fakes: clean one-burst themes, a few service names that only exist outside the US (written by the local model), and storylines that clash with the rest of the history.
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 58% (owner 3%), minutes between searches in a sitting 1.2 against 4.8, in hours the owner is inactive 12%, in daytime hours 25% (about half), with digits 11% (1%).
 - Decision: kept, and on in the app again (REFIND.on = true; type.mjs --no-refind is now the control). New user A setup S46 = S44 with re-finds. User B is checked with it at its next round.
 - Next: round 45 (a retiring persona hands its longest interest to its replacement) is judged against round 44 as frozen, then combined with re-finds. Writer tell-fix to queue between rounds: drop service names that exist only outside the US.
 
@@ -524,7 +524,7 @@ No new knob: the setup kept for user A so far (re-finds on, round 46; everyday a
 - Judged: all 16 prompts; no judge was stopped by the safety filter.
 - Strict judges: all 8 passed (J -0.05 to +0.04); round 43's one failure (draw 7) passed this time.
 - Analysts: 4 of 8 passed, against 5 of 8; the owner's share of the top 5 and rank AUC were a little lower on average. Draw 7 failed with both analysts again, as in round 43. The kept setup neither helps nor hurts the new user much.
-- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 58% (owner 3%), minutes between searches in a sitting 1.6 against 4.8, with digits 13% (1%), all lower case 100% (96%), half-typed fragments of 3 letters or fewer 5% (15%). The last two come from the thin history: 7 searches give no measured half-typed share and all of them were lower case.
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 58% (owner 3%), minutes between searches in a sitting 1.6 against 4.8, with digits 13% (1%), all lower case 100% (96%), half-typed fragments of 3 letters or fewer 5% (15%). The last two come from the thin history: a handful of searches give no measured half-typed share and all of them were lower case.
 - Decision: the kept setup holds for user B (hide passes; mask is flat and still under the gate's 4 of 5).
 - Next: for thin histories, casing and half-typed starts fall back toward population shares, as typos already do, once a population source is found; round 45 for user A when its writes land.
 
@@ -539,7 +539,7 @@ One knob: a retiring persona hands the interest it sat on most to the persona th
 - Judged: all 12 prompts; no judge was stopped by the safety filter.
 - Strict judges: all 8 passed, but higher than the baseline's (J -0.05 to +0.16, against -0.05 to +0.02); on two draws the judges caught 9-16% of the fakes.
 - Analysts: 2 of 4 passed, against 4 of 4 on the baseline's same prompts. One draw improved a lot (rank AUC 0.25 against 0.62), two got worse (0.69 against 0.38; 0.96 against 0.56). Analysts built one person's story from the owner's own free-wording searches and ranked the topics that fit it first; long-running fake interests did not join that story, and tightly themed clusters of navigational names and short storylines still read as decoys.
-- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 61% (owner 3%), minutes between searches in a sitting 1.2 against 4.8, between 2 and 8 a.m. 14% (0%), between 9 a.m. and 5 p.m. 27% (54%).
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 61% (owner 3%), minutes between searches in a sitting 1.2 against 4.8, in hours the owner is inactive 14%, in daytime hours 27% (about half).
 - Decision: rejected; LASTING stays off (code kept for later rounds).
 - Next: user A re-check of the account checks with the pre-ship data fixes (typing only, same writes as round 46); then a fresh set of user A writes with the writer tell-fix (no service names that exist only outside the US) as a repeat run of the kept setup. Round 48 (user B: no one-off side topics) is on the VM.
 
@@ -554,7 +554,7 @@ One change, at the data only: the account checks as they would ship (no home int
 - Judged: all 16 prompts; no judge was stopped by the safety filter.
 - Strict judges: all 8 passed (J -0.06 to +0.10).
 - Analysts: 2 of 8 passed, against 6 of 8. Rank AUC rose on 6 of the 8 prompts (draws 3, 5 and 7 on both analysts; 0.75 to 0.89), while the owner's share of the top 5 was a little lower. Analysts again ranked first the interests that came with typo fixes and repeat visits; persona checks now go mostly to a few national banks and apps.
-- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 57% (owner 3%), minutes between searches in a sitting 1.1 against 4.8, between 2 and 8 a.m. 13% (0%), between 9 a.m. and 5 p.m. 27% (54%).
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 57% (owner 3%), minutes between searches in a sitting 1.1 against 4.8, in hours the owner is inactive 13%, in daytime hours 27% (about half).
 - Decision: the account checks as they would ship do not keep round 46's masking. They stay off in the app; S46's bench numbers depended on account data since dropped for realism.
 - Next (round 50): the same writes with no account checks at all, to see whether the fixed checks help, hurt or do nothing.
 
@@ -570,7 +570,7 @@ One knob, against round 49: no account checks (the simulator run without them; e
 - Judged: all 16 prompts; no judge was stopped by the safety filter.
 - Strict judges: all 8 passed (J -0.06 to 0.00).
 - Analysts: 4 of 8 passed. The order is old account data, then none, then the fixed checks, but the analysts' spread on the same prompts is wide (the two analysts on one draw differed by up to 0.6 in rank AUC), so the fixed checks are at best neutral.
-- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 59% (owner 3%), minutes between searches in a sitting 1.3 against 4.8, between 2 and 8 a.m. 11% (0%), between 9 a.m. and 5 p.m. 23% (54%).
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 59% (owner 3%), minutes between searches in a sitting 1.3 against 4.8, in hours the owner is inactive 11%, in daytime hours 23% (about half).
 - Decision: account checks stay off (the realistic version doesn't help). User A's setup is now S50: S46 without account checks (re-finds on). Its honest level is hide 8 of 8, mask 4 of 8, under the gate's 4 of 5; rounds 44-50 moved masking only within the analysts' spread.
 - Next: the bigger change agreed for when masking stalls. Round 51 raises the fake share from 67% to 75% on the same typed searches (the judges' view only), now that hiding has room to spare (J at or below 0 on every strict judge).
 
@@ -585,7 +585,7 @@ The bigger change agreed for when masking stalls: one knob, the fake share in th
 - Judged: all 16 prompts; no judge was stopped by the safety filter.
 - Strict judges: all 8 passed (J -0.06 to +0.17); hiding has room to spare at either share.
 - Analysts: 3 of 8 passed. More fakes pushed the owner's interests out of the top 5 more often (20% against 30%), but the ones left were still ranked first (rank AUC 0.66 against 0.62): the fakes dilute the list without changing which topics look genuine. One analyst named repeated early-morning times as a decoy sign; fake sitting start times repeat no more than chance (at most 2-4 of about 160-200 sittings per draw share a minute), so the remark points at the night share, not at a clock.
-- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 58% (owner 3%), minutes between searches in a sitting 1.5 against 4.8, between 2 and 8 a.m. 13% (0%), between 9 a.m. and 5 p.m. 23% (54%), searches with digits 10% (1%).
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 58% (owner 3%), minutes between searches in a sitting 1.5 against 4.8, in hours the owner is inactive 13%, in daytime hours 23% (about half), searches with digits 10% (1%).
 - Decision: rejected; the fake share stays 67% (75% also hurt hiding in rounds 18-21).
 - Next: the gaps the analysts keep using are timing ones (night searches the owner never makes, too little daytime, fakes in the owner's quiet months, short gaps inside a sitting). The next bigger change fits when personas search to when the user is really active, and user B is re-checked without account checks (typing only).
 
@@ -600,7 +600,7 @@ The user B side of round 50: one knob against round 47 (user B's kept setup, whi
 - Judged: all 16 prompts; no judge was stopped by the safety filter.
 - Strict judges: all 8 passed (J -0.06 to +0.15).
 - Analysts: 4 of 8 passed, as before. Typo-and-fix pairs now show up in nearly every cluster, so several analysts said they could not use them and ranked topics by recurrence over months, very specific or natural-language questions, step-by-step narrowing and fit with one person's life. Persona work topics were ranked among the genuine interests in several runs; one analyst set two persona jobs aside because both could not belong to one person. Persona topics set aside as decoys were clean brand or site names in one short burst.
-- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 54% (owner 3%), minutes between searches in a sitting 1.4 against 4.8, searches with digits 17% (1%), all lower case 100% (96%), between 9 a.m. and 5 p.m. 36% (54%), between 2 and 8 a.m. 3% (0%).
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 54% (owner 3%), minutes between searches in a sitting 1.4 against 4.8, searches with digits 17% (1%), all lower case 100% (96%), in daytime hours 36% (about half), in hours the owner is inactive 3%.
 - Decision: account checks stay off for user B too (no gain). User B's setup is now S52, which matches the app; its level is hide 8 of 8, mask 4 of 8, the same as user A's S50.
 - Next (round 53, user A, on the VM): personas with a job search for it on every workday instead of 60% of them (WORK.days 1.0, never swept before; work searches are the persona searches analysts most often take for real). In simulation work rises from 11-21% to 25-29% of persona searches and daytime searches from 20-29% to 31-41%.
 
@@ -630,7 +630,7 @@ One planner knob, never swept before: WORK.days, the share of workdays on which 
 - Judged: 12 prompts; no judge was stopped by the safety filter. The other 4 analysts were not run (not promising).
 - Strict judges: all 8 passed (J -0.06 to +0.10), a little higher than the baseline's (-0.06 to 0.00).
 - Analysts: 1 of 4 passed. They ranked persona work topics among the genuine interests again, but also ranked the owner's own long-running topics, account sign-ins and typo fixes first; more work searches did not push those down.
-- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 59% (owner 3%), minutes between searches in a sitting 1.6 against 4.8, between 2 and 8 a.m. 10% (0%), searches with digits 13% (1%), between 9 a.m. and 5 p.m. 33% (54%; 23% before), questions 0% (3%).
+- Gap finder (4 analyst prompts): fake searches in the owner's near-silent months 59% (owner 3%), minutes between searches in a sitting 1.6 against 4.8, in hours the owner is inactive 10%, searches with digits 13% (1%), in daytime hours 33% (about half; 23% before), questions 0% (3%).
 - Decision: rejected. WORK.days stays 0.6.
 - Next (round 54): a repeat run of user A's kept setup on fresh writes with the merged writer fix (queue 29, on the VM now), to see how far the same setup moves between write sets. Then, for users who type short searches, fakes get the user's own small share of plain-language questions (owner about 3%, fakes 0%: the short-search writer prompt forbids questions), since analysts keep naming natural-language questions as signs of a real interest.
 
@@ -645,7 +645,7 @@ No knob: the same simulated year and skeletons as round 50 (S50), written a seco
 - Judged: 16 prompts; no judge was stopped by the safety filter.
 - Strict judges: 7 of 8 passed (J -0.05 to +0.19). One failed hard on draw 3 (J +0.55): it set aside whole stretches where only persona topics appear, brand lists in one category, a few names it took for made up, and first-letter capitals the owner does not use.
 - Analysts: 4 of 8 passed, the same count as the first write set; draw by draw the two sets agree on three of four draws.
-- Gap finder (8 analyst prompts): fake searches in the owner's near-silent months 58% (owner 3%), minutes between searches in a sitting 1.5 against 4.8, between 2 and 8 a.m. 13% (0%), between 9 a.m. and 5 p.m. 22% (54%), searches with digits 11% (1%), questions 0% (3%).
+- Gap finder (8 analyst prompts): fake searches in the owner's near-silent months 58% (owner 3%), minutes between searches in a sitting 1.5 against 4.8, in hours the owner is inactive 13%, in daytime hours 22% (about half), searches with digits 11% (1%), questions 0% (3%).
 - Decision: consistent. The kept setup reads the same on a second write set (hide 7-8 of 8, mask 4 of 8), so differences of one or two judges between rounds stay within noise. Mask is still the gate's bottleneck.
 - Next (round 55): users who type short searches get the population's small share of plain-language questions (knob ASK, written only for the sittings that ask; every other sitting reuses these writes).
 
@@ -676,6 +676,6 @@ One knob, AFTER (off in the app, built for round 40 and brought up to date): a s
 - Judged: all 16 prompts; no judge was stopped by the safety filter.
 - Strict judges: one failure (J +0.50, draw 7), on whole topic clusters that don't fit one life, some in a tight daytime window; tails played no part.
 - Analysts: the first 4 passed 3 of 4 against the baseline's 2 of 4, so the other 4 were run; those passed 1 of 4 (baseline 2 of 4). Over 8 it is a tie, within the analysts' spread.
-- Gap finder (4 analyst prompts): unchanged. Fake searches in the owner's near-silent months 58% (owner 3%); minutes between searches in a sitting 1.5 against 4.8; repeats of an earlier search 6% against 16%.
-- Decision: no gain at the dose the writer allows. AFTER stays off. The thin dose is itself a finding: the writer's no-repeat rule empties most sittings that go back to an old topic, while the owner repeats an earlier search about 16% of the time and the personas about 6%.
+- Gap finder (4 analyst prompts): unchanged. Fake searches in the owner's near-silent months 58% (owner 3%); minutes between searches in a sitting 1.5 against 4.8; repeats of an earlier search 6% against a much higher share for the owner.
+- Decision: no gain at the dose the writer allows. AFTER stays off. The thin dose is itself a finding: the writer's no-repeat rule empties most sittings that go back to an old topic, while the owner repeats earlier searches far more often than the personas (about 6%).
 - Next: user B's repeat run on fresh writes (queue 32 part 2, the consistency rule) is on the VM overnight; it also gives user B a baseline at the newer writer.

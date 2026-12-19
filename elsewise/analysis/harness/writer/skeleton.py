@@ -40,7 +40,7 @@ def make(src, dst):
         if planned(r):
             continue
         s = out.setdefault(r["session"], {"id": idx[r["session"]], "persona": r.get("persona"), "interest": r.get("label"), "names_read_before": r.get("names", []), "n": 0})
-        if "ts" in r and "month" not in s:  # the writer's year rules use the session's month (US Eastern, fixed UTC-5)
+        if "ts" in r and "month" not in s:  # the writer's year rules use the session's month (the owner's local time, a fixed offset)
             s["month"] = time.strftime("%Y-%m", time.gmtime(r["ts"] - 5 * 3600))
         if r.get("style") and "style" not in s:  # round 29: the style the app had re-read by then (simulate --style-schedule)
             s["style"] = r["style"]

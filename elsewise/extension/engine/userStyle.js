@@ -294,13 +294,14 @@ export const SEARCH_HOURS_MIN = 20;
  * Round 28 knob: how many distinct page titles must mention a topic before it
  * counts as one of yours. The fixed rule is 3. With 'adaptive', a thin history
  * (few titles) needs fewer: 1 under 50 titles, 2 under 150, else 3. Round 27:
- * a volunteer's 90-day window had 24 titles, so only one topic (personal
- * finance) passed, the personas drifted into consumer themes, and analysts
- * found the volunteer's tech core alone; with a desktop-style history whose
- * one topic was programming, the personas sat next to that core and masking
- * passed (7 of 8, stricter rule). Round 28 rejected 'adaptive' (user A hide
- * 1 of 8 against 5 of 8, mask 0 of 8 against 1 of 8): analysts credited the
- * personas' new near-core searches to the owner. It stays off, for research.
+ * a volunteer's thin 90-day window had few titles, so only one topic (outside
+ * their core) passed, the personas drifted into consumer themes, and analysts
+ * found the volunteer's core alone; with a desktop-style history whose one
+ * topic was one of the owner's core topics, the personas sat next to that
+ * core and masking passed (7 of 8, stricter rule). Round 28 rejected
+ * 'adaptive' (user A hide 1 of 8 against 5 of 8, mask 0 of 8 against 1 of
+ * 8): analysts credited the personas' new near-core searches to the owner.
+ * It stays off, for research.
  */
 export const TOPIC_MATCH = { titleMin: 3, adaptive: false, thin: [[50, 1], [150, 2]] };
 export function titleMin(nTitles) {
