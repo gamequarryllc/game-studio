@@ -40,3 +40,26 @@ jobs:
           CHROME_PATH=$(npx --yes @puppeteer/browsers install chrome@stable --path "$RUNNER_TEMP/cft" | tail -1 | cut -d' ' -f2-)
           echo "Using $CHROME_PATH"
           CHROME_PATH="$CHROME_PATH" node tests/e2e/run.mjs
+
+  firefox-e2e:
+    # Tracker row 46. New: the step may fail without failing the check until
+    # it has passed on a few runs; then continue-on-error goes.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: elsewise
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: End-to-end test in Firefox
+        continue-on-error: true
+        env:
+          SE_AVOID_STATS: "true" # no Selenium Manager usage pings
+        # The runner image ships Firefox and geckodriver.
+        run: |
+          firefox --version || true
+          geckodriver --version | head -1 || true
+          npm i --no-save selenium-webdriver@4
+          node tests/e2e/firefox.mjs
