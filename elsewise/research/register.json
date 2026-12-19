@@ -1172,6 +1172,38 @@
       "notes": "Judge ladder L1-L4 in docs/adversary-harness.md. Same model family as the writer so far; a judge from another family stays on the list. Round 15: judge verdicts are close to all-or-nothing (accept the persona interests as the owner's, or flag nearly all), so one run per condition is not enough; several runs per condition from now on."
     },
     {
+      "id": "judge-v2",
+      "area": "Detection resistance",
+      "finding": "A tool whose code is public must hold up against an attacker who knows how it works (Kerckhoffs's principle). Our v1 judges were never told how the noise is made, read only Claude, and saw no counts. The masking post-mortem (2026-12-19) found analysts who beat us lean on depth over months, fit with one life (one job, accounts), and timing in months the owner is quiet.",
+      "ourValue": "Judge set v2 (analysis/harness/judge_v2.py), run only after the search gate passes and reported apart from v1: the same lines and truth as a v1 build; prompts that explain how decoy tools of this kind work and what gave decoys away before; weekday on each line and an activity summary (per month, hour, weekday, in-sitting gap); reasoning in steps before the JSON; a second model family through a local model only (Ollama or an OpenAI-compatible server on this computer or a private network; first pick Gemma 4 12B). Scoring and pass marks are v1's.",
+      "kind": "proposal",
+      "sources": [
+        {
+          "cite": "Kerckhoffs (1883), La cryptographie militaire, second principle"
+        },
+        {
+          "cite": "Masking post-mortem, 2026-12-19 (aggregate, docs/test-results.md)"
+        }
+      ],
+      "usedIn": [
+        {
+          "file": "analysis/harness/judge_v2.py",
+          "symbol": "HOW_DECOYS_WORK"
+        },
+        {
+          "file": "analysis/harness/judge_v2.py",
+          "symbol": "activity_summary"
+        },
+        {
+          "file": "analysis/harness/judge_v2.py",
+          "symbol": "local_only"
+        }
+      ],
+      "verified": "n/a",
+      "added": "2026-12-19",
+      "notes": "Not yet run on real rounds: v1.1 stays the gate judge until the search gate passes (Alex, 2026-12-07). The model choice (Gemma 4 12B: 256k context, sliding-window attention so ~100k-token prompts fit in 16 GB) is from its technical report and still has to be checked on the bench PC; gpt-oss-20b is the fallback. A same-family arm (fresh Claude sessions reading the v2 prompt) separates the effect of the prompt from the effect of the model family."
+    },
+    {
       "id": "on-device-writer",
       "area": "Detection resistance",
       "finding": "Round 8/8b: the same sessions with searches written by a language model passed both the tuning judge (J -0.06) and the held-out profile judge (J 0.00, profile pollution 0.62), where templates failed (J 0.95 and 0.93).",

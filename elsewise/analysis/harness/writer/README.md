@@ -54,3 +54,11 @@ the user's searches.
 Step 3 matters from round 10 on: the planner types written sessions with the same kept typos as template ones, so judging untyped output would test searches no installed copy types.
 
 Repeat runs and controls (round 16): judges are close to all-or-nothing, so judge every condition at least four times (a fresh judge on the same prompt file; `llm_judge.py --seed` only changes anything with `--ratio`). `type.mjs --seed S` redraws only the typing; `type.mjs --no-typos` with `llm_judge.py build --strip-typos` is the control with no retyped typos on either side, so the judge sees only topics, wording and timing.
+
+## Judge set v2 (after the search gate passes)
+
+v1.1 stays the gate judge until the search gate passes. v2 re-judges the same build folders:
+
+1. `python3 judge_v2.py build --from <v1 strict folder> --out <v2 folder> --prompt strict` (and `--prompt analyst` from an analyst folder; a 730-day strict folder gives the analyst the long view).
+2. Same family: a fresh Claude session reads only `prompt.txt` and writes `answer.txt`. Second family, on the bench PC: `python3 judge_v2.py ask --out <v2 folder> --backend ollama --model gemma4:12b --num-ctx 131072 --seed N` (or `--backend openai --endpoint http://127.0.0.1:8080/v1` for llama-server started with `-c 131072 -fa on --cache-type-k q8_0 --cache-type-v q8_0`). Endpoints must be on this computer or a private network; `ask` stops if the prompt doesn't fit the context.
+3. `python3 judge_v2.py score --out <v2 folder>`: v1's scorers on the answer's final JSON; an answer with no JSON is recorded as NO ANSWER, never guessed.
