@@ -227,6 +227,37 @@ class WriterTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 writer.bench("m", d / "sk.jsonl", d / "x.jsonl", terse, log=lambda *_: None, reuse=d / "short.jsonl")
 
+    def test_bench_history_bans_only_personas_alive_then_and_replay_needs_no_model(self) -> None:
+        # Round 61: the product shows and filters against the persona's own
+        # last 12 searches and the other personas alive at the time
+        # (written.js wantedTasks); the bench used every search of the year.
+        tasks = [{"id": 0, "persona": "Grace, 21, early career", "interest": "E-readers", "n": 1},
+                 {"id": 1, "persona": "Grace, 21, early career", "interest": "E-readers", "n": 1},
+                 {"id": 2, "persona": "Omar, 30, early career", "interest": "E-readers", "n": 1}]  # Grace has retired by now
+        answers = {0: ["kindle paperwhite signature"], 1: ["kobo libra colour"], 2: ["kindle paperwhite signature"]}
+        d = Path(self.tmp.name)
+        (d / "sk.jsonl").write_text("".join(json.dumps(t) + "\n" for t in tasks))
+        (d / "old.raw.jsonl").write_text("".join(json.dumps({"id": i, "raw": json.dumps(a), "scores": {}}) + "\n" for i, a in answers.items()))
+
+        class NoServer:
+            def __init__(self, *a, **k) -> None:
+                raise AssertionError("replay must not start a model")
+
+        manifest = {"models": {"m": {"file": "m.gguf", "size": 1}}, "runtime": {writer.platform_key(False): {"asset": "rt", "size": 1}}}
+        with mock.patch.object(writer, "load_manifest", return_value=manifest), \
+                mock.patch.object(writer, "ensure_runtime", side_effect=AssertionError("no runtime")), \
+                mock.patch.object(writer, "ensure_model", side_effect=AssertionError("no model")), \
+                mock.patch.object(writer, "_battery_watts", return_value=None), mock.patch.object(writer, "Server", NoServer):
+            writer.bench("m", d / "sk.jsonl", d / "now.jsonl", None, log=lambda *_: None, replay=d / "old.raw.jsonl")
+            now = {r["id"]: r["queries"] for r in map(json.loads, (d / "now.jsonl").read_text().splitlines())}
+            self.assertEqual(now[0], ["kindle paperwhite signature"])
+            self.assertEqual(now[2], ["kindle paperwhite signature"], "a retired persona's search is not banned")
+            with mock.patch.dict(writer.WRITER, {"benchHistory": "all"}):
+                writer.bench("m", d / "sk.jsonl", d / "old.jsonl", None, log=lambda *_: None, replay=d / "old.raw.jsonl")
+            old = {r["id"]: r["queries"] for r in map(json.loads, (d / "old.jsonl").read_text().splitlines())}
+            self.assertEqual(old[2], [], "before round 61 every search of the year was banned")
+        self.assertEqual(writer._last_distinct(["a", "B", "a", "c"], 2), ["a", "c"])
+
     def test_bench_reuse_writes_the_tail_sittings_and_keeps_the_rest(self) -> None:
         # Round 56 (AFTER): tail sittings are new sessions numbered after the
         # year's own; --reuse keeps every other session and writes only them.

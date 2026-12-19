@@ -105,6 +105,7 @@ WRITER = {
     "maxWords": 12,           # longer outputs are dropped (names: NAME_MAX_WORDS)
     "maxChars": 80,
     "historyPerInterest": 12, # earlier searches shown to the model
+    "benchHistory": "product",  # round 61: bench shows/filters what the product would ("all": every earlier search of the year)
     # Round 36 knob (off until judged): an interest (not a storyline) gets a
     # stage from how many sittings the persona already spent on it (DEPTH).
     "depthStages": False,
@@ -1392,19 +1393,92 @@ def _battery_watts() -> Optional[float]:
     return None
 
 
+def _last_distinct(qs: List[str], cap: int) -> List[str]:
+    """The last `cap` distinct searches, lowercased, a repeat moved to the end
+    (as written.js rememberByKey keeps a persona's searches per interest)."""
+    out: List[str] = []
+    for q in qs:
+        k = str(q).lower()
+        if k in out:
+            out.remove(k)
+        out.append(k)
+    return out[-cap:]
+
+
+def _split_answers(text: str) -> List[str]:
+    """A saved answer, or a first answer and its retry, as separate texts."""
+    out, pos, dec = [], 0, json.JSONDecoder()
+    text = text.strip()
+    while pos < len(text):
+        try:
+            _, end = dec.raw_decode(text, pos)
+        except ValueError:
+            out.append(text[pos:])
+            break
+        out.append(text[pos:end])
+        pos = end
+        while pos < len(text) and text[pos].isspace():
+            pos += 1
+    return out or ["[]"]
+
+
+class ReplayServer:
+    """Serves an earlier bench's saved answers in place of the model (bench
+    --replay): the first answer, then the retry if the session asks again."""
+
+    load_seconds = 0.0
+
+    def __init__(self, raw: Path) -> None:
+        self.raws = {r["id"]: r for r in (json.loads(l) for l in raw.read_text(encoding="utf-8").splitlines() if l.strip())}
+        self.queue: List[Tuple[str, Dict[str, float]]] = []
+        self.last_scores: Dict[str, float] = {}
+
+    def __enter__(self) -> "ReplayServer":
+        return self
+
+    def __exit__(self, *exc) -> bool:
+        return False
+
+    def next_task(self, task_id: Any) -> None:
+        r = self.raws.get(task_id) or {}
+        if "raw" in r:
+            answers = _split_answers(str(r["raw"]))
+            scores = [r.get("scores") or {}, r.get("retry_scores") or {}]
+        else:  # a session an earlier --reuse kept: its searches, unscored
+            answers, scores = [json.dumps(r.get("kept") or [])], [{}]
+        self.queue = [(a, scores[k] if k < len(scores) else {}) for k, a in enumerate(answers)]
+
+    def chat(self, system: str, user: str, schema: Dict[str, Any], max_tokens: int = 200,
+             temperature: Optional[float] = None) -> Tuple[str, Dict[str, Any]]:
+        text, self.last_scores = self.queue.pop(0) if self.queue else ("[]", {})
+        return text, {}
+
+    def usage(self) -> Dict[str, Optional[float]]:
+        return {}
+
+
 def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]] = None, log=print, gpu: bool = False,
-          reuse: Optional[Path] = None) -> Dict[str, Any]:
+          reuse: Optional[Path] = None, replay: Optional[Path] = None) -> Dict[str, Any]:
     """Write every session of a skeleton file in order, like the product would
     (each session sees the persona's own earlier searches on that interest),
     and measure what it costs. With `reuse` (an earlier bench output of the
     same skeleton), only the sessions a knob changes (ASK) or adds (AFTER's
     tail sittings) are written; every
     other session keeps its earlier searches, so an arm differs from its
-    baseline only where the knob acts (the writer has no seed)."""
+    baseline only where the knob acts (the writer has no seed).
+
+    Each session sees what the product would show and filter against
+    (written.js wantedTasks): the persona's own last 12 searches on the
+    interest, and the last 12 of the other personas alive at the time.
+    Until round 61 the bench used every earlier search of every persona of
+    the year, which emptied sittings the product would have written.
+    With `replay` (an earlier bench's .raw.jsonl), no model runs: the saved
+    answers go through today's selection, so a selection change is measured
+    on the same answers."""
     manifest = load_manifest()
     t0 = time.time()
-    binary = ensure_runtime(manifest, gpu=gpu)
-    mpath = ensure_model(manifest, model)
+    binary = ensure_runtime(manifest, gpu=gpu) if replay is None else None
+    mpath = ensure_model(manifest, model) if replay is None else None
     fetched = time.time() - t0
     tasks = [json.loads(l) for l in skeleton.read_text().splitlines() if l.strip()]
     kept: Optional[Dict[Any, List[str]]] = None
@@ -1424,20 +1498,32 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
         time.sleep(1)
     history: Dict[Tuple[str, str], List[str]] = {}
     sittings: Dict[Tuple[str, str], int] = {}  # sessions already written per persona and interest (DEPTH)
+    # Round 61: a persona counts as alive from its first session to its last
+    # (the skeleton keeps no birth or retirement dates).
+    alive_span: Dict[str, List[int]] = {}
+    for j, t in enumerate(tasks):
+        alive_span.setdefault(str(t.get("thread") or t["persona"]), [j, j])[1] = j
     arcs = arc_label_patterns() if WRITER["depthStages"] or WRITER["intents"] else []
     rows, raws, gen_tok, gen_ms, pr_tok, pr_ms, short, watts, fallbacks = [], [], 0, 0.0, 0, 0.0, 0, [], 0
-    with Server(binary, mpath, sampling_for(model), gpu=gpu) as srv:
+    with (ReplayServer(replay) if replay is not None else Server(binary, mpath, sampling_for(model), gpu=gpu)) as srv:
         t1 = time.time()
-        for task in tasks:
+        for j, task in enumerate(tasks):
             # Round 45: an interest a retired persona handed on (skeleton
             # "thread") continues that persona's earlier searches. Round 56
             # (AFTER): a finished storyline's later sittings (skeleton
             # "after_of") continue the storyline's own, as the app's learnKey
             # (arc:<id>) does.
             key = (task.get("thread") or task["persona"], task.get("after_of") or task["interest"])
-            taken = [q for (p, i), qs in history.items() if i == task["interest"] and p != key[0] for q in qs]
+            if WRITER["benchHistory"] == "all":  # before round 61
+                taken = [q for (p, i), qs in history.items() if i == task["interest"] and p != key[0] for q in qs]
+                earlier = history.get(key, [])
+            else:
+                cap = WRITER["historyPerInterest"]
+                live = lambda p: alive_span.get(p, [0, -1])[0] <= j <= alive_span.get(p, [0, -1])[1]  # noqa: E731
+                taken = [q for (p, i), qs in history.items() if i == task["interest"] and p != key[0] and live(p) for q in _last_distinct(qs, cap)][-cap:]
+                earlier = _last_distinct(history.get(key, []), cap)
             arc = any(pat.match(str(task["interest"])) for pat in arcs)
-            task = dict(task, earlier=history.get(key, []), taken=taken, **({"arc": True} if arc and WRITER["intents"] else {}), **({} if arc else {"sittings": sittings.get(key, 0)}))
+            task = dict(task, earlier=earlier, taken=taken, **({"arc": True} if arc and WRITER["intents"] else {}), **({} if arc else {"sittings": sittings.get(key, 0)}))
             sittings[key] = sittings.get(key, 0) + 1
             # Round 29: a session may carry the style the app had re-read by
             # then (simulate --style-schedule); it overrides the file's numbers.
@@ -1449,6 +1535,8 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
                 rows.append({"id": task["id"], "queries": qs})
                 reused += 1
                 continue
+            if replay is not None:
+                srv.next_task(task["id"])
             qs, tm, text = write_session(srv, task, st)
             raws.append({"id": task["id"], "raw": text, "scores": tm.get("scores") or {}, "retry_scores": tm.get("retry_scores") or {}, "kept": qs,
                          **({"ask": True} if ask_for(task, st) else {})})
@@ -1508,6 +1596,8 @@ def cli(argv: List[str]) -> int:
     pb.add_argument("--intents", action="store_true", help="round 38 arm: each interest sitting gets one purpose (INTENTS)")
     pb.add_argument("--ask", action="store_true", help="round 55 arm: a terse user's sitting sometimes asks one plain question (ASK)")
     pb.add_argument("--reuse", type=Path, help="earlier output of the same skeleton: write only the sessions the knob changes or adds, keep the rest")
+    pb.add_argument("--replay", type=Path, help="an earlier bench's .raw.jsonl of the same skeleton: no model; its saved answers go through today's selection")
+    pb.add_argument("--history", choices=["product", "all"], default="product", help="what each session is shown and filtered against (all = before round 61)")
     pn = sub.add_parser("names", help="build known_names.txt from a site ranking (Tranco CSV or zip)")
     pn.add_argument("ranking", type=Path)
     pn.add_argument("--top", type=int)
@@ -1534,7 +1624,8 @@ def cli(argv: List[str]) -> int:
             print("plain questions on (round 55 arm)")
         if a.reuse and not a.ask and not any('"tail": true' in l for l in a.skeleton.read_text().splitlines()):
             p.error("--reuse only makes sense with a knob that changes or adds some sessions (--ask, or a skeleton with AFTER's tail sittings)")
-        bench(a.model, a.skeleton, a.out, style, gpu=a.gpu, reuse=a.reuse)
+        WRITER["benchHistory"] = a.history
+        bench(a.model, a.skeleton, a.out, style, gpu=a.gpu, reuse=a.reuse, replay=a.replay)
     elif a.cmd == "clean":
         shutil.rmtree(writer_dir(), ignore_errors=True)
         print("Deleted", writer_dir())
