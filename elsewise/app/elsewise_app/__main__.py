@@ -21,6 +21,19 @@ def main(argv=None) -> int:
         native_host.main()
         return 0
 
+    if argv and argv[0] == "sync-flatpak-extension":  # used by install.sh
+        from . import install, safefs
+
+        if len(argv) != 3:
+            print("usage: sync-flatpak-extension SRC FLATPAK_ID", file=sys.stderr)
+            return 2
+        try:
+            install.sync_flatpak_extension(argv[1], argv[2])
+        except (safefs.UnsafePathError, ValueError) as e:
+            print(f"Elsewise: refusing to copy the extension for {argv[2]}: {e}", file=sys.stderr)
+            return 1
+        return 0
+
     if argv and argv[0] == "writer":
         from . import writer
 

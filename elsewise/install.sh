@@ -34,8 +34,13 @@ FLATPAK_NOPY=$(printf '%s' "$REPORT" | python3 -c 'import json,sys; print(" ".jo
 
 # A Flatpak browser can't see ~/.local/share, only its own folder, so it
 # gets its own copy of the extension there.
+# That folder is writable from inside the browser's sandbox, so the copy is
+# done by the app, which refuses to follow any symlink planted there.
 for id in $FLATPAK_ALL; do
-  sync_dir "$HERE/extension" "$HOME/.var/app/$id/data/elsewise/extension"
+  PYTHONPATH="$DEST/app" python3 -m elsewise_app sync-flatpak-extension "$HERE/extension" "$id" || {
+    echo "Elsewise: $HOME/.var/app/$id/data/elsewise (or a folder in it) is a symlink or not yours; not copying the extension there."
+    exit 1
+  }
 done
 
 echo

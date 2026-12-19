@@ -2,7 +2,6 @@
 """Register the native messaging host with each browser and turn on the
 login item. Run: python3 -m elsewise_app install [--browser chrome ...]"""
 import json
-import os
 import shutil
 import stat
 import subprocess
@@ -10,7 +9,7 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from . import CHROME_EXTENSION_IDS, FIREFOX_EXTENSION_ID, NATIVE_HOST_NAME, autostart, browsers, config, paths
+from . import CHROME_EXTENSION_IDS, FIREFOX_EXTENSION_ID, NATIVE_HOST_NAME, autostart, browsers, config, paths, safefs
 from .paths import platform
 
 
@@ -61,13 +60,16 @@ def register(b: browsers.Browser, launcher: Path, extra_chrome_ids: Optional[Lis
 FLATPAK_LAUNCHER = "elsewise-native-host-flatpak"
 
 
-def copy_app(dest: Path) -> None:
-    """Put a copy of the app's Python code where a sandboxed browser can read it."""
+def _skip_bytecode(name: str) -> bool:
+    return name == "__pycache__" or name.endswith(".pyc")
+
+
+def copy_app(dest: Path, root: Optional[Path] = None) -> None:
+    """Put a copy of the app's Python code where a sandboxed browser can read it.
+    `dest` lies in the browser's own (sandbox-writable) folder, so nothing below
+    `root` is followed if it is a symlink."""
     src = Path(__file__).resolve().parent
-    target = dest / "elsewise_app"
-    if target.exists():
-        shutil.rmtree(target)
-    shutil.copytree(src, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    safefs.copy_tree(src, dest / "elsewise_app", root or dest, ignore=_skip_bytecode)
 
 
 def flatpak_shim(state: Path, app: Path, launcher: Path) -> str:
@@ -107,19 +109,22 @@ def register_flatpak(b: browsers.Browser, launcher: Path, extra_chrome_ids: Opti
     root = b.flatpak_dir()
     if not root or not b.flatpak_native_dir:
         return []
+    # Everything below `root` can be changed by the browser's sandbox, and we
+    # are not sandboxed: write only through safefs, which refuses symlinks
+    # (a shim swapped for a link to ~/.bashrc must not get our launcher).
+    # The `app` copy is put on PYTHONPATH by the shim, but only for the
+    # python3 that runs inside the sandbox; nothing outside imports from it
+    # (our own launcher and login item use the app under ~/.local/share).
     inner = root / "data" / "elsewise"
     app = inner / "app"
     state = paths.flatpak_state_dir(root)
-    app.mkdir(parents=True, exist_ok=True)
-    (state / "commands").mkdir(parents=True, exist_ok=True)
-    copy_app(app)
+    safefs.ensure_real_dir(app, root)
+    safefs.ensure_real_dir(state / "commands", root)
+    copy_app(app, root)
     shim = inner / FLATPAK_LAUNCHER
-    shim.write_text(flatpak_shim(state, app, launcher))
-    shim.chmod(shim.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-    d = root / b.flatpak_native_dir
-    d.mkdir(parents=True, exist_ok=True)
-    f = d / f"{NATIVE_HOST_NAME}.json"
-    f.write_text(json.dumps(host_manifest(b.kind, str(shim), extra_chrome_ids), indent=2))
+    safefs.write_file_nofollow(shim, flatpak_shim(state, app, launcher), root=root, mode=0o755, exact_mode=True)
+    f = root / b.flatpak_native_dir / f"{NATIVE_HOST_NAME}.json"
+    safefs.write_file_nofollow(f, json.dumps(host_manifest(b.kind, str(shim), extra_chrome_ids), indent=2), root=root, create_dirs=True)
     return [str(f)]
 
 
@@ -128,8 +133,12 @@ def unregister(b: browsers.Browser) -> None:
         (d / f"{NATIVE_HOST_NAME}.json").unlink(missing_ok=True)
     root = b.flatpak_dir()
     if root and b.flatpak_native_dir:
-        (root / b.flatpak_native_dir / f"{NATIVE_HOST_NAME}.json").unlink(missing_ok=True)
-        shutil.rmtree(root / "data" / "elsewise", ignore_errors=True)
+        for undo in (lambda: safefs.unlink_nofollow(root / b.flatpak_native_dir / f"{NATIVE_HOST_NAME}.json", root),
+                     lambda: safefs.rmtree_nofollow(root / "data" / "elsewise", root)):
+            try:
+                undo()
+            except OSError:  # missing, or a symlink planted by the sandbox: leave it
+                pass
 
 
 def install(selected: Optional[List[str]] = None, extra_chrome_ids: Optional[List[str]] = None, with_autostart: bool = True) -> Dict:
@@ -142,7 +151,12 @@ def install(selected: Optional[List[str]] = None, extra_chrome_ids: Optional[Lis
     report = {"launcher": str(launcher), "browsers": {}, "autostart": None, "flatpak": []}
     for b in targets:
         report["browsers"][b.id] = register(b, launcher, extra_chrome_ids)
-        flat = register_flatpak(b, launcher, extra_chrome_ids)
+        try:
+            flat = register_flatpak(b, launcher, extra_chrome_ids)
+        except safefs.UnsafePathError as e:
+            print(f"Elsewise: not setting up the Flatpak {b.flatpak_id}: {e.strerror}. Move that away and run the installer again.", file=sys.stderr)
+            report.setdefault("refused", []).append({"id": b.flatpak_id, "reason": e.strerror})
+            continue
         if flat:
             report["browsers"][f"{b.id} (flatpak)"] = flat
             report["flatpak"].append({"id": b.flatpak_id, "python": sandbox_has_python(b)})
@@ -152,6 +166,17 @@ def install(selected: Optional[List[str]] = None, extra_chrome_ids: Optional[Lis
     if with_autostart:
         report["autostart"] = autostart.enable(pythonpath)
     return report
+
+
+def sync_flatpak_extension(src: Path, flatpak_id: str) -> Path:
+    """install.sh: refresh the extension copy a Flatpak browser loads, in place
+    (the folder itself is kept), refusing symlinks the sandbox may have planted."""
+    if flatpak_id not in paths.FLATPAK_IDS:
+        raise ValueError(f"unknown Flatpak id: {flatpak_id}")
+    root = Path.home() / ".var" / "app" / flatpak_id
+    dest = root / "data" / "elsewise" / "extension"
+    safefs.sync_tree(Path(src), dest, root)
+    return dest
 
 
 def uninstall() -> None:

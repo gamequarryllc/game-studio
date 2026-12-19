@@ -29,7 +29,7 @@ globalThis.chrome = {
     create: async (o) => (created.push(o), { id: 9, width: o.width, height: o.height, tabs: [{ id: 99 }] }),
     update: async () => ({}),
   },
-  tabs: { update: async () => ({}), get: async () => null, query: async () => [] },
+  tabs: { update: async () => ({}), get: async (id) => ({ id, windowId: id === 7 ? 1 : 2 }), query: async () => [] },
 };
 const nw = await import('../extension/runtime/noiseWindow.js');
 

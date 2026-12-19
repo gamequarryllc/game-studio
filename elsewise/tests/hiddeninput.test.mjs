@@ -6,11 +6,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 const calls = [];
-const store = { state: { noise: { tabId: 7 } }, settings: { trustedInput: true } };
+const store = { state: { noise: { windowId: 1, tabId: 7 } }, settings: { trustedInput: true } };
 globalThis.chrome = {
   storage: { local: { get: async (k) => ({ [k]: store[k] }), set: async () => {} }, onChanged: { addListener() {} } },
   debugger: { attach: async () => {}, detach: async () => {}, sendCommand: async (_t, method, params) => (calls.push([method, params?.type]), {}), onDetach: { addListener() {} } },
   permissions: { contains: async () => true },
+  tabs: { get: async (id) => ({ id, windowId: 1 }) },
   runtime: { getURL: (x) => x },
 };
 const { click, setPageHidden } = await import('../extension/runtime/trustedInput.js');

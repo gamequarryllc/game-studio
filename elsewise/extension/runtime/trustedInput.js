@@ -25,6 +25,7 @@
 import { api } from './api.js';
 import { isNoiseTab } from './noiseWindow.js';
 import { getSettings, log } from './store.js';
+import { isPublicWebUrl } from '../engine/publicUrl.js';
 import { makeRng, randomSeed } from '../engine/rng.js';
 import { mousePath, typingPlan, wheelPlan, clickHoldMs } from '../engine/humanInput.js';
 
@@ -140,11 +141,52 @@ async function moveTo(tabId, box, view) {
   return pointer.get(tabId);
 }
 
-/** Move the pointer to a box (viewport CSS pixels) and click it. */
-export async function click(tabId, box, view) {
+// Security check (clickjacking), not behaviour: the page script checked the
+// link was on top when it asked for the click, but the pointer then takes a
+// second or more to get there. Just before the button goes down, the page
+// script (isolated world, top frame) looks again at the exact point:
+// window.__elsewise.checkClick in content/page.js. Dispatched mouse x/y and
+// elementFromPoint are both viewport CSS pixels of the top frame.
+async function pageTargetCheck(tabId, point) {
+  if (!(await isNoiseTab(tabId))) return null;
+  const [r] = await api.scripting.executeScript({
+    target: { tabId, frameIds: [0] },
+    func: (x, y) => window.__elsewise?.checkClick?.(x, y) ?? { ok: false },
+    args: [point.x, point.y],
+  });
+  return r?.result ?? null;
+}
+let targetCheck = pageTargetCheck;
+
+/** Tests: stand in for the page check (null restores it). */
+export function setTargetCheck(fn) {
+  targetCheck = fn || pageTargetCheck;
+}
+
+/** Is the approved link (`link`) still what sits under the pointer? */
+async function linkStillThere(tabId, at, link) {
+  try {
+    const r = await withTimeout(Promise.resolve(targetCheck(tabId, at)), COMMAND_TIMEOUT_MS, 'click check');
+    return !!r?.ok && r.url === link && isPublicWebUrl(link) && isPublicWebUrl(r.href);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Move the pointer to a box (viewport CSS pixels) and click it. With
+ * `link` (the approved address of a link click) the target is checked again
+ * right before the button goes down; if it changed, nothing is pressed and
+ * this throws, so the page goes on the normal way.
+ */
+export async function click(tabId, box, view, { link = null } = {}) {
   await ensureAttached(tabId);
   const at = await moveTo(tabId, box, view);
   await sleep(40 + rng.next() * 160);
+  if (link != null && !(await linkStillThere(tabId, at, link))) {
+    await log({ type: 'safety', text: 'Did not click a link: it moved or something covered it' });
+    throw new Error('click target changed');
+  }
   const base = { x: at.x, y: at.y, button: 'left', clickCount: 1 };
   await send(tabId, 'Input.dispatchMouseEvent', { ...base, type: 'mousePressed', buttons: 1 });
   await sleep(clickHoldMs(rng));

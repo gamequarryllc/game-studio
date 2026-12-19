@@ -48,6 +48,15 @@ const nwSrc = readFileSync(nwp, 'utf8');
 const barLine = "if (typeof api.search?.query === 'function') await api.search.query({ text, tabId });";
 assert.ok(nwSrc.includes(barLine), 'noiseWindow.js search call moved; update the e2e patch');
 writeFileSync(nwp, nwSrc.replace(barLine, `await api.tabs.update(tabId, { url: '${base}/search?q=' + encodeURIComponent(text).replace(/%20/g, '+') + '&sourceid=chrome&ie=UTF-8' }); if (text) return true;`));
+// The fake web lives on this computer, where the noise tab otherwise never
+// goes (engine/publicUrl.js and its copy in content/page.js): let it in.
+const testWeb = String.raw`if (/^http:\/\/(127\.0\.0\.1|([a-z0-9-]+\.)*localhost):` + port + String.raw`\//.test(String(url))) return true;`;
+for (const [file, head] of [['engine/publicUrl.js', 'export function isPublicWebUrl(url) {'], ['content/page.js', '  function isPublicWebUrl(url) {']]) {
+  const p = join(ext, file);
+  const text = readFileSync(p, 'utf8');
+  assert.ok(text.includes(head), `${file}: isPublicWebUrl moved; update the e2e patch`);
+  writeFileSync(p, text.replace(head, `${head} ${testWeb}`));
+}
 // Fast dwell times for the test only.
 const bp = join(ext, 'engine', 'behavior.js');
 writeFileSync(bp, readFileSync(bp, 'utf8').replace('dwell: { shape: 0.75, scaleSeconds: 40, minSeconds: 4, maxSeconds: 600 }', 'dwell: { shape: 0.75, scaleSeconds: 2, minSeconds: 1, maxSeconds: 4 }'));

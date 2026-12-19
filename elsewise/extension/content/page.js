@@ -14,6 +14,30 @@
   const has = (s, patterns) => patterns.some((p) => lower(s).includes(lower(p)));
   const norm = (s) => lower(s).normalize('NFKD').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
 
+  // Security check: the noise tab only goes to the public web, never to
+  // this computer or your local network. Same as engine/publicUrl.js (a
+  // content script can't import it); tests/security.test.mjs keeps them equal.
+  // BEGIN isPublicWebUrl
+  function isPublicWebUrl(url) {
+    let u;
+    try {
+      u = new URL(String(url));
+    } catch {
+      return false;
+    }
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+    if (u.username || u.password) return false;
+    if (u.port !== '' && u.port !== '80' && u.port !== '443') return false;
+    const host = u.hostname.toLowerCase().replace(/\.+$/, '');
+    if (!host || host.startsWith('[') || host.includes(':')) return false;
+    if (/^[0-9.]+$/.test(host)) return false;
+    if (!host.includes('.')) return false;
+    const local = ['localhost', 'local', 'internal', 'lan', 'home.arpa', 'intranet', 'corp', 'home', 'private', 'localdomain'];
+    if (local.some((s) => host === s || host.endsWith(`.${s}`))) return false;
+    return true;
+  }
+  // END isPublicWebUrl
+
   function blocked(text, terms) {
     const t = ' ' + norm(text) + ' ';
     return terms.some((term) => t.includes(' ' + term));
@@ -187,7 +211,7 @@
     const here = location.hostname;
     for (const a of document.querySelectorAll('a[href]')) {
       const url = linkTarget(a.href);
-      if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')) continue;
+      if (!url || !isPublicWebUrl(url.href) || !isPublicWebUrl(a.href)) continue;
       const href = url.href;
       if (a.href !== href && has(a.href, g.adClick)) continue; // the redirect itself is an ad link
       const text = (a.innerText || a.getAttribute('aria-label') || '').trim().slice(0, 200);
@@ -251,6 +275,20 @@
     return { x: r.left, y: r.top, w: r.width, h: r.height };
   }
 
+  // The link a real click is on its way to. The background asks again at the
+  // click point just before pressing (checkClick), since the page has had a
+  // second or more to move the link or put something over it.
+  let pendingClick = null;
+
+  function checkClick(x, y) {
+    const p = pendingClick;
+    if (!p || !p.el.isConnected || p.el.href !== p.href) return { ok: false };
+    const hit = document.elementFromPoint(x, y);
+    if (!hit || /^(IFRAME|FRAME|EMBED|OBJECT)$/.test(hit.tagName)) return { ok: false };
+    if (!(hit === p.el || p.el.contains(hit))) return { ok: false };
+    return { ok: true, href: p.el.href, url: p.url };
+  }
+
   // Real-input mode: bring the approved link into view with the wheel, make
   // sure nothing else (an overlay, an ad) sits on top of it, then click it.
   async function clickLink(el, url) {
@@ -266,7 +304,12 @@
     if (b.y < 0 || b.y + b.h > window.innerHeight) return false;
     const hit = document.elementFromPoint(b.x + b.w / 2, b.y + b.h / 2);
     if (!hit || !(hit === el || el.contains(hit) || hit.closest?.('a') === el)) return false;
-    return input('click', { box: b });
+    pendingClick = { el, href: el.href, url };
+    try {
+      return await input('click', { box: b });
+    } finally {
+      pendingClick = null;
+    }
   }
 
   function findBox(selectors) {
@@ -418,7 +461,7 @@
       result.error = String(e?.message || e);
     }
     const next = await api.runtime.sendMessage({ type: 'page-done', token: task.token, result });
-    if ((next?.action === 'go' || next?.action === 'click') && typeof next.url === 'string' && /^https?:/.test(next.url)) {
+    if ((next?.action === 'go' || next?.action === 'click') && typeof next.url === 'string' && isPublicWebUrl(next.url)) {
       await sleep(300 + Math.random() * 900);
       if (next.action === 'click' && (await clickLink(chosen, next.url))) {
         await sleep(6000); // the click navigates; if it didn't, go the normal way
@@ -427,5 +470,5 @@
     }
   }
 
-  window.__elsewise = { run };
+  window.__elsewise = { run, checkClick };
 })();
