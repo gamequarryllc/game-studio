@@ -1,0 +1,20 @@
+{
+  "_about": "A small category map loosely based on the IAB Content Taxonomy top level. Used to sort sampled ads and ad-profile topics into comparable buckets (metric M3). Keywords match whole words or word starts, case-insensitive.",
+  "categories": {
+    "automotive": ["car", "cars", "auto", "vehicle", "suv", "truck", "dealer", "toyota", "honda", "ford", "tesla", "subaru", "mazda", "hyundai", "kia", "jeep", "chevy", "tire"],
+    "real-estate": ["real estate", "apartment", "rent", "realtor", "homes for sale", "mortgage", "moving", "movers", "relocation", "condo", "housing"],
+    "travel": ["travel", "flight", "hotel", "airline", "vacation", "cruise", "tour", "resort", "luggage", "booking", "trip"],
+    "food-drink": ["food", "recipe", "cooking", "restaurant", "coffee", "wine", "baking", "grill", "bbq", "kitchen", "meal", "beverage"],
+    "home-garden": ["home improvement", "garden", "furniture", "decor", "appliance", "tools", "hardware", "remodel", "cabinet", "solar", "smart home", "contractor", "plants"],
+    "sports": ["sports", "golf", "basketball", "nba", "soccer", "football", "fishing", "cycling", "bike", "running", "marathon", "athletic", "fitness", "yoga", "gym"],
+    "hobbies": ["hobbies", "crafts", "knitting", "yarn", "woodworking", "board games", "photography", "camera", "aquarium", "birds", "genealogy", "classic cars"],
+    "entertainment": ["tv", "streaming", "movie", "music", "concert", "podcast", "anime", "manga", "k-pop", "kpop", "entertainment", "books", "shows"],
+    "technology": ["computer", "laptop", "gaming", "video games", "graphics card", "monitor", "keyboard", "electronics", "software", "smartphone", "wifi", "headset"],
+    "business-finance": ["investing", "finance", "bank", "banking", "brokerage", "insurance", "small business", "llc", "accounting", "payment", "loan", "retirement", "annuity", "financial"],
+    "careers-education": ["jobs", "careers", "resume", "education", "degree", "college", "university", "courses", "school", "certification", "student"],
+    "pets": ["pets", "dog", "dogs", "puppy", "cat", "veterinar", "pet insurance", "pet supplies"],
+    "family-events": ["wedding", "weddings", "engagement", "jewelry", "rings", "event planning", "registry", "honeymoon"],
+    "style-beauty": ["beauty", "skin care", "skincare", "cosmetics", "fashion", "clothing", "apparel", "shoes", "jewelry"],
+    "outdoors": ["outdoors", "camping", "hiking", "tent", "kayak", "national park", "backpacking"]
+  }
+}

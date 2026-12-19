@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "elsewise-app"
+version = "0.1.0"
+description = "Background app for Elsewise: starts at login, sits in the tray, opens your browser when it is closed, and tells the extension when to rest."
+readme = "../README.md"
+license = { text = "GPL-3.0-or-later" }
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+tray = ["pystray>=0.19", "Pillow>=9"]
+system = ["psutil>=5.9"]
+
+[project.scripts]
+elsewise-app = "elsewise_app.__main__:main"
+
+[tool.setuptools]
+packages = ["elsewise_app"]
+
+[tool.setuptools.package-data]
+elsewise_app = ["data/*", "writer_manifest.json"]

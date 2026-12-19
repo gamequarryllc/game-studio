@@ -1,0 +1,335 @@
+# Why Elsewise works the way it does
+
+A running log of the big design choices, the problem behind each one, and the evidence, written so anyone (including whoever writes the website or store listing) can explain why Elsewise works this way.
+
+**Adding an entry:** whenever a test result changes how Elsewise works, add a section in the same commit: the date, the problem, the evidence (numbers, not adjectives), the choice, and what's still unproven. Where it helps marketing, add a "safe to say today" line that only claims what a number backs.
+
+Scores below come from the [adversary harness](adversary-harness.md): an AI judge reads a real person's search history with persona searches mixed in and tries to pick out the fakes. Youden's J is the share of fakes it catches minus the share of real searches it wrongly flags. 1.0 means every fake is caught, 0 means it is guessing. Our pass mark is 0.20 or lower. These are tests against our own judges, never against Google's or Meta's systems, so they show progress, not a guarantee. Elsewise never claims to be undetectable.
+
+Every judged test, including the failures, is logged with its setting, code version, judge counts and the tells found in [test-results.md](test-results.md).
+
+## 1. Persona searches are written by a small AI on your own computer (2026-12-05, in testing)
+
+**Problem.** Template searches give themselves away. Each red-team round found another tell (no one-word searches, too many capitals, "best X for beginners", a year tacked on, cities the user doesn't live in), we fixed it, and the next judge found another. Templates follow a pattern, and a pattern can be learned and filtered out. If fake searches can be told apart, they can be thrown away and your real profile is untouched.
+
+**Evidence.** Same simulated 90 days, same personas, sessions, timing and pages read. Only the search text changed (rounds 8 and 8b, [writer prototype](../analysis/harness/writer/README.md)):
+
+| Who wrote the searches | Judge 1 (spot the fakes) | Judge 2, never used for tuning (build an ad profile) | Share of the ad profile from personas |
+|---|---|---|---|
+| Templates (best version) | J 0.95 | J 0.93 | 6% |
+| A language model, from the same session outline (round 8 set) | J -0.06 (flagged 5 real searches, 0 fake); -0.06 and -0.05 when re-judged | J 0.00 | 62% |
+| The same large model, a fresh set written the same way (round 15) | J 0.95 and 0.97 | J 0.93 | 0% |
+| The small on-device model (Qwen 3.5 4B, rounds 10-14) | J 0.86 to 0.97 | J -0.12, -0.02, 0.10 (passes every time) | 45 to 61% |
+
+Across rounds 5 to 8, templates scored 0.90 to 0.98 whatever we changed: topics, wording rules, names, even using the user's own topics.
+
+**Why on your computer, not a cloud AI.**
+- Your searches never leave your computer. The writer sees the persona (age and stage of life, never a name), the interest, names read on earlier pages, the persona's own earlier searches and five averages about your style. Never your searches.
+- A cloud service would defeat the purpose: the company running it would hold an exact list of which searches in your history are fake, tied to your account or address. That list must not exist anywhere.
+- No account, no subscription, no per-search cost. The model is free and open (Apache-2.0), works offline, and keeps working if we disappear.
+- Nothing else to install: no Ollama. Elsewise downloads the model and llama.cpp once from pinned addresses, checks each against a fixed SHA-256 checksum, runs them at the lowest priority on at most half the cores, only on 127.0.0.1, and stops them after each batch.
+
+**Cost on a normal laptop** (first benchmark, 2026-12-06: a 4-core 2020 Intel laptop, 16 GB, integrated graphics, CPU only, 31 sessions written twice per model):
+
+| Model | Download (once) | Per session | Memory while writing | 31 sessions |
+|---|---|---|---|---|
+| Qwen 3.5 0.8B | 0.5 GB | 1.2-1.3 s | about 1.1 GB | about 40 s |
+| Qwen 3.5 2B | 1.3 GB | 2.1-2.2 s | about 2.0 GB | 65-70 s |
+| Qwen 3.5 4B (laptop run 4) | 3.0 GB | about 10 s | about 4.9 GB | about 5 min |
+
+**Still unproven.** The judged writer was a large model. In the first benchmark the small models made visible mistakes (the 0.8B wrote URLs, the 2B put the persona's name in searches or wrote "best X for beginners", both sometimes returned nothing), so the prompt now hides names, shows the style once, rules out URL characters and filters what slips through. In the next test (round 9) the small models still failed the judge (J 0.97): they wrote 3.6 to 3.9 words of shopping phrases ("best road bike under 500") for an owner who types 1.4 words, mostly names, while the large model wrote 1.5 words, mostly names. Forcing a word limit made the model glue words together, so for people who type short searches the writer now asks the model for the names of the things looked up, which small models know well. In round 10 the 4B with that prompt passed the held-out ad-profile judge for the first time (J -0.12; 59% of the profile it built came from personas, up from 0%), but the stricter judge, told that searches had been added, still caught about 90% (J 0.86 and 0.92). Its tells: a generic word for the hobby followed by brand names, products a year or two old, a few made-up names, and typing with no typos. So the writer now drops searches made only of the interest's own words, offers the names the persona read on pages as current ones and tops up short answers with them, and written searches get the same kept typos and quick retypes as template ones. Round 11 with those changes: the held-out judge passed again (J -0.02, 61% of the profile from personas), the strict judge did not improve (0.87 and 0.97). To check that the strict judge can be beaten at all, we re-ran it on the round 8 large-model searches: it passed again (J -0.06) with the same topics, timing and volume, so the gap is only in the wording: the small model writes the same stock list for every persona that shares an interest, lists rival brands in a row, and invents some names. Next: the writer sees what other personas already searched on the interest and picks different things, and a bigger model and another model family are being tried. Rounds 12 to 14: a bigger model of the same family (9B, too heavy for a normal laptop anyway) scored no better (0.95); dropping names the model itself was unsure of and gluings like "prusaforge" helped a little (0.93); letting a persona switch mid-session to a name it just read on a page helped most (0.86 to 0.88), because real pages carry real, current names. Still well short of the 0.20 pass mark. One simulated install, one run per judge, and writer and judges from the same model family so far. The shipped app has no model pinned, so it uses templates until a small model passes.
+
+**Correction (round 15, 2026-12-06).** The round 8 pass did not reproduce. A fresh set written by the same large model from the same outline and instructions failed both judges (strict 0.95 and 0.97, ad profile 0.93 with none of the profile from personas). The round 8 set still passes when re-judged, so it was one lucky sample, not a property of large models. The judges also behave in an all-or-nothing way: once a judge decides the hobbies are someone else's it flags nearly all of them, and once it decides they are the owner's it flags almost none, so one run per condition is not enough. On these tests the small on-device writer is now level with or better than a fresh large-model set, and it is the only writer that passes the ad-profile judge every time. What still gives the fakes away to the strict judge is what they are about and when they start (hobbies with no trace in the owner's earlier history, a jump in daily activity), not who writes them. The next work is persona interests and pacing, not a bigger model.
+
+**Round 16 (2026-12-06): typos are not the answer, and single passes mislead.** One laptop run of the newest writer passed the strict judge three times (J 0.17, 0.19, 0.07) while the other failed (0.56, 0.65), and swapping only the random typo draws seemed to flip them. Fair re-tests did not hold that up: with typos stripped from both the owner's searches and the fakes, 0 of 4 judges passed (0.20 to 0.79); with fake typos capped at the owner's own rate, 0 of 4 passed (0.22 to 0.94); five more typing draws passed 1 of 5. Written searches now get typos at most at the user's own rate, measured on their device (never above it), only so they are no tidier or messier than the user. What the strict judge keys on, every time: hobbies with no root in the owner's past, a jump in volume at install, sessions that run through brand after brand like a buyer's guide, round start times, and nothing late at night. Style comes only from what the app itself reads (the browser's own recent history); a light browser history means the app falls back to population defaults, and tests now cover that case.
+
+**Round 17 (2026-12-06): starting as you works; a year of history still shows you.** Personas that begin on the user's own interests and drift away cut the strict judge's score from 0.81-0.87 (caught nearly every time) to 0.18-0.28, with 2 of 4 judges passing, the first passes on fair tests. A new analyst judge plays the person who buys the data and asks for the person's true interests. Over the 90 days Elsewise ran, the real interests did not stand out in 6 of 6 tries (at most 2 of the analyst's top 5 were real). Given a full year of the owner's own history against those 90 days, it found the owner every time: a year of you outweighs three months of noise, which is why interests drift slowly over months rather than everything happening at once. A brand-new user with almost no history is still easy to spot, and that is the next thing to fix.
+
+**Round 18 (2026-12-06): how much should be fake? Not less.** The fake share is the dial between hiding fakes and masking the real interests, so we swept it instead of guessing (fake share = persona searches over all searches in the 90 days; 4 to 8 fresh judges per point; the strict judge saw a full year of history, the analyst the 90 days):
+
+| Fake share | Fakes hidden from the strict judge | Real interests masked from the analyst |
+|---|---|---|
+| 15% | 3 of 6 | 0 of 6 |
+| 30% | 4 of 6 | 1 of 6 |
+| 40-50% | 8 of 8 | 2 of 6 |
+| 57-67% | 6 of 8 | 4 of 6 |
+| 73% | 2 of 4 | 2 of 2 |
+
+A few fake searches stand out more, not less, and can't hide anything: with 15% fake the analyst read the real interests every time. Masking starts at about half fake. The round 17 "6 of 6" was at 73% and scored kindly; the analyst is now scored as the attacker would want (an interest counts as found when the owner's searches are a real part of its evidence, even if fakes outnumber them). At every share the strict judges caught the same slip: one- or two-word searches made of everyday words ("backpack", "campsite", "racing") where a person who types short searches types names. The writer now drops those (a word list from the en_US spelling dictionary, names excluded), keeps repeats at the user's own rate, drops names glued together ("modely") and reads only the model's first answer. The sweep also turned up a gap between the simulator and the product: the product dropped any persona interest that showed in the day-0 ad profile, which quietly removed the start-as-you step for exactly the interests that matter (the simulator has no ad profile, so tests never saw it). Own-start interests are now kept and fade out on their own. No setting passes both tests yet; 50 to 67% fake is the band to beat.
+
+**Safe to say today:** "In our tests, when an AI built an ad profile from a search history with Elsewise's searches mixed in, about half of the interests it inferred came from Elsewise's personas (45 to 61%, against 6% for template-generated searches). Elsewise writes them with a small AI that runs entirely on your computer, so your searches never leave it and nobody else holds the list of fake ones."
+
+**Not yet safe to say:** that a careful reviewer who knows fake searches were added can't find them (the strict judge still can), that the shipped product passes, or anything based on the round 8 result alone.
+
+## 2. Noise lives inside your real browser, not a separate one
+
+**Problem.** Noise from a separate browser or device builds a separate profile. Your real profile stays clean and readable.
+
+**Choice.** Elsewise runs in your own browser profile and signed-in identity, so persona activity lands in the same profile that ad companies keep on you.
+
+## 3. Personas are other versions of you, not strangers
+
+**Problem.** A general AI chat, given nothing but a history file, spotted all five day-one persona searches and said "someone else is using your account" (round 5). Random people with random lives don't fit one account.
+
+**Choice.** Personas share your region and life stage, with interests near, a bit further from, and now and then far from your own. They're plausible alternative selves (see [research register](research-register.md), "alternative-selves").
+
+**Then they start as you and drift (round 16).** The fair judges kept naming the same tell: persona hobbies with no root in the owner's past. So each new persona now begins on one or two of your own interests, read on your computer, and lets them fade over three to eight weeks while its own interests grow in. Your real profile is already established, so reinforcing it at first costs little; the goal is to move it slowly toward smeared data, not to jump. Installs made before this get their personas replaced once.
+
+**A wider interest list, from a public standard (round 17).** With only 50 hand-picked topics, many people's interests had nothing nearby to start from; there was nothing for security or privacy at all, for example. The list now has 125 topics, each tagged with its nearest category in the IAB Tech Lab Content Taxonomy 3.1, the public list ad platforms use to label content. Topics were picked to cover the taxonomy's everyday branches, not to fit any one person, and broad words like "software" or "tickets" no longer count as a sign of your interest.
+
+## 4. Interests grow from each other and develop over weeks
+
+**Problem.** A new unrelated topic every session reads as noise. Real people go deep on a few things, and new interests grow out of old ones.
+
+**Choice.** Each new interest grows from an existing one along a chain of plausible steps, persists with depth for weeks, and ramps in gradually.
+
+## 5. Personas search for names they just read
+
+**Problem.** Generic searches ("running shoes") stay generic. Real people search for the specific product, place or person they just read about.
+
+**Evidence.** In search logs, 43% of the words people add to a search appeared earlier on a page or results page (Eickhoff, Dungs & Tran, SIGIR 2015).
+
+**Choice.** Personas remember names from the pages they read and use them in later searches.
+
+## 6. Volume starts at your own rate and grows slowly
+
+**Problem.** Jumping to 20 searches a day on install day let the judge simply cut the history at that date (J 0.98, round 5).
+
+**Choice.** "Natural" volume starts at your own search rate and grows to about 3 times it over 3 months, with bursty days like a real person's.
+
+## 7. Noise stays in your browser history
+
+**Problem.** Deleting noise from history sounds tidy, but with Chrome Sync on, the deletions reach your Google account and mark exactly which visits were noise (red team round 1).
+
+**Choice.** History cleaning is off by default.
+
+## 8. Personas keep their own schedule
+
+**Choice.** Personas run at their own pace whatever you're doing. If they slowed down while you were active, their timing would depend on yours, which is a pattern in itself.
+
+## 9. Lines Elsewise won't cross
+
+No ad clicks (that's ad fraud), no purchases, sign-ups or form filling, no solving CAPTCHAs (it stops instead), no IP or fingerprint spoofing, and no tuning against Google's, Meta's or anyone's live detection systems. See [legal and safety](guardrails.md).
+
+## 10. It measures itself, automatically
+
+**Choice.** The extension reads your Google and Meta ad-profile pages on day 0 and then weekly, and reports how much of your profile still reflects your real interests. You never collect data by hand.
+
+## 11. Every behaviour number has a source
+
+**Choice.** Every timing, rate and probability is logged with its study, or marked as our own assumption, in the [research register](research-register.md). The tests fail if a number in the code has no entry.
+
+## 12. The judges get harder every time we pass
+
+**Problem.** Ad companies keep looking for new patterns, so passing one test once means little.
+
+**Choice.** A ladder of judges, each seeing more: search text and times, then clicks, dwell time and sites, then months-long patterns, then a classifier trained on many installs. One or two judges are held out and never used for tuning, so we can't overfit the test (round 8b).
+
+## 13. About half of your searches are fake, not 15%
+
+**Problem.** It feels safer to add only a little noise. But a few fake searches among many real ones are easy to spot and do nothing to hide what you care about.
+
+**Evidence.** Round 18 sweep (section 1): at 15% fake, judges still caught the fakes half the time and an analyst read the real interests every time. Masking only starts at about half fake, and at three quarters the fakes get easier to spot again.
+
+**Choice.** Aim for roughly half to two thirds of searches being persona searches once the ramp is done, inside one daily activity budget sized from your own browsing (so total use stays close to a normal person's). The exact point is set by the ship gate: the share where both the strict judge and the analyst pass on repeat runs.
+
+## 14. The writer only runs while it writes
+
+**Problem.** A 4B-parameter model needs about 5 GB of memory while it writes, far above the 600 MB the first spec allowed for Elsewise as a whole.
+
+**Choice.** Alex accepted a model of about 3 GB on disk (2026-12-06). The model server starts for one batch of sessions, at the lowest priority on at most 4 cores, and stops when the batch is done, so the memory is used for a few minutes at a time, not all day. The resource target (M7) is now: the background app and extension under 600 MB while idle; up to about 5 GB for the minutes a batch is being written; data under 1 GB a day.
+
+## 15. Personas can search anything believable, with four exceptions
+
+**Problem.** The first blocklist kept personas away from health, religion, politics, dating, money trouble, legal topics, gambling and hunting. Real people search all of these, so a profile that never touches them looks curated, and an analyst learns that whatever sensitive topics appear must be yours.
+
+**Choice.** Alex decided (2026-12-06) that anything believable is on the table and realism is the only filter. The list now keeps only what could be illegal (piracy, counterfeits, hard drugs), what could put the account into a keyword warrant or a crisis flag (explosives, extremism, self-harm), and adult content (the noise window is visible by default and the history syncs to the account). Street addresses are always blocked, so a persona never searches where a real person lives (threat map round 2). Your own extra words in Settings still apply.
+
+## 16. A persona looks at one thing per sitting, perhaps with one rival
+
+**Problem.** The small writer model tends to answer with a list of competing brands (four fitness watches, four course sites, three travel sites), and those got typed one after another in one sitting.
+
+**Evidence.** Round 19, fresh personas and a 12-month run at two-thirds fake share: strict judges named these rival lists as the clearest sign of a generator, and analyst judges took narrowing chains (a car model, then the same model's new year, then a review of it) as a real person researching. The same judges also caught bare dictionary words that slipped past a word list holding only word stems, and answers where the model got stuck repeating itself.
+
+**Choice.** A written sitting keeps one thing and at most one rival; a search joins a thing when it shares a name word with it, and anything further is left out, so the sitting is shorter. The everyday-word list now has every word form, and a stuck answer is thrown away and written again.
+
+## 17. Two personas, not four (2026-12-06, round 21)
+
+**Problem.** The first spec ran 3 to 6 personas (default 4) on the idea that more storylines make more confusion. All personas share one daily budget, so every extra persona means fewer searches for each one. Alex asked for every mixing variable to be measured instead of guessed.
+
+**Evidence.** Round 21 sweep: two-thirds fake share, 90 days, searches written by the on-device model, a strict judge (spot the fakes) and an analyst judge (name the real interests), volunteer-style and new-user styles, several persona draws each:
+
+| Personas | Hide (strict judge passes) | Mask (analyst misses the real interests) |
+|---|---|---|
+| 8 to 10 | 7 of 8 | 2 of 8 |
+| 3 to 6 (old default) | 7 of 8 | 3 of 8 |
+| exactly 1 | 9 of 12 | 7 of 12 |
+| exactly 2 | 12 of 12 | 9 of 12 |
+
+Hiding holds at every count. Masking gets worse with each persona added: each fake interest gets a few searches and then stops, and the analyst sets thin interests aside as decoys while the real ones keep coming back. With 2, each persona searches at about your own rate and its interests come back over weeks. A single persona can't fill the budget (about a quarter fewer searches), runs out of new things to search on a narrow theme, and once had its new themes flagged for "all showing up at once".
+
+**Choice.** 2 personas by default. Settings still offers 1 to 6, with a note that 2 tested best. Installs on the old default of 4 move to 2 once. Drift speed and persona lifetime are tested next, at 2.
+
+**Still unproven.** Mask is 9 of 12, just short of the ship gate's 4 of 5. Two-persona runs on a 12-month view come with the lifetime test.
+
+**Safe to say today:** "In our tests, two well-developed alternative selves hid real interests better than four or more thin ones."
+
+## 18. Normal drift and 2 to 9 month lifetimes (2026-12-06, round 22)
+
+**Problem.** Two settings shape how personas change over a year: how fast their interests drift, and how long each persona lives before a new one takes over. Both were first guesses. Alex asked for each to be tested on a 12-month view, one at a time, so the results can't get tangled.
+
+**Evidence.** Round 22 froze the code, reran the current settings as a baseline, and changed one thing per arm. 2 personas, two-thirds fake share, a full year, volunteer-style and new-user styles, two persona draws each, 16 judges per arm:
+
+| Setting | Hide (strict judge passes) | Mask (analyst misses the real interests) |
+|---|---|---|
+| Normal drift, lifetime 60-270 days (current) | 6 of 8 | 4 of 8 |
+| Half-speed drift | 4 of 8 | 2 of 8 |
+| Lifetime 30-90 days | 5 of 8 | 1 of 8 |
+| Lifetime 400-600 days | 4 of 8 | 0 of 8 |
+
+At 90 days drift speed made no clear difference (round 21). Over a year, personas that never retire did worst: their interests settle into a fixed set, and the analyst sets that set aside and finds the owner. Personas that retire every one to three months did badly too, because their themes come and go too quickly to look like anyone's real interests.
+
+**Choice.** Keep normal drift and a lifetime of 60 to 270 days. Both are unchanged from before; now they're backed by a test.
+
+**Still unproven.** Over a year, mask is 4 of 8, short of the ship gate's 4 of 5. Judges still recognise stock life events (weddings, remodels, home buying) as decoy material, and spot themes that stop dead while real interests keep coming back. Those are the next fixes.
+
+**Safe to say today:** "We tested how fast fake interests should change and how long each alternative self should last over a full year, and kept the settings that hid real interests best."
+
+## 19. Life events stay (2026-12-06, round 23)
+
+**Problem.** Over a year, each account's personas lived through about ten life events (moving, a wedding, buying a home, a new dog, going back to school). Round 22's judges named these stock storylines as decoy material in almost every explanation, so they looked like the next thing to cut.
+
+**Evidence.** Round 23 changed only that, on a frozen commit, against the same baseline: no cap hid 6 of 8 and masked 4 of 8; at most 2 a year hid 4 of 8 and masked 4 of 8; none hid only 2 of 8 and masked 3 of 8. Without storylines the strict judges caught the fakes almost every time.
+
+**Choice.** No cap. Storylines give fake interests the depth of a person doing something (looking, narrowing down, deciding), and that matters more than the judges' complaint about which storylines they were.
+
+**Lesson.** What a judge names as suspicious is a lead, not a fix: we test each change before it ships, because the obvious fix can make things worse.
+
+## 20. Moving stays local (2026-12-07, round 25)
+
+**Problem.** One of the storylines a persona can live is a move. As first built, it named a city anywhere in the US: "living in Denver", "Dallas apartments". Elsewise doesn't know where you live, so the destination often sat far from where the rest of your history places you. In round 24 about a third of the judges (10 of 32) said a far-off move, or homes and schools in another state, clashed with the owner's life.
+
+**Evidence.** Round 25 changed only that, on a frozen commit, against the same baseline (12-month view, two-thirds fake share, 4 persona draws for each of two user styles, 32 judges per setting):
+
+| Moving storyline | Hide (strict judge passes) | Mask (analyst misses the real interests) |
+|---|---|---|
+| A named city anywhere (before) | 10 of 16 | 4 of 16 |
+| A bigger place nearby, no place named (now) | 13 of 16 | 6 of 16 |
+
+Judges who named a place clash dropped from about 8 to 1.
+
+**Choice.** A persona who moves now looks for a bigger place nearby: apartment and moving sites, local movers, a change of address. It names no city, and the search engine fills in local results from your own connection, the same way it would for you.
+
+**Safe to say today:** "Fake moves stay local, so they never point to a city you've never lived near."
+
+## 21. No re-finds for now (2026-12-07, round 26)
+
+**Problem.** Real people search for the same few things again: a site they use, a product they're still thinking about. Since round 20 personas did the same now and then, at no more than your own repeat rate. But the year-long tests from round 21 on had re-finds switched off, so the shipped setting hadn't been tested on a full year.
+
+**Evidence.** Round 26 compared the two with everything else identical, the same simulated year and the same written searches (32 judges each). Hiding was the same (13 of 16 both). Masking was no better with re-finds (5 of 16 against 6 of 16) and worse on the stricter rule (4 of 16 against 8 of 16).
+
+**Choice.** Re-finds are off. The shipped settings are the ones the year-long tests passed with. The code stays, so a later round can try it again in a different form.
+
+**Lesson.** A behaviour from a study can be right about people and still not help the disguise. We keep only what the judges show helps.
+
+## 22. Your style is read once (2026-12-07, round 29)
+
+**Problem.** Elsewise reads how you search (wording, pace, hours, topics) from your own history and re-read it every 30 days. Chrome keeps about 90 days, so after three months the re-read saw only your searches since install, and a quiet spell made it fall back to defaults: three fake searches a day while you were silent, and a stranger's wording. Every year-long test so far had used the style read on day one.
+
+**Evidence.** Round 29 tested the re-read as the app did it (with the quiet-spell flaw fixed and pace held). For the light-searching test user, the strict judges caught the fakes 8 times out of 8, against 9 out of 16 for the day-one style, and the analyst found the real interests every time. The day-one style's prompts were judged twice to measure judge noise: 5 of 8 passed the first time, 2 of 8 the second.
+
+**Choice.** A style value, once measured, is kept. A re-read only fills in what was never measured, such as the pace for a fresh browser with no history yet. Personas keep their own pace whatever you do.
+
+**Lesson.** Matching the user more closely month by month did not help the disguise. A steady, consistent set of alternative selves did better than personas that chase the user's latest habits.
+
+## 23. Personas keep their own pace (2026-12-07, round 30)
+
+**Problem.** The real person in our tests searched in bursts and went quiet for months, while the personas kept a steady pace. Our gap finder ranked this the biggest difference between real and fake: over half the fake searches fell in months the person was nearly silent.
+
+**Evidence.** Round 30 let the fake amount follow the user's own last two weeks. That closed the gap (fakes in quiet months fell from 57% to 33% and 18%, and the monthly pattern matched almost exactly), but the judges did no better: the light-searching test user hid 0 of 8 times, against 7 of 16 at the personas' own pace, and the new-user test masked 0 of 4 times, against 3 of 4.
+
+**Choice.** Personas keep their own pace, whatever you do. That was Alex's rule from the start, and now it has evidence behind it.
+
+**Lesson.** The biggest measurable gap isn't always the one judges use. Packing the fakes into the same weeks as the real searches put them side by side, where their different texture was easier to see.
+
+## 24. Personas leave half-typed searches too (2026-12-07, round 31)
+
+**Problem.** Real search histories hold a few searches that are just the first letters of a site, sent before autocomplete finished. Judges kept pointing to them as proof that a line was the real person's, and our fakes had none.
+
+**Evidence.** Round 31 let personas leave such a search now and then, at the user's own measured share (about 9% for our light-searching test user). The strict judges then failed to find the fakes in 8 of 8 tries, against 7 of 16 without, and several of them called a persona topic real because it had half-typed starts in it. Analyst judges missed the person's true interests 4 of 8 times, against 1 of 8.
+
+**Choice.** Elsewise measures your own share of half-typed searches on your computer and copies it, cut from sites and names each persona actually uses. If it can't measure yours, personas leave none.
+
+**Lesson.** Small human slips weigh more with a reader than big statistics. The fakes became believable when they made the same small mistakes the real person makes, at the same rate.
+
+
+## 25. The writer copies your own numbers, not a blend (2026-12-07, round 35)
+
+**Problem.** When it has only a little of your history, Elsewise blends your typing habits with population averages before it types. The app was also handing that blend to the on-device writer. Every writer run we had judged used your own numbers instead, so the app wasn't quite doing what had passed.
+
+**Evidence.** Round 35 gave the writer the blend, as the app had been doing. For a light, mostly lowercase searcher, the only real change was capitals: 8% of persona searches started with a capital letter instead of 3%. Strict judges then found the fakes in 3 of 8 tries, against 0 of 8 with the user's own numbers. One judge pointed to lone, capitalised everyday words as fakes.
+
+**Choice.** The writer gets the habits Elsewise measured on your computer, as measured. Population averages fill in only what it couldn't measure. Typing still uses the blend, which was part of every judged run.
+
+**Lesson.** Test what ships, byte for byte. A small difference between the test bench and the app can decide a result.
+
+## 26. Personas have a job (2026-12-14, round 40)
+
+**Problem.** People who study a search history to find the real person behind it kept finding our test user through their work searches, in weekday bursts. Elsewise's personas had hobbies and shopping but no working life, and they even searched less during work hours. Eight small changes to timing, wording and recurrence (rounds 31-39) never moved this.
+
+**Evidence.** Round 40 gave each employed persona one steady job, picked in proportion to how many Americans work in each field, with some of its weekday sittings in work hours about that job. Analyst judges then missed the person's true interests 6 of 8 times, against 4 of 8 before. On average only 1 of their top 5 "true interests" was real, against 2.5, and in several runs a persona's work was ranked as the person's real work. Strict judges still missed the fakes in 5 of 7 tries, against 23 of 24; the misses came from one persona draw.
+
+**Choice.** Personas have jobs. A persona keeps its job for life and hands it to the persona that replaces it, so a history shows a couple of plausible working lives, not one.
+
+**Lesson.** Masking a person means giving the reader more than one believable version of the part of life they look at first. For an analyst that's work, not hobbies.
+
+## 27. Fake searches start where yours do (2026-12-15, threat map)
+
+**Problem.** Elsewise keeps one browser window open for its personas. Google can't see that window, but it can see how each search arrives. Every fake search started either on the engine's home page, typed into its box, or as a bare results address. Most people start searches in the address bar, which marks the results address as coming from the browser itself. The window was also always 1180 by 820 pixels, a size results pages can read, the same in every sitting and unlike the owner's own window. A search engine that noticed could treat the fake searches as a second person on the account and keep them out of the owner's profile, which defeats the point.
+
+**Evidence.** Chrome gives extensions a search call that uses the browser's default engine, but it can't copy a search typed into the address bar. Chrome adds its own typing stats to those addresses and asks for suggestions as each key is typed. Extensions can't type there, and the call gives the address of a right-click or pasted search instead (tried on 2026-12-15). Few people start on the engine's own site: in the US antitrust case, Google got under 5% of its searches on iPhones and about 10% on Android from people who went to google.com directly. Each person's own search history shows which way they usually start, because the results addresses carry these marks. No judge sees this (they read searches and times), so this is a design choice, not a test result.
+
+**Choice.** A persona's search starts the closest way Elsewise can copy. It counts, on your computer, your own right-click and pasted searches, your searches typed in the address bar, and your searches on the engine's home page. It copies the right-click and pasted ones with the browser's search call. The rest it types on the engine's home page, which at least sends real keystrokes and suggestion requests the way the address bar does. With little history it assumes right-click and pasted searches are few. With no way to type, it always uses the browser's call instead of a bare results address. Only personas whose engine is your browser's default start this way; the others search their own engine directly. A search typed into Chrome's address bar can't be copied by any extension, so someone with the full search addresses could still tell most fake searches from yours. The window opens at the size of your own browser window and follows it when a sitting starts. It stays visible by default, behind your other windows: a minimized window's pages tell sites nobody can see them. You can still hide it, with a warning that this slightly weakens your cover; while hidden, personas keep searching and opening pages but don't type, scroll or click.
+
+**Lesson.** Hiding a person also means hiding the machinery. A detail no analyst reads, like how a search arrives or a window's size, can still mark every fake search the same way.
+
+## 28. Personas keep everyday accounts, but only believable ones (2026-12-17, round 44 and threat map round 12)
+
+**Problem.** Analyst judges kept picking out our test user by signs of a lived-in life. One of them was a sitting that went to several of the person's own account sites in a row: bank, card, phone bill. Personas had hobbies, storylines and jobs, but no bank and no bills.
+
+**Evidence.** Round 44 gave each persona a few everyday accounts, owned at US adult rates (a bank for 96% of households, a credit card for 82% of adults, streaming and payment apps at their surveyed shares), and had about a tenth of its searches go to them, the way people search a site's name to get there. Analysts then missed the person's true interests 3 of 7 times, against 1 of 8 before, and strict judges still missed the fakes 7 of 7 times. The threat map then found three ways this could give the noise away to someone who holds more than the search history: a persona's home internet provider can only contradict the provider of the address every search comes from; a regional bank with no branches where you live doesn't fit; and a search for a site's name that never opens the site isn't how people use those searches.
+
+**Choice.** Account checks stay off in the app until they pass a re-check. Home internet is gone. A regional bank is picked only by a persona who lives where it has branches, and since we have no sourced branch maps yet, personas use national and online banks only. In the app a check opens the site it searched for from the results and leaves after a look, without following any link or touching anything. It never opens a sign-in address: the guardrails that keep the noise away from your accounts refuse any link with "login" or "sign-in" in it, so a check picks the site's first other result or none. And it never goes to a site you use yourself: once a day the app reads which of the listed sites are in your own browser history, leaving out the visits the noise tab made, and personas never pick those, so your saved passwords are never filled in for a persona. A retiring persona hands its accounts to the persona that replaces it.
+
+**Lesson.** Account checks blur the search history, not your accounts. What really ties you to a bank is your transactions and your credit file, which no amount of searching changes.
+
+## 29. Re-finds are back (2026-12-17, round 46)
+
+**Problem.** Real people look up the same few things again: a site they use, a product they're still weighing. In the year-long view the judges read, our test user repeated an earlier search about one time in six, the personas about one in twenty. Analysts read repeats like that as a sign of a real, ongoing interest. Re-finds had been off since round 26 (entry 21), when they didn't help.
+
+**Evidence.** Round 46 turned them back on, with everything else frozen and the same written searches as round 44. Strict judges still missed the fakes 7 of 7 times. Analysts missed the person's true interests 6 of 8 times, against 3 of 8 before, and ranked the real interests lower on average (rank score 0.54 against 0.63, where 0.5 is a coin toss). The gain was uneven: clear on two of the four simulated years, slightly worse on the other two.
+
+**Choice.** Re-finds are on again: now and then a persona's sitting is one search it made days or weeks earlier, mostly a short name, never more often than you repeat your own searches.
+
+**Lesson.** A setting that didn't help in one setup can help in another. Round 26's personas had no jobs or everyday accounts; with those, a persona that also comes back to its own searches looks more like one person's life.
+
+
+## 30. You can pause one persona or turn a topic off, and neither went through the judges (2026-12-18, UI round 6)
+
+**Problem.** People who have run Elsewise for a month or two asked for small controls, not just an on/off switch. Two kept coming up: "this persona's storyline is awkward right now, give it a break" and "I don't want anything about this topic in my history".
+
+**Evidence.** None needed for the defaults: with no persona paused and no topic turned off, the engine takes the same paths and the same random draws as before. The year-long simulator run (seed 3, 25-34, 365 days, two personas) gives a byte-identical file before and after the change.
+
+**Choice.** Pause one persona: it plans no sessions until you resume it, and still retires on schedule. The day's budget is shared, so the others pick up its share and each searches a little more. The Personas page says so, and you can't pause the last running persona (pause Elsewise instead). Not this topic: the topic and its ad labels join your real interests in the list personas stay away from, so no new interest or storyline picks it up and personas that already hold it drop it. It only steers away from a topic. There's no "more of this topic", because decoys the user picks would follow the user's own tastes.
+
+**Lesson.** These are your choices, outside the defaults the judges test. Using them changes what the noise looks like in ways nobody has measured, so neither one went through a judge round.
+
+## 31. Personas avoid a whole year of each other's searches (2026-12-19, round 61)
+
+**Problem.** The test bench and the app remembered past fake searches differently. The bench made the writer drop any search a persona had already made on an interest that year, and any search another persona had made on it, retired personas included. The app avoided only the persona's own last 12 and the last 12 of the personas running at the time. All the judged rounds used the bench's rule, so the app was not the thing that passed them. The bench's rule also left a third of its sittings with nothing to search, which is why we tried the app's rule in the bench.
+
+**Evidence.** We replayed round 54's saved writer answers without the model. Under the bench's old rule, the replay rebuilt all four write files byte for byte. Under the app's rule, empty sittings fell from 33% to 13%. But searches repeating another persona's earlier search rose from 2% to 21%: mostly short brand and product names that a retired persona had already looked up. Analysts found the person's true interests 8 times out of 8, against 4 of 8 for the same answers under the year-long rule.
+
+**Choice.** The app now remembers every persona's searches per interest for a year, retired personas included (written.js `rememberYear`, at most 400 per persona and interest). The writer avoids all of them. The model is still shown only the last 12, and the bench keeps the year-long rule as its default. The searches stay on your device like the activity log already does, and drop off after a year.
+
+**Lesson.** The bench has to do what the app does, and the app has to do what passed the judges. When the two disagree, replay the saved answers both ways before deciding which one to change.

@@ -1,0 +1,34 @@
+{
+  "_source": "Adult age distribution and metro list are rounded from US Census Bureau American Community Survey 1-year estimates (Table S0101) and Census metro population estimates. Values are approximate and only used to make the persona mix look typical. Replace this file to localise for another country.",
+  "ageBands": [
+    { "id": "18-24", "min": 18, "max": 24, "weight": 0.12 },
+    { "id": "25-34", "min": 25, "max": 34, "weight": 0.17 },
+    { "id": "35-44", "min": 35, "max": 44, "weight": 0.17 },
+    { "id": "45-54", "min": 45, "max": 54, "weight": 0.15 },
+    { "id": "55-64", "min": 55, "max": 64, "weight": 0.16 },
+    { "id": "65+", "min": 65, "max": 82, "weight": 0.23 }
+  ],
+  "lifeStages": {
+    "18-24": [["student", 0.45], ["early career", 0.45], ["between jobs", 0.10]],
+    "25-34": [["early career", 0.55], ["young family", 0.30], ["student", 0.05], ["self-employed", 0.10]],
+    "35-44": [["young family", 0.50], ["mid career", 0.40], ["self-employed", 0.10]],
+    "45-54": [["mid career", 0.55], ["teen kids at home", 0.35], ["self-employed", 0.10]],
+    "55-64": [["late career", 0.60], ["empty nester", 0.30], ["semi-retired", 0.10]],
+    "65+": [["retired", 0.85], ["semi-retired", 0.15]]
+  },
+  "employedStages": ["early career", "mid career", "late career", "young family", "teen kids at home", "self-employed", "semi-retired"],
+  "cities": [
+    ["New York", 0.19], ["Los Angeles", 0.13], ["Chicago", 0.09], ["Dallas", 0.08], ["Houston", 0.07],
+    ["Atlanta", 0.06], ["Washington DC", 0.06], ["Philadelphia", 0.06], ["Miami", 0.06], ["Phoenix", 0.05],
+    ["Boston", 0.05], ["Seattle", 0.04], ["Minneapolis", 0.04], ["San Diego", 0.03], ["Denver", 0.03],
+    ["Tampa", 0.03], ["Charlotte", 0.03], ["Portland", 0.02], ["Austin", 0.02], ["Nashville", 0.02],
+    ["Columbus", 0.02], ["Raleigh", 0.015], ["Salt Lake City", 0.015], ["Kansas City", 0.02], ["Pittsburgh", 0.02]
+  ],
+  "firstNames": [
+    "Marisol", "Hank", "Priya", "Devon", "Lena", "Omar", "Grace", "Tomas", "Keisha", "Wes",
+    "Nadia", "Carl", "Ruth", "Jamal", "Ivy", "Mateo", "Dana", "Rosa", "Pete", "Aiyana",
+    "Lucas", "Mei", "Frances", "Andre", "Tess", "Raj", "Bonnie", "Eli", "Yusuf", "June",
+    "Hector", "Molly", "Darnell", "Sofia", "Glen", "Anika", "Walt", "Bianca", "Kofi", "Edie"
+  ],
+  "cityTimeZones": {"New York": "America/New_York", "Los Angeles": "America/Los_Angeles", "Chicago": "America/Chicago", "Dallas": "America/Chicago", "Houston": "America/Chicago", "Atlanta": "America/New_York", "Washington DC": "America/New_York", "Philadelphia": "America/New_York", "Miami": "America/New_York", "Phoenix": "America/Phoenix", "Boston": "America/New_York", "Seattle": "America/Los_Angeles", "Minneapolis": "America/Chicago", "San Diego": "America/Los_Angeles", "Denver": "America/Denver", "Tampa": "America/New_York", "Charlotte": "America/New_York", "Portland": "America/Los_Angeles", "Austin": "America/Chicago", "Nashville": "America/Chicago", "Columbus": "America/New_York", "Raleigh": "America/New_York", "Salt Lake City": "America/Denver", "Kansas City": "America/Chicago", "Pittsburgh": "America/New_York"}
+}

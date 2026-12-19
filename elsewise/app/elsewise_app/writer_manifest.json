@@ -1,0 +1,6 @@
+{
+  "note": "Pinned on-device writer runtime and model. Filled by `elsewise-app writer pin` from GitHub's published asset digests and Hugging Face's LFS sha256, then reviewed. Empty means the writer is off and templates are used.",
+  "pinnedAt": null,
+  "runtime": {},
+  "models": {}
+}
