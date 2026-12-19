@@ -2783,6 +2783,30 @@
         }
       ],
       "added": "2026-12-13"
+    },
+    {
+      "id": "concentrate",
+      "area": "Persona behaviour",
+      "finding": "A post-mortem of rounds 44-57 (99 analyst answers, aggregate only) found the analysts failing the mask on rank order, not on their top five: 41 of 52 failures were on rank AUC alone. The order follows depth. For each owner theme and listed fake theme in the same answer, the owner's ranked higher 48% of the time when the fake theme had 8 or more sittings in the judges' view, 74% at 4-7 sittings and 89% at 1-3. Only 6% of fake topics reached 8 sittings: about 43 fake topics a year at about 4 searches each, 70% of them with 3 or fewer sittings. Deep fake themes that analysts list are mostly one topic with about 14 searches; shallow ones are single topics with about 8. People return to tasks across sessions (MacKay & Watters 2012; Kotov et al. 2011, see the returns entry).",
+      "ourValue": "Round 59 candidate (personas.js CONCENTRATE, off until judged): a persona starts with 2-3 interests instead of 5-12, takes up no new ones month by month, and with returns on a third of its interest sittings go back to interests it already sat on. The own start keeps its share of a new persona's attention (its seed weight scales with the interest count). In simulation (user A, draws 3, 5, 7, 9; the judges' sampled view of about 155 fake searches) fake topics fall from about 41 to 28, topics with 3 or fewer sittings from 74% to 51%, and topics with 8 or more sittings rise from 1.3 to 3.0. Own-start searches stay at 5-6% of fake searches.",
+      "kind": "tuning",
+      "sources": [],
+      "verified": "Aggregate figures computed 2026-12-19 from the round 44-57 judge answers and their truth files (scratch only; nothing from the owner's history is kept in the repo). The simulation figures come from analysis/harness/simulate.mjs --concentrate on.",
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "export const CONCENTRATE"
+        },
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "CONCENTRATE.returnsStray"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--concentrate"
+        }
+      ],
+      "added": "2026-12-19"
     }
   ]
 }

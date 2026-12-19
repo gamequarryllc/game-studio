@@ -347,3 +347,25 @@ test('one job per account (round 58 knob): off changes nothing; on, every employ
     WORK.oneJob = false;
   }
 });
+
+test('concentrate (round 59 knob): off changes nothing; on, a persona keeps 2-3 interests and takes up no new ones', async () => {
+  const { CONCENTRATE, ALT_SELF, evolvePersona } = await import('../extension/engine/personas.js');
+  assert.equal(CONCENTRATE.on, false, 'off in the app until judged');
+  const own = (p) => p.interests.filter((i) => i.tier !== 'own');
+  const before = generatePersona(data, { now, seed: 7, blocked });
+  assert.ok(own(before).length >= ALT_SELF.interests[0], 'knob off: the usual 5-12');
+  CONCENTRATE.on = true;
+  try {
+    for (let seed = 1; seed <= 20; seed++) {
+      const p = generatePersona(data, { now, seed, blocked });
+      const n = own(p).length;
+      assert.ok(n >= 2 && n <= 3, `seed ${seed}: ${n} interests`);
+      const rng = makeRng(seed);
+      for (let d = 1; d <= 120; d++) evolvePersona(p, data, { now: now + d * DAY, rng, blocked });
+      assert.ok(own(p).length <= 3, `seed ${seed}: took up new interests`);
+    }
+  } finally {
+    CONCENTRATE.on = false;
+  }
+  assert.deepEqual(generatePersona(data, { now, seed: 7, blocked }), before, 'knob off again: same persona');
+});

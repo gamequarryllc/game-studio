@@ -338,6 +338,22 @@ export function takeInterest(persona, data, freed, { now = persona.createdAt, bl
 export const AFTER = { on: false, share: 0.3, halfLifeDays: 90 };
 
 /**
+ * Round 59 knob (research, off until judged): fewer, deeper fake themes.
+ * The masking post-mortem of rounds 44-57 (99 analyst answers) found the
+ * analysts' order decided by depth: against a listed fake theme with 8 or more
+ * sittings the owner's theme ranked higher 48% of the time, against 4-7
+ * sittings 74%, against 1-3 sittings 89%, and only 6% of fake topics reached 8
+ * sittings (about 43 topics a year at about 4 searches each). With the knob on
+ * a persona starts with 2-3 interests instead of 5-12, takes up no new ones
+ * month by month, and a third of its interest sittings go back to interests it
+ * already sat on (RETURNS, round 39). The own start keeps its share of a new
+ * persona's attention (its seed weighs less). In simulation (user A, draws 3, 5, 7, 9,
+ * judges' sampled view) fake topics fall from about 41 to 29 and topics with
+ * 3 or fewer sittings from 74% to 55%. The numbers are ours.
+ */
+export const CONCENTRATE = { on: false, interests: [2, 3], returnsStray: 0.3 };
+
+/**
  * Storylines this account has lived recently: any live persona's current or
  * past storyline, and those of personas retired within ALT_SELF.arcRepeatDays.
  * retired: [{ retiredAt, pastArcs }] (engine.js slim()).
@@ -520,7 +536,7 @@ export function generatePersona(data, opts = {}) {
   const tiers = topicTiers(data.topics, opts.userTopics || []);
   const byTier = { near: [], medium: [], far: [] };
   for (const t of rng.shuffle(pool)) byTier[tiers.get(t.id)]?.push(t);
-  const nInterests = Math.min(pool.length - (pool.filter((t) => tiers.get(t.id) === 'own').length), rng.int(...ALT_SELF.interests));
+  const nInterests = Math.min(pool.length - (pool.filter((t) => tiers.get(t.id) === 'own').length), rng.int(...(CONCENTRATE.on ? CONCENTRATE.interests : ALT_SELF.interests)));
   const want = { near: Math.round(nInterests * ALT_SELF.tierShare.near), far: nInterests >= 6 ? Math.max(1, Math.round(nInterests * ALT_SELF.tierShare.far)) : 0 };
   want.medium = nInterests - want.near - want.far;
   const chosen = [];
@@ -539,7 +555,10 @@ export function generatePersona(data, opts = {}) {
   // while the simulator, which has no ad profile, kept it.
   const ownPool = rng.shuffle(data.topics.filter((t) => tiers.get(t.id) === 'own' && eligible(t, band.id) && !itemBlocked(t, blocked)));
   const nOwn = Math.min(ownPool.length, rng.int(...ALT_SELF.ownStart.perPersona));
-  const seeds = ownPool.slice(0, nOwn).map((t) => ({ topicId: t.id, weight: 1, tier: 'own', startAt: now, fadeEndAt: now + rng.int(...ALT_SELF.ownStart.fadeDays) * DAY }));
+  // CONCENTRATE (round 59) leaves the own start's share of a new persona's
+  // attention as it was: with fewer other interests the seed weighs less.
+  const ownWeight = CONCENTRATE.on ? nInterests / ((ALT_SELF.interests[0] + ALT_SELF.interests[1]) / 2) : 1;
+  const seeds = ownPool.slice(0, nOwn).map((t) => ({ topicId: t.id, weight: ownWeight, tier: 'own', startAt: now, fadeEndAt: now + rng.int(...ALT_SELF.ownStart.fadeDays) * DAY }));
   // Something to search on day one: the earliest interest starts now.
   const first = interests.reduce((a, b) => (b.startAt < a.startAt ? b : a), interests[0]);
   if (first && !seeds.length) first.startAt = now;
@@ -734,8 +753,9 @@ export function evolvePersona(persona, data, { now, rng, blocked = [], avoidLabe
     normalizeWeights(persona.interests);
     persona.lastDriftAt = now;
   }
-  // One topic may be added or dropped per month (DRIFT.monthlyDays).
-  if (now - persona.lastMonthlyAt >= DRIFT.monthlyDays * DAY) {
+  // One topic may be added or dropped per month (DRIFT.monthlyDays); never
+  // with CONCENTRATE on (round 59), so a persona keeps its few interests.
+  if (!CONCENTRATE.on && now - persona.lastMonthlyAt >= DRIFT.monthlyDays * DAY) {
     persona.lastMonthlyAt = now;
     const have = new Set(persona.interests.map((i) => i.topicId));
     const pool = data.topics.filter(

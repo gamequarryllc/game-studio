@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { MODEL, sampleQueryCount, meanQueryCount, sampleTransition, addTypo } from './behavior.js';
-import { typingHabits, interestRamp, ALT_SELF, TYPO_BASE, WORK, jobFor, everydayFor, ACCOUNTS, accountsFor, AFTER } from './personas.js';
+import { typingHabits, interestRamp, ALT_SELF, TYPO_BASE, WORK, jobFor, everydayFor, ACCOUNTS, accountsFor, AFTER, CONCENTRATE } from './personas.js';
 import { fillTemplate, isBlocked } from './text.js';
 import { targetStyle, POPULATION_STYLE } from './userStyle.js';
 const POP_FIX = POPULATION_STYLE.fix;
@@ -560,12 +560,14 @@ export function planSession(persona, data, rng, opts = {}) {
     const usable = topics.filter((x) => ready(`topic:${x.t.id}`));
     const inFocus = usable.filter((x) => focus.some((f) => f.topicId === x.i.topicId));
     const stray = usable.filter((x) => !inFocus.includes(x));
-    const from = inFocus.length && (!stray.length || !rng.chance(RETURNS.on ? RETURNS.stray : FOCUS.stray)) ? inFocus : stray;
+    // CONCENTRATE (round 59) turns returns on at its own share.
+    const returnsOn = RETURNS.on || CONCENTRATE.on;
+    const from = inFocus.length && (!stray.length || !rng.chance(CONCENTRATE.on ? CONCENTRATE.returnsStray : RETURNS.on ? RETURNS.stray : FOCUS.stray)) ? inFocus : stray;
     // RETURNS: a stray sitting goes back to an interest the persona already
     // sat on (more often the more it did), never to a new one; new ones come
     // through the focus.
     const been = (x) => persona.sittings?.[`topic:${x.t.id}`] || 0;
-    const back = RETURNS.on && from === stray && stray.some(been) ? (x) => been(x) : () => 1;
+    const back = returnsOn && from === stray && stray.some(been) ? (x) => been(x) : () => 1;
     const choice = rng.weighted(from, (x) => x.i.weight * interestRamp(x.i, now) * hourBucketBoost(x.t, hour) * back(x)) || rng.weighted(usable, (x) => x.i.weight * interestRamp(x.i, now) * hourBucketBoost(x.t, hour));
     if (!choice) return null;
     focus = focus.map((f) => (f.topicId === choice.i.topicId ? { ...f, left: f.left - 1 } : f));

@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
-import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob, ACCOUNTS, leaveAccounts, takeAccounts, LASTING, leaveInterest, takeInterest, AFTER, oneJobFor } from '../../extension/engine/personas.js';
+import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob, ACCOUNTS, leaveAccounts, takeAccounts, LASTING, leaveInterest, takeInterest, AFTER, oneJobFor, CONCENTRATE } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
 import { planDay, planSession, ownedThreads, FOCUS, HOUR_FIT, ARC, RETURNS, styleHours } from '../../extension/engine/planner.js';
 import { countSitting } from '../../extension/engine/written.js';
@@ -133,6 +133,10 @@ if (args.after === 'on') AFTER.on = true;
 // --one-job on: research only (round 58, personas.js WORK.oneJob). Every
 // employed persona of an install holds the install's one job.
 if (args['one-job'] === 'on') WORK.oneJob = true;
+// --concentrate on: research only (round 59, personas.js CONCENTRATE). Fewer,
+// deeper fake themes: 2-3 interests a persona, no new ones month by month,
+// a third of interest sittings return to interests already sat on.
+if (args.concentrate === 'on') CONCENTRATE.on = true;
 if (args['after-share'] != null) AFTER.share = +args['after-share'];
 if (args['after-half'] != null) AFTER.halfLifeDays = +args['after-half'];
 // --interests A-B: research only. Interests a persona starts with (app: 5-12).
