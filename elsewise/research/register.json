@@ -2955,6 +2955,46 @@
         }
       ],
       "added": "2026-12-20"
+    },
+    {
+      "id": "long-threads",
+      "area": "Persona behaviour",
+      "finding": "In the same review of 159 analyst answers (2026-12-20, aggregate only), 81% of failed answers put the same owner thread at rank 1-3: a low-key thread on one specific thing that the owner looked up again every so often across most of the year. Fake topics almost never have that shape: under one per judged page, and about half of all fake topics live inside two months. Among fake topics of 5 or more lines, those spread over 5 or more months reached an analyst's top five about 58% of the time, against 21% for those inside one month. People do return to one task or interest across many sessions, days to weeks apart.",
+      "ourValue": "Round 63 candidate (planner.js THREADS, off until judged): the account keeps 3 threads on interests near the user's (never their own, none a living persona holds); every 8-40 days a thread takes the place of one of the day's sittings, whichever persona sits then; the first visit comes 7-60 days after the account starts, and a thread lasts 240-480 days before a new one starts. In simulation (user A, 24 seeds, whole year) the volume is unchanged, threads spread over 9-11 months, fake topics spread over 5+ months with 8+ lines rise from 6.5 to 9.0 per year, and the 5 biggest topics fall from 42% to 37% of fake lines. All these numbers are ours.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Kotov, A., Bennett, P. N., White, R. W., Dumais, S. T. & Teevan, J. (2011). Modeling and analysis of cross-session search tasks. SIGIR 2011, 5-14.",
+          "url": "https://doi.org/10.1145/2009916.2009922"
+        },
+        {
+          "cite": "MacKay & Watters (2012), An examination of multisession web tasks, JASIST 63(6)",
+          "url": "https://doi.org/10.1002/asi.22610"
+        },
+        {
+          "cite": "Elsewise plan review 2026-12-20 (159 analyst answers, 27 simulated years)"
+        }
+      ],
+      "verified": "Simulation only; judge round 63 pending.",
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "export const THREADS"
+        },
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "export function threadTopic"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "args.threads === 'on'"
+        },
+        {
+          "file": "analysis/harness/writer/skeleton.py",
+          "symbol": "def replaced"
+        }
+      ],
+      "added": "2026-12-20"
     }
   ]
 }

@@ -431,6 +431,18 @@ export function topicTiers(topics, ownIds = []) {
   return tiers;
 }
 
+/**
+ * THREADS (planner.js, round 63): a topic for a new account thread. Near or
+ * medium to the user's own topics at the tier shares personas use, never one
+ * of their own, and none in `avoid` (the other threads, the living personas'
+ * interests), so a thread reads as its own long-running interest.
+ */
+export function threadTopic(data, rng, { userTopics = [], blocked = [], ageBand, avoid = [] } = {}) {
+  const tiers = topicTiers(data.topics, userTopics);
+  const pool = data.topics.filter((t) => ['near', 'medium'].includes(tiers.get(t.id)) && eligible(t, ageBand) && !itemBlocked(t, blocked) && !avoid.includes(t.id));
+  return rng.weighted(pool, (t) => ALT_SELF.tierShare[tiers.get(t.id)]) || null;
+}
+
 /** How much of its weight an interest has right now (0 before it starts). */
 export function interestRamp(it, now) {
   if (it.startAt == null) return 1; // interests from before round 5

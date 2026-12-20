@@ -352,3 +352,17 @@ Hashing these lists wouldn't help: someone who also has your history can hash ea
 
 **Lesson.** Keep only what a feature needs, for as long as it needs it, and say plainly what stays.
 
+
+## 33. From one knob a round to a planned search, and long threads first (2026-12-20, plan B)
+
+**Problem.** Rounds 59, 60 and 62 each changed one knob and waited about nine hours of writing and a day's judge budget for an answer. Masking stayed near a third of analyst runs, and each round could only say yes or no about one guess. That is slow, and with 4 analysts a round it can't tell a small gain from noise.
+
+**Method.** We now follow a standard Design of Experiments sequence (screening, then a response surface, then confirmation). First, screen many planner knobs at once in simulation only: a 12-run Plackett-Burman design over 11 knobs, every run on the same 24 seeds, so the year-to-year noise cancels out of each comparison. The response is a judge-free score of the simulated year, fitted on 159 saved analyst answers: masking is better when the 5 biggest fake topics hold a small share of the fake searches, when many fake topics reach 8 searches, and when no single job dominates. Second, tune the knobs that matter around their best values in simulation. Third, spend real judge rounds only to confirm the best candidates against the pooled results of earlier rounds. Every judge round also checks the score, and if the score stops tracking the analysts we stop screening on it.
+
+**First screen (simulation only, user A).** Flattening (round 62) moved the score far more than any other knob. One job per account, longer persona lives, fewer interests per persona, handing interests on at retirement and interests coming back all made it slightly worse; more storyline sittings made it slightly better. Other knobs barely moved it.
+
+**What the score can't see.** The same review found that in 81% of failed answers, the analyst's top owner item was one long-running, low-key thread of the owner's: the same specific thing looked up again every so often across most of the year. Fake topics almost never look like that. So the next candidate gives the fakes that shape directly, and the score can't screen it: only judges can tell.
+
+**Choice (research, off in the app).** Long threads (planner.js `THREADS`): the account keeps 3 threads on interests near the user's (never their own, none a living persona holds). Every 8-40 days a thread takes the place of one of the day's sittings, whichever persona sits then, and a thread lasts 240-480 days. The writer is told the person keeps coming back to the same exact things for a new detail, never something new to buy. In simulation the volume stays the same and the threads spread over 9-11 months. The bench keeps the replaced sittings' rows, marked, and drops them when it fills in the written searches, so every other sitting keeps its earlier written searches and only the visits need writing. All numbers are ours (research register, long-threads).
+
+**Lesson.** A score fitted to past results can rank candidates, but it can only see what it was fitted on. When the judges keep pointing at a shape the score doesn't measure, build that shape and let the judges answer.

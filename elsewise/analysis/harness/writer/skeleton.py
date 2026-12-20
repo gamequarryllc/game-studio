@@ -22,8 +22,16 @@ def tail(r):
     """Round 56 (AFTER): a tail sitting (simulate --after on) is drawn on a
     stream of its own beside the year's sittings. It is numbered after all of
     them, so every other session keeps its number and its written searches
-    (writer bench --reuse writes only the tails)."""
-    return r.get("stage") in ("after", "shelved")
+    (writer bench --reuse writes only the tails). Round 63 (THREADS): a
+    thread visit (simulate --threads on) is numbered the same way."""
+    return r.get("stage") in ("after", "shelved", "thread")
+
+
+def replaced(r):
+    """Round 63 (THREADS): a sitting a thread visit took the place of. It keeps
+    its session number and its written searches (so every later sitting
+    keeps its own), but it is not searched: fill drops it."""
+    return bool(r.get("replaced"))
 
 
 def sessions(rows):
@@ -50,6 +58,8 @@ def make(src, dst):
             s["thread"] = r["thread"]
         if r.get("stage") == "after" and "stage" not in s:  # round 56 (AFTER): a finished storyline comes back (simulate --after on)
             s["stage"], s["after_of"] = "after", r.get("afterOf")
+        if r.get("stage") == "thread" and "stage" not in s:  # round 63: a visit to one of the account's long threads
+            s["stage"] = "thread"
         if tail(r):  # round 56: a shelved storyline continues under its own label, at the stage it stopped
             s["tail"] = True
         s["n"] += 1
@@ -66,6 +76,8 @@ def fill(src, written, dst):
     for r in rows:
         if planned(r):
             out.append(r)
+            continue
+        if replaced(r):
             continue
         sid = idx[r["session"]]
         if seen[sid] < len(w.get(sid, [])):  # a session the writer left short loses its last searches

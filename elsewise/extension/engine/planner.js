@@ -194,6 +194,24 @@ export const RETURNS = { on: false, stray: 0.35 };
  */
 export const FLATTEN = { on: false, cap: 0.07, warm: 30, damp: 0.1 };
 
+/**
+ * Plan B knob (round 63, research, off until judged): long threads. In the
+ * same review, 81% of the failed analyst answers put one owner thread at rank
+ * 1-3: a low-key thread on one specific thing that the owner looked up again
+ * every so often across most of the year. Fake topics almost never have that
+ * shape (under one per judged page; about half of them live inside two
+ * months), and among fake topics of 5+ lines the ones spread over 5+ months
+ * reached an analyst's top five about 58% of the time, against 21% inside
+ * one month. People do keep coming back to one task or interest across many
+ * sessions, weeks apart (MacKay & Watters 2012; Kotov et al. 2011). With the
+ * knob on, the account keeps `count` threads on interests near the user's
+ * (never their own); now and then (every `gapDays`) a thread takes the place
+ * of one of the day's sittings, whichever persona sits then, for `lifeDays`
+ * before a new thread starts. The first visit comes `firstDays` after the
+ * account starts. The numbers are ours.
+ */
+export const THREADS = { on: false, count: 3, gapDays: [8, 40], firstDays: [7, 60], lifeDays: [240, 480] };
+
 /** FLATTEN: does this topic already hold more than its share of the account's sittings? */
 function overCap(account, key) {
   if (!FLATTEN.on || !account) return false;
@@ -524,24 +542,28 @@ export function planSession(persona, data, rng, opts = {}) {
   // ACCOUNTS (round 44, off in the app): now and then a sitting checks a few
   // of the persona's own everyday accounts. opts.kind 'account' asks for one
   // (the simulator draws those on a stream of their own).
-  const accounts = opts.kind === 'account' || (ACCOUNTS.on && rng.chance(ACCOUNTS.share)) ? accountsFor(persona, data, opts.ownHosts) : null;
+  const accounts = opts.kind === 'account' || (ACCOUNTS.on && opts.kind !== 'thread' && rng.chance(ACCOUNTS.share)) ? accountsFor(persona, data, opts.ownHosts) : null;
   const accountTurn = !!accounts?.length;
   // opts.kind 'after' asks for a tail sitting (the simulator draws those on a
   // stream of their own, so the rest of the year stays as it was);
   // opts.tails false keeps them out of an ordinary sitting.
   const forcedTail = opts.kind === 'after';
-  const atWork = !accountTurn && !forcedTail && !!job && at.getDay() >= 1 && at.getDay() <= 5 && clock >= persona.rhythm.workStart && clock < persona.rhythm.workEnd && ready(`work:${job.id}`) && !overCap(opts.account, `work:${job.id}`) && rng.chance(WORK.atWork);
+  // opts.kind 'thread' (THREADS, round 63) asks for a sitting on the account
+  // thread opts.thread.topicId, whatever the persona's own interests are.
+  const forcedThread = opts.kind === 'thread' ? data.topics.find((t) => t.id === opts.thread?.topicId) : null;
+  if (opts.kind === 'thread' && (!forcedThread || !ready(`topic:${forcedThread.id}`))) return null;
+  const atWork = !accountTurn && !forcedTail && !forcedThread && !!job && at.getDay() >= 1 && at.getDay() <= 5 && clock >= persona.rhythm.workStart && clock < persona.rhythm.workEnd && ready(`work:${job.id}`) && !overCap(opts.account, `work:${job.id}`) && rng.chance(WORK.atWork);
   // AFTER (built for round 40, judged as round 56, off by default): now and then a sitting goes
   // back to a storyline the persona finished, less often as it ages
   // (personas.js). Work and account turns come first.
-  const owned = (forcedTail || (AFTER.on && opts.tails !== false)) && !accountTurn && !atWork
+  const owned = (forcedTail || (AFTER.on && opts.tails !== false)) && !accountTurn && !atWork && !forcedThread
     ? ownedThreads(persona, data, now).filter((x) => ready(`after:${x.o.arcId}`))
     : [];
   const tail = forcedTail
     ? (owned.length ? rng.weighted(owned, (x) => x.w) : null)
     : owned.length && rng.chance(AFTER.share * Math.max(...owned.map((x) => x.w))) ? rng.weighted(owned, (x) => x.w) : null;
   if (forcedTail && !tail) return null;
-  const useArc = !accountTurn && !atWork && !tail && arcDef && !overCap(opts.account, `arc:${persona.arc.arcId}`) && rng.chance(ARC.share) && ready(`arc:${persona.arc.arcId}`);
+  const useArc = !accountTurn && !atWork && !tail && !forcedThread && arcDef && !overCap(opts.account, `arc:${persona.arc.arcId}`) && rng.chance(ARC.share) && ready(`arc:${persona.arc.arcId}`);
 
   let label;
   let kind;
@@ -571,6 +593,13 @@ export function planSession(persona, data, rng, opts = {}) {
     const poolFor = (k) => (tail.def.stages[k] ? tail.def.stages[k].queries.map((q) => fillTemplate(nearMe(q, rng), slots)) : null);
     const at = tail.o.stage === 'after' ? 'decision' : tail.o.stage;
     pools = { current: poolFor(at), narrower: poolFor('decision') || poolFor(at), broader: poolFor('narrow') || poolFor(at) };
+  } else if (forcedThread) {
+    kind = 'interest';
+    label = forcedThread.label;
+    learnKey = `topic:${forcedThread.id}`;
+    pools = { current: topicPool(forcedThread, baseSlots, rng) };
+    pools.narrower = pools.current;
+    pools.broader = pools.current;
   } else if (useArc) {
     kind = 'arc';
     label = persona.arc.label;
@@ -667,7 +696,7 @@ export function planSession(persona, data, rng, opts = {}) {
       // What was searched, spelled right: the persona's history on the
       // interest (written.js rememberByKey), where re-finds come from.
       clean: [...new Set(typed0.filter((q) => !typos.has(q)).map((q) => q.toLowerCase()))],
-      stage: kind === 'arc' ? (tail ? tail.o.stage : persona.arc.stage) : kind === 'work' ? 'work' : null,
+      stage: kind === 'arc' ? (tail ? tail.o.stage : persona.arc.stage) : kind === 'work' ? 'work' : forcedThread ? 'thread' : null,
       // The tail's written sessions queue apart from the storyline's own
       // (written.js), while names and history stay on arc:<id>.
       ...(tail ? { afterOf: tail.o.from, writtenAs: `after:${tail.o.arcId}` } : {}),

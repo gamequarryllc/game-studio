@@ -603,7 +603,7 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]], k: Optio
     earlier = [x for x in task.get("earlier") or [] if isinstance(x, str)][-WRITER["historyPerInterest"]:]
     if earlier:
         lines.append("What they already looked up on this interest, oldest first (don't repeat any; go further or sideways from where they left off): " + "; ".join(earlier) + ".")
-    elif not (purpose and purpose[0] in ("use", "own")) and task.get("stage") != "work":  # they already use or have it; a job is not new (round 40 v2)
+    elif not (purpose and purpose[0] in ("use", "own")) and task.get("stage") not in ("work", "thread"):  # they already use or have it; a job or a thread is not new (round 40 v2, round 63)
         lines.append("This is their first time looking into it.")
     if ask:
         lines.append(ASK_LINE.format(example=ask_example(task)))
@@ -646,6 +646,11 @@ WORK_ECHO = re.compile(r"(?i)\s(status( page)?|support( (portal|center))?|portal
 # Round 40 candidate, run as round 56 (AFTER, extension personas.js): a storyline the persona finished
 # comes back now and then. Only the app's planner sends this stage, and only
 # with that knob on. Names only, as DEPTH v2 learned ("zola settings").
+# Round 63 (THREADS, extension planner.js): a visit to one of the account's
+# long threads, an interest the person comes back to every few weeks for
+# months. Only the planner sends this stage, and only with that knob on.
+STAGES["thread"] = ("something they have kept coming back to every few weeks for months: the same one or two exact things "
+                    "they use or follow, looked up again for a new detail, an update, a part or the site where people discuss it; nothing new to buy")
 STAGES["after"] = ("went ahead with it a while ago and lives with it now: names that come with having it, such as the exact one "
                    "they ended up with, the app, service or shop its owners use, or the brand of something made for it; never new rival brands")
 
