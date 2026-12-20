@@ -675,6 +675,7 @@ STAGES["after"] = ("went ahead with it a while ago and lives with it now: names 
 # re-find: up to 40% of queries look for something the same person found
 # before (Teevan et al. 2007); the split below is ours.
 THREAD_NEEDS = [("again", 0.35), ("next", 0.35), ("ask", 0.15), ("owners", 0.15)]
+THREAD_AGAIN_ANCHOR = 0.6  # a re-visit looks up the anchor itself, else another of the thread's earlier searches
 THREAD_LINES = {
     "first": ("This is the first time it comes up: they pick the one exact thing they own or use for it (a model, a version, "
               "an app or a service), one of the names they read if any fits, and look it up by name."),
@@ -723,6 +724,19 @@ def thread_need(task: Dict[str, Any]) -> Tuple[str, Optional[str]]:
             return need, anchor
         r -= w
     return THREAD_NEEDS[-1][0], anchor
+
+
+def thread_again(task: Dict[str, Any], anchor: str) -> str:
+    """What a re-visit looks up again: the anchor most of the time, else one of
+    the thread's other earlier searches (a part, its app), so a year of visits
+    doesn't repeat one name over and over. Drawn from the task's own id."""
+    others = []
+    for e in task.get("earlier") or []:
+        q = " ".join(str(e).split())
+        if isinstance(e, str) and q and q.lower() != anchor.lower() and not QUESTION.match(q.lower()) and q.lower() not in {o.lower() for o in others}:
+            others.append(q)
+    r = random.Random(f"again|{task.get('id')}|{task.get('persona')}|{task.get('interest')}")
+    return r.choice(others) if others and r.random() >= THREAD_AGAIN_ANCHOR else " ".join(anchor.split())
 
 
 def thread_words(text: str) -> set:
@@ -1193,7 +1207,10 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
         pos.setdefault(q, len(items) + len(out))
         out.append(q)
     if not out and not asked and anchor:
-        out = [" ".join(anchor.split())]  # round 65: a thread visit looks its one thing up again rather than nothing
+        # Round 65: a thread visit with nothing usable looks up again what
+        # the model itself repeated from the thread, else the anchor.
+        mine = {" ".join(str(e).split()).lower() for e in earlier}
+        out = [next((q for q in again if q.lower() in mine), " ".join(anchor.split()))]
     if not out and not asked and again and repeat_allowed(earlier, style):
         out = again[:1]  # one search done before, rather than nothing
     if asked:
@@ -1301,10 +1318,11 @@ def write_session(server: Server, task: Dict[str, Any], style: Optional[Dict[str
     if need == "again" and not task.get("thread_again"):
         # Round 65 (THREADS v2): the visit looks its one thing up again; the
         # model writes only the rest of a longer visit.
+        again = thread_again(task, anchor)
         if n <= 1:
-            return [" ".join(anchor.split())], {"thread": "again"}, ""
+            return [again], {"thread": "again"}, ""
         rest, tm, text = write_session(server, dict(task, n=n - 1, stage="thread", thread_again=True), style)
-        return [" ".join(anchor.split())] + [q for q in rest if q.lower() != anchor.lower()][:n - 1], dict(tm, thread="again"), text
+        return [again] + [q for q in rest if q.lower() != again.lower()][:n - 1], dict(tm, thread="again"), text
     k = n + WRITER["extra"]
     rng = random.Random(str(task.get("id", "")) + str(task.get("persona", "")) + str(task.get("interest", "")))
     system, user = build_prompt(task, style, k)

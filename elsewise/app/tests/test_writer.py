@@ -137,11 +137,13 @@ class WriterTest(unittest.TestCase):
                 Srv.calls += 1
                 return json.dumps(["avata 2 propellers", "dji goggles 2", "fpv remote", "skydio 2"]), {}
 
-        again = next(dict(base, id=i, earlier=earlier) for i in range(400) if needs[i][0] == "again")
-        self.assertEqual(writer.write_session(Srv(), again, terse)[0], ["dji avata 2"])
+        agains = [dict(base, id=i, earlier=earlier) for i in range(400) if needs[i][0] == "again"]
+        looked = [writer.write_session(Srv(), t, terse)[0] for t in agains]
         self.assertEqual(Srv.calls, 0)  # a one-search re-visit needs no model
-        qs = writer.write_session(Srv(), dict(again, n=2), terse)[0]
-        self.assertEqual(qs[0], "dji avata 2")
+        self.assertTrue(all(len(q) == 1 and q[0] in earlier for q in looked))
+        self.assertAlmostEqual(sum(q == ["dji avata 2"] for q in looked) / len(looked), writer.THREAD_AGAIN_ANCHOR, delta=0.12)
+        qs = writer.write_session(Srv(), dict(agains[0], n=2), terse)[0]
+        self.assertIn(qs[0], earlier)
         self.assertEqual(len(qs), 2)
         self.assertEqual(Srv.calls, 1)
 
