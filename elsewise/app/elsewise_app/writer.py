@@ -580,8 +580,9 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]], k: Optio
         examples = "\n".join(f"- Interest: {i}: {json.dumps(q)}" for i, q in ex)
         prompt = PROMPT_NAMES if terse else PROMPT_PHRASES
     system = prompt.format(k=k, today=time.strftime("%B %Y", time.localtime(task.get("now") or time.time())), examples=examples, **style_numbers(style))
+    need, anchor = thread_need(task) if task.get("stage") == "thread" else (None, None)
     ask = terse and ask_for(task, style)
-    if ask:
+    if ask or need == "ask":
         system = system.replace(NAMES_NO_QUESTION, NAMES_ASK)
     lines = [f"Person: {persona_without_name(task['persona'])}, lives in the US.", f"Interest this sitting: {task['interest']}."]
     if purpose:
@@ -601,11 +602,18 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]], k: Optio
         # "the same topic lists come back weeks later, reshuffled").
         lines.append("Other people already looked these up, so pick different things: " + "; ".join(taken) + ".")
     earlier = [x for x in task.get("earlier") or [] if isinstance(x, str)][-WRITER["historyPerInterest"]:]
-    if earlier:
+    if need:  # round 65 (THREADS v2): a thread visit has one need about one anchor
+        if earlier:
+            lines.append("What they looked up on it before, oldest first: " + "; ".join(earlier) + ".")
+        lines.append(THREAD_LINES[need].format(anchor=anchor))
+    elif earlier:
         lines.append("What they already looked up on this interest, oldest first (don't repeat any; go further or sideways from where they left off): " + "; ".join(earlier) + ".")
     elif not (purpose and purpose[0] in ("use", "own")) and task.get("stage") not in ("work", "thread"):  # they already use or have it; a job or a thread is not new (round 40 v2, round 63)
         lines.append("This is their first time looking into it.")
-    if ask:
+    if need == "ask":
+        lines.append(THREAD_ASK_LINE.format(anchor=anchor, example=ask_example(task)))
+        lines.append(f"List {k} items: {k - 1} names and one question." if terse else f"Write {k} searches, one of them that question.")
+    elif ask:
         lines.append(ASK_LINE.format(example=ask_example(task)))
         lines.append(f"List {k} items: {k - 1} names and one question.")
     else:
@@ -653,6 +661,84 @@ STAGES["thread"] = ("something they have kept coming back to every few weeks for
                     "they use or follow, looked up again for a new detail, an update, a part or the site where people discuss it; nothing new to buy")
 STAGES["after"] = ("went ahead with it a while ago and lives with it now: names that come with having it, such as the exact one "
                    "they ended up with, the app, service or shop its owners use, or the brand of something made for it; never new rival brands")
+# Round 65 (THREADS v2): round 63's thread visits came back empty a third of
+# the time (the model looked the same thing up again and the no-repeat rule
+# dropped it), wandered across rival products ("tesla model 3", "ioniq 5",
+# "rivian r2", "kia ev9" in one thread), named models that don't exist
+# ("dji neo 3s", "paperwhite go") and asked no questions (0 of 281 thread
+# lines). Analysts believed threads that stay on one exact thing: the model
+# revisited months apart, then a part for it, its app or where its owners
+# talk, spelled a little differently each time. So a thread now has an
+# anchor (its most-searched name so far) and each later visit has one need,
+# drawn from the task's own id: look the anchor up again, one thing that goes
+# with it, a plain how-to question about it, or where its owners talk. People
+# re-find: up to 40% of queries look for something the same person found
+# before (Teevan et al. 2007); the split below is ours.
+THREAD_NEEDS = [("again", 0.35), ("next", 0.35), ("ask", 0.15), ("owners", 0.15)]
+THREAD_LINES = {
+    "first": ("This is the first time it comes up: they pick the one exact thing they own or use for it (a model, a version, "
+              "an app or a service), one of the names they read if any fits, and look it up by name."),
+    "next": ("The one exact thing they keep coming back to: {anchor}. This time they look up one thing that goes with it: "
+             "a newer version or update of it, a part, accessory or add-on made for it, or the app or service it uses. "
+             "No rival products."),
+    "again": ("The one exact thing they keep coming back to: {anchor}. This time they look up one thing that goes with it: "
+              "a part, accessory or add-on made for it, or the app or service it uses. No rival products."),
+    "ask": "The one exact thing they keep coming back to: {anchor}. This time they ask how to do something with it or fix a problem with it.",
+    "owners": ("The one exact thing they keep coming back to: {anchor}. This time they look for where its owners talk about it "
+               "or get help: a forum, a subreddit or the maker's own site for it."),
+}
+THREAD_ASK_LINE = ("One item is a question they typed in plain words, the way they would ask a friend, about {anchor}: "
+                   "a problem with it, a setting, or how to do one step (like \"{example}\").")
+
+
+def thread_anchor(earlier: List[str]) -> Optional[str]:
+    """The one exact thing a long thread keeps coming back to: its most
+    searched name so far, the earliest on a tie; questions don't count."""
+    count: Dict[str, int] = {}
+    first: Dict[str, int] = {}
+    text: Dict[str, str] = {}
+    for i, e in enumerate(earlier):
+        q = " ".join(str(e).split())
+        low = q.lower()
+        if not low or QUESTION.match(low):
+            continue
+        count[low] = count.get(low, 0) + 1
+        first.setdefault(low, i)
+        text.setdefault(low, q)
+    if not count:
+        return None
+    return text[min(count, key=lambda k: (-count[k], first[k]))]
+
+
+def thread_need(task: Dict[str, Any]) -> Tuple[str, Optional[str]]:
+    """(need, anchor) of a thread visit (stage "thread"): "first" until the
+    thread has an anchor, then one of THREAD_NEEDS drawn from the task's own
+    id, so a retried task keeps its choice."""
+    anchor = thread_anchor([x for x in task.get("earlier") or [] if isinstance(x, str)])
+    if not anchor:
+        return "first", None
+    r = random.Random(f"thread|{task.get('id')}|{task.get('persona')}|{task.get('interest')}").random()
+    for need, w in THREAD_NEEDS:
+        if r < w:
+            return need, anchor
+        r -= w
+    return THREAD_NEEDS[-1][0], anchor
+
+
+def thread_words(text: str) -> set:
+    return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) >= 3 or any(c.isdigit() for c in w)}
+
+
+def off_thread(low: str, anchor: str, known: set) -> bool:
+    """Round 65 (THREADS v2): a later thread search must name the anchor (one
+    of its words), and any model number or version in it must be one the
+    thread already searched: "dji neo 3s" after "dji neo", "strava" in an
+    e-reader thread, a rival "dji mini 4 pro" read on a page."""
+    words = thread_words(low)
+    if not words & thread_words(anchor):
+        return True
+    return any(any(c.isdigit() for c in w) and w not in known and not YEAR.fullmatch(w) for w in words)
+
 
 # Round 36: analyst judges trusted interests that get more specific over the
 # months ("roth ira" then "roth ira calculator") and set aside persona topics
@@ -1013,11 +1099,14 @@ def allowed_years(year: int, month: int, interest: str = "") -> set:
 def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = None, style: Optional[Dict[str, Any]] = None,
           rng: Optional[random.Random] = None, year: Optional[int] = None, month: Optional[int] = None, interest: str = "",
           read: Optional[List[str]] = None, taken: Optional[List[str]] = None,
-          scores: Optional[Dict[str, float]] = None, work: bool = False, ask: bool = False, after: bool = False) -> List[str]:
+          scores: Optional[Dict[str, float]] = None, work: bool = False, ask: bool = False, after: bool = False,
+          anchor: Optional[str] = None) -> List[str]:
     """The model's answer -> up to n clean searches (fewer if some are unusable).
     A short answer is topped up with names the persona read on pages about the
     interest and hasn't looked up yet (people search names they just saw:
-    Eickhoff et al. 2015)."""
+    Eickhoff et al. 2015). With `anchor` (a later thread visit, round 65),
+    searches must stay on the anchor, and a visit with nothing usable looks
+    the anchor up again instead of coming back empty."""
     # Earlier searches (this persona's, or other personas' on the interest)
     # are not dropped outright any more: run 7 showed that this stripped the
     # popular real names and left the obscure or made-up ones. They wait as a
@@ -1038,6 +1127,7 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
     out: List[str] = []
     asked: Optional[str] = None  # ASK: the sitting's one question
     pos: Dict[str, int] = {}
+    tknown = set().union(*(thread_words(str(x)) for x in [anchor, *earlier])) if anchor else set()
     for i, q in enumerate(items):
         question = ask and bool(QUESTION.match(q.strip(" \"'.,")) or q.strip(" \"'.,").endswith("?"))
         if scores and scores.get(q, 0.0) < (ASK_MIN_LOGPROB if question else WRITER["minLogprob"]):
@@ -1068,6 +1158,8 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
             continue  # "zola settings" (round 36 freeze v1)
         if work and WORK_ECHO.search(q):
             continue  # "zendesk support portal" (round 40 freeze v1)
+        if anchor and off_thread(low, anchor, tknown):
+            continue  # round 65: a rival, an unrelated name or an unseen model number in a thread
         seen.add(low)
         if question:
             if asked is None and low not in prior:
@@ -1089,7 +1181,7 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
     else:
         out = coherent(out, things)
     out = out[:n]
-    for q in read or []:
+    for q in [] if anchor else read or []:  # round 65: names read on a thread's pages are mostly rivals
         if len(out) >= n:
             break
         q = " ".join(str(q).split())
@@ -1100,6 +1192,8 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
         seen.add(q.lower())
         pos.setdefault(q, len(items) + len(out))
         out.append(q)
+    if not out and not asked and anchor:
+        out = [" ".join(anchor.split())]  # round 65: a thread visit looks its one thing up again rather than nothing
     if not out and not asked and again and repeat_allowed(earlier, style):
         out = again[:1]  # one search done before, rather than nothing
     if asked:
@@ -1203,6 +1297,14 @@ def cased(q: str, st: Optional[Dict[str, Any]], phone: bool) -> str:
 
 def write_session(server: Server, task: Dict[str, Any], style: Optional[Dict[str, Any]]) -> Tuple[List[str], Dict[str, Any], str]:
     n = int(task["n"])
+    need, anchor = thread_need(task) if task.get("stage") == "thread" else (None, None)
+    if need == "again" and not task.get("thread_again"):
+        # Round 65 (THREADS v2): the visit looks its one thing up again; the
+        # model writes only the rest of a longer visit.
+        if n <= 1:
+            return [" ".join(anchor.split())], {"thread": "again"}, ""
+        rest, tm, text = write_session(server, dict(task, n=n - 1, stage="thread", thread_again=True), style)
+        return [" ".join(anchor.split())] + [q for q in rest if q.lower() != anchor.lower()][:n - 1], dict(tm, thread="again"), text
     k = n + WRITER["extra"]
     rng = random.Random(str(task.get("id", "")) + str(task.get("persona", "")) + str(task.get("interest", "")))
     system, user = build_prompt(task, style, k)
@@ -1223,6 +1325,10 @@ def write_session(server: Server, task: Dict[str, Any], style: Optional[Dict[str
         args["ask"] = True  # round 55 (ASK)
     if task.get("stage") == "after":
         args["after"] = True  # round 56: "rav4 settings" is the template look DEPTH v1 showed
+    if anchor:
+        args["anchor"] = anchor  # round 65 (THREADS v2)
+        if need == "ask":
+            args["ask"] = True
     if re.fullmatch(r"\d{4}-\d{2}", str(task.get("month", ""))):  # the session's month (bench skeletons)
         args.update(year=int(task["month"][:4]), month=int(task["month"][5:]))
     scores = dict(getattr(server, "last_scores", {}) or {})

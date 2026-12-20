@@ -2975,7 +2975,7 @@
           "cite": "Elsewise plan review 2026-12-20 (159 analyst answers, 27 simulated years)"
         }
       ],
-      "verified": "Simulation only; judge round 63 pending.",
+      "verified": "Round 63 (2026-12-20, user A, 16 judges): mask 4 of 8, the same as the kept setup; a third of thread visits came back empty from the writer, so the threads ran under dose. Round 64 (with the 7% cap): mask 1 of 4, rejected. See test-results.md.",
       "usedIn": [
         {
           "file": "extension/engine/planner.js",
@@ -2992,6 +2992,42 @@
         {
           "file": "analysis/harness/writer/skeleton.py",
           "symbol": "def replaced"
+        }
+      ],
+      "added": "2026-12-20"
+    },
+    {
+      "id": "thread-anchor",
+      "area": "Persona behaviour",
+      "finding": "Reading the 28 analyst answers of rounds 54 and 62-64 (2026-12-20, aggregate only): fake threads that stayed on one named product (the model revisited months apart, then a part for it, its app or where its owners talk) reached ranks 1-4; threads on shows, books or headsets reached the top five in 0 of 11 appearances, even at 9-11 lines. Round 63's thread visits were empty a third of the time (the model looked the same thing up again and the no-repeat rule dropped it), wandered across rival products, named models that do not exist, and asked no questions (0 of 281 lines). People re-find: up to 40% of queries look for something the same person found before. After a purchase people look up the thing they own (the 'enjoy' phase of the decision journey).",
+      "ourValue": "Round 65 candidate (THREADS v2; only with THREADS on): a thread picks a topic where people own a thing (an area in tech, cars, making, home, outdoors, pets or crafts; media and music topics only if also tech or making). Its anchor is its most-searched name so far. Each later visit has one need drawn from the task's id: look the anchor up again 35% (no model call for a one-search visit), one thing that goes with it 35%, a plain how-to question about it 15%, where its owners talk 15%. Later searches must share a word with the anchor, and any model number must be one the thread already searched; a visit with nothing usable looks the anchor up again. All these numbers are ours.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Teevan, J., Adar, E., Jones, R. & Potts, M. (2007). Information re-retrieval: repeat queries in Yahoo's logs. SIGIR 2007, 151-158.",
+          "url": "https://doi.org/10.1145/1277741.1277770"
+        },
+        {
+          "cite": "Court, D., Elzinga, D., Mulder, S. & Vetvik, O. J. (2009). The consumer decision journey. McKinsey Quarterly, June 2009.",
+          "url": "https://www.mckinsey.com/capabilities/growth-marketing-and-sales/our-insights/the-consumer-decision-journey"
+        },
+        {
+          "cite": "Elsewise review of rounds 54 and 62-64 (2026-12-20, 28 analyst answers)"
+        }
+      ],
+      "verified": "Unit tests only; judge round 65 pending.",
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "THREAD_NEEDS"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def off_thread"
+        },
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "export const THREAD_TOPICS"
         }
       ],
       "added": "2026-12-20"

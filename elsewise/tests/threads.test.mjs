@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadData } from './helpers.mjs';
-import { generatePersona, threadTopic, topicTiers } from '../extension/engine/personas.js';
+import { generatePersona, threadTopic, topicTiers, ownedThing } from '../extension/engine/personas.js';
 import { planSession, THREADS } from '../extension/engine/planner.js';
 import { makeRng } from '../extension/engine/rng.js';
 import { blockedTermList } from '../extension/engine/text.js';
@@ -42,7 +42,14 @@ test('a thread topic is near or medium to the user, never theirs, never avoided'
     assert.ok(t);
     assert.ok(['near', 'medium'].includes(tiers.get(t.id)));
     assert.ok(!userTopics.includes(t.id) && !avoid.includes(t.id));
+    assert.ok(ownedThing(t), `${t.id} is not a thing people own`);
   }
+});
+
+test('round 65: thread topics are things people own, not shows, books or teams', () => {
+  const byId = Object.fromEntries(data.topics.map((t) => [t.id, t]));
+  for (const id of ['drones', 'tablets-ereaders', 'ev-cars', 'guitar', 'home-network']) assert.ok(ownedThing(byId[id]), id);
+  for (const id of ['streaming-tv', 'scifi-books', 'nba', 'movies']) assert.ok(!ownedThing(byId[id]), id);
 });
 
 test('bench: thread visits take the place of sittings and leave every other row as it was', () => {

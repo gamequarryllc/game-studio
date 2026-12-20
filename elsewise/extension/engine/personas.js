@@ -440,7 +440,25 @@ export function topicTiers(topics, ownIds = []) {
 export function threadTopic(data, rng, { userTopics = [], blocked = [], ageBand, avoid = [] } = {}) {
   const tiers = topicTiers(data.topics, userTopics);
   const pool = data.topics.filter((t) => ['near', 'medium'].includes(tiers.get(t.id)) && eligible(t, ageBand) && !itemBlocked(t, blocked) && !avoid.includes(t.id));
-  return rng.weighted(pool, (t) => ALT_SELF.tierShare[tiers.get(t.id)]) || null;
+  const owned = pool.filter(ownedThing);
+  return rng.weighted(owned.length ? owned : pool, (t) => ALT_SELF.tierShare[tiers.get(t.id)]) || null;
+}
+
+/**
+ * Round 65 (THREADS v2): a thread follows one exact thing the person owns or
+ * uses, so its topic is one where people own a thing: an area in `areas`,
+ * and a topic in a media or music area only if it is also hands-on (tech or
+ * making: e-readers, video editing, guitar). Why: in rounds 63-64, threads
+ * that stayed on one named product (drones, e-readers) reached analysts'
+ * ranks 1-4, and threads on shows, books or headsets reached the top five in
+ * 0 of 11 appearances. After a purchase people look up the thing they own
+ * (Court et al. 2009, the "enjoy" phase); the area list is ours.
+ */
+export const THREAD_TOPICS = { areas: ['tech', 'cars', 'making', 'home', 'outdoors', 'pets', 'crafts'], mediaAreas: ['media', 'music'], handsOn: ['tech', 'making'] };
+export function ownedThing(t) {
+  const a = t.areas || [];
+  if (!a.some((x) => THREAD_TOPICS.areas.includes(x))) return false;
+  return !a.some((x) => THREAD_TOPICS.mediaAreas.includes(x)) || a.some((x) => THREAD_TOPICS.handsOn.includes(x));
 }
 
 /** How much of its weight an interest has right now (0 before it starts). */

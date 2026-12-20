@@ -101,6 +101,50 @@ class WriterTest(unittest.TestCase):
         kept = writer.parse(text, 3, [], interest="Owning a Honda CR-V", after=True)
         self.assertNotIn("honda cr-v settings", kept)
 
+    def test_thread_visits_keep_to_one_anchor_and_never_come_back_empty(self) -> None:
+        # Round 65 (THREADS v2): only the planner sends stage "thread", with its knob on.
+        earlier = ["dji avata 2", "dji care", "dji avata 2", "part 107"]
+        self.assertEqual(writer.thread_anchor(earlier), "dji avata 2")
+        self.assertEqual(writer.thread_anchor(["how to fly in rain", "dji neo"]), "dji neo")  # questions are no anchor
+        self.assertIsNone(writer.thread_anchor([]))
+        base = {"persona": "Grace, 21, early career", "interest": "Drones", "n": 1, "stage": "thread"}
+        self.assertEqual(writer.thread_need(dict(base, id=1, earlier=[])), ("first", None))
+        needs = [writer.thread_need(dict(base, id=i, earlier=earlier)) for i in range(400)]
+        self.assertTrue(all(a == "dji avata 2" for _, a in needs))
+        share = {k: sum(n == k for n, _ in needs) / len(needs) for k, _ in writer.THREAD_NEEDS}
+        for k, w in writer.THREAD_NEEDS:
+            self.assertAlmostEqual(share[k], w, delta=0.08)
+        self.assertEqual(writer.thread_need(dict(base, id=5, earlier=earlier)), writer.thread_need(dict(base, id=5, earlier=earlier)))
+        terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 1.0, "question": 0.03}
+        ask = next(dict(base, id=i, earlier=earlier) for i in range(400) if needs[i][0] == "ask")
+        system, user = writer.build_prompt(ask, terse, 4)
+        self.assertIn(writer.NAMES_ASK, system)
+        self.assertIn("keep coming back to: dji avata 2", user)
+        self.assertNotIn("don't repeat any", user)
+        # Rivals, unrelated names and model numbers the thread never searched are dropped.
+        kept = writer.parse('["dji mini 4 pro", "skydio x10", "avata 3", "dji fly app", "avata 2 propellers"]', 2, earlier,
+                            anchor="dji avata 2", read=["DJI Mini 4 Pro"], interest="Drones")
+        self.assertEqual(kept, ["dji fly app", "avata 2 propellers"])
+        # Nothing usable: the visit looks its one thing up again rather than nothing.
+        self.assertEqual(writer.parse('["skydio x10", "autel evo"]', 1, earlier, anchor="dji avata 2", read=["DJI Mini 4 Pro"], interest="Drones"),
+                         ["dji avata 2"])
+
+        class Srv:
+            calls = 0
+            last_scores: dict = {}
+
+            def chat(self, system, user, schema, max_tokens=200, temperature=None):
+                Srv.calls += 1
+                return json.dumps(["avata 2 propellers", "dji goggles 2", "fpv remote", "skydio 2"]), {}
+
+        again = next(dict(base, id=i, earlier=earlier) for i in range(400) if needs[i][0] == "again")
+        self.assertEqual(writer.write_session(Srv(), again, terse)[0], ["dji avata 2"])
+        self.assertEqual(Srv.calls, 0)  # a one-search re-visit needs no model
+        qs = writer.write_session(Srv(), dict(again, n=2), terse)[0]
+        self.assertEqual(qs[0], "dji avata 2")
+        self.assertEqual(len(qs), 2)
+        self.assertEqual(Srv.calls, 1)
+
     def test_intents_only_when_on_steady_per_task_and_never_for_storylines(self) -> None:
         task = {"id": 7, "persona": "Grace, 21, early career", "interest": "Drones", "n": 2, "earlier": []}
         terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 0.93, "question": 0}
