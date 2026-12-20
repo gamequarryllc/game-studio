@@ -605,7 +605,8 @@ def build_prompt(task: Dict[str, Any], style: Optional[Dict[str, Any]], k: Optio
     if need:  # round 65 (THREADS v2): a thread visit has one need about one anchor
         if earlier:
             lines.append("What they looked up on it before, oldest first: " + "; ".join(earlier) + ".")
-        lines.append(THREAD_LINES[need].format(anchor=anchor))
+        example, model = thread_example(task, need)
+        lines.append(THREAD_LINES[need].format(anchor=anchor, example=example, model=model))
     elif earlier:
         lines.append("What they already looked up on this interest, oldest first (don't repeat any; go further or sideways from where they left off): " + "; ".join(earlier) + ".")
     elif not (purpose and purpose[0] in ("use", "own")) and task.get("stage") not in ("work", "thread"):  # they already use or have it; a job or a thread is not new (round 40 v2, round 63)
@@ -674,16 +675,27 @@ STAGES["after"] = ("went ahead with it a while ago and lives with it now: names 
 # with it, a plain how-to question about it, or where its owners talk. People
 # re-find: up to 40% of queries look for something the same person found
 # before (Teevan et al. 2007); the split below is ours.
-THREAD_NEEDS = [("again", 0.35), ("next", 0.35), ("ask", 0.15), ("owners", 0.15)]
+THREAD_NEEDS = [("again", 0.3), ("next", 0.45), ("ask", 0.15), ("owners", 0.1)]
 THREAD_AGAIN_ANCHOR = 0.6  # a re-visit looks up the anchor itself, else another of the thread's earlier searches
+# Freeze v4 (round 65's first writes, before judging): the anchor was often a
+# site or an app ("reddit", "strava", "tesla owners") and the small model
+# echoed it, so whole threads were one name 9-15 times. Now the anchor must be
+# a product (two or more words, no site, app or forum word), one name comes
+# back at most until it is a third of the thread's searches, a search naming
+# the anchor gets a looser made-up-name floor (the anchor is known real), and
+# a visit with nothing usable stays empty rather than repeat. Ours.
+THREAD_REPEAT_SHARE = 0.34
+THREAD_MIN_LOGPROB = -3.0
+NOT_A_PRODUCT = re.compile(r"(?i)\b(app|apps|owners?|forums?|community|support|help|reddit|subreddit|login|account|club|site|website|store|shop|deals?)\b|\.(com|org|net|io)\b")
+THREAD_EXAMPLES = {"first": ["kindle paperwhite", "traxxas slash", "weber spirit grill"],
+                   "next": ["paperwhite case", "kindle app", "slash tires", "traxxas link app", "spirit grill cover", "weber igrill"]}
 THREAD_LINES = {
-    "first": ("This is the first time it comes up: they pick the one exact thing they own or use for it (a model, a version, "
-              "an app or a service), one of the names they read if any fits, and look it up by name."),
-    "next": ("The one exact thing they keep coming back to: {anchor}. This time they look up one thing that goes with it: "
-             "a newer version or update of it, a part, accessory or add-on made for it, or the app or service it uses. "
-             "No rival products."),
-    "again": ("The one exact thing they keep coming back to: {anchor}. This time they look up one thing that goes with it: "
-              "a part, accessory or add-on made for it, or the app or service it uses. No rival products."),
+    "first": ("This is the first time it comes up: they look up the exact product they own or use for it, by brand and model "
+              "(like \"{example}\"), not a site, a forum or an app."),
+    "next": ("The one exact thing they keep coming back to: {anchor}. This time they look up one thing that goes with it, not {anchor} itself: "
+             "a part, accessory or add-on made for it, its app, or an update for it (like \"{example}\" for a {model}). No rival products."),
+    "again": ("The one exact thing they keep coming back to: {anchor}. This time they look up one thing that goes with it, not {anchor} itself: "
+              "a part, accessory or add-on made for it, or its app (like \"{example}\" for a {model}). No rival products."),
     "ask": "The one exact thing they keep coming back to: {anchor}. This time they ask how to do something with it or fix a problem with it.",
     "owners": ("The one exact thing they keep coming back to: {anchor}. This time they look for where its owners talk about it "
                "or get help: a forum, a subreddit or the maker's own site for it."),
@@ -692,51 +704,78 @@ THREAD_ASK_LINE = ("One item is a question they typed in plain words, the way th
                    "a problem with it, a setting, or how to do one step (like \"{example}\").")
 
 
+def product_like(q: str) -> bool:
+    """A product name a thread can follow: two or more words, not a question,
+    no site, app or forum word ("kindle paperwhite", "dji avata 2"; not
+    "reddit", "tesla app", "dji.com")."""
+    q = " ".join(str(q).split())
+    return len(q.split()) >= 2 and not QUESTION.match(q.lower()) and not NOT_A_PRODUCT.search(q)
+
+
 def thread_anchor(earlier: List[str]) -> Optional[str]:
-    """The one exact thing a long thread keeps coming back to: its most
-    searched name so far, the earliest on a tie; questions don't count."""
-    count: Dict[str, int] = {}
-    first: Dict[str, int] = {}
-    text: Dict[str, str] = {}
-    for i, e in enumerate(earlier):
-        q = " ".join(str(e).split())
-        low = q.lower()
-        if not low or QUESTION.match(low):
-            continue
-        count[low] = count.get(low, 0) + 1
-        first.setdefault(low, i)
-        text.setdefault(low, q)
-    if not count:
-        return None
-    return text[min(count, key=lambda k: (-count[k], first[k]))]
+    """The one exact thing a long thread keeps coming back to: its first
+    search that names a product (freeze v4: not its most-searched name, which
+    could be a site)."""
+    for e in earlier:
+        if isinstance(e, str) and product_like(e):
+            return " ".join(e.split())
+    return None
+
+
+def can_repeat(q: str, earlier: List[str]) -> bool:
+    """Whether a thread may look `q` up again: until it makes up a third of
+    the thread's searches so far (twice at least)."""
+    low = " ".join(str(q).split()).lower()
+    seen = sum(1 for e in earlier if " ".join(str(e).split()).lower() == low)
+    return seen < max(2, round(THREAD_REPEAT_SHARE * len(earlier)))
+
+
+def thread_again(task: Dict[str, Any], anchor: str) -> Optional[str]:
+    """What a re-visit looks up again: the anchor most of the time, else one of
+    the thread's other earlier searches (a part, its app), so a year of visits
+    doesn't repeat one name over and over; None when nothing may come back.
+    Drawn from the task's own id."""
+    earlier = [x for x in task.get("earlier") or [] if isinstance(x, str)]
+    others: List[str] = []
+    for e in earlier:
+        q = " ".join(e.split())
+        if q and q.lower() != anchor.lower() and not QUESTION.match(q.lower()) and q.lower() not in {o.lower() for o in others}:
+            others.append(q)
+    r = random.Random(f"again|{task.get('id')}|{task.get('persona')}|{task.get('interest')}")
+    first = r.choice(others) if others and r.random() >= THREAD_AGAIN_ANCHOR else " ".join(anchor.split())
+    for q in [first, " ".join(anchor.split()), *r.sample(others, len(others))]:
+        if can_repeat(q, earlier):
+            return q
+    return None
 
 
 def thread_need(task: Dict[str, Any]) -> Tuple[str, Optional[str]]:
     """(need, anchor) of a thread visit (stage "thread"): "first" until the
     thread has an anchor, then one of THREAD_NEEDS drawn from the task's own
-    id, so a retried task keeps its choice."""
+    id, so a retried task keeps its choice. A re-visit with nothing that may
+    come back again looks up something new instead."""
     anchor = thread_anchor([x for x in task.get("earlier") or [] if isinstance(x, str)])
     if not anchor:
         return "first", None
     r = random.Random(f"thread|{task.get('id')}|{task.get('persona')}|{task.get('interest')}").random()
-    for need, w in THREAD_NEEDS:
+    need = THREAD_NEEDS[-1][0]
+    for name, w in THREAD_NEEDS:
         if r < w:
-            return need, anchor
+            need = name
+            break
         r -= w
-    return THREAD_NEEDS[-1][0], anchor
+    if need == "again" and not task.get("thread_again") and thread_again(task, anchor) is None:
+        need = "next"
+    return need, anchor
 
 
-def thread_again(task: Dict[str, Any], anchor: str) -> str:
-    """What a re-visit looks up again: the anchor most of the time, else one of
-    the thread's other earlier searches (a part, its app), so a year of visits
-    doesn't repeat one name over and over. Drawn from the task's own id."""
-    others = []
-    for e in task.get("earlier") or []:
-        q = " ".join(str(e).split())
-        if isinstance(e, str) and q and q.lower() != anchor.lower() and not QUESTION.match(q.lower()) and q.lower() not in {o.lower() for o in others}:
-            others.append(q)
-    r = random.Random(f"again|{task.get('id')}|{task.get('persona')}|{task.get('interest')}")
-    return r.choice(others) if others and r.random() >= THREAD_AGAIN_ANCHOR else " ".join(anchor.split())
+def thread_example(task: Dict[str, Any], need: str) -> Tuple[str, str]:
+    """(example, its product) shown to a thread visit, drawn from the task's id."""
+    r = random.Random(f"threadex|{task.get('id')}|{task.get('persona')}|{task.get('interest')}")
+    if need == "first":
+        return r.choice(THREAD_EXAMPLES["first"]), ""
+    i = r.randrange(len(THREAD_EXAMPLES["next"]))
+    return THREAD_EXAMPLES["next"][i], THREAD_EXAMPLES["first"][i // 2]
 
 
 def thread_words(text: str) -> set:
@@ -1114,19 +1153,23 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
           rng: Optional[random.Random] = None, year: Optional[int] = None, month: Optional[int] = None, interest: str = "",
           read: Optional[List[str]] = None, taken: Optional[List[str]] = None,
           scores: Optional[Dict[str, float]] = None, work: bool = False, ask: bool = False, after: bool = False,
-          anchor: Optional[str] = None) -> List[str]:
+          anchor: Optional[str] = None, first_thread: bool = False) -> List[str]:
     """The model's answer -> up to n clean searches (fewer if some are unusable).
     A short answer is topped up with names the persona read on pages about the
     interest and hasn't looked up yet (people search names they just saw:
     Eickhoff et al. 2015). With `anchor` (a later thread visit, round 65),
-    searches must stay on the anchor, and a visit with nothing usable looks
-    the anchor up again instead of coming back empty."""
+    searches must stay on the anchor, other personas' searches don't count as
+    repeats, and a visit with nothing usable looks up again what the model
+    repeated from the thread, while that may still come back. With
+    `first_thread`, only product names are kept (the thread's anchor)."""
     # Earlier searches (this persona's, or other personas' on the interest)
     # are not dropped outright any more: run 7 showed that this stripped the
     # popular real names and left the obscure or made-up ones. They wait as a
     # last resort instead.
-    prior = {e.strip().lower() for e in earlier} | {e.strip().lower() for e in taken or []}
+    prior = {e.strip().lower() for e in earlier} | (set() if anchor else {e.strip().lower() for e in taken or []})
     seen = set(EXAMPLE) | (EXAMPLE_INTENT if WRITER["intents"] else set()) | (set(ASK_EXAMPLES) if ask else set())
+    if anchor or first_thread:
+        seen |= {x for xs in THREAD_EXAMPLES.values() for x in xs}
     items = [q for q in _items(text) if isinstance(q, str)]
     known = {w for x in [interest, *(read or []), *earlier, *(taken or []), *items] for w in re.findall(r"[a-z0-9]{4,}", str(x).lower())}
     again: List[str] = []
@@ -1144,7 +1187,8 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
     tknown = set().union(*(thread_words(str(x)) for x in [anchor, *earlier])) if anchor else set()
     for i, q in enumerate(items):
         question = ask and bool(QUESTION.match(q.strip(" \"'.,")) or q.strip(" \"'.,").endswith("?"))
-        if scores and scores.get(q, 0.0) < (ASK_MIN_LOGPROB if question else WRITER["minLogprob"]):
+        floor = ASK_MIN_LOGPROB if question else THREAD_MIN_LOGPROB if anchor and thread_words(q) & thread_words(anchor) else WRITER["minLogprob"]
+        if scores and scores.get(q, 0.0) < floor:
             continue
         q = " ".join(q.split()).strip(" \"'.,")
         if question:
@@ -1174,6 +1218,8 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
             continue  # "zendesk support portal" (round 40 freeze v1)
         if anchor and off_thread(low, anchor, tknown):
             continue  # round 65: a rival, an unrelated name or an unseen model number in a thread
+        if first_thread and not question and not product_like(q):
+            continue  # round 65 freeze v4: a thread starts on a product, not "reddit" or "tesla app"
         seen.add(low)
         if question:
             if asked is None and low not in prior:
@@ -1195,7 +1241,7 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
     else:
         out = coherent(out, things)
     out = out[:n]
-    for q in [] if anchor else read or []:  # round 65: names read on a thread's pages are mostly rivals
+    for q in [] if anchor or first_thread else read or []:  # round 65: names read on a thread's pages are mostly rivals
         if len(out) >= n:
             break
         q = " ".join(str(q).split())
@@ -1208,9 +1254,10 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
         out.append(q)
     if not out and not asked and anchor:
         # Round 65: a thread visit with nothing usable looks up again what
-        # the model itself repeated from the thread, else the anchor.
-        mine = {" ".join(str(e).split()).lower() for e in earlier}
-        out = [next((q for q in again if q.lower() in mine), " ".join(anchor.split()))]
+        # the model itself repeated from the thread, while that may still
+        # come back (freeze v4: else nothing, never one name over and over).
+        out = [q for q in again if can_repeat(q, earlier)][:1]
+        again = []
     if not out and not asked and again and repeat_allowed(earlier, style):
         out = again[:1]  # one search done before, rather than nothing
     if asked:
@@ -1318,7 +1365,7 @@ def write_session(server: Server, task: Dict[str, Any], style: Optional[Dict[str
     if need == "again" and not task.get("thread_again"):
         # Round 65 (THREADS v2): the visit looks its one thing up again; the
         # model writes only the rest of a longer visit.
-        again = thread_again(task, anchor)
+        again = thread_again(task, anchor) or " ".join(anchor.split())  # thread_need only says "again" when something may come back
         if n <= 1:
             return [again], {"thread": "again"}, ""
         rest, tm, text = write_session(server, dict(task, n=n - 1, stage="thread", thread_again=True), style)
@@ -1347,6 +1394,8 @@ def write_session(server: Server, task: Dict[str, Any], style: Optional[Dict[str
         args["anchor"] = anchor  # round 65 (THREADS v2)
         if need == "ask":
             args["ask"] = True
+    elif need == "first":
+        args["first_thread"] = True
     if re.fullmatch(r"\d{4}-\d{2}", str(task.get("month", ""))):  # the session's month (bench skeletons)
         args.update(year=int(task["month"][:4]), month=int(task["month"][5:]))
     scores = dict(getattr(server, "last_scores", {}) or {})

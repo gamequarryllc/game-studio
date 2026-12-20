@@ -101,33 +101,47 @@ class WriterTest(unittest.TestCase):
         kept = writer.parse(text, 3, [], interest="Owning a Honda CR-V", after=True)
         self.assertNotIn("honda cr-v settings", kept)
 
-    def test_thread_visits_keep_to_one_anchor_and_never_come_back_empty(self) -> None:
-        # Round 65 (THREADS v2): only the planner sends stage "thread", with its knob on.
-        earlier = ["dji avata 2", "dji care", "dji avata 2", "part 107"]
+    def test_thread_visits_keep_to_one_product_and_repeat_only_so_much(self) -> None:
+        # Round 65 (THREADS v2, freeze v4): only the planner sends stage "thread", with its knob on.
+        earlier = ["dji avata 2", "dji care", "dji fly", "part 107", "dji avata 2", "avata 2 propellers"]
         self.assertEqual(writer.thread_anchor(earlier), "dji avata 2")
-        self.assertEqual(writer.thread_anchor(["how to fly in rain", "dji neo"]), "dji neo")  # questions are no anchor
-        self.assertIsNone(writer.thread_anchor([]))
+        self.assertEqual(writer.thread_anchor(["reddit", "tesla app", "dji.com", "how to fly in rain", "dji neo"]), "dji neo")  # a product, not a site or app
+        self.assertIsNone(writer.thread_anchor(["strava", "reddit"]))
+        self.assertTrue(writer.product_like("kindle paperwhite") and not writer.product_like("tesla owners forum"))
         base = {"persona": "Grace, 21, early career", "interest": "Drones", "n": 1, "stage": "thread"}
         self.assertEqual(writer.thread_need(dict(base, id=1, earlier=[])), ("first", None))
+        self.assertEqual(writer.thread_need(dict(base, id=1, earlier=["strava"]))[0], "first")  # still no product to follow
         needs = [writer.thread_need(dict(base, id=i, earlier=earlier)) for i in range(400)]
         self.assertTrue(all(a == "dji avata 2" for _, a in needs))
         share = {k: sum(n == k for n, _ in needs) / len(needs) for k, _ in writer.THREAD_NEEDS}
         for k, w in writer.THREAD_NEEDS:
             self.assertAlmostEqual(share[k], w, delta=0.08)
         self.assertEqual(writer.thread_need(dict(base, id=5, earlier=earlier)), writer.thread_need(dict(base, id=5, earlier=earlier)))
+        # A name comes back until it is a third of the thread's searches (twice at least).
+        self.assertTrue(writer.can_repeat("dji care", earlier) and writer.can_repeat("dji avata 2", earlier + ["x"] * 3))
+        self.assertFalse(writer.can_repeat("dji avata 2", earlier))
+        worn = ["dji avata 2"] * 4 + ["dji fly"] * 2
+        self.assertIsNone(writer.thread_again(dict(base, id=3, earlier=worn), "dji avata 2"))
+        self.assertTrue(all(writer.thread_need(dict(base, id=i, earlier=worn))[0] != "again" for i in range(200)))
         terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 1.0, "question": 0.03}
         ask = next(dict(base, id=i, earlier=earlier) for i in range(400) if needs[i][0] == "ask")
         system, user = writer.build_prompt(ask, terse, 4)
         self.assertIn(writer.NAMES_ASK, system)
         self.assertIn("keep coming back to: dji avata 2", user)
         self.assertNotIn("don't repeat any", user)
-        # Rivals, unrelated names and model numbers the thread never searched are dropped.
-        kept = writer.parse('["dji mini 4 pro", "skydio x10", "avata 3", "dji fly app", "avata 2 propellers"]', 2, earlier,
-                            anchor="dji avata 2", read=["DJI Mini 4 Pro"], interest="Drones")
-        self.assertEqual(kept, ["dji fly app", "avata 2 propellers"])
-        # Nothing usable: the visit looks its one thing up again rather than nothing.
-        self.assertEqual(writer.parse('["skydio x10", "autel evo"]', 1, earlier, anchor="dji avata 2", read=["DJI Mini 4 Pro"], interest="Drones"),
-                         ["dji avata 2"])
+        # First visit: only a product name can start a thread.
+        self.assertEqual(writer.parse('["reddit", "tesla app", "dji mini 4 pro", "dji.com"]', 1, [], first_thread=True, interest="Drones"), ["dji mini 4 pro"])
+        # Rivals, unrelated names and model numbers the thread never searched are dropped;
+        # other personas' searches are not repeats of the thread's.
+        kept = writer.parse('["dji mini 4 pro", "skydio x10", "avata 3", "dji fly app", "avata 2 battery"]', 2, earlier,
+                            anchor="dji avata 2", read=["DJI Mini 4 Pro"], interest="Drones", taken=["avata 2 battery"])
+        self.assertEqual(kept, ["dji fly app", "avata 2 battery"])
+        # A looser made-up-name floor for searches that name the anchor.
+        self.assertEqual(writer.parse('["dji avata 2 nd filters", "skydio"]', 1, earlier, anchor="dji avata 2", interest="Drones",
+                                      scores={"dji avata 2 nd filters": -2.6, "skydio": -0.1}), ["dji avata 2 nd filters"])
+        # Nothing new: look up again what the model repeated, while it may come back; else nothing.
+        self.assertEqual(writer.parse('["dji care", "skydio x10"]', 1, earlier, anchor="dji avata 2", interest="Drones"), ["dji care"])
+        self.assertEqual(writer.parse('["dji avata 2", "skydio x10"]', 1, earlier, anchor="dji avata 2", interest="Drones"), [])
 
         class Srv:
             calls = 0
@@ -137,13 +151,15 @@ class WriterTest(unittest.TestCase):
                 Srv.calls += 1
                 return json.dumps(["avata 2 propellers", "dji goggles 2", "fpv remote", "skydio 2"]), {}
 
-        agains = [dict(base, id=i, earlier=earlier) for i in range(400) if needs[i][0] == "again"]
+        long = earlier + ["avata 2 battery", "dji fly", "dji care refresh", "avata 2 nd filters"]
+        needs = [writer.thread_need(dict(base, id=i, earlier=long)) for i in range(400)]
+        agains = [dict(base, id=i, earlier=long) for i in range(400) if needs[i][0] == "again"]
         looked = [writer.write_session(Srv(), t, terse)[0] for t in agains]
         self.assertEqual(Srv.calls, 0)  # a one-search re-visit needs no model
-        self.assertTrue(all(len(q) == 1 and q[0] in earlier for q in looked))
+        self.assertTrue(all(len(q) == 1 and q[0] in long and writer.can_repeat(q[0], long) for q in looked))
         self.assertAlmostEqual(sum(q == ["dji avata 2"] for q in looked) / len(looked), writer.THREAD_AGAIN_ANCHOR, delta=0.12)
         qs = writer.write_session(Srv(), dict(agains[0], n=2), terse)[0]
-        self.assertIn(qs[0], earlier)
+        self.assertIn(qs[0], long)
         self.assertEqual(len(qs), 2)
         self.assertEqual(Srv.calls, 1)
 

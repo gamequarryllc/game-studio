@@ -373,6 +373,8 @@ Hashing these lists wouldn't help: someone who also has your history can hash ea
 
 **Choice (research, only with `THREADS` on).** A thread's topic is now one where people own a thing (gear, a car, a tool, a device, a pet), not a show, a book or a team. Its first visit picks one exact thing and looks it up by name; that becomes its anchor. Each later visit has one need: look the anchor up again, find one thing that goes with it (an update, a part, its app), ask how to do something with it, or find where its owners talk. A later search must name the anchor and may not invent a model number, and a visit with nothing usable looks the anchor up again instead of coming back empty. The split between needs is ours (research register, thread-anchor).
 
+**Freeze v4 (before judging).** The first writes of round 65 showed the next failure: the anchor was often a site or an app ("reddit", an exercise app, an owners' club), and the small model echoed it, so whole threads were one name 9 to 15 times. The anchor must now be a product (brand and model), one name comes back only until it is a third of the thread's searches, and a visit with nothing new stays empty rather than repeat. Those writes were not judged.
+
 **Why a repeat is fine here.** Elsewhere the writer avoids repeating searches because a persona that keeps searching the same names reads as a script. A thread is the exception that real people show: up to 40% of queries look for something the same person found before (Teevan et al. 2007), and the owner's own long thread is exactly that.
 
 **Lesson.** A knob that loses because its plumbing failed hasn't been tested. Before calling a shape wrong, check that the generator actually produced it.
