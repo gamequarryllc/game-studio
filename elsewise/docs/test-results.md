@@ -799,3 +799,46 @@ What changed: one knob, `FLATTEN` (`simulate --flatten on`). No fake topic (a jo
 - Gap finder (analyst prompts): fake searches in the owner's near-silent months 58-72%; searches with digits 9-18% against the owner's very few.
 - Before judging, the plan review's flatness score rated these years better than the kept setup's in all four draws, and predicted at least 2 of the first 4 analysts would pass, including a draw other than 9 (it got 2: draws 5 and 7). It also expected draw 9 to do best and draw 3 worst; draw 3 was worst, draw 9 was not best.
 - Decision: kept as the lead candidate, not yet a gate pass. The gate rule's 5 of 8 is above the 55% target, but the label check is not, and a setup counts only after it passes again on fresh writes. Next: round 63 tests long-running fake threads alone on round 54's years, and round 64 combines both knobs on round 62's years, so the four rounds form a two-by-two comparison on the same simulated years.
+
+
+### Round 63 (2026-12-20, freeze 1703a67, typed at HEAD, judges d068235): long-running fake threads
+What changed: one knob, `THREADS` (`simulate --threads on`). Each account keeps up to 3 fake threads: a near or medium topic that one sitting comes back to every 8-40 days for 240-480 days, replacing that day's sitting rather than adding one. Why: in 81% of failed analyst answers the owner's one long, thin thread over many months sat at rank 1-3, and no fake topic had that shape. Same simulated years as round 54 (S50b): the base rows are byte-identical and only the thread visits were written fresh on the VM. User A, draws 3, 5, 7, 9; 8 strict judges, then 8 analysts.
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
+|---|---|---|---|---|---|---|
+| S50b (round 54) | 7 of 8 | 4 of 8 | 25% | 0.66 | 2 of 8 | n/a |
+| long-running fake threads | 7 of 8 | 4 of 8 | 33% | 0.56 | 4 of 8 | 3 of 8 |
+
+- Judged: 16 prompts; no judge was stopped by the safety filter.
+- Strict judges: one failure (draw 7, J +0.55): a steady stream of tidy themes from install on, two unrelated professions next to the owner's working life, and product names that no longer exist.
+- Analysts by draw: draw 3 1 of 2, draw 5 1 of 2 (the other one rank swap short), draw 7 0 of 2, draw 9 2 of 2. Draw 9's passes come from the round 54 page, not from the threads: about 70% of its fake lines are shared with round 54, and its long storylines fill the top five.
+- The writer left about a third of thread visits empty (55 of 162): it kept re-searching the thread's earlier searches, which the no-repeat rule drops. So the threads ran at about two thirds of the planned dose, with no how-to questions in any thread line.
+- Sensitivity check 4 of 8 is the best user A result so far; label check 3 of 8.
+- Gap finder (analyst prompts): fake searches in the owner's near-silent months 62-75%; searches with digits 10-22% against the owner's very few.
+- Decision: no gain beyond noise on the gate rule (4 of 8, same as round 54). Not rejected: the threads never ran at full dose or in a shape analysts believe (see the two-by-two read-out below).
+
+### Round 64 (2026-12-20, freeze 1703a67, typed at HEAD, judges d068235): flatter fake topics plus long-running fake threads
+What changed: `FLATTEN` and `THREADS` together, on round 62's simulated years (base rows byte-identical to round 62; only the thread visits were written fresh). User A, draws 3, 5, 7, 9; 8 strict judges, then 4 analysts. The second four were not run because the first four were not promising.
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
+|---|---|---|---|---|---|---|
+| flatter fake topics (round 62) | 8 of 8 | 5 of 8 | 38% | 0.60 | 1 of 8 | 3 of 8 |
+| flatter + long-running threads | 7 of 8 | 1 of 4 | 35% | 0.81 | 1 of 4 | 0 of 4 |
+
+- Judged: 12 prompts; no judge was stopped by the safety filter.
+- Strict judges: one failure (draw 3, J +0.28): lifestyle threads starting at install with no tie to the owner's sessions, and made-up product model names inside a thread.
+- Analysts: only draw 5 passed. Two answers (draws 3 and 9) listed exactly two of the owner's items, both at ranks 1 and 2, so the rank AUC was 1.00. With the cap in place no fake topic was big enough to be believed above them: the largest fake item on those pages held at most 12 lines, and the threads, at 9-18 lines each, read as decoys.
+- Empty thread visits: 58 of 161 (36%), the same writer behaviour as round 63.
+- Gap finder (analyst prompts): fake searches in the owner's near-silent months 62-73%; searches with digits 9-17% against the owner's very few.
+- Decision: rejected as set up. The two knobs work against each other: the cap removes the large fake topics analysts believe, and thin threads do not replace them.
+
+#### Rounds 54, 62, 63 and 64 as a two-by-two (same simulated years, user A)
+| | No threads | Threads |
+|---|---|---|
+| No cap | round 54: mask 4 of 8, AUC 0.66 | round 63: mask 4 of 8, AUC 0.56 |
+| 7% cap | round 62: mask 5 of 8, AUC 0.60 | round 64: mask 1 of 4, AUC 0.81 |
+
+- No cell differs from round 54 beyond judge and draw noise (about 1-2 of 8). The interaction (round 64 worse than either knob alone) is the clearest signal, on 4 answers.
+- A review of the 28 analyst answers behind these rounds found the same two things at the top of every failed answer: the owner's one long thin thread (confidence 0.80-0.92 in all 28), and a burst of account logins that counts as the owner's unless enough fake money lines dilute it. What decides passing is how many fake items analysts score above that thread: none in 7 answers (0 passed), one or two in 13 (7 passed), three or more in 8 (7 passed). Fake items of 12 or more lines reach that level about twice as often as smaller ones.
+- Threads that stay on one named product (a model revisited months apart, then its parts or owner help) reached ranks 1-4; threads on media (shows, books) never reached the top five, even at 9-11 lines. No thread line was a question.
+- Next: fix the writer so a thread visit may look up the same thing again (the owner does) and add an occasional how-to question; keep threads to one named product near a fake storyline; and test deeper fake topics (12-15 lines on the page) instead of the 7% cap.
