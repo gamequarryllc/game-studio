@@ -782,3 +782,20 @@ What changed: one knob, `OWN_ONCE` (`simulate --own-once on`). Only the personas
 - Decision: rejected. `OWN_ONCE` stays off; the simulator flag stays.
 - Checkpoint (agreed with Alex): rounds 59 and 60 did not lift masking above about 50%, so single-knob rounds stop here. Plan B starts with round 62: what the 159 saved analyst answers say predicts masking (a flat fake set, with no fake topic taking a large share of the year), tested as a generator change.
 
+
+### Round 62 (2026-12-20, freeze 3722011, typed at HEAD, judges d068235): flatter fake topics
+What changed: one knob, `FLATTEN` (`simulate --flatten on`). No fake topic (a job, a storyline or an interest) may hold more than 7% of the account's fake sittings in the last year; a sitting picks something else instead. Why: a review of 159 saved analyst answers over 27 distinct simulated years found that the one plan feature predicting masking in every subset is flatness (no fake topic taking a large share of the year). New simulated years from the same seeds, written fresh on the VM. User A, draws 3, 5, 7, 9; 8 strict judges, then 8 analysts (two per draw), since the first four were promising.
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
+|---|---|---|---|---|---|---|
+| S50b (round 54) | 7 of 8 | 4 of 8 | 25% | 0.66 | 2 of 8 | n/a |
+| flatter fake topics | 8 of 8 | 5 of 8 | 38% | 0.60 | 1 of 8 | 3 of 8 |
+
+- Judged: 16 prompts; no judge was stopped by the safety filter. The label check ran on tagged copies of the same simulated years (byte-identical apart from the tags).
+- Strict judges: all 8 passed (J from -0.05 to +0.11).
+- Analysts by draw: draw 3 0 of 2, draw 5 2 of 2, draw 7 2 of 2, draw 9 1 of 2. Draw 7 had passed no analyst in 7 tries under the kept setup. The owner's interests reached the top five a little more often, but sat lower in the order, which is what the rank rule measures.
+- Label check: both draw 5 passes rest on an item led by fake searches on the owner's own topics (11% of draw 5's fake lines on the page, against 4-7% in the other draws), so they count as found. Without them the round passes 3 of 8, still above the kept setup's pooled label rate (about 1 in 5).
+- Sensitivity check (an item counts as the owner's once it holds 2 of their lines): 1 of 8, against 2 of 8 for the kept setup. Listed items that mix 2 or more owner lines into a larger fake theme were about as common as before (1.25 per answer in the top five, against 1.12).
+- Gap finder (analyst prompts): fake searches in the owner's near-silent months 58-72%; searches with digits 9-18% against the owner's very few.
+- Before judging, the plan review's flatness score rated these years better than the kept setup's in all four draws, and predicted at least 2 of the first 4 analysts would pass, including a draw other than 9 (it got 2: draws 5 and 7). It also expected draw 9 to do best and draw 3 worst; draw 3 was worst, draw 9 was not best.
+- Decision: kept as the lead candidate, not yet a gate pass. The gate rule's 5 of 8 is above the 55% target, but the label check is not, and a setup counts only after it passes again on fresh writes. Next: round 63 tests long-running fake threads alone on round 54's years, and round 64 combines both knobs on round 62's years, so the four rounds form a two-by-two comparison on the same simulated years.
