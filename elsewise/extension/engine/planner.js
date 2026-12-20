@@ -176,6 +176,31 @@ export const FOCUS = {
 export const RETURNS = { on: false, stray: 0.35 };
 
 /**
+ * Plan B knob (round 62, research, off until judged): flatter fake topics.
+ * A review of 159 saved analyst answers over 27 distinct simulated years
+ * (2026-12-20) found the one plan feature that predicts masking in every
+ * subset is flatness: years whose 5 biggest fake topics hold under 35% of the
+ * fake lines passed 57% of analysts, the rest 21% (rank correlation -0.59,
+ * -0.50 without the best year), and years with 14 or more fake topics of 8+
+ * lines passed 47% against 29%. Round 59 (fewer, deeper themes) pushed the
+ * top-5 share to 41-52% and lost hide and mask. The biggest topics are the
+ * ones several personas share over the year (the user's own topics each
+ * persona starts on, a job handed on at retirement), so the cap is on the
+ * account: with the knob on, a sitting skips a job, storyline or interest
+ * that already holds more than `cap` of the account's fake sittings in the
+ * last year (after `warm` sittings), and an interest over the cap keeps
+ * `damp` of its weight. opts.account carries the account's counts. The
+ * numbers are ours.
+ */
+export const FLATTEN = { on: false, cap: 0.07, warm: 30, damp: 0.1 };
+
+/** FLATTEN: does this topic already hold more than its share of the account's sittings? */
+function overCap(account, key) {
+  if (!FLATTEN.on || !account) return false;
+  return account.total >= FLATTEN.warm && (account.counts[key] || 0) / account.total > FLATTEN.cap;
+}
+
+/**
  * The persona's focus after keeping what still applies and topping up from
  * its started interests: [{ topicId, left }]. topics: [{ i, t }] as in
  * planSession. Pure; the caller stores plan.focus on the persona.
@@ -505,7 +530,7 @@ export function planSession(persona, data, rng, opts = {}) {
   // stream of their own, so the rest of the year stays as it was);
   // opts.tails false keeps them out of an ordinary sitting.
   const forcedTail = opts.kind === 'after';
-  const atWork = !accountTurn && !forcedTail && !!job && at.getDay() >= 1 && at.getDay() <= 5 && clock >= persona.rhythm.workStart && clock < persona.rhythm.workEnd && ready(`work:${job.id}`) && rng.chance(WORK.atWork);
+  const atWork = !accountTurn && !forcedTail && !!job && at.getDay() >= 1 && at.getDay() <= 5 && clock >= persona.rhythm.workStart && clock < persona.rhythm.workEnd && ready(`work:${job.id}`) && !overCap(opts.account, `work:${job.id}`) && rng.chance(WORK.atWork);
   // AFTER (built for round 40, judged as round 56, off by default): now and then a sitting goes
   // back to a storyline the persona finished, less often as it ages
   // (personas.js). Work and account turns come first.
@@ -516,7 +541,7 @@ export function planSession(persona, data, rng, opts = {}) {
     ? (owned.length ? rng.weighted(owned, (x) => x.w) : null)
     : owned.length && rng.chance(AFTER.share * Math.max(...owned.map((x) => x.w))) ? rng.weighted(owned, (x) => x.w) : null;
   if (forcedTail && !tail) return null;
-  const useArc = !accountTurn && !atWork && !tail && arcDef && rng.chance(ARC.share) && ready(`arc:${persona.arc.arcId}`);
+  const useArc = !accountTurn && !atWork && !tail && arcDef && !overCap(opts.account, `arc:${persona.arc.arcId}`) && rng.chance(ARC.share) && ready(`arc:${persona.arc.arcId}`);
 
   let label;
   let kind;
@@ -569,7 +594,8 @@ export function planSession(persona, data, rng, opts = {}) {
     // through the focus.
     const been = (x) => persona.sittings?.[`topic:${x.t.id}`] || 0;
     const back = returnsOn && from === stray && stray.some(been) ? (x) => been(x) : () => 1;
-    const choice = rng.weighted(from, (x) => x.i.weight * interestRamp(x.i, now) * hourBucketBoost(x.t, hour) * back(x)) || rng.weighted(usable, (x) => x.i.weight * interestRamp(x.i, now) * hourBucketBoost(x.t, hour));
+    const flat = (x) => (overCap(opts.account, `topic:${x.t.id}`) ? FLATTEN.damp : 1);
+    const choice = rng.weighted(from, (x) => x.i.weight * interestRamp(x.i, now) * hourBucketBoost(x.t, hour) * back(x) * flat(x)) || rng.weighted(usable, (x) => x.i.weight * interestRamp(x.i, now) * hourBucketBoost(x.t, hour) * flat(x));
     if (!choice) return null;
     focus = focus.map((f) => (f.topicId === choice.i.topicId ? { ...f, left: f.left - 1 } : f));
     label = choice.t.label;

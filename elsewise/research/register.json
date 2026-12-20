@@ -2931,6 +2931,30 @@
         }
       ],
       "added": "2026-12-19"
+    },
+    {
+      "id": "flatten",
+      "area": "Persona behaviour",
+      "finding": "A review of 159 saved analyst answers (judge set v1.1, both users) over 27 distinct simulated years (2026-12-20, aggregate only) found the one plan-level feature that predicts masking in every subset is flatness. Years whose 5 biggest fake topics hold under 35% of the fake lines passed 57% of analysts, the rest 21% (rank correlation with a year's pass rate -0.59; -0.50 without the best year). Years with 14 or more fake topics of 8+ lines passed 47% against 29% (+0.55; +0.46). Life-event share, which looked decisive in one year, did not generalise. The biggest topics are the ones several personas share over a year: the user's own topics each persona starts on, and a job handed on at retirement. Round 59 (fewer, deeper themes) raised the top-5 share to 41-52% and lost both hide and mask.",
+      "ourValue": "Round 62 candidate (planner.js FLATTEN, off until judged): a sitting skips a job, storyline or interest that already holds more than 7% of the account's fake sittings in the last year (after 30 sittings); an interest over the cap keeps a tenth of its weight. In simulation (user A, draws 3, 5, 7, 9, whole year) the 5 biggest topics fall from 39-43% to 33-37% of fake lines and topics with 8+ lines rise from 15-17 to 18-24; life-event share falls in two draws (draw 9 from 38% to 22%). 7%, 30 and a tenth are ours.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Elsewise plan review 2026-12-20 (159 analyst answers, 27 simulated years); round 59 (docs/test-results.md)"
+        }
+      ],
+      "verified": "Simulation only; judge round 62 pending.",
+      "usedIn": [
+        {
+          "file": "extension/engine/planner.js",
+          "symbol": "export const FLATTEN"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "args.flatten === 'on'"
+        }
+      ],
+      "added": "2026-12-20"
     }
   ]
 }

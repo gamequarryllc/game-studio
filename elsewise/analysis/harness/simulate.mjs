@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
 import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob, ACCOUNTS, leaveAccounts, takeAccounts, LASTING, leaveInterest, takeInterest, AFTER, oneJobFor, CONCENTRATE, OWN_ONCE } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
-import { planDay, planSession, ownedThreads, FOCUS, HOUR_FIT, ARC, RETURNS, styleHours } from '../../extension/engine/planner.js';
+import { planDay, planSession, ownedThreads, FOCUS, HOUR_FIT, ARC, RETURNS, FLATTEN, styleHours } from '../../extension/engine/planner.js';
 import { countSitting } from '../../extension/engine/written.js';
 import { rememberNames, rememberSearches, LEARN } from '../../extension/engine/learn.js';
 import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL } from '../../extension/engine/behavior.js';
@@ -137,6 +137,9 @@ if (args['one-job'] === 'on') WORK.oneJob = true;
 // deeper fake themes: 2-3 interests a persona, no new ones month by month,
 // a third of interest sittings return to interests already sat on.
 if (args.concentrate === 'on') CONCENTRATE.on = true;
+// --flatten on: research only (round 62, planner.js FLATTEN). A job, storyline
+// or interest over its share of the account's sittings in the last year sits out.
+if (args.flatten === 'on') FLATTEN.on = true;
 // --own-once on: research only (round 60, personas.js OWN_ONCE). Only the
 // personas made at install open on the user's own topics; replacements don't.
 if (args['own-once'] === 'on') OWN_ONCE.on = true;
@@ -177,6 +180,7 @@ for (let k = 0; k < installs; k++) {
   const rng = makeRng(hashString(`${install}:${seed0}`));
   let personas = [];
   const retired = [];
+  const ledger = []; // FLATTEN (round 62): the account's sittings, { at, key }, last year only
   const freedJobs = []; // round 40: jobs left by retired personas
   const homeCity = rng.weighted(regionCities(data.population, timeZone)); // engine.js: one home area per install
   const count = rng.int(...personaRange);
@@ -245,13 +249,21 @@ for (let k = 0; k < installs; k++) {
         if (!minutesAllowStart(usedMin, minutes)) return;
         if (level !== 'full' && !rng.chance(sessionChance(budget - usedTotal, items.length - idx, burst))) return;
         const searchesLeft = Math.min(left.get(p.id), capTotal - usedTotal); // as engine.js: the budget gates starts only
-        const plan = planSession(p, data, rng, { now: at, blocked, searchesLeft, userStyle, burst, tails: false });
+        let account = null;
+        if (FLATTEN.on) {
+          while (ledger.length && ledger[0].at < at - 365 * DAY) ledger.shift();
+          const counts = {};
+          for (const x of ledger) counts[x.key] = (counts[x.key] || 0) + 1;
+          account = { counts, total: ledger.length };
+        }
+        const plan = planSession(p, data, rng, { now: at, blocked, searchesLeft, userStyle, burst, tails: false, account });
         if (!plan) return;
         usedTotal += plan.queries.length;
         left.set(p.id, left.get(p.id) - plan.queries.length);
         p.recent = rememberSearches(p.recent, plan.searched, at);
         if (plan.focus) p.focus = plan.focus;
         p.sittings = countSitting(p.sittings, plan.learnKey); // as engine.js
+        if (FLATTEN.on) ledger.push({ at, key: plan.learnKey });
         let t = at + rng.int(0, 20000);
         const session = `${install}:${p.id}:${at}`;
         for (const q of plan.queries) {
