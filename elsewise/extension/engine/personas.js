@@ -454,9 +454,15 @@ export function threadTopic(data, rng, { userTopics = [], blocked = [], ageBand,
  * 0 of 11 appearances. After a purchase people look up the thing they own
  * (Court et al. 2009, the "enjoy" phase); the area list is ours.
  */
-export const THREAD_TOPICS = { areas: ['tech', 'cars', 'making', 'home', 'outdoors', 'pets', 'crafts'], mediaAreas: ['media', 'music'], handsOn: ['tech', 'making'] };
+// `not`: topics in those areas that are a task, a phase of life or a
+// following rather than a thing (our list).
+export const THREAD_TOPICS = {
+  areas: ['tech', 'cars', 'making', 'home', 'outdoors', 'pets', 'crafts'], mediaAreas: ['media', 'music'], handsOn: ['tech', 'making'],
+  not: ['apartment-hunting', 'tech-careers', 'startups', 'online-courses', 'remote-work', 'parenting', 'hosting', 'interior-design', 'road-trips', 'formula-1', 'car-culture'],
+};
 export function ownedThing(t) {
   const a = t.areas || [];
+  if (THREAD_TOPICS.not.includes(t.id)) return false;
   if (!a.some((x) => THREAD_TOPICS.areas.includes(x))) return false;
   return !a.some((x) => THREAD_TOPICS.mediaAreas.includes(x)) || a.some((x) => THREAD_TOPICS.handsOn.includes(x));
 }
