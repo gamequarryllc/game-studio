@@ -765,3 +765,20 @@ What changed: one knob, `CONCENTRATE` (`simulate --concentrate on`). Each person
 - Gap finder (analyst prompts): fake searches in the owner's near-silent months 67-76% (kept setup 55-59%); searches with digits 12-18% against the owner's very few.
 - Decision: rejected. Deeper themes made the fake stream easier to see (hide down) without hiding the owner better (mask not up). `CONCENTRATE` stays off; the simulator flag stays for later rounds.
 
+### Round 60 (2026-12-20, freeze c540b1c, typed at HEAD, judges d068235): only the first personas start on the owner's own topics
+What changed: one knob, `OWN_ONCE` (`simulate --own-once on`). Only the personas made when the account starts open on the user's own topics; a persona that replaces a retired one starts on its near interests. Why: a tier-tagged check of user A's simulated years found the own start makes about 5% of fake searches but 23% of the fake searches inside the owner's real themes, mostly from replacement personas, and in 26 of 67 analyst answers an item led by such searches was listed. New simulated years from the same seeds, written fresh on the VM. User A, draws 3, 5, 7, 9; 8 strict judges and 4 analysts.
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
+|---|---|---|---|---|---|---|
+| S50b (round 54) | 7 of 8 | 4 of 8 | 25% | 0.66 | 2 of 8 | n/a |
+| own start only at install | 6 of 8 | 1 of 4 | 45% | 0.74 | 1 of 4 | 1 of 4 |
+
+- Judged: 12 prompts; no judge was stopped by the safety filter. The label check ran on tagged copies of the same simulated years.
+- The knob did what it was built to do: no analyst listed an item led by own-start searches (0 of 4, against about 1 in 3 answers before). The mask still failed in 3 of 4: the owner's own themes ranked at the top on their own.
+- Strict judges: the two failures (draw 3, J +0.46; draw 9, J +0.60) read the fake stream as neat clusters of the best-known brands for stock roles, starting at install and running at a steady pace.
+- Analysts: only draw 5 passed. Draw 9, which passed about 6 in 7 analysts under the kept setup, failed for the second round in a row on new simulated years.
+- Gap finder (analyst prompts): fake searches in the owner's near-silent months 68-74%; searches with digits 7-14% against the owner's very few.
+- Before this round was judged, the plan review's flatness score (share of fake lines in the 5 biggest fake topics: 44-52% here against 39-43% for the kept setup) predicted it would mask worse than the kept setup in all four draws. It did.
+- Decision: rejected. `OWN_ONCE` stays off; the simulator flag stays.
+- Checkpoint (agreed with Alex): rounds 59 and 60 did not lift masking above about 50%, so single-knob rounds stop here. Plan B starts with round 62: what the 159 saved analyst answers say predicts masking (a flat fake set, with no fake topic taking a large share of the year), tested as a generator change.
+
