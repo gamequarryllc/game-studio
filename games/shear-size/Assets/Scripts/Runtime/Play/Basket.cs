@@ -20,7 +20,8 @@ namespace ShearSize.Play
         public SoundKit Sound;
         public System.Action<Vector3, double> Popup; // world point, coins
 
-        float rate, credit, dumpTotal;
+        float rate, credit;
+        double dumpTotal;
         int dumped;
         bool dumping;
         Transform pile;
