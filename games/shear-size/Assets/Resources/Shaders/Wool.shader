@@ -192,8 +192,8 @@ Shader "ShearSize/Wool"
 
                 // Depth below the original tip decides the layer.
                 float d = min(max(orig - i.positionWS.y, 0), i.cutDepth + fuzz + 0.035);
-                float3 tipA = Lin(float3(0.760, 0.730, 0.660));   // weathered cream (critic pass: tan read as sand)
-                float3 tipB = Lin(float3(0.620, 0.585, 0.520));
+                float3 tipA = Lin(float3(0.700, 0.665, 0.590));   // weathered cream (critic pass: tan read as sand)
+                float3 tipB = Lin(float3(0.600, 0.565, 0.495));
                 float3 lanA = Lin(float3(0.820, 0.765, 0.600));   // lanolin, a little less saturated than the spec
                 float3 lanB = Lin(float3(0.910, 0.875, 0.770));
                 float3 clean = Lin(float3(0.902, 0.875, 0.800));  // #E6DFCC: never brighter, or cuts read as snow
@@ -239,6 +239,9 @@ Shader "ShearSize/Wool"
                 float tipMask = (1.0 - smoothstep(0.02, 0.05, d)) * saturate(fuzz / 0.02);
                 float back = pow(saturate(dot(V, -L.direction)), 2.0) * 1.2 * tipMask;
                 float sheen = pow(1.0 - saturate(dot(n, V)), 4.0) * 0.25 * (1.0 - stubble);
+                // Far away and uncut, light it exactly like FleeceFar.shader, or the patch glows white.
+                float farLit = far * uncut * step(_ShellIndex, 0.5);
+                back = lerp(back, pow(saturate(dot(V, -L.direction)), 3.0) * 0.35, farLit);
 
                 float shellAO = lerp(1.0, lerp(0.35, 1.0, pow(h, 1.5)), saturate(fuzz / 0.02));
                 if (_ShellIndex < 0.5) shellAO = lerp(shellAO, lerp(0.85, 1.0, smoothstep(0.15, 0.75, farLumps)), far * uncut);
@@ -247,8 +250,8 @@ Shader "ShearSize/Wool"
                 // Sky ambient, warmed by light bounced off the meadow and the fleece.
                 float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
                 float3 col = albedo * (L.color * shadow * wrapped + ambient) * occlusion;
-                col += albedo * L.color * Lin(float3(1.0, 0.914, 0.753)) * shadow * back;
-                col += sheen * (ambient + L.color * shadow * 0.5) * occlusion;
+                col += albedo * L.color * lerp(Lin(float3(1.0, 0.914, 0.753)), 1.0, farLit) * shadow * back;
+                col += sheen * lerp((ambient + L.color * shadow * 0.5) * occlusion, ambient * 0.8, farLit);
 
                 col = MixFog(col, i.fogFactor);
                 return half4(col, 1);

@@ -30,12 +30,24 @@ float FleeceLumps(float3 p)
     return saturate(blocks * 0.6 + small * 0.22 + broad * 0.18);
 }
 
+// The same lumps seen from a distance: the 0.2-0.8 m blocks shrink below a pixel
+// and must average out, or they read as leopard spots. What stays visible is the
+// broad, soft unevenness of a fleece (a few metres across).
+float FleeceLumpsAt(float3 p, float dist)
+{
+    float fine = 1.0 - smoothstep(14.0, 45.0, dist);
+    float broad = FleeceNoise3(p * 0.35 + 3.0) * 0.6 + FleeceNoise3(p * 0.11 + 9.0) * 0.4;
+    float farLook = 0.45 + 0.35 * broad;
+    return lerp(farLook, FleeceLumps(p), fine);
+}
+
 // Bends a normal by the lumps' slope; fades with distance so it doesn't shimmer.
 float3 FleeceNormal(float3 p, float3 n, float strength, float dist, out float lumps)
 {
     float e = 0.05;
-    lumps = FleeceLumps(p);
-    float3 g = float3(FleeceLumps(p + float3(e, 0, 0)), FleeceLumps(p + float3(0, e, 0)), FleeceLumps(p + float3(0, 0, e))) - lumps;
+    lumps = FleeceLumpsAt(p, dist);
+    e = lerp(0.05, 0.6, smoothstep(14.0, 45.0, dist)); // wider steps far away: slope of the broad lumps only
+    float3 g = float3(FleeceLumpsAt(p + float3(e, 0, 0), dist), FleeceLumpsAt(p + float3(0, e, 0), dist), FleeceLumpsAt(p + float3(0, 0, e), dist)) - lumps;
     g /= e;
     g -= n * dot(g, n);
     float fade = 1.0 / (1.0 + dist * 0.012);
