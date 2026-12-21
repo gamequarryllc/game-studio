@@ -48,6 +48,16 @@ namespace ShearSize.Play
 
             BuyWhatYouCan(s);
             sinceBuy += dt;
+            traceTimer += dt;
+            if (traceTimer >= 5f && Clock < 120f)
+            {
+                traceTimer = 0f;
+                var f = Game.World.Field;
+                Debug.Log($"[bot] t={Clock:F0} mode={mode} feet=({p.Feet.x:F2},{p.Feet.y:F2},{p.Feet.z:F2}) yaw={p.Yaw:F0} pitch={p.Pitch:F1} " +
+                          $"assist={c.AssistTargetPitch:F1} hasTarget={c.HasTarget} hit=({c.Target.x:F2},{c.Target.y:F2},{c.Target.z:F2}) " +
+                          $"target=({target.x:F2},{target.z:F2}) woolAtTarget={f.WoolDepth(target.x, target.z):F3} carry={c.Carry:F2}/{c.CarryCap:F0} " +
+                          $"eye={Game.World.Camera.transform.position.y:F2} moveY={Game.Input.Move.y:F2} sinceLook={Game.Input.SinceLookTouch:F1}");
+            }
 
             switch (mode)
             {
@@ -93,7 +103,7 @@ namespace ShearSize.Play
         }
 
         bool firstDump;
-        float cutTime, walkTime;
+        float cutTime, walkTime, traceTimer;
 
         void Nudge() => Game.Player.Yaw += 40f;
 
