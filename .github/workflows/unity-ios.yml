@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       unity_version:
-        description: "Unity version, e.g. 6000.3 (newest 6.3 LTS) or a full one like 6000.3.2f1"
+        description: "Override the Unity version in ProjectVersion.txt, e.g. 6000.3 (newest 6.3 LTS)"
         required: false
         default: ""
 
@@ -34,8 +34,6 @@ permissions:
 
 env:
   PROJECT: games/shear-size
-  # Pinned once the first run has resolved it (see the "Generated files" step).
-  DEFAULT_UNITY: "6000.3"
 
 jobs:
   build:
@@ -54,8 +52,9 @@ jobs:
         id: unity
         uses: buildalon/unity-setup@v3
         with:
-          version-file: None
-          unity-version: ${{ inputs.unity_version || env.DEFAULT_UNITY }}
+          # The version comes from ProjectSettings/ProjectVersion.txt unless overridden.
+          version-file: games/shear-size/ProjectSettings/ProjectVersion.txt
+          unity-version: ${{ inputs.unity_version }}
           build-targets: iOS
           cache-installation: true
 
