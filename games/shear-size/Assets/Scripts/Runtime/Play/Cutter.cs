@@ -27,7 +27,9 @@ namespace ShearSize.Play
         public bool HasTarget { get; private set; }
         public Vector3 Target { get; private set; }
         public bool Full => Carry >= CarryCap - 0.001f;
-        float timer, sinceCut = 9f;
+        float timer, sinceCut = 9f, sinceTarget = 9f;
+        Vector3 pending;
+        bool hasPending;
         int seed;
 
         public ToolDef Tool => ToolCatalog.All[ToolIndex];
@@ -59,10 +61,12 @@ namespace ShearSize.Play
             for (float d = 0.3f; d <= Reach; d += 0.1f)
             {
                 var p = eye + fwd * d;
-                if (!Field.Contains(p.x, p.z) || Field.WoolDepth(p.x, p.z) < 0.02f) continue;
+                if (!Field.Contains(p.x, p.z) || Field.WoolDepth(p.x, p.z) < 0.03f) continue;
                 float y = Field.SurfaceHeight(p.x, p.z);
                 var to = new Vector3(p.x, y, p.z) - eye;
                 if (to.magnitude > Reach) break;
+                // Only aim where the ray really meets wool, not stubble in front of it.
+                if (!Probe(new Ray(eye, to.normalized), out var h) || (new Vector2(h.x - p.x, h.z - p.z)).magnitude > 0.25f) continue;
                 want = Mathf.Atan2(to.y, d) * Mathf.Rad2Deg + ReticleOffsetDeg;
                 break;
             }
@@ -85,16 +89,18 @@ namespace ShearSize.Play
             if (canCut)
             {
                 timer += Time.deltaTime * SnipsPerSecond(Tool) * SnipRateBonus;
-                if (timer >= 1f) { timer -= 1f; View?.Snip(); }
+                if (timer >= 1f) { timer -= 1f; pending = Target; hasPending = true; View?.Snip(); }
             }
             else timer = Mathf.Min(timer, 0.9f);
 
+            sinceTarget = HasTarget ? 0f : sinceTarget + Time.deltaTime;
             if (Player != null)
             {
-                // Auto-stoop toward low wool; stand 0.4 s after cutting stops.
+                // Auto-stoop toward low wool; stand only once nothing has been in reach
+                // for 0.4 s and nothing was cut for 0.4 s (so a flickering target doesn't bob).
                 if (HasTarget)
                     Player.StoopTarget = Mathf.Clamp(Target.y - Player.Feet.y + 0.75f, 1.0f, PlayerController.EyeHeight);
-                else if (sinceCut > 0.4f)
+                else if (sinceCut > 0.4f && sinceTarget > 0.4f)
                     Player.StoopTarget = PlayerController.EyeHeight;
             }
             if (View != null) View.InReach = HasTarget && !Full;
@@ -103,9 +109,11 @@ namespace ShearSize.Play
         /// <summary>Called by the tool view on the frame the blades close.</summary>
         public void ApplySnip()
         {
-            if (!HasTarget || Full) return;
+            // The cut lands where the snip started, even if the reticle drifted off meanwhile.
+            if (!hasPending || Full) return;
+            hasPending = false;
             var t = Tool;
-            var p = Target;
+            var p = pending;
             double got = Field.Snip(new Vector2(p.x, p.z), t.WidthMeters, t.BiteMeters, ++seed);
             Carry = Mathf.Min(CarryCap, Carry + (float)got);
             sinceCut = 0f;

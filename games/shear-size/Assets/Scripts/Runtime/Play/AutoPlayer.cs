@@ -49,7 +49,7 @@ namespace ShearSize.Play
             BuyWhatYouCan(s);
             sinceBuy += dt;
             traceTimer += dt;
-            if (traceTimer >= 20f)
+            if (traceTimer >= 30f)
             {
                 traceTimer = 0f;
                 var f = Game.World.Field;
@@ -83,7 +83,7 @@ namespace ShearSize.Play
                     if (idle > 0.8f) { idle = 0f; avoid = target; mode = Mode.Seek; break; }
                     if (c.Carry > lastCarry + 0.01f) { lastCarry = c.Carry; sinceProgress = 0f; }
                     sinceProgress += dt;
-                    if (sinceProgress > 4f) { mode = Mode.Seek; Nudge(); }
+                    if (sinceProgress > 4f) { avoid = target; mode = Mode.Seek; Nudge(); }
                     cutTime += dt;
                     break;
                 }
