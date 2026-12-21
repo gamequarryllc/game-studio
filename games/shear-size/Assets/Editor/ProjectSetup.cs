@@ -128,6 +128,7 @@ namespace ShearSize.EditorTools
             fleece.SetFloat("_BumpStrength", 1.8f);
             ShaderMaterial("Hoof", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Hoof.shader"));
             ShaderMaterial("Grass", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Grass.shader")).enableInstancing = true;
+            ShaderMaterial("Prop", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Prop.shader"));
             ShaderMaterial("Face", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Face.shader"));
             LitMaterial(lit, "Wicker", new Color(0.54f, 0.42f, 0.24f), 0.15f);
             LitMaterial(lit, "Wood", new Color(0.42f, 0.35f, 0.27f), 0.1f);

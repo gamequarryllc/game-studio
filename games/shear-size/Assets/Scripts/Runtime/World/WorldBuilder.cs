@@ -230,10 +230,24 @@ namespace ShearSize.World
             go.AddComponent<MeshRenderer>().sharedMaterial = Resources.Load<Material>("Materials/Face");
         }
 
+        /// <summary>A world-metre mesh from tools/blender, with the prop material unless told otherwise.</summary>
+        GameObject Model(string name, string material = "Prop")
+        {
+            var mesh = MeshBytes.Load("Models/" + name);
+            if (mesh == null) { Debug.LogWarning($"Shear Size: model {name} missing"); return null; }
+            var go = new GameObject(name);
+            go.transform.SetParent(transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = Resources.Load<Material>("Materials/" + material);
+            return go;
+        }
+
         void Props()
         {
+            // Scale cues (art direction v1): field fence and gate, the fence the sheep lay
+            // down on, a stepladder against the hoof, and a flock of ordinary sheep.
+            Model("Fence"); Model("Ladder"); Model("Flock");
             var wicker = Resources.Load<Material>("Materials/Wicker");
-            var wood = Resources.Load<Material>("Materials/Wood");
             // Basket at the dump point.
             var basket = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             basket.name = "Basket";
@@ -241,23 +255,6 @@ namespace ShearSize.World
             basket.transform.position = new Vector3(118f, 0.3f, 52f);
             basket.transform.localScale = new Vector3(0.9f, 0.3f, 0.9f);
             basket.GetComponent<Renderer>().sharedMaterial = wicker;
-            // A short run of fence posts with a rail: human scale next to the hoof.
-            for (int k = 0; k < 5; k++)
-            {
-                var post = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                post.name = "FencePost";
-                post.transform.SetParent(transform, false);
-                post.transform.position = new Vector3(123f + k * 2f, 0.6f, 55f - k * 0.3f);
-                post.transform.localScale = new Vector3(0.1f, 1.2f, 0.1f);
-                post.GetComponent<Renderer>().sharedMaterial = wood;
-            }
-            var rail = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            rail.name = "FenceRail";
-            rail.transform.SetParent(transform, false);
-            rail.transform.position = new Vector3(127f, 1.05f, 54.4f);
-            rail.transform.rotation = Quaternion.Euler(0f, Mathf.Atan2(0.3f, 2f) * Mathf.Rad2Deg, 0f);
-            rail.transform.localScale = new Vector3(8.2f, 0.08f, 0.05f);
-            rail.GetComponent<Renderer>().sharedMaterial = wood;
             foreach (var c in GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
         }
 

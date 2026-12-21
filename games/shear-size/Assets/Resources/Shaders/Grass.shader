@@ -6,8 +6,8 @@ Shader "ShearSize/Grass"
     Properties
     {
         _Root ("Root", Color) = (0.035, 0.05, 0.015, 1)
-        _Tip ("Tip", Color) = (0.24, 0.28, 0.09, 1)
-        _Dry ("Dry tip", Color) = (0.42, 0.38, 0.2, 1)
+        _Tip ("Tip", Color) = (0.15, 0.23, 0.055, 1)
+        _Dry ("Dry tip", Color) = (0.34, 0.31, 0.15, 1)
     }
     SubShader
     {
@@ -69,17 +69,21 @@ Shader "ShearSize/Grass"
 
             half4 frag(Varyings i, bool front : SV_IsFrontFace) : SV_Target
             {
-                // Five blades per card, each tapering to a point and leaning a little.
-                float x = i.uv.x * 5.0;
+                // Nine thin blades per card, each tapering to a point and leaning a little.
+                float x = i.uv.x * 9.0;
                 float id = floor(x);
                 float local = frac(x) - 0.5;
                 float lean = (Hash(float2(id, i.tint.x * 17.0)) - 0.5) * 0.5;
                 float hgt = lerp(0.55, 1.0, Hash(float2(id + 4.0, i.tint.y * 13.0)));
                 float y = i.uv.y / hgt;
-                float width = 0.42 * pow(saturate(1.0 - y), 0.7);
+                float width = 0.22 * pow(saturate(1.0 - y), 0.6);
                 float d = abs(local - lean * y);
                 float alpha = saturate((width - d) / max(fwidth(d), 1e-4) + 0.5) * step(y, 1.0);
-                clip(alpha - 0.02);
+                // Thin out with distance so the edge of the grass field never shows (28-40 m).
+                float camDist = distance(i.positionWS, _WorldSpaceCameraPos);
+                float keep = saturate((40.0 - camDist) / 12.0);
+                float dither = Hash(floor(i.positionCS.xy));
+                clip(min(alpha - 0.02, keep - dither));
 
                 float3 tip = lerp(_Tip.rgb, _Dry.rgb, i.tint.x * i.tint.x * 0.6);
                 float3 albedo = lerp(_Root.rgb, tip, smoothstep(0.0, 0.9, y)) * lerp(0.85, 1.15, i.tint.y);

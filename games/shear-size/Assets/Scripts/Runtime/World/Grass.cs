@@ -86,6 +86,7 @@ namespace ShearSize.World
                     float x = ti * TileSize + Rand(ref seed) * TileSize, z = tj * TileSize + Rand(ref seed) * TileSize;
                     float yaw = Rand(ref seed) * 360f, hRand = Rand(ref seed), wRand = Rand(ref seed);
                     if (SheepShape.Skin(x, z) > 0.02f) continue;                // no grass under the sheep
+                    if (SheepShape.RegionAt(x, z) != SheepShape.Region.None || Vector2.Distance(new Vector2(x, z), SheepShape.LeftHoof) < SheepShape.HoofRadius + 0.2f) continue; // nor under wool or hoof
                     float mud = Mud(x, z);
                     if (mud > 0.5f && wRand < mud) continue;                     // trodden ground
                     float h = Mathf.Lerp(0.12f, 0.35f, hRand * hRand);
