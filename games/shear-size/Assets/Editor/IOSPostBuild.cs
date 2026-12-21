@@ -1,11 +1,12 @@
 #if UNITY_IOS
+using System.IO;
 using UnityEditor;
 using UnityEditor.Callbacks;
 using UnityEditor.iOS.Xcode;
 
 namespace ShearSize.EditorTools
 {
-    /// <summary>Links the frameworks the native plugins need into the generated Xcode project.</summary>
+    /// <summary>Links the frameworks the native plugins need and adds the app privacy manifest to the generated Xcode project.</summary>
     public static class IOSPostBuild
     {
         [PostProcessBuild(100)]
@@ -17,6 +18,11 @@ namespace ShearSize.EditorTools
             proj.ReadFromFile(projPath);
             var framework = proj.GetUnityFrameworkTargetGuid();
             proj.AddFrameworkToProject(framework, "CoreHaptics.framework", false);
+            // The app's own privacy manifest goes in the app bundle (Unity's covers only its framework).
+            File.Copy("Assets/Editor/iOS/PrivacyInfo.xcprivacy", Path.Combine(path, "PrivacyInfo.xcprivacy"), true);
+            var app = proj.GetUnityMainTargetGuid();
+            var file = proj.AddFile("PrivacyInfo.xcprivacy", "PrivacyInfo.xcprivacy", PBXSourceTree.Source);
+            proj.AddFileToBuild(app, file);
             proj.WriteToFile(projPath);
         }
     }
