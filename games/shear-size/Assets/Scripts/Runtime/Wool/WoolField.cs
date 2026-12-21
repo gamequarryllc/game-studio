@@ -126,8 +126,9 @@ namespace ShearSize.Wool
         /// </summary>
         public void Follow(Vector3 p, bool immediate = false)
         {
+            float cx = Origin.x + Size * 0.5f, cz = Origin.y + Size * 0.5f;
+            if (!immediate && Mathf.Abs(p.x - cx) < 5f && Mathf.Abs(p.z - cz) < 5f) return;
             var want = Snap(new Vector2(p.x, p.z) - Vector2.one * (Size * 0.5f));
-            if (!immediate && Mathf.Abs(want.x - Origin.x) < 4f && Mathf.Abs(want.y - Origin.y) < 4f) return;
             if (want != Origin)
             {
                 Origin = want;

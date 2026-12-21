@@ -150,6 +150,8 @@ jobs:
           if [ -f "$xml" ]; then
             head -c 600 "$xml" | grep -o '<test-run[^>]*>' || true
             grep -o '<test-case [^>]*result="Failed"[^>]*>' "$xml" | head -20 || true
+            # Failure messages: the CDATA of each <message>, one per line.
+            tr '\n' ' ' < "$xml" | grep -o '<message><!\[CDATA\[[^]]*' | sed 's/<message><!\[CDATA\[/FAIL: /' | head -20 || true
           fi
           if [ $code -ne 0 ]; then echo "Tests exited $code. Last lines:"; tail -80 "$log"; exit $code; fi
 

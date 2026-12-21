@@ -51,7 +51,7 @@ namespace ShearSize.Tests
             a.Follow(new Vector3(20f, 0f, 0f), immediate: true); // the cut tile is now only in the store
             b.ImportCut(a.ExportCut());
             Assert.Greater(b.Shorn(Leg.x, Leg.y), 0.5f);
-            Assert.AreEqual(a.WoolDepthAnywhere(Leg.x, Leg.y), b.WoolDepthAnywhere(Leg.x, Leg.y), 0.02f);
+            Assert.AreEqual(a.Shorn(Leg.x, Leg.y), b.Shorn(Leg.x, Leg.y), 0.01f);
             b.Follow(new Vector3(20f, 0f, 0f), immediate: true);
             b.Follow(new Vector3(Leg.x, 0f, Leg.y), immediate: true);
             a.Follow(new Vector3(Leg.x, 0f, Leg.y), immediate: true);
@@ -63,7 +63,7 @@ namespace ShearSize.Tests
         {
             using var field = new WoolField(WorldBuilder.PatchOrigin);
             var o = field.Origin;
-            field.Follow(new Vector3(o.x + WoolField.Size * 0.5f + 3f, 0f, o.y + WoolField.Size * 0.5f));
+            field.Follow(new Vector3(o.x + WoolField.Size * 0.5f + 4f, 0f, o.y + WoolField.Size * 0.5f));
             Assert.AreEqual(o, field.Origin);
             field.Follow(new Vector3(o.x + WoolField.Size * 0.5f + 7f, 0f, o.y + WoolField.Size * 0.5f));
             Assert.AreNotEqual(o, field.Origin);
