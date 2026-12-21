@@ -167,8 +167,20 @@ namespace ShearSize.Play
             var t = Tool;
             var bar = Target;
             if (!hasLastBar || (bar - lastBar).sqrMagnitude > 1.0f) { lastBar = bar; hasLastBar = true; }
-            double got = Field.Stripe(new Vector2(lastBar.x, lastBar.z), new Vector2(bar.x, bar.z), t.WidthMeters, t.BiteMeters);
-            lastBar = bar;
+            // Volume is what limits a stripe tool: this frame's sweep (a capsule, width by
+            // length plus the round ends) takes no more than rate x dt, so a wobbling aim
+            // can't dig, and only moving cuts.
+            var move = new Vector2(bar.x - lastBar.x, bar.z - lastBar.z);
+            double got = 0;
+            if (move.magnitude > 0.005f)
+            {
+                float w = t.WidthMeters;
+                float area = w * move.magnitude + 0.785f * w * w;
+                float budget = t.RatePerSecond * SnipRateBonus * WoolField.WoolUnitM3 * Time.deltaTime;
+                float bite = Mathf.Min(t.BiteMeters, budget / area);
+                got = Field.Stripe(new Vector2(lastBar.x, lastBar.z), new Vector2(bar.x, bar.z), w, bite);
+                lastBar = bar;
+            }
             float room = CarryCap - Carry;
             Carry = Mathf.Min(CarryCap, Carry + (float)got);
             stripeWool += Math.Min(got, room);
