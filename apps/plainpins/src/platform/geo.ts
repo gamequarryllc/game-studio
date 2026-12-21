@@ -10,7 +10,7 @@ export const CAN_LOCATE = true;
 export interface Where {
   locality: string;
   country: string;
-  /** A name for the spot itself, when the geocoder knows one ("Holland State Park"). */
+  /** A name for the spot itself, when the geocoder knows one ("Haystack Rock"). */
   name: string;
 }
 

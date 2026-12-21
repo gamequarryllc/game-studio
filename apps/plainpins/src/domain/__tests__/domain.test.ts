@@ -13,7 +13,7 @@ import { CATEGORIES, LIMITS, SCENES, type Doc, type Photo } from '../types';
 const NOW = 1_800_000_000_000;
 
 function draft(over: Partial<PlaceDraft> = {}): PlaceDraft {
-  return { name: 'Holland State Park', category: 'beach', lat: 42.7737, lng: -86.2104, locality: 'Holland, MI', country: 'United States', visitedOn: '2026-07-18', until: null, story: 'Swam.', people: ['Maya'], photos: [], favorite: false, ...over };
+  return { name: 'Cannon Beach', category: 'beach', lat: 45.8844, lng: -123.9688, locality: 'Cannon Beach, OR', country: 'United States', visitedOn: '2026-07-18', until: null, story: 'Swam.', people: ['Maya'], photos: [], favorite: false, ...over };
 }
 
 function docWith(...drafts: PlaceDraft[]): Doc {
@@ -59,9 +59,9 @@ describe('ids', () => {
 
 describe('adding and changing places', () => {
   test('a place is added with tidied text', () => {
-    const doc = docWith(draft({ name: '  Holland   State Park ', story: 'Swam.  \n\n', people: [' Maya ', 'maya', '', 'Jordan'] }));
+    const doc = docWith(draft({ name: '  Cannon   Beach ', story: 'Swam.  \n\n', people: [' Maya ', 'maya', '', 'Jordan'] }));
     expect(doc.places).toHaveLength(1);
-    expect(doc.places[0].name).toBe('Holland State Park');
+    expect(doc.places[0].name).toBe('Cannon Beach');
     expect(doc.places[0].story).toBe('Swam.');
     expect(doc.places[0].people).toEqual(['Maya', 'Jordan']);
     expect(doc.places[0].createdAt).toBe(NOW);
@@ -95,7 +95,7 @@ describe('adding and changing places', () => {
     expect(wrapLng(540)).toBe(180);
   });
   test('update, favorite and remove', () => {
-    let doc = docWith(draft(), draft({ name: 'Grand Haven pier' }));
+    let doc = docWith(draft(), draft({ name: 'Seaside Prom' }));
     doc = updatePlace(doc, 'place-0', draft({ name: 'Big Red', favorite: true }), NOW + 50);
     expect(doc.places[0].name).toBe('Big Red');
     expect(doc.places[0].createdAt).toBe(NOW);
