@@ -106,11 +106,12 @@ class WriterTest(unittest.TestCase):
         earlier = ["dji avata 2", "dji care", "dji fly", "part 107", "dji avata 2", "avata 2 propellers"]
         self.assertEqual(writer.thread_anchor(earlier), "dji avata 2")
         self.assertEqual(writer.thread_anchor(["reddit", "tesla app", "dji.com", "how to fly in rain", "dji neo"]), "dji neo")  # a product, not a site or app
-        self.assertIsNone(writer.thread_anchor(["strava", "reddit"]))
+        self.assertEqual(writer.thread_anchor(["reddit", "neovim", "dji.com"]), "neovim")  # v5: one word when no product came
+        self.assertIsNone(writer.thread_anchor(["reddit", "tesla app"]))
         self.assertTrue(writer.product_like("kindle paperwhite") and not writer.product_like("tesla owners forum"))
         base = {"persona": "Grace, 21, early career", "interest": "Drones", "n": 1, "stage": "thread"}
         self.assertEqual(writer.thread_need(dict(base, id=1, earlier=[])), ("first", None))
-        self.assertEqual(writer.thread_need(dict(base, id=1, earlier=["strava"]))[0], "first")  # still no product to follow
+        self.assertEqual(writer.thread_need(dict(base, id=1, earlier=["reddit"]))[0], "first")  # still nothing to follow
         needs = [writer.thread_need(dict(base, id=i, earlier=earlier)) for i in range(400)]
         self.assertTrue(all(a == "dji avata 2" for _, a in needs))
         share = {k: sum(n == k for n, _ in needs) / len(needs) for k, _ in writer.THREAD_NEEDS}
@@ -130,7 +131,8 @@ class WriterTest(unittest.TestCase):
         self.assertIn("keep coming back to: dji avata 2", user)
         self.assertNotIn("don't repeat any", user)
         # First visit: only a product name can start a thread.
-        self.assertEqual(writer.parse('["reddit", "tesla app", "dji mini 4 pro", "dji.com"]', 1, [], first_thread=True, interest="Drones"), ["dji mini 4 pro"])
+        self.assertEqual(writer.parse('["reddit", "tesla app", "dji mini 4 pro", "dji.com", "avata"]', 1, [], first_thread=True, interest="Drones"), ["dji mini 4 pro"])
+        self.assertEqual(writer.parse('["reddit", "traxxas", "rcgroups.com"]', 1, [], first_thread=True, interest="RC cars"), ["traxxas"])
         # Rivals, unrelated names and model numbers the thread never searched are dropped;
         # other personas' searches are not repeats of the thread's.
         kept = writer.parse('["dji mini 4 pro", "skydio x10", "avata 3", "dji fly app", "avata 2 battery"]', 2, earlier,
@@ -151,6 +153,10 @@ class WriterTest(unittest.TestCase):
                 Srv.calls += 1
                 return json.dumps(["avata 2 propellers", "dji goggles 2", "fpv remote", "skydio 2"]), {}
 
+        # v6: a first visit looks up a product the person read about, with no model.
+        first = dict(base, id=9, earlier=[], names_read_before=["Remote ID", "DJI Avata 2", "dji.com"])
+        self.assertEqual(writer.write_session(Srv(), first, terse)[0], ["dji avata 2"])
+        self.assertEqual(Srv.calls, 0)
         long = earlier + ["avata 2 battery", "dji fly", "dji care refresh", "avata 2 nd filters"]
         needs = [writer.thread_need(dict(base, id=i, earlier=long)) for i in range(400)]
         agains = [dict(base, id=i, earlier=long) for i in range(400) if needs[i][0] == "again"]

@@ -390,7 +390,14 @@ for (let k = 0; k < installs; k++) {
         const t = threadTopic(data, threadRng, { userTopics, blocked, ageBand: personas[0]?.ageBand, avoid });
         if (!t) break;
         const first = dayStart + threadRng.int(...(d === 0 ? THREADS.firstDays : THREADS.gapDays)) * DAY;
-        threads.push({ topicId: t.id, label: t.label, next: first, until: first + threadRng.int(...THREADS.lifeDays) * DAY, root: `thread ${++threadCount.threads}: ${t.label}`, learned: [] });
+        const until = first + threadRng.int(...THREADS.lifeDays) * DAY;
+        // Round 65 freeze v6: a thread follows a thing the person already
+        // owns, so they have read a few names about it before the first visit
+        // (1-3 of the topic's page names); the writer starts on one of them
+        // instead of inventing a model.
+        const owned = threadRng.shuffle([...(pageNames[`topic:${t.id}`] || [])]).slice(0, threadRng.int(1, 3));
+        const learned = owned.length ? rememberNames({}, `topic:${t.id}`, owned, dayStart)[`topic:${t.id}`] || [] : [];
+        threads.push({ topicId: t.id, label: t.label, next: first, until, root: `thread ${++threadCount.threads}: ${t.label}`, learned });
       }
       const taken = new Set();
       for (const th of threads) {

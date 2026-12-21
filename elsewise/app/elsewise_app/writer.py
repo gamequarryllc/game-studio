@@ -680,7 +680,9 @@ THREAD_AGAIN_ANCHOR = 0.6  # a re-visit looks up the anchor itself, else another
 # Freeze v4 (round 65's first writes, before judging): the anchor was often a
 # site or an app ("reddit", "strava", "tesla owners") and the small model
 # echoed it, so whole threads were one name 9-15 times. Now the anchor must be
-# a product (two or more words, no site, app or forum word), one name comes
+# a product (two or more words, no site, app or forum word; v5: one word when
+# no two-word name came, as v4 left half the visits of two draws empty
+# for a user who types one word), one name comes
 # back at most until it is a third of the thread's searches, a search naming
 # the anchor gets a looser made-up-name floor (the anchor is known real), and
 # a visit with nothing usable stays empty rather than repeat. Ours.
@@ -712,14 +714,20 @@ def product_like(q: str) -> bool:
     return len(q.split()) >= 2 and not QUESTION.match(q.lower()) and not NOT_A_PRODUCT.search(q)
 
 
+def thread_name(q: str) -> bool:
+    """A name a thread can start on: not a question, no site, app or forum
+    word. One word is enough for a user who types one word ("neovim",
+    "traxxas"); freeze v5, after v4's two-word rule left threads empty."""
+    q = " ".join(str(q).split())
+    return bool(q) and not QUESTION.match(q.lower()) and not NOT_A_PRODUCT.search(q)
+
+
 def thread_anchor(earlier: List[str]) -> Optional[str]:
     """The one exact thing a long thread keeps coming back to: its first
-    search that names a product (freeze v4: not its most-searched name, which
-    could be a site)."""
-    for e in earlier:
-        if isinstance(e, str) and product_like(e):
-            return " ".join(e.split())
-    return None
+    search that names a product, else its first plain name (freeze v4: not
+    its most-searched name, which could be a site)."""
+    names = [" ".join(e.split()) for e in earlier if isinstance(e, str) and thread_name(e)]
+    return next((q for q in names if product_like(q)), names[0] if names else None)
 
 
 def can_repeat(q: str, earlier: List[str]) -> bool:
@@ -1218,7 +1226,7 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
             continue  # "zendesk support portal" (round 40 freeze v1)
         if anchor and off_thread(low, anchor, tknown):
             continue  # round 65: a rival, an unrelated name or an unseen model number in a thread
-        if first_thread and not question and not product_like(q):
+        if first_thread and not question and not thread_name(q):
             continue  # round 65 freeze v4: a thread starts on a product, not "reddit" or "tesla app"
         seen.add(low)
         if question:
@@ -1227,6 +1235,8 @@ def parse(text: str, n: int, earlier: List[str], names: Optional[List[str]] = No
             continue  # one question a sitting; the rest are names
         pos.setdefault(q, i)
         (again if low in prior else out).append(q)
+    if first_thread and any(product_like(q) for q in out):
+        out = [q for q in out if product_like(q)]  # a brand and model before a bare name
     things = WRITER["thingsPerSession"]
     n_all, n = n, n - (1 if asked else 0)
     if rng and len(out) > n:
@@ -1372,6 +1382,18 @@ def write_session(server: Server, task: Dict[str, Any], style: Optional[Dict[str
         return [again] + [q for q in rest if q.lower() != again.lower()][:n - 1], dict(tm, thread="again"), text
     k = n + WRITER["extra"]
     rng = random.Random(str(task.get("id", "")) + str(task.get("persona", "")) + str(task.get("interest", "")))
+    if need == "first":
+        # Freeze v6: the thread follows a thing the person already owns, so
+        # its first visit looks up a name they read about it (a product
+        # first); the model only writes when they read none.
+        read = [" ".join(x.split()) for x in task.get("names_read_before") or [] if isinstance(x, str) and thread_name(x)]
+        pool = [q for q in read if product_like(q)] or read
+        if pool:
+            name = random.Random(f"first|{task.get('id')}|{task.get('persona')}|{task.get('interest')}").choice(pool)
+            got = parse(json.dumps([name.lower()]), 1, task.get("earlier") or [], style=style, rng=rng, interest=str(task.get("interest", "")),
+                        first_thread=True)
+            if got:
+                return got, {"thread": "first"}, ""
     system, user = build_prompt(task, style, k)
     timings: Dict[str, Any] = {}
     try:
