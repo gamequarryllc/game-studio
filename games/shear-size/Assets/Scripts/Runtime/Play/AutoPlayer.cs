@@ -49,7 +49,7 @@ namespace ShearSize.Play
             BuyWhatYouCan(s);
             sinceBuy += dt;
             traceTimer += dt;
-            if (traceTimer >= 5f && Clock < 120f)
+            if (traceTimer >= 10f && Clock > 110f && Clock < 330f)
             {
                 traceTimer = 0f;
                 var f = Game.World.Field;
