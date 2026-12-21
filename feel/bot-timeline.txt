@@ -1,0 +1,37 @@
+00:00.0  start
+00:08.3  Whetstone 1
+00:08.3  first dump
+00:24.6  Stitching 1
+00:54.0  Kitchen scissors
+01:03.6  Whetstone 2
+01:30.2  Sack
+01:42.5  Golden tuft (+40)
+01:42.5  Stitching 2
+01:42.5  Whetstone 3
+01:46.2  Stitching 3
+02:04.8  Whetstone 4
+02:24.3  Stitching 4
+03:06.1  Baler
+03:34.2  Lanolin wash 1
+03:58.2  Lanolin wash 2
+03:58.2  Whetstone 5
+04:14.2  Stitching 5
+04:54.2  Lanolin wash 3
+05:20.3  Lost bell (+150)
+05:20.3  Hand shears
+05:20.3  Boots 1
+05:26.2  Boots 2
+05:34.2  Lanolin wash 4
+05:50.2  Whetstone 6
+06:06.2  Boots 3
+06:22.2  Stitching 6
+06:38.2  Lanolin wash 5
+07:10.1  Whetstone 7
+07:34.1  Lanolin wash 6
+07:58.1  Stitching 7
+08:38.1  Boots 4
+09:02.1  Lanolin wash 7
+longest wait between buys: 42 s
+time seeking and cutting 488 s, walking back 57 s, shorn per cutting second 3.17
+snips 1010, wool per snip 1.53 vs nominal 2.79 (55%), cutting time with wool in reach 63%
+coins 817, shorn 1546, woolly 99.972%
