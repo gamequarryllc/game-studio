@@ -46,7 +46,7 @@ namespace ShearSize.Play
         public int Count => bots.Count;
         public float Width => 0.8f + 0.1f * State.Level("botblades");
         public float Bite => 0.15f + 0.05f * State.Level("botblades");
-        public float Rate => 5f * Mathf.Pow(1.3f, State.Level("botblades"));
+        public float Rate => 5f * Mathf.Pow(1.3f, State.Level("botblades")) * State.GoldenCutMultiplier;
         /// <summary>Driving speed so a bot shears its rate through a full bite: about 0.4-0.6 m/s.</summary>
         public float Speed => Mathf.Clamp(Rate * WoolField.WoolUnitM3 / (Width * Bite), 0.3f, 0.9f);
 

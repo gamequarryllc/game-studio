@@ -104,5 +104,26 @@ namespace ShearSize.Tests
             Assert.IsTrue(s.TryBuyUpgrade("contract"));
             Assert.AreEqual(before * 1.5, s.ValuePerWool, 1e-9);
         }
+
+        [Test]
+        public void ItGrewBackKeepsTheBalerSackAndOneDogAndDoublesValue()
+        {
+            var s = new GameState { Coins = 10_000_000_000, Baler = true, Tool = 7, Carry = 3 };
+            foreach (var b in GameState.Buildings) Assert.IsTrue(s.TryBuild(b.Id), b.Id);
+            Assert.IsTrue(s.SweaterDone);
+            s.MarkEnded(); s.AddPlayTime(9000);
+            double before = new GameState { Baler = true }.ValuePerWool;
+            s.NewGamePlus();
+            Assert.AreEqual(1, s.Runs);
+            Assert.IsFalse(s.EndingSeen);
+            Assert.IsFalse(s.SweaterDone);
+            Assert.AreEqual(0, s.Coins); Assert.AreEqual(0, s.Tool); Assert.AreEqual(1, s.Carry);
+            Assert.IsTrue(s.Baler); Assert.AreEqual(1, s.Dogs);
+            Assert.AreEqual(0, s.PlaySeconds);
+            Assert.AreEqual(2 * before, s.ValuePerWool, 1e-9);
+            Assert.AreEqual(2f, s.CutRateMultiplier, 1e-6f);
+            s.NewGamePlus();
+            Assert.AreEqual(2.5 * before, s.ValuePerWool, 1e-9);
+        }
     }
 }

@@ -87,5 +87,20 @@ namespace ShearSize.Tests
             while (field.Loading) field.Pump();
             Assert.AreEqual(field.Origin, field.Ready.position);
         }
+
+        [Test]
+        public void ItGrowsBackEverywhere()
+        {
+            using var field = new WoolField(WorldBuilder.PatchOrigin);
+            float before = field.WoolDepth(Leg.x, Leg.y);
+            field.Stripe(Leg - Vector2.right * 2f, Leg + Vector2.right * 2f, 0.6f, 0.4f);
+            field.Follow(new Vector3(20f, 0f, 0f), immediate: true);
+            field.Snip(new Vector2(20f, 0f), 0.4f, 0.1f, 1);
+            field.Regrow();
+            Assert.AreEqual(0f, field.Shorn(Leg.x, Leg.y), 1e-3f);
+            Assert.AreEqual(0f, field.Shorn(20f, 0f), 1e-3f);
+            field.Follow(new Vector3(Leg.x, 0f, Leg.y), immediate: true);
+            Assert.AreEqual(before, field.WoolDepth(Leg.x, Leg.y), 1e-4f, "the leg is woolly again");
+        }
     }
 }

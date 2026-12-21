@@ -392,8 +392,8 @@ namespace ShearSize.Wool
             float half = width * 0.5f;
             var min = Vector2.Min(a, b) - Vector2.one * half;
             var max = Vector2.Max(a, b) + Vector2.one * half;
-            if (Contains(min.x, min.y) && Contains(max.x, max.y) && Contains(min.x, max.y) && Contains(max.x, min.y))
-                return Stripe(a, b, width, bite);
+            // Helpers drive in short steps, one call per step: each step cuts only the slab
+            // from a up to b (flat ends), so consecutive steps meet without cutting twice.
             Vector2 ab = b - a; float len2 = Mathf.Max(ab.sqrMagnitude, 1e-6f);
             int i0 = CellOf(min.x), j0 = CellOf(min.y), i1 = CellOf(max.x), j1 = CellOf(max.y);
             double removedM = 0;
@@ -406,7 +406,8 @@ namespace ShearSize.Wool
                 {
                     float x = (i + 0.5f) * Cell;
                     var p = new Vector2(x, z);
-                    float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / len2);
+                    float t = Vector2.Dot(p - a, ab) / len2;
+                    if (t < 0f || t >= 1f) continue;
                     float d = Vector2.Distance(p, a + ab * t) / half;
                     if (d >= 1f) continue;
                     float c = bite * (d < 0.9f ? 1f : 0.5f + 0.5f * Mathf.Cos((d - 0.9f) / 0.1f * Mathf.PI));
@@ -511,6 +512,20 @@ namespace ShearSize.Wool
         }
 
         /// <summary>Restores a saved cut. Also reads the old single-patch format (1024 x 1024 at 89, 29).</summary>
+        /// <summary>New Game+: every cut is forgotten and the whole fleece is back.</summary>
+        public void Regrow()
+        {
+            var ms = new MemoryStream();
+            using (var w = new BinaryWriter(ms))
+            {
+                w.Write(SaveMagic); w.Write(0); w.Write(map.Length); w.Write(new byte[map.Length]);
+            }
+            if (mapAccum != null) Array.Clear(mapAccum, 0, mapAccum.Length);
+            // Loaded tiles hold their cut in the live grid; mark them cut so the reload rewrites them.
+            for (int s = 0; s < slotTile.Length; s++) if (slotReady[s]) slotCut[s] = true;
+            ImportCut(ms.ToArray());
+        }
+
         public void ImportCut(byte[] bytes)
         {
             if (bytes == null) return;

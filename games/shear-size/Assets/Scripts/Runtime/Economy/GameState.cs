@@ -78,6 +78,32 @@ namespace ShearSize.Economy
         public bool Owns(string id) => Level("b:" + id) > 0;
         public bool CanBuild(BuildingDef b) => !Owns(b.Id) && (b.Requires == null || Owns(b.Requires)) && Baler;
         public bool SweaterDone => Owns("sweater_collar");
+
+        // --- the ending and New Game+ (economy spec 8) ------------------------------
+        // Kept as levels too, so the save format does not change.
+        public int Runs => Level("runs");                 // finished sheep
+        public bool EndingSeen => Level("ended") > 0;     // this run's ending has played
+        public int PlaySeconds => Level("playtime");      // this run, active play
+        /// <summary>Golden shears: wool is worth 2x after the first sheep, +25% for each further one.</summary>
+        public double GoldenMultiplier => Runs == 0 ? 1.0 : 2.0 * (1.0 + 0.25 * (Runs - 1));
+        public float GoldenCutMultiplier => Runs == 0 ? 1f : 2f;
+
+        public void MarkEnded() => Levels["ended"] = 1;
+        public void AddPlayTime(int seconds) => Levels["playtime"] = PlaySeconds + seconds;
+
+        /// <summary>
+        /// "It grew back": the sheep is woolly again. Coins, tools, upgrades and the factory
+        /// reset; the finds board, one sheepdog, the Sack and the baler carry over.
+        /// </summary>
+        public void NewGamePlus()
+        {
+            int runs = Runs + 1;
+            Coins = 0; Shorn = 0; Tool = 0; Carry = Math.Max(1, Math.Min(Carry, 1));
+            Baler = true; Pile = 0; Pressed = 0; TruckTimer = 0; Backlog = false;
+            Levels.Clear();
+            Levels["runs"] = runs;
+            Levels["sheepdog"] = 1;
+        }
         public double FactoryMultiplier
         {
             get { double m = 1; foreach (var b in Buildings) if (Owns(b.Id)) m *= b.ValueMultiplier; return m; }
@@ -130,12 +156,12 @@ namespace ShearSize.Economy
 
         public int Level(string id) => Levels.TryGetValue(id, out var l) ? l : 0;
 
-        public float CutRateMultiplier => 1f + 0.10f * Level("whetstone");
+        public float CutRateMultiplier => (1f + 0.10f * Level("whetstone")) * GoldenCutMultiplier;
         // The ride-on and the combine carry their own hopper, used when it beats the bag.
         public float CarryCapacity => Math.Max(Carries[Carry].Capacity, ToolCatalog.All[Tool].Hopper) * (1f + 0.20f * Level("stitching"));
         public float WalkMultiplier => 1f + 0.06f * Level("boots");
         public double BoostMultiplier = 1.0; // Market day and the licence (Offers)
-        public double ValuePerWool => (Baler ? 2.0 : 1.0) * (1.0 + 0.10 * Level("lanolin")) * Math.Pow(1.5, Level("contract")) * FactoryMultiplier * BoostMultiplier;
+        public double ValuePerWool => (Baler ? 2.0 : 1.0) * (1.0 + 0.10 * Level("lanolin")) * Math.Pow(1.5, Level("contract")) * FactoryMultiplier * GoldenMultiplier * BoostMultiplier;
         /// <summary>Sheepdogs (economy spec 4, helpers) and what each carries.</summary>
         public int Dogs => Level("sheepdog");
         public float DogLoad => 60f * (float)Math.Pow(1.4, Level("saddlebags"));

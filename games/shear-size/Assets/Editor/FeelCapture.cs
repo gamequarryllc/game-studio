@@ -110,6 +110,12 @@ namespace ShearSize.EditorTools
             Shot(world, rt, dir, "13-factory", new Vector3(60f, 30f, 40f), new Vector3(10f, 6f, 90f));
             Object.DestroyImmediate(factory.gameObject);
 
+            // The ending: the giant sweater on the sheep, from the overview the camera pulls back to.
+            var sweater = ShearSize.Play.Ending.BuildSweater(world.transform);
+            Shot(world, rt, dir, "14-sweater", ShearSize.Play.Ending.OverviewEye, ShearSize.Play.Ending.OverviewAt);
+            Shot(world, rt, dir, "14b-sweater-near", new Vector3(70f, 52f, 70f), new Vector3(30f, 30f, 20f));
+            Object.DestroyImmediate(sweater.gameObject);
+
             // The HUD over the opening view: 12 coins, 3 of 5 carried, whetstone affordable.
             var state = new ShearSize.Economy.GameState { Coins = 12, Shorn = 140 };
             var cutterGo = new GameObject("CaptureCutter");

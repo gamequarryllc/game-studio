@@ -25,6 +25,7 @@ namespace ShearSize.Play
         public BaaBots Bots { get; private set; }
         public Chutes Chutes { get; private set; }
         public Factory Factory { get; private set; }
+        public Ending Ending { get; private set; }
 
         public static Game Start(WorldBuilder world)
         {
@@ -59,6 +60,7 @@ namespace ShearSize.Play
             g.Chutes.State = g.State; g.Chutes.Cutter = g.Cutter; g.Chutes.Player = g.Player; g.Chutes.Basket = g.Basket; g.Chutes.Sound = g.Sound;
             g.Factory = Factory.Create(go.transform);
             g.Factory.State = g.State;
+            g.Ending = Ending.Create(g);
             g.Hud = Hud.Create(g.State, g.Cutter);
             g.Basket.Popup = (p, coins) => g.Hud.Popup(p, coins, world.Camera);
             g.Hud.Bought = () => { g.Sound.PlayShing(); Haptics.Play(Haptics.Purchase); };
@@ -108,13 +110,31 @@ namespace ShearSize.Play
             Cutter.CarryCap = state.CarryCapacity;
             Cutter.Carry = Mathf.Clamp(carry, 0f, state.CarryCapacity);
             Cutter.ToolIndex = state.Tool;
+            if (State.EndingSeen) Ending.ShowSweater();
         }
 
         Vector3 lastSnip;
+        float playClock;
+
+        /// <summary>"It grew back": a fresh woolly sheep, golden shears, back at the basket.</summary>
+        public void NewGamePlus()
+        {
+            State.NewGamePlus();
+            World.Field.Regrow();
+            Ending.TakeOff();
+            Cutter.Carry = 0f;
+            var start = new Vector3(121f, 0f, 50f);
+            Player.Place(start, Quaternion.LookRotation(new Vector3(-6f, 0f, -5f)).eulerAngles.y, 10f);
+            World.Field.Follow(Player.Feet, immediate: true);
+        }
 
         void Update()
         {
             if (State == null) return;
+            if (Ending.Playing) return;
+            playClock += Time.deltaTime;
+            if (playClock >= 1f) { State.AddPlayTime((int)playClock); playClock -= (int)playClock; }
+            if (State.SweaterDone && !State.EndingSeen) { Ending.Begin(); return; }
             var now = System.DateTime.Now;
             Offers.Tick(Time.deltaTime, State, now.Year * 1000 + now.DayOfYear);
             // The economy drives the tool, the carry and the walk.
