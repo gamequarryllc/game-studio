@@ -7,8 +7,10 @@ name: Shear Size (Unity, iOS)
 #
 # Secrets (the owner adds them; Claude never sees them):
 #   UNITY_EMAIL, UNITY_PASSWORD   the owner's Unity ID, Personal license
-# A later "testflight" mode will reuse the App Store Connect secrets the other
-# iOS workflows use (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, APPLE_TEAM_ID).
+# Run by hand with mode "testflight" to sign the archive with the owner's App Store
+# Connect API key and upload it to TestFlight (the same secrets the other iOS
+# workflows use: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, APPLE_TEAM_ID). That mode
+# skips the screenshots and the 20-minute pacing bot; the tests still gate it.
 #
 # Nothing here submits anything for review.
 
@@ -24,9 +26,19 @@ on:
         description: "Override the Unity version in ProjectVersion.txt, e.g. 6000.3 (newest 6.3 LTS)"
         required: false
         default: ""
+      mode:
+        description: "check = test and compile unsigned; testflight = also sign and upload"
+        required: true
+        type: choice
+        options: [check, testflight]
+        default: check
+      version:
+        description: "Version shown in TestFlight and on the App Store"
+        required: false
+        default: "1.0.0"
 
 concurrency:
-  group: unity-ios
+  group: unity-ios-${{ inputs.mode || 'check' }}
   cancel-in-progress: true
 
 permissions:
@@ -133,7 +145,8 @@ jobs:
           log="$RUNNER_TEMP/setup.log"
           set +e
           "$UNITY" -batchmode -nographics -quit -projectPath "$PROJECT" \
-            -executeMethod ShearSize.EditorTools.ProjectSetup.Run -logFile "$log"
+            -executeMethod ShearSize.EditorTools.ProjectSetup.Run -logFile "$log" \
+            -appVersion "${{ inputs.version || '1.0.0' }}" -buildNumber "${{ github.run_number }}"
           code=$?
           set -e
           grep -E '\[setup\]|error CS|Exception|Package Manager|license' "$log" | head -80 || true
@@ -158,6 +171,7 @@ jobs:
       # Feel check: renders fixed poses on the Mac's GPU (no -nographics) and
       # pushes the pictures to the shear-size-shots branch to be looked at.
       - name: Feel screenshots
+        if: inputs.mode != 'testflight'
         id: shots
         continue-on-error: true
         run: |
@@ -174,6 +188,7 @@ jobs:
 
       # Pacing: the keen bot plays the first minutes; its timeline goes out with the screenshots.
       - name: Pacing bot (play mode)
+        if: inputs.mode != 'testflight'
         continue-on-error: true
         env:
           SHOTS_DIR: ${{ runner.temp }}/shots
@@ -190,7 +205,7 @@ jobs:
           if [ $code -ne 0 ]; then echo "Play mode exited $code."; grep -B2 -A12 -E 'Exception|Error' "$log" | head -80; exit $code; fi
 
       - name: Publish the screenshots
-        if: always()
+        if: always() && inputs.mode != 'testflight'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -236,6 +251,61 @@ jobs:
           du -sh "$RUNNER_TEMP/ShearSize.xcarchive"
           echo "--- privacy manifests in the app"
           find "$RUNNER_TEMP/ShearSize.xcarchive" -name PrivacyInfo.xcprivacy | sed "s|$RUNNER_TEMP/||"
+
+      - name: Sign and upload to TestFlight
+        if: inputs.mode == 'testflight'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do
+            if [ -z "${!v:-}" ]; then echo "Missing secret $v" >&2; exit 3; fi
+          done
+          keydir="$RUNNER_TEMP/asckey"; mkdir -p "$keydir"; chmod 700 "$keydir"
+          trap 'rm -rf "$keydir"' EXIT
+          umask 077
+          key="$keydir/AuthKey_${ASC_KEY_ID}.p8"
+          case "$ASC_KEY_P8" in
+            *"BEGIN PRIVATE KEY"*) printf '%s\n' "$ASC_KEY_P8" > "$key" ;;
+            *) printf '%s' "$ASC_KEY_P8" | base64 --decode > "$key" ;;
+          esac
+          grep -q "BEGIN PRIVATE KEY" "$key" || { echo "ASC_KEY_P8 does not look like a .p8 key" >&2; exit 3; }
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          upload() {
+            local log="$RUNNER_TEMP/$1"
+            if xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/ShearSize.xcarchive" \
+                 -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" "${auth[@]}" > "$log" 2>&1; then
+              grep -E 'Upload|EXPORT' "$log" | tail -5 || true; return 0
+            fi
+            grep -E 'error:|Error' "$log" | tail -20 || true; tail -30 "$log"; return 1
+          }
+          # First try: let Xcode sign the unsigned archive with a cloud-managed certificate while it uploads.
+          if upload upload.log; then echo "Uploaded build ${{ github.run_number }} to TestFlight."; exit 0; fi
+          # Second try: archive again with automatic signing, then upload.
+          echo "Retrying with a signed archive"
+          rm -rf "$RUNNER_TEMP/ShearSize.xcarchive" "$RUNNER_TEMP/export"
+          xcodebuild -project "$RUNNER_TEMP/xcode/Unity-iPhone.xcodeproj" -scheme Unity-iPhone \
+            -configuration Release -destination generic/platform=iOS \
+            -archivePath "$RUNNER_TEMP/ShearSize.xcarchive" archive "${auth[@]}" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic > "$RUNNER_TEMP/archive_signed.log" 2>&1 \
+            || { grep -E 'error:' "$RUNNER_TEMP/archive_signed.log" | tail -20; tail -40 "$RUNNER_TEMP/archive_signed.log"; exit 1; }
+          upload upload_signed.log
+          echo "Uploaded build ${{ github.run_number }} to TestFlight."
 
       # Unity writes some files on first open (project settings, package lock,
       # the generated scene and render settings). They are printed here so they

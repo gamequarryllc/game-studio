@@ -24,6 +24,13 @@ namespace ShearSize.EditorTools
             var file = proj.AddFile("PrivacyInfo.xcprivacy", "PrivacyInfo.xcprivacy", PBXSourceTree.Source);
             proj.AddFileToBuild(app, file);
             proj.WriteToFile(projPath);
+
+            // No encryption beyond the system's HTTPS: answers TestFlight's export-compliance question.
+            var plistPath = Path.Combine(path, "Info.plist");
+            var plist = new PlistDocument();
+            plist.ReadFromFile(plistPath);
+            plist.root.SetBoolean("ITSAppUsesNonExemptEncryption", false);
+            plist.WriteToFile(plistPath);
         }
     }
 }
