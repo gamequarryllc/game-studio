@@ -92,6 +92,14 @@ namespace ShearSize.EditorTools
             Shot(world, rt, dir, "12-dogs", new Vector3(121.5f, 1.65f, 50.5f), new Vector3(119.5f, 0.4f, 47.8f));
             Object.DestroyImmediate(dogA); Object.DestroyImmediate(dogB);
 
+            // The factory ring and a chute, as if bought, seen from the shoulder.
+            var late = new ShearSize.Economy.GameState { Baler = true };
+            foreach (var b in ShearSize.Economy.GameState.Buildings) late.Levels["b:" + b.Id] = 1;
+            var factory = ShearSize.Play.Factory.Create(world.transform); factory.State = late;
+            factory.SendMessage("Update");
+            Shot(world, rt, dir, "13-factory", new Vector3(60f, 30f, 40f), new Vector3(10f, 6f, 90f));
+            Object.DestroyImmediate(factory.gameObject);
+
             // The HUD over the opening view: 12 coins, 3 of 5 carried, whetstone affordable.
             var state = new ShearSize.Economy.GameState { Coins = 12, Shorn = 140 };
             var cutterGo = new GameObject("CaptureCutter");
