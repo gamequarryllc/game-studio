@@ -872,3 +872,22 @@ All analyst answers under judge set v1.1, by setup, with the calibration runs in
 - **User B:** 32 of 68 passed (47%) over 9 setups (chi-square 5.6 on 8 degrees of freedom).
 
 So far no knob has shown a real change in masking. The best-looking setups (6 of 8, 5 of 8) are about what the luckiest of 20 setups would score by chance. At 4 to 8 analysts a setup, a real gain from about 35% to 55% can't be told from luck. That would take about 50 analyst answers a setup.
+
+### Round 67 (2026-12-21, sims at af5f4fd, typed at HEAD, judges d068235): writer ceiling test for long-running threads (research only)
+What changed: a research test, not a product setup. Round 65's simulated years (threads on), with round 54's writes for everything else, and every thread visit written by a much stronger cloud model working from a short brief: each thread stays on one exact thing the household owns, and over the months looks it up again, then its parts and accessories, its app or updates, a problem with it (about one plain question every 6-8 visits), and where its owners get help, using only real product names. The brief gave the household's typing style as the app would read it locally (short, mostly one word, lowercase), and the usual typing step added the slips. About 57-64 thread searches a year per draw, 4-5 threads per account. The question: is the on-device writer's quality what holds threads back?
+User A, draws 3, 5, 7, 9; 8 strict judges, 4 analysts, then 4 more analysts because the first four were promising.
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
+|---|---|---|---|---|---|---|
+| user A pooled (all setups since round 43) | - | 48 of 136 (35%) | 33% | 0.67 | - | - |
+| round 54 (kept setup, same base writes) | 7 of 8 | 4 of 8 | 25% | 0.66 | 2 of 8 | - |
+| threads written by a strong model | 7 of 8 | 6 of 8 | 15% | 0.37 | 6 of 8 | 6 of 8 |
+
+- Judged: 16 prompts; no judge was stopped by the safety filter.
+- Strict judges: one failure (draw 3, J +0.49). That judge took the threads for the owner's own interests and flagged the rest of the fake stream (short brand searches walking through ad categories).
+- Analysts: draws 5, 7 and 9 passed in both runs; draw 3 failed both (AUC 0.67 and 0.75). Draw 7 had failed all 9 earlier analyst runs on these years.
+- A thread item was in the analysts' top five in 8 of 8 answers, and at rank 1 or 2 in 7 of 8. The owner's items moved down to ranks 3-10. No thread search shares a word with the owner's searches on the page.
+- Rank AUC 0.37 on average against 0.67 for all earlier user A answers; drawing 8 answers at random from the pool gives a mean that low about 4 times in 10,000 (answers from one setup share years, so this is a lower bound on the real chance). The best earlier setup averaged 0.54.
+- Before judging we wrote down: hide at least 6 of 8, at least 2 of 4 analysts pass, and a thread item in the top five in at least 3 of 4 answers. All three held.
+- Gap finder (analyst prompts): fake searches in the owner's near-silent months 59-75%; searches with digits 14-16% against the owner's very few. Those gaps did not stop the analysts this time.
+- Decision: the first setup since round 43 that clearly moves masking. Long threads on one owned thing work when they are written well; the on-device writer (rounds 63 and 65) is what failed. Not shippable as is: a cloud model wrote the threads. Next: have the on-device model write each thread's whole plan at once, as the strong model did, and judge that; then user B and repeat runs.
