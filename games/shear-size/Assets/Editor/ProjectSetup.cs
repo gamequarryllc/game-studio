@@ -107,8 +107,8 @@ namespace ShearSize.EditorTools
             var lit = Shader.Find("Universal Render Pipeline/Lit");
             LitMaterial(lit, "Meadow", new Color(0.29f, 0.33f, 0.19f), 0.08f);
             var fleece = ShaderMaterial("Fleece", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/FleeceFar.shader"));
-            fleece.SetColor("_TipColor", new Color(0.66f, 0.63f, 0.56f));
-            fleece.SetColor("_DeepColor", new Color(0.45f, 0.42f, 0.36f));
+            fleece.SetColor("_TipColor", new Color(0.64f, 0.61f, 0.54f));
+            fleece.SetColor("_DeepColor", new Color(0.50f, 0.47f, 0.41f));
             LitMaterial(lit, "Hoof", new Color(0.16f, 0.14f, 0.12f), 0.42f);
             LitMaterial(lit, "Wicker", new Color(0.54f, 0.42f, 0.24f), 0.15f);
             LitMaterial(lit, "Wood", new Color(0.42f, 0.35f, 0.27f), 0.1f);

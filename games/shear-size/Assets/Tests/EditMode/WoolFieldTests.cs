@@ -7,7 +7,7 @@ namespace ShearSize.Tests
 {
     public class WoolFieldTests
     {
-        static readonly Vector2 Fringe = new Vector2(117.85f, 47.37f);
+        static readonly Vector2 Fringe = new Vector2(116.95f, 48.4f);
 
         [Test]
         public void SnipRemovesWoolAndStopsAtStubble()

@@ -38,15 +38,15 @@ namespace ShearSize.EditorTools
             // 1. The opening frame from the start position.
             Shot(world, rt, dir, "01-start", new Vector3(121f, 1.65f, 50f), new Vector3(113f, 3f, 44f));
             // 2. Standing at the hoof fringe, where play starts.
-            Shot(world, rt, dir, "02-standing", new Vector3(120.6f, 1.65f, 49.6f), new Vector3(117.85f, 0.3f, 47.37f));
+            Shot(world, rt, dir, "02-standing", new Vector3(118.3f, 1.65f, 51.0f), new Vector3(116.95f, 0.3f, 48.4f));
             // 3. Stooped at 1.0 m, close to the wool.
-            Shot(world, rt, dir, "03-stooped", new Vector3(119.3f, 1.0f, 48.6f), new Vector3(117.85f, 0.3f, 47.37f));
+            Shot(world, rt, dir, "03-stooped", new Vector3(117.7f, 1.0f, 49.9f), new Vector3(116.95f, 0.3f, 48.4f));
             // 4. Grazing along the leg against the sun.
             Shot(world, rt, dir, "04-against-sun", new Vector3(110f, 1.4f, 50.2f), new Vector3(98f, 2.4f, 47.8f));
 
             // Cuts: nail scissors at one spot on the flank.
             var nail = ToolCatalog.All[0];
-            var spot = new Vector2(117.85f, 47.37f);
+            var spot = new Vector2(116.95f, 48.4f);
             double removed = 0;
             int snips = 0;
             foreach (int target in new[] { 1, 4, 8 })
@@ -56,10 +56,10 @@ namespace ShearSize.EditorTools
                     var jitter = new Vector2(Mathf.Sin(snips * 2.1f), Mathf.Cos(snips * 1.7f)) * 0.06f;
                     removed += world.Field.Snip(spot + jitter, nail.WidthMeters, nail.BiteMeters, snips);
                 }
-                Shot(world, rt, dir, $"05-snips-{target}", new Vector3(119.3f, 1.0f, 48.6f), new Vector3(117.85f, 0.3f, 47.37f));
+                Shot(world, rt, dir, $"05-snips-{target}", new Vector3(117.7f, 1.0f, 49.9f), new Vector3(116.95f, 0.3f, 48.4f));
                 log.AppendLine($"after {target} nail snips: removed {removed:F2} wool, depth left {world.Field.WoolDepth(spot.x, spot.y):F3} m");
             }
-            Shot(world, rt, dir, "06-snips-standing", new Vector3(120.6f, 1.65f, 49.6f), new Vector3(117.85f, 0.3f, 47.37f));
+            Shot(world, rt, dir, "06-snips-standing", new Vector3(118.3f, 1.65f, 51.0f), new Vector3(116.95f, 0.3f, 48.4f));
 
             // A clippers stripe along the top of the foreleg, near and from 10 m.
             var clip = ToolCatalog.All[3];

@@ -142,9 +142,9 @@ namespace ShearSize.World
                 var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 go.name = "LeftHoofToe";
                 go.transform.SetParent(transform, false);
-                go.transform.position = new Vector3(SheepShape.LeftHoof.x + 0.9f, 0.2f, SheepShape.LeftHoof.y + toe * 1.45f);
+                go.transform.position = new Vector3(SheepShape.LeftHoof.x + 0.3f, 0.1f, SheepShape.LeftHoof.y + toe * 1.4f);
                 go.transform.rotation = Quaternion.Euler(0f, toe * -8f, 0f);
-                go.transform.localScale = new Vector3(6.2f, 3.4f, 2.8f);
+                go.transform.localScale = new Vector3(5.2f, 3.0f, 2.7f);
                 Object.DestroyImmediate(go.GetComponent<Collider>());
                 go.GetComponent<Renderer>().sharedMaterial = horn;
             }

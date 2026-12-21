@@ -44,32 +44,7 @@ Shader "ShearSize/FleeceFar"
                 float fogFactor : TEXCOORD2;
             };
 
-            float Hash3(float3 p)
-            {
-                p = frac(p * 0.3183099 + 0.1);
-                p *= 17.0;
-                return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
-            }
-
-            float Noise3(float3 x)
-            {
-                float3 i = floor(x), f = frac(x);
-                f = f * f * (3.0 - 2.0 * f);
-                return lerp(lerp(lerp(Hash3(i + float3(0,0,0)), Hash3(i + float3(1,0,0)), f.x),
-                                 lerp(Hash3(i + float3(0,1,0)), Hash3(i + float3(1,1,0)), f.x), f.y),
-                            lerp(lerp(Hash3(i + float3(0,0,1)), Hash3(i + float3(1,0,1)), f.x),
-                                 lerp(Hash3(i + float3(0,1,1)), Hash3(i + float3(1,1,1)), f.x), f.y), f.z);
-            }
-
-            // Fleece blocks: soft-topped lumps with darker cracks between them.
-            float Lumps(float3 p)
-            {
-                float a = Noise3(p * 2.2);
-                float b = Noise3(p * 6.5 + 17.0);
-                float c = Noise3(p * 0.55 + 3.0);
-                float blocks = 1.0 - abs(a * 2.0 - 1.0);
-                return blocks * 0.55 + b * 0.25 + c * 0.2;
-            }
+            #include "FleeceNoise.hlsl"
 
             Varyings vert(Attributes v)
             {
@@ -86,15 +61,10 @@ Shader "ShearSize/FleeceFar"
                 float3 p = i.positionWS;
                 float3 n = normalize(i.normalWS);
                 float dist = distance(p, _WorldSpaceCameraPos);
-                float e = 0.04;
-                float h0 = Lumps(p);
-                float3 g = float3(Lumps(p + float3(e,0,0)) - h0, Lumps(p + float3(0,e,0)) - h0, Lumps(p + float3(0,0,e)) - h0) / e;
-                g -= n * dot(g, n);
-                float fade = 1.0 / (1.0 + dist * 0.01);
-                n = normalize(n - g * _BumpStrength * 0.12 * fade);
-
-                float3 albedo = lerp(_DeepColor.rgb, _TipColor.rgb, smoothstep(0.25, 0.75, h0));
-                float occlusion = lerp(0.55, 1.0, smoothstep(0.2, 0.7, h0));
+                float h0;
+                n = FleeceNormal(p, n, _BumpStrength, dist, h0);
+                float3 albedo = lerp(_DeepColor.rgb, _TipColor.rgb, smoothstep(0.15, 0.85, h0));
+                float occlusion = lerp(0.72, 1.0, smoothstep(0.15, 0.75, h0));
 
                 float3 V = normalize(GetWorldSpaceViewDir(p));
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));

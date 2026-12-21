@@ -111,6 +111,7 @@ Shader "ShearSize/Wool"
             #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "FleeceNoise.hlsl"
 
             struct Attributes { float4 positionOS : POSITION; };
             struct Varyings
@@ -120,6 +121,7 @@ Shader "ShearSize/Wool"
                 float3 normalWS   : TEXCOORD1;
                 float4 data       : TEXCOORD2; // orig, wool, fuzz, ao
                 float  fogFactor  : TEXCOORD3;
+                float  cutDepth   : TEXCOORD4; // how much has been cut off here
             };
 
             Varyings vert(Attributes v)
@@ -131,6 +133,7 @@ Shader "ShearSize/Wool"
                 o.positionCS = TransformWorldToHClip(s.positionWS);
                 o.data = float4(s.orig, s.wool, s.fuzz, s.ao);
                 o.fogFactor = ComputeFogFactor(o.positionCS.z);
+                o.cutDepth = max(s.orig - s.cur, 0);
                 return o;
             }
 
@@ -180,7 +183,7 @@ Shader "ShearSize/Wool"
                 }
 
                 // Depth below the original tip decides the layer.
-                float d = max(orig - i.positionWS.y, 0);
+                float d = min(max(orig - i.positionWS.y, 0), i.cutDepth + fuzz + 0.035);
                 float3 tipA = Lin(float3(0.557, 0.529, 0.471));   // #8E8778
                 float3 tipB = Lin(float3(0.435, 0.400, 0.341));   // #6F6657
                 float3 lanA = Lin(float3(0.820, 0.765, 0.600));   // lanolin, a little less saturated than the spec
@@ -194,9 +197,16 @@ Shader "ShearSize/Wool"
                 albedo = lerp(albedo, clean, smoothstep(0.075, 0.095, d));
 
                 // The base seen from afar stands in for the shells it no longer draws.
-                float3 averageTop = lerp(tip, lanA, 0.25);
-                float uncut = 1.0 - smoothstep(0.02, 0.05, d - fuzz);
-                if (_ShellIndex < 0.5) albedo = lerp(albedo, averageTop, far * uncut);
+                float3 averageTop = lerp(tip, lanA, 0.2);
+                float uncut = 1.0 - smoothstep(0.02, 0.05, i.cutDepth);
+                float farLumps = 1.0;
+                if (_ShellIndex < 0.5 && far * uncut > 0.001)
+                {
+                    float3 nl = FleeceNormal(i.positionWS, n, 0.9, dist, farLumps);
+                    n = normalize(lerp(n, nl, far * uncut));
+                    float3 deep = averageTop * 0.68;
+                    albedo = lerp(albedo, lerp(deep, averageTop, smoothstep(0.15, 0.85, farLumps)), far * uncut);
+                }
 
                 // Stubble over skin where almost nothing is left.
                 float stubble = 1.0 - smoothstep(0.008, 0.015, wool);
@@ -214,7 +224,7 @@ Shader "ShearSize/Wool"
                 float sheen = pow(1.0 - saturate(dot(n, V)), 4.0) * 0.25 * (1.0 - stubble);
 
                 float shellAO = lerp(1.0, lerp(0.35, 1.0, pow(h, 1.5)), saturate(fuzz / 0.02));
-                if (_ShellIndex < 0.5) shellAO = lerp(shellAO, 0.75, far * uncut);
+                if (_ShellIndex < 0.5) shellAO = lerp(shellAO, lerp(0.62, 0.9, farLumps), far * uncut);
                 float occlusion = shellAO * ao;
 
                 // Sky ambient, warmed by light bounced off the meadow and the fleece.
