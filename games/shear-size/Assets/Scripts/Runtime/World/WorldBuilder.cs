@@ -259,7 +259,8 @@ namespace ShearSize.World
             // down on, a stepladder against the hoof, and a flock of ordinary sheep.
             Model("Fence"); Model("Ladder"); Model("Flock"); Model("Trees", "Tree");
             var wicker = Resources.Load<Material>("Materials/Wicker");
-            // Basket at the dump point.
+            // Basket at the dump point (camp.py), a plain cylinder if the model is missing.
+            if (Model("Basket") != null) return;
             var basket = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             basket.name = "Basket";
             basket.transform.SetParent(transform, false);

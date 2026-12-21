@@ -116,6 +116,17 @@ namespace ShearSize.EditorTools
             Shot(world, rt, dir, "14b-sweater-near", new Vector3(70f, 52f, 70f), new Vector3(30f, 30f, 20f));
             Object.DestroyImmediate(sweater.gameObject);
 
+            // The camp once the baler is built: basket, box press and the wool truck.
+            var camp = new GameObject("Camp");
+            foreach (var n in new[] { "Baler", "Truck" })
+            {
+                var part = new GameObject(n); part.transform.SetParent(camp.transform, false);
+                part.AddComponent<MeshFilter>().sharedMesh = ShearSize.World.MeshBytes.Load("Models/" + n);
+                part.AddComponent<MeshRenderer>().sharedMaterial = Resources.Load<Material>("Materials/Prop");
+            }
+            Shot(world, rt, dir, "15-camp", new Vector3(114.5f, 2.0f, 56.5f), new Vector3(121.5f, 0.6f, 49.5f));
+            Object.DestroyImmediate(camp);
+
             // The HUD over the opening view: 12 coins, 3 of 5 carried, whetstone affordable.
             var state = new ShearSize.Economy.GameState { Coins = 12, Shorn = 140 };
             var cutterGo = new GameObject("CaptureCutter");

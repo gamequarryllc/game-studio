@@ -93,13 +93,20 @@ namespace ShearSize.Play
         {
             if (State.Baler && baler == null)
             {
-                baler = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                baler.name = "Baler";
-                Object.DestroyImmediate(baler.GetComponent<Collider>());
+                // The box press beside the basket and the truck at the camp's edge (camp.py,
+                // modelled in place in world metres).
+                baler = new GameObject("Baler");
                 baler.transform.SetParent(transform, false);
-                baler.transform.position = Position + new Vector3(0.6f, 0.7f, -0.2f);
-                baler.transform.localScale = new Vector3(1.2f, 1.4f, 1.0f);
-                baler.GetComponent<Renderer>().sharedMaterial = Resources.Load<Material>("Materials/Wood");
+                var prop = Resources.Load<Material>("Materials/Prop");
+                foreach (var n in new[] { "Baler", "Truck" })
+                {
+                    var mesh = ShearSize.World.MeshBytes.Load("Models/" + n);
+                    if (mesh == null) continue;
+                    var part = new GameObject(n);
+                    part.transform.SetParent(baler.transform, false);
+                    part.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    part.AddComponent<MeshRenderer>().sharedMaterial = prop;
+                }
             }
             double heap = State.Pile + State.Pressed;
             pile.gameObject.SetActive(heap > 0.5);
