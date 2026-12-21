@@ -137,6 +137,22 @@ jobs:
           if [ $code -ne 0 ]; then echo "Unity exited $code. Last lines:"; tail -120 "$log"; exit $code; fi
           ls -la "$RUNNER_TEMP/shots"
 
+      # Pacing: the keen bot plays the first minutes; its timeline goes out with the screenshots.
+      - name: Pacing bot (play mode)
+        continue-on-error: true
+        env:
+          SHOTS_DIR: ${{ runner.temp }}/shots
+        run: |
+          log="$RUNNER_TEMP/playmode.log"; xml="$RUNNER_TEMP/playmode.xml"
+          set +e
+          "$UNITY" -batchmode -nographics -projectPath "$PROJECT" \
+            -runTests -testPlatform PlayMode -testResults "$xml" -logFile "$log"
+          code=$?
+          set -e
+          grep -E '\[bot\]|error CS|Exception' "$log" | head -60 || true
+          [ -f "$xml" ] && grep -o '<test-run[^>]*>' "$xml" | head -c 400 || true
+          if [ $code -ne 0 ]; then echo "Play mode exited $code. Last lines:"; tail -60 "$log"; exit $code; fi
+
       - name: Publish the screenshots
         if: always()
         env:

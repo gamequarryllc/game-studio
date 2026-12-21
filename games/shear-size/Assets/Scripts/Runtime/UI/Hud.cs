@@ -62,9 +62,10 @@ namespace ShearSize.UI
             safe = Rect("Safe", transform as RectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
 
             // Top left: coins and woolly %.
-            coinDisc = Img("CoinDisc", safe, new Vector2(0, 1), new Vector2(18, -20), new Vector2(20, 20), Disc(), Fleece);
-            coins = Txt("Coins", safe, numbers, 28, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(44, -20), new Vector2(240, 34));
-            woolly = Txt("Woolly", safe, labels, 13, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(18, -44), new Vector2(240, 18));
+            // Boxes are centred on their position, so a left-aligned box sits half its width in.
+            coinDisc = Img("CoinDisc", safe, new Vector2(0, 1), new Vector2(26, -22), new Vector2(16, 16), Disc(), Fleece);
+            coins = Txt("Coins", safe, numbers, 28, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(40 + 120, -22), new Vector2(240, 34));
+            woolly = Txt("Woolly", safe, labels, 13, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(18 + 120, -46), new Vector2(240, 18));
             woolly.color = new Color(Fleece.r, Fleece.g, Fleece.b, 0.6f);
 
             // Bottom centre: carry.

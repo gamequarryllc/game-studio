@@ -1,0 +1,147 @@
+using System.Collections.Generic;
+using System.Text;
+using ShearSize.Economy;
+using UnityEngine;
+
+namespace ShearSize.Play
+{
+    /// <summary>
+    /// A keen-player bot for pacing checks (economy spec 10): finds the nearest wool,
+    /// walks over, aims, lets the tool cut until the bag is full, walks to the basket,
+    /// dumps, and buys the goal (or a cheap upgrade) as soon as it can. Logs when each
+    /// milestone happens so the timeline can be compared with the spec's sim.
+    /// </summary>
+    public sealed class AutoPlayer : MonoBehaviour
+    {
+        public Game Game;
+        public float Clock;
+        public readonly List<(string what, float at)> Milestones = new List<(string, float)>();
+        public float LongestWaitToBuy;
+
+        enum Mode { Seek, Cut, Return, Dump }
+        Mode mode;
+        Vector3 target;
+        float sinceProgress, lastCarry, sinceBuy;
+        int lastTool, lastCarryTier;
+        bool lastBaler;
+        readonly HashSet<string> upgradesSeen = new HashSet<string>();
+
+        void Start()
+        {
+            Game.Input.Scripted = true;
+            Mark("start");
+        }
+
+        void Mark(string what)
+        {
+            Milestones.Add((what, Clock));
+            Debug.Log($"[bot] {Clock / 60f:00}:{Clock % 60f:00.0} {what}");
+        }
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            Clock += dt;
+            var s = Game.State;
+            var p = Game.Player;
+            var c = Game.Cutter;
+
+            BuyWhatYouCan(s);
+            sinceBuy += dt;
+
+            switch (mode)
+            {
+                case Mode.Seek:
+                    if (c.Full) { mode = Mode.Return; break; }
+                    target = FindWool(p.Feet);
+                    mode = Mode.Cut; sinceProgress = 0f; lastCarry = c.Carry;
+                    break;
+
+                case Mode.Cut:
+                {
+                    if (c.Full) { mode = Mode.Return; break; }
+                    if (Game.World.Field.WoolDepth(target.x, target.z) < 0.01f) { mode = Mode.Seek; break; }
+                    var flat = new Vector3(target.x - p.Feet.x, 0, target.z - p.Feet.z);
+                    float dist = flat.magnitude;
+                    p.Yaw = Mathf.MoveTowardsAngle(p.Yaw, Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg, 360f * dt);
+                    Game.Input.Move = new Vector2(0f, dist > 1.0f ? 1f : 0f);
+                    // Aim so the reticle ray (6% below centre) meets the target.
+                    var eye = Game.World.Camera.transform.position;
+                    var to = Game.World.Field.SurfaceAt(target) - eye;
+                    float pitch = Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg;
+                    p.Pitch = Mathf.MoveTowards(p.Pitch, pitch + 3.6f, 180f * dt);
+                    if (c.Carry > lastCarry + 0.01f) { lastCarry = c.Carry; sinceProgress = 0f; }
+                    sinceProgress += dt;
+                    if (sinceProgress > 4f) { mode = Mode.Seek; Nudge(); }
+                    break;
+                }
+
+                case Mode.Return:
+                {
+                    var flat = new Vector3(Basket.Position.x - p.Feet.x, 0, Basket.Position.z - p.Feet.z);
+                    p.Yaw = Mathf.MoveTowardsAngle(p.Yaw, Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg, 360f * dt);
+                    p.Pitch = Mathf.MoveTowards(p.Pitch, 0f, 90f * dt);
+                    Game.Input.Move = new Vector2(0f, flat.magnitude > 0.8f ? 1f : 0f);
+                    if (Game.Basket.PlayerInRing) mode = Mode.Dump;
+                    break;
+                }
+
+                case Mode.Dump:
+                    Game.Input.Move = Vector2.zero;
+                    if (c.Carry < 1f) { if (!firstDump) { firstDump = true; Mark("first dump"); } mode = Mode.Seek; }
+                    break;
+            }
+        }
+
+        bool firstDump;
+
+        void Nudge() => Game.Player.Yaw += 40f;
+
+        void BuyWhatYouCan(GameState s)
+        {
+            var g = s.MainGoal();
+            bool bought = false;
+            if (g.kind != GameState.GoalKind.None && s.Coins >= g.cost) bought = s.BuyMainGoal();
+            else
+            {
+                var u = s.AffordableUpgrade();
+                // A keen player takes cheap upgrades on the way to the goal.
+                if (u != null && (g.kind == GameState.GoalKind.None || s.NextCost(u) <= 0.35 * g.cost))
+                    bought = s.TryBuyUpgrade(u.Id);
+                if (bought && upgradesSeen.Add(u.Id)) Mark(u.Name + " 1");
+            }
+            if (s.Tool != lastTool) { lastTool = s.Tool; Mark(ToolCatalog.All[s.Tool].Name); }
+            if (s.Carry != lastCarryTier) { lastCarryTier = s.Carry; Mark(GameState.Carries[s.Carry].Name); }
+            if (s.Baler != lastBaler) { lastBaler = s.Baler; Mark("Baler"); }
+            if (bought) { LongestWaitToBuy = Mathf.Max(LongestWaitToBuy, sinceBuy); sinceBuy = 0f; }
+        }
+
+        /// <summary>Nearest point with real wool on it, searched on a 0.2 m grid.</summary>
+        Vector3 FindWool(Vector3 from)
+        {
+            var f = Game.World.Field;
+            Vector3 best = from; float bestD = float.MaxValue;
+            for (float r = 0.6f; r < 24f && bestD == float.MaxValue; r += 2f)
+            {
+                for (float dx = -r; dx <= r; dx += 0.2f)
+                for (float dz = -r; dz <= r; dz += 0.2f)
+                {
+                    float x = from.x + dx, z = from.z + dz;
+                    if (!f.Contains(x, z) || f.WoolDepth(x, z) < 0.03f) continue;
+                    if (f.SurfaceHeight(x, z) - from.y > 1.8f) continue; // out of reach above
+                    float d = dx * dx + dz * dz;
+                    if (d < bestD) { bestD = d; best = new Vector3(x, 0, z); }
+                }
+            }
+            return best;
+        }
+
+        public string Report()
+        {
+            var sb = new StringBuilder();
+            foreach (var m in Milestones) sb.AppendLine($"{m.at / 60f:00}:{m.at % 60f:00.0}  {m.what}");
+            sb.AppendLine($"longest wait between buys: {LongestWaitToBuy:F0} s");
+            return sb.ToString();
+        }
+    }
+}
