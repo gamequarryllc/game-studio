@@ -71,6 +71,11 @@ namespace ShearSize.EditorTools
             // The whole patch from a little height.
             Shot(world, rt, dir, "09-overview", new Vector3(128f, 9f, 64f), new Vector3(104f, 2f, 45f));
 
+            // The nail scissors in view, stooped over fresh wool.
+            var tool = ShearSize.Play.ToolView.Create(cam.transform, Resources.Load<Material>("Materials/Steel"));
+            Shot(world, rt, dir, "10-tool", new Vector3(118.2f, 1.0f, 50.6f), new Vector3(116.4f, 0.3f, 48.9f));
+            Object.DestroyImmediate(tool.gameObject);
+
             File.WriteAllText(Path.Combine(dir, "capture.txt"), log.ToString());
             Debug.Log("[capture]\n" + log);
             Object.DestroyImmediate(world.gameObject);

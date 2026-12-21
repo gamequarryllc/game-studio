@@ -1,0 +1,39 @@
+using ShearSize.World;
+using UnityEngine;
+
+namespace ShearSize.Play
+{
+    /// <summary>Wires the player into a built world: input, walking, the tool and cutting.</summary>
+    public sealed class Game : MonoBehaviour
+    {
+        public WorldBuilder World { get; private set; }
+        public PlayerInput Input { get; private set; }
+        public PlayerController Player { get; private set; }
+        public Cutter Cutter { get; private set; }
+        public ToolView Tool { get; private set; }
+
+        public static Game Start(WorldBuilder world)
+        {
+            var go = new GameObject("Game");
+            var g = go.AddComponent<Game>();
+            g.World = world;
+            g.Input = go.AddComponent<PlayerInput>();
+            g.Player = go.AddComponent<PlayerController>();
+            g.Player.Camera = world.Camera;
+            g.Player.Input = g.Input;
+            g.Player.Field = world.Field;
+            g.Cutter = go.AddComponent<Cutter>();
+            g.Cutter.Camera = world.Camera;
+            g.Cutter.Field = world.Field;
+            g.Cutter.Player = g.Player;
+            g.Tool = ToolView.Create(world.Camera.transform, Resources.Load<Material>("Materials/Steel"));
+            g.Tool.Cutter = g.Cutter;
+            g.Cutter.View = g.Tool;
+            // Feel spec 1: start on the meadow beside the basket, facing the left hoof.
+            var start = new Vector3(121f, 0f, 50f);
+            var toHoof = new Vector3(115f - 121f, 0f, 45f - 50f);
+            g.Player.Place(start, Quaternion.LookRotation(toHoof).eulerAngles.y, 10f);
+            return g;
+        }
+    }
+}

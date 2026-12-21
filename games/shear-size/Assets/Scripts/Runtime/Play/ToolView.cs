@@ -1,0 +1,124 @@
+using UnityEngine;
+
+namespace ShearSize.Play
+{
+    /// <summary>
+    /// The tool in view, no hands (feel spec 4). Procedural animation: blades close in
+    /// 60 ms, hold 40 ms, reopen in 180 ms; the tool lunges 3 cm toward the cut and
+    /// kicks 0.4° on close; it sways after look changes and lowers when nothing is in reach.
+    /// The placeholder scissors are built from primitives; a Blender model replaces them.
+    /// </summary>
+    public sealed class ToolView : MonoBehaviour
+    {
+        static readonly Vector3 Rest = new Vector3(0.16f, -0.13f, 0.42f);
+        public Cutter Cutter;
+        public bool InReach;
+
+        Transform pivot, bladeA, bladeB;
+        float snipT = -1f, lower, swayYaw, swayPitch, swayVelYaw, swayVelPitch;
+        Quaternion lastCamRot;
+        bool appliedThisSnip;
+
+        public static ToolView Create(Transform camera, Material steel)
+        {
+            var root = new GameObject("ToolView").transform;
+            root.SetParent(camera, false);
+            var v = root.gameObject.AddComponent<ToolView>();
+            v.pivot = new GameObject("Scissors").transform;
+            v.pivot.SetParent(root, false);
+            v.pivot.localRotation = Quaternion.Euler(10f, -20f, 0f);
+            v.bladeA = Half(v.pivot, steel, 1f);
+            v.bladeB = Half(v.pivot, steel, -1f);
+            var screw = Part(PrimitiveType.Cylinder, v.pivot, steel, Vector3.zero, new Vector3(0.008f, 0.004f, 0.008f));
+            screw.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            v.lastCamRot = camera.rotation;
+            v.Open(1f);
+            root.localPosition = Rest;
+            return v;
+        }
+
+        // One half: a curved blade forward of the screw, a ring behind it. Nail scissors are ~9 cm long.
+        static Transform Half(Transform parent, Material steel, float side)
+        {
+            var half = new GameObject(side > 0 ? "BladeA" : "BladeB").transform;
+            half.SetParent(parent, false);
+            var blade = Part(PrimitiveType.Cube, half, steel, new Vector3(0f, 0f, 0.022f), new Vector3(0.006f, 0.0018f, 0.045f));
+            blade.localRotation = Quaternion.Euler(0f, side * 2f, 0f);
+            var tip = Part(PrimitiveType.Cube, half, steel, new Vector3(side * 0.002f, 0f, 0.048f), new Vector3(0.004f, 0.0016f, 0.012f));
+            tip.localRotation = Quaternion.Euler(0f, side * 14f, 0f);
+            var shank = Part(PrimitiveType.Cube, half, steel, new Vector3(side * 0.006f, 0f, -0.014f), new Vector3(0.004f, 0.003f, 0.024f));
+            shank.localRotation = Quaternion.Euler(0f, side * -18f, 0f);
+            var ring = Part(PrimitiveType.Cylinder, half, steel, new Vector3(side * 0.016f, 0f, -0.034f), new Vector3(0.022f, 0.0015f, 0.018f));
+            ring.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            return half;
+        }
+
+        static Transform Part(PrimitiveType type, Transform parent, Material m, Vector3 pos, Vector3 scale)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localScale = scale;
+            var r = go.GetComponent<Renderer>();
+            r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return go.transform;
+        }
+
+        void Open(float amount)
+        {
+            float a = 14f * amount; // 28° between the blades when fully open
+            bladeA.localRotation = Quaternion.Euler(0f, a, 0f);
+            bladeB.localRotation = Quaternion.Euler(0f, -a, 0f);
+        }
+
+        /// <summary>Starts a snip; the cut lands when the blades close.</summary>
+        public void Snip()
+        {
+            if (snipT >= 0f && snipT < 0.1f) return;
+            snipT = 0f;
+            appliedThisSnip = false;
+        }
+
+        void LateUpdate()
+        {
+            float dt = Time.deltaTime;
+            var cam = transform.parent;
+
+            // Snip timeline.
+            float open = 1f, lunge = 0f, kick = 0f;
+            if (snipT >= 0f)
+            {
+                snipT += dt;
+                if (snipT < 0.06f) { float t = snipT / 0.06f; open = 1f - t * t; }
+                else if (snipT < 0.10f) { open = 0f; }
+                else if (snipT < 0.28f) { open = (snipT - 0.10f) / 0.18f; }
+                else snipT = -1f;
+                if (snipT >= 0.06f && !appliedThisSnip) { appliedThisSnip = true; Cutter?.ApplySnip(); }
+                float k = snipT >= 0.06f ? Mathf.Clamp01(1f - (snipT - 0.06f) / 0.08f) : snipT / 0.06f;
+                lunge = 0.03f * Mathf.Max(0f, k);
+                kick = 0.4f * Mathf.Max(0f, k);
+            }
+            Open(open);
+
+            // Sway: a spring that follows look changes (12 Hz, damping 0.8, max 2°).
+            var d = Quaternion.Inverse(lastCamRot) * cam.rotation;
+            lastCamRot = cam.rotation;
+            var e = d.eulerAngles;
+            float dYaw = Mathf.DeltaAngle(0f, e.y), dPitch = Mathf.DeltaAngle(0f, e.x);
+            float w = 2f * Mathf.PI * 12f, z = 0.8f;
+            swayVelYaw += (-w * w * swayYaw - 2f * z * w * swayVelYaw) * dt - dYaw;
+            swayVelPitch += (-w * w * swayPitch - 2f * z * w * swayVelPitch) * dt - dPitch;
+            swayYaw = Mathf.Clamp(swayYaw + swayVelYaw * dt, -2f, 2f);
+            swayPitch = Mathf.Clamp(swayPitch + swayVelPitch * dt, -2f, 2f);
+
+            lower = Mathf.MoveTowards(lower, InReach ? 0f : 0.06f, dt * 0.4f);
+            Vector3 toward = Vector3.forward;
+            if (Cutter != null && Cutter.HasTarget)
+                toward = cam.InverseTransformPoint(Cutter.Target).normalized;
+            transform.localPosition = Rest + Vector3.down * lower + toward * lunge;
+            transform.localRotation = Quaternion.Euler(swayPitch - kick, swayYaw, 0f);
+        }
+    }
+}

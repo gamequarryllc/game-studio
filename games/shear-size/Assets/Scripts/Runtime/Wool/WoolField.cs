@@ -87,6 +87,7 @@ namespace ShearSize.Wool
         /// <summary>Surface height (skin plus remaining wool), bilinear.</summary>
         public float SurfaceHeight(float x, float z) => Sample(cur, x, z);
         public float SkinHeight(float x, float z) => Sample(skin, x, z);
+        public float OriginalSurface(float x, float z) => Sample(orig, x, z);
         public float WoolDepth(float x, float z) => Mathf.Max(0f, Sample(cur, x, z) - Sample(skin, x, z));
 
         float Sample(NativeArray<ushort> a, float x, float z)

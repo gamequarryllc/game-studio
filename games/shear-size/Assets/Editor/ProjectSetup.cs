@@ -57,6 +57,14 @@ namespace ShearSize.EditorTools
             PlayerSettings.iOS.hideHomeButton = true;
             PlayerSettings.iOS.requiresFullScreen = true;
             PlayerSettings.SplashScreen.show = false;
+            // Input System for touch (2 = both, so editor tools keep working).
+            var ps = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
+            if (ps.Length > 0)
+            {
+                var so = new SerializedObject(ps[0]);
+                var input = so.FindProperty("activeInputHandler");
+                if (input != null && input.intValue != 2) { input.intValue = 2; so.ApplyModifiedPropertiesWithoutUndo(); }
+            }
             PlayerSettings.SplashScreen.showUnityLogo = false;
 
             var team = Arg("-appleTeamId");
@@ -115,12 +123,14 @@ namespace ShearSize.EditorTools
             var lit = Shader.Find("Universal Render Pipeline/Lit");
             LitMaterial(lit, "Meadow", new Color(0.29f, 0.33f, 0.19f), 0.08f);
             var fleece = ShaderMaterial("Fleece", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/FleeceFar.shader"));
-            fleece.SetColor("_TipColor", new Color(0.62f, 0.60f, 0.54f));
-            fleece.SetColor("_DeepColor", new Color(0.56f, 0.54f, 0.48f));
+            fleece.SetColor("_TipColor", new Color(0.58f, 0.555f, 0.50f));
+            fleece.SetColor("_DeepColor", new Color(0.52f, 0.50f, 0.45f));
             fleece.SetFloat("_BumpStrength", 1.8f);
             LitMaterial(lit, "Hoof", new Color(0.16f, 0.14f, 0.12f), 0.42f);
             LitMaterial(lit, "Wicker", new Color(0.54f, 0.42f, 0.24f), 0.15f);
             LitMaterial(lit, "Wood", new Color(0.42f, 0.35f, 0.27f), 0.1f);
+            var steel = LitMaterial(lit, "Steel", new Color(0.78f, 0.78f, 0.80f), 0.62f);
+            steel.SetFloat("_Metallic", 1f);
 
             Material sky;
             var path = ResDir + "/Materials/Sky.mat";
@@ -163,7 +173,7 @@ namespace ShearSize.EditorTools
             return m;
         }
 
-        static void LitMaterial(Shader lit, string name, Color color, float smoothness)
+        static Material LitMaterial(Shader lit, string name, Color color, float smoothness)
         {
             var path = ResDir + "/Materials/" + name + ".mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -172,6 +182,7 @@ namespace ShearSize.EditorTools
             m.SetColor("_BaseColor", color);
             m.SetFloat("_Smoothness", smoothness);
             EditorUtility.SetDirty(m);
+            return m;
         }
 
         static void EnsurePostProfile()

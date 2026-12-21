@@ -1,0 +1,80 @@
+using ShearSize.Wool;
+using ShearSize.World;
+using UnityEngine;
+
+namespace ShearSize.Play
+{
+    /// <summary>
+    /// Height-field walking (feel spec 1): gravity straight down, the camera always
+    /// world-up, feet at skin + 35% of the wool so the player wades. One-thumb mode
+    /// turns with the stick; a second thumb looking turns the stick into strafe.
+    /// </summary>
+    public sealed class PlayerController : MonoBehaviour
+    {
+        public const float EyeHeight = 1.65f, WalkSpeed = 5f, TurnRate = 110f;
+        public Camera Camera;
+        public PlayerInput Input;
+        public WoolField Field;
+        public float Yaw, Pitch = 10f;
+        public float StoopTarget = EyeHeight; // set by the cutter
+        public Vector3 Feet;
+
+        Vector3 velocity;
+        float eye = EyeHeight, feetY, strafeBlend, bobPhase;
+
+        public void Place(Vector3 feet, float yaw, float pitch)
+        {
+            Feet = feet; Yaw = yaw; Pitch = pitch;
+            feetY = GroundHeight(feet.x, feet.z);
+            Feet.y = feetY;
+            Apply();
+        }
+
+        public float GroundHeight(float x, float z)
+        {
+            if (Field != null && Field.Contains(x, z))
+                return Field.SkinHeight(x, z) + 0.35f * Field.WoolDepth(x, z);
+            return SheepShape.Skin(x, z) + 0.35f * SheepShape.OriginalWool(x, z);
+        }
+
+        public float WoolUnderfoot(float x, float z) =>
+            Field != null && Field.Contains(x, z) ? Field.WoolDepth(x, z) : SheepShape.OriginalWool(x, z);
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            var move = Input != null ? Input.Move : Vector2.zero;
+            var look = Input != null ? Input.Look : Vector2.zero;
+            bool twoThumb = Input != null && Input.LookTouchDown;
+
+            strafeBlend = Mathf.MoveTowards(strafeBlend, twoThumb ? 1f : 0f, dt / 0.15f);
+            Yaw += look.x;
+            Pitch = Mathf.Clamp(Pitch + look.y, -75f, 70f);
+            Yaw += move.x * TurnRate * dt * (1f - strafeBlend);
+
+            var fwd = Quaternion.Euler(0, Yaw, 0) * Vector3.forward;
+            var right = Quaternion.Euler(0, Yaw, 0) * Vector3.right;
+            float speed = WalkSpeed * (WoolUnderfoot(Feet.x, Feet.z) > 0.15f ? 0.8f : 1f);
+            var wish = (fwd * move.y + right * move.x * strafeBlend) * speed;
+            float accel = wish.sqrMagnitude > velocity.sqrMagnitude ? 1f / 0.15f : 1f / 0.1f;
+            velocity = Vector3.MoveTowards(velocity, wish, speed * accel * dt);
+            Feet += velocity * dt;
+
+            float target = GroundHeight(Feet.x, Feet.z);
+            feetY = Mathf.Lerp(feetY, target, 1f - Mathf.Exp(-dt * 2f * Mathf.PI * 10f)); // 10 Hz low-pass
+            Feet.y = feetY;
+
+            eye = Mathf.MoveTowards(eye, StoopTarget, dt * 8f * Mathf.Abs(StoopTarget - eye) + dt * 0.2f);
+            bobPhase += velocity.magnitude / WalkSpeed * dt * 2.2f * 2f * Mathf.PI;
+            Apply();
+        }
+
+        void Apply()
+        {
+            if (Camera == null) return;
+            float bob = Mathf.Sin(bobPhase) * 0.012f;
+            Camera.transform.position = Feet + Vector3.up * (eye + bob);
+            Camera.transform.rotation = Quaternion.Euler(-Pitch, Yaw, 0f);
+        }
+    }
+}

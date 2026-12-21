@@ -1,9 +1,10 @@
+using ShearSize.Play;
 using ShearSize.World;
 using UnityEngine;
 
 namespace ShearSize.Boot
 {
-    /// <summary>Builds the world when the game starts. The controller arrives in the next step.</summary>
+    /// <summary>Builds the world and starts the game when the scene loads.</summary>
     public sealed class Bootstrap : MonoBehaviour
     {
         void Start()
@@ -13,7 +14,7 @@ namespace ShearSize.Boot
                 if (cam.gameObject.scene == gameObject.scene) cam.gameObject.SetActive(false);
             foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
                 l.gameObject.SetActive(false);
-            WorldBuilder.Build();
+            Game.Start(WorldBuilder.Build());
         }
     }
 }

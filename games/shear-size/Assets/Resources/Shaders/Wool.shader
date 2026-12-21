@@ -206,7 +206,7 @@ Shader "ShearSize/Wool"
                 // Dirt: tips near the ground are muddy; big faint stains elsewhere.
                 float tipLayer = 1.0 - smoothstep(0.03, 0.05, d);
                 float dirt = 1.0 - smoothstep(0.05, 0.25, i.positionWS.y - skinH);
-                albedo = lerp(albedo, Lin(float3(0.369, 0.325, 0.251)), 0.4 * dirt * tipLayer);
+                albedo = lerp(albedo, Lin(float3(0.369, 0.325, 0.251)), 0.22 * dirt * tipLayer);
                 albedo *= 1.0 + 0.3 * (FleeceNoise3(i.positionWS * 0.4) - 0.5) * tipLayer;
 
                 // The base seen from afar stands in for the shells it no longer draws.
@@ -223,7 +223,7 @@ Shader "ShearSize/Wool"
                 }
 
                 // Stubble over skin where almost nothing is left.
-                float stubble = 1.0 - smoothstep(0.008, 0.015, wool);
+                float stubble = (1.0 - smoothstep(0.008, 0.015, wool)) * saturate(i.cutDepth / 0.01); // only where cut, not at a natural edge
                 float stubbleWhite = step(0.5, lock.r) * 0.35;
                 float3 stubbleCol = lerp(skinC, clean, stubbleWhite) * (0.88 + 0.24 * lock.b);
                 albedo = lerp(albedo, stubbleCol, stubble);

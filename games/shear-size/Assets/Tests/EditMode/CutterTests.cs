@@ -1,0 +1,45 @@
+using NUnit.Framework;
+using ShearSize.Economy;
+using ShearSize.Play;
+using ShearSize.Wool;
+using ShearSize.World;
+using UnityEngine;
+
+namespace ShearSize.Tests
+{
+    public class CutterTests
+    {
+        [Test]
+        public void NailScissorsSnipAboutTwiceASecond()
+        {
+            // Feel spec 4: nail scissors snip 2 times a second, cutting 1 wool a second.
+            Assert.That(Cutter.SnipsPerSecond(ToolCatalog.All[0]), Is.InRange(1.8f, 2.6f));
+        }
+
+        [Test]
+        public void ReticleRayFindsTheHoofFringe()
+        {
+            using var field = new WoolField(WorldBuilder.PatchOrigin);
+            var go = new GameObject("cutter");
+            try
+            {
+                var c = go.AddComponent<Cutter>();
+                c.Field = field;
+                var eye = new Vector3(117.7f, 1.0f, 49.9f);
+                var ray = new Ray(eye, (new Vector3(116.95f, 0.3f, 48.4f) - eye).normalized);
+                Assert.IsTrue(c.Probe(ray, out var hit));
+                Assert.Less(Vector2.Distance(new Vector2(hit.x, hit.z), new Vector2(116.95f, 48.4f)), 0.4f);
+                Assert.IsFalse(c.Probe(new Ray(eye, Vector3.up), out _), "nothing to cut in the sky");
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
+        public void StickHasADeadZoneAndACurve()
+        {
+            Assert.AreEqual(Vector2.zero, PlayerInput.Shape(new Vector2(0.1f, 0f)));
+            Assert.That(PlayerInput.Shape(new Vector2(0.5f, 0f)).x, Is.InRange(0.2f, 0.3f));
+            Assert.AreEqual(1f, PlayerInput.Shape(new Vector2(2f, 0f)).magnitude, 1e-4f);
+        }
+    }
+}
