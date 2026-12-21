@@ -1,5 +1,5 @@
 graphics: Metal Apple Paravirtual device
-wool in patch at start: 6694
+wool in patch at start: 9828
 after 1 nail snips: removed 0.40 wool, depth left 0.262 m
 after 4 nail snips: removed 1.60 wool, depth left 0.130 m
 after 8 nail snips: removed 3.14 wool, depth left 0.004 m
