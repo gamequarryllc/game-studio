@@ -29,10 +29,12 @@ namespace ShearSize.Play
 
         // Cutting efficiency: how much each snip really yields against the tool's nominal bite.
         int snips; double snipWool, snipNominal, stripeWool; float aimedTime, stripeTime;
+        double earned, earnedSinceGoal, spentSinceGoal;
 
         void Start()
         {
             Game.State.Found += (name, coins) => Mark($"{name} (+{coins:F0})");
+            Game.State.Paid += v => { earned += v; earnedSinceGoal += v; };
             Game.Cutter.Snipped += (p, wool, layer) =>
             {
                 var t = Game.Cutter.Tool;
@@ -137,13 +139,23 @@ namespace ShearSize.Play
         {
             var g = s.MainGoal();
             bool bought = false;
-            if (g.kind != GameState.GoalKind.None && s.Coins >= g.cost) bought = s.BuyMainGoal();
+            if (g.kind != GameState.GoalKind.None && s.Coins >= g.cost)
+            {
+                bought = s.BuyMainGoal();
+                if (bought) { earnedSinceGoal = 0; spentSinceGoal = 0; }
+            }
             else
             {
                 var u = s.AffordableUpgrade();
-                // A keen player takes cheap upgrades on the way to the goal.
-                if (u != null && (g.kind == GameState.GoalKind.None || s.NextCost(u) <= 0.35 * g.cost))
+                // A keen player takes cheap upgrades on the way to the goal, but keeps
+                // saving: no more than a third of what came in since the last big buy.
+                if (u != null && (g.kind == GameState.GoalKind.None ||
+                    (s.NextCost(u) <= 0.35 * g.cost && spentSinceGoal + s.NextCost(u) <= 0.34 * earnedSinceGoal + 25)))
+                {
+                    double cost = s.NextCost(u);
                     bought = s.TryBuyUpgrade(u.Id);
+                    if (bought) spentSinceGoal += cost;
+                }
                 if (bought) Mark($"{u.Name} {s.Level(u.Id)}");
             }
             if (s.Tool != lastTool) { lastTool = s.Tool; Mark(ToolCatalog.All[s.Tool].Name); }
@@ -204,6 +216,7 @@ namespace ShearSize.Play
             var sb = new StringBuilder();
             foreach (var m in Milestones) sb.AppendLine($"{Stamp(m.at)}  {m.what}");
             sb.AppendLine($"longest wait between buys: {LongestWaitToBuy:F0} s");
+            sb.AppendLine($"coins earned {earned:F0} ({earned / Mathf.Max(1f, Clock) * 60f:F0} a minute on average)");
             sb.AppendLine($"time seeking and cutting {cutTime:F0} s, walking back {walkTime:F0} s, shorn per cutting second {Game.State.Shorn / Mathf.Max(1f, cutTime):F2}");
             sb.AppendLine($"snips {snips}, wool per snip {snipWool / Mathf.Max(1, snips):F2} vs nominal {snipNominal / Mathf.Max(1, snips):F2} ({100 * snipWool / System.Math.Max(1e-6, snipNominal):F0}%), cutting time with wool in reach {100 * aimedTime / Mathf.Max(1f, cutTime):F0}%");
             if (stripeTime > 0f) sb.AppendLine($"clippers: {stripeWool:F0} wool in {stripeTime:F0} s cutting ({stripeWool / stripeTime:F1}/s vs spec {ToolCatalog.All[3].RatePerSecond * Game.State.CutRateMultiplier:F1}/s)");

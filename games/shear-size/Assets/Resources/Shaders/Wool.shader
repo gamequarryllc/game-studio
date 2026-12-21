@@ -200,14 +200,17 @@ Shader "ShearSize/Wool"
                 float3 tipA = Lin(float3(0.700, 0.665, 0.590));   // weathered cream (critic pass: tan read as sand)
                 float3 tipB = Lin(float3(0.600, 0.565, 0.495));
                 float3 lanA = Lin(float3(0.760, 0.705, 0.555));   // lanolin, a little less saturated than the spec
-                float3 lanB = Lin(float3(0.800, 0.765, 0.670));
-                float3 clean = Lin(float3(0.800, 0.775, 0.705));  // brighter blooms in full sun: a snip read as a glowing ball
+                float3 lanB = Lin(float3(0.780, 0.745, 0.655));
+                float3 clean = Lin(float3(0.760, 0.735, 0.670));  // brighter blooms in full sun: a snip read as a glowing ball
                 float3 skinC = Lin(float3(0.851, 0.659, 0.596));  // #D9A898
 
                 float3 tip = lerp(tipA, tipB, smoothstep(0.3, 0.8, lock.b));
                 float3 lan = lerp(lanA, lanB, saturate((d - 0.03) / 0.05));
                 float3 albedo = lerp(tip, lan, smoothstep(0.028, 0.045, d));
                 albedo = lerp(albedo, clean, smoothstep(0.075, 0.095, d));
+                // Cut faces show fibre: the staple ends break up the colour (a smooth face read as a lamp).
+                float cutFace = smoothstep(0.03, 0.06, d);
+                albedo *= lerp(1.0, lerp(0.74, 1.04, saturate(lock.r * (1.0 - 0.5 * lock.g))), cutFace);
 
                 // Dirt: tips near the ground are muddy; big faint stains elsewhere.
                 float tipLayer = 1.0 - smoothstep(0.03, 0.05, d);
@@ -254,7 +257,8 @@ Shader "ShearSize/Wool"
 
                 // Sky ambient, warmed by light bounced off the meadow and the fleece.
                 float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
-                float3 col = albedo * (L.color * shadow * wrapped + ambient) * occlusion;
+                // Down in a hole the walls block most of the sun as well as the sky.
+                float3 col = albedo * (L.color * shadow * wrapped * lerp(1.0, occlusion, 0.7) + ambient) * occlusion;
                 col += albedo * L.color * lerp(Lin(float3(1.0, 0.914, 0.753)), 1.0, farLit) * shadow * back;
                 col += sheen * lerp((ambient + L.color * shadow * 0.5) * occlusion, ambient * 0.8, farLit);
 

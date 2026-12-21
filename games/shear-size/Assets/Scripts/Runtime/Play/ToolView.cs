@@ -40,10 +40,11 @@ namespace ShearSize.Play
                 holder.localScale = Vector3.one * Display[i];
                 if (Models[i] == "Clippers")
                 {
-                    // The handpiece points into the view, comb first, tipped down 25°; it doesn't share the scissors' roll.
+                    // The handpiece runs from the hand (bottom right, out of view) forward and a
+                    // little up and in to the comb near the reticle, like holding it at the wool.
                     var inv = Quaternion.Inverse(v.pivot.localRotation);
-                    holder.localRotation = inv * Quaternion.Euler(25f, -8f, 0f);
-                    holder.localPosition = inv * new Vector3(-0.03f, -0.01f, 0.08f) / 1.5f;
+                    holder.localRotation = inv * Quaternion.Euler(-28f, -22f, 0f);
+                    holder.localPosition = inv * new Vector3(-0.06f, 0.03f, 0.12f) / 1.5f;
                 }
                 a.SetParent(holder, false); b.SetParent(holder, false);
                 holder.gameObject.SetActive(false);
