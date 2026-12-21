@@ -82,7 +82,7 @@ namespace ShearSize.Tests
         [Test]
         public void FactoryBuildingsComeInOrderAndMultiplyValue()
         {
-            var s = new GameState { Coins = 10_000_000, Baler = true, Tool = 3, Carry = 3 };
+            var s = new GameState { Coins = 10_000_000, Baler = true, Tool = GameState.PrototypeTools - 1, Carry = 3 };
             double before = s.ValuePerWool;
             var g = s.MainGoal();
             Assert.AreEqual(GameState.GoalKind.Building, g.kind);
