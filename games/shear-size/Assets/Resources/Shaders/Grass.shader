@@ -75,11 +75,12 @@ Shader "ShearSize/Grass"
                 float x = i.uv.x * 9.0;
                 float id = floor(x);
                 float local = frac(x) - 0.5;
-                float lean = (Hash(float2(id, i.tint.x * 17.0)) - 0.5) * 0.5;
+                float lean = (Hash(float2(id, i.tint.x * 17.0)) - 0.5) * 0.7;
                 float hgt = lerp(0.55, 1.0, Hash(float2(id + 4.0, i.tint.y * 13.0)));
                 float y = i.uv.y / hgt;
-                float width = 0.22 * pow(saturate(1.0 - y), 0.6);
-                float d = abs(local - lean * y);
+                // Narrow blades that curve over near the tip (real grass is not a fan of spikes).
+                float width = 0.14 * pow(saturate(1.0 - y), 0.45);
+                float d = abs(local - lean * y * y);
                 float alpha = saturate((width - d) / max(fwidth(d), 1e-4) + 0.5) * step(y, 1.0);
                 // Thin out with distance so the edge of the grass field never shows (28-40 m).
                 float camDist = distance(i.positionWS, _WorldSpaceCameraPos);
@@ -88,7 +89,12 @@ Shader "ShearSize/Grass"
                 clip(min(alpha - 0.02, keep - dither));
 
                 float3 tip = lerp(_Tip.rgb, _Dry.rgb, i.tint.x * i.tint.x * 0.6);
-                float3 albedo = lerp(_Root.rgb, tip, smoothstep(0.0, 0.9, y)) * lerp(0.85, 1.15, i.tint.y);
+                float bladeR = Hash(float2(id + 9.0, i.tint.x * 7.0 + i.tint.y));
+                tip = lerp(tip, _Dry.rgb, step(0.93, bladeR) * 0.7);                  // the odd dead blade
+                float3 albedo = lerp(_Root.rgb, tip, smoothstep(0.0, 0.9, y)) * lerp(0.85, 1.15, i.tint.y) * lerp(0.75, 1.2, bladeR);
+                // Midrib: blades fold along their centre, so one half catches more light.
+                float side = (local - lean * y * y) / max(width, 1e-3);
+                albedo *= lerp(0.78, 1.08, saturate(side * 0.5 + 0.5));
 
                 float2 m = (i.positionWS.xz - _GroundMaskRect.xy) * _GroundMaskRect.zw;
                 float shade = (all(m > 0) && all(m < 1)) ? SAMPLE_TEXTURE2D(_GroundMask, sampler_GroundMask, m).r : 1.0;

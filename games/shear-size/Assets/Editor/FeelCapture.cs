@@ -88,6 +88,14 @@ namespace ShearSize.EditorTools
             Object.DestroyImmediate(hud.gameObject);
             Object.DestroyImmediate(cutterGo);
 
+            // Shader debug views of the overview: wool albedo, then far / uncut / far-lit masks.
+            log.AppendLine($"fleece globals tip {Shader.GetGlobalColor("_FleeceTipG")} deep {Shader.GetGlobalColor("_FleeceDeepG")}");
+            Shader.SetGlobalFloat("_WoolDebug", 1f);
+            Shot(world, rt, dir, "98-debug-albedo", new Vector3(128f, 9f, 64f), new Vector3(104f, 2f, 45f));
+            Shader.SetGlobalFloat("_WoolDebug", 2f);
+            Shot(world, rt, dir, "99-debug-masks", new Vector3(128f, 9f, 64f), new Vector3(104f, 2f, 45f));
+            Shader.SetGlobalFloat("_WoolDebug", 0f);
+
             File.WriteAllText(Path.Combine(dir, "capture.txt"), log.ToString());
             Debug.Log("[capture]\n" + log);
             Object.DestroyImmediate(world.gameObject);

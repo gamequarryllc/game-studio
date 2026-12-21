@@ -238,7 +238,7 @@ namespace ShearSize.EditorTools
             tm.mode.Override(TonemappingMode.Neutral);
             var bloom = profile.Add<Bloom>(true);
             bloom.intensity.Override(0.15f);
-            bloom.threshold.Override(1.1f);
+            bloom.threshold.Override(1.4f); // only sun glints, never sunlit wool
             var grade = profile.Add<ColorAdjustments>(true);
             grade.contrast.Override(14f);
             grade.postExposure.Override(0f);

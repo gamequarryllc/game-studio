@@ -29,6 +29,7 @@ Shader "ShearSize/Wool"
             float _ClipNear;
         CBUFFER_END
         float4 _FleeceTipG, _FleeceDeepG; // globals, set from the Fleece material by WorldBuilder
+        float _WoolDebug;  // capture only: 1 albedo, 2 far/uncut/farLit masks
 
         TEXTURE2D(_WoolCur);  SAMPLER(sampler_WoolCur);
         TEXTURE2D(_WoolOrig); SAMPLER(sampler_WoolOrig);
@@ -85,7 +86,7 @@ Shader "ShearSize/Wool"
             s.ao = 1.0;
             if (withAO)
             {
-                // Height-field AO: a cell below its neighbours darkens (up to 45%).
+                // Height-field AO: a cell below its neighbours darkens (up to 70%), so a snip reads as a hole.
                 float sum = 0;
                 float2 r1 = float2(0.09, 0.09) / _WoolOrigin.z;
                 float2 r2 = float2(0.30, 0.30) / _WoolOrigin.z;
@@ -94,7 +95,7 @@ Shader "ShearSize/Wool"
                 sum += HCur(uv + float2( r2.x, 0)) + HCur(uv + float2(-r2.x, 0));
                 sum += HCur(uv + float2(0,  r2.y)) + HCur(uv + float2(0, -r2.y));
                 float above = sum / 8.0 - s.cur;
-                s.ao = 1.0 - 0.6 * saturate(above / 0.10);
+                s.ao = 1.0 - 0.7 * saturate(above / 0.08);
             }
             return s;
         }
@@ -194,9 +195,9 @@ Shader "ShearSize/Wool"
                 float d = min(max(orig - i.positionWS.y, 0), i.cutDepth + fuzz + 0.035);
                 float3 tipA = Lin(float3(0.700, 0.665, 0.590));   // weathered cream (critic pass: tan read as sand)
                 float3 tipB = Lin(float3(0.600, 0.565, 0.495));
-                float3 lanA = Lin(float3(0.820, 0.765, 0.600));   // lanolin, a little less saturated than the spec
-                float3 lanB = Lin(float3(0.910, 0.875, 0.770));
-                float3 clean = Lin(float3(0.902, 0.875, 0.800));  // #E6DFCC: never brighter, or cuts read as snow
+                float3 lanA = Lin(float3(0.760, 0.705, 0.555));   // lanolin, a little less saturated than the spec
+                float3 lanB = Lin(float3(0.800, 0.765, 0.670));
+                float3 clean = Lin(float3(0.800, 0.775, 0.705));  // brighter blooms in full sun: a snip read as a glowing ball
                 float3 skinC = Lin(float3(0.851, 0.659, 0.596));  // #D9A898
 
                 float3 tip = lerp(tipA, tipB, smoothstep(0.3, 0.8, lock.b));
@@ -254,6 +255,7 @@ Shader "ShearSize/Wool"
                 col += sheen * lerp((ambient + L.color * shadow * 0.5) * occlusion, ambient * 0.8, farLit);
 
                 col = MixFog(col, i.fogFactor);
+                if (_WoolDebug > 0.5) col = _WoolDebug < 1.5 ? albedo : float3(far, uncut, farLit);
                 return half4(col, 1);
             }
             ENDHLSL
