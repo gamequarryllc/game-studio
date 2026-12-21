@@ -55,6 +55,7 @@ namespace ShearSize.Economy
             new UpgradeDef("saddlebags", "Saddlebags", 2_000, 2.0, 10, "dog"),
             new UpgradeDef("baabot", "Baa-bot", 40_000, 2.6, 12, "clippers"),
             new UpgradeDef("botblades", "Baa-bot blades", 25_000, 2.4, 10, "bot"),
+            new UpgradeDef("silo", "Silo", 25_000, 6, 6, "bot"),
         };
 
         public static readonly BuildingDef[] Buildings =
@@ -87,6 +88,18 @@ namespace ShearSize.Economy
         /// <summary>Golden shears: wool is worth 2x after the first sheep, +25% for each further one.</summary>
         public double GoldenMultiplier => Runs == 0 ? 1.0 : 2.0 * (1.0 + 0.25 * (Runs - 1));
         public float GoldenCutMultiplier => Runs == 0 ? 1f : 2f;
+
+        // --- away from the game (economy spec 4, helpers) ----------------------------
+        static readonly int[] SiloSteps = { 10, 15, 20, 30, 40, 50, 60 };
+        /// <summary>Minutes of robot output the silo holds while you are away (none without a bot).</summary>
+        public int SiloMinutes => Level("baabot") == 0 ? 0 : SiloSteps[Math.Min(Level("silo"), SiloSteps.Length - 1)];
+        public double BotWoolPerSecond => Level("baabot") * 5.0 * Math.Pow(1.3, Level("botblades")) * GoldenCutMultiplier;
+        /// <summary>Robots keep working at 40% while you are away, for up to the silo's minutes.</summary>
+        public double AwayWool(double seconds) => BotWoolPerSecond * 0.4 * Math.Min(Math.Max(0, seconds), SiloMinutes * 60.0);
+        public double AwayCoins(double seconds) => Math.Floor(AwayWool(seconds) * ValuePerWool);
+        /// <summary>When the run was last saved, in seconds since 2026 (UTC); kept as a level like the rest.</summary>
+        public int SavedAt { get => Level("savedAt"); set => Levels["savedAt"] = value; }
+        public static int Clock(DateTime utc) => (int)Math.Min(int.MaxValue, Math.Max(0, (utc - new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds));
 
         public void MarkEnded() => Levels["ended"] = 1;
         public void AddPlayTime(int seconds) => Levels["playtime"] = PlaySeconds + seconds;

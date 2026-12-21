@@ -50,6 +50,8 @@ namespace ShearSize.Play
                     var cut = r.ReadBytes(n);
                     game.Restore(state, offers, feet, yaw, pitch, carry, cut);
                 }
+                if (game.State.SavedAt > 0)
+                    game.WelcomeBack(GameState.Clock(DateTime.UtcNow) - game.State.SavedAt);
                 return true;
             }
             catch (Exception e)
@@ -70,6 +72,7 @@ namespace ShearSize.Play
                 using (var w = new BinaryWriter(z))
                 {
                     w.Write(Magic); w.Write(Version);
+                    game.State.SavedAt = GameState.Clock(DateTime.UtcNow);
                     game.State.Write(w);
                     game.Offers.Write(w);
                     var p = game.Player;

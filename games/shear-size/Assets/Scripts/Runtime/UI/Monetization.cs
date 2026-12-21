@@ -173,6 +173,28 @@ namespace ShearSize.UI
             Open(sheet);
         }
 
+        /// <summary>
+        /// The welcome-back card: what the robots sheared while you were away. "Collect" pays it;
+        /// "Double it" (an opt-in ad, free with the licence) pays twice, when the haul is worth it.
+        /// </summary>
+        public void WelcomeBack(double coins, float minutes, int siloMinutes, bool doubleable, Action<double> pay)
+        {
+            string held = minutes > siloMinutes ? $"\nThe silo held the last {siloMinutes} minutes." : "";
+            sheetText.text = $"WELCOME BACK\n\nThe Baa-bots kept shearing for {Mathf.FloorToInt(Mathf.Min(minutes, siloMinutes))} minutes.{held}\n{coins:N0} coins in the silo.";
+            Button collect = null, twice = null;
+            void Cleanup() { Destroy(collect.gameObject); if (twice != null) Destroy(twice.gameObject); Close(sheet); }
+            collect = Btn(sheet, "COLLECT", new Vector2(0.5f, 0), new Vector2(doubleable ? -70 : 0, 28), new Color(1, 1, 1, 0.15f), () => { Cleanup(); pay(coins); });
+            if (doubleable)
+                twice = Btn(sheet, Offers.Licence ? "DOUBLE IT" : "DOUBLE IT (AD)", new Vector2(0.5f, 0), new Vector2(70, 28), Hud.Raddle, () =>
+                {
+                    Cleanup();
+                    if (Offers.Licence) { pay(coins * 2); return; }
+                    busy = true;
+                    Ads.ShowRewarded("haul", ok => { busy = false; pay(ok ? coins * 2 : coins); });
+                });
+            Open(sheet);
+        }
+
         public void Restore(Action<string[]> done) => done(Offers.Licence ? new[] { "licence" } : new string[0]);
 
         void Notice(string text)

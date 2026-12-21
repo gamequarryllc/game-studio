@@ -116,6 +116,20 @@ namespace ShearSize.Play
         Vector3 lastSnip;
         float playClock;
 
+        /// <summary>The Baa-bots' haul from while the game was closed, offered on a card.</summary>
+        public void WelcomeBack(double awaySeconds)
+        {
+            double coins = State.AwayCoins(awaySeconds);
+            if (awaySeconds < 60 || coins < 1) return;
+            double income = Offers.IncomePerSecond;
+            bool doubleable = awaySeconds >= 600 && coins > 60 * income;
+            Shop.WelcomeBack(coins, (float)(awaySeconds / 60.0), State.SiloMinutes, doubleable, paid =>
+            {
+                State.Coins += paid;
+                Shop.Granted?.Invoke(paid);
+            });
+        }
+
         /// <summary>"It grew back": a fresh woolly sheep, golden shears, back at the basket.</summary>
         public void NewGamePlus()
         {

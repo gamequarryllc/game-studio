@@ -125,5 +125,20 @@ namespace ShearSize.Tests
             s.NewGamePlus();
             Assert.AreEqual(2.5 * before, s.ValuePerWool, 1e-9);
         }
+
+        [Test]
+        public void AwayHaulIsFortyPercentOfTheBotsCappedBySilo()
+        {
+            var s = new GameState { Baler = true, Tool = 3 };
+            Assert.AreEqual(0, s.AwayCoins(3600), "no robots, no haul");
+            s.Levels["baabot"] = 2;
+            Assert.AreEqual(10, s.SiloMinutes);
+            // 2 bots x 5 wool/s x 40% = 4 wool/s, for 10 minutes at 2 coins a wool.
+            Assert.AreEqual(4 * 300 * 2, s.AwayCoins(300), 1e-6);
+            Assert.AreEqual(4 * 600 * 2, s.AwayCoins(36000), 1e-6);
+            s.Levels["silo"] = 6;
+            Assert.AreEqual(60, s.SiloMinutes);
+            Assert.AreEqual(4 * 3600 * 2, s.AwayCoins(36000), 1e-6);
+        }
     }
 }
