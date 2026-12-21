@@ -77,14 +77,16 @@ namespace ShearSize.Play
         double helperCredit;
 
         /// <summary>A helper (a sheepdog) drops its load here: same pay as the player's dump.</summary>
-        public void Deposit(double wool)
+        public void Deposit(double wool) => Deposit(wool, Position + Vector3.up * 0.9f);
+
+        public void Deposit(double wool, Vector3 popupAt)
         {
             helperCredit += wool;
             double coins = 0;
             int n = 0;
             while (helperCredit >= 1.0) { helperCredit -= 1.0; coins += State.DumpOne(); n++; }
             if (n > 0) { Sound?.PlayPuff(); if (!State.Baler) Sound?.PlayCoin(0); }
-            if (coins > 0) Popup?.Invoke(Position + Vector3.up * 0.9f, coins);
+            if (coins > 0) Popup?.Invoke(popupAt, coins);
         }
 
                 void UpdateBalerLook()

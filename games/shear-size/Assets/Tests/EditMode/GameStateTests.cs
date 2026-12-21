@@ -80,6 +80,23 @@ namespace ShearSize.Tests
         }
 
         [Test]
+        public void FactoryBuildingsComeInOrderAndMultiplyValue()
+        {
+            var s = new GameState { Coins = 10_000_000, Baler = true, Tool = 3, Carry = 3 };
+            double before = s.ValuePerWool;
+            var g = s.MainGoal();
+            Assert.AreEqual(GameState.GoalKind.Building, g.kind);
+            Assert.AreEqual("Chute 1", g.name);
+            Assert.IsFalse(s.TryBuild("spinning"), "the spinning mill needs the carding shed");
+            Assert.IsTrue(s.TryBuild("carding"));
+            Assert.AreEqual(before * 2, s.ValuePerWool, 1e-9);
+            Assert.IsTrue(s.TryBuild("spinning"));
+            Assert.AreEqual(before * 6, s.ValuePerWool, 1e-9);
+            Assert.IsTrue(s.BuyMainGoal(), "chute 1 next");
+            Assert.IsTrue(s.Owns("chute1"));
+        }
+
+        [Test]
         public void BuyerContractRaisesWoolValueByHalf()
         {
             var s = new GameState { Coins = 10_000, Baler = true };

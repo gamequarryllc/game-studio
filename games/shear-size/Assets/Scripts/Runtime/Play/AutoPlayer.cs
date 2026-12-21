@@ -118,11 +118,18 @@ namespace ShearSize.Play
                 case Mode.Return:
                 {
                     walkTime += dt;
-                    var flat = new Vector3(Basket.Position.x - p.Feet.x, 0, Basket.Position.z - p.Feet.z);
+                    // The nearest dump point: the basket or a chute top.
+                    var dump = Basket.Position; float best = float.MaxValue;
+                    foreach (var d in Game.Chutes.DumpPoints())
+                    {
+                        float dd = (new Vector2(d.x - p.Feet.x, d.z - p.Feet.z)).sqrMagnitude;
+                        if (dd < best) { best = dd; dump = d; }
+                    }
+                    var flat = new Vector3(dump.x - p.Feet.x, 0, dump.z - p.Feet.z);
                     p.Yaw = Mathf.MoveTowardsAngle(p.Yaw, Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg, 360f * dt);
                     p.Pitch = Mathf.MoveTowards(p.Pitch, 0f, 90f * dt);
                     Game.Input.Move = new Vector2(0f, flat.magnitude > 0.8f ? 1f : 0f);
-                    if (Game.Basket.PlayerInRing) mode = Mode.Dump;
+                    if (Game.Basket.PlayerInRing || flat.magnitude < 1.2f) mode = Mode.Dump;
                     break;
                 }
 

@@ -23,6 +23,7 @@ namespace ShearSize.Play
         public Monetization Shop { get; private set; }
         public Dogs Dogs { get; private set; }
         public BaaBots Bots { get; private set; }
+        public Chutes Chutes { get; private set; }
 
         public static Game Start(WorldBuilder world)
         {
@@ -53,6 +54,8 @@ namespace ShearSize.Play
             g.Dogs.State = g.State; g.Dogs.Cutter = g.Cutter; g.Dogs.Player = g.Player; g.Dogs.Basket = g.Basket; g.Dogs.Sound = g.Sound;
             g.Bots = BaaBots.Create(go.transform);
             g.Bots.State = g.State; g.Bots.Field = world.Field; g.Bots.Player = g.Player;
+            g.Chutes = Chutes.Create(go.transform);
+            g.Chutes.State = g.State; g.Chutes.Cutter = g.Cutter; g.Chutes.Player = g.Player; g.Chutes.Basket = g.Basket; g.Chutes.Sound = g.Sound;
             g.Hud = Hud.Create(g.State, g.Cutter);
             g.Basket.Popup = (p, coins) => g.Hud.Popup(p, coins, world.Camera);
             g.Hud.Bought = () => { g.Sound.PlayShing(); Haptics.Play(Haptics.Purchase); };

@@ -20,6 +20,18 @@ namespace ShearSize.Play
         public Vector3 Feet;
         public float SpeedMultiplier = 1f; // Boots
         public float CutSpeedCap = float.PositiveInfinity; // stripe tools slow the walk in thick wool
+        /// <summary>While riding a chute or its tow rope, something else moves the feet.</summary>
+        public bool Riding;
+
+        /// <summary>Moves the feet along a ride (chutes): looks along the way, no walking.</summary>
+        public void Ride(Vector3 feet, Vector3 along)
+        {
+            Feet = feet; feetY = feet.y;
+            if (along.sqrMagnitude > 1e-4f) Yaw = Mathf.MoveTowardsAngle(Yaw, Mathf.Atan2(along.x, along.z) * Mathf.Rad2Deg, 240f * Time.deltaTime);
+            Pitch = Mathf.MoveTowards(Pitch, -6f, 40f * Time.deltaTime);
+            velocity = Vector3.zero;
+            Apply();
+        }
 
         Vector3 velocity;
         float eye = EyeHeight, feetY, strafeBlend, bobPhase;
@@ -44,6 +56,7 @@ namespace ShearSize.Play
 
         void Update()
         {
+            if (Riding) return;
             float dt = Time.deltaTime;
             var move = Input != null ? Input.Move : Vector2.zero;
             var look = Input != null ? Input.Look : Vector2.zero;

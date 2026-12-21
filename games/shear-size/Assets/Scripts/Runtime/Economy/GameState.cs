@@ -13,6 +13,14 @@ namespace ShearSize.Economy
         public double CostAt(int level) => Math.Round(Base * Math.Pow(Growth, level));
     }
 
+    /// <summary>A one-off buy (economy spec 4): chutes, the factory ring, the sweater.</summary>
+    public sealed class BuildingDef
+    {
+        public string Id, Name, Requires; public double Cost, ValueMultiplier;
+        public BuildingDef(string id, string name, double cost, double mult = 1, string requires = null)
+        { Id = id; Name = name; Cost = cost; ValueMultiplier = mult; Requires = requires; }
+    }
+
     public sealed class CarryDef
     {
         public string Name; public double Cost; public float Capacity;
@@ -48,6 +56,41 @@ namespace ShearSize.Economy
             new UpgradeDef("baabot", "Baa-bot", 40_000, 2.6, 12, "clippers"),
             new UpgradeDef("botblades", "Baa-bot blades", 25_000, 2.4, 10, "bot"),
         };
+
+        public static readonly BuildingDef[] Buildings =
+        {
+            new BuildingDef("chute1", "Chute 1", 100_000),
+            new BuildingDef("carding", "Carding shed", 300_000, 2),
+            new BuildingDef("chute2", "Chute 2", 1_500_000, 1, "chute1"),
+            new BuildingDef("spinning", "Spinning mill", 2_000_000, 3, "carding"),
+            new BuildingDef("chute3", "Chute 3", 15_000_000, 1, "chute2"),
+            new BuildingDef("loom", "Loom hall", 25_000_000, 3, "spinning"),
+            new BuildingDef("knitting", "Knitting works", 150_000_000, 4, "loom"),
+            new BuildingDef("sweater_back", "Sweater: back", 400_000_000, 1, "knitting"),
+            new BuildingDef("chute4", "Chute 4", 600_000_000, 1, "chute3"),
+            new BuildingDef("sweater_front", "Sweater: front", 800_000_000, 1, "sweater_back"),
+            new BuildingDef("sweater_left", "Sweater: left sleeve", 1_200_000_000, 1, "sweater_front"),
+            new BuildingDef("sweater_right", "Sweater: right sleeve", 1_600_000_000, 1, "sweater_left"),
+            new BuildingDef("sweater_collar", "Sweater: collar and cuffs", 2_000_000_000, 1, "sweater_right"),
+        };
+
+        /// <summary>Buildings are kept as levels named "b:id", so saves need no new field.</summary>
+        public bool Owns(string id) => Level("b:" + id) > 0;
+        public bool CanBuild(BuildingDef b) => !Owns(b.Id) && (b.Requires == null || Owns(b.Requires)) && Baler;
+        public bool SweaterDone => Owns("sweater_collar");
+        public double FactoryMultiplier
+        {
+            get { double m = 1; foreach (var b in Buildings) if (Owns(b.Id)) m *= b.ValueMultiplier; return m; }
+        }
+
+        public bool TryBuild(string id)
+        {
+            var b = Array.Find(Buildings, x => x.Id == id);
+            if (b == null || !CanBuild(b) || Coins < b.Cost) return false;
+            Coins -= b.Cost;
+            Levels["b:" + id] = 1;
+            return true;
+        }
 
         public double Coins;
         public double Shorn;          // wool cut so far, all time
@@ -91,7 +134,7 @@ namespace ShearSize.Economy
         public float CarryCapacity => Carries[Carry].Capacity * (1f + 0.20f * Level("stitching"));
         public float WalkMultiplier => 1f + 0.06f * Level("boots");
         public double BoostMultiplier = 1.0; // Market day and the licence (Offers)
-        public double ValuePerWool => (Baler ? 2.0 : 1.0) * (1.0 + 0.10 * Level("lanolin")) * Math.Pow(1.5, Level("contract")) * BoostMultiplier;
+        public double ValuePerWool => (Baler ? 2.0 : 1.0) * (1.0 + 0.10 * Level("lanolin")) * Math.Pow(1.5, Level("contract")) * FactoryMultiplier * BoostMultiplier;
         /// <summary>Sheepdogs (economy spec 4, helpers) and what each carries.</summary>
         public int Dogs => Level("sheepdog");
         public float DogLoad => 60f * (float)Math.Pow(1.4, Level("saddlebags"));
@@ -216,7 +259,7 @@ namespace ShearSize.Economy
 
         // --- the goal chip -------------------------------------------------------
 
-        public enum GoalKind { Tool, Carry, Baler, None }
+        public enum GoalKind { Tool, Carry, Baler, Building, None }
 
         /// <summary>The cheapest unowned tool, carry tier or baler (feel spec 6).</summary>
         public (GoalKind kind, string name, double cost) MainGoal()
@@ -225,6 +268,7 @@ namespace ShearSize.Economy
             if (Tool + 1 < PrototypeTools) Consider(ref best, GoalKind.Tool, ToolCatalog.All[Tool + 1].Name, ToolCatalog.All[Tool + 1].Cost);
             if (Carry + 1 < Carries.Length) Consider(ref best, GoalKind.Carry, Carries[Carry + 1].Name, Carries[Carry + 1].Cost);
             if (!Baler) Consider(ref best, GoalKind.Baler, "Baler", BalerCost);
+            foreach (var b in Buildings) if (CanBuild(b)) Consider(ref best, GoalKind.Building, b.Name, b.Cost);
             return best;
         }
 
@@ -251,6 +295,11 @@ namespace ShearSize.Economy
                 case GoalKind.Tool: return TryBuyNextTool();
                 case GoalKind.Carry: return TryBuyNextCarry();
                 case GoalKind.Baler: return TryBuyBaler();
+                case GoalKind.Building:
+                {
+                    var b = Array.Find(Buildings, x => x.Name == g.name);
+                    return b != null && TryBuild(b.Id);
+                }
                 default: return false;
             }
         }
