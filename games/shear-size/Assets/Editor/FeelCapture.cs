@@ -76,6 +76,18 @@ namespace ShearSize.EditorTools
             Shot(world, rt, dir, "10-tool", new Vector3(118.2f, 1.0f, 50.6f), new Vector3(116.4f, 0.3f, 48.9f));
             Object.DestroyImmediate(tool.gameObject);
 
+            // The HUD over the opening view: 12 coins, 3 of 5 carried, whetstone affordable.
+            var state = new ShearSize.Economy.GameState { Coins = 12, Shorn = 140 };
+            var cutterGo = new GameObject("CaptureCutter");
+            var cutter = cutterGo.AddComponent<ShearSize.Play.Cutter>();
+            cutter.Carry = 3; cutter.CarryCap = 5;
+            var hud = ShearSize.UI.Hud.Create(state, cutter, cam);
+            hud.Refresh();
+            Canvas.ForceUpdateCanvases();
+            Shot(world, rt, dir, "11-hud", new Vector3(120.4f, 1.65f, 50.6f), new Vector3(116.5f, 0.6f, 47.0f));
+            Object.DestroyImmediate(hud.gameObject);
+            Object.DestroyImmediate(cutterGo);
+
             File.WriteAllText(Path.Combine(dir, "capture.txt"), log.ToString());
             Debug.Log("[capture]\n" + log);
             Object.DestroyImmediate(world.gameObject);

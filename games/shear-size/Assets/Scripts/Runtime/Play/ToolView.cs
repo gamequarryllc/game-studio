@@ -13,6 +13,7 @@ namespace ShearSize.Play
         static readonly Vector3 Rest = new Vector3(0.12f, -0.10f, 0.30f);
         public Cutter Cutter;
         public bool InReach;
+        int shownTool = -1;
 
         Transform pivot, bladeA, bladeB;
         float snipT = -1f, lower, swayYaw, swayPitch, swayVelYaw, swayVelPitch;
@@ -86,6 +87,12 @@ namespace ShearSize.Play
         {
             float dt = Time.deltaTime;
             var cam = transform.parent;
+            if (Cutter != null && Cutter.ToolIndex != shownTool)
+            {
+                // Placeholder until the Blender models: the same scissors, larger per tool.
+                shownTool = Cutter.ToolIndex;
+                pivot.localScale = Vector3.one * (shownTool == 0 ? 1.5f : shownTool == 1 ? 2.3f : 3.0f);
+            }
 
             // Snip timeline.
             float open = 1f, lunge = 0f, kick = 0f;

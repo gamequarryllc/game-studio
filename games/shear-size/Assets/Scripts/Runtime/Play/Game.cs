@@ -1,3 +1,5 @@
+using ShearSize.Economy;
+using ShearSize.UI;
 using ShearSize.World;
 using UnityEngine;
 
@@ -14,6 +16,9 @@ namespace ShearSize.Play
         public Tufts Tufts { get; private set; }
         public SoundKit Sound { get; private set; }
         public CarryView Carry { get; private set; }
+        public GameState State { get; private set; }
+        public Basket Basket { get; private set; }
+        public Hud Hud { get; private set; }
 
         public static Game Start(WorldBuilder world)
         {
@@ -36,8 +41,16 @@ namespace ShearSize.Play
             g.Sound = SoundKit.Create(go.transform);
             g.Carry = CarryView.Create(world.Camera.transform, g.Cutter);
             g.Tufts.Collected += () => { g.Sound.PlayPuff(); g.Carry.Bump(); };
+            g.State = new GameState();
+            g.Basket = go.AddComponent<Basket>();
+            g.Basket.State = g.State; g.Basket.Cutter = g.Cutter; g.Basket.Player = g.Player; g.Basket.Sound = g.Sound;
+            g.Basket.Init();
+            g.Hud = Hud.Create(g.State, g.Cutter);
+            g.Basket.Popup = (p, coins) => g.Hud.Popup(p, coins, world.Camera);
+            g.Hud.Bought = () => { g.Sound.PlayShing(); Haptics.Play(Haptics.Purchase); };
             g.Cutter.Snipped += (p, wool, layer) =>
             {
+                g.State.Shorn += wool;
                 g.Tufts.Burst(p, layer, 1f);
                 g.Sound.PlaySnip(g.Cutter.ToolIndex);
                 Haptics.Play(Haptics.SnipFor(g.Cutter.ToolIndex));
@@ -49,6 +62,16 @@ namespace ShearSize.Play
             var toHoof = new Vector3(115f - 121f, 0f, 45f - 50f);
             g.Player.Place(start, Quaternion.LookRotation(toHoof).eulerAngles.y, 10f);
             return g;
+        }
+
+        void Update()
+        {
+            if (State == null) return;
+            // The economy drives the tool, the carry and the walk.
+            Cutter.ToolIndex = State.Tool;
+            Cutter.CarryCap = State.CarryCapacity;
+            Cutter.SnipRateBonus = State.CutRateMultiplier;
+            Player.SpeedMultiplier = State.WalkMultiplier;
         }
     }
 }

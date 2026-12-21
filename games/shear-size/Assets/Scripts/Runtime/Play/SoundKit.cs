@@ -32,6 +32,7 @@ namespace ShearSize.Play
             clips["shears"] = Variants(v => Snip(0.26f, 600f, 3500f, 0.6f, v));
             clips["pff"] = Variants(v => Puff(v));
             clips["coin"] = Variants(v => Clink(v));
+            clips["shing"] = Variants(v => Snip(0.35f, 2500f, 9000f, 1.0f, v));
             for (int i = 0; i < 8; i++) { var s = gameObject.AddComponent<AudioSource>(); s.playOnAwake = false; pool.Add(s); }
             bed = gameObject.AddComponent<AudioSource>();
             bed.clip = Wind(); bed.loop = true; bed.volume = 0.35f; bed.Play();
@@ -53,6 +54,7 @@ namespace ShearSize.Play
         }
 
         public void PlayPuff() => Play("pff", 1f, 0.25f);
+        public void PlayShing() => Play("shing", 1.1f, 0.7f);
 
         /// <summary>Coin clink; pitch climbs a semitone per coin in a dump, capped at an octave.</summary>
         public void PlayCoin(int index) => Play("coin", Mathf.Pow(2f, Mathf.Min(12, index) / 12f), 0.5f);

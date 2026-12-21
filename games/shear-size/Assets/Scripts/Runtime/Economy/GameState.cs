@@ -1,0 +1,178 @@
+using System;
+using System.Collections.Generic;
+
+namespace ShearSize.Economy
+{
+    /// <summary>An upgrade line: the next level costs base × growth^level (economy spec 4).</summary>
+    public sealed class UpgradeDef
+    {
+        public string Id, Name; public double Base, Growth; public int Max; public string Unlock;
+        public UpgradeDef(string id, string name, double b, double g, int max, string unlock = null)
+        { Id = id; Name = name; Base = b; Growth = g; Max = max; Unlock = unlock; }
+        public double CostAt(int level) => Math.Round(Base * Math.Pow(Growth, level));
+    }
+
+    public sealed class CarryDef
+    {
+        public string Name; public double Cost; public float Capacity;
+        public CarryDef(string n, double c, float cap) { Name = n; Cost = c; Capacity = cap; }
+    }
+
+    /// <summary>
+    /// The whole economy as plain data, so it can be tested and simulated without
+    /// a scene. Coins are the one currency; wool is what you carry.
+    /// </summary>
+    public sealed class GameState
+    {
+        public const double TotalWool = 5_475_200;
+        public const double BalerCost = 120;
+
+        public static readonly CarryDef[] Carries =
+        {
+            new CarryDef("Pockets", 0, 5), new CarryDef("Sack", 30, 25),
+            new CarryDef("Backpack", 2_000, 120), new CarryDef("Wheelbarrow", 150_000, 600),
+        };
+
+        public static readonly UpgradeDef[] Upgrades =
+        {
+            new UpgradeDef("whetstone", "Whetstone", 5, 1.9, 25),
+            new UpgradeDef("stitching", "Stitching", 6, 1.9, 15),
+            new UpgradeDef("boots", "Boots", 20, 2.5, 10),
+            new UpgradeDef("lanolin", "Lanolin wash", 40, 1.45, 50, "baler"),
+            new UpgradeDef("press", "Baler press", 150, 2.2, 16, "baler"),
+            new UpgradeDef("truck", "Bigger truck", 200, 2.2, 16, "baler"),
+        };
+
+        public double Coins;
+        public double Shorn;          // wool cut so far, all time
+        public int Tool;              // highest tool owned (tools are bought in order)
+        public int Carry;             // carry tier
+        public bool Baler;
+        public double Pile, Pressed;  // baler: wool waiting, wool pressed into bales
+        public float TruckTimer;
+        public readonly Dictionary<string, int> Levels = new Dictionary<string, int>();
+
+        public event Action<double> Paid; // coins paid in
+
+        public int Level(string id) => Levels.TryGetValue(id, out var l) ? l : 0;
+
+        public float CutRateMultiplier => 1f + 0.10f * Level("whetstone");
+        public float CarryCapacity => Carries[Carry].Capacity * (1f + 0.20f * Level("stitching"));
+        public float WalkMultiplier => 1f + 0.06f * Level("boots");
+        public double ValuePerWool => (Baler ? 2.0 : 1.0) * (1.0 + 0.10 * Level("lanolin"));
+        public double PressRate => 8.0 * Math.Pow(1.6, Level("press"));
+        public double TruckLoad => 200.0 * Math.Pow(1.6, Level("truck"));
+        public double WoollyPercent => Math.Max(0, 100.0 * (TotalWool - Shorn) / TotalWool);
+
+        public bool Unlocked(UpgradeDef u) => u.Unlock == null || (u.Unlock == "baler" && Baler);
+        public bool Maxed(UpgradeDef u) => Level(u.Id) >= u.Max;
+        public double NextCost(UpgradeDef u) => u.CostAt(Level(u.Id));
+
+        public bool TryBuyUpgrade(string id)
+        {
+            var u = Array.Find(Upgrades, x => x.Id == id);
+            if (u == null || !Unlocked(u) || Maxed(u)) return false;
+            double c = NextCost(u);
+            if (Coins < c) return false;
+            Coins -= c;
+            Levels[id] = Level(id) + 1;
+            return true;
+        }
+
+        /// <summary>The prototype's tools: nail scissors, kitchen scissors, hand shears (clippers later).</summary>
+        public const int PrototypeTools = 3;
+
+        public bool TryBuyNextTool()
+        {
+            if (Tool + 1 >= PrototypeTools) return false;
+            double c = ToolCatalog.All[Tool + 1].Cost;
+            if (Coins < c) return false;
+            Coins -= c; Tool++;
+            return true;
+        }
+
+        public bool TryBuyNextCarry()
+        {
+            if (Carry + 1 >= Carries.Length) return false;
+            double c = Carries[Carry + 1].Cost;
+            if (Coins < c) return false;
+            Coins -= c; Carry++;
+            return true;
+        }
+
+        public bool TryBuyBaler()
+        {
+            if (Baler || Coins < BalerCost) return false;
+            Coins -= BalerCost; Baler = true;
+            return true;
+        }
+
+        /// <summary>One wool lands in the basket (or on the baler's pile).</summary>
+        public double DumpOne()
+        {
+            if (Baler) { Pile += 1; return 0; }
+            double v = ValuePerWool;
+            Coins += v;
+            Paid?.Invoke(v);
+            return v;
+        }
+
+        /// <summary>Baler and truck: the pile is pressed at the press rate; a truck every 20 s pays for up to its load.</summary>
+        public double Tick(float dt)
+        {
+            if (!Baler) return 0;
+            double press = Math.Min(Pile, PressRate * dt);
+            Pile -= press; Pressed += press;
+            TruckTimer += dt;
+            if (TruckTimer < 20f) return 0;
+            TruckTimer -= 20f;
+            double load = Math.Min(Pressed, TruckLoad);
+            Pressed -= load;
+            double pay = load * ValuePerWool;
+            Coins += pay;
+            if (pay > 0) Paid?.Invoke(pay);
+            return pay;
+        }
+
+        // --- the goal chip -------------------------------------------------------
+
+        public enum GoalKind { Tool, Carry, Baler, None }
+
+        /// <summary>The cheapest unowned tool, carry tier or baler (feel spec 6).</summary>
+        public (GoalKind kind, string name, double cost) MainGoal()
+        {
+            var best = (GoalKind.None, "", double.MaxValue);
+            if (Tool + 1 < PrototypeTools) Consider(ref best, GoalKind.Tool, ToolCatalog.All[Tool + 1].Name, ToolCatalog.All[Tool + 1].Cost);
+            if (Carry + 1 < Carries.Length) Consider(ref best, GoalKind.Carry, Carries[Carry + 1].Name, Carries[Carry + 1].Cost);
+            if (!Baler) Consider(ref best, GoalKind.Baler, "Baler", BalerCost);
+            return best;
+        }
+
+        static void Consider(ref (GoalKind, string, double) best, GoalKind k, string n, double c)
+        {
+            if (c < best.Item3) best = (k, n, c);
+        }
+
+        /// <summary>The cheapest upgrade you can afford right now, if any (the chip's second line).</summary>
+        public UpgradeDef AffordableUpgrade()
+        {
+            UpgradeDef best = null;
+            foreach (var u in Upgrades)
+                if (Unlocked(u) && !Maxed(u) && NextCost(u) <= Coins && (best == null || NextCost(u) < NextCost(best)))
+                    best = u;
+            return best;
+        }
+
+        public bool BuyMainGoal()
+        {
+            var g = MainGoal();
+            switch (g.kind)
+            {
+                case GoalKind.Tool: return TryBuyNextTool();
+                case GoalKind.Carry: return TryBuyNextCarry();
+                case GoalKind.Baler: return TryBuyBaler();
+                default: return false;
+            }
+        }
+    }
+}

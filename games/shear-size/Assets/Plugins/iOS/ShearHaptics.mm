@@ -14,7 +14,7 @@ static void EnsureEngine(void)
     engine = [[CHHapticEngine alloc] initAndReturnError:&err];
     if (err != nil) { engine = nil; return; }
     engine.playsHapticsOnly = YES;
-    engine.isAutoShutdownEnabled = YES;
+    engine.autoShutdownEnabled = YES;
     __weak CHHapticEngine *weakEngine = engine;
     engine.resetHandler = ^{ [weakEngine startAndReturnError:nil]; };
     [engine startAndReturnError:nil];

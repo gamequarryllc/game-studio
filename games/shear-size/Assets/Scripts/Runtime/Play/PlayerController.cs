@@ -18,6 +18,7 @@ namespace ShearSize.Play
         public float Yaw, Pitch = 10f;
         public float StoopTarget = EyeHeight; // set by the cutter
         public Vector3 Feet;
+        public float SpeedMultiplier = 1f; // Boots
 
         Vector3 velocity;
         float eye = EyeHeight, feetY, strafeBlend, bobPhase;
@@ -54,7 +55,7 @@ namespace ShearSize.Play
 
             var fwd = Quaternion.Euler(0, Yaw, 0) * Vector3.forward;
             var right = Quaternion.Euler(0, Yaw, 0) * Vector3.right;
-            float speed = WalkSpeed * (WoolUnderfoot(Feet.x, Feet.z) > 0.15f ? 0.8f : 1f);
+            float speed = WalkSpeed * SpeedMultiplier * (WoolUnderfoot(Feet.x, Feet.z) > 0.15f ? 0.8f : 1f);
             var wish = (fwd * move.y + right * move.x * strafeBlend) * speed;
             float accel = wish.sqrMagnitude > velocity.sqrMagnitude ? 1f / 0.15f : 1f / 0.1f;
             velocity = Vector3.MoveTowards(velocity, wish, speed * accel * dt);
