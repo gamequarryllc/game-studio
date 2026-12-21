@@ -11,6 +11,9 @@ namespace ShearSize.Play
         public PlayerController Player { get; private set; }
         public Cutter Cutter { get; private set; }
         public ToolView Tool { get; private set; }
+        public Tufts Tufts { get; private set; }
+        public SoundKit Sound { get; private set; }
+        public CarryView Carry { get; private set; }
 
         public static Game Start(WorldBuilder world)
         {
@@ -29,6 +32,18 @@ namespace ShearSize.Play
             g.Tool = ToolView.Create(world.Camera.transform, Resources.Load<Material>("Materials/Steel"));
             g.Tool.Cutter = g.Cutter;
             g.Cutter.View = g.Tool;
+            g.Tufts = Tufts.Create(go.transform, world.Field, world.Camera.transform);
+            g.Sound = SoundKit.Create(go.transform);
+            g.Carry = CarryView.Create(world.Camera.transform, g.Cutter);
+            g.Tufts.Collected += () => { g.Sound.PlayPuff(); g.Carry.Bump(); };
+            g.Cutter.Snipped += (p, wool, layer) =>
+            {
+                g.Tufts.Burst(p, layer, 1f);
+                g.Sound.PlaySnip(g.Cutter.ToolIndex);
+                Haptics.Play(Haptics.SnipFor(g.Cutter.ToolIndex));
+            };
+            world.Camera.gameObject.AddComponent<AudioListener>();
+
             // Feel spec 1: start on the meadow beside the basket, facing the left hoof.
             var start = new Vector3(121f, 0f, 50f);
             var toHoof = new Vector3(115f - 121f, 0f, 45f - 50f);

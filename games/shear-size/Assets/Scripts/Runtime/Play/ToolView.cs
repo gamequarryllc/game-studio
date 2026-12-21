@@ -10,7 +10,7 @@ namespace ShearSize.Play
     /// </summary>
     public sealed class ToolView : MonoBehaviour
     {
-        static readonly Vector3 Rest = new Vector3(0.16f, -0.13f, 0.42f);
+        static readonly Vector3 Rest = new Vector3(0.12f, -0.10f, 0.30f);
         public Cutter Cutter;
         public bool InReach;
 
@@ -26,7 +26,8 @@ namespace ShearSize.Play
             var v = root.gameObject.AddComponent<ToolView>();
             v.pivot = new GameObject("Scissors").transform;
             v.pivot.SetParent(root, false);
-            v.pivot.localRotation = Quaternion.Euler(10f, -20f, 0f);
+            v.pivot.localRotation = Quaternion.Euler(-12f, -48f, 62f);
+            v.pivot.localScale = Vector3.one * 1.5f;
             v.bladeA = Half(v.pivot, steel, 1f);
             v.bladeB = Half(v.pivot, steel, -1f);
             var screw = Part(PrimitiveType.Cylinder, v.pivot, steel, Vector3.zero, new Vector3(0.008f, 0.004f, 0.008f));
