@@ -191,8 +191,8 @@ Shader "ShearSize/Wool"
 
                 // Depth below the original tip decides the layer.
                 float d = min(max(orig - i.positionWS.y, 0), i.cutDepth + fuzz + 0.035);
-                float3 tipA = Lin(float3(0.557, 0.529, 0.471));   // #8E8778
-                float3 tipB = Lin(float3(0.435, 0.400, 0.341));   // #6F6657
+                float3 tipA = Lin(float3(0.760, 0.730, 0.660));   // weathered cream (critic pass: tan read as sand)
+                float3 tipB = Lin(float3(0.620, 0.585, 0.520));
                 float3 lanA = Lin(float3(0.820, 0.765, 0.600));   // lanolin, a little less saturated than the spec
                 float3 lanB = Lin(float3(0.910, 0.875, 0.770));
                 float3 clean = Lin(float3(0.902, 0.875, 0.800));  // #E6DFCC: never brighter, or cuts read as snow

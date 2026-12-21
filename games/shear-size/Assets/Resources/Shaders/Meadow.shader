@@ -99,7 +99,7 @@ Shader "ShearSize/Meadow"
                 // The CC0 texture is a dry upland; recolour it to the grass cards' summer green
                 // so the 40 m edge of the instanced grass disappears.
                 float lum = dot(grass, float3(0.3, 0.59, 0.11));
-                grass = lerp(grass, lum * float3(0.52, 0.80, 0.22), 0.85);
+                grass = lerp(grass, lum * float3(0.26, 0.50, 0.09), 0.9); // about sRGB (70, 96, 40) under the grass
                 grass *= _GrassTint.rgb * lerp(0.82, 1.12, macro);
                 grass = lerp(grass, grass * float3(0.78, 0.8, 0.62), trample * 0.7);
                 float mudN = saturate(mudMask + (FleeceNoise3(float3(p.xz * 0.9, 1)) - 0.5) * 0.8 * mudMask);

@@ -5,10 +5,10 @@ Shader "ShearSize/Face"
 {
     Properties
     {
-        _HairColor ("Face hair", Color) = (0.019, 0.016, 0.014, 1)
+        _HairColor ("Face hair", Color) = (0.048, 0.039, 0.034, 1)
         _WoolTip ("Wool tip", Color) = (0.60, 0.55, 0.46, 1)
         _WoolDeep ("Wool deep", Color) = (0.53, 0.49, 0.41, 1)
-        _EarGlow ("Ear glow", Color) = (0.55, 0.16, 0.12, 1)
+        _EarGlow ("Ear glow", Color) = (0.55, 0.25, 0.21, 1)
     }
     SubShader
     {
@@ -89,7 +89,7 @@ Shader "ShearSize/Face"
                 float3 col = albedo * (L.color * L.shadowAttenuation * wrapped + ambient) * occlusion;
                 // Hair sheen: a soft rim that catches the sky, strongest on the black hair.
                 float rim = pow(1.0 - saturate(dot(n, V)), 3.0);
-                col += rim * (0.10 * black + 0.05) * ambient * occlusion;
+                col += rim * (0.25 * black + 0.05) * float3(0.26, 0.24, 0.22) * occlusion;
                 // Damp nose: a tight highlight on the muzzle cavity surroundings.
                 float3 H = normalize(L.direction + V);
                 col += pow(saturate(dot(n, H)), 80.0) * 0.25 * black * L.color * L.shadowAttenuation * (1.0 - w);

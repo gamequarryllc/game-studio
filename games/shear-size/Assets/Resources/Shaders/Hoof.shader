@@ -6,10 +6,10 @@ Shader "ShearSize/Hoof"
 {
     Properties
     {
-        _HornColor ("Horn", Color) = (0.032, 0.024, 0.018, 1)
-        _StreakColor ("Streak", Color) = (0.11, 0.085, 0.06, 1)
+        _HornColor ("Horn", Color) = (0.034, 0.027, 0.021, 1)
+        _StreakColor ("Streak", Color) = (0.117, 0.088, 0.054, 1)
         _MudColor ("Mud", Color) = (0.075, 0.06, 0.04, 1)
-        _Smoothness ("Smoothness", Float) = 0.5
+        _Smoothness ("Smoothness", Float) = 0.38
     }
     SubShader
     {
@@ -108,7 +108,8 @@ Shader "ShearSize/Hoof"
                 float ggx = a2 / (3.14159 * d * d + 1e-4);
                 float fres = 0.04 + 0.96 * pow(1.0 - saturate(dot(n, V)), 5.0);
                 float3 spec = ggx * 0.04 * L.color * ndl * L.shadowAttenuation * 0.25;
-                float3 env = GlossyEnvironmentReflection(reflect(-V, n), 1.0 - smooth, occlusion) * fres * 0.35;
+                float3 envRaw = GlossyEnvironmentReflection(reflect(-V, n), 1.0 - smooth, occlusion);
+                float3 env = dot(envRaw, float3(0.3, 0.59, 0.11)) * float3(0.9, 0.86, 0.8) * fres * 0.35; // neutral, no blue sheen
                 float3 ambient = SampleSH(n);
                 float3 col = albedo * (L.color * L.shadowAttenuation * ndl + ambient) * occlusion + spec + env;
                 col = MixFog(col, i.fogFactor);

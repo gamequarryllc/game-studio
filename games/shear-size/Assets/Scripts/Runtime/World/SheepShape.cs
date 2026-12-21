@@ -138,6 +138,8 @@ namespace ShearSize.World
             float slow = Mathf.PerlinNoise(x * 0.11f + 31.7f, z * 0.11f + 7.3f) * 2f - 1f;
             float roll = Mathf.PerlinNoise(x * 2f + 101.3f, z * 2f + 55.1f) * 2f - 1f;
             float w = d * (1f + 0.15f * slow) + 0.025f * roll;
+            // The ring round the hoof is no torus: its height wanders ±40% over 1.5 m.
+            if (region == Region.HoofFringe) w *= 1f + 0.4f * (Mathf.PerlinNoise(x * 0.67f + 13.1f, z * 0.67f + 4.2f) * 2f - 1f);
             // Soft edge where the fleece meets the meadow or the hoof.
             float edge = region == Region.Body || region == Region.OtherLegs ? Smooth(Mathf.Clamp01(Skin(x, z) / 1.5f)) : EdgeFade(x, z);
             if (fine && w > 0.12f) w += 0.05f * Lumps(x, z) - 0.035f;

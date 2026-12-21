@@ -5,9 +5,9 @@ Shader "ShearSize/Grass"
 {
     Properties
     {
-        _Root ("Root", Color) = (0.035, 0.05, 0.015, 1)
-        _Tip ("Tip", Color) = (0.15, 0.23, 0.055, 1)
-        _Dry ("Dry tip", Color) = (0.34, 0.31, 0.15, 1)
+        _Root ("Root", Color) = (0.019, 0.042, 0.008, 1)
+        _Tip ("Tip", Color) = (0.19, 0.30, 0.048, 1)
+        _Dry ("Dry tip", Color) = (0.35, 0.31, 0.10, 1)
     }
     SubShader
     {

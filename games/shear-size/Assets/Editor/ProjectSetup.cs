@@ -92,8 +92,8 @@ namespace ShearSize.EditorTools
             urp.supportsHDR = true;
             urp.msaaSampleCount = 2;
             urp.renderScale = 0.8f;
-            urp.shadowDistance = 25f;
-            urp.shadowCascadeCount = 2;
+            urp.shadowDistance = 80f;
+            urp.shadowCascadeCount = 4;
             urp.shadowDepthBias = 1f;
             urp.shadowNormalBias = 1.5f;
             var so = new SerializedObject(urp);
@@ -123,8 +123,8 @@ namespace ShearSize.EditorTools
             var lit = Shader.Find("Universal Render Pipeline/Lit");
             MeadowMaterial();
             var fleece = ShaderMaterial("Fleece", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/FleeceFar.shader"));
-            fleece.SetColor("_TipColor", new Color(0.60f, 0.55f, 0.46f));
-            fleece.SetColor("_DeepColor", new Color(0.53f, 0.49f, 0.41f));
+            fleece.SetColor("_TipColor", new Color(0.70f, 0.66f, 0.57f));
+            fleece.SetColor("_DeepColor", new Color(0.50f, 0.46f, 0.40f));
             fleece.SetFloat("_BumpStrength", 1.8f);
             ShaderMaterial("Hoof", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Hoof.shader"));
             ShaderMaterial("Grass", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Grass.shader")).enableInstancing = true;
@@ -240,8 +240,8 @@ namespace ShearSize.EditorTools
             bloom.intensity.Override(0.15f);
             bloom.threshold.Override(1.1f);
             var grade = profile.Add<ColorAdjustments>(true);
-            grade.contrast.Override(8f);
-            grade.postExposure.Override(-0.4f);
+            grade.contrast.Override(14f);
+            grade.postExposure.Override(0f);
             grade.colorFilter.Override(new Color(1f, 0.985f, 0.96f));
             var vignette = profile.Add<Vignette>(true);
             vignette.intensity.Override(0.15f);

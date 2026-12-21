@@ -13,7 +13,7 @@ namespace ShearSize.World
     public sealed class WorldBuilder : MonoBehaviour
     {
         public static readonly Vector2 PatchOrigin = new Vector2(89f, 29f);
-        public static readonly Vector3 SunForward = new Vector3(0.6f, -0.695f, 0.4f);
+        public static readonly Vector3 SunForward = new Vector3(-0.45f, -0.62f, -0.64f); // critic pass: sun on the camp side, lighting the face
 
         public WoolField Field { get; private set; }
         public WoolView View { get; private set; }
@@ -54,8 +54,8 @@ namespace ShearSize.World
             sunGo.transform.rotation = Quaternion.LookRotation(SunForward.normalized);
             Sun = sunGo.AddComponent<Light>();
             Sun.type = LightType.Directional;
-            Sun.color = new Color(1f, 0.902f, 0.769f);
-            Sun.intensity = 1.3f;
+            Sun.color = new Color(1f, 0.941f, 0.839f);
+            Sun.intensity = 1.6f;
             Sun.shadows = LightShadows.Soft;
             Sun.shadowStrength = 0.92f;
             RenderSettings.sun = Sun;
@@ -63,10 +63,10 @@ namespace ShearSize.World
             var sky = Resources.Load<Material>("Materials/Sky");
             if (sky != null) RenderSettings.skybox = sky;
             RenderSettings.ambientMode = AmbientMode.Skybox;
-            RenderSettings.ambientIntensity = 0.7f;
+            RenderSettings.ambientIntensity = 1.0f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Exponential;
-            RenderSettings.fogDensity = 0.0022f; // art direction v1: camp crisp, far rump hazy
+            RenderSettings.fogDensity = 0.0035f; // art direction v1: camp crisp, far rump hazy
             RenderSettings.fogColor = new Color(0.72f, 0.75f, 0.78f);
             DynamicGI.UpdateEnvironment();
 
@@ -132,7 +132,8 @@ namespace ShearSize.World
                 for (int k = 0; k < 8; k++)
                 {
                     float a = k * Mathf.PI / 4f;
-                    near += Mathf.Clamp01(Sk(x + Mathf.Cos(a) * 3f, z + Mathf.Sin(a) * 3f) / 3f);
+                    near += 0.5f * Mathf.Clamp01(Sk(x + Mathf.Cos(a) * 3f, z + Mathf.Sin(a) * 3f) / 3f)
+                          + 0.5f * Mathf.Clamp01(Sk(x + Mathf.Cos(a) * 7f, z + Mathf.Sin(a) * 7f) / 6f);
                 }
                 near /= 8f;
                 bool under = here > 0.05f;
