@@ -1,27 +1,31 @@
 00:00.0  start
-00:11.1  Whetstone 1
-00:11.1  first dump
-00:31.9  Stitching 1
-01:11.3  Kitchen scissors
-01:26.5  Whetstone 2
-02:02.9  Sack
-02:26.9  Stitching 2
-02:27.5  Whetstone 3
-02:53.6  Boots 1
-03:21.1  Stitching 3
-03:52.3  Whetstone 4
-04:19.5  Stitching 4
-05:20.5  Baler
-06:00.5  Lanolin wash 1
-06:00.5  Boots 2
-06:40.5  Lanolin wash 2
-07:20.4  Whetstone 5
-07:20.5  Stitching 5
-08:00.4  Lanolin wash 3
-09:00.4  Hand shears
-09:20.4  Lanolin wash 4
-09:40.4  Whetstone 6
-longest wait between buys: 61 s
-time seeking and cutting 525 s, walking back 35 s, shorn per cutting second 1.50
-snips 1317, wool per snip 0.60 vs nominal 1.20 (50%), cutting time with wool in reach 82%
-coins 42, shorn 789, woolly 99.986%
+00:08.8  Whetstone 1
+00:08.8  first dump
+00:25.0  Stitching 1
+00:53.7  Kitchen scissors
+01:06.2  Whetstone 2
+01:36.6  Sack
+01:55.1  Stitching 2
+01:55.7  Whetstone 3
+02:16.7  Boots 1
+02:36.5  Stitching 3
+03:02.4  Whetstone 4
+03:27.1  Stitching 4
+04:32.3  Baler
+05:12.3  Lanolin wash 1
+05:12.3  Boots 2
+05:32.3  Lanolin wash 2
+06:12.3  Whetstone 5
+06:12.3  Stitching 5
+06:32.3  Lanolin wash 3
+07:52.2  Hand shears
+08:12.2  Lanolin wash 4
+08:32.2  Whetstone 6
+08:52.2  Boots 3
+09:12.2  Stitching 6
+09:32.2  Baler press 1
+09:52.2  Lanolin wash 5
+longest wait between buys: 80 s
+time seeking and cutting 515 s, walking back 42 s, shorn per cutting second 1.96
+snips 1198, wool per snip 0.84 vs nominal 1.37 (62%), cutting time with wool in reach 75%
+coins 23, shorn 1010, woolly 99.982%
