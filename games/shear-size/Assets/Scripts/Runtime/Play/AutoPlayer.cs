@@ -24,7 +24,6 @@ namespace ShearSize.Play
         float sinceProgress, lastCarry, sinceBuy;
         int lastTool, lastCarryTier;
         bool lastBaler;
-        readonly HashSet<string> upgradesSeen = new HashSet<string>();
 
         void Start()
         {
@@ -55,7 +54,7 @@ namespace ShearSize.Play
                 var f = Game.World.Field;
                 Debug.Log($"[bot] t={Clock:F0} mode={mode} feet=({p.Feet.x:F2},{p.Feet.y:F2},{p.Feet.z:F2}) yaw={p.Yaw:F0} pitch={p.Pitch:F1} " +
                           $"assist={c.AssistTargetPitch:F1} hasTarget={c.HasTarget} hit=({c.Target.x:F2},{c.Target.y:F2},{c.Target.z:F2}) " +
-                          $"target=({target.x:F2},{target.z:F2}) woolAtTarget={f.WoolDepth(target.x, target.z):F3} carry={c.Carry:F2}/{c.CarryCap:F0} " +
+                          $"target=({target.x:F2},{target.z:F2}) woolAtTarget={f.WoolDepth(target.x, target.z):F3} carry={c.Carry:F2}/{c.CarryCap:F0} shorn={s.Shorn:F0} coins={s.Coins:F0} " +
                           $"eye={Game.World.Camera.transform.position.y:F2} moveY={Game.Input.Move.y:F2} sinceLook={Game.Input.SinceLookTouch:F1}");
             }
 
@@ -80,10 +79,10 @@ namespace ShearSize.Play
                     // Back off if the wool is underfoot.
                     Game.Input.Move = new Vector2(0f, c.HasTarget ? 0f : dist > 1.3f ? 1f : dist < 0.9f ? -0.6f : 0f);
                     idle = c.HasTarget ? 0f : idle + dt;
-                    if (idle > 0.8f) { idle = 0f; avoid = target; mode = Mode.Seek; break; }
+                    if (idle > 0.8f) { idle = 0f; Avoid(target); mode = Mode.Seek; break; }
                     if (c.Carry > lastCarry + 0.01f) { lastCarry = c.Carry; sinceProgress = 0f; }
                     sinceProgress += dt;
-                    if (sinceProgress > 4f) { avoid = target; mode = Mode.Seek; Nudge(); }
+                    if (sinceProgress > 4f) { Avoid(target); mode = Mode.Seek; Nudge(); }
                     cutTime += dt;
                     break;
                 }
@@ -108,7 +107,7 @@ namespace ShearSize.Play
 
         bool firstDump;
         float cutTime, walkTime, traceTimer, idle;
-        Vector3 avoid = new Vector3(-999, 0, -999);
+        readonly List<Vector3> avoid = new List<Vector3>();
 
         void Nudge() => Game.Player.Yaw += 40f;
 
@@ -123,35 +122,59 @@ namespace ShearSize.Play
                 // A keen player takes cheap upgrades on the way to the goal.
                 if (u != null && (g.kind == GameState.GoalKind.None || s.NextCost(u) <= 0.35 * g.cost))
                     bought = s.TryBuyUpgrade(u.Id);
-                if (bought && upgradesSeen.Add(u.Id)) Mark(u.Name + " 1");
+                if (bought) Mark($"{u.Name} {s.Level(u.Id)}");
             }
-            if (false) { }
             if (s.Tool != lastTool) { lastTool = s.Tool; Mark(ToolCatalog.All[s.Tool].Name); }
             if (s.Carry != lastCarryTier) { lastCarryTier = s.Carry; Mark(GameState.Carries[s.Carry].Name); }
             if (s.Baler != lastBaler) { lastBaler = s.Baler; Mark("Baler"); }
             if (bought) { LongestWaitToBuy = Mathf.Max(LongestWaitToBuy, sinceBuy); sinceBuy = 0f; }
         }
 
-        /// <summary>Nearest point with real wool on it, searched on a 0.2 m grid.</summary>
+        /// <summary>
+        /// Where a keen player would go next: the nearest thick wool (at least 12 cm),
+        /// searched on a 0.2 m grid; only scraps if no thick wool is within 12 m.
+        /// Spots that recently gave nothing are skipped.
+        /// </summary>
         Vector3 FindWool(Vector3 from)
         {
+            if (FindWool(from, 0.12f, 12f, out var p)) return p;
+            if (FindWool(from, 0.03f, 24f, out p)) return p;
+            avoid.Clear();
+            return from;
+        }
+
+        bool FindWool(Vector3 from, float minDepth, float maxR, out Vector3 best)
+        {
             var f = Game.World.Field;
-            Vector3 best = from; float bestD = float.MaxValue;
-            for (float r = 0.6f; r < 24f && bestD == float.MaxValue; r += 2f)
+            best = from; float bestD = float.MaxValue;
+            for (float r = 0.6f; r < maxR && bestD == float.MaxValue; r += 2f)
             {
                 for (float dx = -r; dx <= r; dx += 0.2f)
                 for (float dz = -r; dz <= r; dz += 0.2f)
                 {
-                    float x = from.x + dx, z = from.z + dz;
-                    if (!f.Contains(x, z) || f.WoolDepth(x, z) < 0.03f) continue;
-                    if ((x - avoid.x) * (x - avoid.x) + (z - avoid.z) * (z - avoid.z) < 0.25f) continue;
-                    if (f.SurfaceHeight(x, z) - from.y > 1.8f) continue; // out of reach above
                     float d = dx * dx + dz * dz;
-                    if (d < 1.0f) continue; // not underfoot
-                    if (d < bestD) { bestD = d; best = new Vector3(x, 0, z); }
+                    if (d < 1.0f || d >= bestD) continue; // not underfoot
+                    float x = from.x + dx, z = from.z + dz;
+                    if (!f.Contains(x, z) || f.WoolDepth(x, z) < minDepth) continue;
+                    if (f.SurfaceHeight(x, z) - from.y > 1.8f) continue; // out of reach above
+                    if (Avoided(x, z)) continue;
+                    bestD = d; best = new Vector3(x, 0, z);
                 }
             }
-            return best;
+            return bestD < float.MaxValue;
+        }
+
+        bool Avoided(float x, float z)
+        {
+            foreach (var a in avoid)
+                if ((x - a.x) * (x - a.x) + (z - a.z) * (z - a.z) < 0.36f) return true;
+            return false;
+        }
+
+        void Avoid(Vector3 p)
+        {
+            avoid.Add(p);
+            if (avoid.Count > 24) avoid.RemoveAt(0);
         }
 
         public string Report()
