@@ -31,7 +31,22 @@
 07:48.6  Stitching 7
 08:20.6  Boots 4
 09:00.6  Lanolin wash 7
-longest wait between buys: 61 s
-time seeking and cutting 487 s, walking back 57 s, shorn per cutting second 3.16
-snips 1003, wool per snip 1.53 vs nominal 2.80 (55%), cutting time with wool in reach 62%
-coins 774, shorn 1539, woolly 99.972%
+10:36.6  Backpack
+11:40.6  Baler press 1
+11:40.6  Bigger truck 1
+11:48.6  Baler press 2
+11:56.6  Bigger truck 2
+12:44.6  Whetstone 8
+12:52.6  Stitching 8
+13:56.6  Lanolin wash 8
+15:08.5  Baler press 3
+15:16.5  Boots 5
+16:20.5  Lanolin wash 9
+17:16.5  Whetstone 9
+18:04.5  Bigger truck 3
+18:12.5  Stitching 9
+19:16.5  Lanolin wash 10
+longest wait between buys: 96 s
+time seeking and cutting 1016 s, walking back 88 s, shorn per cutting second 4.43
+snips 2180, wool per snip 2.07 vs nominal 3.72 (56%), cutting time with wool in reach 58%
+coins 205, shorn 4506, woolly 99.918%
