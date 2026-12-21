@@ -234,6 +234,8 @@ jobs:
           grep -E 'error:|\*\* .* \*\*' "$log" | tail -40 || true
           if [ $code -ne 0 ]; then tail -60 "$log"; exit $code; fi
           du -sh "$RUNNER_TEMP/ShearSize.xcarchive"
+          echo "--- privacy manifests in the app"
+          find "$RUNNER_TEMP/ShearSize.xcarchive" -name PrivacyInfo.xcprivacy | sed "s|$RUNNER_TEMP/||"
 
       # Unity writes some files on first open (project settings, package lock,
       # the generated scene and render settings). They are printed here so they
