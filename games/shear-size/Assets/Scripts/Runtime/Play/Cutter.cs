@@ -42,8 +42,9 @@ namespace ShearSize.Play
 
         void Update()
         {
-            HasTarget = Field != null && Camera != null && Probe(Camera.ViewportPointToRay(Reticle), out var hit);
-            if (HasTarget) Target = hit; else Target = default;
+            Vector3 hit = default;
+            HasTarget = Field != null && Camera != null && Probe(Camera.ViewportPointToRay(Reticle), out hit);
+            Target = hit;
             sinceCut += Time.deltaTime;
 
             bool canCut = HasTarget && !Full && Tool.Kind == CutKind.Snip;
