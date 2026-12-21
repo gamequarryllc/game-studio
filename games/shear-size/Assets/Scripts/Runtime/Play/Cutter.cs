@@ -40,8 +40,42 @@ namespace ShearSize.Play
             return t.RatePerSecond / Mathf.Max(0.01f, woolPerSnip);
         }
 
+        /// <summary>
+        /// Aim assist for one-thumb play (feel spec 2): after 0.6 s with no look touch,
+        /// pitch eases (60°/s max) to put the reticle on the nearest uncut wool straight
+        /// ahead within reach; with none, to -8°. Yaw is never assisted.
+        /// </summary>
+        public bool AimAssist = true;
+        public float AssistTargetPitch { get; private set; }
+
+        void Assist()
+        {
+            if (!AimAssist || Player == null || Player.Input == null || Camera == null) return;
+            if (Player.Input.LookTouchDown || Player.Input.SinceLookTouch < 0.6f) return;
+            var eye = Camera.transform.position;
+            float yaw = Player.Yaw * Mathf.Deg2Rad;
+            var fwd = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
+            float want = -8f;
+            for (float d = 0.3f; d <= Reach; d += 0.1f)
+            {
+                var p = eye + fwd * d;
+                if (!Field.Contains(p.x, p.z) || Field.WoolDepth(p.x, p.z) < 0.02f) continue;
+                float y = Field.SurfaceHeight(p.x, p.z);
+                var to = new Vector3(p.x, y, p.z) - eye;
+                if (to.magnitude > Reach) break;
+                want = Mathf.Atan2(to.y, d) * Mathf.Rad2Deg + ReticleOffsetDeg;
+                break;
+            }
+            AssistTargetPitch = want;
+            Player.Pitch = Mathf.MoveTowards(Player.Pitch, Mathf.Clamp(want, -75f, 70f), 60f * Time.deltaTime);
+        }
+
+        /// <summary>The reticle sits 6% below centre: about 3.6° at a 55° field of view.</summary>
+        public static float ReticleOffsetDeg => Mathf.Atan((0.5f - Reticle.y) * 2f * Mathf.Tan(27.5f * Mathf.Deg2Rad)) * Mathf.Rad2Deg;
+
         void Update()
         {
+            if (Field != null) Assist();
             Vector3 hit = default;
             HasTarget = Field != null && Camera != null && Probe(Camera.ViewportPointToRay(Reticle), out hit);
             Target = hit;

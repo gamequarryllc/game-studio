@@ -61,23 +61,22 @@ namespace ShearSize.Play
                 {
                     if (c.Full) { mode = Mode.Return; break; }
                     if (Game.World.Field.WoolDepth(target.x, target.z) < 0.01f) { mode = Mode.Seek; break; }
+                    // Play like a person with one thumb: face the wool, walk at it, and let
+                    // aim assist put the reticle on the nearest wool ahead; stop while cutting.
                     var flat = new Vector3(target.x - p.Feet.x, 0, target.z - p.Feet.z);
                     float dist = flat.magnitude;
-                    p.Yaw = Mathf.MoveTowardsAngle(p.Yaw, Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg, 360f * dt);
-                    Game.Input.Move = new Vector2(0f, dist > 1.0f ? 1f : 0f);
-                    // Aim so the reticle ray (6% below centre) meets the target.
-                    var eye = Game.World.Camera.transform.position;
-                    var to = Game.World.Field.SurfaceAt(target) - eye;
-                    float pitch = Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg;
-                    p.Pitch = Mathf.MoveTowards(p.Pitch, pitch + 3.6f, 180f * dt);
+                    p.Yaw = Mathf.MoveTowardsAngle(p.Yaw, Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg, 180f * dt);
+                    Game.Input.Move = new Vector2(0f, c.HasTarget ? 0f : (dist > 1.2f ? 1f : 0.35f));
                     if (c.Carry > lastCarry + 0.01f) { lastCarry = c.Carry; sinceProgress = 0f; }
                     sinceProgress += dt;
                     if (sinceProgress > 4f) { mode = Mode.Seek; Nudge(); }
+                    cutTime += dt;
                     break;
                 }
 
                 case Mode.Return:
                 {
+                    walkTime += dt;
                     var flat = new Vector3(Basket.Position.x - p.Feet.x, 0, Basket.Position.z - p.Feet.z);
                     p.Yaw = Mathf.MoveTowardsAngle(p.Yaw, Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg, 360f * dt);
                     p.Pitch = Mathf.MoveTowards(p.Pitch, 0f, 90f * dt);
@@ -94,6 +93,7 @@ namespace ShearSize.Play
         }
 
         bool firstDump;
+        float cutTime, walkTime;
 
         void Nudge() => Game.Player.Yaw += 40f;
 
@@ -110,6 +110,7 @@ namespace ShearSize.Play
                     bought = s.TryBuyUpgrade(u.Id);
                 if (bought && upgradesSeen.Add(u.Id)) Mark(u.Name + " 1");
             }
+            if (false) { }
             if (s.Tool != lastTool) { lastTool = s.Tool; Mark(ToolCatalog.All[s.Tool].Name); }
             if (s.Carry != lastCarryTier) { lastCarryTier = s.Carry; Mark(GameState.Carries[s.Carry].Name); }
             if (s.Baler != lastBaler) { lastBaler = s.Baler; Mark("Baler"); }
@@ -141,6 +142,7 @@ namespace ShearSize.Play
             var sb = new StringBuilder();
             foreach (var m in Milestones) sb.AppendLine($"{m.at / 60f:00}:{m.at % 60f:00.0}  {m.what}");
             sb.AppendLine($"longest wait between buys: {LongestWaitToBuy:F0} s");
+            sb.AppendLine($"time seeking and cutting {cutTime:F0} s, walking back {walkTime:F0} s, shorn per cutting second {Game.State.Shorn / Mathf.Max(1f, cutTime):F2}");
             return sb.ToString();
         }
     }
