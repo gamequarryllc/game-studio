@@ -42,6 +42,9 @@ namespace ShearSize.Economy
             new UpgradeDef("lanolin", "Lanolin wash", 40, 1.45, 50, "baler"),
             new UpgradeDef("press", "Baler press", 150, 2.2, 16, "backlog"),
             new UpgradeDef("truck", "Bigger truck", 200, 2.2, 16, "backlog"),
+            new UpgradeDef("contract", "Buyer contract", 3_000, 25, 4, "baler"),
+            new UpgradeDef("sheepdog", "Sheepdog", 2_500, 4, 4, "shears"),
+            new UpgradeDef("saddlebags", "Saddlebags", 2_000, 2.0, 10, "dog"),
         };
 
         public double Coins;
@@ -86,7 +89,11 @@ namespace ShearSize.Economy
         public float CarryCapacity => Carries[Carry].Capacity * (1f + 0.20f * Level("stitching"));
         public float WalkMultiplier => 1f + 0.06f * Level("boots");
         public double BoostMultiplier = 1.0; // Market day and the licence (Offers)
-        public double ValuePerWool => (Baler ? 2.0 : 1.0) * (1.0 + 0.10 * Level("lanolin")) * BoostMultiplier;
+        public double ValuePerWool => (Baler ? 2.0 : 1.0) * (1.0 + 0.10 * Level("lanolin")) * Math.Pow(1.5, Level("contract")) * BoostMultiplier;
+        /// <summary>Sheepdogs (economy spec 4, helpers) and what each carries.</summary>
+        public int Dogs => Level("sheepdog");
+        public float DogLoad => 60f * (float)Math.Pow(1.4, Level("saddlebags"));
+        public static readonly string[] ContractNames = { "Market stall", "Wool shop", "Department store", "Fashion house" };
         public double PressRate => 8.0 * Math.Pow(1.6, Level("press"));
         public double TruckLoad => 80.0 * Math.Pow(1.6, Level("truck"));
         public const float TruckEvery = 8f;
@@ -94,7 +101,7 @@ namespace ShearSize.Economy
 
         // Boots once walks get long (hand shears); press and truck only once wool waits for the truck.
         public bool Unlocked(UpgradeDef u) =>
-            u.Unlock == null || (u.Unlock == "baler" && Baler) || (u.Unlock == "shears" && Tool >= 2) || (u.Unlock == "backlog" && Backlog);
+            u.Unlock == null || (u.Unlock == "baler" && Baler) || (u.Unlock == "shears" && Tool >= 2) || (u.Unlock == "backlog" && Backlog) || (u.Unlock == "dog" && Dogs >= 1);
         public bool Maxed(UpgradeDef u) => Level(u.Id) >= u.Max;
         public double NextCost(UpgradeDef u) => u.CostAt(Level(u.Id));
 

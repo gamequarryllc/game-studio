@@ -34,6 +34,7 @@ namespace ShearSize.Play
             clips["pff"] = Variants(v => Puff(v));
             clips["coin"] = Variants(v => Clink(v));
             clips["shing"] = Variants(v => Snip(0.35f, 2500f, 9000f, 1.0f, v));
+            clips["whistle"] = Variants(v => Whistle(v));
             for (int i = 0; i < 8; i++) { var s = gameObject.AddComponent<AudioSource>(); s.playOnAwake = false; pool.Add(s); }
             bed = gameObject.AddComponent<AudioSource>();
             bed.clip = Wind(); bed.loop = true; bed.volume = 0.35f; bed.Play();
@@ -56,6 +57,28 @@ namespace ShearSize.Play
                 motor.volume = Mathf.MoveTowards(motor.volume, load ? 0.55f : 0f, Time.deltaTime * (load ? 4f : 1.5f));
                 motor.pitch = Mathf.MoveTowards(motor.pitch, load ? 0.92f : 1.05f, Time.deltaTime * 0.8f);
             }
+        }
+
+        /// <summary>The shepherd's two-note whistle that sends a dog out.</summary>
+        public void PlayWhistle() => Play("whistle", 1f, 0.5f);
+
+        AudioClip Whistle(int variant)
+        {
+            float len = 0.62f;
+            int n = (int)(len * Rate);
+            var d = new float[n];
+            float ph = 0f, f0 = 1900f + variant * 60f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate;
+                bool second = t > 0.32f;
+                float lt = second ? t - 0.32f : t;
+                float f = second ? f0 * 1.33f + 300f * lt : f0 + 900f * lt;
+                ph += 2f * Mathf.PI * f / Rate;
+                float env = Mathf.Clamp01(lt / 0.02f) * Mathf.Clamp01((0.28f - lt) / 0.06f);
+                d[i] = Mathf.Sin(ph) * env * 0.3f + Noise() * env * 0.02f;
+            }
+            return Make("whistle" + variant, d);
         }
 
         /// <summary>Keeps the clippers' motor sound up while wool is coming off.</summary>

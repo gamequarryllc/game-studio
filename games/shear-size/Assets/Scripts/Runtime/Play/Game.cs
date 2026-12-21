@@ -21,6 +21,7 @@ namespace ShearSize.Play
         public Hud Hud { get; private set; }
         public Offers Offers { get; private set; }
         public Monetization Shop { get; private set; }
+        public Dogs Dogs { get; private set; }
 
         public static Game Start(WorldBuilder world)
         {
@@ -47,6 +48,8 @@ namespace ShearSize.Play
             g.Basket = go.AddComponent<Basket>();
             g.Basket.State = g.State; g.Basket.Cutter = g.Cutter; g.Basket.Player = g.Player; g.Basket.Sound = g.Sound;
             g.Basket.Init();
+            g.Dogs = Dogs.Create(go.transform);
+            g.Dogs.State = g.State; g.Dogs.Cutter = g.Cutter; g.Dogs.Player = g.Player; g.Dogs.Basket = g.Basket; g.Dogs.Sound = g.Sound;
             g.Hud = Hud.Create(g.State, g.Cutter);
             g.Basket.Popup = (p, coins) => g.Hud.Popup(p, coins, world.Camera);
             g.Hud.Bought = () => { g.Sound.PlayShing(); Haptics.Play(Haptics.Purchase); };

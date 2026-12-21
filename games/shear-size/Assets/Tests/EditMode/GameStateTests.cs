@@ -64,5 +64,28 @@ namespace ShearSize.Tests
             s.Tool = 2;
             Assert.IsTrue(s.TryBuyUpgrade("boots"));
         }
+
+        [Test]
+        public void DogsComeWithHandShearsAndSaddlebagsWithTheFirstDog()
+        {
+            var s = new GameState { Coins = 100_000 };
+            Assert.IsFalse(s.TryBuyUpgrade("sheepdog"));
+            s.Tool = 2;
+            Assert.IsFalse(s.TryBuyUpgrade("saddlebags"), "no dog to carry them yet");
+            Assert.IsTrue(s.TryBuyUpgrade("sheepdog"));
+            Assert.AreEqual(1, s.Dogs);
+            Assert.AreEqual(60f, s.DogLoad, 0.01f);
+            Assert.IsTrue(s.TryBuyUpgrade("saddlebags"));
+            Assert.AreEqual(84f, s.DogLoad, 0.01f);
+        }
+
+        [Test]
+        public void BuyerContractRaisesWoolValueByHalf()
+        {
+            var s = new GameState { Coins = 10_000, Baler = true };
+            double before = s.ValuePerWool;
+            Assert.IsTrue(s.TryBuyUpgrade("contract"));
+            Assert.AreEqual(before * 1.5, s.ValuePerWool, 1e-9);
+        }
     }
 }
