@@ -1,10 +1,10 @@
 00:00.0  start
-00:11.2  Whetstone 1
-00:11.2  first dump
-01:34.5  Stitching 1
-01:23.9  Kitchen scissors
-03:35.7  Sack
-05:56.2  Boots 1
-longest wait between buys: 290 s
-time seeking and cutting 574 s, walking back 11 s, shorn per cutting second 0.32
-coins 33, shorn 184, woolly 99.997%
+00:11.5  Whetstone 1
+00:11.5  first dump
+01:32.8  Stitching 1
+01:15.1  Kitchen scissors
+02:05.9  Sack
+03:56.1  Boots 1
+longest wait between buys: 42 s
+time seeking and cutting 537 s, walking back 12 s, shorn per cutting second 0.39
+coins 33, shorn 211, woolly 99.996%
