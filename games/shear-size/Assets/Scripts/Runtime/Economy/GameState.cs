@@ -45,6 +45,8 @@ namespace ShearSize.Economy
             new UpgradeDef("contract", "Buyer contract", 3_000, 25, 4, "baler"),
             new UpgradeDef("sheepdog", "Sheepdog", 2_500, 4, 4, "shears"),
             new UpgradeDef("saddlebags", "Saddlebags", 2_000, 2.0, 10, "dog"),
+            new UpgradeDef("baabot", "Baa-bot", 40_000, 2.6, 12, "clippers"),
+            new UpgradeDef("botblades", "Baa-bot blades", 25_000, 2.4, 10, "bot"),
         };
 
         public double Coins;
@@ -101,7 +103,8 @@ namespace ShearSize.Economy
 
         // Boots once walks get long (hand shears); press and truck only once wool waits for the truck.
         public bool Unlocked(UpgradeDef u) =>
-            u.Unlock == null || (u.Unlock == "baler" && Baler) || (u.Unlock == "shears" && Tool >= 2) || (u.Unlock == "backlog" && Backlog) || (u.Unlock == "dog" && Dogs >= 1);
+            u.Unlock == null || (u.Unlock == "baler" && Baler) || (u.Unlock == "shears" && Tool >= 2) || (u.Unlock == "backlog" && Backlog) || (u.Unlock == "dog" && Dogs >= 1)
+            || (u.Unlock == "clippers" && Tool >= 3) || (u.Unlock == "bot" && Level("baabot") >= 1);
         public bool Maxed(UpgradeDef u) => Level(u.Id) >= u.Max;
         public double NextCost(UpgradeDef u) => u.CostAt(Level(u.Id));
 

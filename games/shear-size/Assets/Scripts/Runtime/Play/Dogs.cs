@@ -43,7 +43,7 @@ namespace ShearSize.Play
             var d = go.AddComponent<Dogs>();
             d.bodyMesh = World.MeshBytes.Load("Models/DogBody");
             d.legMesh = World.MeshBytes.Load("Models/DogLeg");
-            d.material = Resources.Load<Material>("Materials/Prop");
+            d.material = Resources.Load<Material>("Materials/Plastic") ?? Resources.Load<Material>("Materials/Prop");
             return d;
         }
 

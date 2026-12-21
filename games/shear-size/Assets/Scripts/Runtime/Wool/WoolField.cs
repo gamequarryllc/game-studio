@@ -368,6 +368,100 @@ namespace ShearSize.Wool
             return removed * (MaxHeight / 65535.0) * Cell * Cell / WoolUnitM3;
         }
 
+        // ---- cutting anywhere (helpers far from the player) ------------------
+
+        float[] mapWool;  // original wool depth at each shorn-map cell, filled on demand
+        float[] mapAccum; // fractions of a map step cut outside the window, not yet shown
+
+        float MapWool(int m, int n)
+        {
+            if (mapWool == null) { mapWool = new float[MapW * MapH]; for (int k = 0; k < mapWool.Length; k++) mapWool[k] = -1f; }
+            int k2 = n * MapW + m;
+            if (mapWool[k2] < 0f) mapWool[k2] = SheepShape.OriginalWool(MapMin.x + (m + 0.5f) * MapCell, MapMin.y + (n + 0.5f) * MapCell);
+            return mapWool[k2];
+        }
+
+        /// <summary>
+        /// A stripe that may fall outside the loaded window (Baa-bots shear the whole
+        /// sheep). Loaded cells are cut exactly; the rest go into the stored cut,
+        /// counted against the original wool of their 0.5 m map cell, and the shorn
+        /// map is nudged so the far body shows the stripe at once.
+        /// </summary>
+        public double StripeAnywhere(Vector2 a, Vector2 b, float width, float bite)
+        {
+            float half = width * 0.5f;
+            var min = Vector2.Min(a, b) - Vector2.one * half;
+            var max = Vector2.Max(a, b) + Vector2.one * half;
+            if (Contains(min.x, min.y) && Contains(max.x, max.y) && Contains(min.x, max.y) && Contains(max.x, min.y))
+                return Stripe(a, b, width, bite);
+            Vector2 ab = b - a; float len2 = Mathf.Max(ab.sqrMagnitude, 1e-6f);
+            int i0 = CellOf(min.x), j0 = CellOf(min.y), i1 = CellOf(max.x), j1 = CellOf(max.y);
+            double removedM = 0;
+            bool loadedHit = false;
+            ushort stub = Encode(Stubble);
+            for (int j = j0; j <= j1; j++)
+            {
+                float z = (j + 0.5f) * Cell;
+                for (int i = i0; i <= i1; i++)
+                {
+                    float x = (i + 0.5f) * Cell;
+                    var p = new Vector2(x, z);
+                    float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / len2);
+                    float d = Vector2.Distance(p, a + ab * t) / half;
+                    if (d >= 1f) continue;
+                    float c = bite * (d < 0.9f ? 1f : 0.5f + 0.5f * Mathf.Cos((d - 0.9f) / 0.1f * Mathf.PI));
+                    int cut = Mathf.RoundToInt(c / MaxHeight * 65535f);
+                    if (Resident(i, j))
+                    {
+                        int k = Index(i, j);
+                        int floor = skin[k] + stub, before = cur[k];
+                        if (before <= floor) continue;
+                        int after = Math.Max(floor, before - cut);
+                        cur[k] = (ushort)after;
+                        removedM += (before - after) * (MaxHeight / 65535.0);
+                        loadedHit = true;
+                        continue;
+                    }
+                    int m = Mathf.FloorToInt((x - MapMin.x) / MapCell), n = Mathf.FloorToInt((z - MapMin.y) / MapCell);
+                    if (m < 0 || n < 0 || m >= MapW || n >= MapH) continue;
+                    float wool = MapWool(m, n);
+                    if (wool <= 0.01f) continue;
+                    var tile = new Vector2Int(TileOf(i), TileOf(j));
+                    long key = Key(tile);
+                    if (!store.TryGetValue(key, out var arr)) store[key] = arr = new ushort[Tile * Tile];
+                    int idx = (j - tile.y * Tile) * Tile + (i - tile.x * Tile);
+                    int have = Mathf.RoundToInt(Mathf.Max(0f, wool - Stubble) / MaxHeight * 65535f);
+                    int prior = arr[idx];
+                    int add = Math.Min(cut, Math.Max(0, have - prior));
+                    if (add <= 0) continue;
+                    arr[idx] = (ushort)(prior + add);
+                    removedM += add * (MaxHeight / 65535.0);
+                    int mk = n * MapW + m;
+                    if (mapAccum == null) mapAccum = new float[MapW * MapH];
+                    mapAccum[mk] += add * (MaxHeight / 65535f) / (wool * MapSub * MapSub) * 255f;
+                    if (mapAccum[mk] >= 1f)
+                    {
+                        int whole = (int)mapAccum[mk];
+                        mapAccum[mk] -= whole;
+                        map[mk] = (byte)Math.Min(255, map[mk] + whole);
+                        mapDirty = true;
+                    }
+                }
+            }
+            if (loadedHit)
+            {
+                for (int u = TileOf(j0); u <= TileOf(j1); u++)
+                for (int t = TileOf(i0); t <= TileOf(i1); t++)
+                {
+                    if (!Resident(t * Tile, u * Tile)) continue;
+                    slotCut[SlotOf(t, u)] = true;
+                    UploadTile(new Vector2Int(t, u), curTex, cur);
+                }
+                RefreshMap(i0, j0, i1, j1);
+            }
+            return removedM * Cell * Cell / WoolUnitM3;
+        }
+
         /// <summary>Recomputes the shorn map over a block of fine cells from the loaded grid.</summary>
         void RefreshMap(int i0, int j0, int i1, int j1)
         {

@@ -59,6 +59,22 @@ namespace ShearSize.Tests
         }
 
         [Test]
+        public void HelpersCutOutsideTheWindowAndItShowsWhenThePlayerComes()
+        {
+            using var field = new WoolField(WorldBuilder.PatchOrigin);
+            var back = new Vector2(10f, 0f);
+            Assert.IsFalse(field.Contains(back.x, back.y));
+            double got = 0;
+            for (int k = 0; k < 20; k++) got += field.StripeAnywhere(back + Vector2.right * (k * 0.2f), back + Vector2.right * ((k + 1) * 0.2f), 0.8f, 0.15f);
+            // 4 m x 0.8 m x 0.15 m is 0.48 m3, 48 wool (less the soft edges).
+            Assert.That(got, Is.InRange(38.0, 50.0));
+            Assert.Greater(field.Shorn(back.x + 2f, back.y), 0.0f, "the far body shows it");
+            field.Follow(new Vector3(back.x, 0f, back.y), immediate: true);
+            float orig = field.OriginalSurface(back.x + 2f, back.y), now = field.SurfaceHeight(back.x + 2f, back.y);
+            Assert.AreEqual(0.15f, orig - now, 0.02f, "one bite off where the bot drove");
+        }
+
+        [Test]
         public void SmallStepsDoNotReloadTheWindow()
         {
             using var field = new WoolField(WorldBuilder.PatchOrigin);
