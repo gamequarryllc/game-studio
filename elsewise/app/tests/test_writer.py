@@ -382,7 +382,7 @@ class WriterTest(unittest.TestCase):
         self.assertIn("5 times, from January 2026 to March 2026", user)
         self.assertIn("1.4 words", system)
         # Sites, the example's own searches, repeats past a third and a second question are dropped.
-        text = json.dumps({"thing": "pixel 9a", "searches": ["pixel 9a", "pixel 9a case", "instant pot app", "pixel 9a", "how to reset pixel 9a",
+        text = json.dumps({"thing": "pixel 9a", "searches": ["pixel 9a", "pixel 9a case", "espresso reddit", "pixel 9a", "how to reset pixel 9a",
                                                              "pixel 9a", "pixel.com/help", "pixel 9a", "how do i update pixel 9a", "r/googlepixel"]})
         self.assertEqual(writer.parse_thread_plan(text, n), ("pixel 9a", ["pixel 9a", "pixel 9a case", "pixel 9a", "how to reset pixel 9a", "pixel 9a"]))
         self.assertEqual(writer.parse_thread_plan('{"thing": "pixel 9a", "searches": ["pixel 9a", "pixel 9a ca', n), ("pixel 9a", ["pixel 9a"]))  # cut off

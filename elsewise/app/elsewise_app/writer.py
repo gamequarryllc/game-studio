@@ -814,26 +814,34 @@ def off_thread(low: str, anchor: str, known: set) -> bool:
 # back empty. A plan seen whole can develop the way an owner's searches do:
 # the thing, then its parts, its app, a problem, where owners get help.
 # The brief's shares are ours (research register, thread-plan).
+# Freeze v3 (after round 68): judges read the on-device plans as a template,
+# every follow-up the full product name plus a plain word ("... battery",
+# "... app", "... case"). The worked example taught exactly that. Round 67's
+# strong model named the things around the product by their own names (an
+# app, a plugin, an accessory's brand), and came back to the thing often by a
+# shorter name. The example now does that too, on an espresso machine: coffee
+# is not a thread topic (THREAD_TOPICS), so the example can't be copied into a
+# thread, and any copied search is dropped anyway.
 PROMPT_THREAD_PLAN = """You recall, in order, what one person typed into Google about one thing they own, over many months.
 
 They own or use ONE exact thing: a specific product, model or tool. They come back to it every few weeks. Owners look up:
-- the name of their thing again (normal: about a third of the searches repeat an earlier one exactly, often just the brand)
-- a part, accessory, add-on or replacement made for it
-- its app, its software or firmware update, a setting
+- the thing again (normal: about a third of the searches repeat an earlier one exactly), often by a shorter name for it
+- the things around it, by their own names: an accessory or part by its brand or model, its app, a program or add-on it works with
 - a problem with it, now and then typed as a plain question the way people type (about one search in seven)
 - where its owners talk or get help (its subreddit, a forum, the support page), once in a while
 - late on, rarely, a newer version of the same thing
-They never shop around rival brands. Use only real names that exist; if unsure, pick an older, well-known model.
+Most searches are NOT the thing's full name plus a word. They never shop around rival brands. Use only real names that exist; if unsure of an exact model, use the brand and product line.
 
-How they type: on average {meanWords} words a search, {oneWordPct}% are a single word or name, {lowerPct}% all lowercase, no punctuation. A brand plus model, or one name, is the norm.
+How they type: on average {meanWords} words a search, {oneWordPct}% are a single word or name, {lowerPct}% all lowercase, no punctuation.
 
-Example, someone with an instant pot, over ten months:
+Example, someone with an espresso machine, over ten months:
 {example}
 
 Answer as JSON: {{"thing": the exact thing, "searches": the searches in order}}."""
-THREAD_PLAN_EXAMPLE = {"thing": "instant pot duo", "searches": ["instant pot duo", "instant pot sealing ring", "instant pot", "instant pot app",
-                                                                 "instant pot burn message", "instant pot duo", "instant pot reddit", "instant pot air fryer lid",
-                                                                 "how long to cook rice in instant pot", "instant pot duo"]}
+THREAD_PLAN_EXAMPLE = {"thing": "breville bambino plus", "searches": ["breville bambino plus", "baratza encore esp", "bambino plus", "normcore tamper",
+                                                                       "lavazza super crema", "breville bambino plus", "bambino plus steam wand",
+                                                                       "how to descale breville bambino", "espresso reddit", "bambino plus",
+                                                                       "breville barista express"]}
 THREAD_PLAN_QUESTIONS = 7  # at most one plain question per this many searches (ours, from round 67's brief: one every 6-8 visits)
 # Freeze v2 (round 68's plans, before judging): the small model looped through
 # its own follow-ups ("... app login" three times, a five-search run written
