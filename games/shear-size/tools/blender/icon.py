@@ -116,6 +116,7 @@ def build():
         k = 1.0 - 0.55 * bl
         return (c[0] * k, c[1] * k, c[2] * k, 1.0)
     load_model(os.path.join(models, "Head.bytes"), "Head", masks_to_albedo)
+    load_model(os.path.join(models, "Horns.bytes"), "Horns", lambda r, g, bl, a: hexc("#%02X%02X%02X" % (int(r * 255), int(g * 255), int(bl * 255))))
     load_model(os.path.join(models, "Hoof.bytes"), "Hoof", lambda r, g, bl, a: hexc("#262220") if r > 0.5 or g < 0.5 else hexc("#EFE9DC"))
 
     bpy.ops.mesh.primitive_plane_add(size=2000, location=(0, 0, 0))
