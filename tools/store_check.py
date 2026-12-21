@@ -249,7 +249,8 @@ def main():
         if is_app:
             if not os.path.exists(os.path.join(root, "apps", slug, "package.json")):
                 bad("no app folder with this name")
-        elif not os.path.exists(os.path.join(root, "games", slug, "project.godot")):
+        elif not (os.path.exists(os.path.join(root, "games", slug, "project.godot"))
+                  or os.path.exists(os.path.join(root, "games", slug, "ProjectSettings", "ProjectVersion.txt"))):  # Unity (shear-size)
             bad("no game folder with this name")
         if d.get("bundle_id") != "com.gamequarry." + slug.replace("-", ""):
             bad(f"bundle id {d.get('bundle_id')} does not follow com.gamequarry.<slug without dashes>")

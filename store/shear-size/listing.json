@@ -1,0 +1,64 @@
+{
+  "_status": "draft 2026-12-21. App record exists (Apple ID 6850351415, SKU shearsize). Payments and ads are mocked in the game (Offers.cs); product ids are final names but not yet created in App Store Connect. Screenshots come from the CI feel capture after the polish pass.",
+  "bundle_id": "com.gamequarry.shearsize",
+  "name": "Shear Size",
+  "subtitle": "Shear a mountain-sized sheep",
+  "keywords": "incremental,idle,upgrade,satisfying,wool,shearing,clippers,mower,farm,relaxing,simulator,3d,lamb,ram",
+  "promotional_text": "She fell asleep on the meadow and kept growing. You have nail scissors. Shear the whole sheep, one snip at a time, then with clippers, mowers and a combine.",
+  "description": "A sheep the size of a mountain fell asleep on the meadow, and her wool will not stop growing. You have a pair of nail scissors.\n\nShear her. Every snip of wool goes in your pocket, then a sack, then a backpack, and every basket of it sells. Spend it on bigger tools and watch the work speed up: kitchen scissors, hand shears, electric clippers, a hedge trimmer, a push mower, a ride-on mower and, for the long saddle of her back, a combine.\n\n- First person, in a realistic meadow: real stripes cut into real wool, as deep as a house\n- Eight tools, from nail scissors to a combine, each with its own feel and sound\n- Sheepdogs that run your wool to the basket and Baa-bots that mow stripes while you work\n- Chutes down her flanks, a baler and a wool truck, and a factory ring that cards, spins, weaves and knits\n- Knit her a sweater the size of a hill to finish the game, in about three hours\n- Then she grows it all back, and your shears turn gold\n- Your progress saves as you go\n\nShe sleeps through all of it. Nobody is hurt; she just gets a very good haircut.\n\nFree to play. Watching an ad for a boost is always your choice, and you never need to watch one or buy anything to finish. A one-time Shepherd's licence removes the ads and doubles wool value for good.",
+  "primary_category": "Games",
+  "game_subcategories": [
+    "Simulation",
+    "Casual"
+  ],
+  "support_url": "https://gamequarryllc.github.io/game-studio/support/",
+  "privacy_url": "https://gamequarryllc.github.io/game-studio/privacy/",
+  "age_rating": {
+    "note": "Draft answers for the age-rating questions; the owner confirms them in App Store Connect.",
+    "everything_else": "none",
+    "advertising": true,
+    "in_app_purchases": true,
+    "kids_category": false
+  },
+  "products": [
+    {
+      "key": "licence",
+      "type": "non-consumable",
+      "price_usd": 4.99,
+      "display_name": "Shepherd's licence",
+      "product_id": "com.gamequarry.shearsize.licence"
+    },
+    {
+      "key": "lot_small",
+      "type": "consumable",
+      "price_usd": 0.99,
+      "display_name": "Small wool lot",
+      "product_id": "com.gamequarry.shearsize.lot_small"
+    },
+    {
+      "key": "lot_medium",
+      "type": "consumable",
+      "price_usd": 2.99,
+      "display_name": "Medium wool lot",
+      "product_id": "com.gamequarry.shearsize.lot_medium"
+    },
+    {
+      "key": "lot_big",
+      "type": "consumable",
+      "price_usd": 6.99,
+      "display_name": "Big wool lot",
+      "product_id": "com.gamequarry.shearsize.lot_big"
+    }
+  ],
+  "product_id_note": "Store product id = bundle id + '.' + key. The game's ids are in Assets/Scripts/Runtime/Economy/Offers.cs (Catalogue); purchases are mocked behind IStore in Monetization.cs until the real store code is in.",
+  "ad_placements": {
+    "rewarded": [
+      "DoubleFind",
+      "MarketDay",
+      "ExpressTruck",
+      "haul"
+    ],
+    "interstitial": []
+  },
+  "ad_placements_note": "Rewarded only, always opt-in; no interstitials. Placement names are the ones Monetization.ShowRewarded receives."
+}
