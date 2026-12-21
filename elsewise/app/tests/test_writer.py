@@ -386,6 +386,11 @@ class WriterTest(unittest.TestCase):
                                                              "pixel 9a", "pixel.com/help", "pixel 9a", "how do i update pixel 9a", "r/googlepixel"]})
         self.assertEqual(writer.parse_thread_plan(text, n), ("pixel 9a", ["pixel 9a", "pixel 9a case", "pixel 9a", "how to reset pixel 9a", "pixel 9a"]))
         self.assertEqual(writer.parse_thread_plan('{"thing": "pixel 9a", "searches": ["pixel 9a", "pixel 9a ca', n), ("pixel 9a", ["pixel 9a"]))  # cut off
+        # Freeze v2: a search other than the thing comes back at most once (no loops).
+        loop = json.dumps({"thing": "eufy cam", "searches": ["eufy cam", "eufy app", "eufy app", "eufy app", "eufy cam", "eufy app login", "eufy app login"]})
+        self.assertEqual(writer.parse_thread_plan(loop, 9)[1], ["eufy cam", "eufy app", "eufy cam", "eufy app login"])
+        self.assertEqual(writer.parse_thread_plan(json.dumps({"thing": "eufy cam", "searches": ["eufy cam", "eufy cam", "eufy app", "eufy cam", "eufy app"]}), 9)[1],
+                         ["eufy cam", "eufy cam", "eufy app", "eufy cam", "eufy app"])  # the thing may come back in a row; others not
         visits = [t for t in tasks if t.get("stage")]
         # A plan that runs short: the thing comes back while repeats stay under a third, then visits stay empty.
         self.assertEqual(writer.split_thread_plan(visits, ["pixel 9a", "pixel 9a case"], "pixel 9a"),
@@ -427,6 +432,11 @@ class WriterTest(unittest.TestCase):
         self.assertEqual((res["reused_sessions"], res["short_sessions"]), (2, 0))
         raws = [json.loads(l) for l in (d / "new.raw.jsonl").read_text().splitlines()]
         self.assertEqual([r["thing"] for r in raws if "thing" in r], ["pixel 9a"])
+        # A saved plan replays with no model (bench --replay), through today's selection.
+        with mock.patch.object(writer, "load_manifest", return_value=manifest), mock.patch.object(writer, "_battery_watts", return_value=None), \
+                mock.patch.object(writer, "ensure_runtime", side_effect=AssertionError("no runtime")), mock.patch.dict(writer.WRITER, {"threadPlans": True}):
+            writer.bench("m", d / "sk.jsonl", d / "rep.jsonl", terse, log=lambda *_: None, reuse=d / "old.jsonl", replay=d / "new.raw.jsonl")
+        self.assertEqual((d / "rep.jsonl").read_text(), (d / "new.jsonl").read_text())
 
     def test_parse_drops_page_slugs_but_keeps_model_names(self) -> None:
         text = json.dumps(["irs-2026-schedule-1", "sony str-ds9s-vs-jbl-bar-71", "esp-wroom-32-v2", "rpi-pico-usb-c", "therm-a-rest neoair", "rx-a7a"])

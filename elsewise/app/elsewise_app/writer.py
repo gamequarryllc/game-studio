@@ -835,6 +835,13 @@ THREAD_PLAN_EXAMPLE = {"thing": "instant pot duo", "searches": ["instant pot duo
                                                                  "instant pot burn message", "instant pot duo", "instant pot reddit", "instant pot air fryer lid",
                                                                  "how long to cook rice in instant pot", "instant pot duo"]}
 THREAD_PLAN_QUESTIONS = 7  # at most one plain question per this many searches (ours, from round 67's brief: one every 6-8 visits)
+# Freeze v2 (round 68's plans, before judging): the small model looped through
+# its own follow-ups ("... app login" three times, a five-search run written
+# twice). In round 67's threads only the thing itself came back often; any
+# other search came back at most once or twice (an app, the brand's short
+# name). So a search other than the thing is kept at most this many times,
+# and never twice in a row (the model also wrote each follow-up twice running).
+THREAD_PLAN_OTHER_MAX = 2
 
 
 def thread_plan_prompt(visits: List[Dict[str, Any]], style: Optional[Dict[str, Any]]) -> Tuple[str, str, int]:
@@ -876,8 +883,9 @@ def parse_thread_plan(text: str, n: int) -> Tuple[Optional[str], List[str]]:
         strs = [x for x in strs if x not in ("thing", "searches")]
         thing, items = (strs[0], strs[1:]) if strs else (None, [])
     example = set(THREAD_PLAN_EXAMPLE["searches"])
+    own = thing.strip().lower() if isinstance(thing, str) else None
     kept: List[str] = []
-    seen: set = set()
+    seen: Dict[str, int] = {}
     repeats = asked = 0
     for q in items:
         if not isinstance(q, str):
@@ -887,14 +895,14 @@ def parse_thread_plan(text: str, n: int) -> Tuple[Optional[str], List[str]]:
         if not q or low in example or BANNED.search(q) or NOT_US.search(q) or len(q.split()) > WRITER["maxWords"]:
             continue
         if low in seen:
-            if repeats + 1 > THREAD_REPEAT_SHARE * n:
+            if repeats + 1 > THREAD_REPEAT_SHARE * n or (low != own and (seen[low] >= THREAD_PLAN_OTHER_MAX or kept[-1].lower().rstrip("?") == low)):
                 continue
             repeats += 1
         if QUESTION.match(q) or q.endswith("?"):
             if asked + 1 > max(1, n // THREAD_PLAN_QUESTIONS):
                 continue
             asked += 1
-        seen.add(low)
+        seen[low] = seen.get(low, 0) + 1
         kept.append(q)
         if len(kept) == n:
             break
@@ -1764,7 +1772,9 @@ class ReplayServer:
     load_seconds = 0.0
 
     def __init__(self, raw: Path) -> None:
-        self.raws = {r["id"]: r for r in (json.loads(l) for l in raw.read_text(encoding="utf-8").splitlines() if l.strip())}
+        # Round 68: a thread's plan is saved under ("thread", its key).
+        self.raws = {(r["id"] if "id" in r else ("thread", r.get("thread"))): r
+                     for r in (json.loads(l) for l in raw.read_text(encoding="utf-8").splitlines() if l.strip()) if "plan" not in r}
         self.queue: List[Tuple[str, Dict[str, float]]] = []
         self.last_scores: Dict[str, float] = {}
 
@@ -1877,6 +1887,8 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
                 tkey = task.get("thread")
                 if tkey not in plans:
                     visits = [t for t in tasks[j:] if t.get("stage") == "thread" and t.get("thread") == tkey]
+                    if replay is not None:
+                        srv.next_task(("thread", tkey))
                     plans[tkey], text, tm = write_thread_plan(srv, visits, st)
                     raws.append({"thread": tkey, "raw": text, "scores": tm.get("scores") or {}, "thing": tm.get("thing"), "planned": tm.get("planned"),
                                  "searches": sum(int(v.get("n") or 1) for v in visits)})
@@ -1980,8 +1992,6 @@ def cli(argv: List[str]) -> int:
             WRITER["ask"] = True
             print("plain questions on (round 55 arm)")
         if a.thread_plans:
-            if a.replay:
-                p.error("--thread-plans writes new plans; it can't replay saved answers")
             WRITER["threadPlans"] = True
             print("thread plans on (round 68 arm)")
         if a.reuse and not a.ask and not any('"tail": true' in l for l in a.skeleton.read_text().splitlines()):
