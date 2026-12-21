@@ -120,9 +120,30 @@ namespace ShearSize.World
                 case Region.HoofFringe: return 0.30f;
                 case Region.LeftForeleg: return 0.40f;
                 case Region.OtherLegs: return 0.40f;
-                case Region.Body: return 1.8f;
+                case Region.Body: return 3.0f; // the flank; BodyDepth shapes the rest
                 default: return 0f;
             }
+        }
+
+        /// <summary>
+        /// Wool depth over the body (economy spec 2): 4.8 m on the saddle along the
+        /// top, 3.0 m down the flanks, 3.6 m on the rump, thinning to 1.8 m on the
+        /// shoulders and 0.9 m on the bib; 2.4 m ruff on the neck. Smooth blends,
+        /// so the fleece reads as one coat.
+        /// </summary>
+        public static float BodyDepth(float x, float z)
+        {
+            float body = Body(x, z), neck = Neck(x, z);
+            float ruff = Smooth(Mathf.Clamp01((neck - body) / 3f + 0.5f));
+            float u = x / 90f, v = z / 60f;
+            float r = Mathf.Sqrt(u * u + v * v);
+            float side = u > 0.45f ? Mathf.Lerp(3.0f, 1.8f, Smooth(Mathf.Clamp01((u - 0.45f) / 0.3f)))
+                       : u < -0.5f ? Mathf.Lerp(3.0f, 3.6f, Smooth(Mathf.Clamp01((-u - 0.5f) / 0.3f))) : 3.0f;
+            float top = u > 0.45f ? Mathf.Lerp(4.8f, 2.4f, Smooth(Mathf.Clamp01((u - 0.45f) / 0.35f))) : 4.8f;
+            float d = Mathf.Lerp(side, top, Smooth(Mathf.Clamp01((0.62f - r) / 0.3f)));
+            // Bib: low on the chest at the front.
+            if (u > 0.7f) d = Mathf.Lerp(d, 0.9f, Smooth(Mathf.Clamp01((u - 0.7f) / 0.2f)) * Smooth(Mathf.Clamp01((r - 0.75f) / 0.15f)));
+            return Mathf.Lerp(d, 2.4f, ruff);
         }
 
         /// <summary>
@@ -133,7 +154,7 @@ namespace ShearSize.World
         public static float OriginalWool(float x, float z, bool fine = false)
         {
             var region = RegionAt(x, z);
-            float d = BaseDepth(region);
+            float d = region == Region.Body ? BodyDepth(x, z) : BaseDepth(region);
             if (d <= 0f) return 0f;
             float slow = Mathf.PerlinNoise(x * 0.11f + 31.7f, z * 0.11f + 7.3f) * 2f - 1f;
             float roll = Mathf.PerlinNoise(x * 2f + 101.3f, z * 2f + 55.1f) * 2f - 1f;

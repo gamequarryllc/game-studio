@@ -18,13 +18,13 @@ namespace ShearSize.Wool
     /// of each spot has been shorn shows cuts on the far body and is saved too.
     ///
     /// The CPU arrays are the truth; the GPU mirrors them in R16 textures
-    /// (0-65535 = 0-40 m) with repeat wrapping, read by the wool shader.
+    /// (0-65535 = 0-48 m) with repeat wrapping, read by the wool shader.
     /// </summary>
     public sealed class WoolField : IDisposable
     {
         public const int Res = 1024;
         public const float Cell = 0.03125f;
-        public const float MaxHeight = 40f; // the back stands about 36 m tall; 0.6 mm steps
+        public const float MaxHeight = 48f; // skin 34.5 m plus 4.8 m of saddle wool and lumps; 0.7 mm steps
         public const float Size = Res * Cell;
         public const float WoolUnitM3 = 0.01f;
         const float Stubble = 0.004f;
@@ -426,7 +426,7 @@ namespace ShearSize.Wool
                 int gi0 = CellOf(89f + Cell * 0.5f), gj0 = CellOf(29f + Cell * 0.5f);
                 for (int k = 0; k < Res * Res; k++)
                 {
-                    int d = (bytes[2 * k] | (bytes[2 * k + 1] << 8)) / 5; // that format counted 8 m, not 40 m
+                    int d = (bytes[2 * k] | (bytes[2 * k + 1] << 8)) / 6; // that format counted 8 m, not 48 m
                     if (d == 0) continue;
                     int gi = gi0 + k % Res, gj = gj0 + k / Res;
                     var t = new Vector2Int(TileOf(gi), TileOf(gj));

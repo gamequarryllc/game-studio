@@ -32,6 +32,12 @@ namespace ShearSize.EditorTools
             var log = new StringBuilder();
             log.AppendLine($"graphics: {SystemInfo.graphicsDeviceType} {SystemInfo.graphicsDeviceName}");
             log.AppendLine($"wool in the fine window at start: {world.Field.TotalWool():F0}");
+            // The whole sheep's wool at 0.5 m, for GameState.TotalWool (the woolly % counter).
+            double sheep = 0;
+            for (float z = -68f; z < 68f; z += 0.5f)
+                for (float x = -96f; x < 128f; x += 0.5f)
+                    sheep += ShearSize.World.SheepShape.OriginalWool(x + 0.25f, z + 0.25f) * 0.25 / ShearSize.Wool.WoolField.WoolUnitM3;
+            log.AppendLine($"wool on the whole sheep: {sheep:F0} (GameState.TotalWool {ShearSize.Economy.GameState.TotalWool:F0})");
 
             // Warm-up frame: the first render after building the world is not representative.
             Shot(world, rt, dir, null, new Vector3(121f, 1.65f, 50f), new Vector3(113f, 3f, 44f));

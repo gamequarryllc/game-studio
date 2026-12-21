@@ -40,7 +40,7 @@ Shader "ShearSize/Wool"
         float4 _WoolMidRect;  // the same for the mid ring
         float4 _WoolWindow;   // the loaded part of the moving fine grid (WoolField.Ready)
 
-        #define WOOL_MAX_H 40.0
+        #define WOOL_MAX_H 48.0
 
         float2 WoolUV(float2 xz) { return (xz - _WoolOrigin.xy) / _WoolOrigin.z; }
         float HCur(float2 uv)  { return SAMPLE_TEXTURE2D_LOD(_WoolCur,  sampler_WoolCur,  uv, 0).r * WOOL_MAX_H; }
