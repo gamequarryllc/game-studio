@@ -90,7 +90,8 @@ namespace ShearSize.Economy
         public float GoldenCutMultiplier => Runs == 0 ? 1f : 2f;
 
         // --- away from the game (economy spec 4, helpers) ----------------------------
-        static readonly int[] SiloSteps = { 10, 15, 20, 30, 40, 50, 60 };
+        // Kept small on purpose: the run is about 3 hours, so a night away must not play it for you.
+        static readonly int[] SiloSteps = { 5, 6, 8, 10, 11, 13, 15 };
         /// <summary>Minutes of robot output the silo holds while you are away (none without a bot).</summary>
         public int SiloMinutes => Level("baabot") == 0 ? 0 : SiloSteps[Math.Min(Level("silo"), SiloSteps.Length - 1)];
         public double BotWoolPerSecond => Level("baabot") * 5.0 * Math.Pow(1.3, Level("botblades")) * GoldenCutMultiplier;

@@ -122,7 +122,7 @@ namespace ShearSize.Play
             double coins = State.AwayCoins(awaySeconds);
             if (awaySeconds < 60 || coins < 1) return;
             double income = Offers.IncomePerSecond;
-            bool doubleable = awaySeconds >= 600 && coins > 60 * income;
+            bool doubleable = awaySeconds >= 300 && coins > 60 * income;
             Shop.WelcomeBack(coins, (float)(awaySeconds / 60.0), State.SiloMinutes, doubleable, paid =>
             {
                 State.Coins += paid;
