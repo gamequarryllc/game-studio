@@ -85,9 +85,81 @@ namespace ShearSize.World
             go.name = "Meadow";
             go.transform.SetParent(transform, false);
             go.transform.position = new Vector3(60f, -0.01f, 0f);
-            go.transform.localScale = new Vector3(80f, 1f, 80f);
+            go.transform.localScale = new Vector3(300f, 1f, 300f);
             Object.DestroyImmediate(go.GetComponent<Collider>());
             go.GetComponent<Renderer>().sharedMaterial = Resources.Load<Material>("Materials/Meadow");
+            BakeGroundMask();
+        }
+
+        /// <summary>
+        /// A 1 m mask over the meadow round the sheep (art direction v1, section 2):
+        /// R the sheep's shadow and contact shading (real-time shadows stop at 25 m, so
+        /// without this the sheep floats), G flattened grass beside the fleece, B mud
+        /// round the basket and the path to the hoof.
+        /// </summary>
+        void BakeGroundMask()
+        {
+            const int X0 = -130, Z0 = -100, W = 300, D = 200;
+            var skin = new float[W * D];
+            for (int j = 0; j < D; j++)
+            for (int i = 0; i < W; i++)
+                skin[j * W + i] = SheepShape.Skin(X0 + i + 0.5f, Z0 + j + 0.5f);
+            float Sk(float x, float z)
+            {
+                int i = Mathf.Clamp(Mathf.RoundToInt(x - X0 - 0.5f), 0, W - 1), j = Mathf.Clamp(Mathf.RoundToInt(z - Z0 - 0.5f), 0, D - 1);
+                return skin[j * W + i];
+            }
+            var toSun = -SunForward.normalized;
+            var flat = new Vector2(toSun.x, toSun.z);
+            float slope = toSun.y / Mathf.Max(0.01f, flat.magnitude);
+            flat.Normalize();
+            var px = new Color32[W * D];
+            for (int j = 0; j < D; j++)
+            for (int i = 0; i < W; i++)
+            {
+                float x = X0 + i + 0.5f, z = Z0 + j + 0.5f;
+                float here = skin[j * W + i];
+                // Sun shadow: march toward the sun over the skin (plus about a metre of wool).
+                float lit = 1f;
+                for (float t = 1f; t < 45f && lit > 0f; t += 1f)
+                {
+                    float h = Sk(x + flat.x * t, z + flat.y * t);
+                    if (h > 0.2f && h + 1.2f > here + t * slope) lit = Mathf.Clamp01(lit - 0.5f);
+                }
+                // Contact shading and trampled grass: how much sheep is close by.
+                float near = 0f;
+                for (int k = 0; k < 8; k++)
+                {
+                    float a = k * Mathf.PI / 4f;
+                    near += Mathf.Clamp01(Sk(x + Mathf.Cos(a) * 3f, z + Mathf.Sin(a) * 3f) / 3f);
+                }
+                near /= 8f;
+                bool under = here > 0.05f;
+                float shade = Mathf.Min(lit * 0.75f + 0.25f, 1f - 0.45f * near);
+                float trample = under ? 1f : Mathf.Clamp01(near * 2.5f);
+                float mud = Mud(x, z);
+                px[j * W + i] = new Color32((byte)(shade * 255), (byte)(trample * 255), (byte)(mud * 255), 255);
+            }
+            var tex = new Texture2D(W, D, TextureFormat.RGBA32, false, true)
+            {
+                name = "GroundMask", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear,
+            };
+            tex.SetPixels32(px);
+            tex.Apply(false, true);
+            Shader.SetGlobalTexture("_GroundMask", tex);
+            Shader.SetGlobalVector("_GroundMaskRect", new Vector4(X0, Z0, 1f / W, 1f / D));
+        }
+
+        /// <summary>Trodden mud: 2.5 m round the basket and a path toward the hoof.</summary>
+        static float Mud(float x, float z)
+        {
+            var p = new Vector2(x, z);
+            float basket = Mathf.Clamp01((3.2f - Vector2.Distance(p, new Vector2(118f, 52f))) / 1.4f);
+            var a = new Vector2(118f, 52f); var b = new Vector2(116.5f, 48.6f);
+            var ab = b - a;
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+            float path = Mathf.Clamp01((1.0f - Vector2.Distance(p, a + ab * t)) / 0.6f) * 0.8f;
+            return Mathf.Max(basket, path);
         }
 
         /// <summary>The body and the leg outside the cuttable patch: display only.</summary>
@@ -137,21 +209,13 @@ namespace ShearSize.World
         /// <summary>Placeholder cloven hoof: two toes of dark horn. A Blender model replaces it.</summary>
         void Hoof()
         {
-            // The cloven hoof modelled in tools/blender/hoof.py: heel at the origin, toe along +x.
-            var horn = Resources.Load<Material>("Materials/Hoof");
-            var mesh = Resources.Load<GameObject>("Models/Hoof");
+            // The cloven hoof from tools/blender/hoof.py, already in world metres.
+            var mesh = MeshBytes.Load("Models/Hoof");
             if (mesh == null) { Debug.LogWarning("Shear Size: hoof model missing"); return; }
-            var go = Object.Instantiate(mesh, transform, false);
-            go.name = "LeftHoof";
-            // Heel 2.6 m behind the hoof centre, toe pointing forward (+x) and 6° out toward camp.
-            go.transform.position = new Vector3(SheepShape.LeftHoof.x - 2.6f, 0f, SheepShape.LeftHoof.y);
-            go.transform.rotation = Quaternion.Euler(0f, -6f, 0f);
-            foreach (var r in go.GetComponentsInChildren<Renderer>())
-            {
-                r.sharedMaterial = horn;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-            }
-            foreach (var c in go.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+            var go = new GameObject("LeftHoof");
+            go.transform.SetParent(transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = Resources.Load<Material>("Materials/Hoof");
         }
 
         /// <summary>The sleeping head (tools/blender/head.py), modelled in world metres.</summary>
@@ -203,7 +267,7 @@ namespace ShearSize.World
             Camera = go.AddComponent<Camera>();
             Camera.fieldOfView = 55f;
             Camera.nearClipPlane = 0.08f;
-            Camera.farClipPlane = 600f;
+            Camera.farClipPlane = 2500f;
             Camera.clearFlags = CameraClearFlags.Skybox;
             var data = go.AddComponent<UniversalAdditionalCameraData>();
             data.renderPostProcessing = true;

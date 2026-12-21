@@ -99,7 +99,7 @@ def to_mesh(ob):
 def main(out):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     head = to_mesh(build())
-    EARS[:] = [(at(4, 12, 15), Vector((106.0, 29.0, 0.6))), (at(3, -13, 16), at(8, -25, 0.6))]
+    EARS[:] = [(at(4, 11, 12), at(9, 24, 0.6)), (at(3, -12, 13), at(8, -25, 0.6))]
     left = to_mesh(ear("EarL", EARS[0][0], EARS[0][1], 3.6))
     right = to_mesh(ear("EarR", EARS[1][0], EARS[1][1], 3.6))
     bpy.ops.object.select_all(action="DESELECT")

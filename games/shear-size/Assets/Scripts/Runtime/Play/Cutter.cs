@@ -89,7 +89,7 @@ namespace ShearSize.Play
             if (canCut)
             {
                 timer += Time.deltaTime * SnipsPerSecond(Tool) * SnipRateBonus;
-                if (timer >= 1f) { timer -= 1f; pending = Target; hasPending = true; View?.Snip(); }
+                if (timer >= 1f) { timer -= 1f; pending = BitePoint(Target); hasPending = true; View?.Snip(); }
             }
             else timer = Mathf.Min(timer, 0.9f);
 
@@ -104,6 +104,20 @@ namespace ShearSize.Play
                     Player.StoopTarget = PlayerController.EyeHeight;
             }
             if (View != null) View.InReach = HasTarget && !Full;
+        }
+
+        /// <summary>
+        /// The blades go into the wool, not onto the edge of the last cut: the snip is
+        /// centred half a radius past the reticle hit, along the view, when there is
+        /// wool there. Without this half of every snip lands on stubble (pacing bot).
+        /// </summary>
+        Vector3 BitePoint(Vector3 hit)
+        {
+            if (Camera == null) return hit;
+            var fwd = Camera.transform.forward; fwd.y = 0f;
+            if (fwd.sqrMagnitude < 1e-4f) return hit;
+            var p = hit + fwd.normalized * (Tool.WidthMeters * 0.25f);
+            return Field.WoolDepth(p.x, p.z) > 0.02f ? new Vector3(p.x, Field.SurfaceHeight(p.x, p.z), p.z) : hit;
         }
 
         /// <summary>Called by the tool view on the frame the blades close.</summary>

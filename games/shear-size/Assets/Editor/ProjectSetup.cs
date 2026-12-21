@@ -121,7 +121,7 @@ namespace ShearSize.EditorTools
         {
             Directory.CreateDirectory(ResDir + "/Materials");
             var lit = Shader.Find("Universal Render Pipeline/Lit");
-            LitMaterial(lit, "Meadow", new Color(0.29f, 0.33f, 0.19f), 0.08f);
+            MeadowMaterial();
             var fleece = ShaderMaterial("Fleece", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/FleeceFar.shader"));
             fleece.SetColor("_TipColor", new Color(0.60f, 0.55f, 0.46f));
             fleece.SetColor("_DeepColor", new Color(0.53f, 0.49f, 0.41f));
@@ -164,6 +164,41 @@ namespace ShearSize.EditorTools
                 Debug.Log("[setup] sky: procedural (no HDRI downloaded)");
             }
             AssetDatabase.CreateAsset(sky, path);
+        }
+
+        const string MeadowDir = "Assets/ThirdParty/Meadow";
+
+        /// <summary>The meadow: downloaded CC0 grass and mud (CI), or a flat colour without them.</summary>
+        static void MeadowMaterial()
+        {
+            var path = ResDir + "/Materials/Meadow.mat";
+            AssetDatabase.DeleteAsset(path);
+            var m = new Material(AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Meadow.shader"));
+            bool all = true;
+            foreach (var (prop, file, normal) in new[]
+            {
+                ("_GrassDiff", "grass_diff", false), ("_GrassNor", "grass_nor", true),
+                ("_MudDiff", "mud_diff", false), ("_MudNor", "mud_nor", true),
+            })
+            {
+                var tp = MeadowDir + "/" + file + ".jpg";
+                var ti = AssetImporter.GetAtPath(tp) as TextureImporter;
+                if (ti == null) { all = false; continue; }
+                var type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                if (ti.textureType != type || ti.maxTextureSize != 1024)
+                {
+                    ti.textureType = type;
+                    ti.maxTextureSize = 1024;
+                    ti.mipmapEnabled = true;
+                    ti.anisoLevel = 4;
+                    ti.wrapMode = TextureWrapMode.Repeat;
+                    ti.SaveAndReimport();
+                }
+                m.SetTexture(prop, AssetDatabase.LoadAssetAtPath<Texture2D>(tp));
+            }
+            m.SetFloat("_HasTextures", all ? 1f : 0f);
+            AssetDatabase.CreateAsset(m, path);
+            Debug.Log(all ? "[setup] meadow: textures" : "[setup] meadow: flat colour (no textures downloaded)");
         }
 
         static Material ShaderMaterial(string name, Shader shader)

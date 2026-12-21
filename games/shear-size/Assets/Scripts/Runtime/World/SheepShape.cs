@@ -26,7 +26,7 @@ namespace ShearSize.World
         public static float Skin(float x, float z)
         {
             float h = Body(x, z);
-            h = SmoothMax(h, Neck(x, z), 6f);
+            h = SmoothMax(h, Neck(x, z), 12f);
             h = SmoothMax(h, Leg(x, z), 6f);
             h = SmoothMax(h, HindCannon(x, z), 6f);
             h = SmoothMax(h, 9f * Gauss(x, z, 88f, -40f, 7f, 7f), 6f); // right knee
@@ -53,9 +53,10 @@ namespace ShearSize.World
 
         static float Neck(float x, float z)
         {
-            float qx = (x - 88f) / 16f, qz = (z - 1f) / 18f;
+            // Long and low, so the chest runs into the head instead of a separate hump.
+            float qx = (x - 80f) / 24f, qz = (z - 1f) / 17f;
             float q = Mathf.Sqrt(qx * qx + qz * qz);
-            return q < 1f ? 21f * (1f - Mathf.Pow(q, 2.5f)) : 0f;
+            return q < 1f ? 19f * (1f - Mathf.Pow(q, 2.0f)) : 0f;
         }
 
         static float Leg(float x, float z)

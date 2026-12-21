@@ -1,13 +1,15 @@
 """Builds the giant cloven hoof for Shear Size (world art direction v1, section 1).
 
-Run headless:  python3 hoof.py <out.fbx>   (bpy as a module)
+Run headless:  python3 hoof.py <out.bytes>   (bpy as a module; written in world metres)
 Blender axes: +X toward the toe, +Y to the sheep's left, +Z up; metres.
 Two claws, each 5.5 m long, 2.6 m wide, 3.2 m tall at the dorsal wall, splayed 8 degrees,
 a 0.5 m cleft, and two dewclaws behind. Vertex colour R holds a 0-1 "ground" mask
 (0 at the sole), G a cavity mask for the cleft, used by the Hoof shader.
 """
 import math, sys
-import bpy, bmesh
+import bpy, bmesh, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import meshbytes
 from mathutils import Vector, Matrix
 
 L, W, H = 5.5, 2.6, 3.2
@@ -96,19 +98,16 @@ def main(out):
         dec = hoof.modifiers.new("Decimate", "DECIMATE"); dec.ratio = 6000 / tris
         bpy.ops.object.modifier_apply(modifier=dec.name)
     bpy.ops.object.shade_smooth()
-    # Vertex colours: R = height above the ground (0-1 over 3.2 m), G = cleft cavity.
-    col = me.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
-    for poly in me.polygons:
-        for li in poly.loop_indices:
-            v = me.vertices[me.loops[li].vertex_index]
-            r = min(1.0, v.co.z / H)
-            g = max(0.0, 1.0 - abs(v.co.y) / 0.6) * (1.0 if v.co.x < L * 0.95 else 0.0)
-            col.data[li].color = (r, g, 0.0, 1.0)
-    tris = sum(len(p.vertices) - 2 for p in me.polygons)
-    print(f"[hoof] {tris} tris, bounds {[round(c, 2) for c in hoof.dimensions]}")
-    bpy.ops.export_scene.fbx(filepath=out, use_selection=True, apply_scale_options="FBX_SCALE_ALL",
-                             axis_forward="-Z", axis_up="Y", mesh_smooth_type="FACE", colors_type="LINEAR",
-                             bake_space_transform=True, add_leaf_bones=False)
+    # Into world metres: heel 2.6 m behind the hoof centre (115, 45), toe 6 degrees toward camp.
+    hoof.rotation_euler = (0, 0, math.radians(6)); hoof.location = (112.4, 45.0, 0.0)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    heel = Vector((112.4, 45.0, 0.0))
+    def colour(p, n):
+        r = min(1.0, p.z / H)
+        g = max(0.0, 1.0 - abs(p.y - 45.0) / 0.6) * (1.0 if (p.x - heel.x) < L * 0.95 else 0.0)
+        return r, g, 0.0, 1.0
+    nv, nt = meshbytes.write(hoof, out, colour)
+    print(f"[hoof] {nv} verts, {nt} tris, bounds {[round(c, 2) for c in hoof.dimensions]}")
 
 if __name__ == "__main__":
-    main(sys.argv[-1] if sys.argv[-1].endswith(".fbx") else "/tmp/Hoof.fbx")
+    main(sys.argv[-1] if sys.argv[-1].endswith(".bytes") else "/tmp/Hoof.bytes")

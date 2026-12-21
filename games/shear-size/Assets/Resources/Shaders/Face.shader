@@ -94,7 +94,7 @@ Shader "ShearSize/Face"
                 col += pow(saturate(dot(n, H)), 80.0) * 0.25 * black * L.color * L.shadowAttenuation * (1.0 - w);
                 // Ears glow when the sun shines through them.
                 float through = pow(saturate(dot(V, -L.direction)), 3.0) * saturate(-ndl + 0.3);
-                col += _EarGlow.rgb * through * ear * L.color * 0.8;
+                col += _EarGlow.rgb * through * ear * L.color * 0.12;
                 col = MixFog(col, i.fogFactor);
                 return half4(col, 1);
             }
