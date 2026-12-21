@@ -6,7 +6,8 @@ namespace ShearSize.Play
     /// The tool in view, no hands (feel spec 4). Procedural animation: blades close in
     /// 60 ms, hold 40 ms, reopen in 180 ms; the tool lunges 3 cm toward the cut and
     /// kicks 0.4° on close; it sways after look changes and lowers when nothing is in reach.
-    /// The placeholder scissors are built from primitives; a Blender model replaces them.
+    /// Models: tools/blender/tools.py (two halves per tool, pivot at the origin); the
+    /// primitive scissors remain only as a fallback if a model is missing.
     /// </summary>
     public sealed class ToolView : MonoBehaviour
     {
@@ -29,10 +30,26 @@ namespace ShearSize.Play
             v.pivot.SetParent(root, false);
             v.pivot.localRotation = Quaternion.Euler(-12f, -48f, 62f);
             v.pivot.localScale = Vector3.one * 1.5f;
-            v.bladeA = Half(v.pivot, steel, 1f);
-            v.bladeB = Half(v.pivot, steel, -1f);
-            var screw = Part(PrimitiveType.Cylinder, v.pivot, steel, Vector3.zero, new Vector3(0.008f, 0.004f, 0.008f));
-            screw.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            var toolMat = Resources.Load<Material>("Materials/Tool");
+            for (int i = 0; i < Models.Length; i++)
+            {
+                var a = Load(Models[i] + "A", toolMat); var b = Load(Models[i] + "B", toolMat);
+                if (a == null || b == null) { v.halves = null; break; }
+                var holder = new GameObject(Models[i]).transform;
+                holder.SetParent(v.pivot, false);
+                holder.localScale = Vector3.one * Display[i];
+                a.SetParent(holder, false); b.SetParent(holder, false);
+                holder.gameObject.SetActive(false);
+                v.halves[i] = (holder, a, b);
+            }
+            if (v.halves == null)
+            {
+                v.bladeA = Half(v.pivot, steel, 1f);
+                v.bladeB = Half(v.pivot, steel, -1f);
+                var screw = Part(PrimitiveType.Cylinder, v.pivot, steel, Vector3.zero, new Vector3(0.008f, 0.004f, 0.008f));
+                screw.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            }
+            else v.ShowTool(0);
             v.lastCamRot = camera.rotation;
             v.Open(1f);
             root.localPosition = Rest;
@@ -53,6 +70,32 @@ namespace ShearSize.Play
             var ring = Part(PrimitiveType.Cylinder, half, steel, new Vector3(side * 0.016f, 0f, -0.034f), new Vector3(0.022f, 0.0015f, 0.018f));
             ring.localRotation = Quaternion.Euler(90f, 0f, 0f);
             return half;
+        }
+
+        static readonly string[] Models = { "Nail", "Kitchen", "Shears" };
+        static readonly float[] Display = { 1.5f, 1.05f, 0.8f }; // readable on a phone at arm's length
+        (Transform holder, Transform a, Transform b)[] halves = new (Transform, Transform, Transform)[3];
+
+        static Transform Load(string name, Material m)
+        {
+            var mesh = ShearSize.World.MeshBytes.Load("Models/" + name);
+            if (mesh == null || m == null) return null;
+            var go = new GameObject(name);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return go.transform;
+        }
+
+        void ShowTool(int index)
+        {
+            shownTool = index;
+            if (halves == null) { pivot.localScale = Vector3.one * (index == 0 ? 1.5f : index == 1 ? 2.3f : 3.0f); return; }
+            int k = Mathf.Clamp(index, 0, halves.Length - 1);
+            for (int i = 0; i < halves.Length; i++) halves[i].holder.gameObject.SetActive(i == k);
+            bladeA = halves[k].a; bladeB = halves[k].b;
+            pivot.localScale = Vector3.one;
         }
 
         static Transform Part(PrimitiveType type, Transform parent, Material m, Vector3 pos, Vector3 scale)
@@ -89,9 +132,7 @@ namespace ShearSize.Play
             var cam = transform.parent;
             if (Cutter != null && Cutter.ToolIndex != shownTool)
             {
-                // Placeholder until the Blender models: the same scissors, larger per tool.
-                shownTool = Cutter.ToolIndex;
-                pivot.localScale = Vector3.one * (shownTool == 0 ? 1.5f : shownTool == 1 ? 2.3f : 3.0f);
+                ShowTool(Cutter.ToolIndex);
             }
 
             // Snip timeline.
