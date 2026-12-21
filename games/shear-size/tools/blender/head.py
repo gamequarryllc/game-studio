@@ -25,6 +25,7 @@ def at(a, b, c):
 
 NEG = []  # cavities, for the vertex colour
 EARS = []  # (root, tip) of each ear
+LIDS = []  # lash roots on the closed lids
 
 def seg_dist(p, a, b):
     ab = b - a
@@ -71,6 +72,7 @@ def build():
         ball(mb, 15.4, side * 11.6, 13.0, 2.6, 1.6, 0.4, negative=True, stiff=4.0)  # closed lid slit
         ball(mb, 38.6, side * 3.0, 6.0, 1.6, 0.9, 0.6, negative=True, stiff=4.0)    # nostril
     ball(mb, 34, 0, 2.2, 6.0, 8.0, 0.4, negative=True, stiff=4.0)  # mouth line
+
     ob = bpy.data.objects.new("Head", mb); bpy.context.collection.objects.link(ob)
     return ob
 
@@ -119,11 +121,36 @@ def main(out):
         dec = head.modifiers.new("Decimate", "DECIMATE"); dec.ratio = 30000 / tris
         bpy.ops.object.modifier_apply(modifier=dec.name)
 
+    # Lashes: 60 short dark cards along each closed lid, drooping toward the cheek.
+    import bmesh as _bm
+    from mathutils.bvhtree import BVHTree
+    bm = _bm.new(); bm.from_mesh(head.data)
+    tree = BVHTree.FromBMesh(bm)
+    LIDS.clear()
+    for side in (-1, 1):
+        for k in range(30):
+            t = k / 29.0
+            a = 15.4 - 2.3 + 4.6 * t
+            probe = at(a, side * 30.0, 13.2 - 0.5 * math.sin(math.pi * t))
+            hit = tree.ray_cast(probe, -S * side)
+            if hit[0] is None: continue
+            root = hit[0] - S * side * 0.05
+            LIDS.append(root)
+            drop = S * side * 0.55 + UP * -0.35 + U * 0.05
+            w = U * 0.09
+            v = [bm.verts.new(root - w), bm.verts.new(root + w), bm.verts.new(root + w + drop), bm.verts.new(root - w + drop)]
+            bm.faces.new(v)
+            bm.faces.new(list(reversed([bm.verts.new(x.co.copy()) for x in v])))
+    bm.to_mesh(head.data); bm.free()
+
     def colour(p, n):
         rel = p - P0
         a = rel.dot(U); b = rel.dot(S); c = p.z
+        # Lashes (thin cards out at the lid line) are black hair.
+        if LIDS and min((p - q).length for q in LIDS) < 0.75: return 1.0, 0.0, 0.4, 0.0
         # Ears are anything beyond the skull's sides near the ground or behind the poll.
-        is_ear = 1.0 if min(seg_dist(p, r, t) for r, t in EARS) < 4.6 and abs(b) > 9 else 0.0
+        ed = min(seg_dist(p, r, t) for r, t in EARS)
+        is_ear = min(1.0, max(0.0, (5.2 - ed) / 1.6)) * min(1.0, max(0.0, (abs(b) - 8.0) / 2.0))
         # Valais Blacknose: black from the eyes forward and on the ears; wool topknot behind.
         black = max(is_ear, min(1.0, max(0.0, (a - 11.0) / 4.0)))
         wool = (1.0 - black) * min(1.0, max(0.0, (c - 4.0) / 4.0))
