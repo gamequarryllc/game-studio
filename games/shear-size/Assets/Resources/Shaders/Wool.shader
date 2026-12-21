@@ -11,7 +11,7 @@ Shader "ShearSize/Wool"
         _ShellIndex ("Shell index (0 = base)", Float) = 0
         _ShellCount ("Shell count", Float) = 16
         _FuzzLength ("Fuzz length m", Float) = 0.05
-        _ClipNear ("Clip inside near rect", Float) = 0
+        _ClipNear ("Clip inside: 0 none, 1 near rect, 2 mid rect", Float) = 0
     }
 
     SubShader
@@ -35,6 +35,7 @@ Shader "ShearSize/Wool"
         TEXTURE2D(_LockTex);  SAMPLER(sampler_LockTex);
         float4 _WoolOrigin;   // x0, z0, size, cell
         float4 _WoolNearRect; // xmin, zmin, xmax, zmax of the near patch
+        float4 _WoolMidRect;  // the same for the mid ring
 
         #define WOOL_MAX_H 8.0
 
@@ -74,7 +75,10 @@ Shader "ShearSize/Wool"
 
             s.shellH = shellIndex / max(_ShellCount, 1.0);
             wp.y = s.cur - s.fuzz;
-            wp += s.normalWS * (s.fuzz * s.shellH);
+            // Shells stand a little taller at grazing angles so outlines go soft.
+            float3 toCam = normalize(_WorldSpaceCameraPos - wp);
+            float grazing = 1.0 + 1.5 * pow(1.0 - saturate(dot(s.normalWS, toCam)), 2.0);
+            wp += s.normalWS * (s.fuzz * s.shellH * grazing);
             s.positionWS = wp;
 
             s.ao = 1.0;
@@ -89,7 +93,7 @@ Shader "ShearSize/Wool"
                 sum += HCur(uv + float2( r2.x, 0)) + HCur(uv + float2(-r2.x, 0));
                 sum += HCur(uv + float2(0,  r2.y)) + HCur(uv + float2(0, -r2.y));
                 float above = sum / 8.0 - s.cur;
-                s.ao = 1.0 - 0.45 * saturate(above / 0.25);
+                s.ao = 1.0 - 0.6 * saturate(above / 0.10);
             }
             return s;
         }
@@ -155,9 +159,12 @@ Shader "ShearSize/Wool"
             {
                 float orig = i.data.x, wool = i.data.y, fuzz = i.data.z, ao = i.data.w;
 
-                if (_ClipNear > 0.5 && i.positionWS.x > _WoolNearRect.x && i.positionWS.z > _WoolNearRect.y
-                    && i.positionWS.x < _WoolNearRect.z && i.positionWS.z < _WoolNearRect.w)
-                    discard;
+                if (_ClipNear > 0.5)
+                {
+                    float4 r = _ClipNear > 1.5 ? _WoolMidRect : _WoolNearRect;
+                    if (i.positionWS.x > r.x && i.positionWS.z > r.y && i.positionWS.x < r.z && i.positionWS.z < r.w)
+                        discard;
+                }
 
                 // Cells that never had wool are meadow: the ground plane shows there.
                 float skinH = HSkin(WoolUV(i.positionWS.xz));
@@ -165,8 +172,8 @@ Shader "ShearSize/Wool"
 
                 float3 n = normalize(i.normalWS);
                 float dist = distance(i.positionWS, _WorldSpaceCameraPos);
-                // Shells fade out between 3 and 5.5 m; past that the base carries an average look.
-                float far = saturate((dist - 3.0) / 2.5);
+                // Shells fade out between 9 and 12 m; past that the base carries an average look.
+                float far = saturate((dist - 9.0) / 3.0);
 
                 float4 lock = Lock(i.positionWS, n, 0);
                 float h = _ShellIndex / max(_ShellCount, 1.0);
@@ -188,30 +195,38 @@ Shader "ShearSize/Wool"
                 float3 tipB = Lin(float3(0.435, 0.400, 0.341));   // #6F6657
                 float3 lanA = Lin(float3(0.820, 0.765, 0.600));   // lanolin, a little less saturated than the spec
                 float3 lanB = Lin(float3(0.910, 0.875, 0.770));
-                float3 clean = Lin(float3(0.945, 0.930, 0.890));
-                float3 skinC = Lin(float3(0.878, 0.706, 0.651));  // #E0B4A6
+                float3 clean = Lin(float3(0.902, 0.875, 0.800));  // #E6DFCC: never brighter, or cuts read as snow
+                float3 skinC = Lin(float3(0.851, 0.659, 0.596));  // #D9A898
 
                 float3 tip = lerp(tipA, tipB, smoothstep(0.3, 0.8, lock.b));
                 float3 lan = lerp(lanA, lanB, saturate((d - 0.03) / 0.05));
                 float3 albedo = lerp(tip, lan, smoothstep(0.028, 0.045, d));
                 albedo = lerp(albedo, clean, smoothstep(0.075, 0.095, d));
 
+                // Dirt: tips near the ground are muddy; big faint stains elsewhere.
+                float tipLayer = 1.0 - smoothstep(0.03, 0.05, d);
+                float dirt = 1.0 - smoothstep(0.05, 0.25, i.positionWS.y - skinH);
+                albedo = lerp(albedo, Lin(float3(0.369, 0.325, 0.251)), 0.4 * dirt * tipLayer);
+                albedo *= 1.0 + 0.3 * (FleeceNoise3(i.positionWS * 0.4) - 0.5) * tipLayer;
+
                 // The base seen from afar stands in for the shells it no longer draws.
-                float3 averageTop = lerp(tip, lanA, 0.2);
+                float3 averageTop = lerp(tip, lanA, 0.1);
                 float uncut = 1.0 - smoothstep(0.02, 0.05, i.cutDepth);
                 float farLumps = 1.0;
                 if (_ShellIndex < 0.5 && far * uncut > 0.001)
                 {
                     float3 nl = FleeceNormal(i.positionWS, n, 0.9, dist, farLumps);
                     n = normalize(lerp(n, nl, far * uncut));
-                    float3 deep = averageTop * 0.68;
-                    albedo = lerp(albedo, lerp(deep, averageTop, smoothstep(0.15, 0.85, farLumps)), far * uncut);
+                    float grain = lerp(0.72, 1.0, saturate(lock.r * (1.0 - lock.g * 0.6)));
+                    float3 avg = averageTop * grain * lerp(0.85, 1.0, smoothstep(0.15, 0.85, farLumps));
+                    albedo = lerp(albedo, avg, far * uncut);
                 }
 
                 // Stubble over skin where almost nothing is left.
                 float stubble = 1.0 - smoothstep(0.008, 0.015, wool);
-                float stubbleWhite = step(0.45, lock.r) * 0.6;
-                albedo = lerp(albedo, lerp(skinC, clean, stubbleWhite), stubble);
+                float stubbleWhite = step(0.5, lock.r) * 0.35;
+                float3 stubbleCol = lerp(skinC, clean, stubbleWhite) * (0.88 + 0.24 * lock.b);
+                albedo = lerp(albedo, stubbleCol, stubble);
 
                 float3 V = normalize(GetWorldSpaceViewDir(i.positionWS));
                 float4 sc = TransformWorldToShadowCoord(i.positionWS);
@@ -220,17 +235,17 @@ Shader "ShearSize/Wool"
 
                 float wrapped = saturate((dot(n, L.direction) + 0.5) / 1.5);
                 float tipMask = (1.0 - smoothstep(0.02, 0.05, d)) * saturate(fuzz / 0.02);
-                float back = pow(saturate(dot(V, -L.direction)), 3.0) * 0.6 * tipMask;
+                float back = pow(saturate(dot(V, -L.direction)), 2.0) * 1.2 * tipMask;
                 float sheen = pow(1.0 - saturate(dot(n, V)), 4.0) * 0.25 * (1.0 - stubble);
 
                 float shellAO = lerp(1.0, lerp(0.35, 1.0, pow(h, 1.5)), saturate(fuzz / 0.02));
-                if (_ShellIndex < 0.5) shellAO = lerp(shellAO, lerp(0.62, 0.9, farLumps), far * uncut);
+                if (_ShellIndex < 0.5) shellAO = lerp(shellAO, lerp(0.6, 0.85, farLumps), far * uncut);
                 float occlusion = shellAO * ao;
 
                 // Sky ambient, warmed by light bounced off the meadow and the fleece.
                 float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
                 float3 col = albedo * (L.color * shadow * wrapped + ambient) * occlusion;
-                col += albedo * L.color * shadow * back;
+                col += albedo * L.color * Lin(float3(1.0, 0.914, 0.753)) * shadow * back;
                 col += sheen * (ambient + L.color * shadow * 0.5) * occlusion;
 
                 col = MixFog(col, i.fogFactor);

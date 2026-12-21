@@ -12,7 +12,7 @@ namespace ShearSize.World
         public static readonly Vector2 LeftHoof = new Vector2(115f, 45f);
         public const float HoofRadius = 3f;
         const float FringeOuter = 4.4f;     // ring of wool round the hoof, about 60 m²
-        const float LegStartX = 65f, LegEndX = 115f, LegHalfWidth = 4f, LegHeight = 5f;
+        const float LegStartX = 65f, LegEndX = 115f, LegHalfWidth = 6f, LegHeight = 5f;
 
         public enum Region : byte { None = 0, HoofFringe = 1, LeftForeleg = 2, Body = 3 }
 
@@ -122,7 +122,7 @@ namespace ShearSize.World
             }
             else
             {
-                legOrRing = Mathf.Clamp01((FringeOuter - dh) / 0.3f + 0.4f);
+                legOrRing = Mathf.Clamp01((FringeOuter - dh) / 0.5f + 0.2f);
             }
             return Smooth(nearHoof) * Smooth(legOrRing);
         }

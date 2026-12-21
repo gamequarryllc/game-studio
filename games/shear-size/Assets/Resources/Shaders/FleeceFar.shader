@@ -64,7 +64,7 @@ Shader "ShearSize/FleeceFar"
                 float h0;
                 n = FleeceNormal(p, n, _BumpStrength, dist, h0);
                 float3 albedo = lerp(_DeepColor.rgb, _TipColor.rgb, smoothstep(0.15, 0.85, h0));
-                float occlusion = lerp(0.72, 1.0, smoothstep(0.15, 0.75, h0));
+                float occlusion = lerp(0.85, 1.0, smoothstep(0.15, 0.75, h0));
 
                 float3 V = normalize(GetWorldSpaceViewDir(p));
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));

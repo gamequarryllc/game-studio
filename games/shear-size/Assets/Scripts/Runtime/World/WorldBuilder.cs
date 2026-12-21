@@ -52,8 +52,8 @@ namespace ShearSize.World
             sunGo.transform.rotation = Quaternion.LookRotation(SunForward.normalized);
             Sun = sunGo.AddComponent<Light>();
             Sun.type = LightType.Directional;
-            Sun.color = new Color(1f, 0.941f, 0.863f);
-            Sun.intensity = 1.6f;
+            Sun.color = new Color(1f, 0.902f, 0.769f);
+            Sun.intensity = 1.3f;
             Sun.shadows = LightShadows.Soft;
             Sun.shadowStrength = 0.92f;
             RenderSettings.sun = Sun;
@@ -61,11 +61,11 @@ namespace ShearSize.World
             var sky = Resources.Load<Material>("Materials/Sky");
             if (sky != null) RenderSettings.skybox = sky;
             RenderSettings.ambientMode = AmbientMode.Skybox;
-            RenderSettings.ambientIntensity = 1f;
+            RenderSettings.ambientIntensity = 0.7f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Exponential;
-            RenderSettings.fogDensity = 0.004f;
-            RenderSettings.fogColor = new Color(0.70f, 0.76f, 0.82f);
+            RenderSettings.fogDensity = 0.006f;
+            RenderSettings.fogColor = new Color(0.72f, 0.75f, 0.78f);
             DynamicGI.UpdateEnvironment();
 
             var profile = Resources.Load<VolumeProfile>("Settings/Post");

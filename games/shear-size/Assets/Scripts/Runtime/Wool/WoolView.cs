@@ -9,52 +9,62 @@ namespace ShearSize.Wool
     /// </summary>
     public sealed class WoolView : MonoBehaviour
     {
-        public const float NearSize = 6f;
-        const int NearQuads = 192;      // 3.125 cm
-        const int FarQuads = 256;       // 12.5 cm
-        public int ShellCount = 16;
+        /// <summary>One ring of the wool: a grid that follows the focus point, with some fuzz shells.</summary>
+        sealed class Ring
+        {
+            public float Size; public int Quads; public int Shells; public int ClipMode;
+            public Transform Root; public Mesh Mesh; public string RectName;
+        }
+
+        // Feel spec 3: near 4 m at 3.125 cm with 16 shells, mid ring to 12 m at 6.25 cm with 6,
+        // then the whole 32 m patch at 12.5 cm with none.
+        readonly Ring near = new Ring { Size = 4f, Quads = 128, Shells = 16, ClipMode = 0, RectName = "_WoolNearRect" };
+        readonly Ring mid = new Ring { Size = 12f, Quads = 192, Shells = 6, ClipMode = 1, RectName = "_WoolMidRect" };
+        const int FarQuads = 256;
 
         WoolField field;
-        Transform near;
-        Material[] materials;
+        readonly System.Collections.Generic.List<Material> materials = new System.Collections.Generic.List<Material>();
         Texture2D locks;
-        Mesh farMesh, nearMesh;
+        Mesh farMesh;
 
         public void Init(WoolField field, Shader shader)
         {
             this.field = field;
             locks = LockMask.Create();
             farMesh = Grid("WoolFar", FarQuads, WoolField.Size);
-            nearMesh = Grid("WoolNear", NearQuads, NearSize);
-
-            materials = new Material[ShellCount + 2];
             var far = new GameObject("WoolFar");
             far.transform.SetParent(transform, false);
             far.transform.position = new Vector3(field.Origin.x, 0, field.Origin.y);
-            materials[0] = MakeMaterial(shader, 0, true);
-            AddRenderer(far, farMesh, materials[0], ShadowCastingMode.On);
+            AddRenderer(far, farMesh, MakeMaterial(shader, 0, 1, 2, 2000), ShadowCastingMode.On);
 
-            near = new GameObject("WoolNear").transform;
-            near.SetParent(transform, false);
-            for (int s = 0; s <= ShellCount; s++)
+            foreach (var ring in new[] { near, mid })
             {
-                var go = new GameObject(s == 0 ? "Base" : "Shell" + s);
-                go.transform.SetParent(near, false);
-                materials[s + 1] = MakeMaterial(shader, s, false);
-                materials[s + 1].renderQueue = 2000 + (ShellCount - s); // outermost first
-                AddRenderer(go, nearMesh, materials[s + 1], s == 0 ? ShadowCastingMode.On : ShadowCastingMode.Off);
+                ring.Mesh = Grid("Wool" + ring.Size, ring.Quads, ring.Size);
+                ring.Root = new GameObject("WoolRing" + ring.Size).transform;
+                ring.Root.SetParent(transform, false);
+                for (int s = 0; s <= ring.Shells; s++)
+                {
+                    var go = new GameObject(s == 0 ? "Base" : "Shell" + s);
+                    go.transform.SetParent(ring.Root, false);
+                    // Outermost shells first; the near ring before the mid ring.
+                    int queue = 2000 + (ring == near ? 40 : 20) - s;
+                    var mat = MakeMaterial(shader, s, ring.Shells, ring.ClipMode, queue);
+                    AddRenderer(go, ring.Mesh, mat, s == 0 ? ShadowCastingMode.On : ShadowCastingMode.Off);
+                }
             }
             Focus(new Vector3(field.Origin.x + WoolField.Size * 0.5f, 0, field.Origin.y + WoolField.Size * 0.5f));
         }
 
-        Material MakeMaterial(Shader shader, int shell, bool clipNear)
+        Material MakeMaterial(Shader shader, int shell, int shellCount, int clipMode, int queue)
         {
             var m = new Material(shader) { name = "Wool" + shell, hideFlags = HideFlags.DontSave };
             m.SetTexture("_LockTex", locks);
             m.SetFloat("_ShellIndex", shell);
-            m.SetFloat("_ShellCount", ShellCount);
+            m.SetFloat("_ShellCount", Mathf.Max(1, shellCount));
             m.SetFloat("_FuzzLength", 0.05f);
-            m.SetFloat("_ClipNear", clipNear ? 1 : 0);
+            m.SetFloat("_ClipNear", clipMode);
+            m.renderQueue = queue;
+            materials.Add(m);
             return m;
         }
 
@@ -67,18 +77,23 @@ namespace ShearSize.Wool
             r.receiveShadows = true;
         }
 
-        /// <summary>Centres the near patch on a world point, snapped to the cell grid.</summary>
+        /// <summary>Centres the near and mid rings on a world point, snapped to their grids.</summary>
         public void Focus(Vector3 p)
         {
-            float c = WoolField.Cell;
-            float x0 = Mathf.Round((p.x - NearSize * 0.5f) / c) * c;
-            float z0 = Mathf.Round((p.z - NearSize * 0.5f) / c) * c;
-            x0 = Mathf.Clamp(x0, field.Origin.x, field.Origin.x + WoolField.Size - NearSize);
-            z0 = Mathf.Clamp(z0, field.Origin.y, field.Origin.y + WoolField.Size - NearSize);
-            near.position = new Vector3(x0, 0, z0);
-            // Shrink the hole by one coarse cell so the seam overlaps instead of cracking.
-            float inset = WoolField.Size / FarQuads;
-            Shader.SetGlobalVector("_WoolNearRect", new Vector4(x0 + inset, z0 + inset, x0 + NearSize - inset, z0 + NearSize - inset));
+            Place(near, p, mid.Size / mid.Quads);
+            Place(mid, p, WoolField.Size / FarQuads);
+        }
+
+        void Place(Ring ring, Vector3 p, float outerCell)
+        {
+            float c = ring.Size / ring.Quads * 2f; // snap to two cells so the grid doesn't swim
+            float x0 = Mathf.Round((p.x - ring.Size * 0.5f) / c) * c;
+            float z0 = Mathf.Round((p.z - ring.Size * 0.5f) / c) * c;
+            x0 = Mathf.Clamp(x0, field.Origin.x, field.Origin.x + WoolField.Size - ring.Size);
+            z0 = Mathf.Clamp(z0, field.Origin.y, field.Origin.y + WoolField.Size - ring.Size);
+            ring.Root.position = new Vector3(x0, 0, z0);
+            // The outer ring's hole is one of its own cells smaller, so the seam overlaps.
+            Shader.SetGlobalVector(ring.RectName, new Vector4(x0 + outerCell, z0 + outerCell, x0 + ring.Size - outerCell, z0 + ring.Size - outerCell));
         }
 
         static Mesh Grid(string name, int quads, float size)
@@ -106,8 +121,10 @@ namespace ShearSize.Wool
 
         void OnDestroy()
         {
-            if (materials != null) foreach (var m in materials) Destroy(m);
-            Destroy(locks); Destroy(farMesh); Destroy(nearMesh);
+            foreach (var m in materials) Destroy(m);
+            Destroy(locks); Destroy(farMesh);
+            if (near.Mesh != null) Destroy(near.Mesh);
+            if (mid.Mesh != null) Destroy(mid.Mesh);
         }
 
         static void Destroy(Object o)

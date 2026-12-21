@@ -84,8 +84,16 @@ namespace ShearSize.EditorTools
             urp.supportsHDR = true;
             urp.msaaSampleCount = 2;
             urp.renderScale = 0.8f;
-            urp.shadowDistance = 40f;
+            urp.shadowDistance = 25f;
             urp.shadowCascadeCount = 2;
+            urp.shadowDepthBias = 1f;
+            urp.shadowNormalBias = 1.5f;
+            var so = new SerializedObject(urp);
+            var soft = so.FindProperty("m_SoftShadowsSupported");
+            if (soft != null) soft.boolValue = true;
+            var res = so.FindProperty("m_MainLightShadowmapResolution");
+            if (res != null) res.intValue = 2048;
+            so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(urp);
 
             GraphicsSettings.defaultRenderPipeline = urp;
@@ -107,8 +115,9 @@ namespace ShearSize.EditorTools
             var lit = Shader.Find("Universal Render Pipeline/Lit");
             LitMaterial(lit, "Meadow", new Color(0.29f, 0.33f, 0.19f), 0.08f);
             var fleece = ShaderMaterial("Fleece", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/FleeceFar.shader"));
-            fleece.SetColor("_TipColor", new Color(0.64f, 0.61f, 0.54f));
-            fleece.SetColor("_DeepColor", new Color(0.50f, 0.47f, 0.41f));
+            fleece.SetColor("_TipColor", new Color(0.62f, 0.60f, 0.54f));
+            fleece.SetColor("_DeepColor", new Color(0.56f, 0.54f, 0.48f));
+            fleece.SetFloat("_BumpStrength", 1.8f);
             LitMaterial(lit, "Hoof", new Color(0.16f, 0.14f, 0.12f), 0.42f);
             LitMaterial(lit, "Wicker", new Color(0.54f, 0.42f, 0.24f), 0.15f);
             LitMaterial(lit, "Wood", new Color(0.42f, 0.35f, 0.27f), 0.1f);
@@ -179,6 +188,7 @@ namespace ShearSize.EditorTools
             bloom.threshold.Override(1.1f);
             var grade = profile.Add<ColorAdjustments>(true);
             grade.contrast.Override(8f);
+            grade.postExposure.Override(-0.4f);
             grade.colorFilter.Override(new Color(1f, 0.985f, 0.96f));
             var vignette = profile.Add<Vignette>(true);
             vignette.intensity.Override(0.15f);

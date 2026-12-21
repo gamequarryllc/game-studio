@@ -42,7 +42,7 @@ namespace ShearSize.EditorTools
             // 3. Stooped at 1.0 m, close to the wool.
             Shot(world, rt, dir, "03-stooped", new Vector3(117.7f, 1.0f, 49.9f), new Vector3(116.95f, 0.3f, 48.4f));
             // 4. Grazing along the leg against the sun.
-            Shot(world, rt, dir, "04-against-sun", new Vector3(110f, 1.4f, 50.2f), new Vector3(98f, 2.4f, 47.8f));
+            Shot(world, rt, dir, "04-against-sun", new Vector3(110f, 1.4f, 52.6f), new Vector3(98f, 2.4f, 50.0f));
 
             // Cuts: nail scissors at one spot on the flank.
             var nail = ToolCatalog.All[0];
