@@ -131,7 +131,8 @@ namespace ShearSize.Economy
         public int Level(string id) => Levels.TryGetValue(id, out var l) ? l : 0;
 
         public float CutRateMultiplier => 1f + 0.10f * Level("whetstone");
-        public float CarryCapacity => Carries[Carry].Capacity * (1f + 0.20f * Level("stitching"));
+        // The ride-on and the combine carry their own hopper, used when it beats the bag.
+        public float CarryCapacity => Math.Max(Carries[Carry].Capacity, ToolCatalog.All[Tool].Hopper) * (1f + 0.20f * Level("stitching"));
         public float WalkMultiplier => 1f + 0.06f * Level("boots");
         public double BoostMultiplier = 1.0; // Market day and the licence (Offers)
         public double ValuePerWool => (Baler ? 2.0 : 1.0) * (1.0 + 0.10 * Level("lanolin")) * Math.Pow(1.5, Level("contract")) * FactoryMultiplier * BoostMultiplier;
@@ -163,7 +164,7 @@ namespace ShearSize.Economy
         }
 
         /// <summary>The prototype's tools: nail scissors, kitchen scissors, hand shears (clippers later).</summary>
-        public const int PrototypeTools = 4;
+        public const int PrototypeTools = 8;
 
         public bool TryBuyNextTool()
         {

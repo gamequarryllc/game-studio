@@ -46,6 +46,14 @@ namespace ShearSize.Play
                     holder.localRotation = inv * Quaternion.Euler(-28f, -22f, 0f);
                     holder.localPosition = inv * new Vector3(-0.06f, 0.03f, 0.12f) / 1.5f;
                 }
+                else if (Models[i] == "Trimmer")
+                {
+                    // Held at the hip: the bar runs from the bottom right in toward the reticle.
+                    var inv = Quaternion.Inverse(v.pivot.localRotation);
+                    holder.localRotation = inv * Quaternion.Euler(-8f, -10f, 0f);
+                    holder.localPosition = inv * new Vector3(-0.02f, -0.04f, 0.12f);
+                }
+                b.localPosition = BPart[i];
                 a.SetParent(holder, false); b.SetParent(holder, false);
                 holder.gameObject.SetActive(false);
                 v.halves[i] = (holder, a, b);
@@ -80,11 +88,20 @@ namespace ShearSize.Play
             return half;
         }
 
-        static readonly string[] Models = { "Nail", "Kitchen", "Shears", "Clippers" };
-        static readonly float[] Display = { 2.0f, 1.15f, 0.8f, 0.75f }; // readable on a phone at arm's length
-        (Transform holder, Transform a, Transform b)[] halves = new (Transform, Transform, Transform)[4];
-        bool Clippers => shownTool >= 3 && halves != null;
-        float buzzT;
+        static readonly string[] Models = { "Nail", "Kitchen", "Shears", "Clippers", "Trimmer", "Mower", "RideOn", "Combine" };
+        static readonly float[] Display = { 2.0f, 1.15f, 0.8f, 0.75f, 0.7f, 1f, 1f, 1f }; // readable on a phone at arm's length
+        // Where each moving part sits in its model (Unity axes): the mower's blade boss under the
+        // engine, the ride-on's steering wheel in front of the seat, the combine's reel over the header.
+        static readonly Vector3[] BPart = { Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero,
+            new Vector3(0f, -0.57f, 1.25f), new Vector3(0f, -0.42f, 0.42f), new Vector3(0f, -2.2f, 4.6f) };
+        // Vehicles are modelled around the eye; this is where that origin sits relative to the camera.
+        static readonly Vector3[] Seat = { Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero,
+            new Vector3(0f, -0.62f, 0.32f), new Vector3(0f, -0.33f, 0f), new Vector3(0f, 0.2f, 0f) };
+        (Transform holder, Transform a, Transform b)[] halves = new (Transform, Transform, Transform)[Models.Length];
+        int Shown => halves == null ? -1 : Mathf.Clamp(shownTool, 0, halves.Length - 1);
+        bool Clippers => halves != null && (Shown == 3 || Shown == 4);
+        bool Vehicle => halves != null && Shown >= 5;
+        float buzzT, spin, steer;
 
         static Transform Load(string name, Material m)
         {
@@ -123,7 +140,7 @@ namespace ShearSize.Play
 
         void Open(float amount)
         {
-            if (Clippers) return;
+            if (Clippers || Vehicle) return;
             float a = 14f * amount; // 28° between the blades when fully open
             bladeA.localRotation = Quaternion.Euler(0f, a, 0f);
             bladeB.localRotation = Quaternion.Euler(0f, -a, 0f);
@@ -173,6 +190,23 @@ namespace ShearSize.Play
                 buzz = new Vector3(Mathf.Sin(buzzT * 211f), Mathf.Sin(buzzT * 173f + 1f), 0f) * 0.0012f * amp;
             }
 
+            if (Vehicle)
+            {
+                bool cutting = Cutter != null && Cutter.Cutting;
+                spin = Mathf.MoveTowards(spin, cutting ? 1f : 0.4f, dt * 2f);
+                buzzT += dt;
+                var bp = bladeB;
+                if (Shown == 5) bp.localRotation = Quaternion.Euler(0f, buzzT * 2400f * spin, 0f);
+                else if (Shown == 7) bp.localRotation = Quaternion.Euler(-buzzT * 160f * spin, 0f, 0f);
+                else
+                {
+                    // The wheel follows how fast the view turns.
+                    float yawRate = Mathf.DeltaAngle(0f, (Quaternion.Inverse(lastCamRot) * cam.rotation).eulerAngles.y) / Mathf.Max(dt, 1e-4f);
+                    steer = Mathf.Lerp(steer, Mathf.Clamp(yawRate * 0.8f, -90f, 90f), dt * 6f);
+                    bp.localRotation = Quaternion.Euler(-28f, 0f, 0f) * Quaternion.Euler(0f, 0f, -steer);
+                }
+            }
+
             // Sway: a spring that follows look changes (12 Hz, damping 0.8, max 2°).
             var d = Quaternion.Inverse(lastCamRot) * cam.rotation;
             lastCamRot = cam.rotation;
@@ -190,6 +224,17 @@ namespace ShearSize.Play
                 toward = cam.InverseTransformPoint(Cutter.Target).normalized;
             transform.localPosition = Rest + Vector3.down * lower + toward * lunge + buzz;
             transform.localRotation = Quaternion.Euler(swayPitch - kick, swayYaw, 0f);
+            PlaceVehicle();
+        }
+
+        /// <summary>A vehicle turns with the view but does not pitch with it, and it hums a little.</summary>
+        public void PlaceVehicle()
+        {
+            if (!Vehicle) return;
+            var cam = transform.parent;
+            var yaw = Quaternion.Euler(0f, cam.eulerAngles.y, 0f);
+            float hum = Mathf.Sin(buzzT * 90f) * 0.003f * spin;
+            halves[Shown].holder.SetPositionAndRotation(cam.position + yaw * (Seat[Shown] + Vector3.up * hum), yaw);
         }
     }
 }

@@ -84,6 +84,16 @@ namespace ShearSize.EditorTools
             Shot(world, rt, dir, "10-tool", new Vector3(118.2f, 1.0f, 50.6f), new Vector3(116.4f, 0.3f, 48.9f));
             tool.ShowTool(3);
             Shot(world, rt, dir, "10b-clippers", new Vector3(118.2f, 1.0f, 50.6f), new Vector3(116.4f, 0.3f, 48.9f));
+            // The big tools, standing on the wool beside the stripe.
+            string[] big = { "10c-trimmer", "10d-mower", "10e-rideon", "10f-combine" };
+            var eye = new Vector3(109.5f, top + 1.65f, 47.5f); var at = new Vector3(101f, top - 0.5f, 44f);
+            for (int k = 0; k < big.Length; k++)
+            {
+                cam.transform.position = eye; cam.transform.LookAt(at);
+                tool.ShowTool(4 + k);
+                tool.PlaceVehicle();
+                Shot(world, rt, dir, big[k], eye, at);
+            }
             Object.DestroyImmediate(tool.gameObject);
 
             // A sheepdog running out across the meadow, and one standing by the basket.

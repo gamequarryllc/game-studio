@@ -154,7 +154,99 @@ def clippers(out):
     b.disc(0.003, 0.004, BRASS, z=0.014)
     b.write(os.path.join(out, "ClippersB.bytes"))
 
+def _box(h, c, size, colour, rot=None):
+    m = Matrix.Translation(c)
+    if rot is not None: m = m @ rot
+    m = m @ Matrix.Diagonal((size[0], size[1], size[2], 1))
+    res = bmesh.ops.create_cube(h.bm, size=1.0, matrix=m)
+    for v in res["verts"]: v[h.col] = colour
+
+def _cyl(h, c, r, length, colour, axis="X", segs=16):
+    rot = {"X": Matrix.Rotation(math.pi / 2, 4, "Y"), "Y": Matrix.Rotation(math.pi / 2, 4, "X"), "Z": Matrix.Identity(4)}[axis]
+    res = bmesh.ops.create_cone(h.bm, cap_ends=True, segments=segs, radius1=r, radius2=r, depth=length, matrix=Matrix.Translation(c) @ rot)
+    for v in res["verts"]: v[h.col] = colour
+
+
+def trimmer(out):
+    """Petrol hedge trimmer: engine and rear handle behind, loop handle, a 0.6 m
+    double-sided blade bar forward. B: the upper cutter, shaken along the bar."""
+    a = Half()
+    _box(a, (0, -0.16, 0.02), (0.11, 0.2, 0.12), PLASTIC)                 # engine housing
+    _cyl(a, (0, -0.30, 0.03), 0.035, 0.14, PLASTIC, axis="Y")            # rear grip
+    for k in range(10):                                                  # loop handle
+        t = k / 9 * math.pi
+        _box(a, (0.09 * math.cos(t), -0.04, 0.06 + 0.09 * math.sin(t)), (0.02, 0.02, 0.03), PLASTIC)
+    _box(a, (0, 0.0, 0.0), (0.06, 0.08, 0.04), STEEL)                    # gearbox
+    _box(a, (0, 0.33, 0.0), (0.035, 0.6, 0.008), STEEL)                  # lower bar
+    for k in range(24):
+        y = 0.06 + k * 0.025
+        for sx in (-1, 1):
+            _box(a, (sx * 0.03, y, 0.0), (0.03, 0.012, 0.006), STEEL)
+    a.write(os.path.join(out, "TrimmerA.bytes"))
+    b = Half()
+    _box(b, (0, 0.33, 0.007), (0.028, 0.6, 0.004), STEEL)
+    for k in range(24):
+        y = 0.07 + k * 0.025
+        for sx in (-1, 1):
+            _box(b, (sx * 0.026, y, 0.007), (0.024, 0.01, 0.004), STEEL)
+    b.write(os.path.join(out, "TrimmerB.bytes"))
+
+def mower(out):
+    """Push mower from behind: the handle bar across the view and the deck below,
+    1.8 m wide (a giant's lawn mower). B: the blade disc spinning under the deck."""
+    a = Half()
+    _cyl(a, (0, 0, 0), 0.016, 0.62, STEEL, axis="X")                     # handle bar
+    for sx in (-1, 1):
+        _cyl(a, (sx * 0.3, 0.45, -0.38), 0.014, 1.15, STEEL, axis="Y")   # tubes down to the deck
+        a.bm.verts.ensure_lookup_table()
+    _box(a, (0, 1.25, -0.82), (1.8, 1.2, 0.22), PLASTIC)                # deck
+    _box(a, (0, 1.25, -0.70), (0.5, 0.5, 0.25), PLASTIC)                # engine cover
+    _box(a, (0, 0.55, -0.80), (1.6, 0.3, 0.4), STEEL)                   # grass box lip
+    a.write(os.path.join(out, "MowerA.bytes"))
+    b = Half()
+    _cyl(b, (0, 0, 0), 0.06, 0.02, STEEL, axis="Z")
+    b.write(os.path.join(out, "MowerB.bytes"))
+
+def rideon(out):
+    """Ride-on shearer from the seat: steering wheel close, the bonnet ahead, the cutter
+    deck's front edge 3 m wide beyond it. B: the steering wheel (turns with yaw)."""
+    a = Half()
+    _box(a, (0, 1.0, -0.35), (0.9, 1.2, 0.5), PLASTIC)                  # bonnet
+    _box(a, (0, 0.38, -0.55), (0.7, 0.2, 0.7), PLASTIC)                 # dash
+    _box(a, (0, 2.0, -1.05), (3.0, 0.6, 0.25), STEEL)                   # deck front
+    for sx in (-1, 1):
+        _cyl(a, (sx * 0.62, 1.3, -0.95), 0.32, 0.25, PLASTIC, axis="X")  # front wheels
+    a.write(os.path.join(out, "RideOnA.bytes"))
+    b = Half()
+    for k in range(20):
+        t = k / 20 * 2 * math.pi
+        _box(b, (0.17 * math.cos(t), 0, 0.17 * math.sin(t)), (0.06, 0.025, 0.025), PLASTIC)
+    _box(b, (0, 0, 0), (0.34, 0.02, 0.02), PLASTIC)
+    _cyl(b, (0, 0.12, 0), 0.02, 0.24, STEEL, axis="Y")
+    b.write(os.path.join(out, "RideOnB.bytes"))
+
+def combine(out):
+    """Sheep combine from the cab: window pillars and sill, the 6 m header out front.
+    B: the reel, turning."""
+    a = Half()
+    for sx in (-1, 1):
+        _box(a, (sx * 0.9, 0.8, 0.2), (0.07, 0.07, 1.6), PLASTIC)          # A pillars
+    _box(a, (0, 0.8, -0.62), (1.9, 0.12, 0.08), PLASTIC)                  # sill
+    _box(a, (0, 0.6, -0.8), (1.9, 0.4, 0.3), PLASTIC)                     # dash
+    _box(a, (0, 4.2, -2.6), (6.0, 1.2, 0.5), STEEL)                       # header
+    for k in range(30):
+        _box(a, (-2.9 + k * 0.2, 4.85, -2.75), (0.06, 0.4, 0.06), STEEL)   # fingers
+    for sx in (-1, 1):
+        _box(a, (sx * 3.0, 4.2, -2.2), (0.1, 1.4, 1.2), PLASTIC)           # header ends
+    a.write(os.path.join(out, "CombineA.bytes"))
+    b = Half()
+    _cyl(b, (0, 0, 0), 0.05, 5.9, STEEL, axis="X")
+    for k in range(6):
+        t = k / 6 * 2 * math.pi
+        _box(b, (0, 0.45 * math.cos(t), 0.45 * math.sin(t)), (5.9, 0.05, 0.05), STEEL)
+    b.write(os.path.join(out, "CombineB.bytes"))
+
 if __name__ == "__main__":
     out = sys.argv[-1] if os.path.isdir(sys.argv[-1]) else "/tmp"
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    nail(out); kitchen(out); shears(out); clippers(out)
+    nail(out); kitchen(out); shears(out); clippers(out); trimmer(out); mower(out); rideon(out); combine(out)
