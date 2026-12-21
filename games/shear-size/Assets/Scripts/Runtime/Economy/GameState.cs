@@ -31,17 +31,17 @@ namespace ShearSize.Economy
         public static readonly CarryDef[] Carries =
         {
             new CarryDef("Pockets", 0, 5), new CarryDef("Sack", 30, 25),
-            new CarryDef("Backpack", 2_000, 120), new CarryDef("Wheelbarrow", 150_000, 600),
+            new CarryDef("Backpack", 1_200, 120), new CarryDef("Wheelbarrow", 150_000, 600),
         };
 
         public static readonly UpgradeDef[] Upgrades =
         {
             new UpgradeDef("whetstone", "Whetstone", 5, 1.9, 25),
             new UpgradeDef("stitching", "Stitching", 6, 1.9, 15),
-            new UpgradeDef("boots", "Boots", 20, 2.5, 10),
+            new UpgradeDef("boots", "Boots", 20, 2.5, 10, "shears"),
             new UpgradeDef("lanolin", "Lanolin wash", 40, 1.45, 50, "baler"),
-            new UpgradeDef("press", "Baler press", 150, 2.2, 16, "baler"),
-            new UpgradeDef("truck", "Bigger truck", 200, 2.2, 16, "baler"),
+            new UpgradeDef("press", "Baler press", 150, 2.2, 16, "backlog"),
+            new UpgradeDef("truck", "Bigger truck", 200, 2.2, 16, "backlog"),
         };
 
         public double Coins;
@@ -51,6 +51,31 @@ namespace ShearSize.Economy
         public bool Baler;
         public double Pile, Pressed;  // baler: wool waiting, wool pressed into bales
         public float TruckTimer;
+        public bool Backlog;          // wool was left waiting after a truck: shows press and truck upgrades
+        public int FindsMask;         // which fixed finds have been paid
+
+        /// <summary>
+        /// Fixed windfalls on the way (balance pass v1: a minimal version of the spec's finds).
+        /// Paid once each when that much wool has been shorn in total.
+        /// </summary>
+        public static readonly (string name, double atShorn, double coins)[] Finds =
+        {
+            ("Golden tuft", 110, 40), ("Lost bell", 550, 150),
+        };
+
+        public event Action<string, double> Found;
+
+        /// <summary>Pays any find whose threshold has been passed. Call after shearing.</summary>
+        public void CheckFinds()
+        {
+            for (int i = 0; i < Finds.Length; i++)
+            {
+                if ((FindsMask & (1 << i)) != 0 || Shorn < Finds[i].atShorn) continue;
+                FindsMask |= 1 << i;
+                Coins += Finds[i].coins;
+                Found?.Invoke(Finds[i].name, Finds[i].coins);
+            }
+        }
         public readonly Dictionary<string, int> Levels = new Dictionary<string, int>();
 
         public event Action<double> Paid; // coins paid in
@@ -62,10 +87,13 @@ namespace ShearSize.Economy
         public float WalkMultiplier => 1f + 0.06f * Level("boots");
         public double ValuePerWool => (Baler ? 2.0 : 1.0) * (1.0 + 0.10 * Level("lanolin"));
         public double PressRate => 8.0 * Math.Pow(1.6, Level("press"));
-        public double TruckLoad => 200.0 * Math.Pow(1.6, Level("truck"));
+        public double TruckLoad => 80.0 * Math.Pow(1.6, Level("truck"));
+        public const float TruckEvery = 8f;
         public double WoollyPercent => Math.Max(0, 100.0 * (TotalWool - Shorn) / TotalWool);
 
-        public bool Unlocked(UpgradeDef u) => u.Unlock == null || (u.Unlock == "baler" && Baler);
+        // Boots once walks get long (hand shears); press and truck only once wool waits for the truck.
+        public bool Unlocked(UpgradeDef u) =>
+            u.Unlock == null || (u.Unlock == "baler" && Baler) || (u.Unlock == "shears" && Tool >= 2) || (u.Unlock == "backlog" && Backlog);
         public bool Maxed(UpgradeDef u) => Level(u.Id) >= u.Max;
         public double NextCost(UpgradeDef u) => u.CostAt(Level(u.Id));
 
@@ -104,7 +132,7 @@ namespace ShearSize.Economy
         public bool TryBuyBaler()
         {
             if (Baler || Coins < BalerCost) return false;
-            Coins -= BalerCost; Baler = true;
+            Coins -= BalerCost; Baler = true; TruckTimer = TruckEvery - 4f; // first truck 4 s after building
             return true;
         }
 
@@ -125,10 +153,11 @@ namespace ShearSize.Economy
             double press = Math.Min(Pile, PressRate * dt);
             Pile -= press; Pressed += press;
             TruckTimer += dt;
-            if (TruckTimer < 20f) return 0;
-            TruckTimer -= 20f;
+            if (TruckTimer < TruckEvery) return 0;
+            TruckTimer -= TruckEvery;
             double load = Math.Min(Pressed, TruckLoad);
             Pressed -= load;
+            if (Pressed > 0.5 || Pile > TruckLoad) Backlog = true;
             double pay = load * ValuePerWool;
             Coins += pay;
             if (pay > 0) Paid?.Invoke(pay);
@@ -141,6 +170,7 @@ namespace ShearSize.Economy
         {
             w.Write(Coins); w.Write(Shorn); w.Write(Tool); w.Write(Carry); w.Write(Baler);
             w.Write(Pile); w.Write(Pressed); w.Write(TruckTimer);
+            w.Write(Backlog); w.Write(FindsMask);
             w.Write(Levels.Count);
             foreach (var kv in Levels) { w.Write(kv.Key); w.Write(kv.Value); }
         }
@@ -150,17 +180,19 @@ namespace ShearSize.Economy
         {
             Coins = o.Coins; Shorn = o.Shorn; Tool = o.Tool; Carry = o.Carry; Baler = o.Baler;
             Pile = o.Pile; Pressed = o.Pressed; TruckTimer = o.TruckTimer;
+            Backlog = o.Backlog; FindsMask = o.FindsMask;
             Levels.Clear();
             foreach (var kv in o.Levels) Levels[kv.Key] = kv.Value;
         }
 
-        public static GameState Read(BinaryReader r)
+        public static GameState Read(BinaryReader r, int version = 2)
         {
             var s = new GameState
             {
                 Coins = r.ReadDouble(), Shorn = r.ReadDouble(), Tool = r.ReadInt32(), Carry = r.ReadInt32(),
                 Baler = r.ReadBoolean(), Pile = r.ReadDouble(), Pressed = r.ReadDouble(), TruckTimer = r.ReadSingle(),
             };
+            if (version >= 2) { s.Backlog = r.ReadBoolean(); s.FindsMask = r.ReadInt32(); }
             int n = r.ReadInt32();
             for (int i = 0; i < n; i++) { var k = r.ReadString(); s.Levels[k] = r.ReadInt32(); }
             // Clamp anything a newer or damaged save could carry past this build's content.

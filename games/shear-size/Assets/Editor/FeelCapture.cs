@@ -100,6 +100,8 @@ namespace ShearSize.EditorTools
             cam.transform.LookAt(target);
             world.View.Focus(target);
             cam.aspect = (float)W / H;
+            var grass = Object.FindFirstObjectByType<Grass>();
+            if (grass != null) grass.Draw();
             var req = new UniversalRenderPipeline.SingleCameraRequest { destination = rt };
             if (RenderPipeline.SupportsRenderRequest(cam, req)) RenderPipeline.SubmitRenderRequest(cam, req);
             else { cam.targetTexture = rt; cam.Render(); cam.targetTexture = null; }

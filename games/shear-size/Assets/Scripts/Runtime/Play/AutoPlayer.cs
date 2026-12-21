@@ -32,6 +32,7 @@ namespace ShearSize.Play
 
         void Start()
         {
+            Game.State.Found += (name, coins) => Mark($"{name} (+{coins:F0})");
             Game.Cutter.Snipped += (p, wool, layer) =>
             {
                 snips++; snipWool += wool;

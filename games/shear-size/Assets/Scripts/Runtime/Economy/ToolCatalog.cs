@@ -26,8 +26,8 @@ namespace ShearSize.Economy
         public static readonly ToolDef[] All =
         {
             new ToolDef("nail_scissors",   "Nail scissors",   0,           CutKind.Snip,   0.4f, 0.04f,  1f),
-            new ToolDef("kitchen_scissors","Kitchen scissors",20,          CutKind.Snip,   0.5f, 0.064f, 2.5f),
-            new ToolDef("hand_shears",     "Hand shears",     300,         CutKind.Snip,   0.7f, 0.078f, 6f),
+            new ToolDef("kitchen_scissors","Kitchen scissors",20,          CutKind.Snip,   0.5f, 0.10f,  4f),
+            new ToolDef("hand_shears",     "Hand shears",     300,         CutKind.Snip,   0.7f, 0.13f,  10f),
             new ToolDef("clippers",        "Clippers",        4_000,       CutKind.Stripe, 0.6f, 0.4f,   15f),
             new ToolDef("hedge_trimmer",   "Hedge trimmer",   80_000,      CutKind.Stripe, 1.6f, 0.5f,   32f),
             new ToolDef("push_mower",      "Push mower",      1_000_000,   CutKind.Stripe, 1.8f, 0.6f,   65f),

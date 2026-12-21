@@ -44,6 +44,7 @@ namespace ShearSize.World
             View.Init(Field, shader);
 
             Player();
+            Grass.Create(transform, Camera.transform);
         }
 
         void Environment()

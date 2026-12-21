@@ -106,7 +106,7 @@ jobs:
           def get(url):
               req = urllib.request.Request(url, headers={"User-Agent": "game-studio-ci"})
               return urllib.request.urlopen(req, timeout=60).read()
-          want = {"grass": (["aerial_grass_rock", "grass_path_2", "forest_ground_04"], "grass"),
+          want = {"grass": (["aerial_grass_rock", "grass_path_2", "forrest_ground_01"], "terrain"),
                   "mud": (["brown_mud_02", "brown_mud_leaves_01", "muddy_ground"], "terrain")}
           for name, (slugs, cat) in want.items():
               try:

@@ -51,9 +51,18 @@ namespace ShearSize.Play
             g.Cutter.Snipped += (p, wool, layer) =>
             {
                 g.State.Shorn += wool;
+                g.lastSnip = p;
+                g.State.CheckFinds();
                 g.Tufts.Burst(p, layer, 1f);
                 g.Sound.PlaySnip(g.Cutter.ToolIndex);
                 Haptics.Play(Haptics.SnipFor(g.Cutter.ToolIndex));
+            };
+            g.State.Found += (name, coins) =>
+            {
+                g.Hud.Popup(g.lastSnip + Vector3.up * 0.4f, coins, world.Camera);
+                g.Sound.PlayShing();
+                Haptics.Play(Haptics.Purchase);
+                Debug.Log($"[find] {name} +{coins}");
             };
             world.Camera.gameObject.AddComponent<AudioListener>();
 
@@ -74,6 +83,8 @@ namespace ShearSize.Play
             Cutter.Carry = Mathf.Clamp(carry, 0f, state.CarryCapacity);
             Cutter.ToolIndex = state.Tool;
         }
+
+        Vector3 lastSnip;
 
         void Update()
         {

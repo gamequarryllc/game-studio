@@ -39,7 +39,7 @@ def claw(name, side):
         e = mb.elements.new(); e.type = "ELLIPSOID"
         e.co = (x, side * (0.25 + w * 0.95), 0.0)
         e.radius = 1.0
-        e.size_x = 0.6; e.size_y = w * 1.15; e.size_z = h * 1.4
+        e.size_x = 0.7; e.size_y = w * 1.3; e.size_z = h * 1.15
         e.stiffness = 2.0
     ob = bpy.data.objects.new(name, mb); bpy.context.collection.objects.link(ob)
     return ob
