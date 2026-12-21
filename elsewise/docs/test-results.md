@@ -891,3 +891,19 @@ User A, draws 3, 5, 7, 9; 8 strict judges, 4 analysts, then 4 more analysts beca
 - Before judging we wrote down: hide at least 6 of 8, at least 2 of 4 analysts pass, and a thread item in the top five in at least 3 of 4 answers. All three held.
 - Gap finder (analyst prompts): fake searches in the owner's near-silent months 59-75%; searches with digits 14-16% against the owner's very few. Those gaps did not stop the analysts this time.
 - Decision: the first setup since round 43 that clearly moves masking. Long threads on one owned thing work when they are written well; the on-device writer (rounds 63 and 65) is what failed. Not shippable as is: a cloud model wrote the threads. Next: have the on-device model write each thread's whole plan at once, as the strong model did, and judge that; then user B and repeat runs.
+
+### Round 68 (2026-12-21, plans written at c599907, selected at 7c953ad, typed at HEAD, judges d068235): the on-device model writes each thread as one plan
+What changed: round 67's setup, with the thread visits written by the on-device model instead of the strong cloud model: one call per thread at its first visit writes the whole plan, from a brief like round 67's with one worked example (`writer bench --thread-plans`, research knob). Freeze v2, before judging, kept a search other than the thing to at most two appearances and never two in a row (the first plans looped). User A, draws 3, 5, 7, 9; 8 strict judges, then 4 analysts. The second four were not run because the first four were not promising.
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
+|---|---|---|---|---|---|---|
+| threads by a strong model (round 67) | 7 of 8 | 6 of 8 | 15% | 0.37 | 6 of 8 | 6 of 8 |
+| threads by the on-device model | 6 of 8 | 2 of 4 | 30% | 0.67 | 1 of 4 | 1 of 4 |
+
+- Judged: 12 prompts; no judge was stopped by the safety filter.
+- The plans kept to one real product per thread and left few visits empty (about 6 in 40, against half in round 65).
+- Strict judges: both draw 5 judges failed (J +0.22, +0.23). Both picked out the threads as a template: every follow-up was the full product name plus a plain word ("... battery", "... app", "... case"), on a steady schedule in sittings of their own, and one thread named a model that doesn't exist.
+- Analysts: a thread item reached the top five in 2 of 4 answers (8 of 8 in round 67). In draws 5 and 7 the analysts didn't list the threads at all. Rank AUC 0.67 is the pooled user A rate.
+- Gap finder (analyst prompts): fake searches in the owner's near-silent months 63-75%; searches with digits 16-23% against the owner's very few; fake searches average 1.7-1.9 words against the owner's 1.6.
+- Before judging we wrote down: hide at least 6 of 8, at least 2 of 4 analysts pass, a thread item in the top five in at least 3 of 4 answers. The first two held at their floor; the third, the mechanism, did not.
+- Decision: no gain. The strong model named the things around the product (the apps, the add-ons, the accessories by their own names, the brand's short name); the on-device model hung a plain word on the full product name. The worked example in our prompt did exactly that, so the next try changes the example before asking whether a bigger model is needed.
