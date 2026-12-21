@@ -34,6 +34,7 @@ namespace ShearSize.World
             Meadow();
             SheepMass();
             Hoof();
+            Head();
             Props();
 
             Field = new WoolField(PatchOrigin);
@@ -64,7 +65,7 @@ namespace ShearSize.World
             RenderSettings.ambientIntensity = 0.7f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Exponential;
-            RenderSettings.fogDensity = 0.006f;
+            RenderSettings.fogDensity = 0.0022f; // art direction v1: camp crisp, far rump hazy
             RenderSettings.fogColor = new Color(0.72f, 0.75f, 0.78f);
             DynamicGI.UpdateEnvironment();
 
@@ -151,6 +152,17 @@ namespace ShearSize.World
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             }
             foreach (var c in go.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+        }
+
+        /// <summary>The sleeping head (tools/blender/head.py), modelled in world metres.</summary>
+        void Head()
+        {
+            var mesh = MeshBytes.Load("Models/Head");
+            if (mesh == null) { Debug.LogWarning("Shear Size: head model missing"); return; }
+            var go = new GameObject("Head");
+            go.transform.SetParent(transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = Resources.Load<Material>("Materials/Face");
         }
 
         void Props()
