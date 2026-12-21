@@ -25,6 +25,13 @@ namespace ShearSize.Play
         public event Action<Vector3, double, int> Snipped; // point, wool, layer (0 tip, 1 lanolin, 2 clean, 3 skin)
 
         public bool HasTarget { get; private set; }
+        /// <summary>A stripe tool is in the wool and taking it off this frame.</summary>
+        public bool Cutting { get; private set; }
+        /// <summary>
+        /// Stripe tools set how fast the shepherd may walk while cutting (economy spec 3):
+        /// rate ÷ (width × wool taken), never above walk speed. Infinity when not cutting.
+        /// </summary>
+        public float CutSpeedCap { get; private set; } = float.PositiveInfinity;
         public Vector3 Target { get; private set; }
         public bool Full => Carry >= CarryCap - 0.001f;
         float timer, sinceCut = 9f, sinceTarget = 9f;
@@ -85,6 +92,7 @@ namespace ShearSize.Play
             Target = hit;
             sinceCut += Time.deltaTime;
 
+            StripeUpdate();
             bool canCut = HasTarget && !Full && Tool.Kind == CutKind.Snip;
             if (canCut)
             {
@@ -132,6 +140,55 @@ namespace ShearSize.Play
             Carry = Mathf.Min(CarryCap, Carry + (float)got);
             sinceCut = 0f;
             Snipped?.Invoke(p, got, LayerAt(p));
+        }
+
+        // ---- stripe tools ----------------------------------------------------------
+
+        Vector3 lastBar;
+        bool hasLastBar;
+        double stripeWool;
+        float stripeEmit;
+
+        /// <summary>
+        /// Clippers and up cut continuously: each frame the bar sweeps from where it
+        /// was to where the reticle meets the wool, taking up to one bite. Walking
+        /// is what cuts; standing still, the bar only nibbles where it rests.
+        /// </summary>
+        void StripeUpdate()
+        {
+            Cutting = false;
+            CutSpeedCap = float.PositiveInfinity;
+            if (Tool.Kind != CutKind.Stripe || !HasTarget || Full)
+            {
+                hasLastBar = false;
+                Flush(true);
+                return;
+            }
+            var t = Tool;
+            var bar = Target;
+            if (!hasLastBar || (bar - lastBar).sqrMagnitude > 1.0f) { lastBar = bar; hasLastBar = true; }
+            double got = Field.Stripe(new Vector2(lastBar.x, lastBar.z), new Vector2(bar.x, bar.z), t.WidthMeters, t.BiteMeters);
+            lastBar = bar;
+            float room = CarryCap - Carry;
+            Carry = Mathf.Min(CarryCap, Carry + (float)got);
+            stripeWool += Math.Min(got, room);
+            if (got > 0.0001) { Cutting = true; sinceCut = 0f; }
+            // Speed cap from the wool in front of the bar.
+            float depth = Mathf.Clamp(Field.WoolDepth(bar.x, bar.z), 0.02f, t.BiteMeters);
+            float rate = t.RatePerSecond * SnipRateBonus * WoolField.WoolUnitM3;
+            CutSpeedCap = Mathf.Max(0.35f, rate / (t.WidthMeters * depth));
+            Flush(false);
+        }
+
+        /// <summary>Reports stripe wool in small batches so tufts, sound and finds keep up.</summary>
+        void Flush(bool force)
+        {
+            stripeEmit += Time.deltaTime;
+            if (stripeWool <= 0.0 || (!force && stripeEmit < 0.12f)) return;
+            stripeEmit = 0f;
+            var p = hasLastBar ? lastBar : Target;
+            Snipped?.Invoke(p, stripeWool, LayerAt(p));
+            stripeWool = 0.0;
         }
 
         int LayerAt(Vector3 p)

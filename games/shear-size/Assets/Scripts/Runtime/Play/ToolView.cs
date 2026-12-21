@@ -38,6 +38,13 @@ namespace ShearSize.Play
                 var holder = new GameObject(Models[i]).transform;
                 holder.SetParent(v.pivot, false);
                 holder.localScale = Vector3.one * Display[i];
+                if (Models[i] == "Clippers")
+                {
+                    // The handpiece points into the view, comb first, tipped down 25°; it doesn't share the scissors' roll.
+                    var inv = Quaternion.Inverse(v.pivot.localRotation);
+                    holder.localRotation = inv * Quaternion.Euler(25f, -8f, 0f);
+                    holder.localPosition = inv * new Vector3(-0.03f, -0.01f, 0.08f) / 1.5f;
+                }
                 a.SetParent(holder, false); b.SetParent(holder, false);
                 holder.gameObject.SetActive(false);
                 v.halves[i] = (holder, a, b);
@@ -72,9 +79,11 @@ namespace ShearSize.Play
             return half;
         }
 
-        static readonly string[] Models = { "Nail", "Kitchen", "Shears" };
-        static readonly float[] Display = { 2.0f, 1.15f, 0.8f }; // readable on a phone at arm's length
-        (Transform holder, Transform a, Transform b)[] halves = new (Transform, Transform, Transform)[3];
+        static readonly string[] Models = { "Nail", "Kitchen", "Shears", "Clippers" };
+        static readonly float[] Display = { 2.0f, 1.15f, 0.8f, 0.75f }; // readable on a phone at arm's length
+        (Transform holder, Transform a, Transform b)[] halves = new (Transform, Transform, Transform)[4];
+        bool Clippers => shownTool >= 3 && halves != null;
+        float buzzT;
 
         static Transform Load(string name, Material m)
         {
@@ -88,7 +97,7 @@ namespace ShearSize.Play
             return go.transform;
         }
 
-        void ShowTool(int index)
+        public void ShowTool(int index)
         {
             shownTool = index;
             if (halves == null) { pivot.localScale = Vector3.one * (index == 0 ? 1.5f : index == 1 ? 2.3f : 3.0f); return; }
@@ -113,6 +122,7 @@ namespace ShearSize.Play
 
         void Open(float amount)
         {
+            if (Clippers) return;
             float a = 14f * amount; // 28° between the blades when fully open
             bladeA.localRotation = Quaternion.Euler(0f, a, 0f);
             bladeB.localRotation = Quaternion.Euler(0f, -a, 0f);
@@ -151,6 +161,17 @@ namespace ShearSize.Play
             }
             Open(open);
 
+            // Clippers: the cutter shakes across the comb and the whole tool hums while cutting.
+            Vector3 buzz = Vector3.zero;
+            if (Clippers)
+            {
+                bool cutting = Cutter != null && Cutter.Cutting;
+                buzzT += dt;
+                float amp = cutting ? 1f : InReach ? 0.35f : 0.15f;
+                bladeB.localPosition = new Vector3(0.004f * Mathf.Sin(buzzT * 2f * Mathf.PI * 37f) * amp, 0f, 0f);
+                buzz = new Vector3(Mathf.Sin(buzzT * 211f), Mathf.Sin(buzzT * 173f + 1f), 0f) * 0.0012f * amp;
+            }
+
             // Sway: a spring that follows look changes (12 Hz, damping 0.8, max 2°).
             var d = Quaternion.Inverse(lastCamRot) * cam.rotation;
             lastCamRot = cam.rotation;
@@ -166,7 +187,7 @@ namespace ShearSize.Play
             Vector3 toward = Vector3.forward;
             if (Cutter != null && Cutter.HasTarget)
                 toward = cam.InverseTransformPoint(Cutter.Target).normalized;
-            transform.localPosition = Rest + Vector3.down * lower + toward * lunge;
+            transform.localPosition = Rest + Vector3.down * lower + toward * lunge + buzz;
             transform.localRotation = Quaternion.Euler(swayPitch - kick, swayYaw, 0f);
         }
     }

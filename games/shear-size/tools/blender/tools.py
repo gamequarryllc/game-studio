@@ -1,4 +1,4 @@
-"""The cutting tools held in first person (nail scissors, kitchen scissors, hand shears).
+"""The cutting tools held in first person (nail scissors, kitchen scissors, hand shears, clippers).
 
 Run headless:  python3 tools.py <out-dir>
 Each tool is written as two halves, <Tool>A.bytes and <Tool>B.bytes, in the pivot's
@@ -116,7 +116,45 @@ def shears(out):
         h.ring((side * 0.0, -0.022), 0.022, 0.024, 0.004, STEEL, z0 + 0.0015, segs=18)
         h.write(os.path.join(out, name + ".bytes"))
 
+def clippers(out):
+    """Electric sheep-shearing handpiece. A: the motor body (black grip, steel nose)
+    running back along -y from the comb, and the comb itself, 76 mm wide with 13 long
+    teeth pointing forward (+y). B: the four-tooth cutter that rides on the comb;
+    ToolView shakes it sideways while cutting. Origin at the back edge of the comb."""
+    a = Half()
+    # Grip: an octagonal tube from the nose back 0.27 m, swelling in the middle.
+    segs = 10
+    rings = []
+    for i, (y, r) in enumerate([(-0.02, 0.024), (-0.06, 0.028), (-0.14, 0.031), (-0.22, 0.029), (-0.29, 0.022), (-0.3, 0.0)]):
+        rings.append([a.bm.verts.new((r * math.cos(2 * math.pi * k / segs), y, 0.018 + r * 0.8 * math.sin(2 * math.pi * k / segs))) for k in range(segs)])
+    for i in range(len(rings) - 1):
+        for k in range(segs):
+            q = (rings[i][k], rings[i][(k + 1) % segs], rings[i + 1][(k + 1) % segs], rings[i + 1][k])
+            a.bm.faces.new(q)
+    a.bm.faces.new(list(reversed(rings[0])))
+    for i, ring in enumerate(rings):
+        col = STEEL if i == 0 else PLASTIC
+        for v in ring: v[a.col] = col[:3] + (0.0,)
+    # Nose: steel block joining grip to comb.
+    a.slab([(-0.03, -0.03), (0.03, -0.03), (0.036, 0.0), (-0.036, 0.0)], 0.0, 0.03, STEEL)
+    # Comb plate and teeth.
+    a.slab([(-0.038, -0.004), (0.038, -0.004), (0.038, 0.018), (-0.038, 0.018)], 0.0, 0.003, STEEL)
+    for k in range(13):
+        x = -0.036 + k * 0.006
+        a.slab([(x - 0.0019, 0.018), (x + 0.0019, 0.018), (x + 0.0009, 0.05), (x, 0.053), (x - 0.0009, 0.05)], 0.0, 0.0025, STEEL, edge_side=None)
+    a.write(os.path.join(out, "ClippersA.bytes"))
+
+    b = Half()
+    b.slab([(-0.03, 0.004), (0.03, 0.004), (0.03, 0.02), (-0.03, 0.02)], 0.003, 0.0055, STEEL)
+    for k in range(4):
+        x = -0.0225 + k * 0.015
+        b.slab([(x - 0.004, 0.02), (x + 0.004, 0.02), (x + 0.001, 0.036), (x - 0.001, 0.036)], 0.003, 0.005, STEEL, edge_side=1)
+    # The fork that drives it, a brass pin on top.
+    b.slab([(-0.006, -0.01), (0.006, -0.01), (0.006, 0.008), (-0.006, 0.008)], 0.0055, 0.012, STEEL)
+    b.disc(0.003, 0.004, BRASS, z=0.014)
+    b.write(os.path.join(out, "ClippersB.bytes"))
+
 if __name__ == "__main__":
     out = sys.argv[-1] if os.path.isdir(sys.argv[-1]) else "/tmp"
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    nail(out); kitchen(out); shears(out)
+    nail(out); kitchen(out); shears(out); clippers(out)

@@ -76,6 +76,8 @@ namespace ShearSize.EditorTools
             // The nail scissors in view, stooped over fresh wool.
             var tool = ShearSize.Play.ToolView.Create(cam.transform, Resources.Load<Material>("Materials/Steel"));
             Shot(world, rt, dir, "10-tool", new Vector3(118.2f, 1.0f, 50.6f), new Vector3(116.4f, 0.3f, 48.9f));
+            tool.ShowTool(3);
+            Shot(world, rt, dir, "10b-clippers", new Vector3(118.2f, 1.0f, 50.6f), new Vector3(116.4f, 0.3f, 48.9f));
             Object.DestroyImmediate(tool.gameObject);
 
             // The HUD over the opening view: 12 coins, 3 of 5 carried, whetstone affordable.

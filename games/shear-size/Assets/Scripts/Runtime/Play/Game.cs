@@ -110,6 +110,7 @@ namespace ShearSize.Play
             Cutter.CarryCap = State.CarryCapacity;
             Cutter.SnipRateBonus = State.CutRateMultiplier;
             Player.SpeedMultiplier = State.WalkMultiplier;
+            Player.CutSpeedCap = Cutter.CutSpeedCap;
             // The fine wool follows the player over the whole sheep.
             World.Field.Follow(Player.Feet);
             World.Field.Pump();

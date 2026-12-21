@@ -28,15 +28,16 @@ namespace ShearSize.Play
         static string Stamp(float t) => $"{Mathf.FloorToInt(t / 60f):00}:{t % 60f:00.0}";
 
         // Cutting efficiency: how much each snip really yields against the tool's nominal bite.
-        int snips; double snipWool, snipNominal; float aimedTime;
+        int snips; double snipWool, snipNominal, stripeWool; float aimedTime, stripeTime;
 
         void Start()
         {
             Game.State.Found += (name, coins) => Mark($"{name} (+{coins:F0})");
             Game.Cutter.Snipped += (p, wool, layer) =>
             {
-                snips++; snipWool += wool;
                 var t = Game.Cutter.Tool;
+                if (t.Kind != CutKind.Snip) { stripeWool += wool; return; }
+                snips++; snipWool += wool;
                 snipNominal += Mathf.PI * (t.WidthMeters * 0.5f) * (t.WidthMeters * 0.5f) * t.BiteMeters / Wool.WoolField.WoolUnitM3 * 0.9f;
             };
             Game.Input.Scripted = true;
@@ -89,7 +90,15 @@ namespace ShearSize.Play
                     p.Yaw = Mathf.MoveTowardsAngle(p.Yaw, Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg, 180f * dt);
                     // Stand off about 1.3 m so the wool is in front, not underfoot.
                     // Back off if the wool is underfoot.
-                    Game.Input.Move = new Vector2(0f, c.HasTarget ? 0f : dist > 1.3f ? 1f : dist < 0.9f ? -0.6f : 0f);
+                    if (c.Tool.Kind == CutKind.Stripe)
+                    {
+                        // Clippers cut as you walk: keep walking through the wool to the target.
+                        Game.Input.Move = new Vector2(0f, 1f);
+                        if (dist < 0.6f) { mode = Mode.Seek; break; }
+                        if (c.Cutting) stripeTime += dt;
+                    }
+                    else
+                        Game.Input.Move = new Vector2(0f, c.HasTarget ? 0f : dist > 1.3f ? 1f : dist < 0.9f ? -0.6f : 0f);
                     idle = c.HasTarget ? 0f : idle + dt;
                     if (idle > 0.8f) { idle = 0f; Avoid(target); mode = Mode.Seek; break; }
                     if (c.Carry > lastCarry + 0.01f) { lastCarry = c.Carry; sinceProgress = 0f; }
@@ -197,6 +206,7 @@ namespace ShearSize.Play
             sb.AppendLine($"longest wait between buys: {LongestWaitToBuy:F0} s");
             sb.AppendLine($"time seeking and cutting {cutTime:F0} s, walking back {walkTime:F0} s, shorn per cutting second {Game.State.Shorn / Mathf.Max(1f, cutTime):F2}");
             sb.AppendLine($"snips {snips}, wool per snip {snipWool / Mathf.Max(1, snips):F2} vs nominal {snipNominal / Mathf.Max(1, snips):F2} ({100 * snipWool / System.Math.Max(1e-6, snipNominal):F0}%), cutting time with wool in reach {100 * aimedTime / Mathf.Max(1f, cutTime):F0}%");
+            if (stripeTime > 0f) sb.AppendLine($"clippers: {stripeWool:F0} wool in {stripeTime:F0} s cutting ({stripeWool / stripeTime:F1}/s vs spec {ToolCatalog.All[3].RatePerSecond * Game.State.CutRateMultiplier:F1}/s)");
             return sb.ToString();
         }
     }

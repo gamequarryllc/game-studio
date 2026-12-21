@@ -110,7 +110,7 @@ namespace ShearSize.Economy
         }
 
         /// <summary>The prototype's tools: nail scissors, kitchen scissors, hand shears (clippers later).</summary>
-        public const int PrototypeTools = 3;
+        public const int PrototypeTools = 4;
 
         public bool TryBuyNextTool()
         {

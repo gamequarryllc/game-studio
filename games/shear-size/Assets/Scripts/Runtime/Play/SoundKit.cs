@@ -12,7 +12,8 @@ namespace ShearSize.Play
         const int Rate = 44100;
         readonly Dictionary<string, AudioClip[]> clips = new Dictionary<string, AudioClip[]>();
         readonly List<AudioSource> pool = new List<AudioSource>();
-        AudioSource bed, snore;
+        AudioSource bed, snore, motor;
+        float motorHold;
         float streak, sinceSnip = 9f;
         System.Random rng = new System.Random(5);
 
@@ -38,14 +39,31 @@ namespace ShearSize.Play
             bed.clip = Wind(); bed.loop = true; bed.volume = 0.35f; bed.Play();
             snore = gameObject.AddComponent<AudioSource>();
             snore.clip = Snore(); snore.loop = true; snore.volume = 0.6f; snore.Play();
+            motor = gameObject.AddComponent<AudioSource>();
+            motor.clip = Motor(); motor.loop = true; motor.volume = 0f; motor.Play();
         }
 
         AudioClip[] Variants(System.Func<int, AudioClip> make) => new[] { make(0), make(1), make(2) };
 
-        void Update() { sinceSnip += Time.deltaTime; if (sinceSnip > 1f) streak = 0f; }
+        void Update()
+        {
+            sinceSnip += Time.deltaTime; if (sinceSnip > 1f) streak = 0f;
+            // Clippers: the motor bogs down (pitch drops) and gets louder under load.
+            motorHold -= Time.deltaTime;
+            bool load = motorHold > 0f;
+            if (motor != null)
+            {
+                motor.volume = Mathf.MoveTowards(motor.volume, load ? 0.55f : 0f, Time.deltaTime * (load ? 4f : 1.5f));
+                motor.pitch = Mathf.MoveTowards(motor.pitch, load ? 0.92f : 1.05f, Time.deltaTime * 0.8f);
+            }
+        }
+
+        /// <summary>Keeps the clippers' motor sound up while wool is coming off.</summary>
+        public void Buzz() { motorHold = 0.25f; }
 
         public void PlaySnip(int toolIndex)
         {
+            if (toolIndex >= 3) { Buzz(); return; }
             string key = toolIndex <= 0 ? "nail" : toolIndex == 1 ? "kitchen" : "shears";
             float p = 1f + streak; // pitch climbs 2% per snip in a streak, up to 24%
             streak = Mathf.Min(0.24f, streak + 0.02f);
@@ -133,6 +151,24 @@ namespace ShearSize.Play
                 d[i] = s * 0.35f * Mathf.Min(1f, t / 0.001f);
             }
             return Make("coin", d);
+        }
+
+        /// <summary>Clipper motor: a 110 Hz buzz rich in odd harmonics, with comb chatter; 1 s loop.</summary>
+        AudioClip Motor()
+        {
+            int n = Rate;
+            var d = new float[n];
+            float lp = 0f, a = Alpha(2500f);
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate;
+                float ph = 2f * Mathf.PI * 110f * t;
+                float hum = Mathf.Sin(ph) + 0.5f * Mathf.Sin(3f * ph) + 0.3f * Mathf.Sin(5f * ph) + 0.15f * Mathf.Sin(7f * ph);
+                lp += a * (Noise() - lp);
+                float chatter = lp * (0.5f + 0.5f * Mathf.Sin(2f * Mathf.PI * 55f * t));
+                d[i] = (hum * 0.18f + chatter * 0.5f);
+            }
+            return Make("motor", Crossfade(d, Rate / 8));
         }
 
         /// <summary>Wind in the grass: slow-swelling low-passed noise, 12 s loop with matched ends.</summary>
