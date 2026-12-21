@@ -151,7 +151,8 @@ jobs:
           set -e
           grep -E '\[bot\]|error CS|Exception' "$log" | head -60 || true
           [ -f "$xml" ] && grep -o '<test-run[^>]*>' "$xml" | head -c 400 || true
-          if [ $code -ne 0 ]; then echo "Play mode exited $code. Last lines:"; tail -60 "$log"; exit $code; fi
+          [ -f "$xml" ] && python3 -c "import sys,xml.etree.ElementTree as E;[print('FAILED', c.get('name'), '\n', (c.findtext('failure/message') or '')[:1500], '\n', (c.findtext('failure/stack-trace') or '')[:1500]) for c in E.parse(sys.argv[1]).iter('test-case') if c.get('result')=='Failed']" "$xml" || true
+          if [ $code -ne 0 ]; then echo "Play mode exited $code."; grep -B2 -A12 -E 'Exception|Error' "$log" | head -80; exit $code; fi
 
       - name: Publish the screenshots
         if: always()

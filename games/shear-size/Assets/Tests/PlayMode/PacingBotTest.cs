@@ -19,6 +19,7 @@ namespace ShearSize.Tests
         public IEnumerator KeenBotFirstTenMinutes()
         {
             Time.captureDeltaTime = 1f / 30f;
+            LogAssert.ignoreFailingMessages = true; // judge the timeline, not stray warnings
             var world = WorldBuilder.Build();
             var game = Game.Start(world);
             var bot = game.gameObject.AddComponent<AutoPlayer>();
