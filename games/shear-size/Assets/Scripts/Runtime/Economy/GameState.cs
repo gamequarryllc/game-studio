@@ -53,7 +53,7 @@ namespace ShearSize.Economy
             new UpgradeDef("contract", "Buyer contract", 3_000, 25, 4, "baler"),
             new UpgradeDef("sheepdog", "Sheepdog", 2_500, 4, 4, "shears"),
             new UpgradeDef("saddlebags", "Saddlebags", 2_000, 2.0, 10, "dog"),
-            new UpgradeDef("baabot", "Baa-bot", 40_000, 2.6, 12, "clippers"),
+            new UpgradeDef("baabot", "Baa-bot", 30_000, 2.6, 12, "clippers"),
             new UpgradeDef("botblades", "Baa-bot blades", 25_000, 2.4, 10, "bot"),
             new UpgradeDef("silo", "Silo", 25_000, 6, 6, "bot"),
         };
@@ -175,7 +175,7 @@ namespace ShearSize.Economy
         public float CarryCapacity => Math.Max(Carries[Carry].Capacity, ToolCatalog.All[Tool].Hopper) * (1f + 0.20f * Level("stitching"));
         public float WalkMultiplier => 1f + 0.06f * Level("boots");
         public double BoostMultiplier = 1.0; // Market day and the licence (Offers)
-        public double ValuePerWool => (Baler ? 2.0 : 1.0) * (1.0 + 0.10 * Level("lanolin")) * Math.Pow(1.5, Level("contract")) * FactoryMultiplier * GoldenMultiplier * BoostMultiplier;
+        public double ValuePerWool => (Baler ? 2.75 : 1.0) * (1.0 + 0.10 * Level("lanolin")) * Math.Pow(1.5, Level("contract")) * FactoryMultiplier * GoldenMultiplier * BoostMultiplier;
         /// <summary>Sheepdogs (economy spec 4, helpers) and what each carries.</summary>
         public int Dogs => Level("sheepdog");
         public float DogLoad => 60f * (float)Math.Pow(1.4, Level("saddlebags"));

@@ -28,7 +28,7 @@ namespace ShearSize.Tests
             Assert.AreEqual(0, s.Coins, "the baler pays when the truck comes");
             s.Pile = 0; s.Pressed = 200;
             for (int t = 0; t < 4; t++) s.Tick(1f);
-            Assert.AreEqual(160, s.Coins, 1e-6, "first truck 4 s after the baler, 80 wool at 2 coins");
+            Assert.AreEqual(220, s.Coins, 1e-6, "first truck 4 s after the baler, 80 wool at 2.75 coins");
             Assert.IsTrue(s.Backlog, "wool left after the truck shows the press and truck upgrades");
         }
 
@@ -133,12 +133,12 @@ namespace ShearSize.Tests
             Assert.AreEqual(0, s.AwayCoins(3600), "no robots, no haul");
             s.Levels["baabot"] = 2;
             Assert.AreEqual(5, s.SiloMinutes);
-            // 2 bots x 5 wool/s x 40% = 4 wool/s, for at most 5 minutes at 2 coins a wool.
-            Assert.AreEqual(4 * 120 * 2, s.AwayCoins(120), 1e-6);
-            Assert.AreEqual(4 * 300 * 2, s.AwayCoins(36000), 1e-6);
+            // 2 bots x 5 wool/s x 40% = 4 wool/s, for at most 5 minutes at 2.75 coins a wool.
+            Assert.AreEqual(4 * 120 * 2.75, s.AwayCoins(120), 1e-6);
+            Assert.AreEqual(4 * 300 * 2.75, s.AwayCoins(36000), 1e-6);
             s.Levels["silo"] = 6;
             Assert.AreEqual(15, s.SiloMinutes);
-            Assert.AreEqual(4 * 900 * 2, s.AwayCoins(36000), 1e-6, "a whole night pays 15 minutes, no more");
+            Assert.AreEqual(4 * 900 * 2.75, s.AwayCoins(36000), 1e-6, "a whole night pays 15 minutes, no more");
         }
     }
 }

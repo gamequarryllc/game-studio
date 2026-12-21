@@ -158,6 +158,14 @@ namespace ShearSize.Play
             else
             {
                 var u = s.AffordableUpgrade();
+                // The first Baa-bot is a goal of its own for a person (a robot!), not a cheap upgrade.
+                var bot = System.Array.Find(GameState.Upgrades, x => x.Id == "baabot");
+                if (s.Level("baabot") == 0 && s.Unlocked(bot) && s.Coins >= s.NextCost(bot) && s.TryBuyUpgrade("baabot"))
+                {
+                    earnedSinceGoal = 0; spentSinceGoal = 0;
+                    Mark("Baa-bot 1"); LongestWaitToBuy = Mathf.Max(LongestWaitToBuy, sinceBuy); sinceBuy = 0f;
+                    return;
+                }
                 // A keen player takes cheap upgrades on the way to the goal, but keeps
                 // saving: no more than a third of what came in since the last big buy.
                 if (u != null && (g.kind == GameState.GoalKind.None ||
