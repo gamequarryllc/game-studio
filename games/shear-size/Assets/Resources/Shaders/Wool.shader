@@ -28,6 +28,7 @@ Shader "ShearSize/Wool"
             float _FuzzLength;
             float _ClipNear;
         CBUFFER_END
+        float4 _FleeceTipG, _FleeceDeepG; // globals, set from the Fleece material by WorldBuilder
 
         TEXTURE2D(_WoolCur);  SAMPLER(sampler_WoolCur);
         TEXTURE2D(_WoolOrig); SAMPLER(sampler_WoolOrig);
@@ -218,7 +219,8 @@ Shader "ShearSize/Wool"
                     float3 nl = FleeceNormal(i.positionWS, n, 0.9, dist, farLumps);
                     n = normalize(lerp(n, nl, far * uncut));
                     float grain = lerp(0.72, 1.0, saturate(lock.r * (1.0 - lock.g * 0.6)));
-                    float3 avg = averageTop * grain * lerp(0.85, 1.0, smoothstep(0.15, 0.85, farLumps));
+                    // Exactly the far body's colour (FleeceFar.shader), so the patch edge has no seam.
+                    float3 avg = lerp(_FleeceDeepG.rgb, _FleeceTipG.rgb, smoothstep(0.15, 0.85, farLumps)) * lerp(0.9, 1.0, grain);
                     albedo = lerp(albedo, avg, far * uncut);
                 }
 
@@ -239,7 +241,7 @@ Shader "ShearSize/Wool"
                 float sheen = pow(1.0 - saturate(dot(n, V)), 4.0) * 0.25 * (1.0 - stubble);
 
                 float shellAO = lerp(1.0, lerp(0.35, 1.0, pow(h, 1.5)), saturate(fuzz / 0.02));
-                if (_ShellIndex < 0.5) shellAO = lerp(shellAO, lerp(0.6, 0.85, farLumps), far * uncut);
+                if (_ShellIndex < 0.5) shellAO = lerp(shellAO, lerp(0.85, 1.0, smoothstep(0.15, 0.75, farLumps)), far * uncut);
                 float occlusion = shellAO * ao;
 
                 // Sky ambient, warmed by light bounced off the meadow and the fleece.

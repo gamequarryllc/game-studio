@@ -123,8 +123,8 @@ namespace ShearSize.EditorTools
             var lit = Shader.Find("Universal Render Pipeline/Lit");
             MeadowMaterial();
             var fleece = ShaderMaterial("Fleece", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/FleeceFar.shader"));
-            fleece.SetColor("_TipColor", new Color(0.70f, 0.66f, 0.57f));
-            fleece.SetColor("_DeepColor", new Color(0.50f, 0.46f, 0.40f));
+            fleece.SetColor("_TipColor", new Color(0.66f, 0.62f, 0.54f));
+            fleece.SetColor("_DeepColor", new Color(0.58f, 0.54f, 0.47f)); // close to the tip: crevices come from the normal, not leopard spots
             fleece.SetFloat("_BumpStrength", 1.8f);
             ShaderMaterial("Hoof", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Hoof.shader"));
             ShaderMaterial("Grass", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Grass.shader")).enableInstancing = true;

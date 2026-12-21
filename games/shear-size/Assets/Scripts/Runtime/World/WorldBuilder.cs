@@ -205,7 +205,13 @@ namespace ShearSize.World
             var go = new GameObject("SheepMass");
             go.transform.SetParent(transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            go.AddComponent<MeshRenderer>().sharedMaterial = Resources.Load<Material>("Materials/Fleece");
+            var fleece = Resources.Load<Material>("Materials/Fleece");
+            go.AddComponent<MeshRenderer>().sharedMaterial = fleece;
+            if (fleece != null)
+            {
+                Shader.SetGlobalColor("_FleeceTipG", fleece.GetColor("_TipColor"));
+                Shader.SetGlobalColor("_FleeceDeepG", fleece.GetColor("_DeepColor"));
+            }
         }
 
         /// <summary>Placeholder cloven hoof: two toes of dark horn. A Blender model replaces it.</summary>
