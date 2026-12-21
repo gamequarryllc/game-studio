@@ -39,6 +39,8 @@ jobs:
   build:
     runs-on: macos-15
     timeout-minutes: 150
+    permissions:
+      contents: write   # only to push the feel screenshots to the shear-size-shots branch
     steps:
       - uses: actions/checkout@v4
 
@@ -81,6 +83,18 @@ jobs:
           key: unity-library-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('games/shear-size/Packages/manifest.json', 'games/shear-size/ProjectSettings/ProjectVersion.txt') }}
           restore-keys: unity-library-${{ runner.os }}-${{ runner.arch }}-
 
+      # CC0 sky from Poly Haven. Fetched here because it is large and not ours to
+      # keep in git; the project falls back to a procedural sky without it.
+      - name: Download the sky
+        run: |
+          d="$PROJECT/Assets/ThirdParty/HDRI"; mkdir -p "$d"
+          for slug in kloofendal_48d_partly_cloudy_puresky kloppenheim_06_puresky; do
+            if curl -fsSL --retry 3 -o "$d/sky.hdr" "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/${slug}_2k.hdr"; then
+              echo "sky: $slug ($(du -h "$d/sky.hdr" | cut -f1))"; break
+            fi
+            echo "no $slug"; rm -f "$d/sky.hdr"
+          done
+
       - name: Import the project and write its settings
         run: |
           log="$RUNNER_TEMP/setup.log"
@@ -105,6 +119,43 @@ jobs:
             grep -o '<test-case [^>]*result="Failed"[^>]*>' "$xml" | head -20 || true
           fi
           if [ $code -ne 0 ]; then echo "Tests exited $code. Last lines:"; tail -80 "$log"; exit $code; fi
+
+      # Feel check: renders fixed poses on the Mac's GPU (no -nographics) and
+      # pushes the pictures to the shear-size-shots branch to be looked at.
+      - name: Feel screenshots
+        id: shots
+        continue-on-error: true
+        run: |
+          log="$RUNNER_TEMP/capture.log"
+          set +e
+          "$UNITY" -batchmode -quit -projectPath "$PROJECT" \
+            -executeMethod ShearSize.EditorTools.FeelCapture.Run \
+            -shotsPath "$RUNNER_TEMP/shots" -logFile "$log"
+          code=$?
+          set -e
+          grep -E '\[capture\]|\[setup\]|error CS|Exception|Shader error|graphics:|wool|removed|depth left' "$log" | head -80 || true
+          if [ $code -ne 0 ]; then echo "Unity exited $code. Last lines:"; tail -120 "$log"; exit $code; fi
+          ls -la "$RUNNER_TEMP/shots"
+
+      - name: Publish the screenshots
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shots="$RUNNER_TEMP/shots"
+          ls "$shots"/*.jpg >/dev/null 2>&1 || { echo "No screenshots to publish"; exit 0; }
+          pub="$RUNNER_TEMP/pub"; rm -rf "$pub"; mkdir -p "$pub"; cd "$pub"
+          git init -q
+          git config user.name "Claude"; git config user.email "noreply@anthropic.com"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q --depth 1 origin shear-size-shots; then git checkout -q -b shear-size-shots FETCH_HEAD
+          else git checkout -q --orphan shear-size-shots; fi
+          rm -rf feel; mkdir feel; cp "$shots"/* feel/
+          printf 'Feel screenshots of Shear Size, written by the Unity iOS workflow.\nSource commit: %s\n' "$GITHUB_SHA" > README.md
+          git add -A
+          git commit -q -m "Feel screenshots for ${GITHUB_SHA::7}" || { echo "Nothing changed"; exit 0; }
+          for i in 1 2 3; do git push -q origin shear-size-shots && break; sleep 5; done
+          echo "Published to the shear-size-shots branch"
 
       - name: Write the Xcode project
         run: |

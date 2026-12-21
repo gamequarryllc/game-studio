@@ -27,6 +27,8 @@ namespace ShearSize.EditorTools
             Debug.Log($"[setup] Unity {Application.unityVersion}");
             ConfigurePlayer();
             EnsureRenderPipeline();
+            EnsureMaterials();
+            EnsurePostProfile();
             EnsureScene();
             AssetDatabase.SaveAssets();
             Debug.Log("[setup] done");
@@ -78,10 +80,12 @@ namespace ShearSize.EditorTools
                 Debug.Log("[setup] created URP asset");
             }
 
+            // Feel spec section 7: 60 fps on iPhone 13.
             urp.supportsHDR = true;
-            urp.msaaSampleCount = 4;
-            urp.renderScale = 1f;
-            urp.shadowDistance = 150f;
+            urp.msaaSampleCount = 2;
+            urp.renderScale = 0.8f;
+            urp.shadowDistance = 40f;
+            urp.shadowCascadeCount = 2;
             EditorUtility.SetDirty(urp);
 
             GraphicsSettings.defaultRenderPipeline = urp;
@@ -92,6 +96,82 @@ namespace ShearSize.EditorTools
                 QualitySettings.renderPipeline = urp;
             }
             QualitySettings.SetQualityLevel(current, false);
+        }
+
+        const string ResDir = "Assets/Resources";
+        const string HdriPath = "Assets/ThirdParty/HDRI/sky.hdr";
+
+        static void EnsureMaterials()
+        {
+            Directory.CreateDirectory(ResDir + "/Materials");
+            var lit = Shader.Find("Universal Render Pipeline/Lit");
+            LitMaterial(lit, "Meadow", new Color(0.29f, 0.33f, 0.19f), 0.08f);
+            LitMaterial(lit, "Fleece", new Color(0.80f, 0.77f, 0.69f), 0.0f);
+            LitMaterial(lit, "Hoof", new Color(0.12f, 0.105f, 0.095f), 0.7f);
+            LitMaterial(lit, "Wicker", new Color(0.54f, 0.42f, 0.24f), 0.15f);
+            LitMaterial(lit, "Wood", new Color(0.42f, 0.35f, 0.27f), 0.1f);
+
+            Material sky;
+            var path = ResDir + "/Materials/Sky.mat";
+            AssetDatabase.DeleteAsset(path);
+            if (File.Exists(HdriPath))
+            {
+                var ti = (TextureImporter)AssetImporter.GetAtPath(HdriPath);
+                if (ti.textureShape != TextureImporterShape.TextureCube || ti.maxTextureSize != 2048)
+                {
+                    ti.textureShape = TextureImporterShape.TextureCube;
+                    ti.maxTextureSize = 2048;
+                    ti.mipmapEnabled = true;
+                    ti.SaveAndReimport();
+                }
+                sky = new Material(Shader.Find("Skybox/Cubemap"));
+                sky.SetTexture("_Tex", AssetDatabase.LoadAssetAtPath<Cubemap>(HdriPath));
+                sky.SetFloat("_Exposure", 1f);
+                Debug.Log("[setup] sky: HDRI");
+            }
+            else
+            {
+                sky = new Material(Shader.Find("Skybox/Procedural"));
+                sky.SetFloat("_SunSize", 0.03f);
+                sky.SetFloat("_AtmosphereThickness", 0.9f);
+                sky.SetColor("_SkyTint", new Color(0.52f, 0.62f, 0.75f));
+                sky.SetColor("_GroundColor", new Color(0.37f, 0.36f, 0.33f));
+                sky.SetFloat("_Exposure", 1.2f);
+                Debug.Log("[setup] sky: procedural (no HDRI downloaded)");
+            }
+            AssetDatabase.CreateAsset(sky, path);
+        }
+
+        static void LitMaterial(Shader lit, string name, Color color, float smoothness)
+        {
+            var path = ResDir + "/Materials/" + name + ".mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null) { m = new Material(lit); AssetDatabase.CreateAsset(m, path); }
+            m.shader = lit;
+            m.SetColor("_BaseColor", color);
+            m.SetFloat("_Smoothness", smoothness);
+            EditorUtility.SetDirty(m);
+        }
+
+        static void EnsurePostProfile()
+        {
+            Directory.CreateDirectory(ResDir + "/Settings");
+            var path = ResDir + "/Settings/Post.asset";
+            AssetDatabase.DeleteAsset(path);
+            var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            AssetDatabase.CreateAsset(profile, path);
+            var tm = profile.Add<Tonemapping>(true);
+            tm.mode.Override(TonemappingMode.Neutral);
+            var bloom = profile.Add<Bloom>(true);
+            bloom.intensity.Override(0.15f);
+            bloom.threshold.Override(1.1f);
+            var grade = profile.Add<ColorAdjustments>(true);
+            grade.contrast.Override(8f);
+            grade.colorFilter.Override(new Color(1f, 0.985f, 0.96f));
+            var vignette = profile.Add<Vignette>(true);
+            vignette.intensity.Override(0.15f);
+            foreach (var c in profile.components) AssetDatabase.AddObjectToAsset(c, profile);
+            EditorUtility.SetDirty(profile);
         }
 
         static void EnsureScene()

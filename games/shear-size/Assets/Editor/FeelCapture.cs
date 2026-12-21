@@ -1,0 +1,98 @@
+using System.IO;
+using System.Text;
+using ShearSize.Economy;
+using ShearSize.World;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace ShearSize.EditorTools
+{
+    /// <summary>
+    /// Renders the feel-check screenshots from fixed poses (feel spec section 8)
+    /// so the look can be judged without a phone. Needs a GPU: run without -nographics.
+    /// Unity -batchmode -quit -projectPath games/shear-size
+    ///   -executeMethod ShearSize.EditorTools.FeelCapture.Run -shotsPath Shots
+    /// </summary>
+    public static class FeelCapture
+    {
+        const int W = 1560, H = 720; // 19.5:9
+
+        public static void Run()
+        {
+            var dir = ProjectSetup.Arg("-shotsPath") ?? "Shots";
+            Directory.CreateDirectory(dir);
+            ProjectSetup.Run();
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var world = WorldBuilder.Build();
+            var cam = world.Camera;
+            var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 1 };
+            var log = new StringBuilder();
+            log.AppendLine($"graphics: {SystemInfo.graphicsDeviceType} {SystemInfo.graphicsDeviceName}");
+            log.AppendLine($"wool in patch at start: {world.Field.TotalWool():F0}");
+
+            // 1. The opening frame from the start position.
+            Shot(world, rt, dir, "01-start", new Vector3(121f, 1.65f, 50f), new Vector3(113f, 3f, 44f));
+            // 2. Standing at the hoof fringe, where play starts.
+            Shot(world, rt, dir, "02-standing", new Vector3(120.6f, 1.65f, 49.6f), new Vector3(117.85f, 0.3f, 47.37f));
+            // 3. Stooped at 1.0 m, close to the wool.
+            Shot(world, rt, dir, "03-stooped", new Vector3(119.3f, 1.0f, 48.6f), new Vector3(117.85f, 0.3f, 47.37f));
+            // 4. Grazing along the leg against the sun.
+            Shot(world, rt, dir, "04-against-sun", new Vector3(110f, 1.4f, 50.2f), new Vector3(98f, 2.4f, 47.8f));
+
+            // Cuts: nail scissors at one spot on the flank.
+            var nail = ToolCatalog.All[0];
+            var spot = new Vector2(117.85f, 47.37f);
+            double removed = 0;
+            int snips = 0;
+            foreach (int target in new[] { 1, 4, 8 })
+            {
+                for (; snips < target; snips++)
+                {
+                    var jitter = new Vector2(Mathf.Sin(snips * 2.1f), Mathf.Cos(snips * 1.7f)) * 0.06f;
+                    removed += world.Field.Snip(spot + jitter, nail.WidthMeters, nail.BiteMeters, snips);
+                }
+                Shot(world, rt, dir, $"05-snips-{target}", new Vector3(119.3f, 1.0f, 48.6f), new Vector3(117.85f, 0.3f, 47.37f));
+                log.AppendLine($"after {target} nail snips: removed {removed:F2} wool, depth left {world.Field.WoolDepth(spot.x, spot.y):F3} m");
+            }
+            Shot(world, rt, dir, "06-snips-standing", new Vector3(120.6f, 1.65f, 49.6f), new Vector3(117.85f, 0.3f, 47.37f));
+
+            // A clippers stripe along the top of the foreleg, near and from 10 m.
+            var clip = ToolCatalog.All[3];
+            double stripe = world.Field.Stripe(new Vector2(96f, 45f), new Vector2(106f, 45f), clip.WidthMeters, clip.BiteMeters);
+            log.AppendLine($"clippers stripe 10 m: removed {stripe:F1} wool");
+            float top = world.Field.SurfaceHeight(101f, 45f);
+            Shot(world, rt, dir, "07-stripe-near", new Vector3(107.5f, top + 1.65f, 45.3f), new Vector3(101f, top, 45f));
+            Shot(world, rt, dir, "08-stripe-10m", new Vector3(101f, top + 6f, 54f), new Vector3(101f, top, 45f));
+            // The whole patch from a little height.
+            Shot(world, rt, dir, "09-overview", new Vector3(128f, 9f, 64f), new Vector3(104f, 2f, 45f));
+
+            File.WriteAllText(Path.Combine(dir, "capture.txt"), log.ToString());
+            Debug.Log("[capture]\n" + log);
+            Object.DestroyImmediate(world.gameObject);
+        }
+
+        static void Shot(WorldBuilder world, RenderTexture rt, string dir, string name, Vector3 eye, Vector3 target)
+        {
+            var cam = world.Camera;
+            cam.transform.position = eye;
+            cam.transform.LookAt(target);
+            world.View.Focus(target);
+            cam.aspect = (float)W / H;
+            var req = new UniversalRenderPipeline.SingleCameraRequest { destination = rt };
+            if (RenderPipeline.SupportsRenderRequest(cam, req)) RenderPipeline.SubmitRenderRequest(cam, req);
+            else { cam.targetTexture = rt; cam.Render(); cam.targetTexture = null; }
+            var prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(W, H, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
+            tex.Apply();
+            RenderTexture.active = prev;
+            File.WriteAllBytes(Path.Combine(dir, name + ".jpg"), tex.EncodeToJPG(88));
+            Object.DestroyImmediate(tex);
+            Debug.Log("[capture] " + name);
+        }
+    }
+}

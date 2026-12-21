@@ -18,3 +18,8 @@
 *.opendb
 *.VC.db
 .DS_Store
+
+# Downloaded in CI (CC0 sky and textures), never committed.
+/Assets/ThirdParty/
+/Assets/ThirdParty.meta
+/Shots/
