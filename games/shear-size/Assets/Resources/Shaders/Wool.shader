@@ -38,8 +38,9 @@ Shader "ShearSize/Wool"
         float4 _WoolOrigin;   // x0, z0, size, cell
         float4 _WoolNearRect; // xmin, zmin, xmax, zmax of the near patch
         float4 _WoolMidRect;  // the same for the mid ring
+        float4 _WoolWindow;   // the loaded part of the moving fine grid (WoolField.Ready)
 
-        #define WOOL_MAX_H 8.0
+        #define WOOL_MAX_H 40.0
 
         float2 WoolUV(float2 xz) { return (xz - _WoolOrigin.xy) / _WoolOrigin.z; }
         float HCur(float2 uv)  { return SAMPLE_TEXTURE2D_LOD(_WoolCur,  sampler_WoolCur,  uv, 0).r * WOOL_MAX_H; }
@@ -81,6 +82,8 @@ Shader "ShearSize/Wool"
             float3 toCam = normalize(_WorldSpaceCameraPos - wp);
             float grazing = 1.0 + 1.5 * pow(1.0 - saturate(dot(s.normalWS, toCam)), 2.0);
             wp += s.normalWS * (s.fuzz * s.shellH * grazing);
+            // Outside the loaded window the textures hold other tiles: sink out of sight.
+            if (any(wp.xz < _WoolWindow.xy - 0.01) || any(wp.xz > _WoolWindow.zw + 0.01)) wp.y = -20.0;
             s.positionWS = wp;
 
             s.ao = 1.0;
@@ -168,6 +171,7 @@ Shader "ShearSize/Wool"
                         discard;
                 }
 
+                if (any(i.positionWS.xz < _WoolWindow.xy) || any(i.positionWS.xz > _WoolWindow.zw)) discard;
                 // Cells that never had wool are meadow: the ground plane shows there.
                 float skinH = HSkin(WoolUV(i.positionWS.xz));
                 if (orig - skinH < 0.003) discard;

@@ -20,6 +20,19 @@ Shader "ShearSize/FleeceFar"
             float4 _DeepColor;
             float _BumpStrength;
         CBUFFER_END
+        // The moving fine grid draws inside this rect; the far body steps aside there.
+        float4 _WoolWindow;
+        // How much of the fleece has been shorn, 0.5 m cells over the whole sheep (WoolField).
+        TEXTURE2D(_WoolShornMap); SAMPLER(sampler_WoolShornMap);
+        float4 _WoolShornRect; // x0, z0, 1/width, 1/depth
+        float ShornAt(float3 wp)
+        {
+            float2 uv = (wp.xz - _WoolShornRect.xy) * _WoolShornRect.zw;
+            return SAMPLE_TEXTURE2D_LOD(_WoolShornMap, sampler_WoolShornMap, uv, 0).r;
+        }
+        bool InWindow(float3 wp) { return all(wp.xz > _WoolWindow.xy) && all(wp.xz < _WoolWindow.zw); }
+        // The far body sinks by the shorn share of its wool (uv.x holds the original depth).
+        float3 Sink(float3 wp, float wool) { wp.y -= wool * ShornAt(wp); return wp; }
         ENDHLSL
 
         Pass
@@ -35,7 +48,7 @@ Shader "ShearSize/FleeceFar"
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; };
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
@@ -49,7 +62,7 @@ Shader "ShearSize/FleeceFar"
             Varyings vert(Attributes v)
             {
                 Varyings o;
-                o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
+                o.positionWS = Sink(TransformObjectToWorld(v.positionOS.xyz), v.uv.x);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.fogFactor = ComputeFogFactor(o.positionCS.z);
@@ -59,12 +72,20 @@ Shader "ShearSize/FleeceFar"
             half4 frag(Varyings i) : SV_Target
             {
                 float3 p = i.positionWS;
+                if (InWindow(p)) discard;
+                float shorn = ShornAt(p);
                 float3 n = normalize(i.normalWS);
                 float dist = distance(p, _WorldSpaceCameraPos);
                 float h0;
                 n = FleeceNormal(p, n, _BumpStrength, dist, h0);
                 float3 albedo = lerp(_DeepColor.rgb, _TipColor.rgb, smoothstep(0.15, 0.85, h0));
                 float occlusion = lerp(0.85, 1.0, smoothstep(0.15, 0.75, h0));
+                // Shorn ground seen from afar: cream stubble over pink skin, no fleece lumps.
+                float3 shornCol = SRGBToLinear(float3(0.80, 0.68, 0.61));
+                float bare = smoothstep(0.55, 0.95, shorn);
+                albedo = lerp(lerp(albedo, SRGBToLinear(float3(0.86, 0.82, 0.72)), smoothstep(0.1, 0.5, shorn) * 0.6), shornCol, bare);
+                occlusion = lerp(occlusion, 1.0, bare);
+                n = normalize(lerp(n, normalize(i.normalWS), bare));
 
                 float3 V = normalize(GetWorldSpaceViewDir(p));
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
@@ -92,10 +113,11 @@ Shader "ShearSize/FleeceFar"
             #pragma fragment fragShadow
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
             float3 _LightDirection;
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
-            float4 vertShadow(Attributes v) : SV_POSITION
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; };
+            struct ShadowV { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; };
+            ShadowV vertShadow(Attributes v)
             {
-                float3 wp = TransformObjectToWorld(v.positionOS.xyz);
+                float3 wp = Sink(TransformObjectToWorld(v.positionOS.xyz), v.uv.x);
                 float3 wn = TransformObjectToWorldNormal(v.normalOS);
                 float4 cs = TransformWorldToHClip(ApplyShadowBias(wp, wn, _LightDirection));
                 #if UNITY_REVERSED_Z
@@ -103,9 +125,10 @@ Shader "ShearSize/FleeceFar"
                 #else
                     cs.z = max(cs.z, UNITY_NEAR_CLIP_VALUE);
                 #endif
-                return cs;
+                ShadowV o; o.positionCS = cs; o.positionWS = wp;
+                return o;
             }
-            half4 fragShadow() : SV_Target { return 0; }
+            half4 fragShadow(ShadowV i) : SV_Target { if (InWindow(i.positionWS)) discard; return 0; }
             ENDHLSL
         }
     }

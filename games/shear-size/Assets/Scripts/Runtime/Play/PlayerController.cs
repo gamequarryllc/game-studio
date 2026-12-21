@@ -35,11 +35,11 @@ namespace ShearSize.Play
         {
             if (Field != null && Field.Contains(x, z))
                 return Field.SkinHeight(x, z) + 0.35f * Field.WoolDepth(x, z);
-            return SheepShape.Skin(x, z) + 0.35f * SheepShape.OriginalWool(x, z);
+            return SheepShape.Skin(x, z) + 0.35f * WoolUnderfoot(x, z);
         }
 
         public float WoolUnderfoot(float x, float z) =>
-            Field != null && Field.Contains(x, z) ? Field.WoolDepth(x, z) : SheepShape.OriginalWool(x, z);
+            Field != null ? Field.WoolDepthAnywhere(x, z) : SheepShape.OriginalWool(x, z);
 
         void Update()
         {

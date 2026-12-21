@@ -31,7 +31,7 @@ namespace ShearSize.EditorTools
             var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 1 };
             var log = new StringBuilder();
             log.AppendLine($"graphics: {SystemInfo.graphicsDeviceType} {SystemInfo.graphicsDeviceName}");
-            log.AppendLine($"wool in patch at start: {world.Field.TotalWool():F0}");
+            log.AppendLine($"wool in the fine window at start: {world.Field.TotalWool():F0}");
 
             // Warm-up frame: the first render after building the world is not representative.
             Shot(world, rt, dir, null, new Vector3(121f, 1.65f, 50f), new Vector3(113f, 3f, 44f));
@@ -47,6 +47,7 @@ namespace ShearSize.EditorTools
             // Cuts: nail scissors at one spot on the flank.
             var nail = ToolCatalog.All[0];
             var spot = new Vector2(116.95f, 48.4f);
+            world.Field.Follow(new Vector3(spot.x, 0f, spot.y), immediate: true);
             double removed = 0;
             int snips = 0;
             foreach (int target in new[] { 1, 4, 8 })
@@ -63,6 +64,7 @@ namespace ShearSize.EditorTools
 
             // A clippers stripe along the top of the foreleg, near and from 10 m.
             var clip = ToolCatalog.All[3];
+            world.Field.Follow(new Vector3(101f, 0f, 45f), immediate: true);
             double stripe = world.Field.Stripe(new Vector2(96f, 45f), new Vector2(106f, 45f), clip.WidthMeters, clip.BiteMeters);
             log.AppendLine($"clippers stripe 10 m: removed {stripe:F1} wool");
             float top = world.Field.SurfaceHeight(101f, 45f);
@@ -106,6 +108,8 @@ namespace ShearSize.EditorTools
             var cam = world.Camera;
             cam.transform.position = eye;
             cam.transform.LookAt(target);
+            // As in play, the fine grid follows the player (the eye); the near rings sit where they look.
+            world.Field.Follow(eye, immediate: true);
             world.View.Focus(target);
             cam.aspect = (float)W / H;
             var grass = Object.FindFirstObjectByType<Grass>();

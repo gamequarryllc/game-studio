@@ -13,6 +13,8 @@ namespace ShearSize.World
     public sealed class WorldBuilder : MonoBehaviour
     {
         public static readonly Vector2 PatchOrigin = new Vector2(89f, 29f);
+        /// <summary>The fine grid's first window: centred on the player's start beside the basket.</summary>
+        public static readonly Vector2 StartWindow = new Vector2(121f - WoolField.Size * 0.5f, 50f - WoolField.Size * 0.5f);
         public static readonly Vector3 SunForward = new Vector3(-0.45f, -0.62f, -0.64f); // critic pass: sun on the camp side, lighting the face
 
         public WoolField Field { get; private set; }
@@ -37,7 +39,7 @@ namespace ShearSize.World
             Head();
             Props();
 
-            Field = new WoolField(PatchOrigin);
+            Field = new WoolField(StartWindow);
             var shader = Resources.Load<Shader>("Shaders/Wool");
             View = new GameObject("Wool").AddComponent<WoolView>();
             View.transform.SetParent(transform, false);
@@ -171,6 +173,7 @@ namespace ShearSize.World
             int x0 = -94, x1 = 122, z0 = -66, z1 = 66;
             int nx = (int)((x1 - x0) / step) + 1, nz = (int)((z1 - z0) / step) + 1;
             var v = new Vector3[nx * nz];
+            var uv = new Vector2[nx * nz]; // x: original wool depth, so the shader can sink shorn spots
             for (int j = 0; j < nz; j++)
             for (int i = 0; i < nx; i++)
             {
@@ -183,22 +186,21 @@ namespace ShearSize.World
                                    + wool * 0.1f * (Mathf.PerlinNoise(x * 0.9f + 1f, z * 0.9f + 3f) - 0.5f);
                 if (h < 0.02f) h = -0.05f;
                 v[j * nx + i] = new Vector3(x, h, z);
+                uv[j * nx + i] = new Vector2(Mathf.Max(0f, h - skin), 0f);
             }
             var tris = new System.Collections.Generic.List<int>();
             for (int j = 0; j < nz - 1; j++)
             for (int i = 0; i < nx - 1; i++)
             {
                 int a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
-                // Leave a hole where the fine wool patch is drawn.
-                float cx = x0 + (i + 0.5f) * step, cz = z0 + (j + 0.5f) * step;
-                if (cx > PatchOrigin.x && cx < PatchOrigin.x + WoolField.Size &&
-                    cz > PatchOrigin.y && cz < PatchOrigin.y + WoolField.Size) continue;
+                // No hole for the fine grid: it moves, so the shader steps aside inside its window.
                 if (v[a].y < 0 && v[b].y < 0 && v[c].y < 0 && v[d].y < 0) continue;
                 tris.Add(a); tris.Add(c); tris.Add(b);
                 tris.Add(b); tris.Add(c); tris.Add(d);
             }
             var mesh = new Mesh { name = "SheepMass", indexFormat = IndexFormat.UInt32 };
             mesh.vertices = v;
+            mesh.uv = uv;
             mesh.SetTriangles(tris, 0);
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();

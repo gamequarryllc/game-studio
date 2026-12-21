@@ -4,8 +4,8 @@ using UnityEngine.Rendering;
 namespace ShearSize.Wool
 {
     /// <summary>
-    /// Draws the wool patch: a coarse base over the whole 32 m patch and a fine
-    /// near patch with fuzz shells that follows a focus point (the player).
+    /// Draws the fine wool grid: a coarse base over its whole 32 m window and
+    /// near and mid rings with fuzz shells that follow a focus point (the player).
     /// </summary>
     public sealed class WoolView : MonoBehaviour
     {
@@ -26,6 +26,7 @@ namespace ShearSize.Wool
         readonly System.Collections.Generic.List<Material> materials = new System.Collections.Generic.List<Material>();
         Texture2D locks;
         Mesh farMesh;
+        Transform farRoot;
 
         public void Init(WoolField field, Shader shader)
         {
@@ -34,7 +35,8 @@ namespace ShearSize.Wool
             farMesh = Grid("WoolFar", FarQuads, WoolField.Size);
             var far = new GameObject("WoolFar");
             far.transform.SetParent(transform, false);
-            far.transform.position = new Vector3(field.Origin.x, 0, field.Origin.y);
+            farRoot = far.transform;
+            farRoot.position = new Vector3(field.Origin.x, 0, field.Origin.y);
             AddRenderer(far, farMesh, MakeMaterial(shader, 0, 1, 2, 2000), ShadowCastingMode.On);
 
             foreach (var ring in new[] { near, mid })
@@ -77,9 +79,13 @@ namespace ShearSize.Wool
             r.receiveShadows = true;
         }
 
-        /// <summary>Centres the near and mid rings on a world point, snapped to their grids.</summary>
+        /// <summary>
+        /// Centres the near and mid rings on a world point, snapped to their grids,
+        /// and keeps the coarse base over the field's (moving) window.
+        /// </summary>
         public void Focus(Vector3 p)
         {
+            farRoot.position = new Vector3(field.Origin.x, 0, field.Origin.y);
             Place(near, p, mid.Size / mid.Quads);
             Place(mid, p, WoolField.Size / FarQuads);
         }

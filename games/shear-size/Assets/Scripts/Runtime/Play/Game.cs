@@ -90,6 +90,7 @@ namespace ShearSize.Play
         {
             State.CopyFrom(state);
             if (offers != null) Offers.CopyFrom(offers);
+            World.Field.Follow(feet, immediate: true);
             World.Field.ImportCut(cut);
             Player.Place(feet, yaw, pitch);
             Cutter.CarryCap = state.CarryCapacity;
@@ -109,6 +110,10 @@ namespace ShearSize.Play
             Cutter.CarryCap = State.CarryCapacity;
             Cutter.SnipRateBonus = State.CutRateMultiplier;
             Player.SpeedMultiplier = State.WalkMultiplier;
+            // The fine wool follows the player over the whole sheep.
+            World.Field.Follow(Player.Feet);
+            World.Field.Pump();
+            World.View.Focus(Player.Feet);
         }
     }
 }
