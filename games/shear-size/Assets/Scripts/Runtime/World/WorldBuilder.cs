@@ -136,18 +136,21 @@ namespace ShearSize.World
         /// <summary>Placeholder cloven hoof: two toes of dark horn. A Blender model replaces it.</summary>
         void Hoof()
         {
+            // The cloven hoof modelled in tools/blender/hoof.py: heel at the origin, toe along +x.
             var horn = Resources.Load<Material>("Materials/Hoof");
-            for (int toe = -1; toe <= 1; toe += 2)
+            var mesh = Resources.Load<GameObject>("Models/Hoof");
+            if (mesh == null) { Debug.LogWarning("Shear Size: hoof model missing"); return; }
+            var go = Object.Instantiate(mesh, transform, false);
+            go.name = "LeftHoof";
+            // Heel 2.6 m behind the hoof centre, toe pointing forward (+x) and 6° out toward camp.
+            go.transform.position = new Vector3(SheepShape.LeftHoof.x - 2.6f, 0f, SheepShape.LeftHoof.y);
+            go.transform.rotation = Quaternion.Euler(0f, -6f, 0f);
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
             {
-                var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                go.name = "LeftHoofToe";
-                go.transform.SetParent(transform, false);
-                go.transform.position = new Vector3(SheepShape.LeftHoof.x + 0.3f, 0.1f, SheepShape.LeftHoof.y + toe * 1.4f);
-                go.transform.rotation = Quaternion.Euler(0f, toe * -8f, 0f);
-                go.transform.localScale = new Vector3(5.2f, 3.0f, 2.7f);
-                Object.DestroyImmediate(go.GetComponent<Collider>());
-                go.GetComponent<Renderer>().sharedMaterial = horn;
+                r.sharedMaterial = horn;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             }
+            foreach (var c in go.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
         }
 
         void Props()

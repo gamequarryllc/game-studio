@@ -25,8 +25,19 @@ namespace ShearSize.Play
         int lastTool, lastCarryTier;
         bool lastBaler;
 
+        static string Stamp(float t) => $"{Mathf.FloorToInt(t / 60f):00}:{t % 60f:00.0}";
+
+        // Cutting efficiency: how much each snip really yields against the tool's nominal bite.
+        int snips; double snipWool, snipNominal; float aimedTime;
+
         void Start()
         {
+            Game.Cutter.Snipped += (p, wool, layer) =>
+            {
+                snips++; snipWool += wool;
+                var t = Game.Cutter.Tool;
+                snipNominal += Mathf.PI * (t.WidthMeters * 0.5f) * (t.WidthMeters * 0.5f) * t.BiteMeters / Wool.WoolField.WoolUnitM3 * 0.9f;
+            };
             Game.Input.Scripted = true;
             Mark("start");
         }
@@ -34,7 +45,7 @@ namespace ShearSize.Play
         void Mark(string what)
         {
             Milestones.Add((what, Clock));
-            Debug.Log($"[bot] {Clock / 60f:00}:{Clock % 60f:00.0} {what}");
+            Debug.Log($"[bot] {Stamp(Clock)} {what}");
         }
 
         void Update()
@@ -84,6 +95,7 @@ namespace ShearSize.Play
                     sinceProgress += dt;
                     if (sinceProgress > 4f) { Avoid(target); mode = Mode.Seek; Nudge(); }
                     cutTime += dt;
+                    if (c.HasTarget) aimedTime += dt;
                     break;
                 }
 
@@ -180,9 +192,10 @@ namespace ShearSize.Play
         public string Report()
         {
             var sb = new StringBuilder();
-            foreach (var m in Milestones) sb.AppendLine($"{m.at / 60f:00}:{m.at % 60f:00.0}  {m.what}");
+            foreach (var m in Milestones) sb.AppendLine($"{Stamp(m.at)}  {m.what}");
             sb.AppendLine($"longest wait between buys: {LongestWaitToBuy:F0} s");
             sb.AppendLine($"time seeking and cutting {cutTime:F0} s, walking back {walkTime:F0} s, shorn per cutting second {Game.State.Shorn / Mathf.Max(1f, cutTime):F2}");
+            sb.AppendLine($"snips {snips}, wool per snip {snipWool / Mathf.Max(1, snips):F2} vs nominal {snipNominal / Mathf.Max(1, snips):F2} ({100 * snipWool / System.Math.Max(1e-6, snipNominal):F0}%), cutting time with wool in reach {100 * aimedTime / Mathf.Max(1f, cutTime):F0}%");
             return sb.ToString();
         }
     }

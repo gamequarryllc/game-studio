@@ -126,7 +126,7 @@ namespace ShearSize.EditorTools
             fleece.SetColor("_TipColor", new Color(0.60f, 0.55f, 0.46f));
             fleece.SetColor("_DeepColor", new Color(0.53f, 0.49f, 0.41f));
             fleece.SetFloat("_BumpStrength", 1.8f);
-            LitMaterial(lit, "Hoof", new Color(0.16f, 0.14f, 0.12f), 0.42f);
+            ShaderMaterial("Hoof", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Hoof.shader"));
             LitMaterial(lit, "Wicker", new Color(0.54f, 0.42f, 0.24f), 0.15f);
             LitMaterial(lit, "Wood", new Color(0.42f, 0.35f, 0.27f), 0.1f);
             var tuft = LitMaterial(lit, "Tuft", new Color(0.86f, 0.81f, 0.68f), 0.05f);
