@@ -1,0 +1,218 @@
+using System;
+using ShearSize.Economy;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ShearSize.UI
+{
+    /// <summary>Rewarded ads. The mock shows a 5 s test card; a real SDK slots in later.</summary>
+    public interface IAds { void ShowRewarded(string placement, Action<bool> done); }
+
+    /// <summary>In-app purchases. The mock confirms with a sheet and charges nothing.</summary>
+    public interface IStore { void Buy(Offers.Product p, Action<bool> done); void Restore(Action<string[]> done); }
+
+    /// <summary>
+    /// The offer tag on the HUD's left edge (one at a time, economy spec 7), its card,
+    /// the catalogue booklet, and mock ads and store for this build. Nothing here is
+    /// ever forced on the player: every ad is a tap on an offer they chose.
+    /// </summary>
+    public sealed class Monetization : MonoBehaviour, IAds, IStore
+    {
+        public GameState State;
+        public Offers Offers;
+        public IAds Ads;
+        public IStore Store;
+        public Action<double> Granted;   // coins granted (for the popup and sound)
+
+        Hud hud;
+        RectTransform tag, card, sheet, catalogue;
+        Text tagText, cardTitle, cardBody, sheetText;
+        Button watch, noThanks;
+        Offers.Kind shown;
+        bool busy;
+
+        public static Monetization Create(Hud hud, GameState state, Offers offers)
+        {
+            var m = hud.gameObject.AddComponent<Monetization>();
+            m.hud = hud; m.State = state; m.Offers = offers;
+            m.Ads = m; m.Store = m;   // mocks until the real SDKs are wired
+            m.Build();
+            return m;
+        }
+
+        void Build()
+        {
+            var safe = hud.Safe;
+            // Offer tag: left edge, a third of the way down.
+            tag = Hud.Rect("OfferTag", safe, new Vector2(0, 0.62f), new Vector2(0, 0.62f), new Vector2(18 + 110, 0), new Vector2(220, 30));
+            var tagHit = tag.gameObject.AddComponent<Image>(); tagHit.color = new Color(0.08f, 0.07f, 0.06f, 0.55f);
+            var tagBtn = tag.gameObject.AddComponent<Button>(); tagBtn.targetGraphic = tagHit;
+            tagBtn.onClick.AddListener(OpenCard);
+            tagText = Hud.Txt("Text", tag, hud.labels, 13, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(110 + 10, 0), new Vector2(220, 20));
+            Img("Stripe", tag, new Vector2(0, 0.5f), new Vector2(2, 0), new Vector2(4, 30), Hud.Raddle);
+
+            // Catalogue: a quiet line under the woolly meter.
+            var cat = Hud.Rect("CatalogueButton", safe, new Vector2(0, 1), new Vector2(0, 1), new Vector2(18 + 60, -68), new Vector2(120, 20));
+            var catHit = cat.gameObject.AddComponent<Image>(); catHit.color = new Color(0, 0, 0, 0);
+            var catBtn = cat.gameObject.AddComponent<Button>(); catBtn.targetGraphic = catHit;
+            catBtn.onClick.AddListener(OpenCatalogue);
+            var ct = Hud.Txt("Text", cat, hud.labels, 11, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(60, 0), new Vector2(120, 16));
+            ct.text = "CATALOGUE"; ct.color = new Color(Hud.Fleece.r, Hud.Fleece.g, Hud.Fleece.b, 0.6f);
+
+            card = Panel("OfferCard", new Vector2(360, 170));
+            cardTitle = Hud.Txt("Title", card, hud.labels, 18, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(330, 24));
+            cardBody = Hud.Txt("Body", card, hud.numbers, 15, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -60), new Vector2(330, 40));
+            cardBody.horizontalOverflow = HorizontalWrapMode.Wrap;
+            watch = Btn(card, "WATCH", new Vector2(0.5f, 0), new Vector2(70, 30), Hud.Raddle, () => { var k = shown; Close(card); Watch(k); });
+            noThanks = Btn(card, "NO THANKS", new Vector2(0.5f, 0), new Vector2(-70, 30), new Color(1, 1, 1, 0.15f), () => { Offers.Decline(shown); Close(card); });
+            card.gameObject.SetActive(false);
+
+            sheet = Panel("MockSheet", new Vector2(420, 200));
+            sheetText = Hud.Txt("Text", sheet, hud.numbers, 16, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 30), new Vector2(380, 100));
+            sheetText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            sheet.gameObject.SetActive(false);
+
+            catalogue = Panel("Catalogue", new Vector2(520, 330));
+            Hud.Txt("Title", catalogue, hud.labels, 20, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -22), new Vector2(480, 26)).text = "THE MERCHANT'S CATALOGUE";
+            for (int i = 0; i < Offers.Catalogue.Length; i++)
+            {
+                var p = Offers.Catalogue[i];
+                float y = -66 - i * 52;
+                var name = Hud.Txt("Name" + i, catalogue, hud.labels, 14, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(24 + 150, y), new Vector2(300, 20));
+                name.text = p.Name.ToUpperInvariant();
+                var blurb = Hud.Txt("Blurb" + i, catalogue, hud.numbers, 13, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(24 + 150, y - 18), new Vector2(300, 18));
+                blurb.text = p.Blurb; blurb.color = new Color(1, 1, 1, 0.7f);
+                Btn(catalogue, p.Price, new Vector2(1, 1), new Vector2(-70, y - 8), Hud.Raddle, () => Buy(p));
+            }
+            Btn(catalogue, "RESTORE PURCHASES", new Vector2(0.5f, 0), new Vector2(-90, 26), new Color(1, 1, 1, 0.15f), RestoreAll, 170);
+            Btn(catalogue, "CLOSE", new Vector2(0.5f, 0), new Vector2(100, 26), new Color(1, 1, 1, 0.15f), () => Close(catalogue));
+            catalogue.gameObject.SetActive(false);
+        }
+
+        void Update()
+        {
+            var k = busy ? Offers.Kind.None : Offers.Current(State);
+            if (!card.gameObject.activeSelf) shown = k;
+            tag.gameObject.SetActive(k != Offers.Kind.None);
+            if (k != Offers.Kind.None) tagText.text = Offers.Describe(k, State) + (Offers.Licence ? "  > TAKE" : "  > WATCH");
+        }
+
+        void OpenCard()
+        {
+            if (shown == Offers.Kind.None) return;
+            cardTitle.text = shown == Offers.Kind.DoubleFind ? "DOUBLE THE FIND" : shown == Offers.Kind.MarketDay ? "MARKET DAY" : "EXPRESS TRUCK";
+            cardBody.text = shown == Offers.Kind.DoubleFind ? $"Another {Offers.PendingFind:N0} coins."
+                : shown == Offers.Kind.MarketDay ? "Wool sells for double for 5 minutes. Stacks up to 15."
+                : $"{Offers.ExpressCoins(State):N0} coins now: three minutes of income.";
+            watch.GetComponentInChildren<Text>().text = Offers.Licence ? "TAKE IT" : "WATCH AN AD";
+            Open(card);
+        }
+
+        void Watch(Offers.Kind k)
+        {
+            if (Offers.Licence) { Give(k); return; }
+            busy = true;
+            Ads.ShowRewarded(k.ToString(), ok => { busy = false; if (ok) Give(k); });
+        }
+
+        void Give(Offers.Kind k)
+        {
+            double c = Offers.Grant(k, State);
+            Granted?.Invoke(c);
+        }
+
+        void OpenCatalogue() { if (!busy) Open(catalogue); }
+
+        void Buy(Offers.Product p)
+        {
+            if (p.Id == "licence" && Offers.Licence) { Notice("You already hold the licence."); return; }
+            busy = true;
+            Store.Buy(p, ok =>
+            {
+                busy = false;
+                if (!ok) return;
+                double c = Offers.Purchased(p.Id, State);
+                Granted?.Invoke(c);
+            });
+        }
+
+        void RestoreAll() => Store.Restore(ids => { foreach (var id in ids) Offers.Purchased(id, State); Notice(ids.Length > 0 ? "Purchases restored." : "Nothing to restore."); });
+
+        // --- mocks -----------------------------------------------------------------------
+
+        public void ShowRewarded(string placement, Action<bool> done)
+        {
+            Time.timeScale = 0f;
+            sheetText.text = "TEST AD\n\nA real rewarded ad plays here in the store build.";
+            float left = 5f;
+            var close = Btn(sheet, "CLOSE (5)", new Vector2(0.5f, 0), new Vector2(0, 28), new Color(1, 1, 1, 0.15f), null);
+            var label = close.GetComponentInChildren<Text>();
+            close.interactable = false;
+            var timer = sheet.gameObject.AddComponent<Countdown>();
+            timer.Tick = dt =>
+            {
+                left -= dt;
+                label.text = left > 0 ? $"CLOSE ({Mathf.CeilToInt(left)})" : "CLOSE";
+                close.interactable = left <= 0;
+            };
+            close.onClick.AddListener(() =>
+            {
+                Destroy(timer); Destroy(close.gameObject);
+                Close(sheet); Time.timeScale = 1f; done(true);
+            });
+            Open(sheet);
+        }
+
+        public void Buy(Offers.Product p, Action<bool> done)
+        {
+            sheetText.text = $"{p.Name.ToUpperInvariant()}  {p.Price}\n\nTest purchase. Nothing is charged in this build.";
+            Button ok = null, cancel = null;
+            ok = Btn(sheet, "BUY", new Vector2(0.5f, 0), new Vector2(70, 28), Hud.Raddle, () => { Cleanup(); done(true); });
+            cancel = Btn(sheet, "CANCEL", new Vector2(0.5f, 0), new Vector2(-70, 28), new Color(1, 1, 1, 0.15f), () => { Cleanup(); done(false); });
+            void Cleanup() { Destroy(ok.gameObject); Destroy(cancel.gameObject); Close(sheet); }
+            Open(sheet);
+        }
+
+        public void Restore(Action<string[]> done) => done(Offers.Licence ? new[] { "licence" } : new string[0]);
+
+        void Notice(string text)
+        {
+            sheetText.text = text;
+            Button ok = null;
+            ok = Btn(sheet, "OK", new Vector2(0.5f, 0), new Vector2(0, 28), new Color(1, 1, 1, 0.15f), () => { Destroy(ok.gameObject); Close(sheet); });
+            Open(sheet);
+        }
+
+        sealed class Countdown : MonoBehaviour
+        {
+            public Action<float> Tick;
+            void Update() => Tick?.Invoke(Time.unscaledDeltaTime);
+        }
+
+        // --- building blocks ---------------------------------------------------------------
+
+        RectTransform Panel(string name, Vector2 size)
+        {
+            var r = Hud.Rect(name, (RectTransform)hud.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, size);
+            var bg = r.gameObject.AddComponent<Image>(); bg.color = new Color(0.07f, 0.065f, 0.06f, 0.92f);
+            return r;
+        }
+
+        Button Btn(RectTransform parent, string label, Vector2 anchor, Vector2 pos, Color color, Action click, float width = 130)
+        {
+            var r = Hud.Rect("Button", parent, anchor, anchor, pos, new Vector2(width, 32));
+            var img = r.gameObject.AddComponent<Image>(); img.color = color;
+            var b = r.gameObject.AddComponent<Button>(); b.targetGraphic = img;
+            if (click != null) b.onClick.AddListener(() => click());
+            var t = Hud.Txt("Label", r, hud.labels, 13, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(width, 20));
+            t.text = label;
+            return b;
+        }
+
+        static Image Img(string name, RectTransform parent, Vector2 anchor, Vector2 pos, Vector2 size, Color c) =>
+            Hud.Img(name, parent, anchor, pos, size, Hud.Square(), c);
+
+        static void Open(RectTransform r) { r.gameObject.SetActive(true); r.SetAsLastSibling(); }
+        static void Close(RectTransform r) => r.gameObject.SetActive(false);
+    }
+}

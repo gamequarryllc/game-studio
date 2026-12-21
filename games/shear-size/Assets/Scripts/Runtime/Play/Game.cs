@@ -19,6 +19,8 @@ namespace ShearSize.Play
         public GameState State { get; private set; }
         public Basket Basket { get; private set; }
         public Hud Hud { get; private set; }
+        public Offers Offers { get; private set; }
+        public Monetization Shop { get; private set; }
 
         public static Game Start(WorldBuilder world)
         {
@@ -57,8 +59,18 @@ namespace ShearSize.Play
                 g.Sound.PlaySnip(g.Cutter.ToolIndex);
                 Haptics.Play(Haptics.SnipFor(g.Cutter.ToolIndex));
             };
+            g.Offers = new Offers();
+            g.State.Paid += v => g.Offers.Earned += v;
+            g.Shop = Monetization.Create(g.Hud, g.State, g.Offers);
+            g.Shop.Granted = coins =>
+            {
+                g.Sound.PlayShing();
+                Haptics.Play(Haptics.Purchase);
+                if (coins > 0) g.Hud.Popup(g.Player.Feet + g.Player.transform.forward + Vector3.up * 1.4f, coins, world.Camera);
+            };
             g.State.Found += (name, coins) =>
             {
+                if (name.StartsWith("Golden")) g.Offers.GoldenFind(coins);
                 g.Hud.Popup(g.lastSnip + Vector3.up * 0.4f, coins, world.Camera);
                 g.Sound.PlayShing();
                 Haptics.Play(Haptics.Purchase);
@@ -74,9 +86,10 @@ namespace ShearSize.Play
         }
 
         /// <summary>Puts a saved run back: economy, player, carry and the cut fleece.</summary>
-        public void Restore(GameState state, Vector3 feet, float yaw, float pitch, float carry, byte[] cut)
+        public void Restore(GameState state, Offers offers, Vector3 feet, float yaw, float pitch, float carry, byte[] cut)
         {
             State.CopyFrom(state);
+            if (offers != null) Offers.CopyFrom(offers);
             World.Field.ImportCut(cut);
             Player.Place(feet, yaw, pitch);
             Cutter.CarryCap = state.CarryCapacity;
@@ -89,6 +102,8 @@ namespace ShearSize.Play
         void Update()
         {
             if (State == null) return;
+            var now = System.DateTime.Now;
+            Offers.Tick(Time.deltaTime, State, now.Year * 1000 + now.DayOfYear);
             // The economy drives the tool, the carry and the walk.
             Cutter.ToolIndex = State.Tool;
             Cutter.CarryCap = State.CarryCapacity;

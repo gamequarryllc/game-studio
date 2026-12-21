@@ -85,7 +85,8 @@ namespace ShearSize.Economy
         public float CutRateMultiplier => 1f + 0.10f * Level("whetstone");
         public float CarryCapacity => Carries[Carry].Capacity * (1f + 0.20f * Level("stitching"));
         public float WalkMultiplier => 1f + 0.06f * Level("boots");
-        public double ValuePerWool => (Baler ? 2.0 : 1.0) * (1.0 + 0.10 * Level("lanolin"));
+        public double BoostMultiplier = 1.0; // Market day and the licence (Offers)
+        public double ValuePerWool => (Baler ? 2.0 : 1.0) * (1.0 + 0.10 * Level("lanolin")) * BoostMultiplier;
         public double PressRate => 8.0 * Math.Pow(1.6, Level("press"));
         public double TruckLoad => 80.0 * Math.Pow(1.6, Level("truck"));
         public const float TruckEvery = 8f;

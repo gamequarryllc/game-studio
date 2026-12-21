@@ -14,7 +14,7 @@ namespace ShearSize.Play
     public sealed class SaveGame : MonoBehaviour
     {
         const int Magic = 0x5A534853; // "SHSZ"
-        const int Version = 2;
+        const int Version = 3;
         public static string DefaultPath => Path.Combine(Application.persistentDataPath, "shear-size.save");
 
         Game game;
@@ -42,11 +42,13 @@ namespace ShearSize.Play
                     int version = r.ReadInt32();
                     if (version > Version) return false;
                     var state = GameState.Read(r, version);
+                    Offers offers = null;
+                    if (version >= 3) { offers = new Offers(); offers.Read(r); }
                     var feet = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
                     float yaw = r.ReadSingle(), pitch = r.ReadSingle(), carry = r.ReadSingle();
                     int n = r.ReadInt32();
                     var cut = r.ReadBytes(n);
-                    game.Restore(state, feet, yaw, pitch, carry, cut);
+                    game.Restore(state, offers, feet, yaw, pitch, carry, cut);
                 }
                 return true;
             }
@@ -69,6 +71,7 @@ namespace ShearSize.Play
                 {
                     w.Write(Magic); w.Write(Version);
                     game.State.Write(w);
+                    game.Offers.Write(w);
                     var p = game.Player;
                     w.Write(p.Feet.x); w.Write(p.Feet.y); w.Write(p.Feet.z);
                     w.Write(p.Yaw); w.Write(p.Pitch); w.Write(game.Cutter.Carry);

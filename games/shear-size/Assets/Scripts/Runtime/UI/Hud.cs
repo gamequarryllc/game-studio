@@ -12,14 +12,15 @@ namespace ShearSize.UI
     /// </summary>
     public sealed class Hud : MonoBehaviour
     {
-        static readonly Color Fleece = new Color(0.937f, 0.914f, 0.863f);   // #EFE9DC
-        static readonly Color Raddle = new Color(0.710f, 0.224f, 0.169f);   // #B5392B
+        internal static readonly Color Fleece = new Color(0.937f, 0.914f, 0.863f);   // #EFE9DC
+        internal static readonly Color Raddle = new Color(0.710f, 0.224f, 0.169f);   // #B5392B
 
         public GameState State;
         public Cutter Cutter;
         public System.Action Bought;
 
-        Font numbers, labels;
+        internal Font numbers, labels;
+        internal RectTransform Safe => safe;
         RectTransform safe;
         Text coins, woolly, carryText, goalName, goalCount, upgradeLine;
         Image carryFill, goalFill, reticle, coinDisc;
@@ -181,7 +182,7 @@ namespace ShearSize.UI
 
         // --- building blocks ---------------------------------------------------
 
-        static RectTransform Rect(string name, RectTransform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 pos, Vector2 size)
+        internal static RectTransform Rect(string name, RectTransform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 pos, Vector2 size)
         {
             var go = new GameObject(name, typeof(RectTransform));
             var r = (RectTransform)go.transform;
@@ -191,7 +192,7 @@ namespace ShearSize.UI
             return r;
         }
 
-        static Text Txt(string name, RectTransform parent, Font font, int size, TextAnchor align, Vector2 anchor, Vector2 pos, Vector2 box)
+        internal static Text Txt(string name, RectTransform parent, Font font, int size, TextAnchor align, Vector2 anchor, Vector2 pos, Vector2 box)
         {
             var r = Rect(name, parent, anchor, anchor, pos, box);
             var t = r.gameObject.AddComponent<Text>();
@@ -203,7 +204,7 @@ namespace ShearSize.UI
             return t;
         }
 
-        static Image Img(string name, RectTransform parent, Vector2 anchor, Vector2 pos, Vector2 size, Sprite sprite, Color color)
+        internal static Image Img(string name, RectTransform parent, Vector2 anchor, Vector2 pos, Vector2 size, Sprite sprite, Color color)
         {
             var r = Rect(name, parent, anchor, anchor, pos, size);
             var i = r.gameObject.AddComponent<Image>();
@@ -212,7 +213,7 @@ namespace ShearSize.UI
         }
 
         static Sprite disc, square;
-        static Sprite Disc()
+        internal static Sprite Disc()
         {
             if (disc != null) return disc;
             const int n = 64;
@@ -226,7 +227,7 @@ namespace ShearSize.UI
             tex.Apply();
             return disc = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
         }
-        static Sprite Square()
+        internal static Sprite Square()
         {
             if (square != null) return square;
             var tex = new Texture2D(4, 4); var px = new Color[16];
