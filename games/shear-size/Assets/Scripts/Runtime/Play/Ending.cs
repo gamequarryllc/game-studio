@@ -17,7 +17,7 @@ namespace ShearSize.Play
     {
         public Game Game;
         public bool Playing { get; private set; }
-        public static readonly Vector3 OverviewEye = new Vector3(185f, 92f, 160f);
+        public static readonly Vector3 OverviewEye = new Vector3(150f, 72f, 118f);
         public static readonly Vector3 OverviewAt = new Vector3(5f, 14f, 0f);
         const float PullTime = 5f, DropAt = 5.5f, DropTime = 2.2f, CardAt = 9f;
 

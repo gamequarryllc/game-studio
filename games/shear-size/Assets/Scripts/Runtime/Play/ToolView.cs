@@ -51,7 +51,7 @@ namespace ShearSize.Play
                     // Held at the hip: the bar runs from the bottom right in toward the reticle.
                     var inv = Quaternion.Inverse(v.pivot.localRotation);
                     holder.localRotation = inv * Quaternion.Euler(-8f, -10f, 0f);
-                    holder.localPosition = inv * new Vector3(-0.02f, -0.04f, 0.12f);
+                    holder.localPosition = inv * new Vector3(0.03f, -0.06f, 0.16f);
                 }
                 b.localPosition = BPart[i];
                 a.SetParent(holder, false); b.SetParent(holder, false);
@@ -89,14 +89,14 @@ namespace ShearSize.Play
         }
 
         static readonly string[] Models = { "Nail", "Kitchen", "Shears", "Clippers", "Trimmer", "Mower", "RideOn", "Combine" };
-        static readonly float[] Display = { 2.0f, 1.15f, 0.8f, 0.75f, 0.7f, 1f, 1f, 1f }; // readable on a phone at arm's length
+        static readonly float[] Display = { 2.0f, 1.15f, 0.8f, 0.75f, 0.5f, 1f, 1f, 1f }; // readable on a phone at arm's length
         // Where each moving part sits in its model (Unity axes): the mower's blade boss under the
         // engine, the ride-on's steering wheel in front of the seat, the combine's reel over the header.
         static readonly Vector3[] BPart = { Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero,
             new Vector3(0f, -0.57f, 1.25f), new Vector3(0f, -0.42f, 0.42f), new Vector3(0f, -2.2f, 4.6f) };
         // Vehicles are modelled around the eye; this is where that origin sits relative to the camera.
         static readonly Vector3[] Seat = { Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero,
-            new Vector3(0f, -0.62f, 0.32f), new Vector3(0f, -0.33f, 0f), new Vector3(0f, 0.2f, 0f) };
+            new Vector3(0f, -0.62f, 0.32f), new Vector3(0f, -0.62f, -0.1f), new Vector3(0f, 0.2f, 0f) };
         (Transform holder, Transform a, Transform b)[] halves = new (Transform, Transform, Transform)[Models.Length];
         int Shown => halves == null ? -1 : Mathf.Clamp(shownTool, 0, halves.Length - 1);
         bool Clippers => halves != null && (Shown == 3 || Shown == 4);
