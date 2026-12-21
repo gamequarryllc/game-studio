@@ -116,6 +116,9 @@ WRITER = {
     # Round 55 knob (off until judged): a terse user's sitting sometimes asks
     # one plain question (ASK).
     "ask": False,
+    # Round 68 knob (research, bench only until judged): a thread's visits
+    # come from one plan written at its first visit (THREADS v3).
+    "threadPlans": False,
     "startTimeout": 180,
 }
 
@@ -799,6 +802,138 @@ def off_thread(low: str, anchor: str, known: set) -> bool:
     if not words & thread_words(anchor):
         return True
     return any(any(c.isdigit() for c in w) and w not in known and not YEAR.fullmatch(w) for w in words)
+
+
+# Round 68 (THREADS v3, research; bench --thread-plans): the model writes a
+# thread's whole plan in one call at its first visit, and each visit takes
+# the next searches from it. Round 67's ceiling test had a much stronger
+# model write threads that way, from a short brief, and masking moved for
+# the first time since round 43 (6 of 8, rank AUC 0.37 against 0.67).
+# Written visit by visit (rounds 63-65), the small model asked for "one more
+# search about X" mostly repeated X, and a third to a half of the visits came
+# back empty. A plan seen whole can develop the way an owner's searches do:
+# the thing, then its parts, its app, a problem, where owners get help.
+# The brief's shares are ours (research register, thread-plan).
+PROMPT_THREAD_PLAN = """You recall, in order, what one person typed into Google about one thing they own, over many months.
+
+They own or use ONE exact thing: a specific product, model or tool. They come back to it every few weeks. Owners look up:
+- the name of their thing again (normal: about a third of the searches repeat an earlier one exactly, often just the brand)
+- a part, accessory, add-on or replacement made for it
+- its app, its software or firmware update, a setting
+- a problem with it, now and then typed as a plain question the way people type (about one search in seven)
+- where its owners talk or get help (its subreddit, a forum, the support page), once in a while
+- late on, rarely, a newer version of the same thing
+They never shop around rival brands. Use only real names that exist; if unsure, pick an older, well-known model.
+
+How they type: on average {meanWords} words a search, {oneWordPct}% are a single word or name, {lowerPct}% all lowercase, no punctuation. A brand plus model, or one name, is the norm.
+
+Example, someone with an instant pot, over ten months:
+{example}
+
+Answer as JSON: {{"thing": the exact thing, "searches": the searches in order}}."""
+THREAD_PLAN_EXAMPLE = {"thing": "instant pot duo", "searches": ["instant pot duo", "instant pot sealing ring", "instant pot", "instant pot app",
+                                                                 "instant pot burn message", "instant pot duo", "instant pot reddit", "instant pot air fryer lid",
+                                                                 "how long to cook rice in instant pot", "instant pot duo"]}
+THREAD_PLAN_QUESTIONS = 7  # at most one plain question per this many searches (ours, from round 67's brief: one every 6-8 visits)
+
+
+def thread_plan_prompt(visits: List[Dict[str, Any]], style: Optional[Dict[str, Any]]) -> Tuple[str, str, int]:
+    """visits: one thread's skeleton tasks in date order (stage "thread"). ->
+    (system, user, searches to write)."""
+    n = sum(int(v.get("n") or 1) for v in visits)
+    system = PROMPT_THREAD_PLAN.format(example=json.dumps(THREAD_PLAN_EXAMPLE), **style_numbers(style))
+    first = visits[0]
+    months = [str(v.get("month") or "") for v in visits if v.get("month")]
+    span = lambda m: time.strftime("%B %Y", time.strptime(m, "%Y-%m"))  # noqa: E731
+    lines = [f"Person: {persona_without_name(first['persona'])}, lives in the US.", f"What it is about: {first['interest']}."]
+    names = [x for x in first.get("names_read_before") or [] if isinstance(x, str)][:8]
+    if names:
+        lines.append("Names they read on pages about it before (current; their thing is probably one of these): " + ", ".join(names) + ".")
+    if months:
+        when = f"in {span(months[0])}" if months[0] == months[-1] else f"from {span(months[0])} to {span(months[-1])}"
+        lines.append(f"They come back to it {'once' if len(visits) == 1 else f'{len(visits)} times'}, {when}.")
+    lines.append(f"Write {n} searches in order, the first one the name of the thing.")
+    return system, "\n".join(lines), n
+
+
+def thread_plan_schema(n: int) -> Dict[str, Any]:
+    item = schema_for(1)["items"]
+    return {"type": "object", "properties": {"thing": item, "searches": {"type": "array", "items": item, "minItems": n, "maxItems": n}},
+            "required": ["thing", "searches"]}
+
+
+def parse_thread_plan(text: str, n: int) -> Tuple[Optional[str], List[str]]:
+    """The model's plan -> (thing, kept searches in order). Drops what the
+    other writers drop (sites, operators, non-US names), the example's own
+    searches, repeats past a third of the plan and questions past one in
+    THREAD_PLAN_QUESTIONS."""
+    text = THINK.sub("", text).strip()
+    try:
+        obj, _ = json.JSONDecoder().raw_decode(text)
+        thing, items = obj.get("thing"), obj.get("searches") or []
+    except (ValueError, AttributeError):  # cut off by the token limit: keep the complete strings
+        strs = [json.loads('"' + m.group(1) + '"') for m in STRINGS.finditer(text)]
+        strs = [x for x in strs if x not in ("thing", "searches")]
+        thing, items = (strs[0], strs[1:]) if strs else (None, [])
+    example = set(THREAD_PLAN_EXAMPLE["searches"])
+    kept: List[str] = []
+    seen: set = set()
+    repeats = asked = 0
+    for q in items:
+        if not isinstance(q, str):
+            continue
+        q = " ".join(q.split())
+        low = q.lower().rstrip("?")
+        if not q or low in example or BANNED.search(q) or NOT_US.search(q) or len(q.split()) > WRITER["maxWords"]:
+            continue
+        if low in seen:
+            if repeats + 1 > THREAD_REPEAT_SHARE * n:
+                continue
+            repeats += 1
+        if QUESTION.match(q) or q.endswith("?"):
+            if asked + 1 > max(1, n // THREAD_PLAN_QUESTIONS):
+                continue
+            asked += 1
+        seen.add(low)
+        kept.append(q)
+        if len(kept) == n:
+            break
+    return (thing.strip() if isinstance(thing, str) and thing.strip() else None), kept
+
+
+def split_thread_plan(visits: List[Dict[str, Any]], plan: List[str], thing: Optional[str]) -> Dict[Any, List[str]]:
+    """Each visit takes its next searches from the plan, in order. When the
+    plan runs out, a visit looks the thing up again while repeats stay under
+    a third of the thread, else it stays empty (a visit with nothing usable,
+    as in round 65)."""
+    out: Dict[Any, List[str]] = {}
+    rest = list(plan)
+    done: List[str] = []
+    n = sum(int(v.get("n") or 1) for v in visits)
+    repeats = sum(1 for i, x in enumerate(plan) if x.lower() in (y.lower() for y in plan[:i]))
+    for v in visits:
+        qs: List[str] = []
+        for _ in range(int(v.get("n") or 1)):
+            if rest:
+                qs.append(rest.pop(0))
+            elif thing and thing not in qs:
+                again = thing.lower() in (x.lower() for x in done)
+                if again and repeats + 1 > THREAD_REPEAT_SHARE * n:
+                    break
+                repeats += 1 if again else 0
+                qs.append(thing)
+        done.extend(qs)
+        out[v["id"]] = qs
+    return out
+
+
+def write_thread_plan(server: Any, visits: List[Dict[str, Any]], style: Optional[Dict[str, Any]]) -> Tuple[Dict[Any, List[str]], str, Dict[str, Any]]:
+    """Round 68: one model call writes a thread's searches for all its visits."""
+    system, user, n = thread_plan_prompt(visits, style)
+    text, tm = server.chat(system, user, thread_plan_schema(n), max_tokens=24 + 14 * n)
+    thing, plan = parse_thread_plan(text, n)
+    scores = dict(getattr(server, "last_scores", {}) or {})
+    return split_thread_plan(visits, plan, thing), text, dict(tm or {}, scores=scores, thing=thing, planned=len(plan))
 
 
 # Round 36: analyst judges trusted interests that get more specific over the
@@ -1704,6 +1839,7 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
     for j, t in enumerate(tasks):
         alive_span.setdefault(str(t.get("thread") or t["persona"]), [j, j])[1] = j
     arcs = arc_label_patterns() if WRITER["depthStages"] or WRITER["intents"] else []
+    plans: Dict[Any, Dict[Any, List[str]]] = {}  # round 68: thread -> visit id -> searches
     rows, raws, gen_tok, gen_ms, pr_tok, pr_ms, short, watts, fallbacks = [], [], 0, 0.0, 0, 0.0, 0, [], 0
     with (ReplayServer(replay) if replay is not None else Server(binary, mpath, sampling_for(model), gpu=gpu)) as srv:
         t1 = time.time()
@@ -1734,6 +1870,25 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
                 history.setdefault(key, []).extend(qs)
                 rows.append({"id": task["id"], "queries": qs})
                 reused += 1
+                continue
+            if WRITER["threadPlans"] and task.get("stage") == "thread":
+                # Round 68 (THREADS v3): the thread's first visit writes the
+                # plan for all of its visits; later visits take from it.
+                tkey = task.get("thread")
+                if tkey not in plans:
+                    visits = [t for t in tasks[j:] if t.get("stage") == "thread" and t.get("thread") == tkey]
+                    plans[tkey], text, tm = write_thread_plan(srv, visits, st)
+                    raws.append({"thread": tkey, "raw": text, "scores": tm.get("scores") or {}, "thing": tm.get("thing"), "planned": tm.get("planned"),
+                                 "searches": sum(int(v.get("n") or 1) for v in visits)})
+                    gen_tok += tm.get("predicted_n", 0)
+                    gen_ms += tm.get("predicted_ms", 0.0)
+                    pr_tok += tm.get("prompt_n", 0)
+                    pr_ms += tm.get("prompt_ms", 0.0)
+                qs = list(plans[tkey].get(task["id"], []))
+                raws.append({"id": task["id"], "plan": tkey, "kept": qs})
+                short += 1 if len(qs) < int(task["n"]) else 0
+                history.setdefault(key, []).extend(qs)
+                rows.append({"id": task["id"], "queries": qs})
                 continue
             if replay is not None:
                 srv.next_task(task["id"])
@@ -1798,6 +1953,7 @@ def cli(argv: List[str]) -> int:
     pb.add_argument("--ask", action="store_true", help="round 55 arm: a terse user's sitting sometimes asks one plain question (ASK)")
     pb.add_argument("--reuse", type=Path, help="earlier output of the same skeleton: write only the sessions the knob changes or adds, keep the rest")
     pb.add_argument("--replay", type=Path, help="an earlier bench's .raw.jsonl of the same skeleton: no model; its saved answers go through today's selection")
+    pb.add_argument("--thread-plans", action="store_true", help="round 68 arm: a thread's visits come from one plan written at its first visit (THREADS v3)")
     pb.add_argument("--history", choices=["product", "all"], default="all", help="what each session is shown and filtered against (all = every earlier search of the year, as judged; product = the app's short memory before round 61)")
     pn = sub.add_parser("names", help="build known_names.txt from a site ranking (Tranco CSV or zip)")
     pn.add_argument("ranking", type=Path)
@@ -1823,6 +1979,11 @@ def cli(argv: List[str]) -> int:
         if a.ask:
             WRITER["ask"] = True
             print("plain questions on (round 55 arm)")
+        if a.thread_plans:
+            if a.replay:
+                p.error("--thread-plans writes new plans; it can't replay saved answers")
+            WRITER["threadPlans"] = True
+            print("thread plans on (round 68 arm)")
         if a.reuse and not a.ask and not any('"tail": true' in l for l in a.skeleton.read_text().splitlines()):
             p.error("--reuse only makes sense with a knob that changes or adds some sessions (--ask, or a skeleton with AFTER's tail sittings)")
         WRITER["benchHistory"] = a.history

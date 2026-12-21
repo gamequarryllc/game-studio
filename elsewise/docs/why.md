@@ -378,3 +378,13 @@ Hashing these lists wouldn't help: someone who also has your history can hash ea
 **Why a repeat is fine here.** Elsewhere the writer avoids repeating searches because a persona that keeps searching the same names reads as a script. A thread is the exception that real people show: up to 40% of queries look for something the same person found before (Teevan et al. 2007), and the owner's own long thread is exactly that.
 
 **Lesson.** A knob that loses because its plumbing failed hasn't been tested. Before calling a shape wrong, check that the generator actually produced it.
+
+## 35. A thread is written as one plan (2026-12-21, after round 67)
+
+**Problem.** Long threads on one owned thing never got a fair test from the on-device writer. Asked for one visit at a time ("one more search about X"), the small model mostly repeated X, and a third to a half of the visits came back empty (rounds 63 and 65, three freezes).
+
+**Test first.** Round 67 asked whether the shape or the writer was at fault: a much stronger cloud model wrote every thread visit from a short brief, and nothing else changed. Masking moved for the first time since round 43 (6 of 8 analysts; rank AUC 0.37 against 0.67 for every earlier user A answer). The threads were believed: a thread item was in the analysts' top five in every answer. So the shape works and the writer was the bottleneck. That run is research only: the product must write on the user's machine.
+
+**Choice (research, bench --thread-plans).** The on-device model now writes a thread the way the strong model did: in one call, at the thread's first visit, seeing the whole run of months at once, from the same brief (the thing, then its parts, its app, a problem, where owners get help, about one plain question in seven, only real names). Each visit takes its next searches from that plan. Repeats are allowed up to a third of the thread, as before (re-finding is what owners do; Teevan et al. 2007). The shares are ours (research register, thread-plan).
+
+**What would change our mind.** If the small model's plans invent product names or drift across rival brands, the fix is a bigger model for threads only (they are about 60-80 searches a year, so speed doesn't matter, but download size does), which is a product decision.

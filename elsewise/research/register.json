@@ -3043,6 +3043,42 @@
         }
       ],
       "added": "2026-12-20"
+    },
+    {
+      "id": "thread-plan",
+      "area": "Persona behaviour",
+      "finding": "Round 67 (2026-12-21, research ceiling test): with every thread visit written by a much stronger cloud model from a short brief (one exact thing the household owns; it is looked up again, then its parts, its app or updates, a problem with it, where its owners get help; about one plain question every 6-8 visits; only real names), user A masked in 6 of 8 analyst runs, rank AUC 0.37 against 0.67 for all earlier user A answers, and a thread item was in the analysts' top five in 8 of 8 answers. Written one visit at a time, the on-device model left a third to a half of the visits empty (rounds 63 and 65). People re-find: up to 40% of queries look for something the same person found before.",
+      "ourValue": "Round 68 candidate (bench --thread-plans; only with THREADS on): at a thread's first visit the on-device model writes the whole thread in one call: the thing, then as many searches as the thread's visits need, in order, from a brief like round 67's, with one worked example. Kept searches drop sites, operators, non-US names and the example's own searches; a search may repeat an earlier one until repeats are a third of the thread (THREAD_REPEAT_SHARE); at most one plain question per 7 searches. Each visit takes the next searches; when the plan runs short, a visit looks the thing up again while repeats stay under a third, else it stays empty. The shares are ours, taken from round 67's brief.",
+      "kind": "tuning",
+      "sources": [
+        {
+          "cite": "Teevan, J., Adar, E., Jones, R. & Potts, M. (2007). Information re-retrieval: repeat queries in Yahoo's logs. SIGIR 2007, 151-158.",
+          "url": "https://doi.org/10.1145/1277741.1277770"
+        },
+        {
+          "cite": "Elsewise round 67 writer ceiling test (2026-12-21, 16 judge answers; docs/test-results.md)"
+        }
+      ],
+      "verified": "Unit tests only; judge round 68 pending.",
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "PROMPT_THREAD_PLAN"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "THREAD_PLAN_QUESTIONS"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def parse_thread_plan"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def split_thread_plan"
+        }
+      ],
+      "added": "2026-12-21"
     }
   ]
 }

@@ -370,6 +370,64 @@ class WriterTest(unittest.TestCase):
         self.assertEqual(len(seen), 1)
         self.assertIn("cr-v 3", seen[0])  # the tail continues the storyline's own earlier searches
 
+    def test_thread_plan_is_written_once_and_split_across_the_visits(self) -> None:
+        # Round 68 (THREADS v3): one call writes a thread's plan at its first visit.
+        terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 1.0, "question": 0.03}
+        visit = lambda i, n=1: {"id": i, "persona": "Grace, 21, early career", "interest": "Smartphones", "n": n, "month": f"2026-0{1 + i // 3}",  # noqa: E731
+                                "thread": "thread 1: Smartphones", "stage": "thread", "tail": True, **({"names_read_before": ["Pixel 9a"]} if i == 2 else {})}
+        tasks = [{"id": 1, "persona": "Grace, 21, early career", "interest": "Cooking", "n": 1}, visit(2), visit(3, 2), {"id": 4, "persona": "Grace, 21, early career", "interest": "Cooking", "n": 1}, visit(5), visit(6), visit(7)]
+        system, user, n = writer.thread_plan_prompt([t for t in tasks if t.get("stage")], terse)
+        self.assertEqual(n, 6)
+        self.assertIn("Pixel 9a", user)
+        self.assertIn("5 times, from January 2026 to March 2026", user)
+        self.assertIn("1.4 words", system)
+        # Sites, the example's own searches, repeats past a third and a second question are dropped.
+        text = json.dumps({"thing": "pixel 9a", "searches": ["pixel 9a", "pixel 9a case", "instant pot app", "pixel 9a", "how to reset pixel 9a",
+                                                             "pixel 9a", "pixel.com/help", "pixel 9a", "how do i update pixel 9a", "r/googlepixel"]})
+        self.assertEqual(writer.parse_thread_plan(text, n), ("pixel 9a", ["pixel 9a", "pixel 9a case", "pixel 9a", "how to reset pixel 9a", "pixel 9a"]))
+        self.assertEqual(writer.parse_thread_plan('{"thing": "pixel 9a", "searches": ["pixel 9a", "pixel 9a ca', n), ("pixel 9a", ["pixel 9a"]))  # cut off
+        visits = [t for t in tasks if t.get("stage")]
+        # A plan that runs short: the thing comes back while repeats stay under a third, then visits stay empty.
+        self.assertEqual(writer.split_thread_plan(visits, ["pixel 9a", "pixel 9a case"], "pixel 9a"),
+                         {2: ["pixel 9a"], 3: ["pixel 9a case", "pixel 9a"], 5: ["pixel 9a"], 6: [], 7: []})
+        d = Path(self.tmp.name)
+        (d / "sk.jsonl").write_text("".join(json.dumps(t) + "\n" for t in tasks))
+        (d / "old.jsonl").write_text("".join(json.dumps({"id": i, "queries": [f"pasta {i}"]}) + "\n" for i in (1, 4)))
+        calls = []
+
+        class FakeServer:
+            load_seconds = 0.0
+            last_scores: dict = {}
+
+            def __init__(self, *a, **k) -> None:
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def chat(self, system, user, schema, max_tokens=200, temperature=None):
+                calls.append(schema)
+                return json.dumps({"thing": "pixel 9a", "searches": ["pixel 9a", "pixel 9a case", "pixel 9a", "pixel 9a update", "googlepixel reddit", "pixel 9a"]}), {}
+
+            def usage(self):
+                return {}
+
+        manifest = {"models": {"m": {"file": "m.gguf", "size": 1}}, "runtime": {writer.platform_key(False): {"asset": "rt", "size": 1}}}
+        with mock.patch.object(writer, "load_manifest", return_value=manifest), mock.patch.object(writer, "ensure_runtime", return_value=d), \
+                mock.patch.object(writer, "ensure_model", return_value=d / "m.gguf"), mock.patch.object(writer, "_battery_watts", return_value=None), \
+                mock.patch.object(writer, "Server", FakeServer), mock.patch.dict(writer.WRITER, {"threadPlans": True}):
+            res = writer.bench("m", d / "sk.jsonl", d / "new.jsonl", terse, log=lambda *_: None, reuse=d / "old.jsonl")
+        rows = {r["id"]: r["queries"] for r in (json.loads(l) for l in (d / "new.jsonl").read_text().splitlines())}
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0]["properties"]["searches"]["minItems"], 6)
+        self.assertEqual(rows, {1: ["pasta 1"], 2: ["pixel 9a"], 3: ["pixel 9a case", "pixel 9a"], 4: ["pasta 4"], 5: ["pixel 9a update"], 6: ["googlepixel reddit"], 7: ["pixel 9a"]})
+        self.assertEqual((res["reused_sessions"], res["short_sessions"]), (2, 0))
+        raws = [json.loads(l) for l in (d / "new.raw.jsonl").read_text().splitlines()]
+        self.assertEqual([r["thing"] for r in raws if "thing" in r], ["pixel 9a"])
+
     def test_parse_drops_page_slugs_but_keeps_model_names(self) -> None:
         text = json.dumps(["irs-2026-schedule-1", "sony str-ds9s-vs-jbl-bar-71", "esp-wroom-32-v2", "rpi-pico-usb-c", "therm-a-rest neoair", "rx-a7a"])
         self.assertEqual(writer.parse(text, 6, []), ["therm-a-rest neoair", "rx-a7a"])  # one and two hyphens stay
