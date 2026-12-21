@@ -76,7 +76,10 @@ namespace ShearSize.Play
                     var flat = new Vector3(target.x - p.Feet.x, 0, target.z - p.Feet.z);
                     float dist = flat.magnitude;
                     p.Yaw = Mathf.MoveTowardsAngle(p.Yaw, Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg, 180f * dt);
-                    Game.Input.Move = new Vector2(0f, c.HasTarget ? 0f : (dist > 1.2f ? 1f : 0.35f));
+                    // Stand off about 1.3 m so the wool is in front, not underfoot.
+                    Game.Input.Move = new Vector2(0f, c.HasTarget || dist < 1.3f ? 0f : 1f);
+                    idle = c.HasTarget ? 0f : idle + dt;
+                    if (idle > 0.8f) { idle = 0f; avoid = target; mode = Mode.Seek; break; }
                     if (c.Carry > lastCarry + 0.01f) { lastCarry = c.Carry; sinceProgress = 0f; }
                     sinceProgress += dt;
                     if (sinceProgress > 4f) { mode = Mode.Seek; Nudge(); }
@@ -103,7 +106,8 @@ namespace ShearSize.Play
         }
 
         bool firstDump;
-        float cutTime, walkTime, traceTimer;
+        float cutTime, walkTime, traceTimer, idle;
+        Vector3 avoid = new Vector3(-999, 0, -999);
 
         void Nudge() => Game.Player.Yaw += 40f;
 
@@ -139,6 +143,7 @@ namespace ShearSize.Play
                 {
                     float x = from.x + dx, z = from.z + dz;
                     if (!f.Contains(x, z) || f.WoolDepth(x, z) < 0.03f) continue;
+                    if ((x - avoid.x) * (x - avoid.x) + (z - avoid.z) * (z - avoid.z) < 0.25f) continue;
                     if (f.SurfaceHeight(x, z) - from.y > 1.8f) continue; // out of reach above
                     float d = dx * dx + dz * dz;
                     if (d < bestD) { bestD = d; best = new Vector3(x, 0, z); }
