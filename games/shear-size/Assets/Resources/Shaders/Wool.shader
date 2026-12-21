@@ -29,7 +29,7 @@ Shader "ShearSize/Wool"
             float _ClipNear;
         CBUFFER_END
         float4 _FleeceTipG, _FleeceDeepG; // globals, set from the Fleece material by WorldBuilder
-        float _WoolDebug;  // capture only: 1 albedo, 2 far/uncut/farLit masks
+        float _WoolDebug;  // capture only: 1 albedo, 2 far/uncut/farLit, 3 occlusion/back/sheen, 4 normal; magenta = NaN
 
         TEXTURE2D(_WoolCur);  SAMPLER(sampler_WoolCur);
         TEXTURE2D(_WoolOrig); SAMPLER(sampler_WoolOrig);
@@ -259,7 +259,14 @@ Shader "ShearSize/Wool"
                 col += sheen * lerp((ambient + L.color * shadow * 0.5) * occlusion, ambient * 0.8, farLit);
 
                 col = MixFog(col, i.fogFactor);
-                if (_WoolDebug > 0.5) col = _WoolDebug < 1.5 ? albedo : float3(far, uncut, farLit);
+                if (_WoolDebug > 0.5)
+                {
+                    if (_WoolDebug < 1.5) col = albedo;
+                    else if (_WoolDebug < 2.5) col = float3(far, uncut, farLit);
+                    else if (_WoolDebug < 3.5) col = float3(occlusion, back, sheen);
+                    else col = n * 0.5 + 0.5;
+                    if (any(isnan(col)) || any(isinf(col))) col = float3(1, 0, 1);
+                }
                 return half4(col, 1);
             }
             ENDHLSL

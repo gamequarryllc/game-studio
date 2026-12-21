@@ -211,8 +211,10 @@ namespace ShearSize.World
             go.AddComponent<MeshRenderer>().sharedMaterial = fleece;
             if (fleece != null)
             {
-                Shader.SetGlobalColor("_FleeceTipG", fleece.GetColor("_TipColor"));
-                Shader.SetGlobalColor("_FleeceDeepG", fleece.GetColor("_DeepColor"));
+                // As vectors, already linear: a global colour is not converted the way a
+                // material colour is, which left the fine patch far paler than the body.
+                Shader.SetGlobalVector("_FleeceTipG", fleece.GetColor("_TipColor").linear);
+                Shader.SetGlobalVector("_FleeceDeepG", fleece.GetColor("_DeepColor").linear);
             }
         }
 
