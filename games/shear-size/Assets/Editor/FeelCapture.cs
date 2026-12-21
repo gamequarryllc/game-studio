@@ -33,6 +33,8 @@ namespace ShearSize.EditorTools
             log.AppendLine($"graphics: {SystemInfo.graphicsDeviceType} {SystemInfo.graphicsDeviceName}");
             log.AppendLine($"wool in patch at start: {world.Field.TotalWool():F0}");
 
+            // Warm-up frame: the first render after building the world is not representative.
+            Shot(world, rt, dir, null, new Vector3(121f, 1.65f, 50f), new Vector3(113f, 3f, 44f));
             // 1. The opening frame from the start position.
             Shot(world, rt, dir, "01-start", new Vector3(121f, 1.65f, 50f), new Vector3(113f, 3f, 44f));
             // 2. Standing at the hoof fringe, where play starts.
@@ -90,9 +92,9 @@ namespace ShearSize.EditorTools
             tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
             tex.Apply();
             RenderTexture.active = prev;
-            File.WriteAllBytes(Path.Combine(dir, name + ".jpg"), tex.EncodeToJPG(88));
+            if (name != null) File.WriteAllBytes(Path.Combine(dir, name + ".jpg"), tex.EncodeToJPG(88));
             Object.DestroyImmediate(tex);
-            Debug.Log("[capture] " + name);
+            if (name != null) Debug.Log("[capture] " + name);
         }
     }
 }

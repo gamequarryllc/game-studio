@@ -61,8 +61,12 @@ namespace ShearSize.World
             }
         }
 
-        /// <summary>Original wool depth: region depth, ±15% slow noise, ±2.5 cm roll.</summary>
-        public static float OriginalWool(float x, float z)
+        /// <summary>
+        /// Original wool depth: region depth, ±15% slow noise, ±2.5 cm roll. With
+        /// `fine`, the fleece also parts into blocks about 16 cm across with
+        /// crevices between them, as a real fleece does on the sheep.
+        /// </summary>
+        public static float OriginalWool(float x, float z, bool fine = false)
         {
             var region = RegionAt(x, z);
             float d = BaseDepth(region);
@@ -72,7 +76,38 @@ namespace ShearSize.World
             float w = d * (1f + 0.15f * slow) + 0.025f * roll;
             // Soft edge where the fleece meets the meadow or the hoof.
             float edge = region == Region.Body ? Smooth(Mathf.Clamp01(Skin(x, z) / 1.5f)) : EdgeFade(x, z);
+            if (fine && w > 0.12f) w += 0.05f * Lumps(x, z) - 0.035f;
             return Mathf.Max(0f, w * edge);
+        }
+
+        /// <summary>Fleece blocks: 1 in the middle of a block, 0 in the crevice between two.</summary>
+        public static float Lumps(float x, float z)
+        {
+            const float size = 0.16f;
+            float gx = x / size, gz = z / size;
+            int cx = Mathf.FloorToInt(gx), cz = Mathf.FloorToInt(gz);
+            float f1 = 9f, f2 = 9f;
+            for (int oz = -1; oz <= 1; oz++)
+            for (int ox = -1; ox <= 1; ox++)
+            {
+                int ix = cx + ox, iz = cz + oz;
+                float px = ix + Hash(ix, iz, 1), pz = iz + Hash(ix, iz, 2);
+                float dx = gx - px, dz = gz - pz;
+                float d = dx * dx + dz * dz;
+                if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
+            }
+            float ridge = Mathf.Clamp01((Mathf.Sqrt(f2) - Mathf.Sqrt(f1)) / 0.45f);
+            return Mathf.Sqrt(ridge);
+        }
+
+        static float Hash(int x, int z, int salt)
+        {
+            unchecked
+            {
+                uint h = (uint)(x * 73856093) ^ (uint)(z * 19349663) ^ (uint)(salt * 83492791);
+                h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15;
+                return (h & 0xFFFFFF) / 16777216f;
+            }
         }
 
         static float EdgeFade(float x, float z)

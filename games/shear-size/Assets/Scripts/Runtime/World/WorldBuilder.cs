@@ -103,6 +103,9 @@ namespace ShearSize.World
                 float skin = SheepShape.Skin(x, z);
                 float wool = SheepShape.OriginalWool(x, z);
                 float h = skin + wool;
+                // Lumpy outline at metre scale so the silhouette is not a smooth dome.
+                if (wool > 0.2f) h += wool * 0.22f * (Mathf.PerlinNoise(x * 0.23f + 5f, z * 0.23f + 9f) - 0.5f)
+                                   + wool * 0.1f * (Mathf.PerlinNoise(x * 0.9f + 1f, z * 0.9f + 3f) - 0.5f);
                 if (h < 0.02f) h = -0.05f;
                 v[j * nx + i] = new Vector3(x, h, z);
             }
@@ -130,15 +133,21 @@ namespace ShearSize.World
             go.AddComponent<MeshRenderer>().sharedMaterial = Resources.Load<Material>("Materials/Fleece");
         }
 
+        /// <summary>Placeholder cloven hoof: two toes of dark horn. A Blender model replaces it.</summary>
         void Hoof()
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            go.name = "LeftHoof";
-            go.transform.SetParent(transform, false);
-            go.transform.position = new Vector3(SheepShape.LeftHoof.x + 0.6f, 0.4f, SheepShape.LeftHoof.y);
-            go.transform.localScale = new Vector3(6.4f, 4.2f, 6.0f);
-            Object.DestroyImmediate(go.GetComponent<Collider>());
-            go.GetComponent<Renderer>().sharedMaterial = Resources.Load<Material>("Materials/Hoof");
+            var horn = Resources.Load<Material>("Materials/Hoof");
+            for (int toe = -1; toe <= 1; toe += 2)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                go.name = "LeftHoofToe";
+                go.transform.SetParent(transform, false);
+                go.transform.position = new Vector3(SheepShape.LeftHoof.x + 0.9f, 0.2f, SheepShape.LeftHoof.y + toe * 1.45f);
+                go.transform.rotation = Quaternion.Euler(0f, toe * -8f, 0f);
+                go.transform.localScale = new Vector3(6.2f, 3.4f, 2.8f);
+                Object.DestroyImmediate(go.GetComponent<Collider>());
+                go.GetComponent<Renderer>().sharedMaterial = horn;
+            }
         }
 
         void Props()

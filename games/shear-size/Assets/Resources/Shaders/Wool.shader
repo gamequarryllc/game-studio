@@ -136,53 +136,73 @@ Shader "ShearSize/Wool"
 
             float3 Lin(float3 srgb) { return SRGBToLinear(srgb); }
 
+            // Lock mask read on the plane that faces the surface best, so steep
+            // sides do not stretch into streaks.
+            float4 Lock(float3 p, float3 n, float2 offset)
+            {
+                float2 top = p.xz / 0.32 + offset;
+                float2 side = (abs(n.x) > abs(n.z) ? p.zy : p.xy) / 0.32 + offset;
+                float4 a = SAMPLE_TEXTURE2D(_LockTex, sampler_LockTex, top);
+                if (abs(n.y) > 0.75) return a;
+                float4 b = SAMPLE_TEXTURE2D(_LockTex, sampler_LockTex, side);
+                return lerp(b, a, saturate((abs(n.y) - 0.45) / 0.3));
+            }
+
             half4 frag(Varyings i) : SV_Target
             {
                 float orig = i.data.x, wool = i.data.y, fuzz = i.data.z, ao = i.data.w;
+
                 if (_ClipNear > 0.5 && i.positionWS.x > _WoolNearRect.x && i.positionWS.z > _WoolNearRect.y
                     && i.positionWS.x < _WoolNearRect.z && i.positionWS.z < _WoolNearRect.w)
                     discard;
 
-                float2 luv = i.positionWS.xz / 0.32;
-                float4 lock = SAMPLE_TEXTURE2D(_LockTex, sampler_LockTex, luv);
+                // Cells that never had wool are meadow: the ground plane shows there.
+                float skinH = HSkin(WoolUV(i.positionWS.xz));
+                if (orig - skinH < 0.003) discard;
+
+                float3 n = normalize(i.normalWS);
+                float dist = distance(i.positionWS, _WorldSpaceCameraPos);
+                // Shells fade out between 3 and 5.5 m; past that the base carries an average look.
+                float far = saturate((dist - 3.0) / 2.5);
+
+                float4 lock = Lock(i.positionWS, n, 0);
                 float h = _ShellIndex / max(_ShellCount, 1.0);
 
                 if (_ShellIndex > 0.5)
                 {
-                    if (fuzz < 0.002) discard;
-                    // Crimp, then re-read the lock under the wavy fibre.
-                    luv += (0.0015 / 0.32) * sin(h * 25.0 + lock.b * 6.2832);
-                    lock = SAMPLE_TEXTURE2D(_LockTex, sampler_LockTex, luv);
-                    float taper = 1.0 - lock.g;
-                    float threshold = lock.r * (0.25 + 0.75 * sqrt(saturate(taper)));
+                    if (fuzz < 0.002 || far >= 1.0) discard;
+                    float crimp = (0.0015 / 0.32) * sin(h * 25.0 + lock.b * 6.2832);
+                    lock = Lock(i.positionWS, n, crimp);
+                    // Rounded lock tips (fleece tips bunch, they are not blades of grass).
+                    float taper = saturate(1.0 - lock.g);
+                    float threshold = lock.r * (0.55 + 0.45 * sqrt(taper)) * (1.0 - far);
                     clip(threshold - h);
                 }
 
                 // Depth below the original tip decides the layer.
-                float d = max(i.data.x - i.positionWS.y, 0);
+                float d = max(orig - i.positionWS.y, 0);
                 float3 tipA = Lin(float3(0.557, 0.529, 0.471));   // #8E8778
                 float3 tipB = Lin(float3(0.435, 0.400, 0.341));   // #6F6657
-                float3 lanA = Lin(float3(0.847, 0.765, 0.541));   // #D8C38A
-                float3 lanB = Lin(float3(0.918, 0.875, 0.741));   // #EADFBD
-                float3 clean = Lin(float3(0.957, 0.941, 0.894));  // #F4F0E4
+                float3 lanA = Lin(float3(0.820, 0.765, 0.600));   // lanolin, a little less saturated than the spec
+                float3 lanB = Lin(float3(0.910, 0.875, 0.770));
+                float3 clean = Lin(float3(0.945, 0.930, 0.890));
                 float3 skinC = Lin(float3(0.878, 0.706, 0.651));  // #E0B4A6
 
                 float3 tip = lerp(tipA, tipB, smoothstep(0.3, 0.8, lock.b));
                 float3 lan = lerp(lanA, lanB, saturate((d - 0.03) / 0.05));
-                float3 albedo = lerp(tip, lan, smoothstep(0.022, 0.038, d));
-                albedo = lerp(albedo, clean, smoothstep(0.07, 0.09, d));
+                float3 albedo = lerp(tip, lan, smoothstep(0.028, 0.045, d));
+                albedo = lerp(albedo, clean, smoothstep(0.075, 0.095, d));
+
+                // The base seen from afar stands in for the shells it no longer draws.
+                float3 averageTop = lerp(tip, lanA, 0.25);
+                float uncut = 1.0 - smoothstep(0.02, 0.05, d - fuzz);
+                if (_ShellIndex < 0.5) albedo = lerp(albedo, averageTop, far * uncut);
 
                 // Stubble over skin where almost nothing is left.
                 float stubble = 1.0 - smoothstep(0.008, 0.015, wool);
                 float stubbleWhite = step(0.45, lock.r) * 0.6;
                 albedo = lerp(albedo, lerp(skinC, clean, stubbleWhite), stubble);
 
-                // Meadow cells that never had wool: let the ground show through.
-                float3 grass = Lin(float3(0.29, 0.33, 0.17));
-                bool isGround = (orig - HSkin(WoolUV(i.positionWS.xz))) < 0.003;
-                if (isGround) albedo = grass;
-
-                float3 n = normalize(i.normalWS);
                 float3 V = normalize(GetWorldSpaceViewDir(i.positionWS));
                 float4 sc = TransformWorldToShadowCoord(i.positionWS);
                 Light L = GetMainLight(sc);
@@ -193,14 +213,15 @@ Shader "ShearSize/Wool"
                 float back = pow(saturate(dot(V, -L.direction)), 3.0) * 0.6 * tipMask;
                 float sheen = pow(1.0 - saturate(dot(n, V)), 4.0) * 0.25 * (1.0 - stubble);
 
-                float shellAO = lerp(1.0, lerp(0.30, 1.0, pow(h, 1.5)), saturate(fuzz / 0.02));
+                float shellAO = lerp(1.0, lerp(0.35, 1.0, pow(h, 1.5)), saturate(fuzz / 0.02));
+                if (_ShellIndex < 0.5) shellAO = lerp(shellAO, 0.75, far * uncut);
                 float occlusion = shellAO * ao;
 
-                float3 ambient = SampleSH(n);
+                // Sky ambient, warmed by light bounced off the meadow and the fleece.
+                float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
                 float3 col = albedo * (L.color * shadow * wrapped + ambient) * occlusion;
                 col += albedo * L.color * shadow * back;
                 col += sheen * (ambient + L.color * shadow * 0.5) * occlusion;
-                if (isGround) col = albedo * (L.color * shadow * saturate(dot(n, L.direction)) + ambient) * ao;
 
                 col = MixFog(col, i.fogFactor);
                 return half4(col, 1);

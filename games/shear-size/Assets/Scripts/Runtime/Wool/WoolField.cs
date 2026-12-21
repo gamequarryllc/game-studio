@@ -43,7 +43,7 @@ namespace ShearSize.Wool
                 {
                     float x = origin.x + (i + 0.5f) * Cell;
                     float s = SheepShape.Skin(x, z);
-                    float w = SheepShape.OriginalWool(x, z);
+                    float w = SheepShape.OriginalWool(x, z, true);
                     int k = j * Res + i;
                     skin[k] = Encode(s);
                     orig[k] = Encode(s + w);

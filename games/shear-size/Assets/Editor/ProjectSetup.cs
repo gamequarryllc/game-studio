@@ -106,8 +106,10 @@ namespace ShearSize.EditorTools
             Directory.CreateDirectory(ResDir + "/Materials");
             var lit = Shader.Find("Universal Render Pipeline/Lit");
             LitMaterial(lit, "Meadow", new Color(0.29f, 0.33f, 0.19f), 0.08f);
-            LitMaterial(lit, "Fleece", new Color(0.80f, 0.77f, 0.69f), 0.0f);
-            LitMaterial(lit, "Hoof", new Color(0.12f, 0.105f, 0.095f), 0.7f);
+            var fleece = ShaderMaterial("Fleece", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/FleeceFar.shader"));
+            fleece.SetColor("_TipColor", new Color(0.66f, 0.63f, 0.56f));
+            fleece.SetColor("_DeepColor", new Color(0.45f, 0.42f, 0.36f));
+            LitMaterial(lit, "Hoof", new Color(0.16f, 0.14f, 0.12f), 0.42f);
             LitMaterial(lit, "Wicker", new Color(0.54f, 0.42f, 0.24f), 0.15f);
             LitMaterial(lit, "Wood", new Color(0.42f, 0.35f, 0.27f), 0.1f);
 
@@ -140,6 +142,16 @@ namespace ShearSize.EditorTools
                 Debug.Log("[setup] sky: procedural (no HDRI downloaded)");
             }
             AssetDatabase.CreateAsset(sky, path);
+        }
+
+        static Material ShaderMaterial(string name, Shader shader)
+        {
+            var path = ResDir + "/Materials/" + name + ".mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null) { m = new Material(shader); AssetDatabase.CreateAsset(m, path); }
+            m.shader = shader;
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         static void LitMaterial(Shader lit, string name, Color color, float smoothness)
