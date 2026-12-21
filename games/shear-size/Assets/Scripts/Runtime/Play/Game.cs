@@ -64,6 +64,17 @@ namespace ShearSize.Play
             return g;
         }
 
+        /// <summary>Puts a saved run back: economy, player, carry and the cut fleece.</summary>
+        public void Restore(GameState state, Vector3 feet, float yaw, float pitch, float carry, byte[] cut)
+        {
+            State.CopyFrom(state);
+            World.Field.ImportCut(cut);
+            Player.Place(feet, yaw, pitch);
+            Cutter.CarryCap = state.CarryCapacity;
+            Cutter.Carry = Mathf.Clamp(carry, 0f, state.CarryCapacity);
+            Cutter.ToolIndex = state.Tool;
+        }
+
         void Update()
         {
             if (State == null) return;

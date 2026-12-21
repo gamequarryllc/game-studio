@@ -14,7 +14,7 @@ namespace ShearSize.Boot
                 if (cam.gameObject.scene == gameObject.scene) cam.gameObject.SetActive(false);
             foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
                 l.gameObject.SetActive(false);
-            Game.Start(WorldBuilder.Build());
+            SaveGame.Attach(Game.Start(WorldBuilder.Build()));
         }
     }
 }

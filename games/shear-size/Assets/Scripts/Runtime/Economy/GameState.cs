@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 
 namespace ShearSize.Economy
 {
@@ -132,6 +133,42 @@ namespace ShearSize.Economy
             Coins += pay;
             if (pay > 0) Paid?.Invoke(pay);
             return pay;
+        }
+
+        // --- saving ---------------------------------------------------------------
+
+        public void Write(BinaryWriter w)
+        {
+            w.Write(Coins); w.Write(Shorn); w.Write(Tool); w.Write(Carry); w.Write(Baler);
+            w.Write(Pile); w.Write(Pressed); w.Write(TruckTimer);
+            w.Write(Levels.Count);
+            foreach (var kv in Levels) { w.Write(kv.Key); w.Write(kv.Value); }
+        }
+
+        /// <summary>Takes over a loaded state in place, so everything holding this one stays wired.</summary>
+        public void CopyFrom(GameState o)
+        {
+            Coins = o.Coins; Shorn = o.Shorn; Tool = o.Tool; Carry = o.Carry; Baler = o.Baler;
+            Pile = o.Pile; Pressed = o.Pressed; TruckTimer = o.TruckTimer;
+            Levels.Clear();
+            foreach (var kv in o.Levels) Levels[kv.Key] = kv.Value;
+        }
+
+        public static GameState Read(BinaryReader r)
+        {
+            var s = new GameState
+            {
+                Coins = r.ReadDouble(), Shorn = r.ReadDouble(), Tool = r.ReadInt32(), Carry = r.ReadInt32(),
+                Baler = r.ReadBoolean(), Pile = r.ReadDouble(), Pressed = r.ReadDouble(), TruckTimer = r.ReadSingle(),
+            };
+            int n = r.ReadInt32();
+            for (int i = 0; i < n; i++) { var k = r.ReadString(); s.Levels[k] = r.ReadInt32(); }
+            // Clamp anything a newer or damaged save could carry past this build's content.
+            s.Tool = Math.Max(0, Math.Min(s.Tool, PrototypeTools - 1));
+            s.Carry = Math.Max(0, Math.Min(s.Carry, Carries.Length - 1));
+            foreach (var u in Upgrades) if (s.Level(u.Id) > u.Max) s.Levels[u.Id] = u.Max;
+            if (double.IsNaN(s.Coins) || s.Coins < 0) s.Coins = 0;
+            return s;
         }
 
         // --- the goal chip -------------------------------------------------------

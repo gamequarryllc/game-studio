@@ -179,6 +179,30 @@ namespace ShearSize.Wool
             return removed * (MaxHeight / 65535.0) * Cell * Cell / WoolUnitM3;
         }
 
+        /// <summary>How much has been cut from each cell (original minus current), for saving.</summary>
+        public byte[] ExportCut()
+        {
+            var bytes = new byte[Res * Res * 2];
+            for (int k = 0; k < Res * Res; k++)
+            {
+                int d = orig[k] - cur[k];
+                bytes[2 * k] = (byte)d; bytes[2 * k + 1] = (byte)(d >> 8);
+            }
+            return bytes;
+        }
+
+        /// <summary>Restores a saved cut and uploads the whole grid.</summary>
+        public void ImportCut(byte[] bytes)
+        {
+            if (bytes == null || bytes.Length != Res * Res * 2) return;
+            for (int k = 0; k < Res * Res; k++)
+            {
+                int d = bytes[2 * k] | (bytes[2 * k + 1] << 8);
+                cur[k] = (ushort)Math.Max(skin[k], orig[k] - d);
+            }
+            curTex.SetPixelData(cur, 0); curTex.Apply(false, false);
+        }
+
         /// <summary>Copies a dirty rectangle of the CPU grid to the GPU, 64 x 64 at a time.</summary>
         void Upload(int x, int y, int w, int h)
         {
