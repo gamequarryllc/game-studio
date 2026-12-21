@@ -49,7 +49,7 @@ namespace ShearSize.Play
             BuyWhatYouCan(s);
             sinceBuy += dt;
             traceTimer += dt;
-            if (traceTimer >= 10f && Clock > 110f && Clock < 330f)
+            if (traceTimer >= 20f)
             {
                 traceTimer = 0f;
                 var f = Game.World.Field;
@@ -77,7 +77,8 @@ namespace ShearSize.Play
                     float dist = flat.magnitude;
                     p.Yaw = Mathf.MoveTowardsAngle(p.Yaw, Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg, 180f * dt);
                     // Stand off about 1.3 m so the wool is in front, not underfoot.
-                    Game.Input.Move = new Vector2(0f, c.HasTarget || dist < 1.3f ? 0f : 1f);
+                    // Back off if the wool is underfoot.
+                    Game.Input.Move = new Vector2(0f, c.HasTarget ? 0f : dist > 1.3f ? 1f : dist < 0.9f ? -0.6f : 0f);
                     idle = c.HasTarget ? 0f : idle + dt;
                     if (idle > 0.8f) { idle = 0f; avoid = target; mode = Mode.Seek; break; }
                     if (c.Carry > lastCarry + 0.01f) { lastCarry = c.Carry; sinceProgress = 0f; }
@@ -146,6 +147,7 @@ namespace ShearSize.Play
                     if ((x - avoid.x) * (x - avoid.x) + (z - avoid.z) * (z - avoid.z) < 0.25f) continue;
                     if (f.SurfaceHeight(x, z) - from.y > 1.8f) continue; // out of reach above
                     float d = dx * dx + dz * dz;
+                    if (d < 1.0f) continue; // not underfoot
                     if (d < bestD) { bestD = d; best = new Vector3(x, 0, z); }
                 }
             }
