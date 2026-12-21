@@ -25,6 +25,16 @@ namespace ShearSize.EditorTools
             proj.AddFileToBuild(app, file);
             proj.WriteToFile(projPath);
 
+            // App icon: one 1024 px universal image, which Xcode turns into every size it needs.
+            // Unity's own icon settings left the marketing icon empty and TestFlight refused the build.
+            var iconSet = Path.Combine(path, "Unity-iPhone", "Images.xcassets", "AppIcon.appiconset");
+            if (Directory.Exists(iconSet)) Directory.Delete(iconSet, true);
+            Directory.CreateDirectory(iconSet);
+            File.Copy("Assets/Art/AppIcon.png", Path.Combine(iconSet, "AppIcon-1024.png"), true);
+            File.WriteAllText(Path.Combine(iconSet, "Contents.json"),
+                "{\n  \"images\" : [ { \"filename\" : \"AppIcon-1024.png\", \"idiom\" : \"universal\", \"platform\" : \"ios\", \"size\" : \"1024x1024\" } ],\n" +
+                "  \"info\" : { \"author\" : \"xcode\", \"version\" : 1 }\n}\n");
+
             // No encryption beyond the system's HTTPS: answers TestFlight's export-compliance question.
             var plistPath = Path.Combine(path, "Info.plist");
             var plist = new PlistDocument();

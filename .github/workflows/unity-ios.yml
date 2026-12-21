@@ -294,18 +294,10 @@ jobs:
             fi
             grep -E 'error:|Error' "$log" | tail -20 || true; tail -30 "$log"; return 1
           }
-          # First try: let Xcode sign the unsigned archive with a cloud-managed certificate while it uploads.
-          if upload upload.log; then echo "Uploaded build ${{ github.run_number }} to TestFlight."; exit 0; fi
-          # Second try: archive again with automatic signing, then upload.
-          echo "Retrying with a signed archive"
-          rm -rf "$RUNNER_TEMP/ShearSize.xcarchive" "$RUNNER_TEMP/export"
-          xcodebuild -project "$RUNNER_TEMP/xcode/Unity-iPhone.xcodeproj" -scheme Unity-iPhone \
-            -configuration Release -destination generic/platform=iOS \
-            -archivePath "$RUNNER_TEMP/ShearSize.xcarchive" archive "${auth[@]}" \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic > "$RUNNER_TEMP/archive_signed.log" 2>&1 \
-            || { grep -E 'error:' "$RUNNER_TEMP/archive_signed.log" | tail -20; tail -40 "$RUNNER_TEMP/archive_signed.log"; exit 1; }
-          upload upload_signed.log
-          echo "Uploaded build ${{ github.run_number }} to TestFlight."
+          # Xcode signs the unsigned archive with a cloud-managed distribution certificate while it uploads.
+          # (Archiving with automatic signing instead needs a registered device, which the team has none of.)
+          upload upload.log
+          echo "Uploaded build ${{ github.run_number }} to TestFlight. It appears after Apple finishes processing."
 
       # Unity writes some files on first open (project settings, package lock,
       # the generated scene and render settings). They are printed here so they
