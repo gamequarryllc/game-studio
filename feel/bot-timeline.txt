@@ -1,10 +1,28 @@
 00:00.0  start
-00:11.6  Whetstone 1
-00:11.6  first dump
-01:32.0  Stitching 1
-01:09.2  Kitchen scissors
-02:56.7  Sack
-03:45.6  Boots 1
-longest wait between buys: 42 s
-time seeking and cutting 534 s, walking back 15 s, shorn per cutting second 0.51
-coins 38, shorn 270, woolly 99.995%
+00:11.1  Whetstone 1
+00:11.1  first dump
+01:31.9  Stitching 1
+01:11.0  Kitchen scissors
+01:24.9  Whetstone 2
+02:01.4  Sack
+02:23.0  Stitching 2
+02:23.6  Whetstone 3
+03:49.9  Boots 1
+03:16.6  Stitching 3
+04:44.7  Whetstone 4
+04:12.2  Stitching 4
+05:16.0  Baler
+06:56.0  Lanolin wash 1
+06:56.1  Boots 2
+07:36.0  Lanolin wash 2
+07:56.0  Whetstone 5
+07:56.1  Stitching 5
+07:16.0  Lanolin wash 3
+09:36.0  Hand shears
+09:56.0  Lanolin wash 4
+09:16.0  Whetstone 6
+10:36.0  Boots 3
+10:56.0  Stitching 6
+longest wait between buys: 80 s
+time seeking and cutting 522 s, walking back 35 s, shorn per cutting second 1.66
+coins 51, shorn 865, woolly 99.984%
