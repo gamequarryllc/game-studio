@@ -82,6 +82,7 @@ Shader "ShearSize/Face"
 
                 float3 V = normalize(GetWorldSpaceViewDir(p));
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
+                L.shadowAttenuation *= CloudShadow(p);
                 float ndl = dot(n, L.direction);
                 float wrapped = saturate((ndl + 0.3) / 1.3);
                 float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);

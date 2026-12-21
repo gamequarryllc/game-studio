@@ -99,6 +99,7 @@ Shader "ShearSize/Hoof"
 
                 float3 V = normalize(GetWorldSpaceViewDir(p));
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
+                L.shadowAttenuation *= CloudShadow(p);
                 float ndl = saturate(dot(n, L.direction));
                 float3 H = normalize(L.direction + V);
                 float rough = max(0.08, (1.0 - smooth) * (1.0 - smooth));

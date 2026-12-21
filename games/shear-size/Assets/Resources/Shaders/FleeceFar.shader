@@ -68,6 +68,7 @@ Shader "ShearSize/FleeceFar"
 
                 float3 V = normalize(GetWorldSpaceViewDir(p));
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
+                L.shadowAttenuation *= CloudShadow(p);
                 float wrapped = saturate((dot(n, L.direction) + 0.5) / 1.5);
                 float back = pow(saturate(dot(V, -L.direction)), 3.0) * 0.35;
                 float sheen = pow(1.0 - saturate(dot(n, V)), 4.0) * 0.2;

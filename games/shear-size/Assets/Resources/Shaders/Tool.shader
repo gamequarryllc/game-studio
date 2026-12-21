@@ -66,7 +66,10 @@ Shader "ShearSize/Tool"
                 float3 F = F0 + (1.0 - F0) * pow(1.0 - saturate(dot(n, V)), 5.0);
                 float3 diffuse = base * (1.0 - metal) * (L.color * ndl + SampleSH(n));
                 float3 spec = D * F * 0.25 * L.color * ndl;
-                float3 env = GlossyEnvironmentReflection(reflect(-V, n), rough, 1.0) * F;
+                float3 env = GlossyEnvironmentReflection(reflect(-V, n), rough, 1.0);
+                // Held low, steel mirrors meadow and wool as much as sky: keep the sky's blue in check.
+                float envLum = dot(env, float3(0.3, 0.59, 0.11));
+                env = lerp(envLum * float3(0.95, 0.93, 0.88), env, 0.35) * F;
                 float3 col = diffuse + min(spec, 6.0) + env * lerp(0.6, 1.0, metal);
                 return half4(col, 1);
             }

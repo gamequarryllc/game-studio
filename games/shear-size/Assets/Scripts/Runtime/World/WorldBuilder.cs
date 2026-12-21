@@ -246,7 +246,7 @@ namespace ShearSize.World
         {
             // Scale cues (art direction v1): field fence and gate, the fence the sheep lay
             // down on, a stepladder against the hoof, and a flock of ordinary sheep.
-            Model("Fence"); Model("Ladder"); Model("Flock");
+            Model("Fence"); Model("Ladder"); Model("Flock"); Model("Trees", "Tree");
             var wicker = Resources.Load<Material>("Materials/Wicker");
             // Basket at the dump point.
             var basket = GameObject.CreatePrimitive(PrimitiveType.Cylinder);

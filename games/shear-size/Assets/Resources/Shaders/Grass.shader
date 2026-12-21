@@ -45,6 +45,8 @@ Shader "ShearSize/Grass"
                 float fogFactor : TEXCOORD3;
             };
 
+            #include "FleeceNoise.hlsl"
+
             float Hash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
 
             Varyings vert(Attributes v)
@@ -91,6 +93,7 @@ Shader "ShearSize/Grass"
                 float2 m = (i.positionWS.xz - _GroundMaskRect.xy) * _GroundMaskRect.zw;
                 float shade = (all(m > 0) && all(m < 1)) ? SAMPLE_TEXTURE2D(_GroundMask, sampler_GroundMask, m).r : 1.0;
                 Light L = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
+                L.shadowAttenuation *= CloudShadow(i.positionWS);
                 float3 n = float3(0, 1, 0);
                 float ndl = 0.55 + 0.45 * saturate(L.direction.y);
                 float3 V = normalize(GetWorldSpaceViewDir(i.positionWS));

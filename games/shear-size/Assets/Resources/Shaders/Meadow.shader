@@ -96,6 +96,10 @@ Shader "ShearSize/Meadow"
                 {
                     grass = _Fallback.rgb; mud = float3(0.2, 0.16, 0.11); nG = float3(0, 0, 1); nM = nG;
                 }
+                // The CC0 texture is a dry upland; recolour it to the grass cards' summer green
+                // so the 40 m edge of the instanced grass disappears.
+                float lum = dot(grass, float3(0.3, 0.59, 0.11));
+                grass = lerp(grass, lum * float3(0.52, 0.80, 0.22), 0.85);
                 grass *= _GrassTint.rgb * lerp(0.82, 1.12, macro);
                 grass = lerp(grass, grass * float3(0.78, 0.8, 0.62), trample * 0.7);
                 float mudN = saturate(mudMask + (FleeceNoise3(float3(p.xz * 0.9, 1)) - 0.5) * 0.8 * mudMask);
@@ -104,6 +108,7 @@ Shader "ShearSize/Meadow"
                 float3 n = normalize(float3(nT.x, nT.z, nT.y)); // tangent space on a flat ground: x, y(up), z
 
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
+                L.shadowAttenuation *= CloudShadow(p);
                 float ndl = saturate(dot(n, L.direction));
                 float3 ambient = SampleSH(float3(0, 1, 0));
                 float3 col = albedo * (L.color * L.shadowAttenuation * ndl * lerp(0.35, 1.0, shade) + ambient * lerp(0.45, 1.0, shade));

@@ -73,7 +73,7 @@ namespace ShearSize.Play
         }
 
         static readonly string[] Models = { "Nail", "Kitchen", "Shears" };
-        static readonly float[] Display = { 1.5f, 1.05f, 0.8f }; // readable on a phone at arm's length
+        static readonly float[] Display = { 2.0f, 1.15f, 0.8f }; // readable on a phone at arm's length
         (Transform holder, Transform a, Transform b)[] halves = new (Transform, Transform, Transform)[3];
 
         static Transform Load(string name, Material m)

@@ -64,6 +64,7 @@ Shader "ShearSize/Prop"
 
                 float3 V = normalize(GetWorldSpaceViewDir(p));
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
+                L.shadowAttenuation *= CloudShadow(p);
                 float ndl = saturate(dot(n, L.direction));
                 float3 H = normalize(L.direction + V);
                 float a2 = max(0.02, rough * rough * rough * rough);

@@ -231,7 +231,7 @@ Shader "ShearSize/Wool"
                 float3 V = normalize(GetWorldSpaceViewDir(i.positionWS));
                 float4 sc = TransformWorldToShadowCoord(i.positionWS);
                 Light L = GetMainLight(sc);
-                float shadow = L.shadowAttenuation;
+                float shadow = L.shadowAttenuation * CloudShadow(i.positionWS);
 
                 float wrapped = saturate((dot(n, L.direction) + 0.5) / 1.5);
                 float tipMask = (1.0 - smoothstep(0.02, 0.05, d)) * saturate(fuzz / 0.02);

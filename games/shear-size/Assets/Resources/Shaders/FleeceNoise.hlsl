@@ -43,3 +43,13 @@ float3 FleeceNormal(float3 p, float3 n, float strength, float dist, out float lu
 }
 
 #endif
+
+// Cloud shadows (art direction v1, section 3): 60-120 m patches drifting at 3 m/s
+// across fleece and meadow, the cheapest "this is a mountain" cue there is.
+// 1 in sun, down to 0.45 under a cloud.
+float CloudShadow(float3 p)
+{
+    float2 q = p.xz + float2(_Time.y * 3.0, _Time.y * 1.2);
+    float n = FleeceNoise3(float3(q * 0.009, 0.0)) * 0.65 + FleeceNoise3(float3(q * 0.023, 5.0)) * 0.35;
+    return lerp(1.0, 0.45, smoothstep(0.52, 0.68, n));
+}
