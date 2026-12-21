@@ -64,7 +64,7 @@ namespace ShearSize.Play
             {
                 string tmp = path + ".tmp";
                 using (var f = File.Create(tmp))
-                using (var z = new GZipStream(f, CompressionLevel.Fastest))
+                using (var z = new GZipStream(f, System.IO.Compression.CompressionLevel.Fastest))
                 using (var w = new BinaryWriter(z))
                 {
                     w.Write(Magic); w.Write(Version);
