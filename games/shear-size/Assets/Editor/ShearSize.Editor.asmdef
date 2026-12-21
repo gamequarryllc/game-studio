@@ -1,0 +1,10 @@
+{
+  "name": "ShearSize.Editor",
+  "rootNamespace": "ShearSize.EditorTools",
+  "references": [
+    "ShearSize.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime",
+    "Unity.RenderPipelines.Core.Runtime"
+  ],
+  "includePlatforms": ["Editor"]
+}

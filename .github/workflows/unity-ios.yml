@@ -1,0 +1,161 @@
+name: Shear Size (Unity, iOS)
+
+# Shear Size is the studio's one Unity game (games/shear-size). Unity never runs on
+# a developer machine: this workflow installs it on a GitHub Mac, activates the
+# owner's Personal license, runs the tests and writes the Xcode project, then
+# compiles that project for iPhone without signing (proves it would build).
+#
+# Secrets (the owner adds them; Claude never sees them):
+#   UNITY_EMAIL, UNITY_PASSWORD   the owner's Unity ID, Personal license
+# A later "testflight" mode will reuse the App Store Connect secrets the other
+# iOS workflows use (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, APPLE_TEAM_ID).
+#
+# Nothing here submits anything for review.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "games/shear-size/**"
+      - ".github/workflows/unity-ios.yml"
+  workflow_dispatch:
+    inputs:
+      unity_version:
+        description: "Unity version, e.g. 6000.3 (newest 6.3 LTS) or a full one like 6000.3.2f1"
+        required: false
+        default: ""
+
+concurrency:
+  group: unity-ios
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PROJECT: games/shear-size
+  # Pinned once the first run has resolved it (see the "Generated files" step).
+  DEFAULT_UNITY: "6000.3"
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Newest Xcode
+        run: |
+          newest="$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|candidate|_rc' | sort -V | tail -1)"
+          if [ -n "$newest" ]; then sudo xcode-select -s "$newest"; fi
+          xcodebuild -version
+
+      - name: Install Unity
+        id: unity
+        uses: buildalon/unity-setup@v3
+        with:
+          version-file: None
+          unity-version: ${{ inputs.unity_version || env.DEFAULT_UNITY }}
+          build-targets: iOS
+          cache-installation: true
+
+      - name: Find the Unity binary
+        run: |
+          p="${UNITY_EDITOR_PATH}"
+          case "$p" in *.app) p="$p/Contents/MacOS/Unity";; esac
+          [ -x "$p" ] || { echo "No Unity binary at $p"; exit 1; }
+          echo "UNITY=$p" >> "$GITHUB_ENV"
+          echo "Unity binary: $p"
+          echo "Installed editors: ${UNITY_EDITORS}"
+
+      - name: Activate the Unity license
+        uses: buildalon/activate-unity-license@v3
+        with:
+          license: personal
+          username: ${{ secrets.UNITY_EMAIL }}
+          password: ${{ secrets.UNITY_PASSWORD }}
+
+      - name: Cache the Unity Library folder
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.PROJECT }}/Library
+          key: unity-library-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('games/shear-size/Packages/manifest.json', 'games/shear-size/ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: unity-library-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Import the project and write its settings
+        run: |
+          log="$RUNNER_TEMP/setup.log"
+          set +e
+          "$UNITY" -batchmode -nographics -quit -projectPath "$PROJECT" \
+            -executeMethod ShearSize.EditorTools.ProjectSetup.Run -logFile "$log"
+          code=$?
+          set -e
+          grep -E '\[setup\]|error CS|Exception|Package Manager|license' "$log" | head -80 || true
+          if [ $code -ne 0 ]; then echo "Unity exited $code. Last lines:"; tail -150 "$log"; exit $code; fi
+
+      - name: EditMode tests
+        run: |
+          log="$RUNNER_TEMP/tests.log"; xml="$RUNNER_TEMP/editmode.xml"
+          set +e
+          "$UNITY" -batchmode -nographics -projectPath "$PROJECT" \
+            -runTests -testPlatform EditMode -testResults "$xml" -logFile "$log"
+          code=$?
+          set -e
+          if [ -f "$xml" ]; then
+            head -c 600 "$xml" | grep -o '<test-run[^>]*>' || true
+            grep -o '<test-case [^>]*result="Failed"[^>]*>' "$xml" | head -20 || true
+          fi
+          if [ $code -ne 0 ]; then echo "Tests exited $code. Last lines:"; tail -80 "$log"; exit $code; fi
+
+      - name: Write the Xcode project
+        run: |
+          log="$RUNNER_TEMP/build.log"
+          set +e
+          "$UNITY" -batchmode -nographics -quit -buildTarget iOS -projectPath "$PROJECT" \
+            -executeMethod ShearSize.EditorTools.IOSBuild.Build \
+            -outputPath "$RUNNER_TEMP/xcode" -logFile "$log"
+          code=$?
+          set -e
+          grep -E '\[setup\]|\[build\]|error CS|Exception' "$log" | head -60 || true
+          if [ $code -ne 0 ]; then echo "Unity exited $code. Last lines:"; tail -150 "$log"; exit $code; fi
+          ls "$RUNNER_TEMP/xcode"
+
+      - name: Compile for iPhone (unsigned)
+        run: |
+          log="$RUNNER_TEMP/xcodebuild.log"
+          set +e
+          xcodebuild -project "$RUNNER_TEMP/xcode/Unity-iPhone.xcodeproj" -scheme Unity-iPhone \
+            -configuration Release -destination generic/platform=iOS \
+            -archivePath "$RUNNER_TEMP/ShearSize.xcarchive" CODE_SIGNING_ALLOWED=NO archive > "$log" 2>&1
+          code=$?
+          set -e
+          grep -E 'error:|\*\* .* \*\*' "$log" | tail -40 || true
+          if [ $code -ne 0 ]; then tail -60 "$log"; exit $code; fi
+          du -sh "$RUNNER_TEMP/ShearSize.xcarchive"
+
+      # Unity writes some files on first open (project settings, package lock,
+      # the generated scene and render settings). They are printed here so they
+      # can be committed and the project stops depending on first-run defaults.
+      - name: Generated files
+        if: always()
+        run: |
+          cd "$PROJECT"
+          echo "--- ProjectVersion.txt"; cat ProjectSettings/ProjectVersion.txt 2>/dev/null || echo "(none)"
+          echo "--- packages-lock.json (direct packages)"
+          python3 -c "import json;d=json.load(open('Packages/packages-lock.json'))['dependencies'];[print(k,v['version']) for k,v in sorted(d.items()) if v.get('depth')==0]" 2>/dev/null || echo "(none)"
+          echo "--- new files"
+          git status --porcelain --untracked-files=all -- . ':!Library' | head -100
+
+      - name: Keep logs and generated files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shear-size-unity
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/*.log
+            ${{ runner.temp }}/editmode.xml
+            ${{ env.PROJECT }}/ProjectSettings/
+            ${{ env.PROJECT }}/Packages/packages-lock.json
+            ${{ env.PROJECT }}/Assets/Settings/
+            ${{ env.PROJECT }}/Assets/Scenes/

@@ -1,0 +1,10 @@
+{
+  "name": "ShearSize.Runtime",
+  "rootNamespace": "ShearSize",
+  "references": [
+    "Unity.RenderPipelines.Universal.Runtime",
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.InputSystem"
+  ],
+  "autoReferenced": true
+}
