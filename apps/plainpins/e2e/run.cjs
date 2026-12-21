@@ -125,7 +125,7 @@ async function run(size, scheme) {
     });
 
     await step('a place can be added with a kind, people, a story and a photo', async () => {
-      await tid('form-name').fill('Holland State Park');
+      await tid('form-name').fill('Cannon Beach');
       await tid('form-kind-beach').click();
       await tid('form-person').fill('Maya');
       await tid('form-person').press('Enter');
@@ -147,7 +147,7 @@ async function run(size, scheme) {
 
     await step('the place page shows everything that was entered', async () => {
       await openFirstCard();
-      expect((await text('place-name')) === 'Holland State Park', 'name');
+      expect((await text('place-name')) === 'Cannon Beach', 'name');
       expect((await text('place-story')).includes('sandbar'), 'story');
       expect((await text('place-people')).includes('Maya') && (await text('place-people')).includes('Jordan'), 'people');
       expect(/° N, .*° [EW]/.test(await text('place-coords')), 'coordinates');
@@ -179,14 +179,14 @@ async function run(size, scheme) {
       await tid('form-cancel').click();
       await dialogButton('Discard').click();
       await tid('place-screen').waitFor();
-      expect((await text('place-name')) === 'Holland State Park', 'the name should be unchanged');
+      expect((await text('place-name')) === 'Cannon Beach', 'the name should be unchanged');
       await tid('place-edit').click();
-      await tid('form-name').fill('Holland State Park, Big Red');
-      await tid('form-locality').fill('Holland, MI');
+      await tid('form-name').fill('Cannon Beach, Haystack Rock');
+      await tid('form-locality').fill('Cannon Beach, OR');
       await tid('form-country').fill('United States');
       await tid('form-save').click();
       await tid('place-screen').waitFor();
-      expect((await text('place-name')) === 'Holland State Park, Big Red', 'the new name should show');
+      expect((await text('place-name')) === 'Cannon Beach, Haystack Rock', 'the new name should show');
     });
 
     await step('show on the map goes back to the map with the place chosen', async () => {
@@ -416,7 +416,7 @@ async function run(size, scheme) {
       expect((await text('legend-count')) === '1 place', 'one place restored');
       await openFirstCard();
       await page.getByLabel('Photo 1 of 5').first().waitFor();
-      expect((await text('place-name')) === 'Holland State Park, Big Red', 'the restored name');
+      expect((await text('place-name')) === 'Cannon Beach, Haystack Rock', 'the restored name');
       await tid('place-back').click();
     });
 

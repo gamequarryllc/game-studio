@@ -246,7 +246,7 @@ export default function MapScreen() {
   };
 
   const searchPlace = async () => {
-    const text = await ask({ title: 'Find a place', message: 'A town, an address or a landmark.', placeholder: 'Holland State Park', confirmLabel: 'Find' });
+    const text = await ask({ title: 'Find a place', message: 'A town, an address or a landmark.', placeholder: 'Cannon Beach', confirmLabel: 'Find' });
     if (!text || text.trim() === '') return;
     setBusy('search');
     const found = await search(text.trim());

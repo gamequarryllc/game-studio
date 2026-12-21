@@ -22,7 +22,7 @@ It must not share a visible template with the other studio apps (App Review guid
 - **Photos** are copied into the app's folder, resized to 2048 points on the long side. The library is not changed. A sweep at launch removes copies no place uses.
 - **Storage.** One JSON document plus the photo files, all in the app's folder. Backup is one file with the photos inside; restore replaces everything after a confirmation.
 - **Places tab.** Every place by year, with search (name, town, person, story) and filters by favorite and kind.
-- **Sample map** (Settings > Developer, in playtest builds and the preview): 44 real places with made-up visits, people and drawn pictures, most around one home area, some along the lakeshore, some far away so the globe has something to show. A 9-place starter is there too. Loading it replaces what is on the map after a confirmation. The owner chose real place names for it; that one file (`src/domain/sample.ts`) is the only place they may appear.
+- **Sample map** (Settings > Developer, in playtest builds and the preview): 44 real places with made-up visits, people and drawn pictures, most around one home area, some along the coast, some far away so the globe has something to show. A 9-place starter is there too. Loading it replaces what is on the map after a confirmation. The owner chose real place names for it; that one file (`src/domain/sample.ts`) is the only place they may appear.
 
 ## Money
 

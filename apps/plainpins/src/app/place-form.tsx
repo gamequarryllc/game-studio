@@ -241,7 +241,7 @@ export default function PlaceForm() {
             testID="form-name"
             value={draft.name}
             onChangeText={(v) => set('name', v)}
-            placeholder="Holland State Park"
+            placeholder="Cannon Beach"
             placeholderTextColor={c.ink3}
             maxLength={LIMITS.name}
             autoFocus={!existing && Platform.OS !== 'web'}
