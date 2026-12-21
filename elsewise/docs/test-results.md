@@ -842,3 +842,33 @@ What changed: `FLATTEN` and `THREADS` together, on round 62's simulated years (b
 - A review of the 28 analyst answers behind these rounds found the same two things at the top of every failed answer: the owner's one long thin thread (confidence 0.80-0.92 in all 28), and a burst of account logins that counts as the owner's unless enough fake lines on the same kind of accounts dilute it. What decides passing is how many fake items analysts score above that thread: none in 7 answers (0 passed), one or two in 13 (7 passed), three or more in 8 (7 passed). Fake items of 12 or more lines reach that level about twice as often as smaller ones.
 - Threads that stay on one named product (a model revisited months apart, then its parts or owner help) reached ranks 1-4; threads on media (shows, books) never reached the top five, even at 9-11 lines. No thread line was a question.
 - Next: fix the writer so a thread visit may look up the same thing again (the owner does) and add an occasional how-to question; keep threads to one named product near a fake storyline; and test deeper fake topics (12-15 lines on the page) instead of the 7% cap.
+
+### Round 65 (2026-12-21, user A): long-running fake threads with a fixed writer. Not judged
+What changed: round 63's threads, with the writer fixed so a thread stays on one product the persona owns, may look it up again, and sometimes asks how to do something with it (freezes f42bdf2, 5d37b80, af5f4fd). Three sets of visits were written on the VM and checked before judging. None was judged:
+- **f42bdf2:** the thread's anchor was often a site or an app, and the model echoed it. Whole threads were one name 9 to 15 times.
+- **5d37b80:** the anchor had to be a two-word product name. For a user who types one word, that left half the visits of two draws empty.
+- **af5f4fd:** threads start from names the persona read. 55% of visits were still empty, because the small writer model keeps repeating the anchor and the repeat cap drops it.
+
+Decision: `THREADS` is parked. The on-device writer can't yet produce a long thread on one owned thing, so judging these writes would test the writer's failure rather than the shape.
+
+### Round 66 (2026-12-21, writes at f42bdf2, typed at HEAD, judges d068235): flatter fake topics on user B
+What changed: round 62's knob, `FLATTEN`, on user B, with fresh writes, to see whether round 62's gain on user A carries over. Draws 3, 5, 7, 9; 8 strict judges, then 4 analysts. The second four were not run because the first four were not promising.
+
+| User B, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
+|---|---|---|---|---|---|---|
+| user B pooled (rounds 52, 57) | 14 of 16 | 9 of 16 | 22% | 0.59 | 8 of 16 | 8 of 16 |
+| flatter fake topics | 7 of 8 | 1 of 4 | 35% | 0.79 | 1 of 4 | 1 of 4 |
+
+- Judged: 12 prompts; no judge was stopped by the safety filter.
+- Strict judges: one failure (draw 5, J +0.34): a layer of short navigational brand searches across ad-interest categories, starting at install.
+- Analysts: only draw 7 passed. Draws 3 and 5 listed one owner item each, near the top (rank AUC 0.89).
+- Gap finder (analyst prompts): fake searches in the owner's near-silent months 64-72%; searches with digits 15-17% against the owner's very few.
+- Before judging, the plan review's flatness score predicted at least 2 of 4 analysts would pass, with draw 5 doing best. Neither held.
+- Decision: no gain on user B. Over both users, the cap passes 6 of 12 analysts by the gate rule and 4 of 12 by the label check, which is within noise of the kept setups.
+
+#### Has any change since round 43 moved masking?
+All analyst answers under judge set v1.1, by setup, with the calibration runs included:
+- **User A:** 48 of 135 passed (36%) over 20 setups. The spread between setups is what chance alone would give (chi-square 21.5 on 19 degrees of freedom; the 5% line is about 29).
+- **User B:** 32 of 68 passed (47%) over 9 setups (chi-square 5.6 on 8 degrees of freedom).
+
+So far no knob has shown a real change in masking. The best-looking setups (6 of 8, 5 of 8) are about what the luckiest of 20 setups would score by chance. At 4 to 8 analysts a setup, a real gain from about 35% to 55% can't be told from luck. That would take about 50 analyst answers a setup.
