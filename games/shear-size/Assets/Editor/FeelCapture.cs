@@ -86,6 +86,12 @@ namespace ShearSize.EditorTools
             Shot(world, rt, dir, "10b-clippers", new Vector3(118.2f, 1.0f, 50.6f), new Vector3(116.4f, 0.3f, 48.9f));
             Object.DestroyImmediate(tool.gameObject);
 
+            // A sheepdog running out across the meadow, and one standing by the basket.
+            var dogA = ShearSize.Play.Dogs.Display(world.transform, new Vector3(119.2f, 0f, 48.6f), Quaternion.LookRotation(new Vector3(-1f, 0f, 0.3f)), true);
+            var dogB = ShearSize.Play.Dogs.Display(world.transform, new Vector3(120.0f, 0f, 47.2f), Quaternion.LookRotation(new Vector3(0.4f, 0f, 1f)), false);
+            Shot(world, rt, dir, "12-dogs", new Vector3(121.5f, 1.65f, 50.5f), new Vector3(119.5f, 0.4f, 47.8f));
+            Object.DestroyImmediate(dogA); Object.DestroyImmediate(dogB);
+
             // The HUD over the opening view: 12 coins, 3 of 5 carried, whetstone affordable.
             var state = new ShearSize.Economy.GameState { Coins = 12, Shorn = 140 };
             var cutterGo = new GameObject("CaptureCutter");

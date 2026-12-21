@@ -25,7 +25,11 @@ namespace ShearSize.Play
         int lastTool, lastCarryTier;
         bool lastBaler;
 
-        static string Stamp(float t) => $"{Mathf.FloorToInt(t / 60f):00}:{t % 60f:00.0}";
+        static string Stamp(float t)
+        {
+            int tenths = Mathf.FloorToInt(t * 10f);
+            return $"{tenths / 600:00}:{tenths % 600 / 10:00}.{tenths % 10}";
+        }
 
         // Cutting efficiency: how much each snip really yields against the tool's nominal bite.
         int snips; double snipWool, snipNominal, stripeWool; float aimedTime, stripeTime;

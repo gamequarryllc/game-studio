@@ -78,7 +78,7 @@ Shader "ShearSize/FleeceFar"
                 float dist = distance(p, _WorldSpaceCameraPos);
                 float h0;
                 n = FleeceNormal(p, n, _BumpStrength, dist, h0);
-                float3 albedo = lerp(_DeepColor.rgb, _TipColor.rgb, smoothstep(0.15, 0.85, h0));
+                float3 albedo = lerp(_DeepColor.rgb, _TipColor.rgb, smoothstep(0.15, 0.85, h0)) * FleeceFarTone(h0, dist);
                 float occlusion = lerp(0.85, 1.0, smoothstep(0.15, 0.75, h0));
                 // Shorn ground seen from afar: cream stubble over pink skin, no fleece lumps.
                 float3 shornCol = SRGBToLinear(float3(0.80, 0.68, 0.61));

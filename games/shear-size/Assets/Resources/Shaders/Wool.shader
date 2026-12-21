@@ -228,7 +228,7 @@ Shader "ShearSize/Wool"
                     n = normalize(lerp(n, nl, far * uncut));
                     float grain = lerp(0.72, 1.0, saturate(lock.r * (1.0 - lock.g * 0.6)));
                     // Exactly the far body's colour (FleeceFar.shader), so the patch edge has no seam.
-                    float3 avg = lerp(_FleeceDeepG.rgb, _FleeceTipG.rgb, smoothstep(0.15, 0.85, farLumps)) * lerp(0.9, 1.0, grain);
+                    float3 avg = lerp(_FleeceDeepG.rgb, _FleeceTipG.rgb, smoothstep(0.15, 0.85, farLumps)) * lerp(0.9, 1.0, grain) * FleeceFarTone(farLumps, dist);
                     albedo = lerp(albedo, avg, far * uncut);
                 }
 

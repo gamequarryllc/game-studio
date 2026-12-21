@@ -152,6 +152,21 @@ namespace ShearSize.Play
             d.Body.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
 
+        /// <summary>A standing dog for screenshots (FeelCapture), mid-stride if running.</summary>
+        public static GameObject Display(Transform parent, Vector3 at, Quaternion facing, bool running)
+        {
+            var d = Create(parent);
+            var dog = new Dog { Root = new GameObject("Sheepdog").transform };
+            dog.Root.SetParent(d.transform, false);
+            dog.Root.position = at; dog.Root.rotation = facing;
+            dog.Body = d.Part("Body", d.bodyMesh, dog.Root, Vector3.zero);
+            for (int i = 0; i < 4; i++) dog.Legs[i] = d.Part("Leg" + i, d.legMesh, dog.Body, LegAt[i]);
+            dog.Speed = running ? RunSpeed : 0f; dog.Phase = 1.1f; dog.Job = running ? Job.Out : Job.Back;
+            d.Animate(dog, 0f);
+            d.enabled = false;
+            return d.gameObject;
+        }
+
         public int Count => dogs.Count;
         public int Busy => dogs.FindAll(d => d.Job != Job.Home).Count;
     }
