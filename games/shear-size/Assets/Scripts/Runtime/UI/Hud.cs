@@ -517,19 +517,21 @@ namespace ShearSize.UI
             return buttons;
         }
 
+        static readonly System.Collections.Generic.List<float> xs = new System.Collections.Generic.List<float>(), ys = new System.Collections.Generic.List<float>(); // every frame, so no garbage
+
         /// <summary>The spot nearest to `at` where a square of this half size covers none of the rects and stays on the screen.</summary>
         public static Vector2 ClearOf(Vector2 at, float half, System.Collections.Generic.IList<Rect> rects, Vector2 screen)
         {
             bool Free(Vector2 p)
             {
                 if (p.x < half - 0.1f || p.y < half - 0.1f || p.x > screen.x - half + 0.1f || p.y > screen.y - half + 0.1f) return false;
-                foreach (var r in rects) if (p.x > r.xMin - half + 0.1f && p.x < r.xMax + half - 0.1f && p.y > r.yMin - half + 0.1f && p.y < r.yMax + half - 0.1f) return false;
+                for (int i = 0; i < rects.Count; i++) { var r = rects[i]; if (p.x > r.xMin - half + 0.1f && p.x < r.xMax + half - 0.1f && p.y > r.yMin - half + 0.1f && p.y < r.yMax + half - 0.1f) return false; }
                 return true;
             }
             if (Free(at)) return at;
             // The nearest free spot has each of its coordinates its own or at the edge of something.
-            var xs = new System.Collections.Generic.List<float> { at.x, half, screen.x - half }; var ys = new System.Collections.Generic.List<float> { at.y, half, screen.y - half };
-            foreach (var r in rects) { xs.Add(r.xMin - half); xs.Add(r.xMax + half); ys.Add(r.yMin - half); ys.Add(r.yMax + half); }
+            xs.Clear(); xs.Add(at.x); xs.Add(half); xs.Add(screen.x - half); ys.Clear(); ys.Add(at.y); ys.Add(half); ys.Add(screen.y - half);
+            for (int i = 0; i < rects.Count; i++) { var r = rects[i]; xs.Add(r.xMin - half); xs.Add(r.xMax + half); ys.Add(r.yMin - half); ys.Add(r.yMax + half); }
             var best = at; float d = float.MaxValue;
             foreach (float x in xs) foreach (float y in ys)
             {

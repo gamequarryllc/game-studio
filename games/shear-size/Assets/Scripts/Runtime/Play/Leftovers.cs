@@ -30,7 +30,7 @@ namespace ShearSize.Play
         bool tableRead, glowing, mark = true;
         int seenPasses;
 
-        sealed class Wave { public BodyParts.Part Part; public bool Aloud; public List<int> Cells; public List<float> Out; public int At; public float Age, Far; public double Wool; }
+        sealed class Wave { public BodyParts.Part Part; public bool Aloud; public List<int> Cells; public List<float> Out; public int At; public float Age, Far; public double Wool, Paid; }
         readonly List<Wave> waves = new List<Wave>();
         readonly double[] got = new double[BodyParts.Cells];
 
@@ -87,10 +87,18 @@ namespace ShearSize.Play
                 if (state.PartDone(BodyParts.Bit(part)) && !state.PartCleared(BodyParts.Bit(part)) && !waves.Exists(w => w.Part == part)) Drop(part, false);
             }
             if (state.LastTuft >= 0) CheckTuft();
+            // Every part finished by a build that knew no last tuft: she is bare, and the ending is due.
+            else if (!state.AllShorn && waves.Count == 0 && NoneLeft()) state.MarkAllShorn();
             Glow();
         }
 
-        /// <summary>After a load: finished parts are bare to the skin, and so is all of the last one but its tuft.</summary>
+        bool NoneLeft()
+        {
+            for (int p = 1; p < BodyParts.Count; p++) if (BodyParts.TotalM3((BodyParts.Part)p) > 0 && !state.PartDone(BodyParts.Bit((BodyParts.Part)p))) return false;
+            return true;
+        }
+
+        /// <summary>After a load: finished parts are bare to the skin. The last one drops all but its tuft again, in case the game was closed in mid-wave.</summary>
         void MarkFinished()
         {
             var bare = new List<int>();
@@ -99,7 +107,7 @@ namespace ShearSize.Play
                 int bit = BodyParts.Bit((BodyParts.Part)p);
                 if (state.PartCleared(bit)) bare.AddRange(BodyParts.Ground((BodyParts.Part)p));
                 else if (state.LastTuft >= 0 && !state.PartDone(bit))
-                    foreach (int k in BodyParts.Ground((BodyParts.Part)p)) if ((Middle(k) - Middle(state.LastTuft)).magnitude >= TuftRadius) bare.Add(k);
+                    Drop((BodyParts.Part)p, false, state.LastTuft);
             }
             if (bare.Count > 0) field.MarkBare(bare);
         }
@@ -145,19 +153,22 @@ namespace ShearSize.Play
             {
                 double all = field.Clear(w.Cells, w.At, to, woolAt, got, toSkin: true);
                 w.Wool += all; state.Shorn += all;
+                double due = Math.Floor(w.Wool * state.ValuePerWool); // as it goes: the game may be closed in mid-wave
+                if (due > w.Paid) { state.Coins += due - w.Paid; w.Paid = due; }
                 if (w.Aloud && Dropped != null)
                     for (int i = w.At; i < to; i++) if (got[i - w.At] > 0.3) Dropped(OnWool(w.Cells[i]), got[i - w.At]);
                 w.At = to;
             }
             if (w.At < w.Cells.Count) return false;
-            double coins = Math.Floor(w.Wool * state.ValuePerWool);
-            state.Coins += coins;
             if (state.PartDone(BodyParts.Bit(w.Part))) state.MarkCleared(BodyParts.Bit(w.Part));
-            Cleared?.Invoke(w.Part, w.Wool, coins, w.Aloud);
+            Cleared?.Invoke(w.Part, w.Wool, w.Paid, w.Aloud);
             return true;
         }
 
         // ---- the last tuft ----
+
+        /// <summary>Whether the blades get to a tuft here: not in the pockets between the solid head and its horns.</summary>
+        public static bool InReach(Vector2 p) => HeadGround.Distance(p.x, p.y, out _) > 8f || !Solids.Blocked(p, 2.2f);
 
         void LeaveOneTuft(BodyParts.Part part)
         {
@@ -171,9 +182,9 @@ namespace ShearSize.Play
                 int k = BodyParts.cellMap[i];
                 float deep = original[k] / (WoolField.MapCell * WoolField.MapCell) * (1f - field.ShornCell(k));
                 float s = Mathf.Min(deep, 0.5f) / (1f + Vector2.Distance(here, Middle(k)) / 15f);
-                if (deep > 0.04f && s > score) { score = s; best = k; }
+                if (deep > 0.04f && s > score && InReach(Middle(k))) { score = s; best = k; }
             }
-            if (best < 0) { Finish(part); return; } // cut to the last hair by hand already
+            if (best < 0) { Finish(part); return; } // cut to the last hair by hand already, or what is left is nowhere you can get at
             state.LeaveTuft(best, TuftWool(best));
             Drop(part, true, best);
             OneTuftLeft?.Invoke(OnWool(best));
@@ -195,7 +206,7 @@ namespace ShearSize.Play
         void CheckTuft()
         {
             int cell = state.LastTuft; var mid = Middle(cell);
-            if (TuftWool(cell) * 100 > state.LastTuftWool * TuftCut) return;
+            if (TuftWool(cell) * 100 > state.LastTuftWool * TuftCut && InReach(mid)) return;
             for (int p = 1; p < BodyParts.Count; p++)
                 if (BodyParts.TotalM3((BodyParts.Part)p) > 0 && !state.PartDone(BodyParts.Bit((BodyParts.Part)p))) { Finish((BodyParts.Part)p); return; }
         }

@@ -12,7 +12,7 @@ namespace ShearSize.Play
     /// The ending (economy spec 8): when the last tuft has been snipped the camera leaves
     /// the player for a slow, low orbit in the evening light, the giant sweater comes down over
     /// the sheep in a puff of loose wool, and a card offers "It grew back" (New Game+).
-    /// Tap to skip the camera move. The card comes back on the next launch if it was never
+    /// Tap to skip the camera move, but not by a thumb still busy walking, nor the first time before the sweater is down. The card comes back on the next launch if it was never
     /// answered; after "keep looking" a button beside the shorn bar opens it again at any time,
     /// so a new sheep is never out of reach. The sweater: tools/blender/sweater.py and Sweater.shader.
     /// </summary>
@@ -137,7 +137,7 @@ namespace ShearSize.Play
             ShowButton();
             if (!Playing) return;
             t += Time.deltaTime;
-            if (!cardShown && t > 0.5f && t < CardAt && (Pointer.current?.press.wasPressedThisFrame ?? false))
+            if (!cardShown && t > (Game.State.Runs == 0 ? DropAt + DropTime : 2.5f) && t < CardAt && (Pointer.current?.press.wasPressedThisFrame ?? false))
                 t = CardAt; // skip
             var cam = Game.World.Camera;
             float p = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / PullTime));
