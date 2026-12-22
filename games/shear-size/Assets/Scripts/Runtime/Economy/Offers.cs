@@ -27,13 +27,22 @@ namespace ShearSize.Economy
         public float PendingFindLeft;        // seconds the "Double it" tag stays up
         readonly float[] snooze = new float[4];
 
-        // Income: coins from wool over the last 60 s, sampled every 5 s.
+        // Income: coins from wool over the last 60 s of play, sampled every 5 s. It stands still
+        // while a menu is open, and is kept over a restart (GameState.SavedIncome).
         readonly double[] samples = new double[12];
-        int sampleAt; float sampleTimer; double lastEarned;
+        int sampleAt; float sampleTimer; double lastEarned, seenEarned;
         public double Earned;                // all coins paid in from wool, for the income estimate
         public double IncomePerSecond { get; private set; }
 
-        public void Tick(float dt, GameState s, int today)
+        /// <summary>Starts the income window full of a known rate (after a load; 0 for a new sheep).</summary>
+        public void SeedIncome(double perSecond)
+        {
+            for (int i = 0; i < samples.Length; i++) samples[i] = perSecond * 5.0;
+            sampleTimer = 0f; lastEarned = seenEarned = Earned;
+            IncomePerSecond = perSecond;
+        }
+
+        public void Tick(float dt, GameState s, int today, bool menuOpen = false)
         {
             if (today != Day) { Day = today; MarketDayToday = 0; ExpressToday = 0; }
             Played += dt;
@@ -44,7 +53,9 @@ namespace ShearSize.Economy
             for (int i = 0; i < snooze.Length; i++) snooze[i] = Math.Max(0f, snooze[i] - dt);
             s.BoostMultiplier = (Boost > 0f ? 2.0 : 1.0) * (Licence ? 2.0 : 1.0);
 
-            sampleTimer += dt;
+            if (menuOpen) lastEarned += Earned - seenEarned; // neither the time nor the pay counts
+            else sampleTimer += dt;
+            seenEarned = Earned;
             if (sampleTimer >= 5f)
             {
                 sampleTimer -= 5f;
@@ -52,14 +63,15 @@ namespace ShearSize.Economy
                 sampleAt = (sampleAt + 1) % samples.Length;
                 double sum = 0; foreach (var x in samples) sum += x;
                 IncomePerSecond = sum / 60.0;
+                s.SavedIncome = IncomePerSecond;
             }
         }
 
         /// <summary>The one offer to show now, by the spec's priority; None if nothing.</summary>
         public Kind Current(GameState s)
         {
+            if (Played < NoOffersBefore) return Kind.None; // first: no ad of any kind in the first minutes
             if (PendingFind > 0 && snooze[(int)Kind.DoubleFind] <= 0f) return Kind.DoubleFind;
-            if (Played < NoOffersBefore) return Kind.None;
             if (s.Baler && Boost < MarketDayBankMax - MarketDaySeconds + 1f && MarketDayToday < MarketDayDailyCap && snooze[(int)Kind.MarketDay] <= 0f)
                 return Kind.MarketDay;
             if (Played >= ExpressAfter && ExpressWait <= 0f && ExpressToday < ExpressDailyCap && snooze[(int)Kind.ExpressTruck] <= 0f && ExpressCoins(s) >= 10)
@@ -148,14 +160,14 @@ namespace ShearSize.Economy
         public void CopyFrom(Offers o)
         {
             Played = o.Played; Boost = o.Boost; ExpressWait = o.ExpressWait; MarketDayToday = o.MarketDayToday;
-            ExpressToday = o.ExpressToday; Day = o.Day; Licence = o.Licence; Earned = o.Earned; lastEarned = o.Earned;
+            ExpressToday = o.ExpressToday; Day = o.Day; Licence = o.Licence; Earned = o.Earned; lastEarned = seenEarned = o.Earned;
         }
 
         public void Read(BinaryReader r)
         {
             Played = r.ReadSingle(); Boost = r.ReadSingle(); ExpressWait = r.ReadSingle();
             MarketDayToday = r.ReadInt32(); ExpressToday = r.ReadInt32(); Day = r.ReadInt32();
-            Licence = r.ReadBoolean(); Earned = r.ReadDouble(); lastEarned = Earned;
+            Licence = r.ReadBoolean(); Earned = r.ReadDouble(); lastEarned = seenEarned = Earned;
         }
     }
 }

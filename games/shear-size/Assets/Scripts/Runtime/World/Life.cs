@@ -24,7 +24,7 @@ namespace ShearSize.World
         // on the pasture under the larch, and in the field over the fence (z = 74).
         static readonly Vector4[] Groups =
         {
-            new Vector4(138f, 60f, 5f, 4f), new Vector4(161f, 15f, 6f, 4f), new Vector4(150f, 97f, 7f, 4f),
+            new Vector4(126f, 36f, 4.5f, 4f), new Vector4(161f, 15f, 6f, 4f), new Vector4(150f, 97f, 7f, 4f),
         };
         // Rooks: centre x, z, mean height, count.
         static readonly Vector4[] Rookeries = { new Vector4(178f, 42f, 38f, 6f), new Vector4(92f, 140f, 44f, 5f) };

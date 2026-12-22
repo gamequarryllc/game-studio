@@ -7,7 +7,7 @@ namespace ShearSize.Play
     /// The dump point at (118, 52) (feel spec 5). Walk into the 1.6 m ring and the
     /// load arcs into the basket at a pace of min(1, 0.3 + 0.03 × wool) seconds, each
     /// wool a "pff", a coin clink climbing in pitch and a haptic tick. Once the baler
-    /// is built the wool goes to its pile instead and the truck pays every 20 s.
+    /// is built the wool goes to its pile instead and the truck pays every 8 s.
     /// </summary>
     public sealed class Basket : MonoBehaviour
     {
@@ -24,6 +24,17 @@ namespace ShearSize.Play
         double dumpTotal;
         int dumped;
         bool dumping;
+        float lastBeat = -1f;
+
+        /// <summary>A big bag is hundreds of wool a second: at most one puff, clink and tick per 30 ms.</summary>
+        const float BeatEvery = 0.03f;
+        public int Beats { get; private set; }
+        bool Beat()
+        {
+            if (Time.time - lastBeat < BeatEvery) return false;
+            lastBeat = Time.time; Beats++;
+            return true;
+        }
         Transform pile;
         GameObject baler;
 
@@ -62,19 +73,24 @@ namespace ShearSize.Play
                 return;
             }
             credit += rate * Time.deltaTime;
-            while (credit >= 1f && Cutter.Carry >= 1f - 0.001f)
+            int n = Mathf.Min(Mathf.FloorToInt(credit), Mathf.FloorToInt(Cutter.Carry + 0.001f));
+            if (n < 1) return;
+            credit -= n;
+            Cutter.Carry = Mathf.Max(0f, Cutter.Carry - n);
+            dumpTotal += State.Dump(n);
+            if (Beat())
             {
-                credit -= 1f;
-                Cutter.Carry = Mathf.Max(0f, Cutter.Carry - 1f);
-                dumpTotal += State.DumpOne();
                 Sound?.PlayPuff();
                 if (!State.Baler) Sound?.PlayCoin(dumped);
                 Haptics.Tick(Mathf.Lerp(0.5f, 0.2f, Mathf.Clamp01(dumped / 12f)));
-                dumped++;
             }
+            dumped += n;
         }
 
         double helperCredit;
+
+        /// <summary>A new sheep: nothing half-tipped from the old one.</summary>
+        public void Clear() { helperCredit = 0; credit = 0f; dumpTotal = 0; dumping = false; }
 
         /// <summary>A helper (a sheepdog) drops its load here: same pay as the player's dump.</summary>
         public void Deposit(double wool) => Deposit(wool, Position + Vector3.up * 0.9f);
@@ -82,14 +98,14 @@ namespace ShearSize.Play
         public void Deposit(double wool, Vector3 popupAt)
         {
             helperCredit += wool;
-            double coins = 0;
-            int n = 0;
-            while (helperCredit >= 1.0) { helperCredit -= 1.0; coins += State.DumpOne(); n++; }
-            if (n > 0) { Sound?.PlayPuff(); if (!State.Baler) Sound?.PlayCoin(0); }
+            double n = System.Math.Floor(helperCredit);
+            helperCredit -= n;
+            double coins = n > 0 ? State.Dump(n) : 0;
+            if (n > 0 && Beat()) { Sound?.PlayPuff(); if (!State.Baler) Sound?.PlayCoin(0); }
             if (coins > 0) Popup?.Invoke(popupAt, coins);
         }
 
-                void UpdateBalerLook()
+        void UpdateBalerLook()
         {
             if (State.Baler && baler == null)
             {

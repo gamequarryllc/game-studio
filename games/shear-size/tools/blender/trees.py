@@ -1,16 +1,19 @@
-"""Conifers for scale (world art direction v1, section 2): a lone 18 m larch by camp
-at (148, 30) and a copse of nine 20-26 m spruces behind the rump (x -150..-120,
-z 40..80). Their tops reach about two thirds of the way up the sleeping sheep.
+"""Trees for scale (world art direction v1, section 2): a copse of nine 20-26 m spruces
+behind the rump (x -150..-120, z 40..80), their tops about two thirds of the way up the
+sleeping sheep, and a hedgerow oak by the camp at (148, 30), where a lone larch stood until
+critique v3 (a conifer alone in an English pasture looked planted by a toymaker).
 
-Run headless:  python3 trees.py <out-dir>   -> Trees.bytes (world metres)
-Each branch is a drooping quad whose needles are cut out by the Tree shader.
+Run headless:  python3 trees.py <out-dir>   -> Trees.bytes, Oak.bytes (world metres)
+Spruces: each branch is a drooping quad whose needles are cut out by the Tree shader.
 Vertex colour: R, G = the quad's UV (0-1), B = part (0 bark, 1 foliage), A = random.
+The oak uses the same shader: B = 0.8 a spray of leaves, 0.65 the crown's dark heart, A = light.
 """
 import math, os, random, sys
 import bpy, bmesh
 from mathutils import Vector, Matrix
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import meshbytes
+from campkit import Kit, tint, mix
 
 class Tree:
     def __init__(self):
@@ -70,12 +73,79 @@ def larch(t, base, height):
             t.branch(base + Vector((0, 0, z)), d, reach, reach * 0.5 + 0.4, reach * 0.18)
         z += height * random.uniform(0.06, 0.09)
 
+
+def oak(out, at=(148.0, 30.0)):
+    """An open-grown English oak, 13.5 m high and wider than it is tall: a short thick bole
+    forking at 3.4 m into heavy crooked limbs, and a domed crown of two dozen leafy masses,
+    each covered in small sprays of leaves."""
+    k = Kit(seed=9)
+    k.place(at[0], at[1])
+    rnd = k.rng
+    def bark(i, j): return (0.5, 0.5, 0.0, rnd.random())
+    k.tube([(0, 0, -0.1), (0.02, 0, 0.35), (0.05, 0.02, 1.2), (0.0, 0.06, 2.5), (-0.03, 0.02, 3.5)], [1.0, 0.68, 0.55, 0.5, 0.56], 9, bark, caps=False)
+    for q in range(5):   # root buttresses
+        a = 2 * math.pi * q / 5 + 0.3
+        k.tube([(0.5 * math.cos(a), 0.5 * math.sin(a), 0.75), (0.85 * math.cos(a), 0.85 * math.sin(a), 0.2), (1.25 * math.cos(a), 1.25 * math.sin(a), -0.08)],
+               [0.16, 0.2, 0.1], 5, bark, caps=False)
+    crown_c, crown_r = Vector((0.0, 0.0, 8.3)), Vector((5.5, 5.5, 4.0))
+    limbs = []
+    for q in range(7):
+        a = 2 * math.pi * q / 7 + rnd.uniform(-0.3, 0.3)
+        up = rnd.uniform(0.55, 1.0) if q < 6 else 3.0
+        d = Vector((math.cos(a), math.sin(a), up)).normalized()
+        ln = rnd.uniform(4.6, 6.0)
+        p0 = Vector((0.15 * math.cos(a), 0.15 * math.sin(a), 3.2))
+        bend = Vector((-math.sin(a), math.cos(a), 0)) * rnd.uniform(-0.8, 0.8)
+        pts = [p0, p0 + d * ln * 0.3 + bend * 0.5 + Vector((0, 0, -0.15)), p0 + d * ln * 0.65 + bend + Vector((0, 0, 0.25)), p0 + d * ln + bend * 0.6 + Vector((0, 0, 0.9))]
+        k.tube(pts, [0.32, 0.23, 0.15, 0.06], 6, bark, caps=False)
+        limbs.append(pts)
+        side = pts[1] + (pts[2] - pts[1]) * 0.4
+        k.tube([side, side + bend.normalized() * 1.2 + Vector((0, 0, 0.9)), side + bend.normalized() * 2.2 + Vector((0, 0, 2.2))], [0.12, 0.08, 0.03], 5, bark, caps=False)
+    # The crown: masses spread over a dome, lit from above, dark underneath.
+    lumps = []
+    n = 25
+    for q in range(n):
+        zf = -0.42 + 1.42 * (q + 0.5) / n          # low skirt to top
+        a = q * 2.39996 + rnd.uniform(-0.25, 0.25)
+        ring = math.sqrt(max(0.0, 1.0 - max(0.0, zf) ** 2)) * (1.0 if zf > 0 else 1.0 - 0.35 * zf * zf)
+        c = crown_c + Vector((crown_r.x * ring * math.cos(a), crown_r.y * ring * math.sin(a), crown_r.z * zf))
+        c += Vector((rnd.uniform(-0.5, 0.5), rnd.uniform(-0.5, 0.5), rnd.uniform(-0.3, 0.3)))
+        r = Vector((rnd.uniform(2.1, 2.9), rnd.uniform(2.1, 2.9), rnd.uniform(1.45, 1.95)))
+        lumps.append((c, r))
+    for q, (c, r) in enumerate(lumps):   # the shaded heart of each mass
+        def leaf(p, j): return (0.5, 0.5, 0.65, 0.08)
+        k.blob(c, r * 0.74, leaf, rot=(0, 0, rnd.uniform(0, 3.0)), sides=7, rings=4, lump=0.15, seed=q * 1.7)
+    # Sprays of leaves over every mass and just inside it: small cards, each cut into a dozen
+    # leaves by the Tree shader, lit by the crown's roundness and not by the card's own tilt.
+    verts, nrm, cols, tris = [], [], [], []
+    for c, r in lumps:
+        for _ in range(230):
+            d = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0.25, 1))).normalized()
+            deep = rnd.uniform(0.80, 1.14)
+            surf = c + Vector((d.x * r.x, d.y * r.y, d.z * r.z)) * deep
+            crown_d = surf - crown_c
+            if crown_d.length < 3.6: continue          # buried inside the crown
+            crown_d.normalize()
+            face = (d + Vector((rnd.gauss(0, 0.55), rnd.gauss(0, 0.55), rnd.gauss(0, 0.55)))).normalized()
+            u = face.cross(Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1)))).normalized(); w = face.cross(u)
+            h = rnd.uniform(0.42, 0.68)
+            nn = (d * 0.55 + crown_d * 0.45 + Vector((0, 0, 0.12))).normalized()
+            t = min(1.0, max(0.0, 0.34 + 0.26 * d.z + 0.16 * crown_d.z + 1.1 * (deep - 0.97) + rnd.uniform(-0.13, 0.13)))
+            b = len(verts)
+            verts += [surf - u * h - w * h, surf + u * h - w * h, surf + u * h + w * h, surf - u * h + w * h]
+            nrm += [nn] * 4
+            cols += [(0.0, 0.0, 0.8, t), (1.0, 0.0, 0.8, t), (1.0, 1.0, 0.8, t), (0.0, 1.0, 0.8, t)]
+            tris += [(b, b + 1, b + 2), (b, b + 2, b + 3)]
+    k.raw(verts, tris, nrm, cols)
+    k.write(os.path.join(out, "Oak.bytes"), "trees")
+
+
 if __name__ == "__main__":
     out = sys.argv[-1] if os.path.isdir(sys.argv[-1]) else "/tmp"
     random.seed(3)
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    larch(Tree(), (148.0, 30.0, 0.0), 18.0)   # not written: it only keeps the spruces' random numbers as they were
     t = Tree()
-    larch(t, (148.0, 30.0, 0.0), 18.0)
     for k in range(9):
         spruce(t, (random.uniform(-150, -120), random.uniform(40, 80), 0.0), random.uniform(20, 26))
     me = bpy.data.meshes.new("t"); t.bm.to_mesh(me)
@@ -84,3 +154,4 @@ if __name__ == "__main__":
     pos = {(round(v.co.x, 4), round(v.co.y, 4), round(v.co.z, 4)): tuple(attr.data[v.index].color) for v in me.vertices}
     nv, nt = meshbytes.write(ob, os.path.join(out, "Trees.bytes"), lambda p, n: pos.get((round(p.x, 4), round(p.y, 4), round(p.z, 4)), (0, 0, 0, 0)))
     print(f"[trees] {nv} verts, {nt} tris")
+    oak(out)

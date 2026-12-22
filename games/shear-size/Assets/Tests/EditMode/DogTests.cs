@@ -17,6 +17,15 @@ namespace ShearSize.Tests
             foreach (var w in s.Mesh.boneWeights) Assert.AreEqual(1f, w.weight0 + w.weight1 + w.weight2 + w.weight3, 0.01f);
         }
 
+        [Test]
+        public void ADogAlwaysGainsOnAWalkingPlayer()
+        {
+            foreach (float walk in new[] { 0f, 5f, 8f, 12.8f }) // standing to a sprint in the best boots
+                for (float d = Dogs.TakeRange; d < 60f; d += 0.5f)
+                    Assert.GreaterOrEqual(Dogs.ChaseSpeed(d, walk), walk + 3f);
+            Assert.AreEqual(3f, Dogs.ChaseSpeed(2f, 0f), "easing in to someone who stands still");
+        }
+
         // Standing or lying, a dog rests on the ground: not sunk into it and not floating.
         [Test]
         public void ItsPawsMeetTheGround([Values(false, true)] bool lying)

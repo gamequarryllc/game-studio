@@ -34,6 +34,8 @@ namespace ShearSize.UI
         Offers.Kind current; double currentCoins, tagCoins = -1; Offers.Kind tagKind; bool tagFree;
         (bool busy, bool licence, double find) askedFor; float askTimer;
 
+        public bool SheetOpen => sheet.gameObject.activeSelf;
+
         public static Monetization Create(Hud hud, GameState state, Offers offers)
         {
             var m = hud.gameObject.AddComponent<Monetization>();
