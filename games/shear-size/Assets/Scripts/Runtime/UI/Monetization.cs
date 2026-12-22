@@ -30,6 +30,9 @@ namespace ShearSize.UI
         Button watch, noThanks;
         Offers.Kind shown;
         bool busy;
+        // What the tag shows, so its text is only built when that changes.
+        Offers.Kind current; double currentCoins, tagCoins = -1; Offers.Kind tagKind; bool tagFree;
+        (bool busy, bool licence, double find) askedFor; float askTimer;
 
         public static Monetization Create(Hud hud, GameState state, Offers offers)
         {
@@ -48,6 +51,7 @@ namespace ShearSize.UI
             var tagHit = Style.PanelOn(tag, new Color(0.55f, 0.36f, 0.12f, 0.92f)); tagHit.raycastTarget = true;
             var tagBtn = tag.gameObject.AddComponent<Button>(); tagBtn.targetGraphic = tagHit;
             tagBtn.onClick.AddListener(OpenCard);
+            Style.GrowHit(tag, new Vector2(220, 30)); // looks 30 pt tall, takes a tap over 44
             tagText = Hud.Txt("Text", tag, hud.labels, 13, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(110 + 10, 0), new Vector2(220, 20));
 
             card = Panel("OfferCard", new Vector2(360, 170));
@@ -55,7 +59,7 @@ namespace ShearSize.UI
             cardBody = Hud.Txt("Body", card, hud.numbers, 15, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -60), new Vector2(330, 40));
             cardBody.horizontalOverflow = HorizontalWrapMode.Wrap;
             watch = Btn(card, "WATCH", new Vector2(0.5f, 0), new Vector2(70, 30), Hud.Raddle, () => { var k = shown; Close(card); Watch(k); });
-            noThanks = Btn(card, "NO THANKS", new Vector2(0.5f, 0), new Vector2(-70, 30), new Color(1, 1, 1, 0.15f), () => { Offers.Decline(shown); Close(card); });
+            noThanks = Btn(card, "NO THANKS", new Vector2(0.5f, 0), new Vector2(-70, 30), new Color(1, 1, 1, 0.15f), () => { Offers.Decline(shown); askTimer = 0f; Close(card); });
             card.gameObject.SetActive(false);
 
             sheet = Panel("MockSheet", new Vector2(420, 200));
@@ -82,10 +86,24 @@ namespace ShearSize.UI
 
         void Update()
         {
-            var k = busy ? Offers.Kind.None : Offers.Current(State);
-            if (!card.gameObject.activeSelf) shown = k;
-            tag.gameObject.SetActive(k != Offers.Kind.None);
-            if (k != Offers.Kind.None) tagText.text = Offers.Describe(k, State) + (Offers.Licence ? "  > TAKE" : "  > WATCH");
+            // Working out the offer is not free (it walks the whole economy for the next goal), so four times
+            // a second is enough, and at once when an ad, a purchase or a golden find changes it.
+            askTimer -= Time.unscaledDeltaTime;
+            var ask = (busy, Offers.Licence, Offers.PendingFind);
+            if (askTimer <= 0f || !ask.Equals(askedFor)) Ask(ask);
+            if (!card.gameObject.activeSelf) shown = current;
+            bool on = current != Offers.Kind.None;
+            if (tag.gameObject.activeSelf != on) tag.gameObject.SetActive(on);
+            if (!on || current == tagKind && currentCoins == tagCoins && Offers.Licence == tagFree) return;
+            tagKind = current; tagCoins = currentCoins; tagFree = Offers.Licence;
+            tagText.text = Offers.Describe(current, State) + (Offers.Licence ? "  > TAKE" : "  > WATCH");
+        }
+
+        void Ask((bool, bool, double) ask)
+        {
+            askTimer = 0.25f; askedFor = ask;
+            current = busy ? Offers.Kind.None : Offers.Current(State);
+            currentCoins = current == Offers.Kind.DoubleFind ? Offers.PendingFind : current == Offers.Kind.ExpressTruck ? Offers.ExpressCoins(State) : 0;
         }
 
         void OpenCard()
@@ -109,6 +127,7 @@ namespace ShearSize.UI
         void Give(Offers.Kind k)
         {
             double c = Offers.Grant(k, State);
+            askTimer = 0f;
             Granted?.Invoke(c);
         }
 
@@ -206,7 +225,7 @@ namespace ShearSize.UI
 
         RectTransform Panel(string name, Vector2 size)
         {
-            var r = Hud.Rect(name, (RectTransform)hud.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, size);
+            var r = Hud.Rect(name, hud.SafeFrame(hud.transform), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, size);
             Style.PanelOn(r, Style.PanelDeep).raycastTarget = true;
             return r;
         }
@@ -222,7 +241,7 @@ namespace ShearSize.UI
         static Image Img(string name, RectTransform parent, Vector2 anchor, Vector2 pos, Vector2 size, Color c) =>
             Hud.Img(name, parent, anchor, pos, size, Hud.Square(), c);
 
-        static void Open(RectTransform r) { r.gameObject.SetActive(true); r.SetAsLastSibling(); }
+        static void Open(RectTransform r) { r.gameObject.SetActive(true); r.parent.SetAsLastSibling(); }
         static void Close(RectTransform r) => r.gameObject.SetActive(false);
     }
 }

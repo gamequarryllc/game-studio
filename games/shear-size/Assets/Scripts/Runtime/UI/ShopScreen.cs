@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace ShearSize.UI
 {
     /// <summary>
-    /// Critique v1, P1: the shop. A 760 x 346 pt panel over a dimmed world with four tabs
+    /// Critique v1, P1: the shop. A panel up to 760 x 360 pt, as wide as the safe area allows, over a dimmed world with four tabs
     /// (Tools, Upgrades, Helpers, Factory) and a grid of cards. Every card shows its icon,
     /// name, level, what it does, and a price button that is green when you can afford it.
     /// Locked things show as dark cards with what unlocks them, so the combine is on
@@ -21,9 +21,11 @@ namespace ShearSize.UI
         {
             public string Id, Icon, Name;
             public Func<string> Desc;
+            public Func<int> Level;              // Desc and LevelText only change when this does
             public Func<string> LevelText;       // "LV 3/25", "OWNED", or ""
             public Func<double> Cost;             // < 0: nothing to buy (owned or maxed)
-            public Func<string> LockedBy;          // null when unlocked
+            public Func<bool> Locked;
+            public Func<string> LockText;          // what unlocks it
             public Func<bool> Buy;
         }
 
@@ -33,13 +35,21 @@ namespace ShearSize.UI
             public RectTransform Root;
             public Image Bg; public RawImage Icon; public Text Letter, Name, Level, Desc, Price;
             public Button Btn; public Image BtnImg, Lock; public Style.Pop Pop;
+            public (bool locked, int level, double cost, bool can)? Shown; // what the texts and colours show now
         }
 
         Hud hud;
         GameState State => hud.State;
-        RectTransform root, grid, content;
+        RectTransform root, frame, panel, grid, content;
+        GridLayoutGroup layout;
+        RectTransform rule;
+        Vector2 fitted;
+        double coinsKey, shornKey;
         Text coinText, shornText;
-        readonly Dictionary<Tab, Button> tabs = new Dictionary<Tab, Button>();
+        static readonly Tab[] AllTabs = (Tab[])Enum.GetValues(typeof(Tab));
+        readonly Button[] tabs = new Button[AllTabs.Length];
+        readonly Image[] tabImages = new Image[AllTabs.Length];
+        readonly int[] tabReady = new int[AllTabs.Length];
         readonly List<Card> cards = new List<Card>();
         Tab tab;
         ScrollRect scroll;
@@ -57,9 +67,12 @@ namespace ShearSize.UI
         void Build()
         {
             root = Style.Stretch("Shop", hud.transform);
-            var dim = root.gameObject.AddComponent<Image>(); dim.color = new Color(0, 0, 0, 0.85f); dim.raycastTarget = true;
+            // A tap beside the panel closes the shop. The dim is the panel's sibling, not its parent, so taps on the panel don't reach it.
+            var dim = Style.Stretch("Dim", root).gameObject.AddComponent<Image>(); dim.color = new Color(0, 0, 0, 0.85f); dim.raycastTarget = true;
+            var away = dim.gameObject.AddComponent<Button>(); away.transition = Selectable.Transition.None; away.onClick.AddListener(Close);
 
-            var panel = Style.Rect("Panel", root, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760, 360));
+            frame = hud.SafeFrame(root);
+            panel = Style.Rect("Panel", frame, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760, 360));
             var bg = Style.PanelOn(panel, Style.PanelDeep); bg.raycastTarget = true;
 
             // Header.
@@ -71,6 +84,7 @@ namespace ShearSize.UI
                 () => hud.GetComponent<Monetization>()?.OpenCatalogue(), 13);
             Style.Button("Close", panel, new Vector2(1, 1), new Vector2(-30, -24), new Vector2(44, 44), "X", new Color(1, 1, 1, 0.12f), Close, 20);
             Style.Image("Rule", panel, new Vector2(0.5f, 1), new Vector2(0, -48), new Vector2(740, 1), Style.Square, Style.Edge);
+            rule = (RectTransform)panel.Find("Rule");
 
             // Tabs down the left.
             var names = new[] { (Tab.Tools, "TOOLS"), (Tab.Upgrades, "UPGRADES"), (Tab.Helpers, "HELPERS"), (Tab.Factory, "FACTORY") };
@@ -78,7 +92,7 @@ namespace ShearSize.UI
             {
                 var (t, label) = names[i];
                 var b = Style.Button("Tab" + label, panel, new Vector2(0, 1), new Vector2(14 + 52, -60 - 34 - i * 70), new Vector2(104, 64), label, Style.Locked, () => Show(t), 15);
-                tabs[t] = b;
+                tabs[(int)t] = b; tabImages[(int)t] = b.GetComponent<Image>();
             }
 
             // Scrolling grid of cards.
@@ -90,7 +104,7 @@ namespace ShearSize.UI
             content = Style.Rect("Content", view, new Vector2(0, 1), Vector2.zero, Vector2.zero);
             content.anchorMin = new Vector2(0, 1); content.anchorMax = new Vector2(1, 1); content.pivot = new Vector2(0.5f, 1);
             content.offsetMin = content.offsetMax = Vector2.zero;
-            var gl = content.gameObject.AddComponent<GridLayoutGroup>();
+            var gl = layout = content.gameObject.AddComponent<GridLayoutGroup>();
             gl.cellSize = new Vector2(200, 92); gl.spacing = new Vector2(8, 8);
             gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount; gl.constraintCount = 3;
             var fit = content.gameObject.AddComponent<ContentSizeFitter>(); fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
@@ -102,11 +116,30 @@ namespace ShearSize.UI
             root.gameObject.SetActive(false);
         }
 
+        /// <summary>
+        /// Fits the panel into the safe area: 760 pt wide where there is room (iPhone Max), less on the
+        /// others. An iPhone SE has 693 pt in all, a 15 Pro 728 between its insets.
+        /// </summary>
+        void Fit()
+        {
+            var room = frame.rect.size;
+            if (room == fitted || room.x <= 0) return;
+            fitted = room;
+            var size = new Vector2(Mathf.Min(760, room.x - 8), Mathf.Min(360, room.y - 4));
+            panel.sizeDelta = size;
+            rule.sizeDelta = new Vector2(size.x - 20, 1);
+            // The percentage sits left of the SPECIAL OFFERS button, whose left edge is 230 from the right.
+            shornText.rectTransform.anchoredPosition = new Vector2(Mathf.Min(340, size.x - 230 - 126) + 100, -24);
+            var cell = new Vector2((size.x - 132 - 12 - 2 * layout.spacing.x) / 3f, 92);
+            layout.cellSize = cell;
+        }
+
         public void Open() => Open(Suggested());
         public void Open(Tab t)
         {
             root.gameObject.SetActive(true);
             root.SetAsLastSibling();
+            fitted = Vector2.zero;
             Show(t);
         }
         public void Close() => root.gameObject.SetActive(false);
@@ -114,9 +147,7 @@ namespace ShearSize.UI
         /// <summary>Open on the tab with something affordable, tools first.</summary>
         Tab Suggested()
         {
-            foreach (Tab t in Enum.GetValues(typeof(Tab)))
-                foreach (var it in Items(t, State))
-                    if (it.LockedBy() == null && it.Cost() >= 0 && State.Coins >= it.Cost()) return t;
+            foreach (var t in AllTabs) if (Ready(t, State) > 0) return t;
             return Tab.Tools;
         }
 
@@ -127,6 +158,8 @@ namespace ShearSize.UI
             cards.Clear();
             foreach (var it in Items(t, State)) cards.Add(MakeCard(it));
             content.anchoredPosition = Vector2.zero;
+            coinsKey = shornKey = -1;
+            for (int i = 0; i < tabs.Length; i++) tabReady[i] = -1;
             Refresh();
         }
 
@@ -139,11 +172,13 @@ namespace ShearSize.UI
             c.Letter = Style.Text("Letter", c.Root, 26, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(34, -40), new Vector2(56, 56), Style.Muted);
             c.Letter.text = c.Icon.texture == null ? it.Name.Substring(0, 1) : "";
             c.Name = Style.Text("Name", c.Root, 16, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(68 + 62, -16), new Vector2(124, 20));
+            FillRight(c.Name, 68);
             c.Name.text = it.Name.ToUpperInvariant();
             // Long names ("Sweater: collar and cuffs") shrink to one line: wrapped, they covered the level.
             c.Name.resizeTextForBestFit = true; c.Name.resizeTextMinSize = 9; c.Name.resizeTextMaxSize = 16; c.Name.verticalOverflow = VerticalWrapMode.Truncate;
             c.Level = Style.Text("Level", c.Root, 12, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(68 + 62, -34), new Vector2(124, 16), Style.Gold);
             c.Desc = Style.Text("Desc", c.Root, 12, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(66 + 64, -49), new Vector2(128, 15), Style.Muted, false);
+            FillRight(c.Desc, 66);
             c.Desc.horizontalOverflow = HorizontalWrapMode.Wrap; c.Desc.resizeTextForBestFit = true; c.Desc.resizeTextMinSize = 8; c.Desc.resizeTextMaxSize = 12; c.Desc.verticalOverflow = VerticalWrapMode.Truncate;
             c.Btn = Style.Button("Price", c.Root, new Vector2(1, 0), new Vector2(-8 - 40, 5 + 14), new Vector2(80, 28), "", Style.Go, () => TryBuy(c), 15);
             c.BtnImg = c.Btn.GetComponent<Image>();
@@ -155,9 +190,17 @@ namespace ShearSize.UI
             return c;
         }
 
+        /// <summary>Runs a card's text from `left` to near its right edge, however wide the card is.</summary>
+        static void FillRight(Text t, float left)
+        {
+            var r = t.rectTransform;
+            r.anchorMax = new Vector2(1, 1);
+            r.offsetMin = new Vector2(left, r.offsetMin.y); r.offsetMax = new Vector2(-6, r.offsetMax.y);
+        }
+
         void TryBuy(Card c)
         {
-            if (c.Item.LockedBy() != null) return;
+            if (c.Item.Locked()) return;
             double cost = c.Item.Cost();
             if (cost < 0 || State.Coins < cost) { c.Btn.GetComponent<Style.Pop>()?.Play(); return; }
             if (c.Item.Buy())
@@ -171,36 +214,43 @@ namespace ShearSize.UI
 
         void Refresh()
         {
-            coinText.text = Hud.Format(State.Coins);
+            Fit();
+            double key = Hud.FormatKey(State.Coins);
+            if (key != coinsKey) { coinsKey = key; coinText.text = Hud.Format(State.Coins); }
             double shorn = 100.0 - State.WoollyPercent;
-            shornText.text = "SHEEP " + shorn.ToString(shorn < 10 ? "F2" : "F1") + "% SHORN";
-            foreach (var kv in tabs)
+            key = Hud.ShornKey(shorn);
+            if (key != shornKey) { shornKey = key; shornText.text = Hud.ShornLabel(shorn); }
+            foreach (var t in AllTabs)
             {
-                bool on = kv.Key == tab;
-                kv.Value.GetComponent<Image>().color = on ? new Color(1, 1, 1, 0.22f) : new Color(1, 1, 1, 0.07f);
-                int n = 0;
-                foreach (var it in Items(kv.Key, State)) if (it.LockedBy() == null && it.Cost() >= 0 && State.Coins >= it.Cost()) n++;
-                Style.SetLabel(kv.Value, (kv.Key.ToString().ToUpperInvariant()) + (n > 0 ? "\n<color=#4CAF50>" + n + " READY</color>" : ""));
+                int i = (int)t;
+                tabImages[i].color = t == tab ? new Color(1, 1, 1, 0.22f) : new Color(1, 1, 1, 0.07f);
+                int n = Ready(t, State);
+                if (n == tabReady[i]) continue;
+                tabReady[i] = n;
+                Style.SetLabel(tabs[i], t.ToString().ToUpperInvariant() + (n > 0 ? "\n<color=#4CAF50>" + n + " READY</color>" : ""));
             }
             foreach (var c in cards)
             {
                 var it = c.Item;
-                string locked = it.LockedBy();
+                bool isLocked = it.Locked();
                 double cost = it.Cost();
                 bool owned = cost < 0;
-                bool can = locked == null && !owned && State.Coins >= cost;
-                c.Level.text = locked != null ? "LOCKED" : it.LevelText();
-                c.Desc.text = locked ?? it.Desc();
-                c.Icon.color = c.Icon.texture == null ? new Color(1, 1, 1, 0) : locked != null ? new Color(0.62f, 0.60f, 0.56f, 0.55f) : Color.white;
-                c.Lock.gameObject.SetActive(locked != null);
-                c.Name.color = locked != null ? Style.Muted : Style.Cream;
-                c.Bg.color = can ? new Color(0.30f, 0.69f, 0.31f, 0.16f) : locked != null ? new Color(1, 1, 1, 0.03f) : new Color(1, 1, 1, 0.07f);
-                c.Btn.gameObject.SetActive(!owned && locked == null);
-                if (!owned && locked == null)
+                var now = (locked: isLocked, level: it.Level(), cost, can: !isLocked && !owned && State.Coins >= cost);
+                if (c.Shown.HasValue && c.Shown.Value.Equals(now)) continue;
+                c.Shown = now;
+                c.Level.text = now.locked ? "LOCKED" : it.LevelText();
+                c.Desc.text = now.locked ? it.LockText() : it.Desc();
+                // Locked icons are only a little paler: the padlock and the grey name say the rest, and most of the art is dark already.
+                c.Icon.color = c.Icon.texture == null ? new Color(1, 1, 1, 0) : now.locked ? new Color(1f, 1f, 1f, 0.88f) : Color.white;
+                c.Lock.gameObject.SetActive(now.locked);
+                c.Name.color = now.locked ? Style.Muted : Style.Cream;
+                c.Bg.color = now.can ? new Color(0.30f, 0.69f, 0.31f, 0.16f) : now.locked ? new Color(1, 1, 1, 0.03f) : new Color(1, 1, 1, 0.07f);
+                c.Btn.gameObject.SetActive(!owned && !now.locked);
+                if (!owned && !now.locked)
                 {
                     c.Price.text = Hud.Format(cost);
-                    c.BtnImg.color = can ? Style.Go : new Color(1, 1, 1, 0.12f);
-                    c.Price.color = can ? Color.white : Style.Muted;
+                    c.BtnImg.color = now.can ? Style.Go : new Color(1, 1, 1, 0.12f);
+                    c.Price.color = now.can ? Color.white : Style.Muted;
                 }
             }
         }
@@ -225,7 +275,34 @@ namespace ShearSize.UI
         static readonly string[] HelperIds = { "sheepdog", "saddlebags", "baabot", "botblades", "silo" };
         static readonly string[] UpgradeIds = { "whetstone", "stitching", "boots", "lanolin", "contract", "press", "truck" };
 
-        static IEnumerable<Item> Items(Tab t, GameState s)
+        // The items ask the state each time, so one list per state is enough.
+        static GameState listedFor;
+        static readonly List<Item>[] listed = new List<Item>[AllTabs.Length];
+
+        static List<Item> Items(Tab t, GameState s)
+        {
+            if (listedFor != s)
+            {
+                foreach (var tab in AllTabs) listed[(int)tab] = new List<Item>(MakeItems(tab, s));
+                listedFor = s;
+            }
+            return listed[(int)t];
+        }
+
+        /// <summary>How many things on a tab you can buy right now.</summary>
+        static int Ready(Tab t, GameState s)
+        {
+            int n = 0;
+            foreach (var it in Items(t, s))
+            {
+                if (it.Locked()) continue;
+                double cost = it.Cost();
+                if (cost >= 0 && s.Coins >= cost) n++;
+            }
+            return n;
+        }
+
+        static IEnumerable<Item> MakeItems(Tab t, GameState s)
         {
             switch (t)
             {
@@ -239,7 +316,9 @@ namespace ShearSize.UI
                             Desc = () => d.Kind == CutKind.Stripe ? $"Cuts {d.WidthMeters:0.#} m stripes" : $"Snips {d.WidthMeters * 100:0} cm at a time",
                             LevelText = () => s.Tool >= k ? (s.Tool == k ? "IN HAND" : "OWNED") : "",
                             Cost = () => s.Tool >= k ? -1 : d.Cost,
-                            LockedBy = () => s.Tool >= k - 1 ? null : "Needs " + ToolCatalog.All[k - 1].Name.ToLowerInvariant(),
+                            Level = () => s.Tool == k ? 2 : s.Tool > k ? 1 : 0,
+                            Locked = () => s.Tool < k - 1,
+                            LockText = () => "Needs " + ToolCatalog.All[k - 1].Name.ToLowerInvariant(),
                             Buy = s.TryBuyNextTool,
                         };
                     }
@@ -252,7 +331,9 @@ namespace ShearSize.UI
                             Desc = () => $"Holds {d.Capacity:0} wool",
                             LevelText = () => s.Carry >= k ? "OWNED" : "",
                             Cost = () => s.Carry >= k ? -1 : d.Cost,
-                            LockedBy = () => s.Carry >= k - 1 ? null : "Needs the " + GameState.Carries[k - 1].Name.ToLowerInvariant(),
+                            Level = () => s.Carry >= k ? 1 : 0,
+                            Locked = () => s.Carry < k - 1,
+                            LockText = () => "Needs the " + GameState.Carries[k - 1].Name.ToLowerInvariant(),
                             Buy = s.TryBuyNextCarry,
                         };
                     }
@@ -270,23 +351,28 @@ namespace ShearSize.UI
                         Desc = () => "Wool sells for x2.75",
                         LevelText = () => s.Baler ? "OWNED" : "",
                         Cost = () => s.Baler ? -1 : GameState.BalerCost,
-                        LockedBy = () => null,
+                        Level = () => s.Baler ? 1 : 0,
+                        Locked = () => false,
+                        LockText = () => "",
                         Buy = s.TryBuyBaler,
                     };
                     foreach (var b in GameState.Buildings)
                     {
                         var d = b;
+                        // GameState.Owns joins this string on every call, too often for every frame.
+                        string owned = "b:" + d.Id, needs = d.Requires == null ? null : "b:" + d.Requires;
                         yield return new Item
                         {
                             Id = d.Id, Icon = BuildingIcon(d.Id), Name = d.Name,
                             Desc = () => d.Id.StartsWith("chute") ? "Slides wool down to the basket"
                                 : d.Id.StartsWith("sweater") ? "Knit a piece of her sweater"
                                 : $"Wool sells for x{d.ValueMultiplier:0.#}",
-                            LevelText = () => s.Owns(d.Id) ? "BUILT" : "",
-                            Cost = () => s.Owns(d.Id) ? -1 : d.Cost,
-                            LockedBy = () => !s.Baler ? "Needs the baler"
-                                : d.Requires != null && !s.Owns(d.Requires) ? "Needs " + Array.Find(GameState.Buildings, x => x.Id == d.Requires).Name.ToLowerInvariant()
-                                : null,
+                            LevelText = () => s.Level(owned) > 0 ? "BUILT" : "",
+                            Cost = () => s.Level(owned) > 0 ? -1 : d.Cost,
+                            // Without the baler everything is locked by it, so the text changes with it.
+                            Level = () => s.Level(owned) > 0 ? 2 : s.Baler ? 1 : 0,
+                            Locked = () => !s.Baler || needs != null && s.Level(needs) <= 0,
+                            LockText = () => !s.Baler ? "Needs the baler" : "Needs " + Array.Find(GameState.Buildings, x => x.Id == d.Requires).Name.ToLowerInvariant(),
                             Buy = () => s.TryBuild(d.Id),
                         };
                     }
@@ -305,7 +391,9 @@ namespace ShearSize.UI
                     : UpgradeDesc.TryGetValue(id, out var d) ? d : "",
                 LevelText = () => s.Maxed(u) ? "MAX" : "LV " + s.Level(id) + " / " + u.Max,
                 Cost = () => s.Maxed(u) ? -1 : s.NextCost(u),
-                LockedBy = () => s.Unlocked(u) ? null : UnlockText.TryGetValue(u.Unlock, out var t) ? t : "Locked",
+                Level = () => s.Level(id),
+                Locked = () => !s.Unlocked(u),
+                LockText = () => UnlockText.TryGetValue(u.Unlock, out var t) ? t : "Locked",
                 Buy = () => s.TryBuyUpgrade(id),
             };
         }
@@ -317,9 +405,7 @@ namespace ShearSize.UI
         public static int AffordableCount(GameState s)
         {
             int n = 0;
-            foreach (Tab t in Enum.GetValues(typeof(Tab)))
-                foreach (var it in Items(t, s))
-                    if (it.LockedBy() == null && it.Cost() >= 0 && s.Coins >= it.Cost()) n++;
+            foreach (var t in AllTabs) n += Ready(t, s);
             return n;
         }
 
