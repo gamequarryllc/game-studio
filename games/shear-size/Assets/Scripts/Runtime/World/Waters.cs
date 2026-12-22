@@ -14,7 +14,7 @@ namespace ShearSize.World
             var v = new List<Vector3>(); var uv = new List<Vector3>(); var t = new List<int>();
             // The brook: a ribbon a little wider than the water, so the banks cut its edge.
             // uv: metres across, metres along, and how fast it runs.
-            const int across = 6; float along = 0f; float lastX = Land.BrookX(-400f);
+            const int across = 8; float along = 0f; float lastX = Land.BrookX(-400f);
             int rows = 0;
             for (float z = -400f; z <= 400f; z += Mathf.Abs(z) < 130f ? 2.5f : 8f, rows++)
             {
@@ -23,7 +23,7 @@ namespace ShearSize.World
                 lastX = x;
                 for (int k = 0; k <= across; k++)
                 {
-                    float a = (k / (float)across - 0.5f) * 9.6f;
+                    float a = (k / (float)across - 0.5f) * 13f;
                     v.Add(new Vector3(x + a, Land.BrookLevel, z)); uv.Add(new Vector3(a, along, 1f));
                     if (rows == 0 || k == 0) continue;
                     int q = v.Count - 1, p = q - across - 1;

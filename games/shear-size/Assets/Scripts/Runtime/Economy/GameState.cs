@@ -33,7 +33,7 @@ namespace ShearSize.Economy
     /// </summary>
     public sealed class GameState
     {
-        public const double TotalWool = 5_430_800;
+        public const double TotalWool = 5_464_500;
         public const double BalerCost = 120;
 
         public static readonly CarryDef[] Carries =

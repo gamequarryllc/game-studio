@@ -246,11 +246,7 @@ namespace ShearSize.World
                     }
                 }
                 if (kind == Land.Edge.Wall)
-                {
-                    Pillar(track, 0f); Pillar(track, track.Length);
-                    track.Spot(track.Length * 0.23f, out var at, out var into);
-                    Put("stile", at.x, at.y, Mathf.Atan2(-into.x, into.y), solid: true);
-                }
+                { Pillar(track, 0f); Pillar(track, track.Length); }
             }
         }
 
@@ -414,14 +410,24 @@ namespace ShearSize.World
             }
             foreach (var (x, z, turn) in new[] { (149f, -64f, 0.4f), (152.5f, -65.6f, 2.2f), (163f, -57f, 1.2f), (160.5f, -54.6f, 3.6f), (150f, -56f, 5f) }) Put("lilies", x, z, turn, drape: false, level: Land.PondLevel);
             for (int k = 0; k < 9; k++) { float a = Rnd(0f, 6.283f); Put("stones", Land.Pond.x + Mathf.Cos(a) * Land.PondSize.x * 1.06f, Land.Pond.y + Mathf.Sin(a) * Land.PondSize.y * 1.06f, Rnd(0f, 6f), Rnd(0.8f, 1.2f)); }
-            // The brook: cobbles on the bends, rushes and flags on the banks, both sides.
-            for (float z = -150f; z < 190f; z += Rnd(2.2f, 5f))
+            // Boulders in the stream, in twos and threes, each trailing broken water.
+            for (float z = -146f; z < 190f; z += Rnd(4f, 9f))
+                for (int k = rng.Next(1, 4); k > 0; k--)
+                {
+                    float at = z + Rnd(-1.6f, 1.6f), x = Land.BrookX(at) + Rnd(-2.4f, 2.4f);
+                    if (Mathf.Abs(at - Land.BridgeZ) < 7f) continue;
+                    // They sit on the bed, a third of the way into it, whatever shows above the water.
+                    int which = rng.Next(3); float size = Rnd(0.75f, 1.35f), tall = which == 1 ? 0.52f : 0.85f;
+                    Put("boulder" + which, x, at, Rnd(0f, 6f), size, drape: false, level: Land.Height(x, at) + 0.18f * tall * size);
+                }
+            // Cobbles on the bends, rushes and flags on the banks, both sides.
+            for (float z = -150f; z < 190f; z += Rnd(1.6f, 3.6f))
             {
-                float side = Rnd(0f, 1f) < 0.6f ? -1f : 1f, r = Rnd(0f, 1f), mid = Land.BrookX(z);
+                float side = Rnd(0f, 1f) < 0.6f ? -1f : 1f, r = Rnd(0f, 1f), edge = Land.BrookX(z) + side * Land.BrookHalf(z, side);
                 if (Mathf.Abs(z - Land.BridgeZ) < 3.4f) continue;
-                if (r < 0.42f) Put("stones", mid + side * Rnd(2.9f, 4.1f), z, Rnd(0f, 6f), Rnd(0.9f, 1.5f));
-                else if (r < 0.70f) Put("reeds" + rng.Next(2), mid + side * Rnd(3.3f, 3.9f), z, 1.571f, Rnd(0.55f, 0.85f));
-                else Put(r < 0.88f ? "rough" : "fern", mid + side * Rnd(4.6f, 5.8f), z, Rnd(0f, 6f), Rnd(0.8f, 1.1f));
+                if (r < 0.42f) Put("stones", edge + side * Rnd(-1.3f, 0.5f), z, Rnd(0f, 6f), Rnd(0.9f, 1.6f));
+                else if (r < 0.70f) Put("reeds" + rng.Next(2), edge + side * Rnd(-0.3f, 0.3f), z, 1.571f, Rnd(0.55f, 0.85f));
+                else Put(r < 0.88f ? "rough" : "fern", edge + side * Rnd(1f, 2.2f), z, Rnd(0f, 6f), Rnd(0.8f, 1.1f));
             }
         }
 

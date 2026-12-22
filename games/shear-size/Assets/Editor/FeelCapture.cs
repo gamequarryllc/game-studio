@@ -87,6 +87,8 @@ namespace ShearSize.EditorTools
             // The lie of the land.
             Shot(world, rt, dir, "21-land-east", new Vector3(134f, 1.65f + ShearSize.World.Land.Height(134f, 62f), 62f), new Vector3(186f, 0f, 60f));
             Shot(world, rt, dir, "21b-land-south", new Vector3(140f, 1.65f + ShearSize.World.Land.Height(140f, -30f), -30f), new Vector3(150f, -1f, -75f));
+            Shot(world, rt, dir, "21k-folded-leg", new Vector3(118f, 1.65f, -62f), new Vector3(86f, 3f, -38f));
+            Shot(world, rt, dir, "21l-field-gate", new Vector3(121f, 1.65f, 67.5f), new Vector3(126f, 0.7f, 72.5f));
             Shot(world, rt, dir, "21c-land-north", new Vector3(128f, 1.65f, 66f), new Vector3(118f, 6f, 130f));
             Shot(world, rt, dir, "21d-knoll", new Vector3(-104f, 1.65f + ShearSize.World.Land.Height(-104f, 30f), 30f), new Vector3(-116f, 6f, 60f));
             Shot(world, rt, dir, "21e-from-knoll", new Vector3(-115f, 1.65f + ShearSize.World.Land.Height(-115f, 58f), 58f), new Vector3(0f, 12f, 0f));
@@ -350,8 +352,6 @@ namespace ShearSize.EditorTools
                 }
                 log.AppendLine($"scenery in view, {name}: {draws} draws, {triangles} triangles");
             }
-            var stile = Scenery.Placed.Find(q => q.name == "stile").at; var before = stile - stile.normalized * 4f; // the farm is round the origin
-            var track = new Vector4(before.x, before.y, stile.x, stile.y);
             Shot(world, rt, dir, "20-wall", Stand(-30f, 112f), Spot(-42f, 118f, 0.8f));
             Shot(world, rt, dir, "20-wall-close", Stand(40f, 121.8f), Spot(38.4f, 125f, 0.6f));
             Shot(world, rt, dir, "20b-hedge", Stand(60f, -86f), Spot(48f, -95f, 1f));
@@ -363,7 +363,6 @@ namespace ShearSize.EditorTools
             Shot(world, rt, dir, "20d-rocks-far", Stand(-92f, 20f), Spot(-116f, 60f, 1f));
             Shot(world, rt, dir, "20e-pond", Stand(145.5f, -47f), Spot(157f, -62f, 0f));
             Shot(world, rt, dir, "20d-stones", new Vector3(98f, Land.Height(98f, -84f) + 1.65f, -84f), Spot(92f, -90f, 0.4f));
-            Shot(world, rt, dir, "20d-stile", Stand(track.x, track.y), Spot(track.z, track.w, 0.8f));
             Shot(world, rt, dir, "20e-brook", Stand(180f, 20f), Spot(188f, -4f, 0f));
             Shot(world, rt, dir, "20f-gorse", Stand(-100f, -70f), Spot(-106f, -79f, 0.6f));
             Shot(world, rt, dir, "20g-whole-farm-from-above", new Vector3(120f, 75f, -150f), new Vector3(20f, 0f, 20f));

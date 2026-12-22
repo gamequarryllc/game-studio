@@ -160,7 +160,7 @@ namespace ShearSize.Wool
                     var region = World.SheepShape.RegionAt(px, pz);
                     // The skin, the deepest wool that part grows (OriginalWool), and a little for the slope.
                     if (region != World.SheepShape.Region.None)
-                        t = Mathf.Max(t, World.SheepShape.Skin(px, pz) + (region == World.SheepShape.Region.Body ? 8f : 1.6f));
+                        t = Mathf.Max(t, World.SheepShape.Skin(px, pz) + (region == World.SheepShape.Region.Body ? 8f : 2.8f));
                 }
                 tops[j * TopW + i] = t;
             }
