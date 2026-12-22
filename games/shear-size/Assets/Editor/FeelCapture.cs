@@ -247,6 +247,7 @@ namespace ShearSize.EditorTools
             // The flock from among them, from the camp, and the rooks over the far pasture.
             Shot(world, rt, dir, "17-flock-near", new Vector3(125.5f, 1.3f, 39.2f), new Vector3(130.5f, 0.5f, 42.2f));
             Shot(world, rt, dir, "17b-flock-far", new Vector3(121.5f, 1.65f, 55f), new Vector3(131f, 1.2f, 41f));
+            EweShots(world, rt, dir);
             // The open meadow at each graphics level.
             Shot(world, rt, dir, "18-meadow-high", new Vector3(121.5f, 1.65f, 55f), new Vector3(131f, 1.2f, 41f));
             var two = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 2 };
@@ -409,6 +410,46 @@ namespace ShearSize.EditorTools
             File.WriteAllText(Path.Combine(dir, "capture.txt"), log.ToString());
             Debug.Log("[capture]\n" + log);
             Object.DestroyImmediate(world.gameObject);
+        }
+
+        /// <summary>
+        /// One ewe at a time, on the level ground before the giant's nose: a walk and a trot as strips of eight moments
+        /// of one stride (the grass put away, so the feet show), then close up from the side, looking at you, and grazing.
+        /// </summary>
+        static void EweShots(WorldBuilder world, RenderTexture rt, string dir)
+        {
+            if (Only != null && !System.Array.Exists(Only, o => o.StartsWith("17"))) return;
+            var grass = Object.FindFirstObjectByType<Grass>();
+            var shown = new List<GameObject>();
+            void Clear() { foreach (var g in shown) Object.DestroyImmediate(g); shown.Clear(); }
+            void Close(string name, float fov, Vector3 eye, Vector3 at)
+            {
+                float was = world.Camera.fieldOfView; world.Camera.fieldOfView = fov;
+                Shot(world, rt, dir, name, eye, at);
+                world.Camera.fieldOfView = was;
+            }
+            void Strip(string name, Flock.Showing what, float stride)
+            {
+                for (int k = 0; k < 8; k++)
+                    shown.Add(Flock.Display(world.transform, new Vector2(137.2f - (k % 4) * 1.75f, k < 4 ? 19.5f : 23.5f), 270f, what, stride * (3f + k / 8f)));
+                if (grass != null) grass.gameObject.SetActive(false);
+                Close(name, 11.5f, new Vector3(134.5f, 6.2f, 38f), new Vector3(134.5f, 0.42f, 21.6f));
+                if (grass != null) grass.gameObject.SetActive(true);
+                Clear();
+            }
+            Strip("17d-ewe-walk", Flock.Showing.Walk, 0.931f);
+            Strip("17d2-ewe-trot", Flock.Showing.Trot, 0.578f);
+            shown.Add(Flock.Display(world.transform, new Vector2(135f, 21f), 270f, Flock.Showing.Walk, 3.1f));
+            Close("17e-ewe-side", 27f, new Vector3(135.0f, 1.15f, 24.0f), new Vector3(134.9f, 0.5f, 21f));
+            Clear();
+            shown.Add(Flock.Display(world.transform, new Vector2(135f, 21f), 320f, Flock.Showing.Look, 2f, 45f));
+            Close("17f-ewe-looking", 27f, new Vector3(135.3f, 1.5f, 24.0f), new Vector3(134.9f, 0.55f, 21f));
+            Close("17f2-ewe-face", 22f, new Vector3(134.9f, 1.15f, 22.9f), new Vector3(134.72f, 0.86f, 21.4f));
+            Clear();
+            shown.Add(Flock.Display(world.transform, new Vector2(135f, 21f), 300f, Flock.Showing.Graze, 4f));
+            shown.Add(Flock.Display(world.transform, new Vector2(133.2f, 19.4f), 75f, Flock.Showing.Graze, 5.2f));
+            Close("17g-ewe-grazing", 36f, new Vector3(134.6f, 1.4f, 24.2f), new Vector3(134.4f, 0.4f, 20.8f));
+            Clear();
         }
 
         /// <summary>

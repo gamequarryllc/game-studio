@@ -575,7 +575,7 @@ namespace ShearSize.World
         {
             // Scale cues (art direction v1): field fence and gate, the fence the sheep lay
             // down on, a stepladder against the hoof, and a flock of ordinary sheep.
-            Model("Fence"); Model("Ladder"); Model("Flock"); Model("Trees", "Tree");
+            Model("Fence"); Model("Ladder"); Model("Trees", "Tree");
             CampDressing.Build(transform); // the shepherd's camp and its oak (campdressing.py, trees.py)
             var horns = Model("Horns"); // horns.py: the breed's spiral horns at the poll
             if (horns != null)
