@@ -186,7 +186,7 @@ namespace ShearSize.UI
                 bool can = locked == null && !owned && State.Coins >= cost;
                 c.Level.text = locked != null ? "LOCKED" : it.LevelText();
                 c.Desc.text = locked ?? it.Desc();
-                c.Icon.color = c.Icon.texture == null ? new Color(1, 1, 1, 0) : locked != null ? new Color(0, 0, 0, 0.75f) : Color.white;
+                c.Icon.color = c.Icon.texture == null ? new Color(1, 1, 1, 0) : locked != null ? new Color(0.45f, 0.43f, 0.40f, 0.85f) : Color.white;
                 c.Name.color = locked != null ? Style.Muted : Style.Cream;
                 c.Bg.color = can ? new Color(0.30f, 0.69f, 0.31f, 0.16f) : locked != null ? new Color(1, 1, 1, 0.03f) : new Color(1, 1, 1, 0.07f);
                 c.Btn.gameObject.SetActive(!owned && locked == null);

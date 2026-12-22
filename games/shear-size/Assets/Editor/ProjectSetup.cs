@@ -42,8 +42,9 @@ namespace ShearSize.EditorTools
             {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 if (!(AssetImporter.GetAtPath(path) is TextureImporter ti)) continue;
-                if (ti.alphaIsTransparency && !ti.mipmapEnabled && ti.wrapMode == TextureWrapMode.Clamp) continue;
+                if (ti.textureShape == TextureImporterShape.Texture2D && ti.alphaIsTransparency && !ti.mipmapEnabled && ti.wrapMode == TextureWrapMode.Clamp) continue;
                 ti.textureType = TextureImporterType.Default;
+                ti.textureShape = TextureImporterShape.Texture2D; // the HDRI setup leaves new PNGs importing as cube maps
                 ti.alphaIsTransparency = true; ti.mipmapEnabled = false;
                 ti.wrapMode = TextureWrapMode.Clamp; ti.filterMode = FilterMode.Bilinear;
                 ti.textureCompression = TextureImporterCompression.Uncompressed;
@@ -82,6 +83,7 @@ namespace ShearSize.EditorTools
                 iconImporter.mipmapEnabled = false;
                 iconImporter.npotScale = TextureImporterNPOTScale.None;
                 iconImporter.alphaSource = TextureImporterAlphaSource.None;
+                iconImporter.textureShape = TextureImporterShape.Texture2D;
                 iconImporter.SaveAndReimport();
                 var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
                 PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
