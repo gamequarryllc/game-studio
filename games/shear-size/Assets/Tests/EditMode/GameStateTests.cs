@@ -126,6 +126,65 @@ namespace ShearSize.Tests
             Assert.AreEqual(2.5 * before, s.ValuePerWool, 1e-9);
         }
 
+        /// <summary>Coins a second with plenty of wool waiting, over 50 trucks.</summary>
+        static double Income(int press, int truck)
+        {
+            var s = new GameState { Baler = true, Pile = 1e12 };
+            s.Levels["press"] = press; s.Levels["truck"] = truck;
+            for (int i = 0; i < 80; i++) s.Tick(0.1f);   // the first truck fills the press's stock
+            double before = s.Coins;
+            for (int i = 0; i < 4000; i++) s.Tick(0.1f);
+            return (s.Coins - before) / 400.0;
+        }
+
+        [Test]
+        public void PressAndTruckEachRaiseIncomeFromEqualLevels()
+        {
+            var log = new System.Text.StringBuilder();
+            for (int level = 0; level < 16; level++)
+            {
+                double both = Income(level, level), press = Income(level + 1, level), truck = Income(level, level + 1);
+                log.AppendLine($"level {level}: {both:F1} coins/s, press +1 {press / both - 1:P1}, truck +1 {truck / both - 1:P1}");
+                Assert.Greater(press, both * 1.1, $"press from level {level}");
+                Assert.Greater(truck, both * 1.1, $"truck from level {level}");
+                Assert.Greater(Income(level + 1, level + 1), System.Math.Max(press, truck) * 1.1, $"both from level {level}");
+            }
+            TestContext.WriteLine(log.ToString());
+        }
+
+        [Test]
+        public void EveryWoolIsPaidOnceAtFullValue()
+        {
+            var s = new GameState { Baler = true };
+            for (int i = 0; i < 300; i++) s.DumpOne();
+            for (int i = 0; i < 1200; i++) s.Tick(0.1f);
+            Assert.AreEqual(300 * s.ValuePerWool, s.Coins, 1e-6);
+            Assert.AreEqual(0, s.Pile + s.Pressed, 1e-9);
+        }
+
+        [Test]
+        public void ADogsLoadOnItsWayIsPaidInAfterALoad()
+        {
+            var s = new GameState { Baler = true, Pile = 10, InTransit = 60 };
+            var ms = new System.IO.MemoryStream();
+            s.Write(new System.IO.BinaryWriter(ms)); ms.Position = 0;
+            var r = GameState.Read(new System.IO.BinaryReader(ms));
+            r.LandInTransit(); r.LandInTransit();
+            Assert.AreEqual(70, r.Pile, "once");
+            Assert.AreEqual(0, r.InTransit);
+        }
+
+        [Test]
+        public void TheEndingStaysUnansweredUntilThePlayerAnswers()
+        {
+            var s = new GameState();
+            Assert.IsFalse(s.EndingSeen);
+            s.MarkEndingShown();
+            Assert.IsTrue(s.EndingSeen); Assert.IsTrue(s.EndingUnanswered);
+            s.MarkEnded();
+            Assert.IsTrue(s.EndingSeen); Assert.IsFalse(s.EndingUnanswered);
+        }
+
         [Test]
         public void AwayHaulIsFortyPercentOfTheBotsCappedBySilo()
         {
