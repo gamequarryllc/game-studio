@@ -260,20 +260,20 @@ namespace ShearSize.World
             int x0 = -94, x1 = 122, z0 = -66, z1 = 66;
             int nx = (int)((x1 - x0) / step) + 1, nz = (int)((z1 - z0) / step) + 1;
             var v = new Vector3[nx * nz];
-            var uv = new Vector2[nx * nz]; // x: original wool depth, so the shader can sink shorn spots
+            var uv = new Vector2[nx * nz]; // x: drawn wool depth, so the shader can sink shorn spots; y: the lumps in it
             for (int j = 0; j < nz; j++)
             for (int i = 0; i < nx; i++)
             {
                 float x = x0 + i * step, z = z0 + j * step;
                 float skin = SheepShape.Skin(x, z);
                 float wool = SheepShape.OriginalWool(x, z);
-                float h = skin + wool;
+                float h = skin + wool, flat = h;
                 // Lumpy outline at metre scale so the silhouette is not a smooth dome.
                 if (wool > 0.2f) h += wool * 0.22f * (Mathf.PerlinNoise(x * 0.23f + 5f, z * 0.23f + 9f) - 0.5f)
                                    + wool * 0.1f * (Mathf.PerlinNoise(x * 0.9f + 1f, z * 0.9f + 3f) - 0.5f);
                 if (h < 0.02f) h = -0.05f;
                 v[j * nx + i] = new Vector3(x, h, z);
-                uv[j * nx + i] = new Vector2(Mathf.Max(0f, h - skin), 0f);
+                uv[j * nx + i] = new Vector2(Mathf.Max(0f, h - skin), h > 0f ? h - flat : 0f);
             }
             var tris = new System.Collections.Generic.List<int>();
             for (int j = 0; j < nz - 1; j++)

@@ -65,6 +65,76 @@ float FleeceFarTone(float lumps, float dist)
     return lerp(1.0, lerp(0.84, 1.06, smoothstep(0.45, 0.8, lumps)), far);
 }
 
+// ---- the fleece from afar: cauliflower ------------------------------------
+
+float3 FleeceHash33(float3 p)
+{
+    p = frac(p * float3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yxz + 33.33);
+    return frac((p.xxy + p.yxx) * p.zyx);
+}
+
+// Rounded bumps with sharp creases between them (nearest of 8 jittered points).
+// Returns 1 on top of a bump, 0 deep in a crease; g is its slope per metre.
+float FleeceBillow(float3 p, float size, out float3 g)
+{
+    float3 q = p / size, b = floor(q - 0.5);
+    float best = 9.0; float3 bd = 0;
+    for (int k = 0; k < 8; k++)
+    {
+        float3 c = b + float3(k & 1, (k >> 1) & 1, (k >> 2) & 1);
+        float3 d = q - (c + 0.5 + (FleeceHash33(c) - 0.5) * 0.7);
+        float d2 = dot(d, d);
+        if (d2 < best) { best = d2; bd = d; }
+    }
+    g = -2.0 * bd / (0.65 * size);
+    return saturate(1.0 - best / 0.65);
+}
+
+// Lumps at 0.6, 2.5 and 9 m, each fading out before it shrinks to a few pixels.
+// Bends the normal and returns the crevice tone: 1 on the lumps, 0.55 deep between.
+float FleeceFarSurface(float3 p, inout float3 n, float dist)
+{
+    float w1 = 1.0 - smoothstep(50.0, 130.0, dist), w2 = 1.0 - smoothstep(220.0, 450.0, dist);
+    // A slow warp, so the lumps do not sit on a grid.
+    float3 q = p + (FleeceNoise3(p * 0.8) - 0.5) * 0.5;
+    float3 g1 = 0, g2, g3;
+    float h1 = 0;
+    [branch] if (w1 > 0.0) // most of the body is too far away to need the finest lumps
+    {
+        q += (float3(FleeceNoise3(p * 3.1), FleeceNoise3(p * 3.1 + 17.0), FleeceNoise3(p * 3.1 + 43.0)) - 0.5) * 0.28 * w1;
+        h1 = FleeceBillow(q, 0.6, g1);
+    }
+    float h2 = FleeceBillow(q + 7.3, 2.5, g2);
+    float h3 = FleeceBillow(q + 31.7, 9.0, g3);
+    float3 g = g1 * 0.07 * w1 + g2 * 0.30 * w2 + g3 * 0.80;
+    g -= n * dot(g, n);
+    n = normalize(n - g);
+    float c1 = lerp(0.25, 1.0 - smoothstep(0.0, 0.55, h1), w1);
+    float c2 = lerp(0.25, 1.0 - smoothstep(0.0, 0.55, h2), w2);
+    float c3 = 1.0 - smoothstep(0.0, 0.5, h3);
+    return 1.0 - 0.45 * saturate(0.45 * c1 + 0.6 * c2 + 0.35 * c3);
+}
+
+// Weathering: broad dingy patches, 0 clean to 1 stained.
+float FleeceMottle(float3 p)
+{
+    return smoothstep(0.35, 0.75, FleeceNoise3(p * 0.45 + 3.0) * 0.55 + FleeceNoise3(p * 0.13 + 9.0) * 0.45);
+}
+
+// Light on uncut fleece without shells. The locks shade each other, so a fleece
+// returns far less light than a smooth wall of the same colour would.
+// Used by FleeceFar and by the near wool's base, so the two cannot drift apart.
+#define FLEECE_SELF_SHADE 0.42
+float3 FleeceFarLit(float3 albedo, float3 n, float3 V, float3 lightDir, float3 light, float3 ambient, float crevice)
+{
+    float wrapped = saturate((dot(n, lightDir) + 0.5) / 1.5);
+    float rim = pow(1.0 - saturate(dot(n, V)), 3.0);
+    float back = pow(saturate(dot(V, -lightDir)), 3.0) * 0.25;
+    float3 col = albedo * (light * (wrapped + back) + ambient) * FLEECE_SELF_SHADE * crevice;
+    return col + albedo * light * rim * wrapped * 0.22; // soft sun-tinted edge
+}
+
 // Cloud shadows (art direction v1, section 3): 60-120 m patches drifting at 3 m/s
 // across fleece and meadow, the cheapest "this is a mountain" cue there is.
 // 1 in sun, down to 0.45 under a cloud.
