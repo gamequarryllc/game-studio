@@ -23,6 +23,8 @@ namespace ShearSize.UI
         public PlayerController Player;
         public Camera Cam;
         public System.Action Bought;
+        /// <summary>Per-part progress for the shorn bar; without it the bar shows the whole sheep.</summary>
+        public ShearSize.World.PartTracker Parts;
         /// <summary>Screenshots only: a normalised safe area to lay out in (an iPhone's notch and home bar).</summary>
         public static UnityEngine.Rect? SafeOverride;
 
@@ -32,13 +34,14 @@ namespace ShearSize.UI
         public SettingsScreen Settings { get; private set; }
 
         RectTransform safe, popups, stick, stickKnob, marker, prompt, goalCard, bagPanel, banner;
-        Text coins, shornText, bagText, goalName, goalCost, goalAction, toolName, promptText, markerText, bannerText, badgeText;
+        Text coins, shornText, shornPct, wholeText, bagText, goalName, goalCost, goalAction, toolName, promptText, markerText, bannerText, badgeText;
         Image shornFill, bagFill, goalFill, goalBg, reticle, reticleShade, badge, markerArrow;
         RawImage goalIcon, toolIcon;
         Style.Pop coinPop, bagShake;
         Style.Pulse shopPulse, goalPulse;
         float shownCoins, bannerAge = 99f, sinceMoved, walked, fullFor;
         int lastTool = -1, lastAffordable, affordableCache;
+        int shownPart = -1, shownPctKey = -1, shownWholeKey = -1;
         float affordTimer;
         static readonly System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult> hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
 
@@ -98,12 +101,16 @@ namespace ShearSize.UI
             coins = Style.Text("Coins", coinPill, 26, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(44 + 56, 1), new Vector2(112, 34), Style.Cream);
             coinPop = coinPill.gameObject.AddComponent<Style.Pop>();
 
-            var shorn = Style.Rect("Shorn", safe, tl, new Vector2(16 + 80, -60 - 12), new Vector2(160, 24));
+            // The part being worked on ("LEFT FORELEG 34%") with its own fill, the whole sheep small under it.
+            var shorn = Style.Rect("Shorn", safe, tl, new Vector2(16 + 90, -60 - 19), new Vector2(180, 38));
             Style.PanelOn(shorn, Style.PanelFill, false);
-            shornText = Style.Text("Label", shorn, 13, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(10 + 70, 2), new Vector2(140, 18), Style.Cream);
-            Style.Image("Track", shorn, new Vector2(0.5f, 0), new Vector2(0, 5), new Vector2(142, 3), Style.Square, new Color(1, 1, 1, 0.18f));
-            shornFill = Style.Image("Fill", shorn, new Vector2(0.5f, 0), new Vector2(0, 5), new Vector2(142, 3), Style.Square, Style.Gold);
+            shornText = Style.Text("Label", shorn, 13, TextAnchor.MiddleLeft, tl, new Vector2(10 + 60, -11), new Vector2(120, 18), Style.Cream);
+            shornText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            shornPct = Style.Text("Percent", shorn, 14, TextAnchor.MiddleRight, tr, new Vector2(-10 - 25, -11), new Vector2(50, 18), Style.Gold);
+            Style.Image("Track", shorn, new Vector2(0.5f, 1), new Vector2(0, -23), new Vector2(162, 4), Style.Square, new Color(1, 1, 1, 0.18f));
+            shornFill = Style.Image("Fill", shorn, new Vector2(0.5f, 1), new Vector2(0, -23), new Vector2(162, 4), Style.Square, Style.Gold);
             shornFill.type = Image.Type.Filled; shornFill.fillMethod = Image.FillMethod.Horizontal;
+            wholeText = Style.Text("Whole", shorn, 10, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(10 + 80, 7), new Vector2(160, 12), Style.Muted, false);
 
             // Top right: shop button with its badge, settings beside it.
             var shopBtn = Style.Button("ShopButton", safe, tr, new Vector2(-16 - 32, -14 - 32), new Vector2(64, 64), null, Style.PanelFill, () => Shop.Open());
@@ -217,9 +224,7 @@ namespace ShearSize.UI
             shownCoins = target < shownCoins ? target : Mathf.MoveTowards(shownCoins, target, Mathf.Max(20f, (target - shownCoins) * 8f) * dt);
             coins.text = Format(shownCoins);
 
-            double shornPct = 100.0 - State.WoollyPercent;
-            shornText.text = "SHEEP " + (shornPct < 10 ? shornPct.ToString("F2") : shornPct.ToString("F1")) + "% SHORN";
-            shornFill.fillAmount = Mathf.Clamp01((float)(shornPct / 100.0));
+            RefreshShorn(dt);
 
             // Bag.
             int carry = Mathf.FloorToInt(Cutter.Carry + 0.001f);
@@ -293,6 +298,45 @@ namespace ShearSize.UI
                 if (bannerAge >= 2f) banner.gameObject.SetActive(false);
             }
         }
+
+        /// <summary>
+        /// The shorn bar: the part under the reticle (or nearest the feet) and how far it is
+        /// to done, then the whole sheep. Texts change only when what they show changes.
+        /// </summary>
+        void RefreshShorn(float dt)
+        {
+            double wholePct = 100.0 - State.WoollyPercent;
+            int wholeKey = (int)System.Math.Floor(wholePct * 100.0);
+            bool parts = Parts != null && Parts.Ready;
+            if (!parts)
+            {
+                if (shownPart != 0) { shownPart = 0; shornText.text = "WHOLE SHEEP"; wholeText.text = ""; shownPctKey = shownWholeKey = -1; shornFill.color = Style.Gold; }
+                if (wholeKey != shownPctKey) { shownPctKey = wholeKey; shornPct.text = WholePct(wholePct); }
+                shornFill.fillAmount = Mathf.Clamp01((float)(wholePct / 100.0));
+                return;
+            }
+            var feet = Player != null ? Player.Feet : Cutter.Target;
+            var part = Parts.UpdateFocus(Cutter.HasTarget, Cutter.Target, feet, dt);
+            bool done = Parts.IsDone(part);
+            float progress = Parts.Progress(part);
+            if ((int)part != shownPart)
+            {
+                shownPart = (int)part; shownPctKey = -1;
+                shornText.text = ShearSize.World.BodyParts.Name(part);
+            }
+            float pct = progress * 100f;
+            int pctKey = done ? 10000 : Mathf.Min(Mathf.FloorToInt(pct * 10f), 999);
+            if (pctKey != shownPctKey)
+            {
+                shownPctKey = pctKey;
+                shornPct.text = done ? "100%" : pct < 10f ? (pctKey / 10f).ToString("F1") + "%" : (pctKey / 10) + "%";
+                shornFill.color = done ? Style.Go : Style.Gold;
+            }
+            shornFill.fillAmount = progress;
+            if (wholeKey != shownWholeKey) { shownWholeKey = wholeKey; wholeText.text = "WHOLE SHEEP " + WholePct(wholePct); }
+        }
+
+        static string WholePct(double pct) => (pct < 10 ? pct.ToString("F2") : pct.ToString("F1")) + "%";
 
         void UpdateStick(float dt)
         {
