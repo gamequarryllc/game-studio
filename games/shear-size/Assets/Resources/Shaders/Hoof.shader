@@ -1,13 +1,13 @@
 // The giant cloven hoof: dark horn with grey-amber streaks running down the wall,
 // growth rings every 25 cm, a matte band at the hairline, mud and grass stain on
 // the lowest 60 cm, and a dark cleft. Vertex colour R = height (0-1 over 3.2 m),
-// G = cleft cavity (from tools/blender/hoof.py).
+// G = cleft cavity, B = the worn rim at the ground (from tools/blender/hoof.py).
 Shader "ShearSize/Hoof"
 {
     Properties
     {
-        _HornColor ("Horn", Color) = (0.034, 0.027, 0.021, 1)
-        _StreakColor ("Streak", Color) = (0.117, 0.088, 0.054, 1)
+        _HornColor ("Horn", Color) = (0.062, 0.052, 0.042, 1)
+        _StreakColor ("Streak", Color) = (0.19, 0.155, 0.11, 1)
         _MudColor ("Mud", Color) = (0.075, 0.06, 0.04, 1)
         _Smoothness ("Smoothness", Float) = 0.38
     }
@@ -69,18 +69,22 @@ Shader "ShearSize/Hoof"
                 float3 n = normalize(i.normalWS);
                 float h = p.y; // metres above the meadow
                 // Streaks: noise stretched 12x along the height, so it runs down the wall.
-                float3 q = float3(p.x * 2.2, p.y * 0.18, p.z * 2.2);
+                // Turned off the axes and bent, or the noise grid shows as plaid.
+                float2 r = float2(p.x * 0.8 - p.z * 0.6, p.x * 0.6 + p.z * 0.8) + (float2(FleeceNoise3(p * 0.9 + 60.0), FleeceNoise3(p * 0.9 + 80.0)) - 0.5) * 0.9;
+                float3 q = float3(r.x * 2.2, p.y * 0.18 + r.y * 0.07, r.y * 2.2);
                 float streak = FleeceNoise3(q) * 0.65 + FleeceNoise3(q * 3.1 + 7.0) * 0.35;
-                streak = smoothstep(0.45, 0.85, streak);
-                float3 albedo = lerp(_HornColor.rgb, _StreakColor.rgb, streak * 0.8);
-                // Growth rings every 25 cm, slightly wavy.
-                float ringPhase = h / 0.25 + 0.4 * FleeceNoise3(p * 0.7);
-                float ring = pow(abs(sin(ringPhase * 3.14159)), 6.0);
-                albedo *= lerp(1.0, 0.78, ring);
+                streak = smoothstep(0.35, 0.95, streak);
+                float3 albedo = lerp(_HornColor.rgb, _StreakColor.rgb, streak * 0.45);
+                // Growth rings along the modelled ridges (hoof.py), climbing from toe to heel, uneven.
+                float ringPhase = (h + 0.22 * (p.x - 112.4)) / 0.24 + 0.9 * FleeceNoise3(p * 0.7);
+                float ring = pow(abs(sin(ringPhase * 3.14159)), 3.0) * lerp(0.4, 1.0, FleeceNoise3(p * 1.3 + 40.0));
+                albedo *= 1.45 * lerp(1.0, 0.6, ring);
                 float smooth = _Smoothness * lerp(1.0, 0.75, ring);
                 // Matte, lighter band at the hairline (top of the wall).
-                float hair = smoothstep(0.82, 0.97, i.color.r);
-                albedo = lerp(albedo, albedo * 1.6 + 0.01, hair);
+                // Short hair grows down over the coronet, ragged at its edge.
+                float strand = FleeceNoise3(float3(p.x * 13.0, p.y * 1.5, p.z * 13.0));
+                float hair = smoothstep(0.80, 0.86, i.color.r + (strand - 0.5) * 0.16);
+                albedo = lerp(albedo, float3(0.105, 0.085, 0.062) * lerp(0.5, 1.3, strand), hair);
                 smooth *= 1.0 - 0.7 * hair;
                 // Mud and grass stain on the lowest 60 cm, patchy.
                 float mudN = FleeceNoise3(p * 1.7);
@@ -89,7 +93,18 @@ Shader "ShearSize/Hoof"
                 albedo = lerp(albedo, _MudColor.rgb, mud * 0.85);
                 albedo = lerp(albedo, float3(0.05, 0.065, 0.025), grass * 0.6);
                 smooth *= 1.0 - 0.8 * mud;
-                float occlusion = 1.0 - 0.7 * i.color.g;
+                // The rim: darker horn, split by cracks that run up from the ground, pale where chipped.
+                float rim = i.color.b;
+                float around = FleeceNoise3(float3(p.x * 2.6, p.y * 0.35, p.z * 2.6) + 31.0);
+                float crack = 1.0 - smoothstep(0.0, 0.05, abs(around - 0.5));
+                crack *= 1.0 - smoothstep(0.5, 1.7, h + 0.9 * FleeceNoise3(p * 0.9 + 5.0));
+                albedo *= lerp(1.0, 0.32, rim);
+                albedo = lerp(albedo, float3(0.085, 0.07, 0.054), smoothstep(0.55, 0.85, FleeceNoise3(p * 9.0 + 13.0)) * rim * 0.5);
+                albedo *= 1.0 - 0.75 * crack;
+                float scuff = smoothstep(0.35, 0.95, FleeceNoise3(float3(p.x * 9.0, p.y * 1.6, p.z * 9.0) + 3.0)) * smoothstep(0.45, 0.7, FleeceNoise3(p * 0.9 + 8.0));
+                albedo *= 1.0 + 0.45 * scuff * (1.0 - hair);
+                smooth *= 1.0 - 0.6 * max(crack, scuff);
+                float occlusion = 1.0 - 0.8 * i.color.g;
                 // Bump from the streak noise so the wall isn't plastic-smooth.
                 float e = 0.03;
                 float b0 = FleeceNoise3(q * 4.0);

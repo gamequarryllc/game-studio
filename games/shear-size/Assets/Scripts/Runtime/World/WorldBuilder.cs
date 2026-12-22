@@ -58,19 +58,20 @@ namespace ShearSize.World
             Sun = sunGo.AddComponent<Light>();
             Sun.type = LightType.Directional;
             Sun.color = new Color(1f, 0.851f, 0.659f); // #FFD9A8
-            Sun.intensity = 1.8f;
+            Sun.intensity = 2.15f;
             Sun.shadows = LightShadows.Soft;
             Sun.shadowStrength = 0.8f;
             RenderSettings.sun = Sun;
 
+            Shader.SetGlobalVector("_SkySunDir", -SunForward.normalized);
             var sky = Resources.Load<Material>("Materials/Sky");
             if (sky != null) RenderSettings.skybox = sky;
             RenderSettings.ambientMode = AmbientMode.Skybox;
-            RenderSettings.ambientIntensity = 1.1f;
+            RenderSettings.ambientIntensity = 1.3f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Exponential;
             RenderSettings.fogDensity = 0.0006f; // aerial perspective: soft, but the hills stay green pasture
-            RenderSettings.fogColor = new Color(0.70f, 0.76f, 0.74f);
+            RenderSettings.fogColor = new Color(0.74f, 0.80f, 0.78f);
             DynamicGI.UpdateEnvironment();
 
             var profile = Resources.Load<VolumeProfile>("Settings/Post");
@@ -388,7 +389,12 @@ namespace ShearSize.World
             // Scale cues (art direction v1): field fence and gate, the fence the sheep lay
             // down on, a stepladder against the hoof, and a flock of ordinary sheep.
             Model("Fence"); Model("Ladder"); Model("Flock"); Model("Trees", "Tree");
-            Model("Horns"); // horns.py: the breed's spiral horns at the poll
+            var horns = Model("Horns"); // horns.py: the breed's spiral horns at the poll
+            if (horns != null)
+            {
+                var smooth = new MaterialPropertyBlock(); smooth.SetFloat("_Grain", 0.12f); // horn, not sawn timber
+                horns.GetComponent<Renderer>().SetPropertyBlock(smooth);
+            }
             var wicker = Resources.Load<Material>("Materials/Wicker");
             // Basket at the dump point (camp.py), a plain cylinder if the model is missing.
             if (Model("Basket") != null) return;

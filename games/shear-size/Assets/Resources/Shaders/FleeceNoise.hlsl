@@ -97,23 +97,30 @@ float FleeceFarSurface(float3 p, inout float3 n, float dist)
 {
     float w1 = 1.0 - smoothstep(50.0, 130.0, dist), w2 = 1.0 - smoothstep(220.0, 450.0, dist);
     // A slow warp, so the lumps do not sit on a grid.
-    float3 q = p + (FleeceNoise3(p * 0.8) - 0.5) * 0.5;
+    float3 q = p + (float3(FleeceNoise3(p * 0.8), FleeceNoise3(p * 0.8 + 21.0), FleeceNoise3(p * 0.8 + 57.0)) - 0.5) * 0.9;
     float3 g1 = 0, g2, g3;
-    float h1 = 0;
+    float h1 = 0, fibre = 0.5;
     [branch] if (w1 > 0.0) // most of the body is too far away to need the finest lumps
     {
-        q += (float3(FleeceNoise3(p * 3.1), FleeceNoise3(p * 3.1 + 17.0), FleeceNoise3(p * 3.1 + 43.0)) - 0.5) * 0.28 * w1;
-        h1 = FleeceBillow(q, 0.6, g1);
+        // Locks: they hang, so they are longer than wide, and ragged at the edges. Even
+        // round cells here read as cobblestones.
+        float3 ragged = float3(FleeceNoise3(p * 3.1), FleeceNoise3(p * 3.1 + 17.0), FleeceNoise3(p * 3.1 + 43.0)) - 0.5;
+        q += ragged * 0.55 * w1;
+        h1 = FleeceBillow(q * float3(1.0, 0.45, 1.0) + ragged.zxy * 0.35, 0.6, g1);
+        // Fibres along the lock, bent by the same raggedness.
+        float3 s = (p + ragged * 0.22) * float3(11.0, 2.4, 11.0);
+        float fine = 1.0 - smoothstep(10.0, 34.0, dist);
+        fibre = lerp(0.5, FleeceNoise3(s) * 0.6 + FleeceNoise3(s * 2.3 + 11.0) * 0.4, fine);
     }
     float h2 = FleeceBillow(q + 7.3, 2.5, g2);
     float h3 = FleeceBillow(q + 31.7, 9.0, g3);
-    float3 g = g1 * 0.07 * w1 + g2 * 0.30 * w2 + g3 * 0.80;
+    float3 g = g1 * 0.045 * w1 + g2 * 0.30 * w2 + g3 * 0.80;
     g -= n * dot(g, n);
     n = normalize(n - g);
-    float c1 = lerp(0.25, 1.0 - smoothstep(0.0, 0.55, h1), w1);
+    float c1 = lerp(0.25, (1.0 - smoothstep(0.0, 0.7, h1)) * 0.7, w1);
     float c2 = lerp(0.25, 1.0 - smoothstep(0.0, 0.55, h2), w2);
     float c3 = 1.0 - smoothstep(0.0, 0.5, h3);
-    return 1.0 - 0.45 * saturate(0.45 * c1 + 0.6 * c2 + 0.35 * c3);
+    return (1.0 - 0.45 * saturate(0.45 * c1 + 0.6 * c2 + 0.35 * c3)) * lerp(0.72, 1.28, fibre);
 }
 
 // Weathering: broad dingy patches, 0 clean to 1 stained.

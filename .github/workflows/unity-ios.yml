@@ -95,18 +95,6 @@ jobs:
           key: unity-library-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('games/shear-size/Packages/manifest.json', 'games/shear-size/ProjectSettings/ProjectVersion.txt') }}
           restore-keys: unity-library-${{ runner.os }}-${{ runner.arch }}-
 
-      # CC0 sky from Poly Haven. Fetched here because it is large and not ours to
-      # keep in git; the project falls back to a procedural sky without it.
-      - name: Download the sky
-        run: |
-          d="$PROJECT/Assets/ThirdParty/HDRI"; mkdir -p "$d"
-          for slug in belfast_sunset_puresky kloofendal_48d_partly_cloudy_puresky kloppenheim_06_puresky; do
-            if curl -fsSL --retry 3 -o "$d/sky.hdr" "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/${slug}_2k.hdr"; then
-              echo "sky: $slug ($(du -h "$d/sky.hdr" | cut -f1))"; break
-            fi
-            echo "no $slug"; rm -f "$d/sky.hdr"
-          done
-
       - name: Download the meadow textures
         run: |
           # CC0 ground textures from Poly Haven, 1k. Preferred slugs first; if one is gone,

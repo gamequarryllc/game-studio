@@ -50,6 +50,32 @@ Shader "ShearSize/Meadow"
             TEXTURE2D(_GroundMask); SAMPLER(sampler_GroundMask);
             float4 _GroundMaskRect; // x0, z0, 1/width, 1/depth
 
+            // The factory buildings (Factory.cs): x, z, half width, half depth; height, 0 where not built.
+            float4 _YardBox[5];
+            float4 _YardTop[5];
+
+            // x: sunlight past the buildings, y: sky light beside them, z: trodden yard.
+            float3 Yards(float2 xz, float3 sun)
+            {
+                float3 r = float3(1, 1, 0);
+                for (int k = 0; k < 5; k++)
+                {
+                    float top = _YardTop[k].x;
+                    if (top <= 0.0) continue;
+                    float2 c = xz - _YardBox[k].xy, h = _YardBox[k].zw;
+                    float2 q = abs(c) - h;
+                    float gap = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
+                    r.y = min(r.y, lerp(0.25, 1.0, smoothstep(-0.3, min(4.0, top * 0.35), gap)));
+                    r.z = max(r.z, 1.0 - smoothstep(0.5, 5.0, gap));
+                    // Walk from the ground toward the sun: does it pass through the box?
+                    float2 a = (-h - c) / sun.xz, b = (h - c) / sun.xz;
+                    float2 lo = min(a, b), hi = max(a, b);
+                    float enter = max(max(lo.x, lo.y), 0.0), leave = min(min(hi.x, hi.y), top / sun.y);
+                    r.x = min(r.x, 1.0 - smoothstep(0.0, 0.3 + enter * 0.05, leave - enter) * 0.8);
+                }
+                return r;
+            }
+
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
             struct Varyings
             {
@@ -128,6 +154,10 @@ Shader "ShearSize/Meadow"
                 float trample = mask.g; // flattened, darker grass right at the fleece
                 float mudMask = mask.b; // trodden mud round the basket and paths
 
+                Light L = GetMainLight(TransformWorldToShadowCoord(p));
+                float3 yard = Yards(p.xz, L.direction);
+                mudMask = max(mudMask, yard.z * 0.75);
+
                 float3 grass, mud, nG, nM;
                 if (_HasTextures > 0.5)
                 {
@@ -172,11 +202,10 @@ Shader "ShearSize/Meadow"
                 float3 n = normalize(float3(nT.x, nT.z, nT.y)); // tangent space on a flat ground: x, y(up), z
                 n = normalize(normalize(i.normalWS) + float3(n.x, 0, n.z)); // the distant hills slope
 
-                Light L = GetMainLight(TransformWorldToShadowCoord(p));
-                L.shadowAttenuation *= CloudShadow(p);
+                L.shadowAttenuation = min(L.shadowAttenuation, yard.x) * CloudShadow(p);
                 float ndl = saturate(dot(n, L.direction));
                 float3 ambient = SampleSH(float3(0, 1, 0));
-                float3 col = albedo * (L.color * L.shadowAttenuation * ndl * lerp(0.35, 1.0, shade) + ambient * lerp(0.45, 1.0, shade));
+                float3 col = albedo * (L.color * L.shadowAttenuation * ndl * lerp(0.35, 1.0, shade) + ambient * lerp(0.45, 1.0, shade) * yard.y) * lerp(0.6, 1.0, yard.y);
                 col = MixFog(col, i.fogFactor);
                 return half4(col, 1);
             }
