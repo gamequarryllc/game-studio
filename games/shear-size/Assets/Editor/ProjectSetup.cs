@@ -146,7 +146,6 @@ namespace ShearSize.EditorTools
         }
 
         const string ResDir = "Assets/Resources";
-        const string HdriPath = "Assets/ThirdParty/HDRI/sky.hdr";
 
         static void EnsureMaterials()
         {
@@ -174,31 +173,8 @@ namespace ShearSize.EditorTools
             Material sky;
             var path = ResDir + "/Materials/Sky.mat";
             AssetDatabase.DeleteAsset(path);
-            if (File.Exists(HdriPath))
-            {
-                var ti = (TextureImporter)AssetImporter.GetAtPath(HdriPath);
-                if (ti.textureShape != TextureImporterShape.TextureCube || ti.maxTextureSize != 2048)
-                {
-                    ti.textureShape = TextureImporterShape.TextureCube;
-                    ti.maxTextureSize = 2048;
-                    ti.mipmapEnabled = true;
-                    ti.SaveAndReimport();
-                }
-                sky = new Material(Shader.Find("Skybox/Cubemap"));
-                sky.SetTexture("_Tex", AssetDatabase.LoadAssetAtPath<Cubemap>(HdriPath));
-                sky.SetFloat("_Exposure", 1f);
-                Debug.Log("[setup] sky: HDRI");
-            }
-            else
-            {
-                sky = new Material(Shader.Find("Skybox/Procedural"));
-                sky.SetFloat("_SunSize", 0.03f);
-                sky.SetFloat("_AtmosphereThickness", 0.9f);
-                sky.SetColor("_SkyTint", new Color(0.52f, 0.62f, 0.75f));
-                sky.SetColor("_GroundColor", new Color(0.37f, 0.36f, 0.33f));
-                sky.SetFloat("_Exposure", 1.2f);
-                Debug.Log("[setup] sky: procedural (no HDRI downloaded)");
-            }
+            sky = new Material(Shader.Find("ShearSize/Sky"));
+            sky.SetFloat("_Exposure", 1f);
             AssetDatabase.CreateAsset(sky, path);
         }
 
@@ -276,7 +252,7 @@ namespace ShearSize.EditorTools
             bloom.tint.Override(new Color(1f, 0.93f, 0.82f));
             var grade = profile.Add<ColorAdjustments>(true);
             grade.contrast.Override(18f);
-            grade.postExposure.Override(-0.15f); // the fleece is near white: keep it off the shoulder of the curve
+            grade.postExposure.Override(0.35f); // tuned with Sky.shader: a sunny meadow, with the fleece still off the shoulder of the curve
             grade.saturation.Override(12f);
             grade.colorFilter.Override(new Color(1f, 0.957f, 0.902f)); // #FFF4E6
             var wb = profile.Add<WhiteBalance>(true);

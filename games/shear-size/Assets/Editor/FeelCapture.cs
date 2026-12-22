@@ -122,7 +122,7 @@ namespace ShearSize.EditorTools
             var factory = ShearSize.Play.Factory.Create(world.transform); factory.State = late;
             factory.SendMessage("Update");
             Shot(world, rt, dir, "13-factory", new Vector3(60f, 30f, 40f), new Vector3(10f, 6f, 90f));
-            Object.DestroyImmediate(factory.gameObject);
+            Object.DestroyImmediate(factory.gameObject); ShearSize.Play.Factory.ClearGround();
 
             // The ending: the giant sweater on the sheep, from the overview the camera pulls back to.
             var sweater = ShearSize.Play.Ending.BuildSweater(world.transform);

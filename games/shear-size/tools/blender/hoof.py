@@ -2,9 +2,9 @@
 
 Run headless:  python3 hoof.py <out.bytes>   (bpy as a module; written in world metres)
 Blender axes: +X toward the toe, +Y to the sheep's left, +Z up; metres.
-Two claws, each 5.5 m long, 2.6 m wide, 3.2 m tall at the dorsal wall, splayed 8 degrees,
-a 0.5 m cleft, and two dewclaws behind. Vertex colour R holds a 0-1 "ground" mask
-(0 at the sole), G a cavity mask for the cleft, used by the Hoof shader.
+Two claws, each 5.5 m long, 2.6 m wide, 3.2 m tall at the coronet, splayed 6 degrees,
+a narrow split between them that opens at the toe, and two dewclaws behind. Vertex colour R holds a 0-1 "ground" mask
+(0 at the sole), G a cavity mask for the cleft, B the worn rim, used by the Hoof shader.
 """
 import math, sys
 import bpy, bmesh, os
@@ -15,33 +15,47 @@ from mathutils import Vector, Matrix
 L, W, H = 5.5, 2.6, 3.2
 HEEL_H = 1.7
 
-def width(t):
-    """Half-width of the claw footprint along its length (t 0 heel, 1 toe)."""
-    return 0.5 * W * math.sin(math.pi * min(1.0, 0.12 + 0.88 * t) ** 0.8) ** 0.7
+def smoothstep(a, b, x):
+    x = min(1.0, max(0.0, (x - a) / (b - a)))
+    return x * x * (3.0 - 2.0 * x)
 
-def height(x):
-    """Coronet line: low at the heel bulb, highest just behind the toe, then the dorsal wall."""
-    peak = 3.4
-    if x <= peak:
-        return HEEL_H + (H - HEEL_H) * math.sin(0.5 * math.pi * x / peak)
-    return H * max(0.08, (L - x) / (L - peak)) ** 0.8
+def width(t):
+    """Width of one claw along its length (t 0 heel, 1 toe): full at the quarters, rounded toe."""
+    return W * (0.74 + 0.26 * smoothstep(0.0, 0.35, t)) * (1.0 - max(0.0, (t - 0.35) / 0.65) ** 4.5) ** 0.55
+
+def height(t):
+    """Heel bulb, up to the coronet, then the straight dorsal wall down to a blunt toe."""
+    if t < 0.42: return HEEL_H + (H - HEEL_H) * smoothstep(0.0, 0.42, t)
+    return H + (1.25 - H) * ((t - 0.42) / 0.58) ** 1.25
 
 def claw(name, side):
-    """A chain of metaball ellipsoids, heel to toe, cut flat at the ground later.
-    side -1 builds the claw on -Y, +1 on +Y; the inner (cleft) face is flatter."""
-    mb = bpy.data.metaballs.new(name)
-    mb.resolution = 0.12; mb.render_resolution = 0.12; mb.threshold = 0.6
-    n = 22
-    for i in range(n):
-        t = i / (n - 1)
-        x = t * L
-        w = max(0.12, width(t)); h = max(0.15, height(x))
-        e = mb.elements.new(); e.type = "ELLIPSOID"
-        e.co = (x, side * (0.25 + w * 0.95), 0.0)
-        e.radius = 1.0
-        e.size_x = 0.7; e.size_y = w * 1.3; e.size_z = h * 1.15
-        e.stiffness = 2.0
-    ob = bpy.data.objects.new(name, mb); bpy.context.collection.objects.link(ob)
+    """One claw as a lofted shell: flat inner face along the cleft, a sloping outer wall that
+    flares to a worn rim at the ground, and a firm edge where wall meets coronet."""
+    bm = bmesh.new(); rows = []
+    nx, ns = 64, 40
+    for i in range(nx + 1):
+        t = 0.992 * math.sin(0.5 * math.pi * i / nx)                    # rows crowd together round the toe
+        w, h = max(0.05, width(t)), height(t)
+        gap = 0.10 + 0.24 * smoothstep(0.55, 1.0, t)           # the split opens toward the toe
+        row = []
+        for j in range(ns + 1):
+            a = math.pi * j / ns
+            c, sn = math.cos(a), math.sin(a)
+            u = 0.5 + 0.5 * math.copysign(abs(c) ** 0.55, c)    # 1 outer wall, 0 inner face
+            z = h * abs(sn) ** 0.45
+            low = 1.0 - z / h
+            batter = 0.24 * (1.0 - low) * u                     # the wall leans in as it rises
+            y = gap + w * u * (1.0 - batter) + 0.10 * u * smoothstep(0.8, 1.0, low)
+            x = t * L - 0.35 * (1.0 - low) * smoothstep(0.6, 1.0, t)
+            row.append(bm.verts.new((x, side * y, z)))
+        rows.append(row)
+    for a, b in zip(rows, rows[1:]):
+        for j in range(ns): bm.faces.new((a[j], a[j + 1], b[j + 1], b[j]))
+    bm.faces.new(rows[0]); bm.faces.new(rows[-1])
+    for a, b in zip(rows, rows[1:]): bm.faces.new((a[0], b[0], b[-1], a[-1]))  # sole
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new(name); bm.to_mesh(me)
+    ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
     return ob
 
 def dewclaw(name, loc):
@@ -54,13 +68,8 @@ def main(out):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     left = claw("ClawL", -1)
     right = claw("ClawR", +1)
-    left.rotation_euler = (0, 0, math.radians(-4)); right.rotation_euler = (0, 0, math.radians(4))
-    meshes = []
-    for ob in (left, right):
-        bpy.ops.object.select_all(action="DESELECT")
-        ob.select_set(True); bpy.context.view_layer.objects.active = ob
-        bpy.ops.object.convert(target="MESH")
-        meshes.append(bpy.context.active_object)
+    left.rotation_euler = (0, 0, math.radians(-3)); right.rotation_euler = (0, 0, math.radians(3))
+    meshes = [left, right]
     meshes += [dewclaw("DewL", (-0.7, -1.1, 1.3)), dewclaw("DewR", (-0.7, 1.1, 1.3))]
     bpy.ops.object.select_all(action="DESELECT")
     for ob in meshes: ob.select_set(True)
@@ -68,27 +77,20 @@ def main(out):
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     bpy.ops.object.join()
     hoof = bpy.context.active_object; hoof.name = "Hoof"
-    # Cut flat at the ground (the bottom halves of the ellipsoids go) and close the sole.
-    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.mesh.bisect(plane_co=(0, 0, 0), plane_no=(0, 0, 1), clear_inner=True, use_fill=True)
-    bpy.ops.object.mode_set(mode="OBJECT")
-    # Fix normals, then make it one clean surface with a voxel remesh.
-    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode="OBJECT")
-    hoof.data.remesh_voxel_size = 0.06
-    bpy.ops.object.voxel_remesh()
-    sm = hoof.modifiers.new("Smooth", "CORRECTIVE_SMOOTH"); sm.iterations = 12; sm.factor = 0.7
-    bpy.ops.object.modifier_apply(modifier=sm.name)
     # Chip the ground edge and add growth ridges every 0.25 m on the wall.
     me = hoof.data
     for v in me.vertices:
         z = v.co.z
         n = v.normal
         side = max(0.0, 1.0 - abs(n.z))  # walls only
-        ridge = 0.012 * math.sin(z / 0.25 * 2 * math.pi + 0.7 * math.sin(v.co.x * 1.3))
+        # Growth ridges run parallel to the coronet, so they climb from toe to heel.
+        ridge = 0.022 * math.sin((z + 0.22 * v.co.x) / 0.24 * 2 * math.pi + 0.9 * math.sin(v.co.x * 1.3 + v.co.y))
+        coronet = 0.05 * math.exp(-((z / max(0.4, height(min(1.0, max(0.0, v.co.x / L)))) - 0.84) / 0.06) ** 2)
         chip = 0.0
-        if z < 0.25:
-            chip = -0.04 * (0.5 + 0.5 * math.sin(v.co.x * 9.1 + v.co.y * 7.7)) * (1 - z / 0.25)
+        if z < 0.35:
+            bite = max(0.0, math.sin(v.co.x * 5.1 + v.co.y * 3.7) * math.sin(v.co.x * 2.3 - v.co.y * 4.9))
+            chip = -0.16 * bite * (1 - z / 0.35)
+        ridge += coronet
         v.co += n * side * (ridge + chip)
         if v.co.z < 0: v.co.z = 0
     dec = hoof.modifiers.new("Decimate", "DECIMATE"); dec.ratio = 1.0
@@ -104,8 +106,9 @@ def main(out):
     heel = Vector((112.4, 45.0, 0.0))
     def colour(p, n):
         r = min(1.0, p.z / H)
-        g = max(0.0, 1.0 - abs(p.y - 45.0) / 0.6) * (1.0 if (p.x - heel.x) < L * 0.95 else 0.0)
-        return r, g, 0.0, 1.0
+        inner = max(0.0, 1.0 - abs(p.y - 45.0 - (p.x - heel.x) * math.tan(math.radians(6))) / 0.75)
+        g = inner * (1.0 - 0.6 * smoothstep(0.6, 1.0, p.z / H)) if p.x > heel.x else 0.0
+        return r, g, 1.0 - smoothstep(0.3, 0.75, p.z), 1.0
     nv, nt = meshbytes.write(hoof, out, colour)
     print(f"[hoof] {nv} verts, {nt} tris, bounds {[round(c, 2) for c in hoof.dimensions]}")
 
