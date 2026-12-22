@@ -1,0 +1,45 @@
+00:00.0  start
+00:11.9  Whetstone 1
+00:11.9  first dump
+00:26.1  Stitching 1
+00:55.6  Kitchen scissors
+01:03.6  Whetstone 2
+01:25.5  Sack
+01:37.4  Golden tuft (+40)
+01:37.5  Stitching 2
+01:38.6  Whetstone 3
+02:08.0  Stitching 3
+02:25.6  Baler
+02:29.6  Whetstone 4
+02:53.6  Lanolin wash 1
+03:09.6  Stitching 4
+03:49.6  Hand shears
+03:49.7  Boots 1
+04:05.6  Boots 2
+04:21.6  Lanolin wash 2
+04:26.0  Lost bell (+150)
+04:37.6  Whetstone 5
+05:01.6  Stitching 5
+05:17.6  Lanolin wash 3
+05:41.6  Backpack
+06:29.6  Lanolin wash 4
+06:45.6  Whetstone 6
+07:01.6  Boots 3
+07:17.6  Stitching 6
+07:41.6  Baler press 1
+07:57.6  Lanolin wash 5
+08:21.6  Bigger truck 1
+08:37.6  Whetstone 7
+09:09.6  Lanolin wash 6
+09:41.6  Stitching 7
+09:49.6  Clippers
+10:21.6  Boots 4
+10:37.5  Baler press 2
+10:53.5  Lanolin wash 7
+11:17.5  Bigger truck 2
+longest wait between buys: 48 s
+coins earned 12226 (1079 a minute on average)
+time seeking and cutting 561 s, walking back 53 s, shorn per cutting second 6.27
+snips 1349, wool per snip 1.78 vs nominal 3.46 (51%), cutting time with wool in reach 81%
+clippers: 1121 wool in 49 s cutting (23.0/s vs spec 25.5/s)
+coins 2930, shorn 3520, woolly 99.936%
