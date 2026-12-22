@@ -4,42 +4,42 @@
 00:23.8  Stitching 1
 00:52.2  Kitchen scissors
 01:00.8  Whetstone 2
-01:25.0  Sack
-01:37.9  Golden tuft (+40)
-01:37.9  Stitching 2
-01:39.1  Whetstone 3
-02:08.7  Stitching 3
-02:27.8  Baler
-02:31.8  Whetstone 4
-02:55.8  Lanolin wash 1
-03:11.8  Stitching 4
-03:43.8  Hand shears
-03:43.8  Boots 1
-03:59.8  Boots 2
-04:07.8  Lanolin wash 2
-04:19.0  Lost bell (+150)
-04:23.8  Whetstone 5
-04:39.8  Stitching 5
-04:55.8  Lanolin wash 3
-05:19.8  Lanolin wash 4
-05:35.8  Backpack
-06:23.8  Whetstone 6
-06:39.8  Boots 3
-06:55.8  Stitching 6
-07:11.8  Baler press 1
-07:43.8  Lanolin wash 5
-07:59.8  Bigger truck 1
-08:23.7  Whetstone 7
-08:55.7  Lanolin wash 6
-09:11.7  Stitching 7
-09:51.7  Clippers
-10:15.7  Boots 4
-10:39.7  Baler press 2
-10:55.7  Lanolin wash 7
-11:11.7  Bigger truck 2
+01:24.9  Sack
+01:37.1  Golden tuft (+40)
+01:37.2  Stitching 2
+01:39.9  Whetstone 3
+02:08.3  Stitching 3
+02:28.3  Baler
+02:32.4  Whetstone 4
+02:56.4  Lanolin wash 1
+03:20.4  Stitching 4
+03:36.4  Hand shears
+03:44.4  Boots 1
+03:52.4  Boots 2
+04:08.4  Lanolin wash 2
+04:20.9  Lost bell (+150)
+04:24.4  Whetstone 5
+04:40.4  Stitching 5
+04:56.4  Lanolin wash 3
+05:28.4  Lanolin wash 4
+05:44.4  Backpack
+06:32.3  Whetstone 6
+06:48.3  Boots 3
+07:04.3  Stitching 6
+07:20.3  Baler press 1
+07:52.3  Lanolin wash 5
+08:00.3  Bigger truck 1
+08:32.3  Whetstone 7
+08:48.3  Lanolin wash 6
+09:20.3  Stitching 7
+09:52.3  Clippers
+10:24.3  Boots 4
+10:40.3  Baler press 2
+10:56.3  Lanolin wash 7
+11:12.3  Bigger truck 2
 longest wait between buys: 48 s
-coins earned 12978 (1142 a minute on average)
-time seeking and cutting 561 s, walking back 56 s, shorn per cutting second 6.45
-snips 1338, wool per snip 1.83 vs nominal 3.47 (53%), cutting time with wool in reach 80%
-clippers: 1170 wool in 50 s cutting (23.6/s vs spec 25.5/s)
-coins 3682, shorn 3624, woolly 99.934%
+coins earned 12720 (1118 a minute on average)
+time seeking and cutting 559 s, walking back 59 s, shorn per cutting second 6.49
+snips 1342, wool per snip 1.86 vs nominal 3.51 (53%), cutting time with wool in reach 80%
+clippers: 1133 wool in 48 s cutting (23.4/s vs spec 25.5/s)
+coins 3424, shorn 3624, woolly 99.934%
