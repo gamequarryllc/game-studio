@@ -192,6 +192,7 @@ namespace ShearSize.Tests
             game.Ending.KeepLooking();
             yield return Run(1f);
             OnTheKnit("after the ending");
+            yield return NothingCutsTheKnit();
             yield return WalkOverHer();
 
             // Saved up there and loaded again: still on top, with no ending in between.
@@ -237,6 +238,23 @@ namespace ShearSize.Tests
             float knit = p.Cover.Height(p.Feet.x, p.Feet.z);
             Assert.Greater(knit, 10f, when + ": still on her back");
             Assert.AreEqual(knit, p.Feet.y, 0.25f, when);
+        }
+
+        /// <summary>Tool to the sweater, all round: no wool comes through it, and no bot is at work beneath.</summary>
+        IEnumerator NothingCutsTheKnit()
+        {
+            var p = game.Player; float yaw = p.Yaw, pitch = p.Pitch;
+            game.Cutter.Carry = 0f;
+            for (int k = 0; k < 8; k++)
+            {
+                p.Yaw = yaw + k * 45f; p.Pitch = k % 2 == 0 ? -70f : -40f;
+                yield return Run(0.4f);
+                Assert.IsFalse(game.Cutter.HasTarget, "wool within reach through the knit");
+            }
+            Assert.AreEqual(0f, game.Cutter.Carry, "cut through the knit");
+            foreach (Transform bot in GameObject.FindFirstObjectByType<BaaBots>().transform)
+                Assert.IsFalse(bot.gameObject.activeSelf && p.UnderKnit(bot.position.x, bot.position.z), bot.name + " is under the sweater");
+            p.Yaw = yaw; p.Pitch = pitch;
         }
 
         /// <summary>From her back down her left side to the grass: the eye never goes under the shell.</summary>

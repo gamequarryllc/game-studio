@@ -493,6 +493,7 @@ namespace ShearSize.World
             if (cam == null) return;
             moteMat = ParticleMaterial("LifeMotes", puff, new Color(1.5f, 1.3f, 1.0f, 1f)); // warm, a little bright for the bloom
             if (moteMat == null) return;
+            moteMat.SetFloat("_OffSky", 1f);
             var ps = motes = NewSystem("WoolMotes", cam, moteMat, 30);
             var main = ps.main;
             main.startLifetime = new ParticleSystem.MinMaxCurve(10f, 14f);

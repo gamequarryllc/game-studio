@@ -1,6 +1,7 @@
 // The meadow: CC0 grass and mud textures in world space. The grass is shifted by a random
 // amount from patch to patch and its detail fades to an average with distance, so the
-// tiling never shows; clover, flowers and dry grass drift through it; beyond the farm the
+// tiling never shows; further out tussocks, drifts of tone and wind-combed swathes (MeadowBake)
+// take over from the blades; clover, flowers and dry grass drift through it; beyond the farm the
 // land is parted into fields by hedges. Mud round the basket, and a baked ground mask (_GroundMask) that darkens and flattens the grass
 // where the sheep lies on it and shades the meadow under its bulk.
 Shader "ShearSize/Meadow"
@@ -47,6 +48,7 @@ Shader "ShearSize/Meadow"
             TEXTURE2D(_MudDiff); SAMPLER(sampler_MudDiff);
             TEXTURE2D(_MudNor); SAMPLER(sampler_MudNor);
             TEXTURE2D(_GroundMask); SAMPLER(sampler_GroundMask);
+            SAMPLER(sampler_MeadowMap);
             float4 _GroundMaskRect; // x0, z0, 1/width, 1/depth
 
             float4 _BladeRoot, _BladeTip; // the grass blades' linear colours (WorldBuilder)
@@ -145,7 +147,8 @@ Shader "ShearSize/Meadow"
                 Shifts(p.xz, uv1, uvA, uvB, w);
                 float2 dx = ddx(uv1), dy = ddy(uv1);
                 float dist = distance(p, _WorldSpaceCameraPos);
-                float macro = FleeceNoise3(float3(p.xz * 0.05, 0)) * 0.6 + FleeceNoise3(float3(p.xz * 0.013, 3)) * 0.4;
+                float2 tone = float2(SAMPLE_TEXTURE2D(_MeadowMap, sampler_MeadowMap, DriftA(p.xz)).a, SAMPLE_TEXTURE2D(_MeadowMap, sampler_MeadowMap, DriftB(p.xz)).a);
+                float3 drift = MeadowDrift(tone);
 
                 float2 m = (p.xz - _GroundMaskRect.xy) * _GroundMaskRect.zw;
                 float4 mask = (all(m > 0) && all(m < 1)) ? SAMPLE_TEXTURE2D(_GroundMask, sampler_GroundMask, m) : float4(1, 0, 0, 0);
@@ -177,16 +180,26 @@ Shader "ShearSize/Meadow"
                 // so the 40 m edge of the instanced grass disappears.
                 float lum = dot(grass, float3(0.3, 0.59, 0.11));
                 grass = lerp(grass, lum * float3(0.26, 0.50, 0.09), 0.9); // about sRGB (70, 96, 40) under the grass
-                grass *= _GrassTint.rgb * lerp(0.72, 1.25, macro);
-                // Mid-scale mottling stands in for the tufts the average took away.
-                grass *= lerp(0.86, 1.14, FleeceNoise3(float3(p.xz * 0.45, 13)) * 0.5 + FleeceNoise3(float3(p.xz * 0.17, 19)) * 0.5);
+                grass *= _GrassTint.rgb;
                 float4 grows = PastureMix(p.xz) * (1.0 - 0.75 * smoothstep(120.0, 400.0, dist)); // far off, fields take over
-                grass = PastureTint(grass, grows);
+                grass = PastureTint(grass, grows) * drift;
                 // Under the standing grass the ground is the green of the blades' feet, never soil.
-                // As the tufts thin out it takes on the green of the whole blades, so they never look like dots.
-                float thin = smoothstep(5.0, 19.0, distance(p.xz, _WorldSpaceCameraPos.xz));
-                float3 foot = PastureTint(lerp(GrassGround(_BladeRoot.rgb, _BladeTip.rgb), _BladeTip.rgb * float3(0.80, 0.62, 0.75), thin), grows) * lerp(0.75, 1.25, saturate(lum * 4.0)) * lerp(0.85, 1.15, macro);
-                grass = lerp(foot, grass, smoothstep(14.0, 38.0, dist) * 0.9 + 0.1);
+                // As the tufts thin out and shrink it takes on the colour of the meadow as a whole.
+                float2 flatTo = p.xz - _WorldSpaceCameraPos.xz;
+                float open = smoothstep(5.0, 26.0, length(flatTo));
+                float3 foot = PastureTint(GrassGround(_BladeRoot.rgb, _BladeTip.rgb), grows) * lerp(0.75, 1.25, saturate(lum * 4.0)) * lerp(0.8, 1.2, tone.x);
+                grass = lerp(foot, grass, open * 0.95 + 0.05);
+                // Tussocks: lit on the sunny side and dark between. Their mips level them out with distance.
+                float4 clump = SAMPLE_TEXTURE2D(_MeadowMap, sampler_MeadowMap, p.xz / 23.0);
+                float2 slope = (clump.rg - 0.5) * 2.0 * (1.0 - trample);
+                float rough = open * lerp(0.15, 1.0, smoothstep(0.30, 0.72, tone.x)) * (1.0 - smoothstep(60.0, 160.0, dist)); // tussocky here, smooth sward there
+                slope *= rough;
+                grass *= lerp(1.0, 0.76 + 0.60 * clump.b, rough);
+                // The wind combs the grass into long swathes, and gusts run over them.
+                float2 blown = float2(dot(p.xz, MEADOW_WIND), dot(p.xz, float2(-MEADOW_WIND.y, MEADOW_WIND.x)));
+                float comb = SAMPLE_TEXTURE2D(_MeadowMap, sampler_MeadowMap, blown / float2(150.0, 61.0) - float2(_Time.y * 0.016, 0)).a - 0.5;
+                comb *= 1.0 - 0.8 * smoothstep(70.0, 260.0, dist);
+                grass *= 1.0 + comb * 0.40 * open;
                 // From here the flowers are only a haze of colour over the grass.
                 float haze = smoothstep(20.0, 45.0, dist) * shade;
                 grass = lerp(grass, float3(0.42, 0.36, 0.03), grows.y * 0.05 * haze);
@@ -204,12 +217,17 @@ Shader "ShearSize/Meadow"
                 float3 albedo = lerp(grass, mud, smoothstep(0.3, 0.7, mudN));
                 float3 nT = normalize(lerp(nG, nM, mudN));
                 float3 n = normalize(float3(nT.x, nT.z, nT.y)); // tangent space on a flat ground: x, y(up), z
-                n = normalize(normalize(i.normalWS) + float3(n.x, 0, n.z)); // the distant hills slope
+                n = normalize(normalize(i.normalWS) + float3(n.x - slope.x * 0.6, 0, n.z - slope.y * 0.6)); // the distant hills slope
 
                 L.shadowAttenuation = min(L.shadowAttenuation, yard.x) * CloudShadow(p);
                 float ndl = saturate(dot(n, L.direction));
                 float3 ambient = SampleSH(float3(0, 1, 0));
                 float3 col = albedo * (L.color * L.shadowAttenuation * ndl * lerp(0.35, 1.0, shade) + ambient * lerp(0.45, 1.0, shade) * yard.y) * lerp(0.6, 1.0, yard.y);
+                // Blades lying over catch the light at a low angle, most toward the sun where it shines through them.
+                float3 V = (_WorldSpaceCameraPos - p) / dist;
+                float low = 1.0 - saturate(V.y); low *= low; low *= low;
+                float toSun = saturate(dot(-V, L.direction) * 0.5 + 0.5);
+                col += grass * L.color * L.shadowAttenuation * shade * low * open * (0.10 + 0.55 * toSun * toSun) * saturate(0.6 + comb * 2.2) * (1.0 - mudN);
                 col = Haze(col, i.positionWS);
                 return half4(col, 1);
             }

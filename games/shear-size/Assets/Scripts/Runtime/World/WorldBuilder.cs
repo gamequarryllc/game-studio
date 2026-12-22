@@ -114,6 +114,8 @@ namespace ShearSize.World
                 Shader.SetGlobalVector("_BladeTip", blades.GetColor("_Tip").linear);
             }
             pasture = Bake("PastureBake", "_PastureMap", 512, 512, 10, TextureWrapMode.Repeat); // what grows where (Pasture.hlsl)
+            swathes = Bake("MeadowBake", "_MeadowMap", 512, 512, 10, TextureWrapMode.Repeat);     // its clumps and drifts of tone
+            if (swathes != null) swathes.anisoLevel = 4;
             plants = Bake("GrassBake", "_GrassPlants", 1024, 512, 6, TextureWrapMode.Clamp);      // the tufts, clover and flowers
         }
 
@@ -137,7 +139,7 @@ namespace ShearSize.World
             return tex;
         }
 
-        Texture2D pasture, plants;
+        Texture2D pasture, plants, swathes;
 
         /// <summary>
         /// Critique v1, P5: no straight horizon. A polar mesh from 160 m out: flat at first,
@@ -315,6 +317,9 @@ namespace ShearSize.World
                 bool under = here > 0.05f;
                 float shade = Mathf.Min(lit * 0.75f + 0.25f, 1f - 0.45f * near);
                 float trample = under ? 1f : Mathf.Clamp01(near * 2.5f);
+                float chin = HeadGround.Distance(x, z, out _); // the head rests on the grass but is no part of the skin
+                shade = Mathf.Min(shade, HeadGround.Shade(chin));
+                trample = Mathf.Max(trample, Mathf.Clamp01(1f - (chin - 0.5f) / 2.5f));
                 float mud = Mud(x, z);
                 px[j * W + i] = new Color32((byte)(shade * 255), (byte)(trample * 255), (byte)(mud * 255), 255);
             }
@@ -547,6 +552,11 @@ namespace ShearSize.World
             go.transform.SetParent(transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             go.AddComponent<MeshRenderer>().sharedMaterial = Resources.Load<Material>("Materials/Face");
+            Shader.SetGlobalTexture("_FaceHair", Resources.Load<Texture2D>("Textures/FaceHair")); // facehair.py
+            Shader.SetGlobalTexture("_FaceFuzz", Resources.Load<Texture2D>("Textures/FaceFuzz"));
+            var fuzz = Model("HeadFuzz", "HeadFuzz"); // hair and lock tips along the outline
+            if (fuzz != null) fuzz.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            HeadGround.Tufts(transform);
         }
 
         /// <summary>A world-metre mesh from tools/blender, with the prop material unless told otherwise.</summary>
@@ -607,6 +617,7 @@ namespace ShearSize.World
         {
             Field?.Dispose();
             if (pasture != null) { if (Application.isPlaying) Destroy(pasture); else DestroyImmediate(pasture); }
+            if (swathes != null) { if (Application.isPlaying) Destroy(swathes); else DestroyImmediate(swathes); }
             if (plants != null) { if (Application.isPlaying) Destroy(plants); else DestroyImmediate(plants); }
             if (shade != null) { if (Application.isPlaying) Destroy(shade); else DestroyImmediate(shade); }
         }

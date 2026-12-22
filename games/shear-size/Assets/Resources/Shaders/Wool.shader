@@ -88,13 +88,16 @@ Shader "ShearSize/Wool"
             s.wool = max(s.cur - skin, 0);
             s.fresh = smoothstep(0.008, 0.02, s.orig - s.cur);
             // Beside a cut the uncut locks lose their neighbours' support and puff up into a lip.
-            float beside = 0;
+            // From far off a stripe is narrower than it looks, so it takes in the wool beside it.
+            float away = smoothstep(10.0, 28.0, distance(float3(xz.x, s.cur, xz.y), _WorldSpaceCameraPos));
+            float reach = lerp(0.11, 0.62, away), beside = 0;
             for (int k = 0; k < 4; k++)
             {
-                float2 o = (k & 1 ? 0.11 : -0.11) * (k & 2 ? float2(1, 0.4) : float2(-0.4, 1));
+                float2 o = (k & 1 ? reach : -reach) * (k & 2 ? float2(1, 0.4) : float2(-0.4, 1));
                 float2 u2 = InsideUV(xz + o);
                 beside = max(beside, smoothstep(0.02, 0.07, HOrig(u2) - HCur(u2)));
             }
+            s.fresh = max(s.fresh, beside * away);
             s.lip = beside * (1.0 - s.fresh);
             s.fuzz = min(_FuzzLength * lerp(1.0, 0.28, s.fresh), s.wool); // cut wool is short, even stubble
 
@@ -200,7 +203,12 @@ Shader "ShearSize/Wool"
                 float3 w = FleeceWeights(n0);
 
                 float3 dx = ddx(p), dy = ddy(p);
-                FleeceDetail locks = FleeceSample(p, dx, dy, w, FLEECE_TILE);
+                FleeceDetail locks;
+                [branch] if (_ShellIndex < 0.5 && far > 0.0)
+                {
+                    locks = FleeceLocks(p, dx, dy, w, n0, normalize(_WorldSpaceCameraPos - p), dist, i.slow);
+                }
+                else locks = FleeceSample(p, dx, dy, w, FLEECE_TILE);
                 // Cut wool: the same fibres, clipped short, so the pattern is finer.
                 FleeceDetail stub = (FleeceDetail)0;
                 [branch] if (fresh > 0.0) stub = FleeceSample(p + 0.21, dx, dy, w, 0.19);
@@ -211,7 +219,25 @@ Shader "ShearSize/Wool"
                     if (fuzz < 0.002 || far >= 1.0) discard;
                     // The locks sink into the base with a dither, so no line shows where they end.
                     float dither = InterleavedGradientNoise(i.positionCS.xy, 0);
-                    [branch] if (height * saturate((1.0 - far) * 1.4 - 0.4 * dither) < h + (dither - 0.5) * 0.7 / _ShellCount) { discard; return 0; }
+                    float sink = saturate((1.0 - far) * 1.4 - 0.4 * dither), slice = 1.0 / _ShellCount, at = h + (dither - 0.5) * 0.35 * slice;
+                    bool inside = height * sink >= at;
+                    // Seen along the wool, the layers come apart into thin lines. There, follow the line of
+                    // sight down to the next layer: a lock standing in that gap is drawn on this one.
+                    float3 look = normalize(_WorldSpaceCameraPos - p);
+                    float facing = saturate(dot(n0, look));
+                    [branch] if (!inside && facing < 0.7 && fresh < 0.5)
+                    {
+                        float gap = fuzz * slice * (1.0 + 0.6 * (1.0 - facing) * (1.0 - facing));
+                        float run = min(gap / max(facing, 0.04), 0.28), drop = saturate(run * facing / gap) * slice;
+                        int steps = run > 0.05 ? 6 : 3;
+                        [loop] for (int k = 1; k <= steps && !inside; k++)
+                        {
+                            float t = (k - 0.5 * dither) / steps;
+                            FleeceDetail d = FleeceSample(p - look * run * t, dx, dy, w, FLEECE_TILE);
+                            if (d.height * sink >= at - drop * t) { inside = true; locks = d; height = d.height; }
+                        }
+                    }
+                    [branch] if (!inside) { discard; return 0; }
                 }
 
                 float tone;
@@ -232,14 +258,15 @@ Shader "ShearSize/Wool"
                 float3 g = stub.slope * 0.8 * fine; g -= n0 * dot(g, n0);
                 n = normalize(lerp(n, normalize(n0 - g), fresh));
                 albedo = lerp(albedo, cutCol, fresh);
-                open = lerp(open, 0.92 * lerp(1.0, lerp(0.50, 1.22, smoothstep(0.2, 0.8, stub.height)), fine), fresh) * ao;
+                open = lerp(open, 0.92 * lerp(1.0, lerp(0.72, 1.14, smoothstep(0.2, 0.8, stub.height)), fine), fresh) * lerp(ao, lerp(1.0, ao, 0.45), fresh);
 
                 float3 V = normalize(GetWorldSpaceViewDir(p));
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
                 float3 light = L.color * L.shadowAttenuation * CloudShadow(p);
                 float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
                 // Light bounces about inside a cut: warm off the wool, not blue off the sky.
-                ambient = lerp(ambient, dot(ambient, float3(0.3, 0.59, 0.11)) * float3(1.16, 1.0, 0.80) + L.color * 0.07, fresh);
+                ambient = lerp(ambient, dot(ambient, float3(0.3, 0.59, 0.11)) * float3(1.50, 1.30, 1.02) + L.color * 0.16, fresh);
+                light *= 1.0 - 0.28 * fresh * fine; // and the brightest fibres don't burn out
                 float3 col = FleeceLit(albedo, n, V, L.direction, light, ambient, open);
 
                 col = Haze(col, i.positionWS);

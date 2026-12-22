@@ -78,6 +78,8 @@ namespace ShearSize.EditorTools
             // 3. Stooped at 1.0 m, close to the wool.
             Shot(world, rt, dir, "03-stooped", new Vector3(117.7f, 1.0f, 49.9f), new Vector3(116.95f, 0.3f, 48.4f));
             // 4. Grazing along the leg against the sun.
+            // Along the wool with the eye almost in it, where gaps between its layers would show.
+            Shot(world, rt, dir, "03b-low-angle", new Vector3(119.0f, 0.75f, 49.6f), new Vector3(115.5f, 0.42f, 48.6f));
             Shot(world, rt, dir, "04-against-sun", new Vector3(110f, 1.4f, 52.6f), new Vector3(98f, 2.4f, 50.0f));
 
             // Cuts: nail scissors at one spot on the flank.
@@ -171,15 +173,28 @@ namespace ShearSize.EditorTools
                 cam.transform.position = eye; cam.transform.LookAt(at);
                 tool.ShowTool(4 + k);
                 tool.PlaceVehicle();
+                if (k == 3) { world.Field.Follow(eye, immediate: true); tool.GetComponentInChildren<ShearSize.Play.HeaderRide>().Settle(world.Field); }
                 Shot(world, rt, dir, big[k], eye, at);
 
+            }
+            // The combine as it is driven, up on the sheep: eyes at the height play gives them, wool all round.
+            foreach (var (name, x, z, tx, tz) in new[] { ("10f2-combine-back", 40f, 12f, 25f, 16f), ("10f3-combine-flank", 30f, 33f, 45f, 36f) })
+            {
+                world.Field.Follow(new Vector3(x, 0f, z), immediate: true);
+                var on = new Vector3(x, world.Field.SkinHeight(x, z) + 0.35f * world.Field.WoolDepth(x, z) + 1.65f, z);
+                on.y = Mathf.Max(on.y, world.Field.SurfaceHeight(x, z) + 0.75f);
+                var to = new Vector3(tx, on.y - 5f, tz);
+                cam.transform.position = on; cam.transform.LookAt(to);
+                tool.PlaceVehicle();
+                tool.GetComponentInChildren<ShearSize.Play.HeaderRide>().Settle(world.Field);
+                Shot(world, rt, dir, name, on, to);
             }
             Object.DestroyImmediate(tool.gameObject);
 
             // A sheepdog running out across the meadow, and one standing by the basket.
             var dogA = ShearSize.Play.Dogs.Display(world.transform, new Vector3(119.2f, 0f, 48.6f), Quaternion.LookRotation(new Vector3(-1f, 0f, 0.3f)), true);
-            var dogB = ShearSize.Play.Dogs.Display(world.transform, new Vector3(120.0f, 0f, 47.2f), Quaternion.LookRotation(new Vector3(0.4f, 0f, 1f)), false);
-            Shot(world, rt, dir, "12-dogs", new Vector3(121.5f, 1.65f, 50.5f), new Vector3(119.5f, 0.4f, 47.8f));
+            var dogB = ShearSize.Play.Dogs.Display(world.transform, new Vector3(120.0f, 0f, 47.2f), Quaternion.LookRotation(new Vector3(0.4f, 0f, 1f)), false, false, 1.1f, 1);
+            Shot(world, rt, dir, "12-dogs", new Vector3(122.3f, 1.35f, 48.6f), new Vector3(119.4f, 0.35f, 47.8f));
             Object.DestroyImmediate(dogA); Object.DestroyImmediate(dogB);
             // The three poses close up, side on, on the bare earth by the basket: running, standing, lying down.
             var poses = new List<GameObject>();
@@ -204,11 +219,17 @@ namespace ShearSize.EditorTools
             Shot(world, rt, dir, "12b-dog-poses", new Vector3(118.4f, 0.95f, 55.9f), new Vector3(118.4f, 0.28f, 53.4f));
             Shot(world, rt, dir, "12c-dog-close", new Vector3(118.75f, 0.72f, 54.75f), new Vector3(118.35f, 0.42f, 53.4f));
             foreach (var pose in poses) Object.DestroyImmediate(pose);
-            // The gallop, frame by frame.
+            // The pack at a gallop, each dog as the game dresses it and somewhere else in its stride:
+            // how far along, how far behind the front rank, heading, phase.
             poses.Clear();
-            for (int k = 0; k < 6; k++)
-                poses.Add(ShearSize.Play.Dogs.Display(world.transform, new Vector3(121.3f - k * 1.2f, 0f, 53.4f), Quaternion.LookRotation(new Vector3(1f, 0f, 0f)), true, false, k * Mathf.PI / 3f));
-            Shot(world, rt, dir, "12d-dog-gallop", new Vector3(118.3f, 0.9f, 57.4f), new Vector3(118.3f, 0.3f, 53.4f));
+            var pack = new[]
+            {
+                new Vector4(121.05f, 60.65f, 2f, 1.1f), new Vector4(119.75f, 59.55f, -5f, 3.9f), new Vector4(118.45f, 61.35f, 4f, 5.6f),
+                new Vector4(116.55f, 60.15f, -3f, 2.4f), new Vector4(115.25f, 61.15f, 6f, 0.2f),
+            };
+            for (int k = 0; k < pack.Length; k++)
+                poses.Add(ShearSize.Play.Dogs.Display(world.transform, new Vector3(pack[k].x, 0f, pack[k].y), Quaternion.Euler(0f, 90f + pack[k].z, 0f), true, false, pack[k].w, k));
+            Shot(world, rt, dir, "12d-dog-gallop", new Vector3(118.0f, 0.9f, 64.7f), new Vector3(118.1f, 0.35f, 60.5f));
             foreach (var pose in poses) Object.DestroyImmediate(pose);
 
             // The factory ring and a chute, as if bought, seen from the shoulder.
@@ -423,7 +444,9 @@ namespace ShearSize.EditorTools
             cam.transform.LookAt(target);
             // As in play, the fine grid follows the player (the eye); the near rings sit where they look.
             world.Field.Follow(eye, immediate: true);
-            world.View.Focus(target);
+            // As in play, the fine wool lies round the feet of whoever stands there; from the air, round what is looked at.
+            float under = world.Field.Contains(eye.x, eye.z) ? world.Field.SurfaceHeight(eye.x, eye.z) : 0f;
+            world.View.Focus(eye.y - under < 3f ? eye : target);
             cam.aspect = (float)W / H;
             var grass = Object.FindFirstObjectByType<Grass>();
             if (grass != null) grass.Draw();

@@ -21,6 +21,9 @@ first-person, realistic hands-on incremental for newer iPhones.
   `Assets/Resources/Models/*.bytes`, a tiny world-metre mesh format read by
   `World/MeshBytes.cs`. Blender (X,Y,Z) maps to Unity (x,z,y). FBX is not used
   because it imported rotated.
+- The sheep's head: `head.py` writes the head and `HeadFuzz.bytes` (hair and lock tips along the
+  outline) and prints the outline on the grass that `World/HeadGround.cs` holds; `horns.py` the
+  horns; `facehair.py` the two hair textures. Rebuild and copy all of them together.
 - The factory ring is `buildings.py` (four mill buildings) and `yard.py` (one yard mesh
   per plot, `Yard<Model>.bytes`, shown by `Play/Factory.cs` with its building), both on
   `millkit.py`. `factory_render.py <out-dir>` renders them with Cycles for checking.
@@ -33,6 +36,9 @@ first-person, realistic hands-on incremental for newer iPhones.
 - CI downloads CC0 textures from Poly Haven (meadow grass and mud from the
   "terrain" category) into `Assets/ThirdParty/`, which is not committed. The sky is
   `Resources/Shaders/Sky.shader`, no download; its sun follows `WorldBuilder.SunForward`.
+- The meadow past the blades is `MeadowBake.shader` (tussocks and drifts of tone, drawn once) read by
+  `Meadow.shader`; `Grass.shader` tufts turn to `MEADOW_GREEN` (`Pasture.hlsl`) and sink before 39 m.
+  Change that colour in one place only, or the edge of the blades shows again.
 - The shadow map ends 80 m from the player, so the ground shades itself under the
   factory from the footprints in `Play/Factory.cs`: keep them in step with `buildings.py`.
 - CI runs EditMode tests, renders feel screenshots (`Editor/FeelCapture.cs`) and a

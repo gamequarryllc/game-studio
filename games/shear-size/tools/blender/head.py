@@ -13,11 +13,12 @@ surface nets, then decimated. The anatomy is layered so that nothing can come lo
   2. bone and muscle smooth-unioned onto it from inside the surface: orbital rims and
      brows, cheekbones (facial crests), masseters, the lower jaw;
   3. closed eyes: an eyeball under the rim with a heavy upper lid;
-  4. wool as an inflation of the skull behind the face (topknot, cheeks), with locks;
+  4. wool as an inflation of the skull behind the face (topknot, cheeks), in long overlapping locks;
   5. leaf-shaped drooping ears swept along a curve;
   6. grooves cut along curves projected onto the surface: comma nostrils, the philtrum
      and split upper lip, the mouth line, the lid line, the tear pit.
-Vertex colour: R black face, G wool (forehead and back of the head), B cavity, A ear.
+Vertex colour: R black face, G wool (forehead and back of the head), B cavity (and the dark between
+locks), A ear. Also writes HeadFuzz.bytes, the hair and lock tips along the outline, beside it.
 """
 import math, sys, os
 import numpy as np
@@ -189,31 +190,61 @@ def bones(p, d):
     return d
 
 # ---------------------------------------------------------------- 4. wool
-_rng = np.random.default_rng(7)
-_LOCK_DIR = _rng.normal(size=(5, 3)); _LOCK_DIR /= np.linalg.norm(_LOCK_DIR, axis=1)[:, None]
-_LOCK_K = _LOCK_DIR * (2 * math.pi / _rng.uniform(4.5, 9.0, size=(5, 1)))
-_LOCK_PH = _rng.uniform(0, 6.28, size=5)
+# The topknot is long locks, as on the body, not balls: they fall from a whorl at the back of
+# the poll, forward over the brow and down the cheeks, each lapping over the next.
+WHORL = -7.0
+ROW, COLS = 2.2, 46           # metres between rows of roots; locks round the whole whorl
 
-def wool_edge(p):
+def lock_height(p):
+    """0 between locks to 1 on top of one."""
+    dx, dy = p[:, 0] - WHORL, p[:, 1]
+    # A lazy sway, so the locks do not run like the ribs of an umbrella.
+    down = np.sqrt(dx * dx + dy * dy) + 0.9 * np.clip(19.5 - p[:, 2], 0.0, None)
+    turn = np.arctan2(dy, dx) / (2 * math.pi) * COLS + 1.0 * np.sin(down * 0.42 + 1.0) + 0.7 * np.sin(p[:, 1] * 0.8 + p[:, 2] * 0.5)
+    row0, col0 = np.floor(down / ROW), np.floor(turn)
+    best = np.zeros(len(p))
+    def rnd(a, b, k):
+        v = np.sin(a * 127.1 + np.mod(b, COLS) * 311.7 + k * 74.7) * 43758.5453
+        return v - np.floor(v)
+    for i in range(-2, 1):
+        for c in range(-1, 2):
+            r, k = row0 + i, col0 + c
+            root = (r + 0.8 * rnd(r, k, 1)) * ROW
+            long = 2.6 + 2.4 * rnd(r, k, 2)
+            t = (down - root) / long
+            live = (t > 0) & (t < 1)
+            if not live.any(): continue
+            tc = np.clip(t, 0, 1)
+            mid = k + 0.5 + 0.7 * (rnd(r, k, 3) - 0.5) + 1.8 * (rnd(r, k, 4) - 0.5) * tc * tc
+            half = (0.52 + 0.34 * rnd(r, k, 5)) * (1.0 - 0.75 * tc ** 2.4)
+            q = (turn - mid) / half
+            dome = np.sqrt(np.clip(1.0 - q * q, 0.0, 1.0)) * np.clip(tc * 5.0, 0, 1) * np.sqrt(np.clip((1.0 - tc) * 3.5, 0, 1))
+            best = np.maximum(best, live * dome * (0.42 + 0.33 * tc + 0.25 * rnd(r, k, 6)))
+    return best
+
+def swell(p):
+    """Broad unevenness of the whole topknot, -1..1."""
+    return (np.sin(p[:, 0] * 0.55 + 1.3 * np.sin(p[:, 1] * 0.31)) + np.sin(p[:, 1] * 0.47 + p[:, 2] * 0.36 + 2.0) + np.sin(p[:, 0] * 0.23 - p[:, 1] * 0.71 + p[:, 2] * 0.2)) / 3.0
+
+def wool_edge(p, lock=None):
     """Wool lies behind this x: the forelock reaches between the eyes, the cheeks stay bare."""
     y, z = np.abs(p[:, 1]), p[:, 2]
     crown = sstep(13.5, 18.0, z) * (1.0 - sstep(5.5, 10.5, y))
-    # The line wanders with the locks, so it is not a ruled edge across the cheek.
-    return 9.2 + 7.6 * crown + 1.8 * sstep(8.0, 3.0, z) + 1.6 * (locks(p * 0.6) - 0.6)
+    # The locks reach over the edge by their own lengths, so it is not a ruled line across the cheek.
+    if lock is None: lock = lock_height(p)
+    return 9.0 + 7.4 * crown + 1.8 * sstep(8.0, 3.0, z) + 2.0 * (lock - 0.45) + 0.7 * swell(p)
 
-def wool_mask(p):
-    return sstep(0.9, -0.9, p[:, 0] - wool_edge(p))
-
-def locks(p):
-    """Lumpy 0..1: rounded locks with creases between them."""
-    n = np.zeros(len(p))
-    for k, ph in zip(_LOCK_K, _LOCK_PH):
-        n += np.abs(np.sin(p @ k + ph))
-    return n / len(_LOCK_K)
+def wool_mask(p, lock=None):
+    return sstep(0.7, -0.9, p[:, 0] - wool_edge(p, lock))
 
 def wool(p, d):
-    thick = 1.35 + 1.9 * sstep(12.0, 19.0, p[:, 2])      # deepest on the topknot
-    return d - wool_mask(p) * thick * (0.55 + 0.9 * locks(p))
+    near = (np.abs(d) < 6.0) & (p[:, 0] < 22.0)
+    if not near.any(): return d
+    q = p[near]; lock = lock_height(q)
+    thick = 1.35 + 1.9 * sstep(12.0, 19.0, q[:, 2])      # deepest on the topknot
+    out = d.copy()
+    out[near] -= wool_mask(q, lock) * (thick * (0.80 + 0.22 * swell(q)) + (0.45 + 0.25 * thick) * lock)
+    return out
 
 # ---------------------------------------------------------------- 5. ears
 def _bezier(a, b, c, n):
@@ -400,6 +431,8 @@ def colours(p):
     # band of thinning hair where the wool starts.
     black = np.maximum(is_ear, sstep(-0.3, 1.5, p[:, 0] - wool_edge(p)))
     _, cav = groove_dist(p)
+    # Between the locks it is dark: the same masks darken the wool there.
+    cav = np.maximum(cav, woolly * 0.45 * np.clip(1.0 - lock_height(p) / 0.55, 0.0, 1.0) ** 1.2)
     # The hollow of each ear is shaded a little, like the other cavities.
     for e in (EAR_L, EAR_R):
         d2 = ((p[:, None, :] - e.c[None, ::6, :]) ** 2).sum(-1)
@@ -412,7 +445,7 @@ def colours(p):
 def keep_weight(p):
     """Where decimation should spend triangles: the face, least of all what the neck hides."""
     m = mirror(p)
-    w = 0.25 + 0.45 * sstep(4.0, 12.0, p[:, 0])
+    w = 0.25 + 0.30 * sstep(-3.0, 3.0, p[:, 0]) + 0.15 * sstep(4.0, 12.0, p[:, 0])
     w += 0.3 * np.clip(1.0 - np.linalg.norm(m - EYE, axis=1) / 6.0, 0, 1)
     w += 0.3 * np.clip(1.0 - np.linalg.norm(m - np.array((38.0, 2.5, 5.5)), axis=1) / 7.0, 0, 1) * 1.7
     return np.clip(w, 0.0, 1.0)
@@ -434,7 +467,7 @@ def main(out, voxel=0.2):
     bpy.context.view_layer.objects.active = head; head.select_set(True)
     vg = head.vertex_groups.new(name="keep")
     for i, w in enumerate(keep_weight(verts)): vg.add([i], float(w), "REPLACE")
-    lashes = 92 * 4 + 2 * 150 * 2
+    lashes = 92 * 6
     dec = head.modifiers.new("Decimate", "DECIMATE")
     dec.ratio = (TRIS - lashes - 60) / (len(quads) * 2)
     dec.vertex_group = "keep"; dec.invert_vertex_group = True; dec.vertex_group_factor = 2.5
@@ -473,18 +506,6 @@ def main(out, voxel=0.2):
             long = (0.75 + 0.35 * float(rng.random())) * (1.0 - 0.35 * s * s)
             fan = fwd_w * (0.30 * s + 0.12 * float(rng.normal()))
             card(root, fwd_w * 0.055, (out_w * 0.45 - up_w * 0.30 + fan * 0.4) * long, (out_w * 0.42 - up_w * 0.10 + fan * 0.6) * long, (1.0, 0.0, 0.7, 0.0))
-    # Ears: a fringe of hair along both edges and the tip, so the outline is soft, not rubber.
-    for ear in (EAR_L, EAR_R):
-        for k in range(150):
-            t = 0.12 + 0.88 * k / 149.0
-            q = min(len(ear.c) - 1, int(t * (len(ear.c) - 1)))
-            side = 1.0 if k % 2 else -1.0
-            h = ear.half[q] - ear.rad[q] * 0.6
-            at_edge = ear.c[q] + ear.w[q] * side * h + ear.n[q] * ear.cup[q] * h * h / max(ear.half[q], 0.5)
-            v3 = lambda a: Vector(to_world(np.asarray(a)[None])[0] - _O)
-            long = 0.55 + 0.6 * float(rng.random())
-            away = ear.w[q] * side * (0.45 + 0.2 * float(rng.normal())) + ear.t[q] * (0.8 + 0.5 * t)
-            card(Vector(to_world(at_edge[None])[0]), v3(ear.t[q]) * 0.13, v3(away) * long * 0.6, v3(away * 0.5 + ear.t[q] * 0.4) * long * 0.7, (1.0, 0.0, 0.1, 1.0))
     bm.to_mesh(head.data); bm.free()
 
     # Colour every vertex from the same field the surface came from.
@@ -494,12 +515,88 @@ def main(out, voxel=0.2):
     local = np.stack([rel @ _U, rel @ _L, rel @ _UP], axis=1)
     rgba = colours(local)
     if extra: rgba[solid:] = np.array(extra)    # the cards know their own colours
-    order = iter(rgba)                          # meshbytes asks in vertex order
-    def colour(p, n):
-        return tuple(next(order))
-
-    nv, nt = meshbytes.write(head, out, colour)
+    # Normals come from the field too: they keep the shape of locks and creases the triangles are too few for.
+    me = head.data
+    nrm = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("normal", nrm); nrm = nrm.reshape(-1, 3)
+    g = normal(local[:solid], field, 0.12); wide = normal(local[:solid], field, 0.5); soft = rgba[:solid, 1:2]
+    g = g * (1.0 - soft) + wide * soft; g /= np.linalg.norm(g, axis=1)[:, None]      # wool has no hard creases
+    g = g[:, 0:1] * _U + g[:, 1:2] * _L + g[:, 2:3] * _UP
+    fine = (g * nrm[:solid]).sum(-1) > 0.3
+    nrm[:solid][fine] = g[fine]
+    me.calc_loop_triangles()
+    tris = np.empty(len(me.loop_triangles) * 3, dtype=np.int64); me.loop_triangles.foreach_get("vertices", tris); tris = tris.reshape(-1, 3)
+    nv, nt = meshbytes.write_raw(out, co.tolist(), nrm.tolist(), rgba.tolist(), tris.tolist())
     print(f"[head] {nv} verts, {nt} tris, dims {[round(x, 1) for x in head.dimensions]}")
+    fuzz(os.path.join(os.path.dirname(out), "HeadFuzz.bytes"), co, nrm, rgba, tris[(tris < solid).all(1)])
+    outline()
+
+# ---------------------------------------------------------------- fuzz
+FACE, EAR, WOOL, LAP = 0, 1, 2, 3    # what a card is (HeadFuzz.shader)
+
+def fuzz(out, co, nrm, rgba, tris):
+    """Roots of the cards of hair and lock tips that soften the head's outline (HeadFuzz.shader
+    stands them up). Four vertices each at the same point: the normal is the way the card points,
+    colour R which corner, G random, B length / 1.6 m, A what it is."""
+    rng = np.random.default_rng(11)
+    cards = []       # position, direction, length, kind
+    a, b, c = (co[tris[:, k]] for k in range(3))
+    area = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    def scatter(n, weight):
+        """n even-ish points over the surface, as (position, normal, colour)."""
+        w = area * weight(rgba[tris].mean(1), co[tris].mean(1)); cum = np.cumsum(w)
+        at = np.searchsorted(cum, (np.arange(n) + rng.random(n)) / n * cum[-1]).clip(0, len(w) - 1)
+        u, v = rng.random(n), rng.random(n); flip = u + v > 1; u[flip], v[flip] = 1 - u[flip], 1 - v[flip]
+        k = np.stack([1 - u - v, u, v], axis=1)[:, :, None]
+        n3 = (nrm[tris[at]] * k).sum(1); n3 /= np.linalg.norm(n3, axis=1)[:, None]
+        return (co[tris[at]] * k).sum(1), n3, (rgba[tris[at]] * k).sum(1)
+    local = lambda q: np.stack([(q - _O) @ _U, (q - _O) @ _L, (q - _O) @ _UP], axis=1)
+    # The face and the backs of the ears: very short, seen only along the outline.
+    p, n, k = scatter(1500, lambda m, q: (m[:, 0] > 0.9) * (m[:, 2] < 0.3) * (q[:, 2] > 0.8))
+    cards += [(p[i], n[i], 0.22 + 0.16 * rng.random(), FACE) for i in range(len(p)) if local(p[i:i + 1])[0, 0] < 35.0 or n[i, 2] > 0.3]
+    # Lock tips over the topknot and the cheeks, along the outline.
+    p, n, k = scatter(900, lambda m, q: (m[:, 1] > 0.6) * (local(q)[:, 0] > -7.0) * (q[:, 2] > 0.5))
+    cards += [(p[i], n[i], 0.45 + 0.4 * rng.random(), WOOL) for i in range(len(p))]
+    # Locks that hang over the edge of the wool onto the dark hair.
+    edge = lambda m, q: (np.abs(m[:, 1] - 0.45) < 0.25) * (m[:, 3] < 0.05) * (q[:, 2] > 0.6)
+    p, n, k = scatter(460, edge)
+    q = local(p); e = 0.3
+    slope = (lock_down(q + np.array((e, 0, 0))) - lock_down(q), lock_down(q + np.array((0, e, 0))) - lock_down(q), lock_down(q + np.array((0, 0, e))) - lock_down(q))
+    way = slope[0][:, None] * _U + slope[1][:, None] * _L + slope[2][:, None] * _UP
+    way -= n * (way * n).sum(1)[:, None]; way /= np.linalg.norm(way, axis=1)[:, None] + 1e-6
+    way = way + n * 0.12; way /= np.linalg.norm(way, axis=1)[:, None]
+    cards += [(p[i] - way[i] * 0.25, way[i], 0.50 + 0.45 * rng.random(), LAP) for i in range(len(p))]
+    # The rim of each ear: soft hair standing out all round, in three sprays that melt together.
+    for ear in (EAR_L, EAR_R):
+        for i in range(330):
+            t = 0.10 + 0.90 * ((i // 2) + rng.random()) / 165.0
+            j = min(len(ear.c) - 1, int(t * (len(ear.c) - 1))); side = 1.0 if i % 2 else -1.0
+            h = max(0.0, ear.half[j] - ear.rad[j] * 0.75)
+            at_edge = ear.c[j] + ear.w[j] * side * h + ear.n[j] * ear.cup[j] * h * h / max(ear.half[j], 0.5)
+            spray = rng.uniform(-0.75, 0.75)
+            d = ear.w[j] * side * (1.0 - 0.75 * t ** 6) + ear.n[j] * spray + ear.t[j] * (0.45 + 0.9 * t ** 3)
+            d = d @ np.stack([_U, _L, _UP]); d /= np.linalg.norm(d)
+            cards.append((to_world(at_edge[None])[0], d, 0.42 + 0.30 * rng.random(), EAR))
+    order = rng.permutation(len(cards)); pos, dirs, cols, quads = [], [], [], []
+    for i in order:
+        at, d, long, kind = cards[i]; r = float(rng.random()); v = len(pos)
+        for corner in range(4):
+            pos.append(tuple(at)); dirs.append(tuple(d)); cols.append((corner / 3.0 + 0.001, r, long / 1.6, kind / 3.0 + 0.001))
+        quads += [(v, v + 2, v + 1), (v + 1, v + 2, v + 3)]
+    nv, nt = meshbytes.write_raw(out, pos, dirs, cols, quads)
+    print(f"[fuzz] {len(cards)} cards, {nt} tris")
+
+def lock_down(p):
+    return np.sqrt((p[:, 0] - WHORL) ** 2 + p[:, 1] ** 2) + 0.9 * np.clip(19.5 - p[:, 2], 0.0, None)
+
+def outline():
+    """Where the head meets the grass, for HeadGround.cs: metres along, and out to each side."""
+    rows = []
+    for a in np.arange(0.0, 41.0, 1.0):
+        b = np.arange(-16.0, 16.0, 0.05)
+        w = np.array(P0) + a * np.array(U) + b[:, None] * np.array(S) + np.array((0, 0, 0.12)); q = w - _O
+        d = np.maximum(flesh(np.stack([q @ _U, q @ _L, q @ _UP], axis=1)), 0); inside = b[d <= 0]
+        if len(inside): rows.append((a, inside.min(), inside.max()))
+    print("[outline]", ", ".join(f"{{ {a:.0f}f, {l:.1f}f, {r:.1f}f }}" for a, l, r in rows))
 
 if __name__ == "__main__":
     vox = float(sys.argv[sys.argv.index("--voxel") + 1]) if "--voxel" in sys.argv else 0.2

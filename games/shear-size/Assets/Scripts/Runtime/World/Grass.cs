@@ -6,7 +6,7 @@ namespace ShearSize.World
 {
     /// <summary>
     /// Meadow grass round the camera (art direction v1, section 2; critique v3, 3): tufts of three
-    /// cards fanning out from the root and bending over, 21 per m² close by thinning to 4 per m² out to 40 m, never under the sheep,
+    /// cards fanning out from the root and bending over, 21 per m² close by thinning to 4 per m² out to 40 m (the shader sinks them into the ground from 22 m on), never under the sheep,
     /// thinned on the trodden mud. Each 4 m tile is one mesh, so tiles off screen cost nothing;
     /// a tile's clumps are in a hashed order, so drawing fewer of them thins it evenly.
     /// </summary>
@@ -127,22 +127,25 @@ namespace ShearSize.World
                 if (SheepShape.Skin(x, z) > 0.02f) continue;                // no grass under the sheep
                 float toHoof = Vector2.Distance(new Vector2(x, z), SheepShape.LeftHoof);
                 if (toHoof < SheepShape.HoofRadius ? UnderHoof(x, z) : SheepShape.RegionAt(x, z) != SheepShape.Region.None) continue; // nor under wool or hoof
+                float chin = HeadGround.Distance(x, z, out var away);
+                if (chin < 0.1f) continue;                                  // nor under the head
                 float mud = Mud(x, z);
                 if (mud > 0.5f && wRand < mud) continue;                     // trodden ground
                 float h = Mathf.Lerp(0.15f, 0.36f, hRand * hRand);
                 // Taller tufts where the mower and the sheep can't reach: by the hoof.
                 if (toHoof < 6f) h *= 1.4f;
                 float half = (0.30f + 0.18f * wRand) * 0.5f;
+                float bent = Mathf.Clamp01(1f - chin / 2.2f);               // pressed outward by the weight of the head
                 for (int q = 0; q < Cards; q++)
                 {
                     // Round the root like the sides of a triangle, each leaning out by its own amount.
                     float a = q * Mathf.PI * 2f / Cards - yaw + (Rand(ref seed) - 0.5f) * 0.7f, tall = h * (0.8f + 0.4f * Rand(ref seed));
                     float ux = Mathf.Cos(a), uz = Mathf.Sin(a), nx = -uz, nz = ux; // along the card, and outward
-                    float lean = tall * (0.25f + 0.55f * Rand(ref seed));
+                    float lean = tall * (0.25f + 0.55f * Rand(ref seed)); tall *= 1f - 0.5f * bent;
                     for (int e = 0; e < 3; e++)
                     {
                         float v = e * 0.5f, off = 0.03f + lean * v * v, y = tall * v * (1f - 0.12f * v);
-                        float cx = lx + nx * off, cz = lz + nz * off;
+                        float push = h * 1.3f * bent * v, cx = lx + nx * off + away.x * push, cz = lz + nz * off + away.y * push;
                         pos.Add(new Vector3(cx - ux * half, y, cz - uz * half)); uvs.Add(new Vector4(q * 2f, v, lx, lz));
                         pos.Add(new Vector3(cx + ux * half, y, cz + uz * half)); uvs.Add(new Vector4(q * 2f + 1f, v, lx, lz));
                     }
