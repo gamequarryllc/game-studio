@@ -29,3 +29,15 @@ def write(ob, path, color_fn):
         fh.write(out)
     bm.free()
     return len(verts), len(tris)
+
+
+def write_raw(path, positions, normals, colours, tris):
+    """Same layout from plain lists (Blender axes): the caller supplies its own normals."""
+    out = bytearray(struct.pack("<ii", len(positions), len(tris) * 3))
+    for p, n, c in zip(positions, normals, colours):
+        out += struct.pack("<6f4B", p[0], p[2], p[1], n[0], n[2], n[1], *(int(max(0, min(1, x)) * 255) for x in c))
+    for a, b, c in tris:
+        out += struct.pack("<3i", a, c, b)
+    with open(path, "wb") as fh:
+        fh.write(out)
+    return len(positions), len(tris)
