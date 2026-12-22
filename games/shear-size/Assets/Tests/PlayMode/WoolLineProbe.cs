@@ -70,12 +70,12 @@ namespace ShearSize.Tests
             {
                 sold++; paid += pay;
                 int went = -1; foreach (var l in line.Where()) if (l.leaving && (l.nose - WoolYard.Tail[0]).magnitude < 14f) went = Mathf.Max(went, l.bales);
-                if (went < 0) late++; else if (went == 0 && bales > game.State.TruckLoad / WoolLine.Room(truck)) empty++;
+                if (went < 0) { late++; Debug.Log($"[camp] {name}: nobody there for sale {sold}: " + All(line)); } else if (went == 0 && bales > game.State.TruckLoad / WoolLine.Room(truck)) empty++;
                 most = Mathf.Max(most, went);
             };
             // The same economy with nobody watching: the show must not change a coin.
             var alone = new GameState { Baler = true, TruckTimer = 4f }; alone.Levels["press"] = press; alone.Levels["truck"] = truck;
-            float close = 99f;
+            float close = 99f; int told = 0;
             for (float t = 0f; t < 72f; t += Time.deltaTime)
             {
                 float dt = Time.deltaTime;
@@ -83,7 +83,7 @@ namespace ShearSize.Tests
                 yield return null;
                 alone.Tick(Time.deltaTime);
                 var all = new List<(Vector2 a, Vector2 b)>(); foreach (var l in line.Where()) all.Add((l.tail, l.nose));
-                for (int i = 0; i < all.Count; i++) for (int j = 0; j < i; j++) close = Mathf.Min(close, Gap(all[i], all[j]));
+                for (int i = 0; i < all.Count; i++) for (int j = 0; j < i; j++) { float g = Gap(all[i], all[j]); close = Mathf.Min(close, g); if (g < 2.15f && told++ % 20 == 0 && told < 200) Debug.Log($"[camp] {name} at {t:F1} s: {g:F2} m between " + All(line)); }
             }
             Debug.Log($"[camp] {name}: {sold} loads sold, {late} with no lorry there, {empty} left empty, up to {most} of {WoolLine.Room(truck)} bales, middles of two lorries never closer than {close:F2} m, {line.BalesWaiting} bales waiting, paid {paid:F0}, alone {alone.Coins:F0}");
             Assert.AreEqual(alone.Coins, paid, alone.Coins * 0.03 + 1, "coins");
@@ -91,6 +91,8 @@ namespace ShearSize.Tests
             Assert.Greater(close, 2.15f, "two lorries touched");
             Assert.AreEqual(press >= WoolLine.BeltAt, line.HasBelt); Assert.AreEqual(press >= WoolLine.CraneAt, line.HasCrane);
         }
+
+        static string All(WoolLine line) { string s = ""; foreach (var l in line.Where()) s += $" [{(l.leaving ? "out" : "in")} nose {l.nose} tail {l.tail} bales {l.bales}]"; return s; }
 
         static float Gap((Vector2 a, Vector2 b) p, (Vector2 a, Vector2 b) q)
         {
@@ -123,7 +125,7 @@ namespace ShearSize.Tests
 
         static readonly (string name, Vector3 eye, Vector3 at)[] Views =
         {
-            ("camp", new Vector3(131.5f, 1.65f, 57.5f), new Vector3(122.5f, 1.2f, 45.5f)), ("start", new Vector3(123f, 1.65f, 61.8f), new Vector3(122.5f, 1.6f, 46f)),
+            ("camp", new Vector3(128.6f, 1.65f, 51.2f), new Vector3(121.9f, 1.35f, 44.6f)), ("start", new Vector3(123f, 1.65f, 61.8f), new Vector3(122.5f, 1.6f, 46f)),
             ("press", new Vector3(116.2f, 1.65f, 51.6f), new Vector3(121.5f, 1.1f, 46.0f)), ("above", new Vector3(114f, 13f, 60f), new Vector3(125f, 0f, 44f)),
         };
 

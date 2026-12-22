@@ -53,7 +53,7 @@ namespace ShearSize.Play
         Material prop, lorryPaint, wool, smokeMat, coinMat;
         MaterialPropertyBlock block;
         Mesh fluff, coin; Texture2D puff;
-        Transform heap, press, ram, belt, crane, jib, trolley, rope, hook, skid, dockT;
+        Transform heap, press, ram, belt, crane, jib, trolley, rope, hook, skid, dockT, ramRope, trodden;
         readonly List<Transform> slats = new List<Transform>(), riding = new List<Transform>(), tossed = new List<Transform>();
         ParticleSystem smoke, coins;
         bool built, seen;
@@ -102,18 +102,22 @@ namespace ShearSize.Play
         {
             built = true;
             press = Part("Baler", null, null, transform);
-            press.SetPositionAndRotation(On(WoolYard.Press), Facing(WoolYard.Travel));
+            press.SetPositionAndRotation(On(WoolYard.Press), WoolYard.PressTurn);
             Part("BalerBody", Model("Baler"), prop, press).localPosition = WoolYard.PressFrom;
             ram = Part("PressRam", Model("PressRam"), prop, press);
+            ramRope = Part("RamRope", RopeMesh(), prop, press); ramRope.localPosition = new Vector3(0f, RamTop, 0f);
+            trodden = Wool("WoolInThePress", press);
             dockT = Part("Dock", Model("Dock"), prop, transform); dockT.SetPositionAndRotation(On(WoolYard.Dock), Facing(WoolYard.Travel));
             Solids.Add(press.gameObject, Solids.Layer.Baler);
             for (int i = 0; i < 3; i++) { var t = Wool("Tossed", transform); t.gameObject.SetActive(false); tossed.Add(t); }
             Particles();
-            for (int bay = 0; bay < 2; bay++)
+            // One standing in the first bay, one about to pull into the second, one on the lane: a load every eight seconds from the start.
+            for (int i = 0; i < 3; i++)
             {
-                var l = Come(bay);
-                l.S = bay == 0 ? WoolYard.Routes[0].Stop : WoolYard.Routes[1].Hold; Stand(l, 0f);
+                var l = Come(i % 2);
+                l.S = i == 0 ? WoolYard.Routes[0].Stop : i == 1 ? WoolYard.Routes[1].Hold : WoolYard.Routes[0].Hold - 60f; Stand(l, 0f);
             }
+            called = false;
             made = Mathf.Min(DockMax, Mathf.FloorToInt((float)(State.Pressed / Unit)));
             for (; made >= 1f; made--) Settle(NewBale(), dock.Count);
             press0 = -1;
@@ -180,7 +184,8 @@ namespace ShearSize.Play
         /// <summary>Wool in one bale as drawn: a full lorry is always Room bales.</summary>
         double Unit => State.TruckLoad / Room(State.Level("truck"));
         float made, thump, beltAt, toss;
-        double pressedNow;
+        const float RamTop = 2.66f;
+        float swell;
 
         /// <summary>`pressed` is the wool that went through the press in this step.</summary>
         public void Step(double pressed, float dt)
@@ -197,8 +202,8 @@ namespace ShearSize.Play
                 made--;
                 if (dock.Count >= DockMax) continue; // it shows full: more would only be a taller wall
                 var b = NewBale();
-                b.T.SetPositionAndRotation(press.TransformPoint(new Vector3(-0.1f, 0.25f, 0.2f)), press.rotation * Quaternion.Euler(0f, 90f, 0f));
-                Settle(b, dock.Count, 0.55f);
+                b.T.SetPositionAndRotation(press.TransformPoint(new Vector3(0f, 0.24f, 0.25f)), press.rotation);
+                Settle(b, dock.Count, 1.0f, 2);
             }
             for (int i = moving.Count - 1; i >= 0; i--) if (Move(moving[i], dt)) moving.RemoveAt(i);
             Lorries(dt);
@@ -224,7 +229,11 @@ namespace ShearSize.Play
             bool hit = was < 0.16f && thump >= 0.16f;
             if (thump >= 1f) thump = busy ? thump % 1f : 0f;
             float down = thump < 0.16f ? thump / 0.16f : 1f - Mathf.SmoothStep(0f, 1f, (thump - 0.16f) / 0.84f);
-            ram.localPosition = new Vector3(0f, 1.66f - 0.62f * down * down, 0f);
+            float at = 1.72f - 0.40f * down * down;
+            ram.localPosition = new Vector3(0f, at, 0f); ramRope.localScale = new Vector3(1f, RamTop - at - 0.88f, 1f);
+            // The wool under it is pressed flat, and swells again as more falls in.
+            float full = busy ? 1f : 0.35f; swell = Mathf.MoveTowards(swell, full, dt * 0.8f); float tall = Mathf.Min(0.34f * swell, at - 1.30f);
+            trodden.localPosition = new Vector3(0f, 1.26f, 0f); trodden.localScale = new Vector3(0.62f + 0.10f * down, Mathf.Max(0.05f, tall) * 1.5f, 0.52f + 0.08f * down);
             float shake = thump >= 0.16f && thump < 0.5f ? Mathf.Exp(-(thump - 0.16f) * 12f) : 0f;
             press.position = On(WoolYard.Press) + new Vector3(Mathf.Sin(Time.time * 95f), 0f, Mathf.Cos(Time.time * 83f)) * 0.012f * shake;
             press.localScale = new Vector3(1f + 0.012f * shake, 1f - 0.02f * shake, 1f + 0.012f * shake);
@@ -286,10 +295,10 @@ namespace ShearSize.Play
         static Vector3 DockSpot(int k) => new Vector3((k % 3 - 1) * 0.80f, 0.16f + k / 3 * High, 0f);
 
         /// <summary>To its place on the dock.</summary>
-        void Settle(Bale b, int k, float takes = 0f)
+        void Settle(Bale b, int k, float takes = 0f, int way = 0)
         {
             dock.Add(b);
-            Send(b, dockT, DockSpot(k), Quaternion.Euler(0f, (k * 37 % 7 - 3) * 1.6f, 0f), takes, 0);
+            Send(b, dockT, DockSpot(k), Quaternion.Euler(0f, (k * 37 % 7 - 3) * 1.6f + (k % 2) * 180f, 0f), takes, way);
         }
 
         void Send(Bale b, Transform to, Vector3 at, Quaternion turn, float takes, int way)
@@ -299,7 +308,7 @@ namespace ShearSize.Play
             else if (!moving.Contains(b)) moving.Add(b);
         }
 
-        /// <summary>Way 0 slides over with a small hop, 1 is shoved up the plank in three goes. True when there.</summary>
+        /// <summary>Way 0 slides over with a small hop, 1 is shoved up the plank in three goes, 2 squeezes out of the press and rounds its corner. True when there.</summary>
         bool Move(Bale b, float dt)
         {
             b.Age += dt; float t = Mathf.Clamp01(b.Age / b.Takes);
@@ -310,6 +319,13 @@ namespace ShearSize.Play
                 var l = b.In.InverseTransformPoint(skid.position); var foot = new Vector3(l.x, l.y + 0.05f, 0f); var top = new Vector3(l.x + 2.3f, foot.y + 1.42f, 0f);
                 b.T.localPosition = u < 0.3f ? Vector3.Lerp(b.From, foot, u / 0.3f) : u < 0.75f ? Vector3.Lerp(foot, top, (u - 0.3f) / 0.45f) : Vector3.Lerp(top, b.To, (u - 0.75f) / 0.25f) + Vector3.up * 0.25f * Mathf.Sin((u - 0.75f) * 4f * Mathf.PI);
                 b.T.localRotation = Quaternion.Slerp(b.Turn, b.ToTurn, u / 0.3f) * Quaternion.Euler(0f, 0f, 30f * Mathf.Clamp01((u - 0.27f) / 0.06f) * Mathf.Clamp01((0.8f - u) / 0.06f));
+            }
+            else if (b.Way == 2)
+            {
+                var clear = b.In.InverseTransformPoint(press.TransformPoint(new Vector3(0f, 0.24f, 1.2f)));
+                float o = Mathf.Clamp01(t / 0.4f), e = Mathf.SmoothStep(0f, 1f, (t - 0.4f) / 0.6f);
+                b.T.localPosition = Vector3.Lerp(Vector3.Lerp(b.From, clear, Mathf.Sqrt(o)), b.To, e) + Vector3.up * 0.35f * Mathf.Sin(e * Mathf.PI);
+                b.T.localRotation = Quaternion.Slerp(b.Turn, b.ToTurn, e); b.T.localScale = new Vector3(1f, 1f, Mathf.Lerp(0.4f, 1f, o));
             }
             else
             {
@@ -323,8 +339,12 @@ namespace ShearSize.Play
 
         // ---- the lorries ------------------------------------------------------------------------------
 
+        int lastBay; bool called;
+        const float Between = 9.5f; // from one lorry to the next on the lane, nose to nose: a long one and a gap
+
         Lorry Come(int bay)
         {
+            lastBay = bay;
             int level = State.Level("truck");
             var l = new Lorry { Bay = bay, Room = Room(level), Of = IsLong(level) ? Long : Small };
             l.Root = Part("Lorry", Model(l.Of.Body), lorryPaint, transform);
@@ -356,13 +376,13 @@ namespace ShearSize.Play
                 foreach (var l in lorries) { var d = l.Root.position - g; near |= Mathf.Abs(d.x) < 19f && Mathf.Abs(d.z) < 9f && (l.Leaving ? d.x < 7f : d.x > -7f); }
                 LaneGate.Instance.Wanted = near;
             }
-            // The next one sets out early enough to be here when its bay is wanted, and crosses the bridge between two that leave.
-            int here = 0; foreach (var l in lorries) if (!l.Leaving) here++;
-            if (here < 3 && State.TruckTimer > 1f && State.TruckTimer < 3f)
+            // Two seconds before each load leaves, one more sets out, for the bays in turn; it is over the narrow bridge before the one that leaves.
+            if (State.TruckTimer < 1f) called = false;
+            else if (!called && State.TruckTimer >= GameState.TruckEvery - 2f)
             {
-                int taken = 0; foreach (var l in lorries) if (!l.Leaving) taken += l.Bay == 0 ? 1 : -1;
-                var going = Loading;
-                Come(taken > 0 ? 1 : taken < 0 ? 0 : going != null ? going.Bay : 0);
+                called = true;
+                int here = 0; foreach (var l in lorries) if (!l.Leaving) here++;
+                if (here < 4) Come(1 - lastBay);
             }
             for (int i = 0; i < lorries.Count; i++)
             {
@@ -370,6 +390,8 @@ namespace ShearSize.Play
                 if (!l.Parked)
                 {
                     float to = l.Leaving ? r.Length + 50f : InBay(l.Bay, l) == null ? r.Stop : r.Hold;
+                    // Not into the one in front: the two roads in are one until the last bend.
+                    if (!l.Leaving) foreach (var o in lorries) if (o != l && !o.Leaving && !o.Parked && (o.S > l.S || o.S == l.S && lorries.IndexOf(o) < i)) to = Mathf.Min(to, Mathf.Max(l.S, o.S - Between));
                     float most = Pace(l, r), left = Mathf.Max(0f, to - l.S);
                     most = Mathf.Min(most, Mathf.Sqrt(2f * 4.2f * left));
                     if (InTheWay(l)) most = 0f;

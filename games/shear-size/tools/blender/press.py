@@ -5,7 +5,7 @@ Run headless:  python3 press.py <out-dir>        writes Baler.bytes
 
 Two boxes of upright red-oxide boards stand one on the other on sill timbers, held by bolted
 battens, iron rods and straps; the lower box has a hinged door. Two posts carry a crosshead:
-a rope from the ratchet drum on the +x side runs over it to a chain in the wool. Fleece spills
+a rope from the ratchet drum on the +x side runs over it to the ram, which is in woolline.py. Fleece spills
 over the rim, a hessian pack hangs out on the sunny side, a tuft is caught in the door.
 Vertex colours carry the paint (red to grey timber), rust, dust, mud and a baked occlusion;
 chips of bare wood and the stencilled letters are small crisp facets laid on the boards.
@@ -37,6 +37,8 @@ DUST = (0.43, 0.385, 0.32, 0.96)
 GRASS = (0.25, 0.30, 0.11, 0.95)
 
 CX = -0.10                              # the boxes' centre, a little toward the basket
+UPPER = 0.72                            # the crosshead stands this much over the old one: the ram hangs under it
+PIT = 0.34                              # the wool is trodden down this deep where the ram comes down
 LOW = (0.37, 0.315, 0.20, 1.00)         # half width, half depth, foot, top
 UP = (0.355, 0.30, 1.055, 1.63)
 POST_Y = -0.165
@@ -298,7 +300,7 @@ def fleece(k):
         """The mound's surface: a the way round, t from the crown (0) over the rim to the hem (1)."""
         if t < 0.68:
             q = t / 0.68; x, y = edge(a, 0.012); x *= q; y *= q
-            z = top + 0.035 + 0.085 * (1.0 - q ** 3) + 0.045 * n3(x * 4.5 + 2.0, y * 4.5, 2.0) + 0.035 * n3(x * 9.0, y * 9.0, 4.0)
+            well = clamp((0.96 - q) / 0.36); z = top + 0.045 - PIT * well * well * (3 - 2 * well) + 0.045 * n3(x * 4.5 + 2.0, y * 4.5, 2.0) + 0.035 * n3(x * 9.0, y * 9.0, 4.0)
         else:
             q = (t - 0.68) / 0.32
             x, y = edge(a, 0.012 + 0.030 * math.sin(min(1.0, q * 1.5) * math.pi / 2) - 0.03 * q ** 4)
@@ -560,22 +562,21 @@ def press():
 
     # Posts at the sides, bolted to sill and boxes, and the crosshead they carry.
     for x, s in ((-0.522, -1), (0.322, 1)):
-        timber(k, (x, POST_Y, 0.0), (x, POST_Y, 1.945), 0.078, 0.088, 0.66, ns=2, nl=6, bevel=0.010)
+        timber(k, (x, POST_Y, 0.0), (x, POST_Y, 1.945 + UPPER), 0.078, 0.088, 0.66, ns=2, nl=6, bevel=0.010)
         for z in (0.24, 0.80, 1.16, 1.50): bolt(k, (x + s * 0.043, POST_Y, z), (s, 0, 0), 0.0165, 0.03)
-        for z in (1.80, 1.905): bolt(k, (x, POST_Y + 0.045, z), (0, 1, 0), 0.014, 0.026)
+        for z in (1.80 + UPPER, 1.905 + UPPER): bolt(k, (x, POST_Y + 0.045, z), (0, 1, 0), 0.014, 0.026)
         # a knee under the crosshead
-        timber(k, (x - s * 0.035, POST_Y, 1.70), (x - s * 0.17, POST_Y, 1.90), 0.05, 0.045, 0.6, nl=3)
-    timber(k, (-0.60, POST_Y, 1.965), (0.47, POST_Y, 1.965), 0.105, 0.095, 0.62, ns=2, nl=5, bevel=0.012, dusty=0.6)
-    # Rope: up from the drum, over two sheaves, down to the chain that draws the platen.
+        timber(k, (x - s * 0.035, POST_Y, 1.70 + UPPER), (x - s * 0.17, POST_Y, 1.90 + UPPER), 0.05, 0.045, 0.6, nl=3)
+    timber(k, (-0.60, POST_Y, 1.965 + UPPER), (0.47, POST_Y, 1.965 + UPPER), 0.105, 0.095, 0.62, ns=2, nl=5, bevel=0.012, dusty=0.6)
+    # Rope: up from the drum, over two sheaves. WoolLine.cs hangs the ram (woolline.py) from the second.
     G = 0.445
     for x in (G - 0.055, CX + 0.055):
         px = x
-        k.tube([(px, POST_Y - 0.012, 2.028), (px, POST_Y + 0.012, 2.028)], 0.052, 10, lambda i, j: rusty(Vector((px + j * 0.03, i * 0.1, 2.0)), 0.35))
-        for y in (-0.024, 0.024): k.box((px, POST_Y + y, 2.016), (0.05, 0.007, 0.07), colour=rusty(Vector((px, y, 2.0)), 0.4))
-    up = [Vector((0.445, 0.10, 0.39)), Vector((0.447, 0.03, 0.9)), Vector((0.449, -0.07, 1.45)), Vector((0.450, POST_Y, 1.99)), Vector((0.436, POST_Y, 2.055)), Vector((G - 0.055, POST_Y, 2.086))]
-    cord(k, up + [Vector((0.18, POST_Y, 2.079)), Vector((CX + 0.055, POST_Y, 2.086))], 0.0105)
-    cord(k, [Vector((CX + 0.055, POST_Y + 0.0, 2.086)), Vector((CX + 0.012, POST_Y + 0.045, 2.055)), Vector((CX - 0.002, POST_Y + 0.062, 1.99)), Vector((CX - 0.002, POST_Y + 0.066, 1.90))], 0.0105)
-    for q in range(4): link(k, (CX - 0.002, POST_Y + 0.066 + 0.004 * q, 1.872 - 0.050 * q), (0, 0.05, -1), (1, 0, 0) if q % 2 else (0, 1, 0))
+        k.tube([(px, POST_Y - 0.012, 2.028 + UPPER), (px, POST_Y + 0.012, 2.028 + UPPER)], 0.052, 10, lambda i, j: rusty(Vector((px + j * 0.03, i * 0.1, 2.0)), 0.35))
+        for y in (-0.024, 0.024): k.box((px, POST_Y + y, 2.016 + UPPER), (0.05, 0.007, 0.07), colour=rusty(Vector((px, y, 2.0)), 0.4))
+    up = [Vector((0.445, 0.10, 0.39)), Vector((0.447, 0.03, 0.9)), Vector((0.449, -0.05, 1.45)), Vector((0.450, POST_Y, 1.99 + UPPER)), Vector((0.436, POST_Y, 2.055 + UPPER)), Vector((G - 0.055, POST_Y, 2.086 + UPPER))]
+    cord(k, up + [Vector((0.18, POST_Y, 2.079 + UPPER)), Vector((CX + 0.055, POST_Y, 2.086 + UPPER))], 0.0105)
+    cord(k, [Vector((CX + 0.055, POST_Y, 2.086 + UPPER)), Vector((CX + 0.012, POST_Y + 0.045, 2.055 + UPPER)), Vector((CX - 0.002, POST_Y + 0.062, 1.99 + UPPER)), Vector((CX - 0.002, POST_Y + 0.066, 1.93 + UPPER))], 0.0105)
 
     # Letters, chips and what the shed has left on the paint.
     Ff, spans, cuts = ups["front"]

@@ -13,14 +13,15 @@ namespace ShearSize.World
     {
         public static readonly Vector2 Heap = new Vector2(118.7f, 50.1f), Belt = new Vector2(119.4f, 48.85f), Travel = new Vector2(0.2f, -0.98f).normalized;
         /// <summary>From the belt's foot to the middle of the press; and to its open top, from the ground.</summary>
-        public const float ToPress = 2.98f, PressTop = 1.63f;
+        public const float ToPress = 3.0f, PressTop = 1.63f;
         public static readonly Vector2 Press = Belt + Travel * ToPress;
-        /// <summary>press.py models it at (119.25, 51.2) in the world, the boxes' middle 10 cm toward the basket: from there to its place.</summary>
-        public static Matrix4x4 PressPlace => Matrix4x4.TRS(new Vector3(Press.x, Land.Height(Press.x, Press.y), Press.y), Facing(Travel), Vector3.one) * Matrix4x4.Translate(PressFrom);
+        /// <summary>press.py models it at (119.25, 51.2) in the world, the boxes' middle 10 cm toward the basket: from there to its place. The belt feeds over its back, for there is a post on either side, and the bales come out of the door in front.</summary>
+        public static Matrix4x4 PressPlace => Matrix4x4.TRS(new Vector3(Press.x, Land.Height(Press.x, Press.y), Press.y), PressTurn, Vector3.one) * Matrix4x4.Translate(PressFrom);
         public static readonly Vector3 PressFrom = new Vector3(-119.15f, 0f, -51.2f);
+        public static Quaternion PressTurn => Quaternion.LookRotation(new Vector3(Travel.x, 0f, Travel.y), Vector3.up);
         /// <summary>Turns a model's +X to this direction on the ground.</summary>
         public static Quaternion Facing(Vector2 d) => Quaternion.LookRotation(new Vector3(-d.y, 0f, d.x), Vector3.up);
-        /// <summary>Out of the press's front door, to the travel direction's left.</summary>
+        /// <summary>To the travel direction's left, where the dock is.</summary>
         public static readonly Vector2 Out = new Vector2(-Travel.y, Travel.x);
         public static readonly Vector2 Dock = Press + Out * 1.95f;
 
