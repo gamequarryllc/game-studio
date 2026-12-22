@@ -102,6 +102,20 @@ namespace ShearSize.Economy
         public int SavedAt { get => Level("savedAt"); set => Levels["savedAt"] = value; }
         public static int Clock(DateTime utc) => (int)Math.Min(int.MaxValue, Math.Max(0, (utc - new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds));
 
+        // --- body parts shorn (BodyParts): a bit each, kept as a level so older saves load ---
+        public int PartsDone => Level("parts");
+        public bool PartDone(int bit) => bit >= 0 && bit < 31 && (PartsDone & (1 << bit)) != 0;
+
+        /// <summary>Marks a part done and pays its bonus once; returns the coins paid.</summary>
+        public double CompletePart(int bit, double bonus)
+        {
+            if (bit < 0 || bit >= 31 || PartDone(bit)) return 0;
+            Levels["parts"] = PartsDone | (1 << bit);
+            if (bonus <= 0 || double.IsNaN(bonus)) return 0;
+            Coins += bonus;
+            return bonus;
+        }
+
         public void MarkEnded() => Levels["ended"] = 1;
         public void AddPlayTime(int seconds) => Levels["playtime"] = PlaySeconds + seconds;
 

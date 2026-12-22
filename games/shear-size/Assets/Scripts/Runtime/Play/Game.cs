@@ -26,6 +26,7 @@ namespace ShearSize.Play
         public Chutes Chutes { get; private set; }
         public Factory Factory { get; private set; }
         public Ending Ending { get; private set; }
+        public PartTracker Parts { get; private set; }
 
         public static Game Start(WorldBuilder world)
         {
@@ -64,6 +65,17 @@ namespace ShearSize.Play
             g.Ending = Ending.Create(g);
             g.Hud = Hud.Create(g.State, g.Cutter);
             g.Hud.Input = g.Input; g.Hud.Player = g.Player; g.Hud.Cam = world.Camera;
+            // Per-part progress for the shorn bar; a finished part gets a banner and a small bonus.
+            g.Parts = new PartTracker(world.Field.Shorn, g.State);
+            g.Hud.Parts = g.Parts;
+            g.Parts.Completed += (part, coins) =>
+            {
+                g.Hud.Banner(BodyParts.Name(part) + " SHORN!");
+                if (coins > 0) g.Hud.Popup(g.Player.Feet + g.Player.transform.forward + Vector3.up * 1.4f, coins, world.Camera);
+                g.Sound.PlayShing();
+                Haptics.Play(Haptics.Purchase);
+                Debug.Log($"[part] {BodyParts.Name(part)} shorn +{coins}");
+            };
             SettingsScreen.Apply(g.Input);
             PlayerInput.OverUi = p => g.Hud != null && g.Hud.OverUi(p);
             g.Basket.Popup = (p, coins) => g.Hud.Popup(p, coins, world.Camera);
@@ -116,6 +128,7 @@ namespace ShearSize.Play
             Cutter.Carry = Mathf.Clamp(carry, 0f, state.CarryCapacity);
             Cutter.ToolIndex = state.Tool;
             if (State.EndingSeen) Ending.ShowSweater();
+            Parts?.Prime(); // parts an older save already finished are marked without banners
         }
 
         Vector3 lastSnip, woolPopupAt;
@@ -159,6 +172,7 @@ namespace ShearSize.Play
             Cutter.Carry = 0f;
             Player.Place(WorldBuilder.StartFeet, WorldBuilder.StartYaw, WorldBuilder.StartPitch);
             World.Field.Follow(Player.Feet, immediate: true);
+            Parts?.Prime();
         }
 
         void Update()
@@ -187,6 +201,7 @@ namespace ShearSize.Play
             }
             World.Field.Follow(Player.Feet);
             World.Field.Pump();
+            Parts?.Step(Time.deltaTime);
             World.View.Focus(Player.Feet);
         }
     }
