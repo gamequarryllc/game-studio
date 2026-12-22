@@ -173,8 +173,21 @@ namespace ShearSize.EditorTools
                 cam.transform.position = eye; cam.transform.LookAt(at);
                 tool.ShowTool(4 + k);
                 tool.PlaceVehicle();
+                if (k == 3) { world.Field.Follow(eye, immediate: true); tool.GetComponentInChildren<ShearSize.Play.HeaderRide>().Settle(world.Field); }
                 Shot(world, rt, dir, big[k], eye, at);
 
+            }
+            // The combine as it is driven, up on the sheep: eyes at the height play gives them, wool all round.
+            foreach (var (name, x, z, tx, tz) in new[] { ("10f2-combine-back", 40f, 12f, 25f, 16f), ("10f3-combine-flank", 30f, 33f, 45f, 36f) })
+            {
+                world.Field.Follow(new Vector3(x, 0f, z), immediate: true);
+                var on = new Vector3(x, world.Field.SkinHeight(x, z) + 0.35f * world.Field.WoolDepth(x, z) + 1.65f, z);
+                on.y = Mathf.Max(on.y, world.Field.SurfaceHeight(x, z) + 0.75f);
+                var to = new Vector3(tx, on.y - 5f, tz);
+                cam.transform.position = on; cam.transform.LookAt(to);
+                tool.PlaceVehicle();
+                tool.GetComponentInChildren<ShearSize.Play.HeaderRide>().Settle(world.Field);
+                Shot(world, rt, dir, name, on, to);
             }
             Object.DestroyImmediate(tool.gameObject);
 

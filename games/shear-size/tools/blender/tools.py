@@ -518,9 +518,11 @@ def _helix(h, x0, x1, cy, cz, r0, r1, pitch, hand, colour):
 
 def combine(out):
     """Sheep combine from its open operator platform. The origin is 0.2 m above the eye
-    (ToolView.Seat); the machine stands on z = -2.8, so the 6 m header rides down in the
-    wool. A: steering wheel and pedestal, lever console, guard rail, red feeder house and
-    header with auger, cutter bar and dividers, body and wheels. B: the reel, turning."""
+    (ToolView.Seat); the machine stands on z = -2.8, down in the wool it has cut, but the 6 m
+    header rides on top of what it has not (HeaderRide.cs). A: steering wheel and pedestal,
+    lever console, guard rail, body and wheels. Feeder: the red feeder house, 3 m forward from
+    its hinge. Head: the header with auger, cutter bar and dividers, from where the feeder
+    meets it. B: the reel, turning. Header and reel are low, so the driver sees over them."""
     a = Half(used=True)
     steering_wheel(a, 0.19, Matrix.Translation((0, 0.56, -0.67)) @ R(x=-52), knob=False)
     a.box((0, 0.82, -1.2), (0.17, 0.15, 0.56), PLASTIC, bevel=0.03, rot=R(x=-12))                               # pedestal
@@ -533,30 +535,7 @@ def combine(out):
     rail = fillet([(-0.53, -0.2, -1.44), (-0.53, -0.2, -0.86), (-0.53, 0.95, -0.86), (0.53, 0.95, -0.86), (0.53, -0.2, -0.86), (0.53, -0.2, -1.44)], 0.08, 4)
     a.tube(rail, 0.019, STEEL, segs=8, up=(1, 0, 0))
     for sx in (-1, 1): a.tube([(sx * 0.53, 0.95, -0.88), (sx * 0.53, 0.95, -1.44)], 0.016, STEEL, segs=6)
-    # Feeder house running down to the header.
-    a.box((0, 2.5, -2.0), (1.25, 3.2, 0.55), PAINT, bevel=0.07, segs=2, rot=R(x=-17), taper=(0.92, 1.0))
-    a.box((0, 2.5, -1.72), (0.5, 2.2, 0.03), PLASTIC, bevel=0.01, rot=R(x=-17))                                 # chain cover
-    for k in range(4): a.box((0, 1.6 + k * 0.6, -1.44 - k * 0.183), (0.56, 0.05, 0.035), STEEL, bevel=0.008, rot=R(x=-17))
-    # Header: trough, auger, cutter bar, end sheets with dividers.
-    a.box((0, 4.0, -2.5), (6.0, 0.1, 0.56), PAINT, bevel=0.03)
-    a.tube([(-3.0, 4.0, -2.2), (3.0, 4.0, -2.2)], 0.045, STEEL, segs=8)
-    a.box((0, 4.58, -2.76), (6.0, 1.2, 0.07), PAINT, bevel=0.02)
-    a.tube([(-2.93, 4.36, -2.47), (2.93, 4.36, -2.47)], 0.15, STEEL, segs=12)
-    _helix(a, -2.9, -0.3, 4.36, -2.47, 0.15, 0.27, 0.5, 1, STEEL)
-    _helix(a, 2.9, 0.3, 4.36, -2.47, 0.15, 0.27, 0.5, 1, STEEL)
-    a.box((0, 5.17, -2.73), (6.0, 0.09, 0.05), STEEL, bevel=0.012)
-    for k in range(30):
-        x = -2.9 + k * 0.2
-        a.prism([(x - 0.04, 5.2), (x + 0.04, 5.2), (x + 0.012, 5.5), (x, 5.55), (x - 0.012, 5.5)], -2.76, -2.7, EDGE)
-
-    def divider(co):
-        if co.y > 0: return (co.x * 0.25, co.y, -0.36 + (co.z + 0.36) * 0.12)
-        return co
     for sx in (-1, 1):
-        a.box((sx * 3.02, 4.6, -2.42), (0.09, 1.34, 0.74), PAINT, bevel=0.025)                                  # end sheet
-        a.box((sx * 3.02, 5.55, -2.43), (0.16, 0.9, 0.72), PAINT, bevel=0.02, warp=divider)                     # crop divider
-        a.tube([(sx * 3.02, 4.06, -2.1), (sx * 3.02, 4.6, -2.2)], 0.04, STEEL, segs=8)                           # reel arm
-        a.tube([(sx * 3.02, 4.1, -2.45), (sx * 3.02, 4.42, -2.2)], 0.028, PLASTIC, segs=6)                       # ram
         tyre(a, (sx * 1.3, 0.1, -2.12), 0.68, 0.5, segs=22)
         tyre(a, (sx * 1.0, -2.6, -2.35), 0.45, 0.35, segs=18)
     # Body behind the platform.
@@ -566,7 +545,37 @@ def combine(out):
     a.box((0, 0.1, -2.1), (2.1, 0.5, 0.4), PLASTIC, bevel=0.06)                                                # axle housing
     a.write(os.path.join(out, "CombineA.bytes"))
 
-    b = Half(used=True); rr = 0.5
+    f = Half(used=True)
+    f.box((0, 1.45, 0), (0.86, 3.1, 0.38), PAINT, bevel=0.07, segs=2, taper=(0.92, 1.0))
+    f.box((0, 1.5, 0.195), (0.42, 2.2, 0.03), PLASTIC, bevel=0.01)                                               # chain cover
+    for k in range(4): f.box((0, 0.6 + k * 0.6, 0.215), (0.48, 0.05, 0.035), STEEL, bevel=0.008)
+    f.tube([(-0.5, 0, 0), (0.5, 0, 0)], 0.09, STEEL, segs=10)                                                  # hinge pin
+    f.write(os.path.join(out, "CombineFeeder.bytes"))
+
+    # Header: trough, auger, cutter bar, end sheets with dividers.
+    h = Half(used=True)
+    h.box((0, 0, -0.11), (6.0, 0.1, 0.44), PAINT, bevel=0.03)
+    h.tube([(-3.0, 0, 0.12), (3.0, 0, 0.12)], 0.045, STEEL, segs=8)
+    h.box((0, 0.58, -0.31), (6.0, 1.2, 0.07), PAINT, bevel=0.02)
+    h.tube([(-2.93, 0.33, -0.05), (2.93, 0.33, -0.05)], 0.12, STEEL, segs=12)
+    _helix(h, -2.9, -0.3, 0.33, -0.05, 0.12, 0.22, 0.5, 1, STEEL)
+    _helix(h, 2.9, 0.3, 0.33, -0.05, 0.12, 0.22, 0.5, 1, STEEL)
+    h.box((0, 1.17, -0.28), (6.0, 0.09, 0.05), STEEL, bevel=0.012)
+    for k in range(30):
+        x = -2.9 + k * 0.2
+        h.prism([(x - 0.04, 1.2), (x + 0.04, 1.2), (x + 0.012, 1.5), (x, 1.55), (x - 0.012, 1.5)], -0.31, -0.25, EDGE)
+
+    def divider(co):
+        if co.y > 0: return (co.x * 0.25, co.y, -0.24 + (co.z + 0.24) * 0.14)
+        return co
+    for sx in (-1, 1):
+        h.box((sx * 3.02, 0.6, -0.10), (0.09, 1.34, 0.49), PAINT, bevel=0.025)                                  # end sheet
+        h.box((sx * 3.02, 1.55, -0.105), (0.16, 0.9, 0.48), PAINT, bevel=0.02, warp=divider)                    # crop divider
+        h.tube([(sx * 3.02, 0.06, 0.17), (sx * 3.02, 1.0, 0.18)], 0.035, STEEL, segs=8)                          # reel arm
+        h.tube([(sx * 3.02, 0.1, -0.05), (sx * 3.02, 0.6, 0.16)], 0.025, PLASTIC, segs=6)                        # ram
+    h.write(os.path.join(out, "CombineHead.bytes"))
+
+    b = Half(used=True); rr = 0.36
     b.tube([(-2.97, 0, 0), (2.97, 0, 0)], 0.05, STEEL, segs=10)
     for x in (-2.9, 0.0, 2.9):
         for k in range(6):
