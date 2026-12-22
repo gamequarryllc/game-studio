@@ -122,6 +122,7 @@ namespace ShearSize.Play
                     if (got > 0) { State.Shorn += got; Deliver(got); }
                 }
                 float ground = SheepShape.Skin(b.Pos.x, b.Pos.y) + Field.WoolDepthAnywhere(b.Pos.x, b.Pos.y);
+                ground += Breathing.Lift(b.Pos.x, ground, b.Pos.y); // rides on the breathing flank
                 var pos = new Vector3(b.Pos.x, ground, b.Pos.y);
                 b.Root.position = Vector3.Lerp(b.Root.position, pos, b.Root.position == Vector3.zero ? 1f : Mathf.Clamp01(dt * 10f));
                 // Lie along the slope.

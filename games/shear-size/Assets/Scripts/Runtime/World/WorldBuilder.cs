@@ -38,6 +38,8 @@ namespace ShearSize.World
             SheepMass();
             Hoof();
             Head();
+            Breathing.Set(0f);
+            gameObject.AddComponent<Breathing>();
             Props();
 
             Field = new WoolField(StartWindow);

@@ -112,6 +112,7 @@ namespace ShearSize.Wool
         {
             var r = Ready;
             Shader.SetGlobalVector("_WoolWindow", new Vector4(r.xMin, r.yMin, r.xMax, r.yMax));
+            ShearSize.World.Breathing.SetWindow(new Vector4(r.xMin, r.yMin, r.xMax, r.yMax));
         }
 
         static Vector2 Snap(Vector2 p) =>

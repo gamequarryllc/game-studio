@@ -40,6 +40,7 @@ namespace ShearSize.Play
             bed.clip = Wind(); bed.loop = true; bed.volume = 0.35f; bed.Play();
             snore = gameObject.AddComponent<AudioSource>();
             snore.clip = Snore(); snore.loop = true; snore.volume = 0.6f; snore.Play();
+            ShearSize.World.Breathing.Snore = snore;
             motor = gameObject.AddComponent<AudioSource>();
             motor.clip = Motor(); motor.loop = true; motor.volume = 0f; motor.Play();
         }
@@ -211,16 +212,16 @@ namespace ShearSize.Play
             return Make("wind", Crossfade(d, Rate / 2));
         }
 
-        /// <summary>The sheep's 6 s breath: a sub-bass in-and-out with a rattle on the in-breath.</summary>
+        /// <summary>The sheep's breath, one cycle of Breathing.Seconds: a sub-bass in-and-out with a rattle on the in-breath.</summary>
         AudioClip Snore()
         {
-            int n = 6 * Rate;
+            int n = Mathf.RoundToInt(ShearSize.World.Breathing.Seconds * Rate);
             var d = new float[n];
             float lp = 0f, a = Alpha(160f), phase = 0f;
             for (int i = 0; i < n; i++)
             {
                 float t = i / (float)Rate;
-                float cycle = t / 6f;
+                float cycle = t / ShearSize.World.Breathing.Seconds;
                 float breathIn = Mathf.Clamp01(Mathf.Sin(Mathf.PI * Mathf.Clamp01(cycle / 0.45f)));
                 float breathOut = cycle > 0.5f ? Mathf.Sin(Mathf.PI * Mathf.Clamp01((cycle - 0.5f) / 0.45f)) : 0f;
                 float f = 42f + 10f * breathIn;

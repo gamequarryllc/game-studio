@@ -84,7 +84,7 @@ Shader "ShearSize/Hoof"
                 // Short hair grows down over the coronet, ragged at its edge.
                 float strand = FleeceNoise3(float3(p.x * 13.0, p.y * 1.5, p.z * 13.0));
                 float hair = smoothstep(0.80, 0.86, i.color.r + (strand - 0.5) * 0.16);
-                albedo = lerp(albedo, float3(0.105, 0.085, 0.062) * lerp(0.5, 1.3, strand), hair);
+                albedo = lerp(albedo, float3(0.070, 0.055, 0.040) * lerp(0.5, 1.3, strand), hair);
                 smooth *= 1.0 - 0.7 * hair;
                 // Mud and grass stain on the lowest 60 cm, patchy.
                 float mudN = FleeceNoise3(p * 1.7);
@@ -104,13 +104,21 @@ Shader "ShearSize/Hoof"
                 float scuff = smoothstep(0.35, 0.95, FleeceNoise3(float3(p.x * 9.0, p.y * 1.6, p.z * 9.0) + 3.0)) * smoothstep(0.45, 0.7, FleeceNoise3(p * 0.9 + 8.0));
                 albedo *= 1.0 + 0.45 * scuff * (1.0 - hair);
                 smooth *= 1.0 - 0.6 * max(crack, scuff);
-                float occlusion = 1.0 - 0.8 * i.color.g;
+                // Vertical grain: fine tubules running down the wall.
+                float grain = FleeceNoise3(float3(r.x * 15.0, p.y * 0.7 + r.y, r.y * 15.0));
+                float grainFar = 1.0 - smoothstep(14.0, 40.0, distance(p, _WorldSpaceCameraPos));
+                albedo *= lerp(1.0, lerp(0.55, 1.45, grain), grainFar * (1.0 - hair));
+                // The sole line: a dark edge where the wall meets the ground and the wool, nicked by chips.
+                float sole = 1.0 - smoothstep(0.70, 0.80, h + (FleeceNoise3(p * 3.3 + 50.0) - 0.5) * 0.35);
+                albedo = lerp(albedo, float3(0.010, 0.008, 0.007), sole * 0.9);
+                smooth = lerp(max(smooth, 0.62 - 0.25 * grain * grainFar), 0.25, max(hair, sole * 0.8));
+                float occlusion = (1.0 - 0.8 * i.color.g) * lerp(1.0, 0.6, sole);
                 // Bump from the streak noise so the wall isn't plastic-smooth.
                 float e = 0.03;
                 float b0 = FleeceNoise3(q * 4.0);
                 float bx = FleeceNoise3((q + float3(e * 2.2, 0, 0)) * 4.0);
                 float bz = FleeceNoise3((q + float3(0, 0, e * 2.2)) * 4.0);
-                n = normalize(n - float3(bx - b0, 0, bz - b0) * 0.6);
+                n = normalize(n - float3(bx - b0, 0, bz - b0) * 0.25);
 
                 float3 V = normalize(GetWorldSpaceViewDir(p));
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
@@ -122,9 +130,9 @@ Shader "ShearSize/Hoof"
                 float d = dot(n, H) * dot(n, H) * (a2 - 1.0) + 1.0;
                 float ggx = a2 / (3.14159 * d * d + 1e-4);
                 float fres = 0.04 + 0.96 * pow(1.0 - saturate(dot(n, V)), 5.0);
-                float3 spec = ggx * 0.04 * L.color * ndl * L.shadowAttenuation * 0.25;
+                float3 spec = ggx * 0.04 * L.color * ndl * L.shadowAttenuation * lerp(0.38, 0.05, max(hair, sole));
                 float3 envRaw = GlossyEnvironmentReflection(reflect(-V, n), 1.0 - smooth, occlusion);
-                float3 env = dot(envRaw, float3(0.3, 0.59, 0.11)) * float3(0.9, 0.86, 0.8) * fres * 0.35; // neutral, no blue sheen
+                float3 env = dot(envRaw, float3(0.3, 0.59, 0.11)) * float3(0.9, 0.86, 0.8) * fres * 0.9 * (1.0 - hair) * (1.0 - 0.8 * sole); // neutral, no blue sheen
                 float3 ambient = SampleSH(n);
                 float3 col = albedo * (L.color * L.shadowAttenuation * ndl + ambient) * occlusion + spec + env;
                 col = MixFog(col, i.fogFactor);
