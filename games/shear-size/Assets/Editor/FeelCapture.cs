@@ -56,6 +56,13 @@ namespace ShearSize.EditorTools
             Shot(world, rt, dir, null, new Vector3(121f, 1.65f, 50f), new Vector3(113f, 3f, 44f));
             // 1. The opening frame from the start position.
             Shot(world, rt, dir, "01-start", new Vector3(121f, 1.65f, 50f), new Vector3(113f, 3f, 44f));
+            // The face: the whole head, the closed eye, and the nose at the end of each breath.
+            Shot(world, rt, dir, "16-face", new Vector3(143f, 9f, 47f), new Vector3(118f, 9f, 9f));
+            Shot(world, rt, dir, "16b-eye", new Vector3(117f, 11f, 31f), new Vector3(109.5f, 11.8f, 17f));
+            Shot(world, rt, dir, "16c-nose", new Vector3(147f, 4.5f, 23f), new Vector3(134f, 5f, 13f));
+            Breathing.Set(0.225f);
+            Shot(world, rt, dir, "16d-nose-breathing-in", new Vector3(147f, 4.5f, 23f), new Vector3(134f, 5f, 13f));
+            Breathing.Set(0f);
             // 2. Standing at the hoof fringe, where play starts.
             Shot(world, rt, dir, "02-standing", new Vector3(118.3f, 1.65f, 51.0f), new Vector3(116.95f, 0.3f, 48.4f));
             // 3. Stooped at 1.0 m, close to the wool.

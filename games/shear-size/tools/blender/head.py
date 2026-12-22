@@ -33,7 +33,7 @@ ROLL = math.radians(10)
 UP = Vector((0, 0, 1)) * math.cos(ROLL) + S * math.sin(ROLL)
 # The skull's own left: S rolled down toward the grass, square to UP.
 LEFT = S * math.cos(ROLL) - Vector((0, 0, 1)) * math.sin(ROLL)
-TRIS = 30000
+TRIS = 38000
 SINK = 0.6       # how far the chin line settles into the grass, metres
 
 def at(a, b, c):
@@ -165,14 +165,14 @@ def bones(p, d):
     u, v, o = eye_frame(m)
     ring = np.sqrt((np.sqrt((u / 3.3) ** 2 + (v / 2.8) ** 2) - 1.0) ** 2 * 9.0
                    + (o + 1.15 + 0.5 * np.clip(-v / 2.8, 0.0, 1.0)) ** 2) - 1.15   # fades out under the eye
-    d = smin(d, ring, 1.3)
+    d = smin(d, ring, 2.6)
     # Brow: the upper rim is heavier and runs back toward the horn base.
     brow = [EYE + EYE_FWD * 3.4 + EYE_UP * 1.6 - EYE_OUT * 1.3,
             EYE + EYE_FWD * 1.2 + EYE_UP * 2.9 - EYE_OUT * 0.8,
             EYE - EYE_FWD * 1.6 + EYE_UP * 3.0 - EYE_OUT * 0.75,
             EYE - EYE_FWD * 4.0 + EYE_UP * 1.9 - EYE_OUT * 1.2,
             np.array((7.0, 8.5, 16.0))]
-    d = smin(d, tube(m, brow, [0.6, 1.35, 1.45, 1.3, 1.6]), 1.7)
+    d = smin(d, tube(m, brow, [0.5, 1.05, 1.15, 1.05, 1.4]), 2.8)
     # Nostril wings: the soft swell over each nostril at the end of the nose.
     d = smin(d, ellipsoid(m, (36.6, 2.1, 6.7), (2.3, 1.7, 1.8)), 1.3)
     # Upper lip pads either side of the split, and the chin below them.
@@ -229,7 +229,7 @@ class Ear:
         ca, sa = math.cos(twist), math.sin(twist)
         self.w = w * ca + n * sa; self.n = n * ca - w * sa
         s = np.linspace(0, 1, len(self.c))
-        self.half = 1.0 * np.sqrt(1.0 - s) + 2.9 * np.sin(math.pi * s ** 1.45)   # a stalk, then 7 m across
+        self.half = 1.0 * np.sqrt(1.0 - s) + 2.9 * np.sin(math.pi * s ** 1.45) ** 0.8   # a stalk, then 7 m across, round at the tip
         self.rad = 0.55 - 0.2 * s
         self.cup = 0.62 - 0.38 * s
         self.lo = self.c.min(0) - 5.0; self.hi = self.c.max(0) + 5.0
@@ -294,9 +294,8 @@ def plan_grooves():
     # stays a slit where the nose slopes away.
     inward = -normal(nos)
     inward[:, 0] -= 0.35; inward /= np.linalg.norm(inward, axis=1)[:, None]
-    # Kept a shallow crease: at this triangle budget a deep slot turns into a ragged pit,
-    # and the cavity colour does the darkening.
-    GROOVES.append((nos + inward * np.array([0.05, 0.1, 0.15, 0.22, 0.25, 0.15])[:, None], np.array([0.15, 0.21, 0.28, 0.36, 0.4, 0.27]), 1.0))
+    # Deep enough to hold its own shadow; keep_weight() saves triangles for it, or it turns ragged.
+    GROOVES.append((nos + inward * np.array([0.05, 0.15, 0.32, 0.52, 0.62, 0.34])[:, None], np.array([0.16, 0.24, 0.37, 0.54, 0.62, 0.40]), 1.0))
     # Philtrum: the groove from between the nostrils down through the upper lip.
     GROOVES.append((front([(0.0, 5.5), (0.0, 4.8), (0.0, 4.1), (0.0, 3.5)]), np.array([0.16, 0.24, 0.32, 0.4]), 0.8))
     # Mouth: from the notch under the philtrum, round the lips and back along the cheek.
@@ -307,9 +306,13 @@ def plan_grooves():
     ss = np.linspace(-1, 1, 9)
     lid = project([EYE + EYE_FWD * s * LID_HALF + EYE_UP * (lid_line(s) - 0.1) + EYE_OUT * 6.0 for s in ss], -EYE_OUT)
     GROOVES.append((lid, np.full(9, 0.2) * (1.0 - 0.45 * ss ** 2), 1.0))
+    # The fold above the closed lid, and a fainter one under it.
+    for lift, bow, r, shade in ((1.35, 0.75, 0.19, 0.55), (-0.85, -0.25, 0.15, 0.35)):
+        fold = project([EYE + EYE_FWD * s * LID_HALF * 1.08 + EYE_UP * (lid_line(s) + lift - bow * s * s) + EYE_OUT * 6.0 for s in ss], -EYE_OUT)
+        GROOVES.append((fold, np.full(9, r) * (1.0 - 0.5 * ss ** 2), shade))
     # Tear pit: the gland groove running from the inner corner of the eye toward the nose.
     tear = project([EYE + EYE_FWD * a + EYE_UP * b + EYE_OUT * 6.0 for a, b in ((3.0, -0.7), (4.3, -1.3), (5.7, -2.1))], -EYE_OUT)
-    GROOVES.append((tear, np.array([0.3, 0.42, 0.2]), 0.6))
+    GROOVES.append((tear, np.array([0.2, 0.28, 0.14]), 0.5))
     return lid
 
 def groove_dist(p):
@@ -408,7 +411,7 @@ def keep_weight(p):
     m = mirror(p)
     w = 0.25 + 0.45 * sstep(4.0, 12.0, p[:, 0])
     w += 0.3 * np.clip(1.0 - np.linalg.norm(m - EYE, axis=1) / 6.0, 0, 1)
-    w += 0.3 * np.clip(1.0 - np.linalg.norm(m - np.array((38.0, 2.5, 5.5)), axis=1) / 7.0, 0, 1)
+    w += 0.3 * np.clip(1.0 - np.linalg.norm(m - np.array((38.0, 2.5, 5.5)), axis=1) / 7.0, 0, 1) * 1.7
     return np.clip(w, 0.0, 1.0)
 
 def main(out, voxel=0.2):
@@ -428,36 +431,57 @@ def main(out, voxel=0.2):
     bpy.context.view_layer.objects.active = head; head.select_set(True)
     vg = head.vertex_groups.new(name="keep")
     for i, w in enumerate(keep_weight(verts)): vg.add([i], float(w), "REPLACE")
-    lashes = 60 * 4
+    lashes = 92 * 4 + 2 * 150 * 2
     dec = head.modifiers.new("Decimate", "DECIMATE")
     dec.ratio = (TRIS - lashes - 60) / (len(quads) * 2)
     dec.vertex_group = "keep"; dec.invert_vertex_group = True; dec.vertex_group_factor = 2.5
     bpy.ops.object.modifier_apply(modifier=dec.name)
 
-    # Lashes: 60 short dark cards along each closed lid, drooping toward the cheek.
+    # Lashes: 46 tapering dark cards along each closed lid, fanning out over the cheek.
     import bmesh as _bm
     from mathutils.bvhtree import BVHTree
     bm = _bm.new(); bm.from_mesh(head.data)
     tree = BVHTree.FromBMesh(bm)
-    roots = []
+    roots = []; extra = []   # extra: colours of the cards, in the order their vertices are made
+    rng = np.random.default_rng(3)
+    def card(root, w, bend, end, rgba):
+        """A tapering two-sided hair card: root, a bend, a point."""
+        ring = [root - w, root + w, root + bend + w * 0.6, root + bend - w * 0.6]
+        tip = root + bend + end
+        for back in (False, True):
+            v = [bm.verts.new(x) for x in ring] + [bm.verts.new(tip)]
+            extra.extend([rgba] * 5)
+            for f in ((0, 1, 2, 3), (3, 2, 4)):
+                bm.faces.new([v[i] for i in (reversed(f) if back else f)])
+    solid = len(bm.verts)
     for side in (1, -1):
         flip = np.array((1.0, side, 1.0))
         out_w = Vector(to_world((EYE_OUT * flip)[None])[0] - _O)
         fwd_w = Vector(to_world((EYE_FWD * flip)[None])[0] - _O)
         up_w = Vector(to_world((EYE_UP * flip)[None])[0] - _O)
-        for k in range(30):
-            s = -1.0 + 2.0 * k / 29.0
+        for k in range(46):
+            s = -1.0 + 2.0 * k / 45.0
             eye = EYE + EYE_FWD * s * (LID_HALF - 0.1) + EYE_UP * (lid_line(s) + 0.12) + EYE_OUT * 6.0
             probe = Vector(to_world((eye * flip)[None])[0])
             hit = tree.ray_cast(probe, -out_w)
             if hit[0] is None: continue
             root = hit[0] - out_w * 0.05
             roots.append(np.array(root))
-            drop = out_w * 0.42 - up_w * 0.42 + fwd_w * 0.04
-            w = fwd_w * 0.09
-            v = [bm.verts.new(root - w), bm.verts.new(root + w), bm.verts.new(root + w + drop), bm.verts.new(root - w + drop)]
-            bm.faces.new(v)
-            bm.faces.new(list(reversed([bm.verts.new(x.co.copy()) for x in v])))
+            long = (0.75 + 0.35 * float(rng.random())) * (1.0 - 0.35 * s * s)
+            fan = fwd_w * (0.30 * s + 0.12 * float(rng.normal()))
+            card(root, fwd_w * 0.055, (out_w * 0.45 - up_w * 0.30 + fan * 0.4) * long, (out_w * 0.42 - up_w * 0.10 + fan * 0.6) * long, (1.0, 0.0, 0.7, 0.0))
+    # Ears: a fringe of hair along both edges and the tip, so the outline is soft, not rubber.
+    for ear in (EAR_L, EAR_R):
+        for k in range(150):
+            t = 0.12 + 0.88 * k / 149.0
+            q = min(len(ear.c) - 1, int(t * (len(ear.c) - 1)))
+            side = 1.0 if k % 2 else -1.0
+            h = ear.half[q] - ear.rad[q] * 0.6
+            at_edge = ear.c[q] + ear.w[q] * side * h + ear.n[q] * ear.cup[q] * h * h / max(ear.half[q], 0.5)
+            v3 = lambda a: Vector(to_world(np.asarray(a)[None])[0] - _O)
+            long = 0.55 + 0.6 * float(rng.random())
+            away = ear.w[q] * side * (0.45 + 0.2 * float(rng.normal())) + ear.t[q] * (0.8 + 0.5 * t)
+            card(Vector(to_world(at_edge[None])[0]), v3(ear.t[q]) * 0.13, v3(away) * long * 0.6, v3(away * 0.5 + ear.t[q] * 0.4) * long * 0.7, (1.0, 0.0, 0.1, 1.0))
     bm.to_mesh(head.data); bm.free()
 
     # Colour every vertex from the same field the surface came from.
@@ -466,15 +490,10 @@ def main(out, voxel=0.2):
     rel = co - _O
     local = np.stack([rel @ _U, rel @ _L, rel @ _UP], axis=1)
     rgba = colours(local)
-    if roots:
-        near = np.sqrt(((co[:, None, :] - np.array(roots)[None]) ** 2).sum(-1)).min(1)
-        lash = (near < 0.72) & (np.arange(len(co)) >= len(co) - len(roots) * 8)
-        rgba[lash] = (1.0, 0.0, 0.4, 0.0)       # lash cards are black hair
-    table = {}
-    for i, v in enumerate(head.data.vertices):
-        table[(round(v.co.x, 3), round(v.co.y, 3), round(v.co.z, 3))] = rgba[i]
+    if extra: rgba[solid:] = np.array(extra)    # the cards know their own colours
+    order = iter(rgba)                          # meshbytes asks in vertex order
     def colour(p, n):
-        return tuple(table[(round(p.x, 3), round(p.y, 3), round(p.z, 3))])
+        return tuple(next(order))
 
     nv, nt = meshbytes.write(head, out, colour)
     print(f"[head] {nv} verts, {nt} tris, dims {[round(x, 1) for x in head.dimensions]}")

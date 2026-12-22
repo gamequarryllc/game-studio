@@ -35,10 +35,18 @@ Shader "ShearSize/FleeceFar"
         // The far body sinks by the shorn share of its wool (uv.x holds the original depth).
         // uv.y holds the display-only lumps: they fade out over the 6 m before the fine
         // grid, which does not have them, so the two surfaces meet at one height.
+        float4 _Breath; // x: rise of the ribcage in metres (Breathing.cs)
+        // Mirrors Breathing.Lift: nothing at the fine grid, which stays still, full 30 m away from it.
+        float BreathLift(float3 wp, float outside)
+        {
+            float2 d = (wp.xz - float2(15.0, 0.0)) / float2(50.0, 45.0);
+            return _Breath.x * smoothstep(0.0, 30.0, outside) * exp(-dot(d, d)) * saturate(wp.y / 12.0);
+        }
         float3 Sink(float3 wp, float2 wool)
         {
             float2 o = max(max(_WoolWindow.xy - wp.xz, wp.xz - _WoolWindow.zw), 0.0);
             wp.y -= wool.x * ShornAt(wp) + wool.y * (1.0 - smoothstep(0.0, 6.0, length(o)));
+            wp.y += BreathLift(wp, length(o));
             if (Inside(wp.xz) > 0.5) wp.y -= 2.0;
             return wp;
         }
