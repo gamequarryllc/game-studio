@@ -1,9 +1,12 @@
 graphics: OpenGLCore Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2)
 wool in the fine window at start: 497363
 wool on the whole sheep: 5479260 (GameState.TotalWool 5475200)
-frame time, busy view, as played, 1560x720: median 24.9 ms, best 24.4, worst 26.8 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
-frame time, busy view, no SMAA, 1560x720: median 24.9 ms, best 24.2, worst 29.8 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
-frame time, busy view, no SMAA or MSAA, 1560x720: median 18.3 ms, best 17.7, worst 23.0 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
+frame time, busy view, as played, 1560x720: median 24.0 ms, best 23.4, worst 24.9 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
+frame time, busy view, without Life, 1560x720: median 23.8 ms, best 23.2, worst 25.2 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
+frame time, busy view, no SMAA or MSAA, 1560x720: median 18.1 ms, best 17.2, worst 21.0 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
+frame time, flock view, as played, 1560x720: median 35.7 ms, best 34.5, worst 47.3 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
+frame time, flock view, without Life, 1560x720: median 35.4 ms, best 33.3, worst 39.8 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
+frame time, flock view, no SMAA or MSAA, 1560x720: median 24.5 ms, best 23.1, worst 32.6 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
 after 1 nail snips: removed 0.40 wool, depth left 0.372 m
 after 4 nail snips: removed 1.60 wool, depth left 0.239 m
 after 8 nail snips: removed 3.20 wool, depth left 0.086 m
