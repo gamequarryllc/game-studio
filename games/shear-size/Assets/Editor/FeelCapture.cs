@@ -90,7 +90,8 @@ namespace ShearSize.EditorTools
             Shot(world, rt, dir, "21c-land-north", new Vector3(128f, 1.65f, 66f), new Vector3(118f, 6f, 130f));
             Shot(world, rt, dir, "21d-knoll", new Vector3(-104f, 1.65f + ShearSize.World.Land.Height(-104f, 30f), 30f), new Vector3(-116f, 6f, 60f));
             Shot(world, rt, dir, "21e-from-knoll", new Vector3(-115f, 1.65f + ShearSize.World.Land.Height(-115f, 58f), 58f), new Vector3(0f, 12f, 0f));
-            Shot(world, rt, dir, "21f-brook", new Vector3(183f, 1.0f, 30f), new Vector3(190f, -1f, 0f));
+            Shot(world, rt, dir, "21f-brook", new Vector3(ShearSize.World.Land.BrookX(24f) - 7f, 1.65f + ShearSize.World.Land.Height(ShearSize.World.Land.BrookX(24f) - 7f, 24f), 24f), new Vector3(ShearSize.World.Land.BrookX(5f) + 1f, -1.2f, 5f));
+            Shot(world, rt, dir, "21j-pond-close", new Vector3(145f, 1.65f + ShearSize.World.Land.Height(145f, -56f), -56f), new Vector3(154f, -0.9f, -60f));
             Shot(world, rt, dir, "21g-pond", new Vector3(141f, 1.65f + ShearSize.World.Land.Height(141f, -48f), -48f), new Vector3(157f, -0.7f, -61f));
             Shot(world, rt, dir, "21h-from-above", new Vector3(230f, 130f, 190f), new Vector3(40f, 0f, 0f));
             Shot(world, rt, dir, "21i-south-side", new Vector3(20f, 1.65f + ShearSize.World.Land.Height(20f, -92f), -92f), new Vector3(120f, 4f, -70f));

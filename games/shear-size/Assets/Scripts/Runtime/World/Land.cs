@@ -179,7 +179,7 @@ namespace ShearSize.World
         public static readonly Vector2[] Lane = Smooth(new[]
         {
             new Vector2(420f, 150f), new Vector2(330f, 96f), new Vector2(262f, 92f), new Vector2(222f, 72f), new Vector2(201f, BridgeZ), new Vector2(176f, BridgeZ),
-            new Vector2(158f, 66.5f), new Vector2(141f, 67.5f), new Vector2(130.5f, 70f), new Vector2(126.5f, 75.2f),
+            new Vector2(158f, 66.5f), new Vector2(141f, 67.5f), new Vector2(130.5f, 70f), new Vector2(126.5f, 75.2f), new Vector2(117f, 77f),
         });
         /// <summary>From the lane to the back of the wool lorry.</summary>
         public static readonly Vector2[] Spur = Smooth(new[] { new Vector2(147f, 67.3f), new Vector2(138f, 63f), new Vector2(133.5f, 55f), new Vector2(130f, 48.5f) });
@@ -215,8 +215,8 @@ namespace ShearSize.World
         /// <summary>Metres from the middle of the lane or its spur, more where they peter out into the grass at their ends.</summary>
         public static float FromLane(float x, float z)
         {
-            if (x < 118f || z < 40f) return 99f;
-            float lane = FromLine(Lane, x, z) + Mathf.Max(0f, 2.5f - Vector2.Distance(new Vector2(x, z), Lane[Lane.Length - 1])) + Mathf.Max(0f, x - 225f) * 0.09f;
+            if (x < 110f || z < 40f) return 99f;
+            float lane = FromLine(Lane, x, z) + Mathf.Max(0f, 9f - Vector2.Distance(new Vector2(x, z), Lane[Lane.Length - 1])) * 0.3f + Mathf.Max(0f, x - 225f) * 0.09f;
             return Mathf.Min(lane, FromLine(Spur, x, z) + Mathf.Max(0f, 3f - Vector2.Distance(new Vector2(x, z), Spur[Spur.Length - 1])) * 0.8f);
         }
 

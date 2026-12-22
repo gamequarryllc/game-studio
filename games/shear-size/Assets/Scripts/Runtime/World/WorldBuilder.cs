@@ -154,7 +154,8 @@ namespace ShearSize.World
                 float r = Vector2.Distance(new Vector2(x, z), centre);
                 if (Mathf.Abs(x - Land.BrookX(z)) < 9f) return;
                 if (r < 330f || r > 1400f) return;
-                const int sides = 8, bands = 4;
+                bool close = r < 560f; // these fill many pixels: leafy outlines, not balls
+                int sides = close ? 12 : 8, bands = close ? 7 : 4;
                 float wide = height * Rnd(0.5f, 0.75f), seed = Rnd(0f, 90f);
                 var mid = new Vector3(x, Land.Height(x, z) + height * 0.46f, z);
                 var tone = Color.Lerp(new Color(0.17f, 0.25f, 0.12f), new Color(0.27f, 0.34f, 0.15f), Rnd(0f, 1f));
@@ -166,9 +167,11 @@ namespace ShearSize.World
                     var d = new Vector3(Mathf.Cos(up) * Mathf.Cos(q), Mathf.Sin(up), Mathf.Cos(up) * Mathf.Sin(q));
                     // Lumps in the crown; the top band is one point, so it takes no lump.
                     float lump = b == bands ? 1f : 0.62f + 0.76f * Mathf.PerlinNoise(seed + d.x * 2.1f + d.y, seed + d.z * 2.1f + d.y * 1.3f);
+                    float leaf = close && b < bands ? Mathf.PerlinNoise(seed + d.x * 6.3f + d.y * 5f, seed + d.z * 6.3f - d.y * 5f) - 0.5f : 0f;
+                    lump += leaf * 0.55f;
                     v.Add(mid + new Vector3(d.x * wide * lump, d.y * height * 0.54f * lump, d.z * wide * lump));
                     nrm.Add((d + Vector3.up * 0.25f).normalized);
-                    var c = tone * Mathf.Lerp(0.55f, 1.12f, b / (float)bands); c.a = 0.95f; // roughness
+                    var c = tone * (Mathf.Lerp(0.55f, 1.12f, b / (float)bands) + leaf * 0.9f); c.a = 0.95f; // roughness
                     col.Add(c);
                 }
                 for (int b = 0; b < bands; b++)

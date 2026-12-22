@@ -61,15 +61,15 @@ Shader "ShearSize/Water"
                 float3 V = normalize(_WorldSpaceCameraPos - p);
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
                 float sun = L.shadowAttenuation * CloudShadow(p);
-                float fresnel = 0.03 + 0.97 * pow(1.0 - saturate(dot(n, V)), 5.0);
+                float fresnel = 0.05 + 0.95 * pow(1.0 - saturate(dot(n, V)), 3.6); // a little more sky than nature gives: it reads as water from afar
                 float3 r = reflect(-V, n); r.y = abs(r.y);
-                float3 water = float3(0.030, 0.032, 0.014) * (L.color * sun * 0.5 + SampleSH(float3(0, 1, 0)));
+                float3 water = float3(0.022, 0.042, 0.030) * (L.color * sun * 0.5 + SampleSH(float3(0, 1, 0)));
                 float glint = pow(saturate(dot(r, L.direction)), 180.0) * 3.0 + pow(saturate(dot(r, L.direction)), 24.0) * 0.12;
                 float3 col = lerp(water, SkyAt(r), fresnel) + L.color * sun * glint;
                 // Broken water where it is shallow and running.
                 float froth = run * smoothstep(0.34, 0.05, depth) * smoothstep(0.80, 1.05, here);
                 col = lerp(col, float3(0.75, 0.78, 0.74) * (L.color * sun * 0.4 + SampleSH(float3(0, 1, 0))), froth * 0.7);
-                float alpha = saturate(max(1.0 - exp(-depth * 3.2), fresnel)) * smoothstep(0.0, 0.05, depth);
+                float alpha = saturate(max(1.0 - exp(-depth * 4.2), fresnel)) * smoothstep(0.0, 0.05, depth);
                 return half4(Haze(col, p), max(alpha, froth * 0.7 * step(0.02, depth)));
             }
             ENDHLSL
