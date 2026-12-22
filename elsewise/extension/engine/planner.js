@@ -210,7 +210,25 @@ export const FLATTEN = { on: false, cap: 0.07, warm: 30, damp: 0.1 };
  * before a new thread starts. The first visit comes `firstDays` after the
  * account starts. The numbers are ours.
  */
-export const THREADS = { on: false, count: 3, gapDays: [8, 40], firstDays: [7, 60], lifeDays: [240, 480] };
+export const THREADS = { on: false, count: 3, gapDays: [8, 40], firstDays: [7, 60], lifeDays: [240, 480], embed: 0, burst: null, staggerDays: null };
+/**
+ * Round 77 thread shape (research, off: embed 0, burst null, staggerDays
+ * null). Strict judges found threads by their shape, not their wording
+ * (rounds 72-74, Fable review PM6): 97-100% of thread visits were sittings
+ * on the thread alone, the account's threads all began within a few weeks of
+ * install, and visits came on a steady 6-30 day rhythm (gap CV about 0.4;
+ * a real person's long-running topic comes back far less evenly, often a
+ * day or two apart, then not for weeks). With `embed` > 0 that share of visits is searched
+ * right after an ordinary sitting of the day (its host, kept whole) instead
+ * of taking its place, and never two threads in one host or on one day;
+ * with `burst` the next visit comes 1-3 days later with chance `short`,
+ * else after a long silence (log-normal around `longMedian` days, clipped to
+ * `longDays`); with `staggerDays` the account's first threads start that
+ * many days apart instead of all within `firstDays`. People come back to
+ * long tasks across many sessions (MacKay & Watters 2012); the numbers are
+ * ours, screened on simulated years (research register, thread-shape).
+ */
+export const THREAD_SHAPE = { embed: 0.6, burst: { short: 0.65, shortDays: [1, 3], longMedian: 30, longSigma: 0.9, longDays: [10, 150] }, staggerDays: [30, 50] };
 
 /** FLATTEN: does this topic already hold more than its share of the account's sittings? */
 function overCap(account, key) {

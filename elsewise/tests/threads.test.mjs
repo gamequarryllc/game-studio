@@ -7,7 +7,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadData } from './helpers.mjs';
 import { generatePersona, threadTopic, topicTiers, ownedThing, THREAD_TOPICS } from '../extension/engine/personas.js';
-import { planSession, THREADS } from '../extension/engine/planner.js';
+import { planSession, THREADS, THREAD_SHAPE } from '../extension/engine/planner.js';
 import { makeRng } from '../extension/engine/rng.js';
 import { blockedTermList } from '../extension/engine/text.js';
 
@@ -188,4 +188,87 @@ test('round 74 knob: with byTier the tier shares apply to the tiers, not to each
   } finally {
     THREAD_TOPICS.byTier = false;
   }
+});
+
+test('round 77 knob: the thread shape is off in the app', () => {
+  assert.equal(THREADS.embed, 0);
+  assert.equal(THREADS.burst, null);
+  assert.equal(THREADS.staggerDays, null);
+});
+
+test('round 77 knob: bursty visits come back within days or after a long silence', async () => {
+  const { nextVisit, meanGapDays } = await import('../extension/engine/threads.js');
+  const DAY = 864e5;
+  const rng = makeRng(8);
+  const plain = Array.from({ length: 500 }, () => nextVisit(0, rng) / DAY);
+  assert.ok(plain.every((d) => d >= THREADS.gapDays[0] && d <= THREADS.gapDays[1]));
+  assert.equal(meanGapDays(), (THREADS.gapDays[0] + THREADS.gapDays[1]) / 2);
+  THREADS.burst = structuredClone(THREAD_SHAPE.burst);
+  try {
+    const b = THREADS.burst;
+    const gaps = Array.from({ length: 4000 }, () => nextVisit(0, rng) / DAY);
+    const short = gaps.filter((d) => d <= b.shortDays[1]);
+    assert.ok(gaps.every((d) => (d >= b.shortDays[0] && d <= b.shortDays[1]) || (d >= b.longDays[0] && d <= b.longDays[1])));
+    assert.ok(Math.abs(short.length / gaps.length - b.short) < 0.03, `short ${short.length / gaps.length}`);
+    const mean = gaps.reduce((a, d) => a + d, 0) / gaps.length;
+    const sd = Math.sqrt(gaps.reduce((a, d) => a + (d - mean) ** 2, 0) / gaps.length);
+    assert.ok(Math.abs(meanGapDays() - mean) / mean < 0.1, `mean ${mean} vs ${meanGapDays()}`);
+    assert.ok(sd / mean > 1, `gap CV ${sd / mean}`); // the uniform 6-30 day gaps had a CV near 0.4
+  } finally {
+    THREADS.burst = null;
+  }
+});
+
+test("round 77 knob: staggered threads start apart, not all in the account's first weeks", async () => {
+  const { refreshThreads } = await import('../extension/engine/threads.js');
+  const DAY = 864e5;
+  THREADS.staggerDays = [...THREAD_SHAPE.staggerDays];
+  try {
+    const { threads } = refreshThreads([], { data, rng: makeRng(3), now, userTopics: ['programming'], blocked, first: true });
+    assert.equal(threads.length, THREADS.count);
+    assert.ok(threads[0].next >= now + THREADS.firstDays[0] * DAY && threads[0].next <= now + THREADS.firstDays[1] * DAY);
+    for (let k = 1; k < threads.length; k++) {
+      const apart = (threads[k].next - threads[k - 1].next) / DAY;
+      assert.ok(apart >= THREADS.staggerDays[0] && apart <= THREADS.staggerDays[1], `apart ${apart}`);
+    }
+  } finally {
+    THREADS.staggerDays = null;
+  }
+});
+
+test('round 77 knob (bench): an embedded visit follows its host sitting, which stays, one thread a day', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'shape-'));
+  const out = join(dir, 'on.jsonl');
+  execFileSync('node', [join(here, '../analysis/harness/simulate.mjs'), '--installs', '1', '--seed', '3', '--days', '365', '--persona-count', '2-2', '--threads', 'on', '--thread-count', '4', '--thread-shape', 'on', '--out', out], { env: { ...process.env, TZ: 'America/New_York' } });
+  const rows = readFileSync(out, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const visits = rows.filter((r) => r.stage === 'thread');
+  const hosted = visits.filter((r) => r.host);
+  assert.ok(hosted.length > 0 && hosted.length < visits.length);
+  const bySession = new Map();
+  for (const r of rows) if (r.stage !== 'thread') bySession.set(r.session, [...(bySession.get(r.session) || []), r]);
+  for (const r of hosted) {
+    const host = bySession.get(r.host);
+    assert.ok(host && host.every((h) => !h.replaced), 'the host sitting is kept whole');
+    const end = Math.max(...host.map((h) => h.ts));
+    assert.ok(r.ts > end && r.ts - end < 3 * 3600, 'the visit comes right after its host');
+  }
+  const days = new Map();
+  for (const r of visits) {
+    const day = new Date(r.ts * 1000).toLocaleDateString('en-US', { timeZone: 'America/New_York' });
+    days.set(day, new Set([...(days.get(day) || []), r.thread]));
+  }
+  assert.ok([...days.values()].every((s) => s.size === 1), 'never two threads on one day');
+  // fill puts an embedded visit in its host's session, so the judge build samples them together
+  const py = join(here, '../analysis/harness/writer/skeleton.py');
+  const sk = join(dir, 'sk.jsonl');
+  execFileSync('python3', [py, 'make', out, sk]);
+  const tasks = readFileSync(sk, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const written = join(dir, 'w.jsonl');
+  writeFileSync(written, tasks.map((t) => JSON.stringify({ id: t.id, queries: Array.from({ length: t.n }, (_, k) => `q${t.id}-${k}`) })).join('\n') + '\n');
+  const filled = join(dir, 'f.jsonl');
+  execFileSync('python3', [py, 'fill', out, written, filled]);
+  const f = readFileSync(filled, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const fh = f.filter((r) => r.stage === 'thread' && r.host);
+  assert.equal(fh.length, hosted.length);
+  assert.ok(fh.every((r) => r.session === r.host));
 });

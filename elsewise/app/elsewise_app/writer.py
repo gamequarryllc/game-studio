@@ -830,7 +830,7 @@ PROMPT_THREAD_PLAN = """You recall, in order, what one person typed into Google 
 
 They own or use ONE exact thing: a specific product, model or tool. They come back to it every few weeks. Owners look up:
 - the thing again now and then, often by a shorter name for it; any other search they type only once
-- the things around it, by their own names: an accessory or part by its brand or model, its app, a program or add-on it works with
+- the things around it, by their own names: an accessory or part by its brand or model, its app if it has one, a program or add-on it works with
 - a problem with it, now and then typed as a plain question the way people type (about one search in seven)
 - where its owners talk or get help (its subreddit, a forum, the support page), once in a while
 - late on, rarely, a newer version of the same thing
@@ -878,6 +878,12 @@ THREAD_PLAN_REPEAT_SHARE = 0.2
 THREAD_PLAN_MAX_WORDS = 6
 THREAD_THING_MIN_LOGPROB = -2.0
 THREAD_THING_TRIES = 3
+# Freeze v5 (after rounds 73-74, PM6): judges also flagged years typed after
+# a model and the same templates on every thread ("X reddit", "X vs Y"). A
+# search with a year the thing's own name doesn't have is dropped, and a
+# thread keeps one "vs" search and one forum search at most. Ours.
+PLAN_YEAR = re.compile(r"\b(?:19|20)\d\d\b")
+PLAN_ONCE = (re.compile(r"(?i)\bvs\.?(?!\S)|\bversus\b"), re.compile(r"(?i)\b(?:sub)?reddit\b|\bforums?\b|\br/"))
 PLAN_SMALL_WORDS = {"the", "and", "for", "how", "with", "you", "your", "can", "does", "not", "are", "what", "why", "when", "from"}
 
 
@@ -940,6 +946,10 @@ def keep_plan(items: List[Any], n: int, own: Optional[str]) -> List[str]:
         words = low.split()
         content = [w for w in words if len(w) > 2 and w not in PLAN_SMALL_WORDS]
         if (len(words) > THREAD_PLAN_MAX_WORDS and not question) or len(set(content)) < len(content):
+            continue
+        if set(PLAN_YEAR.findall(low)) - set(PLAN_YEAR.findall((own or "").lower())):
+            continue
+        if any(pat.search(q) and any(pat.search(k) for k in kept) for pat in PLAN_ONCE):
             continue
         if low in seen:
             thing_like = bool(own_words) and set(words) <= own_words

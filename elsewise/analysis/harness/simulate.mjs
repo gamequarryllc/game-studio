@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
 import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob, ACCOUNTS, leaveAccounts, takeAccounts, LASTING, leaveInterest, takeInterest, AFTER, oneJobFor, CONCENTRATE, OWN_ONCE, THREAD_TOPICS } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
-import { planDay, planSession, ownedThreads, FOCUS, HOUR_FIT, ARC, RETURNS, FLATTEN, THREADS, styleHours } from '../../extension/engine/planner.js';
+import { planDay, planSession, ownedThreads, FOCUS, HOUR_FIT, ARC, RETURNS, FLATTEN, THREADS, THREAD_SHAPE, styleHours } from '../../extension/engine/planner.js';
 import { countSitting } from '../../extension/engine/written.js';
 import { rememberNames, rememberSearches, LEARN } from '../../extension/engine/learn.js';
 import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL } from '../../extension/engine/behavior.js';
@@ -155,6 +155,17 @@ if (args.threads === 'on') THREADS.on = true;
 if (args['thread-count'] != null) THREADS.count = +args['thread-count'];
 if (args['thread-gap']) THREADS.gapDays = String(args['thread-gap']).split('-').map(Number);
 if (args['thread-tiers'] === 'on') THREAD_TOPICS.byTier = true; // round 74 knob (personas.js threadTopic)
+// Round 77 thread shape (planner.js THREADS.embed/burst/staggerDays): --thread-shape on takes THREAD_SHAPE;
+// --thread-embed X, --thread-burst on|off and --thread-stagger A-B|off set one part each.
+if (args['thread-shape'] === 'on') Object.assign(THREADS, structuredClone(THREAD_SHAPE));
+if (args['thread-embed'] != null) THREADS.embed = +args['thread-embed'];
+if (args['thread-burst'] === 'on') THREADS.burst = structuredClone(THREAD_SHAPE.burst);
+if (args['thread-burst'] === 'off') THREADS.burst = null;
+if (args['thread-burst'] && /^[\d.]+,[\d.]+,[\d.]+$/.test(String(args['thread-burst']))) { // screening: short share, long median days, sigma
+  const [short, longMedian, longSigma] = String(args['thread-burst']).split(',').map(Number);
+  THREADS.burst = { ...structuredClone(THREAD_SHAPE.burst), short, longMedian, longSigma };
+}
+if (args['thread-stagger']) THREADS.staggerDays = args['thread-stagger'] === 'off' ? null : String(args['thread-stagger']).split('-').map(Number);
 // --tier-tag: analysis only. Each persona row carries the tier of its
 // interest (own, near, medium, far), so the label check can tell fake
 // searches that sit on the user's own topics from the rest.
@@ -186,7 +197,7 @@ const dayStats = []; // persona minutes per day against the activity budget
 let accountChecks = 0;
 const tailCount = { after: 0, shelved: 0 }; // AFTER: tail sittings by kind
 let carriedCount = 0; // round 45: interests handed on
-const threadCount = { visits: 0, threads: 0 }; // round 63 (THREADS)
+const threadCount = { visits: 0, threads: 0, embedded: 0 }; // round 63 (THREADS)
 
 for (let k = 0; k < installs; k++) {
   const install = `i${seed0 + k}`;
@@ -401,6 +412,8 @@ for (let k = 0; k < installs; k++) {
       const taken = new Set();
       for (const th of threads) {
         if (th.next >= dayStart + DAY) continue;
+        // Round 77: with the thread shape on, one thread a day at most.
+        if (THREADS.embed > 0 && taken.size) { th.next = dayStart + DAY; continue; }
         const free = ran.filter((r) => !taken.has(r.session));
         if (!free.length) { th.next = dayStart + DAY; continue; }
         const r = threadRng.pick(free);
@@ -412,14 +425,21 @@ for (let k = 0; k < installs; k++) {
         if (!plan) { th.next = dayStart + DAY; continue; }
         taken.add(r.session);
         threadCount.visits++;
+        // Round 77 (THREADS.embed): this share of visits follows its host sitting, which stays.
+        const embed = THREADS.embed > 0 && threadRng.next() < THREADS.embed;
         let t = r.at + threadRng.int(0, 20000);
+        if (embed) {
+          const hostEnd = Math.max(...lines.slice(dayFrom).filter((l) => l.includes(`"session":"${r.session}"`)).map((l) => JSON.parse(l).ts));
+          t = hostEnd * 1000 + threadRng.int(20000, 90000);
+          threadCount.embedded++;
+        }
         const session = `${install}:${r.p.id}:${r.at}:thread`;
         const block = [];
         for (const q of plan.queries) {
           const clicks = sampleSerpClicks(threadRng);
           const ranks = Array.from({ length: clicks }, () => pickRank(threadRng, MODEL.rankWeights.length) + 1);
           const dwell = ranks.map(() => sampleDwellSeconds(threadRng, { speed: r.p.habits.readSpeed }));
-          block.push(JSON.stringify({ source: 'persona', user: `${install}:${r.p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell, label: plan.label, persona: `${r.p.name}, ${r.p.age}, ${r.p.lifeStage}`, names: th.learned.map((x) => x.term).slice(0, 6), stage: 'thread', thread: th.root, ...(schedule ? { style: wording(userStyle) } : {}), ...(tierTag ? { tier: 'thread' } : {}) }));
+          block.push(JSON.stringify({ source: 'persona', user: `${install}:${r.p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell, label: plan.label, persona: `${r.p.name}, ${r.p.age}, ${r.p.lifeStage}`, names: th.learned.map((x) => x.term).slice(0, 6), stage: 'thread', thread: th.root, ...(embed ? { host: r.session } : {}), ...(schedule ? { style: wording(userStyle) } : {}), ...(tierTag ? { tier: 'thread' } : {}) }));
           const { typist } = typingHabits(r.p);
           const typingMs = typingPlan(threadRng, q, typist, samplePace(threadRng)).reduce((a, k) => a + k.delay, 0) + 300 + threadRng.next() * 900;
           const serpScan = Math.max(3, Math.round(sampleDwellSeconds(threadRng, { speed: r.p.habits.readSpeed }) * 0.35));
@@ -434,9 +454,9 @@ for (let k = 0; k < installs; k++) {
             }
           }
         }
-        // Mark the replaced sitting's rows; slot the visit in where it sat.
+        // Mark the replaced sitting's rows (not a host's); slot the visit in where it sat.
         let i = dayFrom;
-        for (let j = dayFrom; j < lines.length; j++) {
+        for (let j = dayFrom; j < lines.length && !embed; j++) {
           if (lines[j].includes(`"session":"${r.session}"`)) lines[j] = lines[j].replace(/}$/, ',"replaced":true}');
         }
         const ts0 = JSON.parse(block[0]).ts;
@@ -456,4 +476,4 @@ const over = withBudget.map((d) => d.usedMin - d.minutes).filter((x) => x > 0);
 const meanMin = dayStats.reduce((a, d) => a + d.usedMin, 0) / Math.max(1, dayStats.length);
 console.log(`persona minutes per day: mean ${meanMin.toFixed(1)}, max ${Math.max(0, ...dayStats.map((d) => d.usedMin)).toFixed(1)}; budgeted days ${withBudget.length}, over budget ${over.length} (most ${Math.max(0, ...over).toFixed(1)} min)`);
 if (args['stats-out']) writeFileSync(args['stats-out'], JSON.stringify(dayStats));
-console.log(`wrote ${lines.length} persona queries from ${installs} installs over ${days} days to ${out}${accountsOn ? ` (${accountChecks} account checks)` : ''}${LASTING.on ? ` (${carriedCount} interests handed on)` : ''}${AFTER.on ? ` (tail sittings: ${tailCount.after} owned, ${tailCount.shelved} shelved)` : ''}${THREADS.on ? ` (${threadCount.threads} threads, ${threadCount.visits} visits in place of sittings)` : ''}`);
+console.log(`wrote ${lines.length} persona queries from ${installs} installs over ${days} days to ${out}${accountsOn ? ` (${accountChecks} account checks)` : ''}${LASTING.on ? ` (${carriedCount} interests handed on)` : ''}${AFTER.on ? ` (tail sittings: ${tailCount.after} owned, ${tailCount.shelved} shelved)` : ''}${THREADS.on ? ` (${threadCount.threads} threads, ${threadCount.visits} visits in place of sittings${THREADS.embed > 0 ? `, ${threadCount.embedded} of them after a host sitting instead` : ''})` : ''}`);

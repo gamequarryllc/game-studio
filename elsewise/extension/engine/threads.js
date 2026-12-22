@@ -32,7 +32,9 @@ export function refreshThreads(threads, { data, rng, now, userTopics = [], block
   while (out.length < THREADS.count) {
     const t = threadTopic(data, rng, { userTopics, blocked, ageBand, avoid: [...out.map((x) => x.topicId), ...avoid] });
     if (!t) break;
-    const next = now + rng.int(...(first ? THREADS.firstDays : THREADS.gapDays)) * DAY;
+    // Round 77 (THREADS.staggerDays): the account's first threads start apart, not all at once.
+    const prev = first && THREADS.staggerDays && out.length ? out[out.length - 1].next : null;
+    const next = prev != null ? prev + rng.int(...THREADS.staggerDays) * DAY : now + rng.int(...(first ? THREADS.firstDays : THREADS.gapDays)) * DAY;
     const until = next + rng.int(...THREADS.lifeDays) * DAY;
     const learned = names ? names(t) : [];
     out.push({ topicId: t.id, label: t.label, next, until, root: `thread ${++made}: ${t.label}`, learned });
@@ -40,9 +42,21 @@ export function refreshThreads(threads, { data, rng, now, userTopics = [], block
   return { threads: out, made };
 }
 
-/** When a thread is visited next, after a visit at `at`. */
+/** When a thread is visited next, after a visit at `at` (round 77: in bursts with THREADS.burst). */
 export function nextVisit(at, rng) {
-  return at + rng.int(...THREADS.gapDays) * DAY;
+  const b = THREADS.burst;
+  if (!b) return at + rng.int(...THREADS.gapDays) * DAY;
+  if (rng.next() < b.short) return at + rng.int(...b.shortDays) * DAY;
+  const days = Math.round(Math.exp(Math.log(b.longMedian) + b.longSigma * rng.normal()));
+  return at + Math.min(b.longDays[1], Math.max(b.longDays[0], days)) * DAY;
+}
+
+/** The mean days between visits, for sizing a plan ahead of time. */
+export function meanGapDays() {
+  const b = THREADS.burst;
+  if (!b) return (THREADS.gapDays[0] + THREADS.gapDays[1]) / 2;
+  const long = Math.min(b.longDays[1], Math.max(b.longDays[0], b.longMedian * Math.exp((b.longSigma ** 2) / 2)));
+  return b.short * ((b.shortDays[0] + b.shortDays[1]) / 2) + (1 - b.short) * long;
 }
 
 /**
@@ -112,7 +126,7 @@ function monthOf(at) {
 export function threadPlanTasks(threads, personaLine, rng, now, { single = null, pending = {} } = {}) {
   const tasks = [];
   const asked = new Set(Object.values(pending || {}).filter((v) => now - v.at < THREAD_PLAN.pendingHours * 3600e3).map((v) => v.key));
-  const gap = ((THREADS.gapDays[0] + THREADS.gapDays[1]) / 2) * DAY;
+  const gap = meanGapDays() * DAY;
   for (const th of threads || []) {
     const key = `thread|${th.root}`;
     if (th.plan || asked.has(key)) continue;

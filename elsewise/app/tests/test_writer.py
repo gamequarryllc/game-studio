@@ -396,6 +396,13 @@ class WriterTest(unittest.TestCase):
             "shure sm7b", "sm7b", "cloudlifter cl-1", "sm7b", "sm7b pop filter", "sm7b", "sm7b pop filter", "sm7b xlr cable gain booster preamp setting",
             "sm7b sm7b gain", "why does my sm7b sound so quiet on my focusrite scarlett", "shure sm7b"]}), 12)[1],
             ["shure sm7b", "sm7b", "cloudlifter cl-1", "sm7b", "sm7b pop filter", "sm7b", "why does my sm7b sound so quiet on my focusrite scarlett"])
+        # Freeze v5: no year the thing doesn't have; one "vs" and one forum search per thread.
+        self.assertEqual(writer.parse_thread_plan(json.dumps({"thing": "garmin forerunner 265", "searches": [
+            "garmin forerunner 265", "forerunner 265 2025", "garmin connect", "forerunner 265 vs 965", "forerunner 265 reddit",
+            "forerunner 265 vs coros pace 3", "garmin forums", "forerunner 265 bands"]}), 12)[1],
+            ["garmin forerunner 265", "garmin connect", "forerunner 265 vs 965", "forerunner 265 reddit", "forerunner 265 bands"])
+        self.assertEqual(writer.parse_thread_plan(json.dumps({"thing": "kia ev6 2024", "searches": ["kia ev6 2024", "ev6 2024 floor mats"]}), 4)[1],
+                         ["kia ev6 2024", "ev6 2024 floor mats"])
         visits = [t for t in tasks if t.get("stage")]
         # Freeze v4: a plan that runs short is spread evenly over all the visits.
         self.assertEqual(writer.split_thread_plan(visits, ["pixel 9a", "pixel 9a case"], "pixel 9a"),
