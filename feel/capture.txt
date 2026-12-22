@@ -1,9 +1,14 @@
 graphics: OpenGLCore Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2)
-wool in the fine window at start: 3452
-wool on the whole sheep: 5477649 (GameState.TotalWool 5475200)
-frame time, busy view, 1560x720: median 18.0 ms, best 17.4, worst 20.7 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
-after 1 nail snips: removed 0.40 wool, depth left 0.376 m
-after 4 nail snips: removed 1.60 wool, depth left 0.243 m
-after 8 nail snips: removed 3.20 wool, depth left 0.090 m
-clippers stripe 10 m: removed 172.6 wool
+wool in the fine window at start: 497363
+wool on the whole sheep: 5479260 (GameState.TotalWool 5475200)
+frame time, busy view, as played, 1560x720: median 24.9 ms, best 24.4, worst 26.8 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
+frame time, busy view, no SMAA, 1560x720: median 24.9 ms, best 24.2, worst 29.8 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
+frame time, busy view, no SMAA or MSAA, 1560x720: median 18.3 ms, best 17.7, worst 23.0 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
+after 1 nail snips: removed 0.40 wool, depth left 0.372 m
+after 4 nail snips: removed 1.60 wool, depth left 0.239 m
+after 8 nail snips: removed 3.20 wool, depth left 0.086 m
+clippers stripe 10 m: removed 174.1 wool
+dog: lowest point 0.033 m, lowest paw 0.033 m
+dog: lowest point -0.001 m, lowest paw -0.001 m
+dog: lowest point -0.039 m, lowest paw -0.001 m
 fleece globals tip (0.30, 0.32, 0.33, 1.00) deep (0.21, 0.21, 0.20, 1.00)
