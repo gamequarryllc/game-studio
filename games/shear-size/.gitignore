@@ -23,3 +23,18 @@
 /Assets/ThirdParty/
 /Assets/ThirdParty.meta
 /Shots/
+
+# Written by ProjectSetup.Run on every setup (CI and local); generated, not source.
+/Assets/DefaultVolumeProfile.asset*
+/Assets/UniversalRenderPipelineGlobalSettings.asset*
+/Assets/Resources/Materials/
+/Assets/Resources/Materials.meta
+/Assets/Resources/Settings/
+/Assets/Resources/Settings.meta
+/Assets/Scenes/
+/Assets/Scenes.meta
+/Assets/Settings/
+/Assets/Settings.meta
+/Packages/packages-lock.json
+/ProjectSettings/*
+!/ProjectSettings/ProjectVersion.txt
