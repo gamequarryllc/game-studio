@@ -106,7 +106,30 @@ namespace ShearSize.World
             Object.DestroyImmediate(go.GetComponent<Collider>());
             go.GetComponent<Renderer>().sharedMaterial = Resources.Load<Material>("Materials/Meadow");
             BakeGroundMask();
+            BakePasture();
         }
+
+        /// <summary>What grows where (Pasture.hlsl), as a texture the meadow and the grass read.</summary>
+        void BakePasture()
+        {
+            const int N = 512;
+            var shader = Resources.Load<Shader>("Shaders/PastureBake");
+            if (shader == null) return;
+            var bake = new Material(shader);
+            var rt = RenderTexture.GetTemporary(N, N, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            var was = RenderTexture.active;
+            Graphics.Blit(null, rt, bake);
+            RenderTexture.active = rt;
+            pasture = new Texture2D(N, N, TextureFormat.RGBA32, true, true) { name = "Pasture", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, hideFlags = HideFlags.DontSave };
+            pasture.ReadPixels(new Rect(0, 0, N, N), 0, 0);
+            pasture.Apply(true, true);
+            RenderTexture.active = was;
+            RenderTexture.ReleaseTemporary(rt);
+            if (Application.isPlaying) Destroy(bake); else DestroyImmediate(bake);
+            Shader.SetGlobalTexture("_PastureMap", pasture);
+        }
+
+        Texture2D pasture;
 
         /// <summary>
         /// Critique v1, P5: no straight horizon. A polar mesh from 160 m out: flat at first,
@@ -538,6 +561,7 @@ namespace ShearSize.World
         void OnDestroy()
         {
             Field?.Dispose();
+            if (pasture != null) { if (Application.isPlaying) Destroy(pasture); else DestroyImmediate(pasture); }
             if (shade != null) { if (Application.isPlaying) Destroy(shade); else DestroyImmediate(shade); }
         }
     }

@@ -14,44 +14,53 @@ namespace ShearSize.Wool
         {
             public float Size; public int Quads; public int Shells; public int ClipMode;
             public Transform Root; public Mesh Mesh; public string RectName;
+            /// <summary>Cut into Cut x Cut chunks, so those off screen or on bare grass cost nothing.</summary>
+            public int Cut; public Chunk[] Chunks;
         }
 
-        // Feel spec 3: near 4 m at 3.125 cm with 16 shells, mid ring to 12 m at 6.25 cm with 6,
+        sealed class Chunk { public Vector2 At; public MeshRenderer[] Layers; public Vector2Int Known = new Vector2Int(int.MinValue, 0); public float Top; public bool On = true; }
+
+        // Feel spec 3: near 4 m at 3.125 cm with fuzz shells, mid ring to 12 m at 6.25 cm with fewer,
         // then the whole 32 m patch at 12.5 cm with none.
-        readonly Ring near = new Ring { Size = 4f, Quads = 128, Shells = 16, ClipMode = 0, RectName = "_WoolNearRect" };
-        readonly Ring mid = new Ring { Size = 12f, Quads = 192, Shells = 6, ClipMode = 1, RectName = "_WoolMidRect" };
+        readonly Ring near = new Ring { Size = 4f, Quads = 128, Shells = 11, ClipMode = 0, Cut = 2, RectName = "_WoolNearRect" };
+        readonly Ring mid = new Ring { Size = 12f, Quads = 192, Shells = 4, ClipMode = 1, Cut = 4, RectName = "_WoolMidRect" };
+        readonly Ring all = new Ring { Size = WoolField.Size, Quads = FarQuads, ClipMode = 2, Cut = 8 };
         const int FarQuads = 256;
 
         WoolField field;
         readonly System.Collections.Generic.List<Material> materials = new System.Collections.Generic.List<Material>();
-        Mesh farMesh;
-        Transform farRoot;
+        Mesh skirtMesh;
 
         public void Init(WoolField field, Shader shader)
         {
             this.field = field;
-            farMesh = Grid("WoolFar", FarQuads, WoolField.Size, skirt: true);
-            var far = new GameObject("WoolFar");
-            far.transform.SetParent(transform, false);
-            farRoot = far.transform;
-            farRoot.position = new Vector3(field.Origin.x, 0, field.Origin.y);
-            AddRenderer(far, farMesh, MakeMaterial(shader, 0, 1, 2, 2000), ShadowCastingMode.On);
-
-            foreach (var ring in new[] { near, mid })
+            foreach (var ring in new[] { all, near, mid })
             {
-                ring.Mesh = Grid("Wool" + ring.Size, ring.Quads, ring.Size);
+                float chunk = ring.Size / ring.Cut;
+                ring.Mesh = Grid("Wool" + ring.Size, ring.Quads / ring.Cut, chunk);
                 ring.Root = new GameObject("WoolRing" + ring.Size).transform;
                 ring.Root.SetParent(transform, false);
+                var layers = new Material[ring.Shells + 1];
+                // Outermost shells first; the near ring before the mid ring, and the whole patch last.
                 for (int s = 0; s <= ring.Shells; s++)
+                    layers[s] = MakeMaterial(shader, s, ring.Shells, ring.ClipMode, 2000 + (ring == near ? 40 : ring == mid ? 20 : 0) - s);
+                ring.Chunks = new Chunk[ring.Cut * ring.Cut];
+                for (int c = 0; c < ring.Chunks.Length; c++)
                 {
-                    var go = new GameObject(s == 0 ? "Base" : "Shell" + s);
-                    go.transform.SetParent(ring.Root, false);
-                    // Outermost shells first; the near ring before the mid ring.
-                    int queue = 2000 + (ring == near ? 40 : 20) - s;
-                    var mat = MakeMaterial(shader, s, ring.Shells, ring.ClipMode, queue);
-                    AddRenderer(go, ring.Mesh, mat, s == 0 ? ShadowCastingMode.On : ShadowCastingMode.Off);
+                    var k = ring.Chunks[c] = new Chunk { At = new Vector2(c % ring.Cut, c / ring.Cut) * chunk, Layers = new MeshRenderer[ring.Shells + 1] };
+                    for (int s = 0; s <= ring.Shells; s++)
+                    {
+                        var go = new GameObject(s == 0 ? "Base" : "Shell" + s);
+                        go.transform.SetParent(ring.Root, false);
+                        go.transform.localPosition = new Vector3(k.At.x, 0f, k.At.y);
+                        k.Layers[s] = AddRenderer(go, ring.Mesh, layers[s], s == 0 ? ShadowCastingMode.On : ShadowCastingMode.Off);
+                    }
                 }
             }
+            skirtMesh = Skirt(FarQuads, WoolField.Size);
+            var skirt = new GameObject("Skirt");
+            skirt.transform.SetParent(all.Root, false);
+            AddRenderer(skirt, skirtMesh, all.Chunks[0].Layers[0].sharedMaterial, ShadowCastingMode.Off);
             Focus(new Vector3(field.Origin.x + WoolField.Size * 0.5f, 0, field.Origin.y + WoolField.Size * 0.5f));
         }
 
@@ -67,13 +76,14 @@ namespace ShearSize.Wool
             return m;
         }
 
-        static void AddRenderer(GameObject go, Mesh mesh, Material mat, ShadowCastingMode shadows)
+        static MeshRenderer AddRenderer(GameObject go, Mesh mesh, Material mat, ShadowCastingMode shadows)
         {
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = mat;
             r.shadowCastingMode = shadows;
             r.receiveShadows = true;
+            return r;
         }
 
         /// <summary>
@@ -82,9 +92,70 @@ namespace ShearSize.Wool
         /// </summary>
         public void Focus(Vector3 p)
         {
-            farRoot.position = new Vector3(field.Origin.x, 0, field.Origin.y);
+            all.Root.position = new Vector3(field.Origin.x, 0, field.Origin.y);
             Place(near, p, mid.Size / mid.Quads);
             Place(mid, p, WoolField.Size / FarQuads);
+            Trim(near, default); Trim(mid, near.Root.position); Trim(all, mid.Root.position);
+        }
+
+        /// <summary>
+        /// Turns off the chunks with no wool under them, and those lying wholly under the finer
+        /// ring inside; the rest get a box as tall as the fleece there, so the camera and the
+        /// shadow cascades can skip them.
+        /// </summary>
+        void Trim(Ring ring, Vector3 inner)
+        {
+            float chunk = ring.Size / ring.Cut, hole = ring == all ? mid.Size : ring == mid ? near.Size : 0f;
+            const float seam = 0.3f; // the finer ring's edge overlaps by a cell or two
+            foreach (var k in ring.Chunks)
+            {
+                float x0 = ring.Root.position.x + k.At.x, z0 = ring.Root.position.z + k.At.y;
+                var cell = new Vector2Int(Mathf.FloorToInt(x0 * 4f), Mathf.FloorToInt(z0 * 4f));
+                if (cell != k.Known)
+                {
+                    k.Known = cell;
+                    float top = 0f;
+                    for (int j = Mathf.FloorToInt(z0) - 1; j <= Mathf.FloorToInt(z0 + chunk) + 1; j++)
+                    for (int i = Mathf.FloorToInt(x0) - 1; i <= Mathf.FloorToInt(x0 + chunk) + 1; i++)
+                        top = Mathf.Max(top, Top(i, j));
+                    if (top != k.Top)
+                    {
+                        k.Top = top;
+                        var box = new Bounds(new Vector3(chunk * 0.5f, top * 0.5f - 0.5f, chunk * 0.5f), new Vector3(chunk + 0.4f, top + 2f, chunk + 0.4f));
+                        foreach (var r in k.Layers) r.localBounds = box;
+                    }
+                }
+                bool covered = x0 > inner.x + seam && z0 > inner.z + seam && x0 + chunk < inner.x + hole - seam && z0 + chunk < inner.z + hole - seam;
+                bool on = k.Top > 0f && !covered;
+                if (on != k.On) { k.On = on; foreach (var r in k.Layers) r.enabled = on; }
+            }
+        }
+
+        // The fleece's height at its highest in each metre of the sheep, 0 where no wool grew; looked up as needed.
+        const int TopX = -110, TopZ = -80, TopW = 250, TopD = 160;
+        static readonly float[] tops = new float[TopW * TopD]; // 0 not known yet, -1 bare
+
+        /// <summary>A height no wool in this metre of the sheep reaches; 0 where none grew.</summary>
+        public static float Top(int x, int z)
+        {
+            int i = x - TopX, j = z - TopZ;
+            if (i < 0 || j < 0 || i >= TopW || j >= TopD) return 0f;
+            float t = tops[j * TopW + i];
+            if (t == 0f)
+            {
+                t = -1f;
+                for (int b = 0; b < 4; b++)
+                for (int a = 0; a < 4; a++)
+                {
+                    float px = x + (a + 0.5f) * 0.25f, pz = z + (b + 0.5f) * 0.25f;
+                    var region = World.SheepShape.RegionAt(px, pz);
+                    // The skin, the deepest wool that part grows (OriginalWool), and a little for the slope.
+                    if (region != World.SheepShape.Region.None)
+                        t = Mathf.Max(t, World.SheepShape.Skin(px, pz) + (region == World.SheepShape.Region.Body ? 8f : 1.6f));
+                }
+                tops[j * TopW + i] = t;
+            }
+            return Mathf.Max(0f, t);
         }
 
         void Place(Ring ring, Vector3 p, float outerCell)
@@ -99,18 +170,15 @@ namespace ShearSize.Wool
             Shader.SetGlobalVector(ring.RectName, new Vector4(x0 + outerCell, z0 + outerCell, x0 + ring.Size - outerCell, z0 + ring.Size - outerCell));
         }
 
-        /// <summary>
-        /// A flat grid the wool shader lifts to the fleece. With a skirt, a strip hangs from
-        /// its outline (marked by y = -1) and hides any gap to the far body.
-        /// </summary>
-        static Mesh Grid(string name, int quads, float size, bool skirt = false)
+        /// <summary>A flat grid the wool shader lifts to the fleece.</summary>
+        static Mesh Grid(string name, int quads, float size)
         {
             int n = quads + 1;
-            var v = new Vector3[n * n + (skirt ? quads * 4 : 0)];
+            var v = new Vector3[n * n];
             for (int j = 0; j < n; j++)
                 for (int i = 0; i < n; i++)
                     v[j * n + i] = new Vector3(i * size / quads, 0, j * size / quads);
-            var t = new int[quads * quads * 6 + (skirt ? quads * 24 : 0)];
+            var t = new int[quads * quads * 6];
             int k = 0;
             for (int j = 0; j < quads; j++)
                 for (int i = 0; i < quads; i++)
@@ -119,24 +187,30 @@ namespace ShearSize.Wool
                     t[k++] = a; t[k++] = c; t[k++] = b;
                     t[k++] = b; t[k++] = c; t[k++] = d;
                 }
-            if (skirt)
+            return Finish(name, v, t, size);
+        }
+
+        /// <summary>A strip hanging from the patch's outline (marked by y = -1): hides any gap to the far body.</summary>
+        static Mesh Skirt(int quads, float size)
+        {
+            int count = quads * 4;
+            var v = new Vector3[count * 2]; var t = new int[count * 6];
+            // Once round: along -z, up +x, back along +z, down -x.
+            for (int q = 0; q < count; q++)
             {
-                // Once round the outline: along -z, up +x, back along +z, down -x.
-                int s0 = n * n, count = quads * 4;
-                int Outline(int q)
-                {
-                    q %= count; int side = q / quads, o = q % quads;
-                    return side == 0 ? o : side == 1 ? o * n + quads : side == 2 ? quads * n + quads - o : (quads - o) * n;
-                }
-                for (int q = 0; q < count; q++) { var p = v[Outline(q)]; v[s0 + q] = new Vector3(p.x, -1f, p.z); }
-                for (int q = 0; q < count; q++)
-                {
-                    int a = Outline(q), b = Outline(q + 1), c = s0 + q, d = s0 + (q + 1) % count;
-                    t[k++] = a; t[k++] = b; t[k++] = c;
-                    t[k++] = b; t[k++] = d; t[k++] = c;
-                }
+                int side = q / quads; float o = (q % quads) * size / quads;
+                var p = side == 0 ? new Vector3(o, 0, 0) : side == 1 ? new Vector3(size, 0, o) : side == 2 ? new Vector3(size - o, 0, size) : new Vector3(0, 0, size - o);
+                v[q] = p; v[count + q] = new Vector3(p.x, -1f, p.z);
+                int a = q, b = (q + 1) % count, k = q * 6;
+                t[k] = a; t[k + 1] = b; t[k + 2] = count + a;
+                t[k + 3] = b; t[k + 4] = count + b; t[k + 5] = count + a;
             }
-            var m = new Mesh { name = name, indexFormat = IndexFormat.UInt32, hideFlags = HideFlags.DontSave };
+            return Finish("WoolSkirt", v, t, size);
+        }
+
+        static Mesh Finish(string name, Vector3[] v, int[] t, float size)
+        {
+            var m = new Mesh { name = name, hideFlags = HideFlags.DontSave }; // under 65k corners: 16-bit indices
             m.vertices = v;
             m.triangles = t;
             m.bounds = new Bounds(new Vector3(size * 0.5f, 20f, size * 0.5f), new Vector3(size + 2f, 60f, size + 2f));
@@ -146,9 +220,7 @@ namespace ShearSize.Wool
         void OnDestroy()
         {
             foreach (var m in materials) Destroy(m);
-            Destroy(farMesh);
-            if (near.Mesh != null) Destroy(near.Mesh);
-            if (mid.Mesh != null) Destroy(mid.Mesh);
+            Destroy(skirtMesh); Destroy(near.Mesh); Destroy(mid.Mesh); Destroy(all.Mesh);
         }
 
         static void Destroy(Object o)

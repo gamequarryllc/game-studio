@@ -68,7 +68,8 @@ float3 HazeColor(float3 dir)
 // Evening haze (critique v2, light): thin air everywhere, and a layer that pools below about
 // 15 m. Replaces URP's fog in our own shaders; analytic, so it costs one exp more.
 #define HAZE_LAYER 7.0
-float3 Haze(float3 col, float3 p)
+// rgb the colour of the air between here and p, a how much of it there is.
+float4 HazeAt(float3 p)
 {
     float3 v = p - _WorldSpaceCameraPos;
     float dist = max(length(v), 1e-3);
@@ -76,7 +77,13 @@ float3 Haze(float3 col, float3 p)
     float through = abs(k) < 1e-3 ? 1.0 : (1.0 - exp(-k)) / k;       // mean density along the ray
     float pooled = 0.0021 * exp(-max(_WorldSpaceCameraPos.y, 0.0) / HAZE_LAYER) * through * max(dist - 18.0, 0.0);
     float amount = min(1.0 - exp(-pooled - 0.00040 * dist), 0.93);
-    return lerp(col, HazeColor(v / dist), amount);
+    return float4(HazeColor(v / dist), amount);
+}
+
+float3 Haze(float3 col, float3 p)
+{
+    float4 air = HazeAt(p);
+    return lerp(col, air.rgb, air.a);
 }
 
 #endif

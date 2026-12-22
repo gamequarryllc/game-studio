@@ -1,0 +1,47 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace ShearSize.World
+{
+    /// <summary>
+    /// Two graphics levels. High is the game as designed; Medium keeps older phones smooth with
+    /// fewer pixels, fewer edge samples, thinner grass and shorter shadows. The phone picks one
+    /// the first time; the player can change it in Settings.
+    /// </summary>
+    public static class Quality
+    {
+        public enum Level { Medium, High }
+
+        const string Key = "set.graphics";
+
+        public static Level Current
+        {
+            get => PlayerPrefs.HasKey(Key) ? (Level)PlayerPrefs.GetInt(Key) : For(SystemInfo.deviceModel);
+            set { PlayerPrefs.SetInt(Key, (int)value); Apply(value); }
+        }
+
+        /// <summary>
+        /// Medium for iPhones before the A16 chip. Apple's model number is "iPhone15,x" for the
+        /// first phones with one (14 Pro, 15) and "iPhone16,x" for the 15 Pro.
+        /// </summary>
+        public static Level For(string deviceModel)
+        {
+            const string phone = "iPhone";
+            if (deviceModel == null || !deviceModel.StartsWith(phone)) return Level.High;
+            int comma = deviceModel.IndexOf(',');
+            if (comma < 0 || !int.TryParse(deviceModel.Substring(phone.Length, comma - phone.Length), out int generation)) return Level.High;
+            return generation >= 15 ? Level.High : Level.Medium;
+        }
+
+        public static void Apply(Level level)
+        {
+            bool high = level == Level.High;
+            Grass.Density = high ? 1f : 0.6f;
+            if (!(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)) return;
+            urp.msaaSampleCount = high ? 4 : 2;
+            urp.renderScale = high ? 0.9f : 0.8f;
+            urp.shadowDistance = high ? 110f : 80f;
+        }
+    }
+}
