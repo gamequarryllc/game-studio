@@ -106,30 +106,37 @@ namespace ShearSize.World
             Object.DestroyImmediate(go.GetComponent<Collider>());
             go.GetComponent<Renderer>().sharedMaterial = Resources.Load<Material>("Materials/Meadow");
             BakeGroundMask();
-            BakePasture();
+            var blades = Resources.Load<Material>("Materials/Grass");
+            if (blades != null)
+            {
+                Shader.SetGlobalVector("_BladeRoot", blades.GetColor("_Root").linear);
+                Shader.SetGlobalVector("_BladeTip", blades.GetColor("_Tip").linear);
+            }
+            pasture = Bake("PastureBake", "_PastureMap", 512, 512, 10, TextureWrapMode.Repeat); // what grows where (Pasture.hlsl)
+            plants = Bake("GrassBake", "_GrassPlants", 1024, 512, 6, TextureWrapMode.Clamp);      // the tufts, clover and flowers
         }
 
-        /// <summary>What grows where (Pasture.hlsl), as a texture the meadow and the grass read.</summary>
-        void BakePasture()
+        /// <summary>Draws a bake shader into a texture and hands it to every shader; null where shaders can't run.</summary>
+        static Texture2D Bake(string shaderName, string global, int w, int h, int mips, TextureWrapMode wrap)
         {
-            const int N = 512;
-            var shader = Resources.Load<Shader>("Shaders/PastureBake");
-            if (shader == null) return;
+            var shader = Resources.Load<Shader>("Shaders/" + shaderName);
+            if (shader == null) return null;
             var bake = new Material(shader);
-            var rt = RenderTexture.GetTemporary(N, N, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
             var was = RenderTexture.active;
             Graphics.Blit(null, rt, bake);
             RenderTexture.active = rt;
-            pasture = new Texture2D(N, N, TextureFormat.RGBA32, true, true) { name = "Pasture", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, hideFlags = HideFlags.DontSave };
-            pasture.ReadPixels(new Rect(0, 0, N, N), 0, 0);
-            pasture.Apply(true, true);
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, mips, true) { name = shaderName, wrapMode = wrap, filterMode = FilterMode.Trilinear, hideFlags = HideFlags.DontSave };
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply(true, true);
             RenderTexture.active = was;
             RenderTexture.ReleaseTemporary(rt);
             if (Application.isPlaying) Destroy(bake); else DestroyImmediate(bake);
-            Shader.SetGlobalTexture("_PastureMap", pasture);
+            Shader.SetGlobalTexture(global, tex);
+            return tex;
         }
 
-        Texture2D pasture;
+        Texture2D pasture, plants;
 
         /// <summary>
         /// Critique v1, P5: no straight horizon. A polar mesh from 160 m out: flat at first,
@@ -562,6 +569,7 @@ namespace ShearSize.World
         {
             Field?.Dispose();
             if (pasture != null) { if (Application.isPlaying) Destroy(pasture); else DestroyImmediate(pasture); }
+            if (plants != null) { if (Application.isPlaying) Destroy(plants); else DestroyImmediate(plants); }
             if (shade != null) { if (Application.isPlaying) Destroy(shade); else DestroyImmediate(shade); }
         }
     }

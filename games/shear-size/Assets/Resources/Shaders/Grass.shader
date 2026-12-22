@@ -1,6 +1,7 @@
-// Meadow grass cards (World/Grass.cs): five blades cut out of each quad procedurally,
-// dark at the root, sun-bleached at the tip, swaying in the wind, shaded by the
-// baked ground mask so the grass by the sheep sits in its shadow.
+// Meadow grass (World/Grass.cs): tufts of arching blades from the plant texture (GrassBake),
+// dark at the root, sun-bleached at the tip, swaying in the wind, shaded by the baked ground
+// mask so the grass by the sheep sits in its shadow. What grows where (Pasture.hlsl) turns
+// some tufts into clover, buttercups, daisies or seed heads.
 Shader "ShearSize/Grass"
 {
     Properties
@@ -32,15 +33,17 @@ Shader "ShearSize/Grass"
             CBUFFER_END
             TEXTURE2D(_GroundMask); SAMPLER(sampler_GroundMask);
             float4 _GroundMaskRect;
+            TEXTURE2D(_GrassPlants); SAMPLER(sampler_GrassPlants); // 1024 x 512
 
-            struct Attributes { float4 positionOS : POSITION; float4 uv : TEXCOORD0; }; // uv; zw the clump's root in its tile
+            struct Attributes { float4 positionOS : POSITION; float4 uv : TEXCOORD0; }; // card * 2 + u, v; zw the clump's root in its tile
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 float2 uv : TEXCOORD1;
-                float3 tint : TEXCOORD2;
-                float4 grows : TEXCOORD4;
+                float3 tip : TEXCOORD2;
+                float3 petal : TEXCOORD4;
+                float3 root : TEXCOORD7;
                 float3 sun : TEXCOORD3;      // sun and sky on the clump, worked out at its corners:
                 float3 sky : TEXCOORD5;      // they change over metres, a blade over millimetres
                 float4 air : TEXCOORD6;
@@ -56,17 +59,35 @@ Shader "ShearSize/Grass"
                 Varyings o;
                 float3 root = TransformObjectToWorld(float3(v.uv.z, 0, v.uv.w));
                 float3 wp = TransformObjectToWorld(v.positionOS.xyz);
-                float h = v.uv.y;
+                float h = v.uv.y, card = floor(v.uv.x * 0.5), u = v.uv.x - card * 2.0;
+                float r = Hash(root.xz), r2 = Hash(root.zx + 3.1);
+                float pick = frac(r * 7.0 + r2 * 13.0 + card * 0.381);
+                float4 grows = PastureMixLod0(root.xz);
+
+                // Which plant this card is.
+                float4 odds = float4(grows.x * 0.55, grows.y * 0.09, grows.z * 0.07, 0.008 + grows.w * 0.06);
+                float cell = floor(r2 * 3.999), tall = 1.0;
+                o.petal = float3(0.55, 0.36, 0.44);                                                                 // clover
+                if (pick < odds.x) { cell = 5.0; tall = 0.62; }
+                else if (pick < odds.x + odds.y) { cell = 6.0; tall = 1.15; o.petal = float3(0.75, 0.50, 0.02); }   // buttercup
+                else if (pick < odds.x + odds.y + odds.z) { cell = 7.0; o.petal = float3(0.74, 0.74, 0.68); }       // daisy
+                else if (pick > 1.0 - odds.w) { cell = 4.0; tall = 1.9; o.petal = float3(0.36, 0.27, 0.12); }       // seed heads
+                wp.y *= tall;
+                if (tall > 1.5) wp.xz = lerp(root.xz, wp.xz, 0.6);
+
                 float t = _Time.y;
                 float gust = sin(t * 1.3 + root.x * 0.11 + root.z * 0.07) * 0.5 + 0.5;
                 float sway = sin(t * 2.4 + root.x * 0.9 + root.z * 0.6) * (0.03 + 0.06 * gust);
-                wp.xz += float2(sway, sway * 0.6) * h * h;
+                wp.xz += float2(sway, sway * 0.6) * h * h * tall;
                 o.positionWS = wp;
                 o.positionCS = TransformWorldToHClip(wp);
-                o.uv = v.uv.xy;
-                float r = Hash(root.xz);
-                o.tint = float3(r, Hash(root.zx + 3.1), 0);
-                o.grows = PastureMixLod0(root.xz);
+                if (r > 0.5) u = 1.0 - u;
+                o.uv = (float2(fmod(cell, 4.0), floor(cell * 0.25)) + float2(u, h)) * float2(0.25, 0.5);
+
+                float3 tip = lerp(_Tip.rgb, _Dry.rgb, r * r * 0.5 + (cell == 4.0 ? 0.3 : 0.0) + 0.6 * step(0.94, frac(pick * 31.0)));
+                float even = lerp(0.85, 1.18, r2);
+                o.tip = PastureTint(tip, grows) * even;
+                o.root = PastureTint(GrassGround(_Root.rgb, _Tip.rgb), grows) * even;
                 float2 m = (root.xz - _GroundMaskRect.xy) * _GroundMaskRect.zw;
                 float shade = (all(m > 0) && all(m < 1)) ? SAMPLE_TEXTURE2D_LOD(_GroundMask, sampler_GroundMask, m, 0).r : 1.0;
                 Light L = GetMainLight(TransformWorldToShadowCoord(wp + float3(0, 0.05, 0)));
@@ -79,45 +100,24 @@ Shader "ShearSize/Grass"
                 return o;
             }
 
-            half4 frag(Varyings i, bool front : SV_IsFrontFace) : SV_Target
+            half4 frag(Varyings i) : SV_Target
             {
-                // Nine thin blades per card, each tapering to a point and leaning a little.
-                float x = i.uv.x * 9.0;
-                float id = floor(x);
-                float local = frac(x) - 0.5;
-                float lean = (Hash(float2(id, i.tint.x * 17.0)) - 0.5) * 0.7;
-                float hgt = lerp(0.55, 1.0, Hash(float2(id + 4.0, i.tint.y * 13.0)));
-                float y = i.uv.y / hgt;
-                // Narrow blades that curve over near the tip (real grass is not a fan of spikes).
-                float width = 0.14 * pow(saturate(1.0 - y), 0.45);
-                float d = abs(local - lean * y * y);
-                float alpha = saturate((width - d) / max(fwidth(d), 1e-4) + 0.5) * step(y, 1.0);
-                // In a flower patch some blades carry a flower at the tip: buttercup, daisy or clover.
-                float pick = Hash(float2(id + 21.0, i.tint.x * 23.0 + i.tint.y * 5.0));
-                float3 petal = pick < 0.5 ? float3(0.75, 0.52, 0.02) : pick < 0.8 ? float3(0.72, 0.72, 0.64) : float3(0.42, 0.20, 0.34);
-                float odds = pick < 0.5 ? i.grows.y : pick < 0.8 ? i.grows.z : i.grows.x;
-                float has = step(frac(pick * 57.0), odds * 0.16) * step(0.35, i.tint.y);
-                float2 away = float2((local - lean * 0.85) * 1.0, (y - 0.90) * 2.4);
-                float bloom = has * step(dot(away, away), 0.035) * step(y, 0.985);
-                alpha = max(alpha, bloom);
+                float4 plant = SAMPLE_TEXTURE2D(_GrassPlants, sampler_GrassPlants, i.uv);
+                // Smaller mips lose thin blades: grow them back, then keep the outline a pixel wide.
+                float2 px = fwidth(i.uv) * float2(1024, 512);
+                float mip = max(0.0, 0.5 * log2(max(dot(px, px) * 0.5, 1e-6)));
+                float a = plant.a * (1.0 + min(mip, 5.0) * 0.20);
+                float alpha = saturate((a - 0.5) / max(fwidth(a), 0.02) + 0.5);
                 // Thin out with distance so the edge of the grass field never shows (28-40 m).
-                float camDist = distance(i.positionWS, _WorldSpaceCameraPos);
-                float keep = saturate((40.0 - camDist) / 12.0);
-                float dither = Hash(floor(i.positionCS.xy));
-                clip(min(alpha - 0.02, keep - dither));
+                float keep = saturate((40.0 - distance(i.positionWS, _WorldSpaceCameraPos)) / 12.0);
+                clip(min(alpha - 0.05, keep - Hash(floor(i.positionCS.xy))));
 
-                float3 tip = lerp(_Tip.rgb, _Dry.rgb, i.tint.x * i.tint.x * 0.6);
-                float bladeR = Hash(float2(id + 9.0, i.tint.x * 7.0 + i.tint.y));
-                tip = lerp(tip, _Dry.rgb, step(0.93, bladeR) * 0.7);                  // the odd dead blade
-                float3 albedo = lerp(_Root.rgb, tip, smoothstep(0.0, 0.9, y)) * lerp(0.85, 1.15, i.tint.y) * lerp(0.75, 1.2, bladeR);
-                albedo = PastureTint(albedo, i.grows);
-                // Midrib: blades fold along their centre, so one half catches more light.
-                float side = (local - lean * y * y) / max(width, 1e-3);
-                albedo *= lerp(0.78, 1.08, saturate(side * 0.5 + 0.5));
+                float y = plant.r;
+                float3 albedo = lerp(i.root, i.tip, smoothstep(0.05, 0.95, y)) * lerp(0.45, 1.2, plant.g);
+                float3 petal = plant.b < 0.75 ? float3(0.70, 0.42, 0.02) : i.petal; // the daisy's yellow eye
+                albedo = lerp(albedo, petal * plant.g, step(0.4, plant.b));
 
-                albedo = lerp(albedo, petal, bloom);
-
-                float3 col = albedo * (i.sun + i.sky) * lerp(0.45, 1.0, y);
+                float3 col = albedo * (i.sun + i.sky) * lerp(0.62, 1.0, y);
                 col = lerp(col, i.air.rgb, i.air.a);
                 return half4(col, alpha);
             }

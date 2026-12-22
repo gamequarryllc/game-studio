@@ -20,6 +20,9 @@ float4 PastureMixFresh(float2 xz)
 float4 PastureMix(float2 xz) { return SAMPLE_TEXTURE2D(_PastureMap, sampler_LinearRepeat, (xz - PASTURE_ORIGIN) / PASTURE_SIZE); }
 float4 PastureMixLod0(float2 xz) { return SAMPLE_TEXTURE2D_LOD(_PastureMap, sampler_LinearRepeat, (xz - PASTURE_ORIGIN) / PASTURE_SIZE, 0); }
 
+// The green down among the blades: the foot of every blade and the ground between them.
+float3 GrassGround(float3 root, float3 tip) { return lerp(root, tip, 0.22); }
+
 // Tints a green by what grows there.
 float3 PastureTint(float3 green, float4 mix)
 {

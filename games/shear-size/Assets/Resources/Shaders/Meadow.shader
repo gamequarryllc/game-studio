@@ -49,6 +49,8 @@ Shader "ShearSize/Meadow"
             TEXTURE2D(_GroundMask); SAMPLER(sampler_GroundMask);
             float4 _GroundMaskRect; // x0, z0, 1/width, 1/depth
 
+            float4 _BladeRoot, _BladeTip; // the grass blades' linear colours (WorldBuilder)
+
             // The factory buildings (Factory.cs): x, z, half width, half depth; height, 0 where not built.
             float4 _YardBox[5];
             float4 _YardTop[5];
@@ -180,6 +182,11 @@ Shader "ShearSize/Meadow"
                 grass *= lerp(0.86, 1.14, FleeceNoise3(float3(p.xz * 0.45, 13)) * 0.5 + FleeceNoise3(float3(p.xz * 0.17, 19)) * 0.5);
                 float4 grows = PastureMix(p.xz) * (1.0 - 0.75 * smoothstep(120.0, 400.0, dist)); // far off, fields take over
                 grass = PastureTint(grass, grows);
+                // Under the standing grass the ground is the green of the blades' feet, never soil.
+                // As the tufts thin out it takes on the green of the whole blades, so they never look like dots.
+                float thin = smoothstep(5.0, 19.0, distance(p.xz, _WorldSpaceCameraPos.xz));
+                float3 foot = PastureTint(lerp(GrassGround(_BladeRoot.rgb, _BladeTip.rgb), _BladeTip.rgb * float3(0.80, 0.62, 0.75), thin), grows) * lerp(0.75, 1.25, saturate(lum * 4.0)) * lerp(0.85, 1.15, macro);
+                grass = lerp(foot, grass, smoothstep(14.0, 38.0, dist) * 0.9 + 0.1);
                 // From here the flowers are only a haze of colour over the grass.
                 float haze = smoothstep(20.0, 45.0, dist) * shade;
                 grass = lerp(grass, float3(0.42, 0.36, 0.03), grows.y * 0.05 * haze);
