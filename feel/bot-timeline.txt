@@ -39,7 +39,7 @@
 10:59.9  Bigger truck 2
 longest wait between buys: 40 s
 coins earned 12173 (1103 a minute on average)
-time seeking and cutting 544 s, walking back 57 s, shorn per cutting second 6.27
-snips 1249, wool per snip 1.89 vs nominal 3.55 (53%), cutting time with wool in reach 78%
-clippers: 1053 wool in 47 s cutting (22.5/s vs spec 25.5/s)
-coins 2877, shorn 3413, woolly 99.938%
+time seeking and cutting 543 s, walking back 57 s, shorn per cutting second 6.33
+snips 1249, wool per snip 1.89 vs nominal 3.55 (53%), cutting time with wool in reach 77%
+clippers: 1072 wool in 45 s cutting (23.6/s vs spec 25.5/s)
+coins 2877, shorn 3432, woolly 99.937%
