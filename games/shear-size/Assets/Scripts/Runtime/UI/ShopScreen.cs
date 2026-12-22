@@ -140,10 +140,12 @@ namespace ShearSize.UI
             c.Letter.text = c.Icon.texture == null ? it.Name.Substring(0, 1) : "";
             c.Name = Style.Text("Name", c.Root, 16, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(68 + 62, -16), new Vector2(124, 20));
             c.Name.text = it.Name.ToUpperInvariant();
-            c.Level = Style.Text("Level", c.Root, 12, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(68 + 62, -36), new Vector2(124, 16), Style.Gold);
-            c.Desc = Style.Text("Desc", c.Root, 12, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(66 + 64, -53), new Vector2(128, 15), Style.Muted, false);
+            // Long names ("Sweater: collar and cuffs") shrink to one line: wrapped, they covered the level.
+            c.Name.resizeTextForBestFit = true; c.Name.resizeTextMinSize = 9; c.Name.resizeTextMaxSize = 16; c.Name.verticalOverflow = VerticalWrapMode.Truncate;
+            c.Level = Style.Text("Level", c.Root, 12, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(68 + 62, -34), new Vector2(124, 16), Style.Gold);
+            c.Desc = Style.Text("Desc", c.Root, 12, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(66 + 64, -49), new Vector2(128, 15), Style.Muted, false);
             c.Desc.horizontalOverflow = HorizontalWrapMode.Wrap; c.Desc.resizeTextForBestFit = true; c.Desc.resizeTextMinSize = 8; c.Desc.resizeTextMaxSize = 12; c.Desc.verticalOverflow = VerticalWrapMode.Truncate;
-            c.Btn = Style.Button("Price", c.Root, new Vector2(1, 0), new Vector2(-8 - 40, 6 + 14), new Vector2(80, 28), "", Style.Go, () => TryBuy(c), 15);
+            c.Btn = Style.Button("Price", c.Root, new Vector2(1, 0), new Vector2(-8 - 40, 5 + 14), new Vector2(80, 28), "", Style.Go, () => TryBuy(c), 15);
             c.BtnImg = c.Btn.GetComponent<Image>();
             c.Price = Style.Text("Label", c.Btn.transform, 16, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 1), new Vector2(88, 22));
             c.Pop = c.Root.gameObject.AddComponent<Style.Pop>(); c.Pop.Peak = 1.06f;
