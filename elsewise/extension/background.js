@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { api } from './runtime/api.js';
-import { tick, onTabComplete, onPageDone, onNoiseTabClosed, vetoPersona, correctLabel, setPersonaPaused, setTopicAvoided, runMeasurementNow, runSessionNow, cleanStoredReads, statusSummary, endSession, onInput, onNoiseUrl, forgetNoiseWindow } from './runtime/engine.js';
+import { THREAD_AFTER, tick, onTabComplete, onPageDone, onNoiseTabClosed, vetoPersona, correctLabel, setPersonaPaused, setTopicAvoided, runMeasurementNow, runSessionNow, cleanStoredReads, statusSummary, endSession, onInput, onNoiseUrl, forgetNoiseWindow } from './runtime/engine.js';
 import { read, emptyState, updateState, getSettings, log, forgetOld, DEFAULT_SETTINGS } from './runtime/store.js';
 import { addWritten } from './engine/written.js';
 import { addThreadPlans } from './engine/threads.js';
@@ -62,7 +62,7 @@ api.runtime.onStartup.addListener(async () => {
 });
 
 api.alarms.onAlarm.addListener(async (alarm) => {
-  if (alarm.name !== TICK) return;
+  if (alarm.name !== TICK && alarm.name !== THREAD_AFTER) return;
   connectNative();
   // A week of detail about the personas' browsing, then totals only (runtime/forget.js).
   await forgetOld().catch(() => {});

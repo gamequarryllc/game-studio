@@ -298,6 +298,19 @@ export async function tick(opts = {}) {
   await askWriter(settings, data, now);
 
   state = await read('state', emptyState);
+  // THREADS.embed: a visit waiting on its host sitting runs 20-90 s after the
+  // host ends. One that can't run in time (paused, asleep) is dropped; its
+  // thread stays due, so a later sitting takes it.
+  const ta = state.threadAfter;
+  if (ta && (ta.at != null ? now >= ta.at : now - ta.hostAt > 3 * HOUR)) {
+    // Taken once: the minute tick and the visit's own alarm can both get here.
+    const mine = await updateState((s) => {
+      if (s.threadAfter?.root !== ta.root || s.threadAfter?.hostAt !== ta.hostAt) return false;
+      s.threadAfter = null;
+      return true;
+    });
+    if (mine && ta.at != null && now - ta.at < 10 * MIN && (await runThreadAfter(ta, settings, data, now))) return;
+  }
   const item = await nextDueItem(now);
   if (!item) return;
 
@@ -328,7 +341,13 @@ export async function tick(opts = {}) {
   const writtenFor = settings.writer ? (learnKey) => peekWritten(state.written, writtenKey(persona.id, learnKey), now) : null;
   const refindFrom = (learnKey) => refindHistory(persona, learnKey);
   const refindAll = () => refindAllHistory(persona);
-  const visit = engineRest || skipForVolume || !THREADS.on || !settings.writer ? null : threadVisit(state, persona, data, settings, now, searchesLeft, userStyle);
+  // THREADS: a due thread takes this sitting's place, or (THREADS.embed,
+  // round 77) is searched right after it, which runs as usual; with the
+  // shape on, a day holds one thread at most (as simulate.mjs).
+  const threadCan = !engineRest && !skipForVolume && THREADS.on && settings.writer && !state.threadAfter && !(THREADS.embed > 0 && state.threadDay === localDate(now));
+  const dueTh = threadCan ? dueThread(state.threads, now) : null;
+  const embedAfter = dueTh && THREADS.embed > 0 && rng.chance(THREADS.embed) ? dueTh : null;
+  const visit = dueTh && !embedAfter ? threadVisit(state, persona, data, settings, now, searchesLeft, userStyle) : null;
   const plan = engineRest || skipForVolume ? null : visit ? visit.plan : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle, writtenFor, writtenOnly: !!(writtenFor && state.writerStatus?.available), refindFrom, refindAll, ...(ownHosts ? { ownHosts } : {}), fragmentFrom: (key) => [...(persona.learned?.[key] || []).map((x) => x.term), ...(persona.regulars || []).flatMap((r) => hostLabels(r.url))], burst: (state.counters?.budget || 0) / Math.max(1, state.counters?.budgetMean || 0) });
   await updateState((s) => {
     const it = s.dayPlan.items.find((i) => i.personaId === item.personaId && i.at === item.at);
@@ -340,15 +359,11 @@ export async function tick(opts = {}) {
   });
   if (!plan) return;
   await updateState((s) => {
+    if (visit || embedAfter) s.threadDay = localDate(now);
+    // The thread's visit waits for this sitting to end (endSession).
+    if (embedAfter) s.threadAfter = { root: embedAfter.root, personaId: persona.id, hostAt: now, at: null };
     if (visit) {
-      // A thread visit leaves the persona as it was; the thread keeps its own
-      // searches (never counted as yours) and its place in the plan.
-      const th = (s.threads || []).find((x) => x.root === visit.root);
-      if (th) {
-        th.plan = visit.left;
-        th.next = nextVisit(now, rng);
-        th.recent = rememberSearches(th.recent, plan.searched, now);
-      }
+      afterThreadVisit(s, visit, now, now);
       return;
     }
     const p = s.personas.find((x) => x.id === plan.personaId);
@@ -385,6 +400,35 @@ export function threadVisit(state, persona, data, settings, now, searchesLeft, u
   const clone = { ...structuredClone(persona), recent: {}, learned: { ...(persona.learned || {}), [key]: th.learned || [] } };
   const plan = planSession(clone, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle, kind: 'thread', thread: { topicId: th.topicId }, tails: false, writtenOnly: true, writtenFor: (k) => (k === key ? { queries } : null) });
   return plan ? { plan: { ...plan, threadRoot: th.root }, root: th.root, left } : null;
+}
+
+/**
+ * A thread visit leaves the persona as it was; the thread keeps its own
+ * searches (never counted as yours) and its place in the plan. Its next
+ * visit counts from `from`, the sitting it took or followed.
+ */
+export function afterThreadVisit(s, visit, now, from) {
+  const th = (s.threads || []).find((x) => x.root === visit.root);
+  if (!th) return;
+  th.plan = visit.left;
+  th.next = nextVisit(from, rng);
+  th.recent = rememberSearches(th.recent, visit.plan.searched, now);
+}
+
+/** THREADS.embed: the visit that follows its host sitting (tick). -> ran? */
+async function runThreadAfter(ta, settings, data, now) {
+  const state = await read('state', emptyState);
+  const persona = state.personas.find((p) => p.id === ta.personaId);
+  const th = (state.threads || []).find((x) => x.root === ta.root);
+  if (!persona || !th || !THREADS.on || !settings.writer || state.backoff?.[persona.habits.engine] > now) return false;
+  const limits = data.guardrails.limits;
+  const searchesLeft = Math.min(limits.maxSearchesPerPersonaPerDay - (state.counters?.searches?.[persona.id] || 0), limits.maxSearchesPerDayTotal - (state.counters?.total || 0));
+  const visit = threadVisit({ ...state, threads: [th] }, persona, data, settings, now, searchesLeft, state.userStyle);
+  if (!visit) return false;
+  await updateState((s) => afterThreadVisit(s, visit, now, ta.hostAt));
+  if ((await read('state', emptyState)).session) return true;
+  await startSession(visit.plan, settings, data);
+  return true;
 }
 
 // Ask the background app's on-device writer for sessions ahead of time, so a
@@ -1073,12 +1117,17 @@ async function rememberSites(ended) {
   });
 }
 
+export const THREAD_AFTER = 'elsewise-thread-after';
 export async function endSession(reason) {
   const settings = await getSettings();
   let ended = null;
+  let afterAt = null;
   await updateState((st) => {
     ended = st.session;
     st.session = null;
+    // THREADS.embed: the thread waiting on this sitting comes 20-90 s after it ends.
+    const ta = st.threadAfter;
+    if (ended?.kind === 'noise' && !ended.threadRoot && ta && ta.at == null && ta.personaId === ended.personaId) afterAt = ta.at = Date.now() + rng.int(20000, 90000);
     // Persona time counts against today's activity budget (engine/budget.js).
     if (ended?.kind === 'noise' && ended.startedAt) {
       const min = Math.max(0, (Date.now() - ended.startedAt) / 60000);
@@ -1087,6 +1136,8 @@ export async function endSession(reason) {
     }
   });
   if (!ended) return;
+  // The minute tick is too coarse for a 20-90 s pause (alarms fire 30 s out at the soonest).
+  if (afterAt) await api.alarms.create(THREAD_AFTER, { when: afterAt }).catch(() => {});
   if (ended.tabId != null) await trustedDetach(ended.tabId);
   if (ended.kind === 'noise') await rememberSites(ended).catch(() => {});
   let removed = 0;

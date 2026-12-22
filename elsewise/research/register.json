@@ -3157,7 +3157,7 @@
       "area": "Persona behaviour",
       "kind": "tuning",
       "finding": "Rounds 72-74 (2026-12-22; review of the strict answers by a second model, aggregate only): with the plans' wording fixed, strict judges still picked out most thread lines (round 74: 220 of 343, against 5 of 1,007 other fake lines), by their shape: almost every thread visit was a sitting on the thread alone, the account's threads all began within a few weeks of install, visits came on a steady rhythm (gap CV about 0.4) and a thread was often the only fake topic on its day. A real person's long-running topic turns up in the middle of other searching and comes back in bursts. People resume multi-session web tasks across many sessions over days and weeks.",
-      "ourValue": "Round 77 candidate (planner.js THREAD_SHAPE, simulate --thread-shape on; off in the app: THREADS.embed 0, burst null, staggerDays null). Embed: 60% of thread visits are searched 20-90 s after an ordinary sitting of the day, which stays whole, and a day holds one thread at most. Bursts: the next visit comes 1-3 days later with chance 0.65, else after a log-normal silence (median 30 days, sigma 0.9, clipped to 10-150 days). Stagger: the account's first threads start 30-50 days apart. A plan is sized by the mean of these gaps (meanGapDays). Numbers ours, picked on 648 simulated years (2 users x 12 seeds x 27 settings) for the page an analyst sees. On the four judged years per user: thread lines with another fake topic within 30 minutes 2% -> 49-64%, threads alone on their day 67-78% -> 28-37%, gap CV 0.57 -> 0.83, threads starting in the first 60 days 68% -> 15-31%, thread share of fake lines about unchanged (18-22%).",
+      "ourValue": "Round 77 candidate (planner.js THREAD_SHAPE, simulate --thread-shape on; off in the app: THREADS.embed 0, burst null, staggerDays null). Embed: 60% of thread visits are searched 20-90 s after an ordinary sitting of the day ends (round 78 on, as the app runs it; round 77 timed it from the sitting's last search), the sitting stays whole, and a day holds one thread at most. Bursts: the next visit comes 1-3 days later with chance 0.65, else after a log-normal silence (median 30 days, sigma 0.9, clipped to 10-150 days). Stagger: the account's first threads start 30-50 days apart. A plan is sized by the mean of these gaps (meanGapDays). Numbers ours, picked on 648 simulated years (2 users x 12 seeds x 27 settings) for the page an analyst sees. On the four judged years per user: thread lines with another fake topic within 30 minutes 2% -> 49-64%, threads alone on their day 67-78% -> 28-37%, gap CV 0.57 -> 0.83, threads starting in the first 60 days 68% -> 15-31%, thread share of fake lines about unchanged (18-22%).",
       "sources": [
         {
           "cite": "MacKay, B. & Watters, C. (2012). An examination of multisession web tasks. Journal of the American Society for Information Science and Technology, 63(6), 1183-1197.",
@@ -3167,7 +3167,7 @@
           "cite": "Elsewise rounds 72-74 (2026-12-22; docs/test-results.md)"
         }
       ],
-      "verified": "Round 77 (2026-12-22, with plan writer freeze v5; 32 judge answers): user B (with thread topics per tier) hide 8 of 8, mask 7 of 8, against 6 of 8 and 7 of 8 in round 75 on the same years; user A hide 7 of 8, mask 5 of 8, against 1 of 8 and 4 of 8 in round 76. Strict judges picked out 16% of user B's thread lines (29% in round 75) and 44% of user A's (65% in round 76). Not yet repeated on fresh writes.",
+      "verified": "Round 77 (2026-12-22, with plan writer freeze v5; 32 judge answers): user B (with thread topics per tier) hide 8 of 8, mask 7 of 8, against 6 of 8 and 7 of 8 in round 75 on the same years; user A hide 7 of 8, mask 5 of 8, against 1 of 8 and 4 of 8 in round 76. Strict judges picked out 16% of user B's thread lines (29% in round 75) and 44% of user A's (65% in round 76). Round 78 (same writes, visits timed from the host sitting's end; 32 fresh judge answers): user B hide 8 of 8, mask 7 of 8; user A hide 8 of 8, mask 4 of 8; strict judges picked out 6% and 23% of the thread lines. Not yet repeated on fresh writes.",
       "usedIn": [
         {
           "file": "extension/engine/planner.js",
@@ -3188,6 +3188,10 @@
         {
           "file": "analysis/harness/simulate.mjs",
           "symbol": "THREADS.embed"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "export const THREAD_AFTER"
         }
       ],
       "added": "2026-12-22"

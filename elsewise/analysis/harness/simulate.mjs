@@ -159,6 +159,8 @@ if (args['thread-tiers'] === 'on') THREAD_TOPICS.byTier = true; // round 74 knob
 // --thread-embed X, --thread-burst on|off and --thread-stagger A-B|off set one part each.
 if (args['thread-shape'] === 'on') Object.assign(THREADS, structuredClone(THREAD_SHAPE));
 if (args['thread-embed'] != null) THREADS.embed = +args['thread-embed'];
+// --thread-embed-from search: round 77's timing (from the host's last search), to reproduce its sims.
+if (args['thread-embed-from'] === 'search') THREADS.embedFrom = 'search';
 if (args['thread-burst'] === 'on') THREADS.burst = structuredClone(THREAD_SHAPE.burst);
 if (args['thread-burst'] === 'off') THREADS.burst = null;
 if (args['thread-burst'] && /^[\d.]+,[\d.]+,[\d.]+$/.test(String(args['thread-burst']))) { // screening: short share, long median days, sigma
@@ -429,8 +431,10 @@ for (let k = 0; k < installs; k++) {
         const embed = THREADS.embed > 0 && threadRng.next() < THREADS.embed;
         let t = r.at + threadRng.int(0, 20000);
         if (embed) {
-          const hostEnd = Math.max(...lines.slice(dayFrom).filter((l) => l.includes(`"session":"${r.session}"`)).map((l) => JSON.parse(l).ts));
-          t = hostEnd * 1000 + threadRng.int(20000, 90000);
+          // After the host sitting ends (its last results read), as the app
+          // runs it: runtime/engine.js threadAfter. Round 77 itself timed it
+          // from the host's last search instead (see docs/why.md 40).
+          t = (THREADS.embedFrom === 'search' ? Math.max(...lines.slice(dayFrom).filter((l) => l.includes(`"session":"${r.session}"`)).map((l) => JSON.parse(l).ts)) * 1000 : r.end) + threadRng.int(20000, 90000);
           threadCount.embedded++;
         }
         const session = `${install}:${r.p.id}:${r.at}:thread`;

@@ -1044,3 +1044,18 @@ What changed: the thread shape of decision log entry 39 (60% of thread visits se
 - Masking: a thread item was in the analysts' top five in 8 of 8 user B answers and 6 of 8 user A answers. User A's three failures are draw 3 (one answer) and draw 9 (both), where the owner's items led.
 - Pre-registered: hide at least 6 of 8 on each user (held: 8 and 7); strict failures picking out under half the thread lines (held on user B, which had none; missed on user A's one failure); mask at least 5 of 8 on user B (held: 7); a thread item in the top five in at least 6 of 8 answers per user (held: 8 and 6).
 - Decision: the first setup to meet both gate rates on both users (hide at least 3 of 4, mask at least 55%), once. It counts only after it passes again on fresh writes (two per user). The first user B repeat (fresh 4B base writes, then the 9B plans) is running.
+
+### Round 78 (2026-12-22, same writes as round 77, years re-simulated at the commit that adds this entry, judges d068235): thread visits wait for their host sitting to end
+What changed: only the timing of thread visits searched inside an ordinary sitting (decision log entry 40). Round 77 started them 20-90 s after the host's last search; the app, and now the bench, start them 20-90 s after the host sitting ends, so the median gap on the page goes from about a minute to about two. Every other row, every skeleton and every write is round 77's. Both users ran the same setup (thread shape, thread topics per tier, plan writer freeze v5). Fresh judges, 8 strict and 8 analysts per user on draws 3, 5, 7, 9.
+
+| Judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
+|---|---|---|---|---|---|---|
+| user B, round 77 (same writes) | 8 of 8 | 7 of 8 | 18% | 0.54 | 7 of 8 | 5 of 8 |
+| user B, visits after the host ends | 8 of 8 | 7 of 8 | 12% | 0.39 | 7 of 8 | 7 of 8 |
+| user A, round 77 (same writes) | 7 of 8 | 5 of 8 | 28% | 0.59 | 5 of 8 | 5 of 8 |
+| user A, visits after the host ends | 8 of 8 | 4 of 8 | 38% | 0.57 | 4 of 8 | 4 of 8 |
+
+- Judged: 32 prompts; no judge was stopped by the safety filter.
+- Hiding: strict judges picked out 16 of 283 thread lines on user B and 65 of 280 on user A (round 77: 45 and 122), and no strict judge failed.
+- Masking: a thread item was in the analysts' top five in 8 of 8 user B answers and 6 of 8 user A answers. User A's failures are draw 9 (both answers, as in round 77) and one answer each from draws 3 and 7, where the owner's items led.
+- Decision: the app's timing is kept; it hides at least as well, and masking is within judge noise of round 77 (user A one answer lower). Rounds 77 and 78 judged one set of writes twice, so together they are one run: user B hide 16 of 16, mask 14 of 16; user A hide 15 of 16, mask 9 of 16 (56%). The fresh-write repeats (two per user) use this timing.
