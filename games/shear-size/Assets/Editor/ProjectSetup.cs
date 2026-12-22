@@ -75,6 +75,8 @@ namespace ShearSize.EditorTools
             PlayerSettings.iOS.hideHomeButton = true;
             PlayerSettings.iOS.requiresFullScreen = true;
             PlayerSettings.SplashScreen.show = false;
+            // The player's own music or podcast keeps playing, and the silent switch silences the game.
+            PlayerSettings.muteOtherAudioSources = false;
             // App icon (tools/blender/icon.py): one 1024 px image, no alpha; Xcode gets every size from it.
             const string IconPath = "Assets/Art/AppIcon.png";
             if (AssetImporter.GetAtPath(IconPath) is TextureImporter iconImporter)
@@ -165,6 +167,7 @@ namespace ShearSize.EditorTools
             hoof.SetColor("_MudColor", new Color(0.080f, 0.057f, 0.035f).gamma);
             hoof.SetFloat("_Smoothness", 0.30f);
             ShaderMaterial("Grass", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Grass.shader")).enableInstancing = true;
+            ShaderMaterial("Water", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Water.shader"));
             ShaderMaterial("Prop", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Prop.shader"));
             ShaderMaterial("Coat", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Coat.shader"));
             // Same shader without the wood grain: the Baa-bots' plastic.

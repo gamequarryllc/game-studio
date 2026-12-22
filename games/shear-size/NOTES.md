@@ -58,6 +58,17 @@ first-person, realistic hands-on incremental for newer iPhones.
   `bot-timeline.txt` to the `shear-size-shots` branch under `feel/`.
 - A push cancels the running build (one concurrency group), so let a run reach
   "Publish the screenshots" before pushing again.
+- Sound effects are synthesised at start-up in `Play/SoundKit.cs`. The music, the breeze and the
+  far birds are rendered beforehand by `tools/audio` (numpy in Blender's Python) into
+  `Resources/Audio/*.ogg` and played by `Play/Music.cs`. All of it is our own, nothing to license.
+  `scores.py` is the sheet music as text, `score.py` works out the voicings and second voices,
+  `synth.py` is the instruments, `pasture.py` the breeze and birds. After a change run `render.py`,
+  then `check.py` (pitch, clashes, levels, spectrograms), and copy the `.ogg` files over.
+- Levels: the shears are loudest, then coins, then music about 10 dB under a snip, then the
+  breeze far below. Keep "Mute Other Audio Sources" off, so a player's own music goes on
+  (`ShearAudio.mm` then keeps ours quiet) and the silent switch works.
+- The field of view is a setting (`PlayerController.BaseFov`, 50 to 70, usually 55). Whatever is held in
+  the hands is scaled by `PlayerController.HandScale` to look the same at any of them; vehicles are not.
 - Saves: `Play/SaveGame.cs`, binary with a version number; the fleece in it is packed tile by
   tile (`Wool/CutPack.cs`) on another thread. Bump the version and keep
   reading older versions when the state changes.

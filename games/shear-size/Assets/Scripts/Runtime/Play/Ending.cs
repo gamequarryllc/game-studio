@@ -29,6 +29,20 @@ namespace ShearSize.Play
         public const float OrbitRadius = 165f, OrbitHeight = 6f, OrbitFov = 40f;
         /// <summary>Degrees round from the head (+X) toward the camp (+Z).</summary>
         public const float StartAzimuth = 34f, HeroAzimuth = 68f;
+        /// <summary>The highest ground under the orbit and just ahead of it, so that no hillside gets in the way.</summary>
+        static readonly float OrbitGround = Highest();
+        static float Highest()
+        {
+            float top = 0f;
+            for (float a = StartAzimuth - 8f; a <= HeroAzimuth + 10f; a += 2f)
+            for (float r = OrbitRadius - 60f; r <= OrbitRadius + 3f; r += 7f)
+            {
+                float over = Land.Height(OrbitCentre.x + r * Mathf.Cos(a * Mathf.Deg2Rad), OrbitCentre.z + r * Mathf.Sin(a * Mathf.Deg2Rad));
+                top = Mathf.Max(top, over - (OrbitRadius - r) * 0.05f);
+            }
+            return top;
+        }
+
         /// <summary>The view the orbit settles on, for screenshots.</summary>
         public static readonly Vector3 OverviewEye = OrbitEye(HeroAzimuth);
         public static readonly Vector3 OverviewAt = OrbitCentre;
@@ -47,7 +61,8 @@ namespace ShearSize.Play
         public static Vector3 OrbitEye(float azimuth)
         {
             float a = azimuth * Mathf.Deg2Rad;
-            return new Vector3(OrbitCentre.x + OrbitRadius * Mathf.Cos(a), OrbitHeight, OrbitCentre.z + OrbitRadius * Mathf.Sin(a));
+            float x = OrbitCentre.x + OrbitRadius * Mathf.Cos(a), z = OrbitCentre.z + OrbitRadius * Mathf.Sin(a);
+            return new Vector3(x, OrbitHeight + OrbitGround, z);
         }
 
         /// <summary>Where on the orbit the camera is, this many seconds into the ending.</summary>

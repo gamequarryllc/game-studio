@@ -31,9 +31,9 @@ namespace ShearSize.World
         /// <summary>Metres from the ground that must stay level: the sheep, the camp and the mill yard.</summary>
         public static float FromLevel(float x, float z)
         {
-            float e = Mathf.Sqrt(x * x / (97f * 97f) + z * z / (67f * 67f));
-            float d = Mathf.Max(0f, (e - 1f) * 67f);                       // the body
-            d = Mathf.Min(d, Box(x, z, 89f, 0f, 35f, 62f));                // the legs
+            float e = Mathf.Sqrt(x * x / (99f * 99f) + z * z / (76f * 76f));
+            float d = Mathf.Max(0f, (e - 1f) * 76f);                       // the body
+            d = Mathf.Min(d, Box(x, z, 86f, 0f, 38f, 67f));                // the legs
             d = Mathf.Min(d, Box(x, z, 118f, 12f, 21f, 15f));              // the head
             d = Mathf.Min(d, Mathf.Max(0f, Mathf.Sqrt((x - 122f) * (x - 122f) + (z - 54f) * (z - 54f)) - 18f)); // the camp
             d = Mathf.Min(d, Box(x, z, -6f, 88f, 76f, 16f));               // the mill
@@ -54,7 +54,7 @@ namespace ShearSize.World
             float level = FromLevel(x, z);
             if (level <= 0f) return 0f;
             float open = Ease(0f, 30f, level);
-            float h = (Noise(x, z, 46f, 53f) * 6.5f + Noise(x, z, 17f, 31f) * 1.5f + 0.5f) * open;
+            float h = (Noise(x, z, 46f, 53f) * 8f + Noise(x, z, 17f, 31f) * 1.5f + 0.5f) * open;
             h += (Mound(x, z, -116f, 60f, 21f, 7f) + Mound(x, z, 92f, -90f, 20f, 4.5f) - Mound(x, z, 8f, -86f, 26f, 1.6f)) * open;
 
             // Beyond the edge the land climbs: near hills first, then the ring of fells on the skyline.
@@ -63,7 +63,7 @@ namespace ShearSize.World
             {
                 var from = new Vector2(x - 40f, z); float r = from.magnitude; from /= Mathf.Max(1f, r);
                 float hills = 16f + 60f * Mathf.PerlinNoise(x * 0.0058f + 21f, z * 0.0058f + 13f);
-                h += Ease(0f, 330f, o) * hills * 0.75f + Ease(0f, 30f, o) * 1.5f;
+                h += Ease(0f, 300f, o) * hills + Ease(0f, 30f, o) * 1.5f;
                 h += Ease(0f, 300f, o) * (Noise(x, z, 160f, 9f) * 12f + Noise(x, z, 50f, 5f) * 3f);
                 float peak = 80f + 60f * Mathf.PerlinNoise(from.x * 2.2f + 11f, from.y * 2.2f + 4f);
                 float at = 1200f + 300f * Mathf.PerlinNoise(from.x * 1.3f + 2f, from.y * 1.3f + 8f);
@@ -179,7 +179,7 @@ namespace ShearSize.World
         public static readonly Vector2[] Lane = Smooth(new[]
         {
             new Vector2(420f, 150f), new Vector2(330f, 96f), new Vector2(262f, 92f), new Vector2(222f, 72f), new Vector2(201f, BridgeZ), new Vector2(176f, BridgeZ),
-            new Vector2(158f, 66.5f), new Vector2(141f, 67.5f), new Vector2(130.5f, 70f), new Vector2(126.5f, 75.2f),
+            new Vector2(158f, 66.5f), new Vector2(141f, 67.5f), new Vector2(130.5f, 70f), new Vector2(126.5f, 75.2f), new Vector2(117f, 77f),
         });
         /// <summary>From the lane to the back of the wool lorry.</summary>
         public static readonly Vector2[] Spur = Smooth(new[] { new Vector2(147f, 67.3f), new Vector2(138f, 63f), new Vector2(133.5f, 55f), new Vector2(130f, 48.5f) });
@@ -212,8 +212,13 @@ namespace ShearSize.World
             return Mathf.Sqrt(best);
         }
 
-        /// <summary>Metres from the middle of the lane or its spur.</summary>
-        public static float FromLane(float x, float z) => x < 118f || z < 40f ? 99f : Mathf.Min(FromLine(Lane, x, z), FromLine(Spur, x, z));
+        /// <summary>Metres from the middle of the lane or its spur, more where they peter out into the grass at their ends.</summary>
+        public static float FromLane(float x, float z)
+        {
+            if (x < 110f || z < 40f) return 99f;
+            float lane = FromLine(Lane, x, z) + Mathf.Max(0f, 9f - Vector2.Distance(new Vector2(x, z), Lane[Lane.Length - 1])) * 0.3f + Mathf.Max(0f, x - 225f) * 0.09f;
+            return Mathf.Min(lane, FromLine(Spur, x, z) + Mathf.Max(0f, 3f - Vector2.Distance(new Vector2(x, z), Spur[Spur.Length - 1])) * 0.8f);
+        }
 
         // ---- the edge of the farm ----
 

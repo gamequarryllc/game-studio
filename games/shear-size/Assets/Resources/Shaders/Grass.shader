@@ -33,6 +33,7 @@ Shader "ShearSize/Grass"
             CBUFFER_END
             TEXTURE2D(_GroundMask); SAMPLER(sampler_GroundMask);
             float4 _GroundMaskRect;
+            TEXTURE2D(_LandMap);
             TEXTURE2D(_GrassPlants); SAMPLER(sampler_GrassPlants); // 1024 x 512
 
             struct Attributes { float4 positionOS : POSITION; float4 uv : TEXCOORD0; }; // card * 2 + u, v; zw the clump's root in its tile
@@ -60,6 +61,8 @@ Shader "ShearSize/Grass"
                 float3 root = TransformObjectToWorld(float3(v.uv.z, 0, v.uv.w));
                 float3 wp = TransformObjectToWorld(v.positionOS.xyz);
                 float h = v.uv.y, card = floor(v.uv.x * 0.5), u = v.uv.x - card * 2.0;
+                float2 m = (root.xz - _GroundMaskRect.xy) * _GroundMaskRect.zw;
+                root.y = SAMPLE_TEXTURE2D_LOD(_LandMap, sampler_LinearClamp, m, 0).r; // the ground here
                 float r = Hash(root.xz), r2 = Hash(root.zx + 3.1);
                 float pick = frac(r * 7.0 + r2 * 13.0 + card * 0.381);
                 float4 grows = PastureMixLod0(root.xz);
@@ -80,7 +83,7 @@ Shader "ShearSize/Grass"
                 float away = distance(root.xz, _WorldSpaceCameraPos.xz);
                 float stand = saturate((lerp(22.0, 39.0, frac(r * 5.0 + r2 * 3.0)) - away) / 8.0);
                 float merge = smoothstep(7.0, 27.0, away);
-                wp.y *= stand; wp.xz = lerp(root.xz, wp.xz, smoothstep(0.0, 0.3, stand));
+                wp.y = wp.y * stand + root.y; wp.xz = lerp(root.xz, wp.xz, smoothstep(0.0, 0.3, stand));
 
                 float t = _Time.y;
                 float gust = sin(t * 1.3 + root.x * 0.11 + root.z * 0.07) * 0.5 + 0.5;
@@ -99,7 +102,6 @@ Shader "ShearSize/Grass"
                 o.tip = lerp(o.tip, meadow * 1.45, merge * 0.85);
                 o.root = lerp(o.root, meadow * 1.0, merge * 0.85);
                 o.petal = lerp(o.petal, meadow * 2.0, merge * 0.6);
-                float2 m = (root.xz - _GroundMaskRect.xy) * _GroundMaskRect.zw;
                 float shade = (all(m > 0) && all(m < 1)) ? SAMPLE_TEXTURE2D_LOD(_GroundMask, sampler_GroundMask, m, 0).r : 1.0;
                 Light L = GetMainLight(TransformWorldToShadowCoord(wp + float3(0, 0.05, 0)));
                 o.sun = L.color * L.shadowAttenuation * CloudShadow(root) * lerp(0.35, 1.0, shade) * (0.55 + 0.45 * saturate(L.direction.y));

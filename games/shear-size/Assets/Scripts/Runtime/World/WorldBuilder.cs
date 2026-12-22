@@ -43,14 +43,16 @@ namespace ShearSize.World
         void BuildAll()
         {
             Environment();
+            Solids.Reset();
             Meadow();
-            Hills();
+            FarTrees(new Vector2(40f, 0f));
             SheepMass();
             Hoof();
             Head();
             Breathing.Set(0f);
             gameObject.AddComponent<Breathing>();
             Props();
+            Solid();
 
             Field = new WoolField(StartWindow);
             var shader = Resources.Load<Shader>("Shaders/Wool");
@@ -99,13 +101,8 @@ namespace ShearSize.World
 
         void Meadow()
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            go.name = "Meadow";
-            go.transform.SetParent(transform, false);
-            go.transform.position = new Vector3(60f, -0.01f, 0f);
-            go.transform.localScale = new Vector3(45f, 1f, 45f); // 450 m square; the hills mesh carries on beyond
-            Object.DestroyImmediate(go.GetComponent<Collider>());
-            go.GetComponent<Renderer>().sharedMaterial = Resources.Load<Material>("Materials/Meadow");
+            Land.Build(transform, Resources.Load<Material>("Materials/Meadow"));
+            Waters.Build(transform);
             BakeGroundMask();
             var blades = Resources.Load<Material>("Materials/Grass");
             if (blades != null)
@@ -142,43 +139,6 @@ namespace ShearSize.World
         Texture2D pasture, plants, swathes;
 
         /// <summary>
-        /// Critique v1, P5: no straight horizon. A polar mesh from 160 m out: flat at first,
-        /// rolling +-6 m, then a ring of hills 80-140 m tall at 1.2-1.5 km, with dark
-        /// tree clumps along the nearer slopes. Uses the meadow material, which parts
-        /// the far land into fields, and fogs into a soft silhouette.
-        /// </summary>
-        void Hills()
-        {
-            var centre = new Vector2(40f, 0f);
-            const int rings = 48, segs = 180;
-            var verts = new System.Collections.Generic.List<Vector3>();
-            var tris = new System.Collections.Generic.List<int>();
-            float R(int i) => Mathf.Lerp(150f, 2300f, Mathf.Pow(i / (float)(rings - 1), 1.6f));
-            for (int i = 0; i < rings; i++)
-            for (int j = 0; j <= segs; j++)
-            {
-                float a = j / (float)segs * Mathf.PI * 2f, r = R(i);
-                float x = centre.x + Mathf.Cos(a) * r, z = centre.y + Mathf.Sin(a) * r;
-                verts.Add(new Vector3(x, HillHeight(x, z, r, a), z));
-            }
-            for (int i = 0; i < rings - 1; i++)
-            for (int j = 0; j < segs; j++)
-            {
-                int k = i * (segs + 1) + j;
-                tris.Add(k); tris.Add(k + 1); tris.Add(k + segs + 1);
-                tris.Add(k + 1); tris.Add(k + segs + 2); tris.Add(k + segs + 1);
-            }
-            var mesh = new Mesh { name = "Hills", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
-            mesh.SetVertices(verts); mesh.SetTriangles(tris, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds();
-            var go = new GameObject("Hills");
-            go.transform.SetParent(transform, false);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            go.AddComponent<MeshRenderer>().sharedMaterial = Resources.Load<Material>("Materials/Meadow");
-
-            FarTrees(centre);
-        }
-
-        /// <summary>
         /// Broadleaf trees in copses and along hedge lines on the slopes between 330 m and
         /// 1.3 km: each a lumpy crown on the ground, lighter on top, all in one mesh.
         /// </summary>
@@ -191,12 +151,13 @@ namespace ShearSize.World
 
             void Tree(float x, float z, float height)
             {
-                float r = Vector2.Distance(new Vector2(x, z), centre), a = Mathf.Atan2(z - centre.y, x - centre.x);
-                if (a < 0f) a += Mathf.PI * 2f;
+                float r = Vector2.Distance(new Vector2(x, z), centre);
+                if (Mathf.Abs(x - Land.BrookX(z)) < 9f) return;
                 if (r < 330f || r > 1400f) return;
-                const int sides = 8, bands = 4;
+                bool close = r < 560f; // these fill many pixels: leafy outlines, not balls
+                int sides = close ? 12 : 8, bands = close ? 7 : 4;
                 float wide = height * Rnd(0.5f, 0.75f), seed = Rnd(0f, 90f);
-                var mid = new Vector3(x, HillHeight(x, z, r, a) + height * 0.46f, z);
+                var mid = new Vector3(x, Land.Height(x, z) + height * 0.46f, z);
                 var tone = Color.Lerp(new Color(0.17f, 0.25f, 0.12f), new Color(0.27f, 0.34f, 0.15f), Rnd(0f, 1f));
                 int first = v.Count;
                 for (int b = 0; b <= bands; b++)
@@ -206,9 +167,11 @@ namespace ShearSize.World
                     var d = new Vector3(Mathf.Cos(up) * Mathf.Cos(q), Mathf.Sin(up), Mathf.Cos(up) * Mathf.Sin(q));
                     // Lumps in the crown; the top band is one point, so it takes no lump.
                     float lump = b == bands ? 1f : 0.62f + 0.76f * Mathf.PerlinNoise(seed + d.x * 2.1f + d.y, seed + d.z * 2.1f + d.y * 1.3f);
+                    float leaf = close && b < bands ? Mathf.PerlinNoise(seed + d.x * 6.3f + d.y * 5f, seed + d.z * 6.3f - d.y * 5f) - 0.5f : 0f;
+                    lump += leaf * 0.55f;
                     v.Add(mid + new Vector3(d.x * wide * lump, d.y * height * 0.54f * lump, d.z * wide * lump));
                     nrm.Add((d + Vector3.up * 0.25f).normalized);
-                    var c = tone * Mathf.Lerp(0.55f, 1.12f, b / (float)bands); c.a = 0.95f; // roughness
+                    var c = tone * (Mathf.Lerp(0.55f, 1.12f, b / (float)bands) + leaf * 0.9f); c.a = 0.95f; // roughness
                     col.Add(c);
                 }
                 for (int b = 0; b < bands; b++)
@@ -258,27 +221,16 @@ namespace ShearSize.World
             mr.SetPropertyBlock(plain);
         }
 
-        static float HillHeight(float x, float z, float r, float a)
-        {
-            // Flat to 200 m (joins the meadow plane), rolling +-6 m out to 900 m, then the ring.
-            float roll = (Mathf.PerlinNoise(x * 0.006f, z * 0.006f) - 0.5f) * 12f + (Mathf.PerlinNoise(x * 0.02f + 9f, z * 0.02f) - 0.5f) * 3f;
-            float rollIn = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(200f, 450f, r));
-            float ringPeak = 80f + 60f * Mathf.PerlinNoise(Mathf.Cos(a) * 2.2f + 11f, Mathf.Sin(a) * 2.2f + 4f);
-            float ringR = 1200f + 300f * Mathf.PerlinNoise(Mathf.Cos(a) * 1.3f + 2f, Mathf.Sin(a) * 1.3f + 8f);
-            float ring = ringPeak * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ringR - 650f, ringR, r));
-            float knobbly = 1f + 0.35f * (Mathf.PerlinNoise(x * 0.0035f + 5f, z * 0.0035f + 1f) - 0.5f);
-            return -0.15f + roll * rollIn + ring * knobbly;
-        }
-
         /// <summary>
         /// A 1 m mask over the meadow round the sheep (art direction v1, section 2):
         /// R the sheep's shadow and contact shading (real-time shadows stop at 25 m, so
         /// without this the sheep floats), G flattened grass beside the fleece, B mud
-        /// round the basket and the path to the hoof.
+        /// round the basket and the path to the hoof and by the water, A how far the farm lane
+        /// is (0 to 8 m). The heights of the ground go into _LandMap, for the grass and the water.
         /// </summary>
         void BakeGroundMask()
         {
-            const int X0 = -130, Z0 = -100, W = 300, D = 200;
+            const int X0 = -150, Z0 = -130, W = 410, D = 300;
             var skin = new float[W * D];
             for (int j = 0; j < D; j++)
             for (int i = 0; i < W; i++)
@@ -292,12 +244,20 @@ namespace ShearSize.World
             var flat = new Vector2(toSun.x, toSun.z);
             float slope = toSun.y / Mathf.Max(0.01f, flat.magnitude);
             flat.Normalize();
-            var px = new Color32[W * D];
+            var px = new Color32[W * D]; var land = new ushort[W * D];
             for (int j = 0; j < D; j++)
             for (int i = 0; i < W; i++)
             {
                 float x = X0 + i + 0.5f, z = Z0 + j + 0.5f;
-                float here = skin[j * W + i];
+                float here = skin[j * W + i], ground = Land.Height(x, z);
+                land[j * W + i] = Mathf.FloatToHalf(ground);
+                byte lane = (byte)(Mathf.Clamp01(Land.FromLane(x, z) / 8f) * 255f);
+                float wet = Wet(x, z, ground);
+                if (x < -112f || x > 152f || Mathf.Abs(z) > 88f) // out of the sheep's shadow
+                {
+                    px[j * W + i] = new Color32(255, 0, (byte)(wet * 255), lane);
+                    continue;
+                }
                 // Sun shadow: march toward the sun over the skin (plus about a metre of wool).
                 float lit = 1f;
                 for (float t = 1f; t < 130f && lit > 0f; t += t < 30f ? 1f : 2f)
@@ -320,8 +280,8 @@ namespace ShearSize.World
                 float chin = HeadGround.Distance(x, z, out _); // the head rests on the grass but is no part of the skin
                 shade = Mathf.Min(shade, HeadGround.Shade(chin));
                 trample = Mathf.Max(trample, Mathf.Clamp01(1f - (chin - 0.5f) / 2.5f));
-                float mud = Mud(x, z);
-                px[j * W + i] = new Color32((byte)(shade * 255), (byte)(trample * 255), (byte)(mud * 255), 255);
+                float mud = Mathf.Max(Mud(x, z), wet);
+                px[j * W + i] = new Color32((byte)(shade * 255), (byte)(trample * 255), (byte)(mud * 255), lane);
             }
             var tex = new Texture2D(W, D, TextureFormat.RGBA32, false, true)
             {
@@ -331,6 +291,17 @@ namespace ShearSize.World
             tex.Apply(false, true);
             Shader.SetGlobalTexture("_GroundMask", tex);
             Shader.SetGlobalVector("_GroundMaskRect", new Vector4(X0, Z0, 1f / W, 1f / D));
+            var map = new Texture2D(W, D, TextureFormat.RHalf, false, true) { name = "LandMap", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            map.SetPixelData(land, 0);
+            map.Apply(false, true);
+            Shader.SetGlobalTexture("_LandMap", map);
+        }
+
+        /// <summary>Bare wet earth in the brook and the pond and a little way up their banks.</summary>
+        static float Wet(float x, float z, float ground)
+        {
+            float above = Mathf.Abs(x - Land.BrookX(z)) < 7f ? ground - Land.BrookLevel : (new Vector2(x, z) - Land.Pond).sqrMagnitude < 400f ? ground - Land.PondLevel : 9f;
+            return Mathf.Clamp01(1.3f - above * 2.6f);
         }
 
         /// <summary>Trodden mud: 2.5 m round the basket and a path toward the hoof.</summary>
@@ -537,7 +508,7 @@ namespace ShearSize.World
             // The cloven hoof from tools/blender/hoof.py, already in world metres.
             var mesh = MeshBytes.Load("Models/Hoof");
             if (mesh == null) { Debug.LogWarning("Shear Size: hoof model missing"); return; }
-            var go = new GameObject("LeftHoof");
+            var go = new GameObject("Hoof");
             go.transform.SetParent(transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             go.AddComponent<MeshRenderer>().sharedMaterial = Resources.Load<Material>("Materials/Hoof");
@@ -560,10 +531,11 @@ namespace ShearSize.World
         }
 
         /// <summary>A world-metre mesh from tools/blender, with the prop material unless told otherwise.</summary>
-        GameObject Model(string name, string material = "Prop")
+        GameObject Model(string name, string material = "Prop", bool drape = false)
         {
             var mesh = MeshBytes.Load("Models/" + name);
             if (mesh == null) { Debug.LogWarning($"Shear Size: model {name} missing"); return null; }
+            if (drape) Land.Drape(mesh);
             var go = new GameObject(name);
             go.transform.SetParent(transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -575,7 +547,7 @@ namespace ShearSize.World
         {
             // Scale cues (art direction v1): field fence and gate, the fence the sheep lay
             // down on, a stepladder against the hoof, and a flock of ordinary sheep.
-            Model("Fence"); Model("Ladder"); Model("Flock"); Model("Trees", "Tree");
+            Model("Fence", drape: true); Model("Ladder"); Model("Flock"); Model("Trees", "Tree", drape: true);
             CampDressing.Build(transform); // the shepherd's camp and its oak (campdressing.py, trees.py)
             Scenery.Build(transform); // walls, hedge, bridge, rocks and what grows on the land (scenery.py)
             var horns = Model("Horns"); // horns.py: the breed's spiral horns at the poll
@@ -594,6 +566,20 @@ namespace ShearSize.World
             basket.transform.localScale = new Vector3(0.9f, 0.3f, 0.9f);
             basket.GetComponent<Renderer>().sharedMaterial = wicker;
             foreach (var c in GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+        }
+
+        public static readonly string[] SolidModels = { "Fence", "Ladder", "Trees", "CampTimber", "CampSoft", "CampSacks", "Oak", "Basket", "Hoof", "Head", "Horns" };
+
+        /// <summary>Everything built so far that a person would bump into. Leaves, straw and hair give way.</summary>
+        void Solid()
+        {
+            foreach (var n in SolidModels)
+            {
+                var t = transform.Find(n);
+                if (t == null) continue;
+                Solids.Add(t.gameObject);
+                if (n == "Hoof") Solids.AddWhole(t.GetComponent<MeshFilter>().sharedMesh);
+            }
         }
 
         void Player()
