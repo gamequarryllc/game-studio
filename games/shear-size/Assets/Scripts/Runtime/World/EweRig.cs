@@ -57,7 +57,7 @@ namespace ShearSize.World
             }
         }
 
-        public readonly SkinnedMeshRenderer NearSkin, FarSkin;
+        public readonly SkinnedMeshRenderer NearSkin, MidSkin, FarSkin;
         readonly Shape shape;
         readonly Transform[] bones;
         readonly Quaternion[] turn = new Quaternion[Bones]; // each bone against the body
@@ -71,7 +71,7 @@ namespace ShearSize.World
             public float Reach;
         }
 
-        public EweRig(Shape shape, Transform root, Material material)
+        public EweRig(Shape shape, Transform root, Material material, Material plain)
         {
             this.shape = shape;
             bones = new Transform[Bones];
@@ -94,7 +94,7 @@ namespace ShearSize.World
                 leg.Reach = l < RH ? leg.A.magnitude + (leg.B + leg.C).magnitude : (leg.A + leg.C).magnitude + leg.B.magnitude;
                 legs[l] = leg;
             }
-            NearSkin = Skin("Near", shape.Near, root, material); FarSkin = Skin("Far", shape.Far, root, material);
+            NearSkin = Skin("Near", shape.Near, root, material); MidSkin = Skin("Mid", shape.Near, root, plain); FarSkin = Skin("Far", shape.Far, root, plain);
         }
 
         SkinnedMeshRenderer Skin(string name, Mesh mesh, Transform root, Material material)

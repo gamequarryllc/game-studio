@@ -23,7 +23,7 @@ namespace ShearSize.World
         const float Roam = 4f, Leash = 15f;                       // how far a group's middle drifts, and how far a ewe is ever chased from home
         const float WalkSpeed = 0.88f, StepSpeed = 0.42f, FleeSpeed = 1.15f, TrotSpeed = 1.95f;
         public const float NoticeAt = 7f, FleeAt = 2.5f, Radius = 0.29f; // of the player, metres; and half her width
-        const float FarFrom = 30f;                                // where the light model takes over
+        const float FarFrom = 22f;                                // where the light model takes over
         static readonly Vector2 Camp = new Vector2(122f, 53f);
         const float CampRadius = 11f;
 
@@ -61,7 +61,7 @@ namespace ShearSize.World
         Vector2? you; // where the player stands
         Transform cam;
         EweRig.Shape shape;
-        Material material;
+        Material material, plain; // plain: without the two layers of loose wool, which nobody can see past 13 m
         MaterialPropertyBlock tint;
         static readonly int ToneId = Shader.PropertyToID("_Tone");
 
@@ -89,6 +89,8 @@ namespace ShearSize.World
             var f = go.AddComponent<Flock>();
             f.cam = camera; f.rng = new System.Random(20261222); f.tint = new MaterialPropertyBlock();
             f.shape = EweRig.Shape.Load(); f.material = Resources.Load<Material>("Materials/Ewe");
+            f.plain = new Material(f.material) { name = "Ewe plain", hideFlags = HideFlags.DontSave };
+            f.plain.SetShaderPassEnabled("UniversalForwardOnly", false); f.plain.SetShaderPassEnabled("SRPDefaultUnlit", false);
             f.ewes = new Ewe[0]; f.groups = new Group[0];
             return f;
         }
@@ -138,16 +140,16 @@ namespace ShearSize.World
             e.Root = new GameObject("Ewe" + (index + 1)).transform;
             e.Root.SetParent(transform, false);
             e.Root.localScale = Vector3.one * e.Size;
-            e.Rig = new EweRig(shape, e.Root, material);
+            e.Rig = new EweRig(shape, e.Root, material, plain);
             float shade = Rnd(-1f, 1f); tint.SetFloat(ToneId, shade * Mathf.Abs(shade)); // most much alike, a few greyer or creamier
-            e.Rig.NearSkin.SetPropertyBlock(tint); e.Rig.FarSkin.SetPropertyBlock(tint);
+            e.Rig.NearSkin.SetPropertyBlock(tint); e.Rig.MidSkin.SetPropertyBlock(tint); e.Rig.FarSkin.SetPropertyBlock(tint);
             // The light model from FarFrom on: the engine wants that as a share of the picture's height.
             float fov = 55f;
             if (cam != null && cam.TryGetComponent<Camera>(out var c)) fov = c.fieldOfView;
             var lod = e.Root.gameObject.AddComponent<LODGroup>();
             lod.localReferencePoint = new Vector3(0f, 0.5f, 0f); lod.size = 1.6f;
-            float share = 1.6f / (2f * FarFrom * Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad)) * QualitySettings.lodBias;
-            lod.SetLODs(new[] { new LOD(Mathf.Clamp(share, 0.001f, 0.9f), new Renderer[] { e.Rig.NearSkin }), new LOD(0f, new Renderer[] { e.Rig.FarSkin }) });
+            float Share(float from, float view) => Mathf.Clamp(1.6f / (2f * from * Mathf.Tan(view * 0.5f * Mathf.Deg2Rad)) * QualitySettings.lodBias, 0.001f, 0.9f);
+            lod.SetLODs(new[] { new LOD(Share(13f, 70f), new Renderer[] { e.Rig.NearSkin }), new LOD(Share(FarFrom, fov), new Renderer[] { e.Rig.MidSkin }), new LOD(0f, new Renderer[] { e.Rig.FarSkin }) });
             e.Mover = new Solids.Mover { Radius = Radius * e.Size };
             Solids.Movers.Add(e.Mover);
             return e;
@@ -156,6 +158,7 @@ namespace ShearSize.World
         void OnDestroy()
         {
             foreach (var e in ewes) if (e != null) Solids.Movers.Remove(e.Mover);
+            if (plain != null) { if (Application.isPlaying) Destroy(plain); else DestroyImmediate(plain); }
             if (shape == null) return;
             if (Application.isPlaying) { Destroy(shape.Near); Destroy(shape.Far); } else { DestroyImmediate(shape.Near); DestroyImmediate(shape.Far); }
         }
@@ -622,7 +625,7 @@ namespace ShearSize.World
         void Draw(Vector2? player)
         {
             foreach (var e in ewes)
-                if (!player.HasValue || (e.Fresh && (e.Rig.NearSkin.isVisible || e.Rig.FarSkin.isVisible))) Pose(e);
+                if (!player.HasValue || (e.Fresh && (e.Rig.NearSkin.isVisible || e.Rig.MidSkin.isVisible || e.Rig.FarSkin.isVisible))) Pose(e);
         }
 
         void Update()
