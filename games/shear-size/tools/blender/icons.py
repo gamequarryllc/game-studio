@@ -216,7 +216,9 @@ def silo():
 
 def sheepdog():
     load("DogBody", prop_colour)
-    for o in ((0.075, 0.46, 0.20), (-0.075, 0.46, 0.20), (0.075, 0.46, -0.20), (-0.075, 0.46, -0.20)):
+    sys.path.insert(0, HERE)
+    from dog import LEG_AT          # the same hip offsets as Dogs.cs
+    for o in LEG_AT:
         load("DogLeg", prop_colour, offset=o)
 
 
@@ -256,6 +258,7 @@ def render(name, build):
     ext = hi - lo
     thin = name.startswith("tool") and int(name[4:]) <= 4 or name == "shop"
     root.rotation_euler = (0, 0, math.radians(-20))
+    if name == "sheepdog": root.rotation_euler = (0, 0, math.radians(-105))   # face and white ruff towards the camera
     if thin:
         # Long axis across the view (the camera looks along -53 degrees) and tilted up 35.
         if ext.x >= ext.y: root.rotation_euler = (0, math.radians(-35), math.radians(37))

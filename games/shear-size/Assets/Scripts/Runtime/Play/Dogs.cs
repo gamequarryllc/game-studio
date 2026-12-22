@@ -49,8 +49,8 @@ namespace ShearSize.Play
 
         static readonly Vector3[] LegAt =
         {
-            new Vector3(0.075f, 0.46f, 0.20f), new Vector3(-0.075f, 0.46f, 0.20f),
-            new Vector3(0.075f, 0.46f, -0.20f), new Vector3(-0.075f, 0.46f, -0.20f),
+            new Vector3(0.08f, 0.42f, 0.21f), new Vector3(-0.08f, 0.42f, 0.21f),
+            new Vector3(0.08f, 0.42f, -0.25f), new Vector3(-0.08f, 0.42f, -0.25f),
         };
 
         Dog Spawn(int index)
@@ -148,7 +148,7 @@ namespace ShearSize.Play
             }
             float bob = d.Speed > 0.1f ? Mathf.Abs(Mathf.Sin(d.Phase)) * 0.06f * run : 0f;
             float pitch = d.Speed > 0.1f ? Mathf.Sin(d.Phase) * 6f * run : 0f;
-            d.Body.localPosition = new Vector3(0f, resting ? -0.36f : bob, 0f);
+            d.Body.localPosition = new Vector3(0f, resting ? -0.25f : bob, 0f);
             d.Body.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
 
