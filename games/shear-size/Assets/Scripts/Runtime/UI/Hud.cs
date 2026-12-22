@@ -378,31 +378,39 @@ namespace ShearSize.UI
             if (coinPop != null) coinPop.Play();
         }
 
-        /// <summary>Wool picked up at the cut: white "+N", smaller than coins.</summary>
-        public void WoolPopup(Vector3 world, double wool, Camera cam)
+        /// <summary>Wool picked up at the cut: a big gold "+N" that punches in, rises and fades; bigger on a run of snips.</summary>
+        public void WoolPopup(Vector3 world, double wool, Camera cam, bool big = false)
         {
             if (cam == null || wool < 1) return;
             var sp = cam.WorldToScreenPoint(world);
             if (sp.z < 0) return;
-            var t = Style.Text("WoolPopup", popups, 20, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, new Vector2(160, 28), Style.Cream);
+            var t = Style.Text("WoolPopup", popups, big ? 52 : 40, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, new Vector2(280, 64), Style.Gold);
             t.text = "+" + Format(System.Math.Floor(wool));
             var scale = (transform as RectTransform).localScale.x;
             t.rectTransform.anchoredPosition = new Vector2(sp.x, sp.y) / Mathf.Max(0.01f, scale);
-            t.gameObject.AddComponent<Rise>();
+            t.gameObject.AddComponent<Rise>().Punch = 1.55f;
+        }
+
+        /// <summary>Moves the popups on by dt (the feel capture steps them by hand).</summary>
+        public void StepPopups(float dt)
+        {
+            foreach (var p in popups.GetComponentsInChildren<Rise>()) p.Step(dt);
         }
 
         sealed class Rise : MonoBehaviour
         {
+            public float Punch = 1.25f;
             float age; Text text; Vector2 start;
-            void Start() { text = GetComponent<Text>(); start = ((RectTransform)transform).anchoredPosition; }
-            void Update()
+            void Update() => Step(Time.unscaledDeltaTime);
+            public void Step(float dt)
             {
-                age += Time.unscaledDeltaTime;
+                if (text == null) { text = GetComponent<Text>(); start = ((RectTransform)transform).anchoredPosition; }
+                age += dt;
                 float k = Mathf.Clamp01(age / 0.8f);
                 ((RectTransform)transform).anchoredPosition = start + Vector2.up * 48f * (1f - (1f - k) * (1f - k));
-                transform.localScale = Vector3.one * (age < 0.12f ? Mathf.Lerp(0.6f, 1.25f, age / 0.12f) : Mathf.Lerp(1.25f, 1f, Mathf.Clamp01((age - 0.12f) / 0.15f)));
+                transform.localScale = Vector3.one * (age < 0.08f ? Mathf.Lerp(0.5f, Punch, age / 0.08f) : Mathf.Lerp(Punch, 1f, Mathf.Clamp01((age - 0.08f) / 0.16f)));
                 var c = text.color; c.a = 1f - Mathf.Clamp01((age - 0.55f) / 0.35f); text.color = c;
-                if (age > 0.9f) Destroy(gameObject);
+                if (age > 0.9f && Application.isPlaying) Destroy(gameObject);
             }
         }
 

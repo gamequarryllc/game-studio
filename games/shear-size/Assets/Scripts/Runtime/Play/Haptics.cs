@@ -18,9 +18,11 @@ namespace ShearSize.Play
 
         const float T = 0f, C = 1f;
         // type, time, duration, intensity, sharpness
-        public static readonly float[] NailSnip = { T, 0f, 0f, 0.45f, 0.9f, T, 0.08f, 0f, 0.15f, 0.5f };
-        public static readonly float[] KitchenSnip = { T, 0f, 0f, 0.6f, 0.7f, C, 0f, 0.04f, 0.3f, 0.3f };
+        public static readonly float[] NailSnip = { T, 0f, 0f, 0.6f, 0.9f, T, 0.08f, 0f, 0.2f, 0.5f };
+        public static readonly float[] KitchenSnip = { T, 0f, 0f, 0.7f, 0.7f, C, 0f, 0.04f, 0.3f, 0.3f };
         public static readonly float[] ShearsSnip = { C, 0f, 0.06f, 0.4f, 0.2f, T, 0.06f, 0f, 0.8f, 0.6f };
+        /// <summary>Every tenth snip of a run: the snip, then a soft thump as the wool bursts out.</summary>
+        public static readonly float[] BigSnip = { T, 0f, 0f, 0.9f, 0.7f, C, 0.02f, 0.10f, 0.5f, 0.2f, T, 0.12f, 0f, 0.4f, 0.4f };
         public static readonly float[] Purchase = { T, 0f, 0f, 1.0f, 0.4f, T, 0.09f, 0f, 0.5f, 0.8f };
 
         public static float[] SnipFor(int toolIndex) =>

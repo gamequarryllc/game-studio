@@ -73,11 +73,13 @@ namespace ShearSize.Play
                 g.State.Shorn += wool;
                 g.lastSnip = p;
                 g.State.CheckFinds();
-                g.Tufts.Burst(p, layer, 1f);
-                if (g.Cutter.ToolIndex < 3) g.Player.Kick(0.5f, g.Cutter.ToolIndex >= 2 ? 1.5f : 0f);
+                bool snip = g.Cutter.Tool.Kind == CutKind.Snip, big = snip && g.CountSnip();
+                g.Tufts.Burst(p, layer, big ? 1.6f : snip ? 1f : 0.7f);
+                if (snip) g.Player.Kick(big ? 1.6f : 0.9f, big ? 2.5f : g.Cutter.ToolIndex >= 2 ? 1.5f : 0.8f);
+                g.woolPopupBig |= big;
                 g.woolPopup += wool; g.woolPopupAt = p;
                 g.Sound.PlaySnip(g.Cutter.ToolIndex);
-                Haptics.Play(Haptics.SnipFor(g.Cutter.ToolIndex));
+                Haptics.Play(big ? Haptics.BigSnip : Haptics.SnipFor(g.Cutter.ToolIndex));
             };
             g.Offers = new Offers();
             g.State.Paid += v => g.Offers.Earned += v;
@@ -119,6 +121,19 @@ namespace ShearSize.Play
         Vector3 lastSnip, woolPopupAt;
         double woolPopup;
         float woolPopupClock;
+        bool woolPopupBig;
+        int run;
+        float lastSnipTime = -9f;
+
+        /// <summary>Counts a run of snips with no long pause; true on every tenth, which bursts bigger.</summary>
+        bool CountSnip()
+        {
+            float beat = 1f / Mathf.Max(0.1f, Cutter.SnipsPerSecond(Cutter.Tool) * Cutter.SnipRateBonus); // slow tools have slow runs
+            run = Time.time - lastSnipTime < beat + 1.5f ? run + 1 : 1;
+            lastSnipTime = Time.time;
+            return run % 10 == 0;
+        }
+
         float playClock;
 
         /// <summary>The Baa-bots' haul from while the game was closed, offered on a card.</summary>
@@ -167,8 +182,8 @@ namespace ShearSize.Play
             woolPopupClock += Time.deltaTime;
             if (woolPopupClock > 0.45f && woolPopup >= 1.0)
             {
-                Hud.WoolPopup(woolPopupAt + Vector3.up * 0.25f, woolPopup, World.Camera);
-                woolPopup = 0; woolPopupClock = 0f;
+                Hud.WoolPopup(woolPopupAt + Vector3.up * 0.45f, woolPopup, World.Camera, woolPopupBig);
+                woolPopup = 0; woolPopupBig = false; woolPopupClock = 0f;
             }
             World.Field.Follow(Player.Feet);
             World.Field.Pump();
