@@ -5,7 +5,8 @@ namespace ShearSize.Play
 {
     /// <summary>
     /// The factory ring (economy spec 2): each building appears on its plot along the
-    /// sheep's left side once bought. Models: tools/blender/buildings.py, in world metres.
+    /// sheep's left side once bought, with its stretch of the mill yard. Models:
+    /// tools/blender/buildings.py and yard.py, in world metres.
     /// </summary>
     public sealed class Factory : MonoBehaviour
     {
@@ -55,6 +56,16 @@ namespace ShearSize.Play
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var r = go.AddComponent<MeshRenderer>();
                 r.sharedMaterial = material; r.SetPropertyBlock(walls);
+                // The plot's yard (tools/blender/yard.py): track, setts, fence, bales and carts, in
+                // world metres like the building. Plain prop material: no wall courses on timber.
+                var yard = World.MeshBytes.Load("Models/Yard" + Plots[i].model);
+                if (yard != null)
+                {
+                    var yardGo = new GameObject("Yard" + Plots[i].model);
+                    yardGo.transform.SetParent(transform, false);
+                    yardGo.AddComponent<MeshFilter>().sharedMesh = yard;
+                    yardGo.AddComponent<MeshRenderer>().sharedMaterial = material;
+                }
                 tops[i].x = Heights[i];
                 if (Plots[i].id == "spinning") tops[4].x = Heights[4];
                 ShadeGround();
