@@ -137,13 +137,23 @@
         <details class="faq"><summary>Will it slow down my computer or use a lot of data?</summary><p>Sessions are short and run one at a time, roughly as much browsing as you do yourself. With the background app installed, it pauses when the battery is low, on metered connections, when the computer is busy, and during full-screen apps or calls. Data used is shown on the Overview.</p></details>
         <details class="faq"><summary>Can I use my computer normally?</summary><p>Yes. Your own browsing is not changed, read or slowed down by personas, and they keep their own schedule whether or not you are at the computer.</p></details>
         <details class="faq"><summary>Does anything leave this computer?</summary><p>No. There is no account and no telemetry. Everything Elsewise knows lives in this browser's extension storage, and the on-device search writer runs locally.</p></details>
-        <details class="faq"><summary>How do I stop or remove it?</summary><p>Turn it off on the Overview or in the toolbar popup at any time. To remove it, remove the extension in your browser's extensions page, and run ./uninstall.sh from the Elsewise folder if you installed the background app.</p></details>
+        <details class="faq"><summary>How do I stop or remove it?</summary><p>Turn it off on the Overview or in the toolbar popup at any time. To remove it, remove the extension in your browser's extensions page, and run ./uninstall.sh from the Elsewise folder if you installed the background app. <a href="#settings">Before you uninstall</a> (in Settings) says what that deletes and what stays in your Google account.</p></details>
       </div>
     </section>
 
     <section class="view" id="view-settings">
       <h2>Settings</h2>
       <div class="card" id="settings-card"></div>
+      <div class="card leaving" id="leaving">
+        <div class="label">Leaving Elsewise</div>
+        <h3>Before you uninstall</h3>
+        <p class="muted">Just want a break? Turn it off or pause it until tomorrow on the Overview. Nothing is lost.</p>
+        <ol class="leave-steps">
+          <li><b>Keep a copy, if you like.</b> <span>Everything Elsewise stored on this computer, in one file: personas, what they did, and your ad-profile reads.</span> <button class="btn small" id="leave-export" type="button">Export data</button></li>
+          <li><b>What removing it deletes.</b> <span>Removing the extension from your browser deletes everything it stored there. Running <code>./uninstall.sh</code> from the Elsewise folder removes the background app, its login item, and the on-device writer with its model files.</span></li>
+          <li><b>What stays, and why.</b> <span>The personas' searches and visits stay in your browser history and, if you're signed in, in your Google account's activity. Your ad profiles keep the decoy interests for a while, and they fade over weeks to months as your own browsing takes over again. Elsewise doesn't erase them on the way out: deleting only the decoys would mark exactly which entries were fake, and leave your real profile showing. If you want them gone anyway, delete by date range in <a href="https://myactivity.google.com" target="_blank" rel="noopener">Google My Activity</a>. That also removes your own activity from those dates.</span></li>
+        </ol>
+      </div>
     </section>
   </main>
 </div>

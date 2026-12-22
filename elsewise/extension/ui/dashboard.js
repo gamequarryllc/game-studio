@@ -854,6 +854,7 @@ async function main() {
   };
   // Links inside the welcome (e.g. to Help) close it and go there.
   for (const a of $('welcome').querySelectorAll('a[href^="#"]')) a.addEventListener('click', () => $('welcome').classList.remove('on'));
+  $('leave-export').onclick = exportData;
   $('st-run').onclick = async () => {
     $('st-run').disabled = true;
     const r = await api.runtime.sendMessage({ type: 'run-now' }).catch(() => null);
