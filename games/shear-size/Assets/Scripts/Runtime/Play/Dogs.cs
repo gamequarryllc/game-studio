@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using ShearSize.Economy;
+using ShearSize.World;
 using UnityEngine;
 
 namespace ShearSize.Play
@@ -30,6 +31,7 @@ namespace ShearSize.Play
             public Job Job;
             public float Load, Phase, Speed, Rest, Age, Aside;
             public int Index;
+            public float Stuck;
             public Vector3 Home;
         }
 
@@ -164,6 +166,11 @@ namespace ShearSize.Play
                 {
                     var step = flat / dist * Mathf.Min(dist, d.Speed * dt);
                     var p = d.Root.position + step;
+                    // Round what is in the way; one that cannot get by (you may be standing in a corner) jumps it.
+                    var on = Solids.Move(new Vector2(p.x - step.x, p.z - step.z), new Vector2(p.x, p.z), 0.22f);
+                    d.Stuck = (on - new Vector2(d.Root.position.x, d.Root.position.z)).magnitude < 0.3f * step.magnitude ? d.Stuck + dt : Mathf.Max(0f, d.Stuck - dt * 0.5f);
+                    if (d.Stuck < 0.6f) { p.x = on.x; p.z = on.y; }
+                    else if (d.Stuck > 1.2f) d.Stuck = 0f;
                     p.y = Player.GroundHeight(p.x, p.z);
                     d.Root.position = p;
                     var face = Quaternion.LookRotation(flat);

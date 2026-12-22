@@ -129,6 +129,9 @@ namespace ShearSize.World
                 if (toHoof < SheepShape.HoofRadius ? UnderHoof(x, z) : SheepShape.RegionAt(x, z) != SheepShape.Region.None) continue; // nor under wool or hoof
                 float chin = HeadGround.Distance(x, z, out var away);
                 if (chin < 0.1f) continue;                                  // nor under the head
+                if (Land.Water(x, z) > 0.03f) continue;                      // nor in the water
+                float lane = Land.FromLane(x, z);
+                if (lane < 1.6f && (lane > 0.4f || wRand < 0.5f)) continue;  // nor in the ruts, and little between them
                 float mud = Mud(x, z);
                 if (mud > 0.5f && wRand < mud) continue;                     // trodden ground
                 float h = Mathf.Lerp(0.15f, 0.36f, hRand * hRand);
@@ -156,7 +159,10 @@ namespace ShearSize.World
             t.Mesh.SetVertices(pos);
             t.Mesh.SetUVs(0, uvs);
             t.Mesh.SetIndices(Indices(), 0, t.Clumps * Corners, MeshTopology.Triangles, 0, false);
-            t.Mesh.bounds = new Bounds(new Vector3(TileSize * 0.5f, 0.5f, TileSize * 0.5f), new Vector3(TileSize + 1.4f, 1.2f, TileSize + 1.4f));
+            // The shader stands the tufts on the ground (_LandMap); the box must hold them there.
+            float lo = float.MaxValue, hi = float.MinValue;
+            for (int c = 0; c < 9; c++) { float g = Land.Height((key.x + c % 3 * 0.5f) * TileSize, (key.y + c / 3 * 0.5f) * TileSize); lo = Mathf.Min(lo, g); hi = Mathf.Max(hi, g); }
+            t.Mesh.bounds = new Bounds(new Vector3(TileSize * 0.5f, (lo + hi) * 0.5f + 0.5f, TileSize * 0.5f), new Vector3(TileSize + 1.4f, hi - lo + 1.6f, TileSize + 1.4f));
             return t;
         }
 
