@@ -38,8 +38,8 @@
 10:46.2  Lanolin wash 7
 11:10.2  Bigger truck 2
 longest wait between buys: 48 s
-coins earned 12483 (1114 a minute on average)
-time seeking and cutting 553 s, walking back 54 s, shorn per cutting second 6.40
-snips 1320, wool per snip 1.83 vs nominal 3.53 (52%), cutting time with wool in reach 80%
-clippers: 1121 wool in 47 s cutting (23.8/s vs spec 25.5/s)
-coins 3187, shorn 3538, woolly 99.935%
+coins earned 12491 (1115 a minute on average)
+time seeking and cutting 551 s, walking back 55 s, shorn per cutting second 6.36
+snips 1320, wool per snip 1.83 vs nominal 3.53 (52%), cutting time with wool in reach 79%
+clippers: 1086 wool in 44 s cutting (24.5/s vs spec 25.5/s)
+coins 3195, shorn 3502, woolly 99.936%
