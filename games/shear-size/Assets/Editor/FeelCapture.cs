@@ -58,8 +58,12 @@ namespace ShearSize.EditorTools
 
             // Warm-up frame: the first render after building the world is not representative.
             Shot(world, rt, dir, null, StartEye, StartAt);
+            // Game.Start never runs here, so the flock, rooks, motes and clouds are asked for by hand.
+            var life = Life.Create(world, null);
+            life.Still();
             // First thing: the laptop slows down as a run goes on, so only the same moment compares.
-            FrameTimes(world, rt, log);
+            FrameTimes(world, rt, log, life.gameObject, "busy view", new Vector3(118.3f, 1.65f, 51.0f), new Vector3(108f, 2.5f, 44f));
+            FrameTimes(world, rt, log, life.gameObject, "flock view", new Vector3(121.5f, 1.65f, 52f), new Vector3(140f, 1.2f, 60f));
             // 1. The opening frame from the start position.
             Shot(world, rt, dir, "01-start", StartEye, StartAt);
             // The face: the whole head, the closed eye, and the nose at the end of each breath.
@@ -184,8 +188,16 @@ namespace ShearSize.EditorTools
             foreach (var b in ShearSize.Economy.GameState.Buildings) late.Levels["b:" + b.Id] = 1;
             var factory = ShearSize.Play.Factory.Create(world.transform); factory.State = late;
             factory.SendMessage("Update");
+            life.Still(factory.transform);
             Shot(world, rt, dir, "13-factory", new Vector3(60f, 30f, 40f), new Vector3(10f, 6f, 90f));
+            Shot(world, rt, dir, "13b-smoke", new Vector3(62f, 5f, 62f), new Vector3(33f, 21f, 95f));
             Object.DestroyImmediate(factory.gameObject); ShearSize.Play.Factory.ClearGround();
+            life.Still();
+
+            // The flock from among them, from the camp, and the rooks over the far pasture.
+            Shot(world, rt, dir, "17-flock-near", new Vector3(134.0f, 1.3f, 57.6f), new Vector3(139f, 0.5f, 60.4f));
+            Shot(world, rt, dir, "17b-flock-far", new Vector3(121.5f, 1.65f, 52f), new Vector3(140f, 1.2f, 60f));
+            Shot(world, rt, dir, "17c-rooks", new Vector3(160f, 1.65f, 32f), new Vector3(180f, 30f, 44f));
 
             // The ending: the giant sweater on the sheep, from the overview the camera pulls back to.
             var sweater = ShearSize.Play.Ending.BuildSweater(world.transform);
@@ -263,18 +275,17 @@ namespace ShearSize.EditorTools
         }
 
         /// <summary>
-        /// Milliseconds per frame for one fixed busy view (wool close up, body, face, grass, sky),
-        /// as played and with the anti-aliasing taken off step by step. The laptop slows down as it
+        /// Milliseconds per frame for a fixed view (busy: wool close up, body, face, grass, sky),
+        /// as played, without the flock, birds and particles, and without anti-aliasing. The laptop slows down as it
         /// warms, so the three take turns. Only comparable on the same machine.
         /// </summary>
-        static void FrameTimes(WorldBuilder world, RenderTexture rt, StringBuilder log)
+        static void FrameTimes(WorldBuilder world, RenderTexture rt, StringBuilder log, GameObject life, string view, Vector3 eye, Vector3 at)
         {
-            var eye = new Vector3(118.3f, 1.65f, 51.0f); var at = new Vector3(108f, 2.5f, 44f);
             var cam = world.Camera;
             var data = cam.GetUniversalAdditionalCameraData();
             var smaa = data.antialiasing;
             var plain = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
-            var names = new[] { "as played", "no SMAA", "no SMAA or MSAA" };
+            var names = new[] { "as played", "without Life", "no SMAA or MSAA" };
             var times = new[] { new List<double>(), new List<double>(), new List<double>() };
             Shot(world, rt, null, null, eye, at);
             var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
@@ -282,7 +293,8 @@ namespace ShearSize.EditorTools
             for (int turn = 0; turn < 21; turn++)
             {
                 int v = turn % 3;
-                data.antialiasing = v == 0 ? smaa : AntialiasingMode.None;
+                data.antialiasing = v < 2 ? smaa : AntialiasingMode.None;
+                life.SetActive(v != 1);
                 var target = v == 2 ? plain : rt;
                 var req = new UniversalRenderPipeline.SingleCameraRequest { destination = target };
                 for (int k = 0; k < 9; k++)
@@ -295,12 +307,12 @@ namespace ShearSize.EditorTools
                     if (k >= 3 && turn >= 3) times[v].Add(watch.Elapsed.TotalMilliseconds);
                 }
             }
-            data.antialiasing = smaa;
+            data.antialiasing = smaa; life.SetActive(true);
             Object.DestroyImmediate(pixel); Object.DestroyImmediate(plain);
             for (int v = 0; v < 3; v++)
             {
                 var t = times[v]; t.Sort();
-                log.AppendLine($"frame time, busy view, {names[v]}, {W}x{H}: median {t[t.Count / 2]:F1} ms, best {t[0]:F1}, worst {t[t.Count - 1]:F1} ({SystemInfo.graphicsDeviceName})");
+                log.AppendLine($"frame time, {view}, {names[v]}, {W}x{H}: median {t[t.Count / 2]:F1} ms, best {t[0]:F1}, worst {t[t.Count - 1]:F1} ({SystemInfo.graphicsDeviceName})");
             }
         }
 

@@ -1,6 +1,7 @@
-// Soft alpha-blended particles for Life.cs (chimney smoke, drifting wool motes), used only
-// when "Universal Render Pipeline/Particles/Unlit" was stripped from a build: a shader in
-// Resources always ships. Texture alpha times vertex colour times _BaseColor, fogged.
+// Soft alpha-blended particles for Life.cs (chimney smoke, drifting wool motes). Our own and
+// in Resources, so a build always ships it: URP's Particles/Unlit, which only code asks for,
+// is stripped, and its transparent variant with it. Texture times vertex colour times
+// _BaseColor, warmer on the side toward the sun, in the same haze as everything else.
 Shader "ShearSize/LifeParticle"
 {
     Properties
@@ -22,8 +23,8 @@ Shader "ShearSize/LifeParticle"
             #pragma target 3.5
             #pragma vertex vert
             #pragma fragment frag
-            #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "FleeceNoise.hlsl"
 
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             CBUFFER_START(UnityPerMaterial)
@@ -32,22 +33,25 @@ Shader "ShearSize/LifeParticle"
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; half4 color : COLOR; float2 uv : TEXCOORD0; };
-            struct Varyings { float4 positionCS : SV_POSITION; half4 color : COLOR; float2 uv : TEXCOORD0; float fogFactor : TEXCOORD1; };
+            struct Varyings { float4 positionCS : SV_POSITION; half4 color : COLOR; float2 uv : TEXCOORD0; float3 positionWS : TEXCOORD1; };
 
             Varyings vert(Attributes v)
             {
                 Varyings o;
-                o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
+                o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
+                o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.color = v.color * _BaseColor;
                 o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
-                o.fogFactor = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
 
             half4 frag(Varyings i) : SV_Target
             {
                 half4 c = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * i.color;
-                c.rgb = MixFog(c.rgb, i.fogFactor);
+                // Lit through when the sun is behind it.
+                float back = saturate(dot(normalize(i.positionWS - _WorldSpaceCameraPos), _SkySunDir));
+                c.rgb *= lerp(float3(0.92, 0.95, 1.02), float3(1.35, 1.12, 0.86), back * back);
+                c.rgb = Haze(c.rgb, i.positionWS);
                 return c;
             }
             ENDHLSL

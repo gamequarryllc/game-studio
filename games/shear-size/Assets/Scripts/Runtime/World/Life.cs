@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
 
 namespace ShearSize.World
 {
@@ -8,7 +7,7 @@ namespace ShearSize.World
     /// Life around the sleeping giant (critique: "the world is empty and still"): a flock of
     /// twelve ordinary ewes grazing in three loose groups, two parties of rooks circling over
     /// the far pasture, smoke from the spinning mill's chimney once it is built, cloud shadows
-    /// drifting over the land (a cookie on the sun) and a few wool motes in the air round the
+    /// drifting over the land (CloudShadow in FleeceNoise.hlsl) and a few wool motes in the air round the
     /// player. Everything is placed deterministically in Create, so a still shows it at once;
     /// Update only animates. No allocations after Create.
     /// </summary>
@@ -54,12 +53,9 @@ namespace ShearSize.World
         Rook[] rooks;
         System.Random rng;
         Transform factory;
-        ParticleSystem smoke;
+        ParticleSystem smoke, motes;
         float chimneyCheck;
-        Light sun;
-        UniversalAdditionalLightData sunData;
         Vector2 cloudOffset;
-        bool ownCookie;
         Mesh birdBody, birdWing;
         Texture2D puff, clouds;
         Material smokeMat, moteMat;
@@ -87,12 +83,12 @@ namespace ShearSize.World
             var still = world.transform.Find("Flock");
             if (still != null) still.gameObject.SetActive(false);
 
-            Flock(prop);
+            Flock(Resources.Load<Material>("Materials/Ewe") ?? prop);
             Birds(prop);
             puff = PuffTexture(64);
             Smoke();
             Motes(world.Camera != null ? world.Camera.transform : null);
-            Clouds(world.Sun != null ? world.Sun : RenderSettings.sun);
+            Clouds();
         }
 
         float Rnd(float lo, float hi) => lo + (hi - lo) * (float)rng.NextDouble();
@@ -114,8 +110,15 @@ namespace ShearSize.World
                 for (int i = 0; i < (int)Groups[g].w; i++, k++)
                 {
                     var e = new Ewe { Home = home, Range = range };
-                    float a = Rnd(0f, Mathf.PI * 2f), r = range * Mathf.Sqrt(Rnd(0.05f, 0.6f));
-                    e.Pos = home + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
+                    // A spot of her own: not standing in a neighbour.
+                    for (int tries = 0; tries < 30; tries++)
+                    {
+                        float a = Rnd(0f, Mathf.PI * 2f), r = range * Mathf.Sqrt(Rnd(0.05f, 0.6f));
+                        e.Pos = home + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
+                        bool clear = true;
+                        for (int j = 0; j < k; j++) clear &= Vector2.Distance(e.Pos, ewes[j].Pos) > 2.4f;
+                        if (clear) break;
+                    }
                     e.Yaw = Rnd(0f, 360f);
                     e.Phase = Rnd(0f, 10f);
                     // Most graze; one in each group has her head up, one is ambling.
@@ -227,7 +230,7 @@ namespace ShearSize.World
                     if (j == i) continue;
                     var d = e.Pos - ewes[j].Pos;
                     float sq = d.sqrMagnitude;
-                    if (sq < 1.6f && sq > 1e-4f) e.Pos += d * (0.35f * dt / Mathf.Sqrt(sq));
+                    if (sq < 2.6f && sq > 1e-4f) e.Pos += d * (0.35f * dt / Mathf.Sqrt(sq));
                 }
 
                 e.Pitch = Mathf.Lerp(e.Pitch, targetPitch, 1f - Mathf.Exp(-2.2f * dt));
@@ -273,7 +276,7 @@ namespace ShearSize.World
                     b.Flap = b.FlapTarget;
                     b.Root = new GameObject("Rook" + (k + 1)).transform;
                     b.Root.SetParent(transform, false);
-                    b.Root.localScale = new Vector3(1.25f, 1.25f, 1.25f); // reads at 40 m; a rook spans about a metre
+                    b.Root.localScale = new Vector3(1.6f, 1.6f, 1.6f); // half as big again as life, or they are specks at 50 m
                     Part("Body", birdBody, prop, b.Root, Vector3.zero, false);
                     b.WingL = Part("WingL", birdWing, prop, b.Root, new Vector3(-0.035f, 0.01f, 0.02f), false);
                     b.WingL.localScale = new Vector3(-1f, 1f, 1f);
@@ -403,34 +406,12 @@ namespace ShearSize.World
             return tex;
         }
 
-        /// <summary>
-        /// URP's own Particles/Unlit, set up alpha-blended; or, if a build stripped it,
-        /// Resources/Shaders/LifeParticle, which always ships.
-        /// </summary>
+        /// <summary>Resources/Shaders/LifeParticle with this texture and tint.</summary>
         static Material ParticleMaterial(string name, Texture2D tex, Color colour)
         {
-            Material m;
-            var urp = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-            if (urp != null)
-            {
-                m = new Material(urp);
-                m.SetFloat("_Surface", 1f); // transparent
-                m.SetFloat("_Blend", 0f);   // alpha
-                m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                m.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
-                m.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                m.SetFloat("_ZWrite", 0f);
-                m.SetOverrideTag("RenderType", "Transparent");
-                m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
-            }
-            else
-            {
-                var own = Resources.Load<Shader>("Shaders/LifeParticle");
-                if (own == null) return null;
-                m = new Material(own);
-            }
+            var shader = Resources.Load<Shader>("Shaders/LifeParticle");
+            if (shader == null) return null;
+            var m = new Material(shader);
             m.name = name;
             m.hideFlags = HideFlags.DontSave;
             m.SetTexture("_BaseMap", tex);
@@ -461,18 +442,18 @@ namespace ShearSize.World
 
         void Smoke()
         {
-            smokeMat = ParticleMaterial("LifeSmoke", puff, new Color(0.93f, 0.92f, 0.90f, 1f));
+            smokeMat = ParticleMaterial("LifeSmoke", puff, new Color(1.55f, 1.50f, 1.45f, 1f));
             if (smokeMat == null) return;
-            smoke = NewSystem("ChimneySmoke", transform, smokeMat, 40);
+            smoke = NewSystem("ChimneySmoke", transform, smokeMat, 70);
             smoke.transform.position = ChimneyTop;
             var main = smoke.main;
             main.startLifetime = new ParticleSystem.MinMaxCurve(15f, 20f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 0.9f);
-            main.startSize = new ParticleSystem.MinMaxCurve(1.8f, 3.2f);
+            main.startSize = new ParticleSystem.MinMaxCurve(2.6f, 4.2f);
             main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.86f, 0.85f, 0.83f, 0.6f), new Color(0.72f, 0.71f, 0.70f, 0.5f));
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.86f, 0.85f, 0.83f, 0.75f), new Color(0.72f, 0.71f, 0.70f, 0.6f));
             var emission = smoke.emission;
-            emission.rateOverTime = 1.3f;
+            emission.rateOverTime = 3.2f;
             var shape = smoke.shape;
             shape.shapeType = ParticleSystemShapeType.Cone;
             shape.angle = 7f; shape.radius = 0.8f;
@@ -485,7 +466,7 @@ namespace ShearSize.World
             vel.z = new ParticleSystem.MinMaxCurve(Wind.z * 3f);
             var size = smoke.sizeOverLifetime;
             size.enabled = true;
-            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.45f), new Keyframe(1f, 2.4f)));
+            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.45f), new Keyframe(1f, 3.2f)));
             var rot = smoke.rotationOverLifetime;
             rot.enabled = true;
             rot.z = new ParticleSystem.MinMaxCurve(-0.12f, 0.12f);
@@ -512,7 +493,7 @@ namespace ShearSize.World
             if (cam == null) return;
             moteMat = ParticleMaterial("LifeMotes", puff, new Color(1.5f, 1.3f, 1.0f, 1f)); // warm, a little bright for the bloom
             if (moteMat == null) return;
-            var ps = NewSystem("WoolMotes", cam, moteMat, 30);
+            var ps = motes = NewSystem("WoolMotes", cam, moteMat, 30);
             var main = ps.main;
             main.startLifetime = new ParticleSystem.MinMaxCurve(10f, 14f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0f, 0.05f);
@@ -545,19 +526,22 @@ namespace ShearSize.World
 
         // ---------------------------------------------------------------- cloud shadows
 
-        void Clouds(Light light)
+        /// <summary>
+        /// The map goes to CloudShadow() in FleeceNoise.hlsl, which every one of our shaders
+        /// already asks. A cookie on the sun would need a second variant of each of them.
+        /// </summary>
+        void Clouds()
         {
-            if (light == null || light.type != LightType.Directional) return;
-            sun = light;
-            if (!sun.TryGetComponent(out sunData)) sunData = sun.gameObject.AddComponent<UniversalAdditionalLightData>();
             clouds = CloudTexture(256);
-            sun.cookie = clouds;
-            ownCookie = true;
-            sunData.lightCookieSize = new Vector2(CloudSize, CloudSize);
-            sunData.lightCookieOffset = cloudOffset;
+            Shader.SetGlobalTexture(CloudMapId, clouds);
+            DriftClouds();
         }
 
-        /// <summary>Mostly white with soft darker blobs (about 30% at their middles). Tiles.</summary>
+        void DriftClouds() => Shader.SetGlobalVector(CloudDriftId, new Vector4(cloudOffset.x, cloudOffset.y, 1f / CloudSize, CloudDarkening));
+
+        static readonly int CloudMapId = Shader.PropertyToID("_CloudMap"), CloudDriftId = Shader.PropertyToID("_CloudDrift");
+
+        /// <summary>Black with soft white blobs where a cloud is. Tiles.</summary>
         static Texture2D CloudTexture(int size)
         {
             var px = new Color32[size * size];
@@ -567,7 +551,7 @@ namespace ShearSize.World
                 float u = (float)x / size, v = (float)y / size;
                 float n = 0.55f * TiledNoise(u, v, 4, 11) + 0.30f * TiledNoise(u, v, 8, 23) + 0.15f * TiledNoise(u, v, 16, 37);
                 float cloud = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.46f, 0.68f, n));
-                byte s = (byte)(255f * (1f - CloudDarkening * cloud));
+                byte s = (byte)(255f * cloud);
                 px[y * size + x] = new Color32(s, s, s, s);
             }
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false, true)
@@ -612,18 +596,26 @@ namespace ShearSize.World
             chimneyCheck -= dt;
             if (chimneyCheck <= 0f) { chimneyCheck = 1f; UpdateChimney(false); }
 
-            if (sunData != null)
             {
                 // Clouds run a little faster than the breeze at the ground.
                 cloudOffset.x = Mathf.Repeat(cloudOffset.x + Wind.x * CloudSpeed / 0.39f * dt, CloudSize);
                 cloudOffset.y = Mathf.Repeat(cloudOffset.y + Wind.z * CloudSpeed / 0.39f * dt, CloudSize);
-                sunData.lightCookieOffset = cloudOffset;
+                DriftClouds();
             }
+        }
+
+        /// <summary>For stills outside play mode (FeelCapture): the air as it is after a minute.</summary>
+        public void Still(Transform factoryRoot = null)
+        {
+            factory = factoryRoot;
+            UpdateChimney(true);
+            foreach (var ps in GetComponentsInChildren<ParticleSystem>()) ps.Simulate(60f, true, true, true);
+            if (motes != null) motes.Simulate(60f, true, true, true);
         }
 
         void OnDestroy()
         {
-            if (ownCookie && sun != null && sun.cookie == clouds) sun.cookie = null;
+            Shader.SetGlobalVector(CloudDriftId, Vector4.zero);
             Release(clouds); Release(puff); Release(smokeMat); Release(moteMat); Release(birdBody); Release(birdWing);
         }
 

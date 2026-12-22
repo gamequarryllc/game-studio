@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MODELS = os.path.join(HERE, "..", "..", "Assets", "Resources", "Models")
 
 HEAD_PIVOT = Vector((0.0, 0.45, 0.48))  # keep in step with Life.HeadPivot (Unity x, y, z = 0, 0.48, 0.45)
-FLEECE = (0.82, 0.77, 0.66)
+FLEECE = (0.80, 0.77, 0.70)
 FLEECE_DIRTY = (0.60, 0.53, 0.42)
 FACE = (0.105, 0.088, 0.078)
 NOSE = (0.045, 0.040, 0.038)
@@ -67,22 +67,23 @@ def body(out):
     bm = bmesh.new()
     # The barrel: an icosphere pushed into a ewe's shape, then lumped along its normals.
     ico = bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1.0)
-    centre = Vector((0.0, -0.02, 0.62))
+    centre = Vector((0.0, -0.02, 0.645))
     for v in ico["verts"]:
         u = v.co.normalized()
-        rx = 0.33 * (1.0 + 0.06 * -u.y)                       # broader over the hips
-        ry = 0.58
-        rz = 0.31 * (0.93 if u.z > 0 else 1.0)                 # a flatter back
-        q = Vector((u.x * rx, u.y * ry, u.z * rz))
+        s = Vector([math.copysign(abs(c) ** 0.80, c) for c in u])  # squarer than an egg: a level back, straight sides
+        rx = 0.275 * (1.0 + 0.06 * -u.y)                       # broader over the hips
+        ry = 0.56
+        rz = 0.255 * (0.93 if u.z > 0 else 1.0)                 # a flatter back
+        q = Vector((s.x * rx, s.y * ry, s.z * rz))
         q.z += 0.04 * max(0.0, u.y) * (1.0 - abs(u.z))         # deep chest
         p = centre + q
         normal = Vector((u.x / rx, u.y / ry, u.z / rz)).normalized()
-        v.co = p + normal * (0.07 * (lumps(p) - 0.55))
+        v.co = p + normal * (0.11 * (lumps(p) - 0.55))
     # Short docked tail, woolly.
     tail = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
     for v in tail["verts"]:
         u = v.co.normalized()
-        p = Vector((0.0, -0.60, 0.66)) + Vector((u.x * 0.07, u.y * 0.08, u.z * 0.11))
+        p = Vector((0.0, -0.58, 0.66)) + Vector((u.x * 0.07, u.y * 0.08, u.z * 0.11))
         v.co = p + u * 0.02 * (lumps(p) - 0.5)
     # Legs: thin and dark, knees a touch thicker, tops hidden in the fleece.
     for lx, ly in LEGS:
