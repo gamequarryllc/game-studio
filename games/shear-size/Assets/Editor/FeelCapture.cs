@@ -290,6 +290,45 @@ namespace ShearSize.EditorTools
                 W = w0; H = h0;
             }
 
+            // Every menu and card on the narrowest and the notched iPhones, inside their real safe areas
+            // (points: left and right notch inset, home bar): SE 2/3, 15 Pro, 14.
+            foreach (var (label, w, h, pt, side, home) in new[] { ("se", 1334, 750, 375f, 0f, 0f), ("15pro", 2556, 1179, 393f, 59f, 21f), ("14", 2532, 1170, 390f, 47f, 21f) })
+            {
+                int w0 = W, h0 = H; W = w; H = h;
+                var drt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+                float wide = pt * w / h;
+                ShearSize.UI.Hud.SafeOverride = new Rect(side / wide, home / pt, 1f - 2f * side / wide, 1f - home / pt);
+                var state = new ShearSize.Economy.GameState { Coins = 987_654, Shorn = 2_700_000, Tool = 0, Carry = 1, Baler = true };
+                state.Levels["sheepdog"] = 1; state.Levels["b:chute1"] = 1;
+                var cutterGo = new GameObject("CaptureCutter");
+                var cutter = cutterGo.AddComponent<ShearSize.Play.Cutter>();
+                cutter.Carry = 25; cutter.CarryCap = 25;
+                cam.targetTexture = drt;
+                var hud = ShearSize.UI.Hud.Create(state, cutter, cam);
+                var money = ShearSize.UI.Monetization.Create(hud, state, new Offers { Played = 1000 });
+                var deye = new Vector3(120.4f, 1.65f, 50.6f); var dat = new Vector3(116.5f, 0.6f, 47.0f);
+                void MenuShot(string n)
+                {
+                    cam.transform.position = deye; cam.transform.LookAt(dat);
+                    money.SendMessage("Update"); hud.Refresh(); Canvas.ForceUpdateCanvases();
+                    Shot(world, drt, dir, null, deye, dat);
+                    Shot(world, drt, dir, $"19-{label}-{n}", deye, dat, 92);
+                }
+                MenuShot("a-hud");
+                foreach (ShearSize.UI.ShopScreen.Tab tab in System.Enum.GetValues(typeof(ShearSize.UI.ShopScreen.Tab))) { hud.Shop.Open(tab); MenuShot("b-shop-" + tab.ToString().ToLowerInvariant()); }
+                hud.Shop.Close();
+                hud.Settings.Open(); Time.timeScale = 1f; MenuShot("c-settings"); hud.Settings.Close();
+                void Hide(string card) { foreach (var t in hud.GetComponentsInChildren<Transform>()) if (t.name == card) t.gameObject.SetActive(false); }
+                money.SendMessage("OpenCard"); MenuShot("d-offer"); Hide("OfferCard");
+                money.OpenCatalogue(); MenuShot("e-catalogue"); Hide("Catalogue");
+                money.WelcomeBack(123_456, 30f, 10, true, null); MenuShot("f-welcome-back");
+                cam.targetTexture = null;
+                ShearSize.UI.Hud.SafeOverride = null;
+                Object.DestroyImmediate(hud.gameObject); Object.DestroyImmediate(cutterGo);
+                drt.Release(); Object.DestroyImmediate(drt);
+                W = w0; H = h0;
+            }
+
             // Shader debug views of the overview: wool albedo, then far / uncut / far-lit masks.
             log.AppendLine($"fleece globals tip {Shader.GetGlobalVector("_FleeceTipG")} deep {Shader.GetGlobalVector("_FleeceDeepG")}");
             Shader.SetGlobalFloat("_WoolDebug", 1f);
