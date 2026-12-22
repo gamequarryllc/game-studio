@@ -20,9 +20,6 @@ namespace ShearSize.Play
 
         /// <summary>Plays on past the first minutes: walks to wool anywhere on the sheep once there is none close by.</summary>
         public bool WholeSheep;
-        /// <summary>Saves for the last piece of the sweater but does not buy it (it ends the game), and notes when it could have.</summary>
-        public bool HoldLastPiece;
-        public float CouldFinishAt = -1f;
 
         enum Mode { Seek, Walk, Cut, Return, Dump }
         Mode mode;
@@ -199,8 +196,8 @@ namespace ShearSize.Play
                     case "lanolin": gain = 0.1 / (1 + 0.1 * l); break;
                     case "contract": gain = 0.5; break;
                     case "press": case "truck": gain = s.Pile > s.TruckLoad ? 0.18 : 0.002; break;
-                    case "baabot": gain = 5 * System.Math.Pow(1.3, s.Level("botblades")) / all; break;
-                    case "botblades": gain = 0.3 * bots / all; break;
+                    case "baabot": gain = 5 * System.Math.Pow(GameState.BladesStep, s.Level("botblades")) / all; break;
+                    case "botblades": gain = (GameState.BladesStep - 1) * bots / all; break;
                     case "silo": gain = 0.001; break;
                     default: gain = 0.04 * hand / all; break; // walking and carrying
                 }
@@ -219,11 +216,6 @@ namespace ShearSize.Play
         {
             var g = s.MainGoal();
             bool bought = false;
-            if (HoldLastPiece && g.name == "Sweater: collar and cuffs")
-            {
-                if (CouldFinishAt < 0f && s.Coins >= g.cost) { CouldFinishAt = Clock; Mark("could buy the last sweater piece"); }
-                g = (GameState.GoalKind.None, "", double.MaxValue);
-            }
             if (g.kind != GameState.GoalKind.None && s.Coins >= g.cost)
             {
                 bought = s.BuyMainGoal();

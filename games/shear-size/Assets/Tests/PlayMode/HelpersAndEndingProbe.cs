@@ -173,7 +173,10 @@ namespace ShearSize.Tests
 
             game.Hud.Shop.Open();
             Assert.IsTrue(s.TryBuild("sweater_collar"));
-            yield return Run(2f);
+            yield return Run(6f);
+            Assert.IsFalse(game.Ending.Playing, "the sweater waits until she is bare"); Assert.IsNull(game.Player.Cover);
+            s.MarkAllShorn();
+            yield return Run(Game.LastTuftPause + 2f);
             Assert.IsTrue(game.Ending.Playing);
             Assert.IsFalse(game.Hud.Shop.IsOpen, "the shop is closed for the ending");
             Assert.IsFalse(s.EndingSeen, "killed here, the ending plays again");

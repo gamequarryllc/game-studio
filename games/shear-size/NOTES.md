@@ -11,7 +11,8 @@ first-person, realistic hands-on incremental for newer iPhones.
   the Xcode project. Every project setting is written in code by
   `Assets/Editor/ProjectSetup.cs`, so nothing depends on clicking in the editor.
 - Economy spec and simulator live outside the repo for now (project files);
-  the tool table is mirrored in `Assets/Scripts/Runtime/Economy/ToolCatalog.cs`.
+  the tool table is mirrored in `Assets/Scripts/Runtime/Economy/ToolCatalog.cs`,
+  where the last three tools have since been made faster.
 - Payments and ads are mocked until launch.
 
 ## Pipeline
@@ -88,6 +89,12 @@ first-person, realistic hands-on incremental for newer iPhones.
   (`ShearAudio.mm` then keeps ours quiet) and the silent switch works.
 - The field of view is a setting (`PlayerController.BaseFov`, 50 to 70, usually 55). Whatever is held in
   the hands is scaled by `PlayerController.HandScale` to look the same at any of them; vehicles are not.
+- Pace: `AutoPlayer` with `WholeSheep` plays a whole sheep in `WholeSheepProbe.FromTheFirstSnipToTheSweater` (run by name, about an
+  hour); the goal is 2.5 to 3 hours of play, with the Clippers at about 9 minutes. The late game is set by the ride-on and the
+  combine (`ToolCatalog`) and the Baa-bot blades (`GameState.BladesStep`); `TheLateGamesRate` measures it in a few minutes.
+- The ending: the sweater comes down 3.5 s after the last tuft is snipped (`Game.Update`), never on a woolly sheep. Pieces not
+  bought by then are knitted for free (`GameState.FinishSweater`), since there is no wool left to pay for them. An older save
+  that saw the ending early sees it again when she is bare.
 - The wool is solid (`Play/PlayerController.cs`): feet stand on `Surface` (skin + the wool left - 5 cm), evened out over a
   stride. More than 55 cm up is a wall that you slide along; push on and you climb it, so no pit can hold you.
   `FadeByEye` in `Fleece.hlsl` dithers away wool within 0.35-0.6 m of the eye as a safety net.

@@ -53,16 +53,17 @@ namespace ShearSize.Play
         public int Working => bots.FindAll(b => b.Idle >= 0f && b.Idle < HopAfter).Count;
         public float Width => 0.8f + 0.1f * State.Level("botblades");
         public float Bite => 0.15f + 0.05f * State.Level("botblades");
-        public float Rate => 5f * Mathf.Pow(1.3f, State.Level("botblades")) * State.GoldenCutMultiplier; // GameState.BotWoolPerSecond per bot
-        /// <summary>Driving speed so a bot shears its rate through a full bite: about 0.4-0.6 m/s.</summary>
-        public float Speed => Mathf.Clamp(Rate * WoolField.WoolUnitM3 / (Width * Bite), 0.3f, 0.9f);
+        public float Rate => 5f * Mathf.Pow((float)GameState.BladesStep, State.Level("botblades")) * State.GoldenCutMultiplier; // GameState.BotWoolPerSecond per bot
+        /// <summary>Driving speed so a bot shears its rate through a full bite: 0.4 m/s to begin with, 1.2 with the best blades.</summary>
+        public float Speed => Mathf.Clamp(Rate * WoolField.WoolUnitM3 / (Width * Bite), 0.3f, 1.4f);
 
         const float TryAnotherWay = 2f, HopAfter = 3.5f; // seconds without cutting
         float Enough => Mathf.Min(Bite * 0.5f, 0.15f);   // wool worth driving to, metres deep
 
         void Spawn()
         {
-            var bot = new Bot { Rng = new System.Random(bots.Count * 7919 + 17) };
+            // With a fixed seed the first bot always went the same way, 12 m toward the tail's far side: behind most players.
+            var bot = new Bot { Rng = new System.Random(unchecked(bots.Count * 7919 + 17 + (int)State.Shorn * 48271 + (int)(Player.Feet.x * 10f) * 7907 + (int)(Player.Feet.z * 10f) * 104729)) };
             float a = (float)bot.Rng.NextDouble() * Mathf.PI * 2f;
             bot.Dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
             var go = new GameObject("BaaBot" + (bots.Count + 1));

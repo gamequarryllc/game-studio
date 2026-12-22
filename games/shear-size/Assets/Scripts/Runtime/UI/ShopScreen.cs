@@ -263,7 +263,7 @@ namespace ShearSize.UI
             { "lanolin", "+10% wool value" }, { "press", "Baler presses 60% faster" }, { "truck", "Truck carries 60% more" },
             { "contract", "Wool sells for x1.5" }, { "sheepdog", "Runs your wool to the basket" },
             { "saddlebags", "Dogs carry 40% more" }, { "baabot", "A robot that mows stripes for you" },
-            { "botblades", "Baa-bots cut 30% faster" }, { "silo", "Bots keep earning while you're away" },
+            { "botblades", "Baa-bots cut 40% faster" }, { "silo", "Bots keep earning while you're away" },
         };
 
         static readonly Dictionary<string, string> UnlockText = new Dictionary<string, string>
@@ -365,7 +365,7 @@ namespace ShearSize.UI
                         {
                             Id = d.Id, Icon = BuildingIcon(d.Id), Name = d.Name,
                             Desc = () => d.Id.StartsWith("chute") ? "Slides wool down to the basket"
-                                : d.Id.StartsWith("sweater") ? "Knit a piece of her sweater"
+                                : d.Id.StartsWith("sweater") ? d.Id == "sweater_collar" ? "She wears it once she's bare" : "Knit a piece of her sweater"
                                 : $"Wool sells for x{d.ValueMultiplier:0.#}",
                             LevelText = () => s.Level(owned) > 0 ? "BUILT" : "",
                             Cost = () => s.Level(owned) > 0 ? -1 : d.Cost,

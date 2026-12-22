@@ -9,7 +9,7 @@ using UnityEngine.UI;
 namespace ShearSize.Play
 {
     /// <summary>
-    /// The ending (economy spec 8): when the last sweater piece is knitted the camera leaves
+    /// The ending (economy spec 8): when the last tuft has been snipped the camera leaves
     /// the player for a slow, low orbit in the evening light, the giant sweater comes down over
     /// the sheep in a puff of loose wool, and a card offers "It grew back" (New Game+).
     /// Tap to skip the camera move. The card comes back on the next launch if it was never
