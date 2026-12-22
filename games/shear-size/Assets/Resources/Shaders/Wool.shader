@@ -269,6 +269,7 @@ Shader "ShearSize/Wool"
                 float3 col = FleeceCream(FleeceLit(albedo, n, V, L.direction, light, ambient, open), fresh, lerp(0.88, 0.70, fine));
 
                 col = Haze(col, i.positionWS);
+                col = FleeceGlow(col, p, smoothstep(0.012, 0.05, wool), n, V);
                 if (_WoolDebug > 0.5)
                 {
                     if (_WoolDebug < 1.5) col = albedo;

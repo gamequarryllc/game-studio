@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using ShearSize.Economy;
+using ShearSize.Wool;
 using ShearSize.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -491,6 +492,43 @@ namespace ShearSize.EditorTools
                 Shot(world, rt, dir, $"97-debug-hole-{m}", new Vector3(117.7f, 1.0f, 49.9f), new Vector3(116.95f, 0.3f, 48.4f));
             }
             Shader.SetGlobalFloat("_WoolDebug", 0f);
+
+            // A foreleg shorn but for some missed patches: without and with their glow, then as it sheds them.
+            {
+                world.Field.Regrow();
+                ShearSize.World.BodyParts.BuildAll();
+                var state = new ShearSize.Economy.GameState(); var leg = ShearSize.World.BodyParts.Part.LeftForeleg;
+                var parts = new ShearSize.World.PartTracker(world.Field.Shorn, state); parts.Sweep();
+                var nearEye = new Vector3(97f, 1.65f, 57.5f); var nearAt = new Vector3(91f, 3.2f, 47f);
+                var farEye = new Vector3(118f, 1.65f, 92f); var farAt = new Vector3(88f, 3f, 45f);
+                var shear = new System.Collections.Generic.List<int>();
+                for (int k = 0; k < ShearSize.World.BodyParts.Cells; k++)
+                {
+                    float x = WoolField.MapMin.x + (k % WoolField.MapW + 0.5f) * WoolField.MapCell, z = WoolField.MapMin.y + (k / WoolField.MapW + 0.5f) * WoolField.MapCell;
+                    if (ShearSize.World.BodyParts.PartAt(x, z) == leg && Mathf.PerlinNoise(x * 0.42f + 3.7f, z * 0.42f + 8.1f) < 0.74f) shear.Add(k);
+                }
+                world.Field.Follow(nearEye, immediate: true);
+                world.Field.Clear(shear, 0, shear.Count, k => SheepShape.OriginalWool(WoolField.MapMin.x + (k % WoolField.MapW + 0.5f) * WoolField.MapCell, WoolField.MapMin.y + (k / WoolField.MapW + 0.5f) * WoolField.MapCell) * WoolField.MapCell * WoolField.MapCell);
+                world.Field.Pump();
+                Shot(world, rt, dir, "24a-missed-near", nearEye, nearAt); Shot(world, rt, dir, "24a-missed-far", farEye, farAt);
+                var left = new ShearSize.Play.Leftovers(world.Field, state, parts, () => nearEye);
+                parts.Sweep(); left.Glow();
+                log.AppendLine($"foreleg for the glow: {parts.Fraction(leg):P1} shorn, glow {left.GlowOf(leg):F2}");
+                Shot(world, rt, dir, "24b-glow-near", nearEye, nearAt); Shot(world, rt, dir, "24b-glow-far", farEye, farAt);
+                world.Field.Follow(nearEye, immediate: true);
+                var fly = ShearSize.Play.Tufts.Create(world.transform, world.Field, cam.transform); int flung = 0;
+                left.Dropped += (at, wool) => { for (int i = wool > 20 ? 4 : 2; i > 0 && flung < 220; i--, flung++) fly.Fling(at, 0.4f + 0.45f * Mathf.Clamp01((float)wool / 40f)); };
+                state.CompletePart(ShearSize.World.BodyParts.Bit(leg), 0);
+                left.Shed(leg);
+                for (int f = 0; f < 22; f++) { left.Step(1f / 30f); fly.Step(1f / 30f); }
+                world.Field.Pump();
+                Shot(world, rt, dir, "24c-shedding", nearEye, nearAt);
+                for (int f = 0; f < 60; f++) { left.Step(1f / 30f); fly.Step(1f / 30f); }
+                Object.DestroyImmediate(fly.gameObject); world.Field.Pump();
+                Shot(world, rt, dir, "24d-clean-near", nearEye, nearAt); Shot(world, rt, dir, "24d-clean-far", farEye, farAt);
+                log.AppendLine($"it shed {state.Shorn:F0} wool in {flung} locks for {state.Coins:F0} coins");
+                left.Dispose();
+            }
 
             File.WriteAllText(Path.Combine(dir, "capture.txt"), log.ToString());
             Debug.Log("[capture]\n" + log);

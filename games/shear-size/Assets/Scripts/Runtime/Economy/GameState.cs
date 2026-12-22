@@ -119,6 +119,18 @@ namespace ShearSize.Economy
             return bonus;
         }
 
+        // --- leftovers (Play/Leftovers): kept as levels too, so an older save simply has none cleared ---
+        /// <summary>The last scraps of a finished part have dropped off, not only been counted as done.</summary>
+        public bool PartCleared(int bit) => bit >= 0 && bit < 31 && (Level("cleared") & (1 << bit)) != 0;
+        public void MarkCleared(int bit) => Levels["cleared"] = Level("cleared") | (1 << bit);
+        /// <summary>The one tuft left on the whole sheep: the shorn map's cell under it, or -1; and the wool it held.</summary>
+        public int LastTuft => Level("tuft") - 1;
+        public int LastTuftWool => Level("tuftwool");
+        public void LeaveTuft(int cell, double wool) { Levels["tuft"] = cell + 1; Levels["tuftwool"] = Math.Max(1, (int)Math.Round(wool * 100)); }
+        /// <summary>The last tuft has been cut by hand: there is no wool left on her.</summary>
+        public bool AllShorn => Level("allshorn") > 0;
+        public void MarkAllShorn() { Levels["allshorn"] = 1; Levels.Remove("tuft"); Levels.Remove("tuftwool"); }
+
         public void MarkEndingShown() => Levels["ended"] = 2;
         public void MarkEnded() => Levels["ended"] = 1;
         /// <summary>Time away whose haul has not been collected yet, in seconds; saved, so a card killed unread comes back.</summary>
@@ -230,7 +242,7 @@ namespace ShearSize.Economy
         /// with wool waiting and equal levels, one more level of either raises income by 18%.
         /// </summary>
         public const double LooseShare = 0.25;
-        public double WoollyPercent => Math.Max(0, 100.0 * (TotalWool - Shorn) / TotalWool);
+        public double WoollyPercent => AllShorn ? 0 : Math.Max(LastTuft >= 0 ? 0.1 : 0, 100.0 * (TotalWool - Shorn) / TotalWool);
 
         // Boots once walks get long (hand shears); press and truck only once wool waits for the truck.
         public bool Unlocked(UpgradeDef u) =>

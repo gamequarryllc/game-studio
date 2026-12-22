@@ -27,6 +27,7 @@ namespace ShearSize.Play
         public Factory Factory { get; private set; }
         public Ending Ending { get; private set; }
         public PartTracker Parts { get; private set; }
+        public Leftovers Leftovers { get; private set; }
 
         public static Game Start(WorldBuilder world)
         {
@@ -76,6 +77,31 @@ namespace ShearSize.Play
                 Haptics.Play(Haptics.Purchase);
                 Debug.Log($"[part] {BodyParts.Name(part)} shorn +{coins}");
             };
+            g.Leftovers = new Leftovers(world.Field, g.State, g.Parts, () => g.Player.Feet);
+            g.Cutter.KeepCrumb = g.Leftovers.IsLastTuft;
+            g.Bots.Leave = g.Leftovers.IsLastTuft;
+            g.Cutter.Crumbled += (p, wide, wool, over) =>
+            {
+                g.State.Shorn += wool;
+                g.State.Coins += over * g.State.ValuePerWool; // no room in the bag: paid on the spot
+                g.Tufts.Burst(p, 2, Mathf.Clamp(wide, 0.25f, 0.9f));
+                g.woolPopup += wool; g.woolPopupAt = p;
+                g.Sound.PlayPuff();
+            };
+            int flung = 0;
+            g.Parts.Completed += (part, coins) => { flung = 0; g.Sound.PlayBaa(); };
+            g.Leftovers.Dropped += (p, wool) =>
+            {
+                if ((p - g.Player.Feet).sqrMagnitude > 45f * 45f || flung >= 220) return;
+                for (int i = wool > 20 ? 4 : 2; i > 0; i--, flung++) g.Tufts.Fling(p, 0.4f + 0.45f * Mathf.Clamp01((float)wool / 40f));
+            };
+            g.Leftovers.Cleared += (part, wool, coins, aloud) =>
+            {
+                if (aloud && coins > 0) g.Hud.Popup(g.Player.Feet + g.Player.transform.forward + Vector3.up * 1.1f, coins, world.Camera);
+                Debug.Log($"[part] {BodyParts.Name(part)} shed its last {wool:F0} wool, +{coins}");
+            };
+            g.Leftovers.OneTuftLeft += p => { flung = 0; g.Hud.Banner("ONE LAST TUFT!"); g.Sound.PlayBaa(); };
+            g.Leftovers.AllShorn += () => g.Hud.Banner("THE WHOLE SHEEP IS SHORN!");
             SettingsScreen.Apply(g.Input);
             PlayerInput.OverUi = p => g.Hud != null && g.Hud.OverUi(p);
             g.Basket.Popup = (p, coins) => g.Hud.Popup(p, coins, world.Camera);
@@ -130,6 +156,7 @@ namespace ShearSize.Play
             Cutter.CarryCap = state.CarryCapacity;
             Cutter.Carry = Mathf.Clamp(carry, 0f, state.CarryCapacity);
             Cutter.ToolIndex = state.Tool;
+            Leftovers?.Reset();
             Parts?.Prime(); // parts an older save already finished are marked without banners
         }
 
@@ -213,8 +240,11 @@ namespace ShearSize.Play
             Cutter.Carry = 0f;
             Player.Place(WorldBuilder.StartFeet, WorldBuilder.StartYaw, WorldBuilder.StartPitch);
             World.Field.Follow(Player.Feet, immediate: true);
+            Leftovers?.Reset();
             Parts?.Prime();
         }
+
+        void OnDestroy() => Leftovers?.Dispose();
 
         void Update()
         {
@@ -245,6 +275,7 @@ namespace ShearSize.Play
             World.Field.Follow(Player.Feet);
             World.Field.Pump();
             Parts?.Step(Time.deltaTime);
+            Leftovers?.Step(Time.deltaTime);
             World.View.Focus(Player.Feet);
         }
     }
