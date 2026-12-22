@@ -27,7 +27,8 @@ first-person, realistic hands-on incremental for newer iPhones.
 - The factory ring is `buildings.py` (four mill buildings) and `yard.py` (one yard mesh
   per plot, `Yard<Model>.bytes`, shown by `Play/Factory.cs` with its building), both on
   `millkit.py`. `factory_render.py <out-dir>` renders them with Cycles for checking.
-- The camp (`campdressing.py`, the basket in `camp.py`, the oak in `trees.py`) is built with
+- The camp (`campdressing.py`, the basket in `camp.py`, the wool
+  press (`Baler.bytes`) in `press.py`, the oak in `trees.py`) is built with
   `campkit.py` and placed by `World/CampDressing.cs`. `camp_render.py <models> <out>` renders
   it with Cycles from the player's eye at 4, 10 and 25 m, and each prop of its `REVIEW` list
   at 3, 8 and 20 m; `CHECK=1` shows back faces in magenta (coincident two-sided sheets such
