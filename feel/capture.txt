@@ -1,8 +1,9 @@
 graphics: OpenGLCore Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2)
-wool in the fine window at start: 3413
-wool on the whole sheep: 5606009 (GameState.TotalWool 5475200)
-after 1 nail snips: removed 0.40 wool, depth left 0.312 m
-after 4 nail snips: removed 1.60 wool, depth left 0.179 m
-after 8 nail snips: removed 3.20 wool, depth left 0.026 m
-clippers stripe 10 m: removed 212.0 wool
-fleece globals tip (0.36, 0.36, 0.33, 1.00) deep (0.23, 0.22, 0.18, 1.00)
+wool in the fine window at start: 3452
+wool on the whole sheep: 5477649 (GameState.TotalWool 5475200)
+frame time, busy view, 1560x720: median 18.0 ms, best 17.4, worst 20.7 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
+after 1 nail snips: removed 0.40 wool, depth left 0.376 m
+after 4 nail snips: removed 1.60 wool, depth left 0.243 m
+after 8 nail snips: removed 3.20 wool, depth left 0.090 m
+clippers stripe 10 m: removed 172.6 wool
+fleece globals tip (0.30, 0.32, 0.33, 1.00) deep (0.21, 0.21, 0.20, 1.00)
