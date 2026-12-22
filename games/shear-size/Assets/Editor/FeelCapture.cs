@@ -197,6 +197,15 @@ namespace ShearSize.EditorTools
             // The flock from among them, from the camp, and the rooks over the far pasture.
             Shot(world, rt, dir, "17-flock-near", new Vector3(134.0f, 1.3f, 57.6f), new Vector3(139f, 0.5f, 60.4f));
             Shot(world, rt, dir, "17b-flock-far", new Vector3(121.5f, 1.65f, 52f), new Vector3(140f, 1.2f, 60f));
+            // The open meadow at each graphics level.
+            Shot(world, rt, dir, "18-meadow-high", new Vector3(121.5f, 1.65f, 52f), new Vector3(140f, 1.2f, 60f));
+            var two = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 2 };
+            Quality.Apply(Quality.Level.Medium);
+            Shot(world, two, dir, "18b-meadow-medium", new Vector3(121.5f, 1.65f, 52f), new Vector3(140f, 1.2f, 60f));
+            Shot(world, two, dir, "18c-busy-medium", new Vector3(118.3f, 1.65f, 51.0f), new Vector3(108f, 2.5f, 44f));
+            Quality.Apply(Quality.Level.High);
+            Shot(world, rt, dir, "18d-busy-high", new Vector3(118.3f, 1.65f, 51.0f), new Vector3(108f, 2.5f, 44f));
+            Object.DestroyImmediate(two);
             Shot(world, rt, dir, "17c-rooks", new Vector3(160f, 1.65f, 32f), new Vector3(180f, 30f, 44f));
 
             // The ending: the giant sweater on the sheep, from the overview the camera pulls back to.
@@ -276,16 +285,14 @@ namespace ShearSize.EditorTools
 
         /// <summary>
         /// Milliseconds per frame for a fixed view (busy: wool close up, body, face, grass, sky),
-        /// as played, without the flock, birds and particles, and without anti-aliasing. The laptop slows down as it
+        /// at both graphics levels, and at High without the flock, birds and particles. The laptop slows down as it
         /// warms, so the three take turns. Only comparable on the same machine.
         /// </summary>
         static void FrameTimes(WorldBuilder world, RenderTexture rt, StringBuilder log, GameObject life, string view, Vector3 eye, Vector3 at)
         {
             var cam = world.Camera;
-            var data = cam.GetUniversalAdditionalCameraData();
-            var smaa = data.antialiasing;
-            var plain = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
-            var names = new[] { "as played", "without Life", "no SMAA or MSAA" };
+            var half = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 2 };
+            var names = new[] { "High", "Medium", "High without Life" };
             var times = new[] { new List<double>(), new List<double>(), new List<double>() };
             Shot(world, rt, null, null, eye, at);
             var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
@@ -293,9 +300,10 @@ namespace ShearSize.EditorTools
             for (int turn = 0; turn < 21; turn++)
             {
                 int v = turn % 3;
-                data.antialiasing = v < 2 ? smaa : AntialiasingMode.None;
-                life.SetActive(v != 1);
-                var target = v == 2 ? plain : rt;
+                Quality.Apply(v == 1 ? Quality.Level.Medium : Quality.Level.High);
+                Object.FindFirstObjectByType<Grass>().Draw();
+                life.SetActive(v != 2);
+                var target = v == 1 ? half : rt;
                 var req = new UniversalRenderPipeline.SingleCameraRequest { destination = target };
                 for (int k = 0; k < 9; k++)
                 {
@@ -307,8 +315,8 @@ namespace ShearSize.EditorTools
                     if (k >= 3 && turn >= 3) times[v].Add(watch.Elapsed.TotalMilliseconds);
                 }
             }
-            data.antialiasing = smaa; life.SetActive(true);
-            Object.DestroyImmediate(pixel); Object.DestroyImmediate(plain);
+            Quality.Apply(Quality.Level.High); life.SetActive(true);
+            Object.DestroyImmediate(pixel); Object.DestroyImmediate(half);
             for (int v = 0; v < 3; v++)
             {
                 var t = times[v]; t.Sort();

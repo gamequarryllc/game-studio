@@ -23,7 +23,6 @@ Shader "ShearSize/Grass"
             #pragma target 3.5
             #pragma vertex vert
             #pragma fragment frag
-            #pragma multi_compile_instancing
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -34,7 +33,7 @@ Shader "ShearSize/Grass"
             TEXTURE2D(_GroundMask); SAMPLER(sampler_GroundMask);
             float4 _GroundMaskRect;
 
-            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Attributes { float4 positionOS : POSITION; float4 uv : TEXCOORD0; }; // uv; zw the clump's root in its tile
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
@@ -42,6 +41,9 @@ Shader "ShearSize/Grass"
                 float2 uv : TEXCOORD1;
                 float3 tint : TEXCOORD2;
                 float4 grows : TEXCOORD4;
+                float3 sun : TEXCOORD3;      // sun and sky on the clump, worked out at its corners:
+                float3 sky : TEXCOORD5;      // they change over metres, a blade over millimetres
+                float4 air : TEXCOORD6;
             };
 
             #include "FleeceNoise.hlsl"
@@ -51,9 +53,8 @@ Shader "ShearSize/Grass"
 
             Varyings vert(Attributes v)
             {
-                UNITY_SETUP_INSTANCE_ID(v);
                 Varyings o;
-                float3 root = TransformObjectToWorld(float3(0, 0, 0));
+                float3 root = TransformObjectToWorld(float3(v.uv.z, 0, v.uv.w));
                 float3 wp = TransformObjectToWorld(v.positionOS.xyz);
                 float h = v.uv.y;
                 float t = _Time.y;
@@ -62,10 +63,19 @@ Shader "ShearSize/Grass"
                 wp.xz += float2(sway, sway * 0.6) * h * h;
                 o.positionWS = wp;
                 o.positionCS = TransformWorldToHClip(wp);
-                o.uv = v.uv;
+                o.uv = v.uv.xy;
                 float r = Hash(root.xz);
                 o.tint = float3(r, Hash(root.zx + 3.1), 0);
-                o.grows = PastureMix(root.xz);
+                o.grows = PastureMixLod0(root.xz);
+                float2 m = (root.xz - _GroundMaskRect.xy) * _GroundMaskRect.zw;
+                float shade = (all(m > 0) && all(m < 1)) ? SAMPLE_TEXTURE2D_LOD(_GroundMask, sampler_GroundMask, m, 0).r : 1.0;
+                Light L = GetMainLight(TransformWorldToShadowCoord(wp + float3(0, 0.05, 0)));
+                o.sun = L.color * L.shadowAttenuation * CloudShadow(root) * lerp(0.35, 1.0, shade) * (0.55 + 0.45 * saturate(L.direction.y));
+                // Backlit blades glow.
+                float through = pow(saturate(dot(normalize(_WorldSpaceCameraPos - wp), -L.direction)), 4.0) * 0.6;
+                o.sun *= 1.0 + through * h / (0.55 + 0.45 * saturate(L.direction.y));
+                o.sky = SampleSH(float3(0, 1, 0)) * lerp(0.5, 1.0, shade);
+                o.air = HazeAt(wp);
                 return o;
             }
 
@@ -107,17 +117,8 @@ Shader "ShearSize/Grass"
 
                 albedo = lerp(albedo, petal, bloom);
 
-                float2 m = (i.positionWS.xz - _GroundMaskRect.xy) * _GroundMaskRect.zw;
-                float shade = (all(m > 0) && all(m < 1)) ? SAMPLE_TEXTURE2D(_GroundMask, sampler_GroundMask, m).r : 1.0;
-                Light L = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
-                L.shadowAttenuation *= CloudShadow(i.positionWS);
-                float3 n = float3(0, 1, 0);
-                float ndl = 0.55 + 0.45 * saturate(L.direction.y);
-                float3 V = normalize(GetWorldSpaceViewDir(i.positionWS));
-                float through = pow(saturate(dot(V, -L.direction)), 4.0) * 0.6 * y;  // backlit blades glow
-                float ao = lerp(0.45, 1.0, y);
-                float3 col = albedo * (L.color * L.shadowAttenuation * lerp(0.35, 1.0, shade) * (ndl + through) + SampleSH(n) * lerp(0.5, 1.0, shade)) * ao;
-                col = Haze(col, i.positionWS);
+                float3 col = albedo * (i.sun + i.sky) * lerp(0.45, 1.0, y);
+                col = lerp(col, i.air.rgb, i.air.a);
                 return half4(col, alpha);
             }
             ENDHLSL
