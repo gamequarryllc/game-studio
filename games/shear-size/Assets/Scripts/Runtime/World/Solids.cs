@@ -41,7 +41,27 @@ namespace ShearSize.World
         public static bool Filled(float x, float z) { int k = At(x, z); return filled != null && k >= 0 && filled[k] != 0; }
 
         /// <summary>The firm ground a walker stands on, without wool.</summary>
-        static float Floor(float x, float z) => Land.Height(x, z) + SheepShape.Skin(x, z);
+        static float Floor(float x, float z) => Land.Height(x, z) + Skin(x, z);
+
+        // The sheep's own shape is dear to work out and the models ask for it a million times, so
+        // it is worked out once per 40 cm, where it is asked for, and drawn straight in between.
+        const float SkinCell = 0.4f;
+        const int SW = W / 2 + 2, SD = D / 2 + 2;
+        static float[] skins; // 1 more than the skin; 0 is not worked out yet
+        static float SkinAt(int i, int j)
+        {
+            float s = skins[j * SW + i];
+            if (s == 0f) skins[j * SW + i] = s = 1f + SheepShape.Skin(X0 + i * SkinCell, Z0 + j * SkinCell);
+            return s - 1f;
+        }
+        static float Skin(float x, float z)
+        {
+            skins ??= new float[SW * SD];
+            float u = (x - X0) / SkinCell, v = (z - Z0) / SkinCell;
+            if (!(u >= 0f && v >= 0f && u < SW - 1 && v < SD - 1)) return SheepShape.Skin(x, z);
+            int i = (int)u, j = (int)v; u -= i; v -= j;
+            return Mathf.Lerp(Mathf.Lerp(SkinAt(i, j), SkinAt(i + 1, j), u), Mathf.Lerp(SkinAt(i, j + 1), SkinAt(i + 1, j + 1), u), v);
+        }
 
         /// <summary>Marks what a model fills between knee and head height above the ground under it.</summary>
         public static void Add(Mesh mesh, Matrix4x4 place, Layer layer = Layer.Fixed)
@@ -50,24 +70,31 @@ namespace ShearSize.World
             if (filled == null) Reset();
             var v = mesh.vertices; var t = mesh.triangles;
             for (int i = 0; i < v.Length; i++) v[i] = place.MultiplyPoint3x4(v[i]);
-            for (int i = 0; i < t.Length; i += 3)
+            for (int i = 0; i < t.Length; i += 3) Fill(v[t[i]], v[t[i + 1]], v[t[i + 2]], layer);
+        }
+
+        /// <summary>One triangle: big ones are halved until one floor height will do, so a tall trunk costs only its foot.</summary>
+        static void Fill(Vector3 a, Vector3 b, Vector3 c, Layer layer)
+        {
+            float lo = Mathf.Min(a.y, Mathf.Min(b.y, c.y)), hi = Mathf.Max(a.y, Mathf.Max(b.y, c.y));
+            float ab = (b - a).sqrMagnitude, bc = (c - b).sqrMagnitude, ca = (a - c).sqrMagnitude, size = Mathf.Sqrt(Mathf.Max(ab, Mathf.Max(bc, ca)));
+            float floor = Floor((a.x + b.x + c.x) / 3f, (a.z + b.z + c.z) / 3f);
+            if (lo > floor + High + size || hi < floor + Low - size) return; // the ground may slope under it
+            if (size >= 1f)
             {
-                Vector3 a = v[t[i]], b = v[t[i + 1]], c = v[t[i + 2]];
-                float lo = Mathf.Min(a.y, Mathf.Min(b.y, c.y)), hi = Mathf.Max(a.y, Mathf.Max(b.y, c.y));
-                float floor = Floor((a.x + b.x + c.x) / 3f, (a.z + b.z + c.z) / 3f);
-                float size = Mathf.Sqrt(Mathf.Max((b - a).sqrMagnitude, Mathf.Max((c - a).sqrMagnitude, (c - b).sqrMagnitude)));
-                if (lo > floor + High + size || hi < floor + Low - size) continue; // the ground may slope under it
-                int n = Mathf.Max(1, Mathf.CeilToInt(size / (Cell * 0.8f)));
-                bool small = size < 1f; // one floor height will do for the whole triangle
-                for (int p = 0; p <= n; p++)
-                for (int q = 0; q <= n - p; q++)
-                {
-                    var s = a + (b - a) * (p / (float)n) + (c - a) * (q / (float)n);
-                    float up = s.y - (small ? floor : Floor(s.x, s.z));
-                    if (up < Low || up > High) continue;
-                    int k = At(s.x, s.z);
-                    if (k >= 0) filled[k] |= (byte)layer;
-                }
+                if (ab >= bc && ab >= ca) { var m = (a + b) * 0.5f; Fill(a, m, c, layer); Fill(m, b, c, layer); }
+                else if (bc >= ca) { var m = (b + c) * 0.5f; Fill(a, b, m, layer); Fill(a, m, c, layer); }
+                else { var m = (c + a) * 0.5f; Fill(a, b, m, layer); Fill(m, b, c, layer); }
+                return;
+            }
+            int n = Mathf.Max(1, Mathf.CeilToInt(size / (Cell * 0.8f)));
+            for (int p = 0; p <= n; p++)
+            for (int q = 0; q <= n - p; q++)
+            {
+                var s = a + (b - a) * (p / (float)n) + (c - a) * (q / (float)n);
+                if (s.y - floor < Low || s.y - floor > High) continue;
+                int k = At(s.x, s.z);
+                if (k >= 0) filled[k] |= (byte)layer;
             }
         }
 
