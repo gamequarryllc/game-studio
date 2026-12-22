@@ -23,6 +23,26 @@ namespace ShearSize.Tests
             foreach (var w in s.Near.boneWeights) Assert.AreEqual(1f, w.weight0 + w.weight1 + w.weight2 + w.weight3, 0.01f);
         }
 
+        /// <summary>The farm with all that stands on it, as WorldBuilder makes it, and the press and the lorry.</summary>
+        static void Farm()
+        {
+            foreach (var n in WorldBuilder.SolidModels)
+            {
+                var mesh = MeshBytes.Load("Models/" + n);
+                if (n == "Fence" || n == "Trees" || n == "Oak") Land.Drape(mesh);
+                Solids.Add(mesh, Matrix4x4.identity);
+                if (n == "Hoof") Solids.AddWhole(mesh);
+            }
+            foreach (var n in new[] { "Baler", "Truck" }) Solids.Add(MeshBytes.Load("Models/" + n), Matrix4x4.identity, Solids.Layer.Baler);
+        }
+
+        /// <summary>How far a circle at p is from her capsule; below 0 they overlap.</summary>
+        static float Gap(Solids.Mover m, Vector2 p, float radius)
+        {
+            var e = m.B - m.A; var q = p - m.A;
+            return (q - e * Mathf.Clamp01(Vector2.Dot(q, e) / e.sqrMagnitude)).magnitude - m.Radius - radius;
+        }
+
         /// <summary>A player who strolls through the flock, group after group.</summary>
         static Vector2 Visitor(float t)
         {
@@ -34,6 +54,7 @@ namespace ShearSize.Tests
         [Test]
         public void StandingFeetStayWhereTheyAre([Values(false, true)] bool disturbed)
         {
+            Farm();
             var f = Flock.Create(root, null);
             var spot = new Vector3[f.Count * 4]; var was = new bool[f.Count * 4]; var at = new Vector2[f.Count];
             string worst = ""; float slide = 0f, off = 0f, walked = 0f; int steps = 0;
@@ -87,8 +108,9 @@ namespace ShearSize.Tests
         [Test]
         public void TenMinutesOnTheFarm([Values(false, true)] bool disturbed)
         {
+            Farm();
             var f = Flock.Create(root, null);
-            float apart = 99f, crowded = 0f, edge = 99f, still = 0f; int samples = 0, near = 0;
+            float apart = 99f, bodies = 99f, crowded = 0f, edge = 99f, still = 0f; int samples = 0, near = 0;
             var last = new Vector2[f.Count]; var walked = new float[f.Count];
             for (int i = 0; i < f.Count; i++) last[i] = f.Position(i);
             for (float t = 0f; t < 600f; t += 0.05f)
@@ -102,6 +124,9 @@ namespace ShearSize.Tests
                     Assert.AreEqual(0f, Land.Water(p.x, p.y), "in the water");
                     if (samples % 5 == 0) { Assert.IsTrue(Land.Inside(p.x, p.y, out float d, out _)); edge = Mathf.Min(edge, d); }
                     Assert.Greater((p - new Vector2(122f, 53f)).magnitude, 9f, "in the camp");
+                    var m = f.Mover(i);
+                    Assert.IsFalse(Solids.Filled(p.x, p.y) || Solids.Filled(m.A.x, m.A.y) || Solids.Filled(m.B.x, m.B.y), $"inside something solid at {p}");
+                    for (int j = 0; j < f.Count; j++) if (j != i) for (int k = 0; k <= 4; k++) bodies = Mathf.Min(bodies, Gap(f.Mover(j), Vector2.Lerp(m.A, m.B, k / 4f), m.Radius));
                     float best = 99f;
                     for (int j = 0; j < f.Count; j++) if (j != i) best = Mathf.Min(best, (p - f.Position(j)).magnitude);
                     apart = Mathf.Min(apart, best); if (best < 1.5f) crowded += 1f; if (best < 5f) near++;
@@ -109,8 +134,8 @@ namespace ShearSize.Tests
                 samples++;
             }
             crowded /= samples * f.Count; float close = near / (float)(samples * f.Count); still /= 600f * f.Count;
-            TestContext.WriteLine($"closest two {apart:F2} m, under 1.5 m {crowded:P1} of the time, a neighbour within 5 m {close:P0}, standing {still:P0}, nearest the edge {edge:F1} m, walked {Mathf.Min(walked):F0} to {Mathf.Max(walked):F0} m");
-            Assert.Greater(apart, 0.7f); Assert.Less(crowded, 0.05f); Assert.Greater(close, 0.6f); Assert.Greater(edge, 0.6f);
+            TestContext.WriteLine($"closest two {apart:F2} m, their sides {bodies:F2} m, under 1.5 m {crowded:P1} of the time, a neighbour within 5 m {close:P0}, standing {still:P0}, nearest the edge {edge:F1} m, walked {Mathf.Min(walked):F0} to {Mathf.Max(walked):F0} m");
+            Assert.Greater(apart, 0.7f); Assert.Greater(bodies, -0.12f, "they walk through each other"); Assert.Less(crowded, 0.05f); Assert.Greater(close, 0.6f); Assert.Greater(edge, 0.6f);
             Assert.Greater(Mathf.Min(walked), 15f, "nobody is stuck for good");
         }
 
@@ -140,6 +165,36 @@ namespace ShearSize.Tests
                 Assert.Greater(Vector2.Dot(got - mid, side), 0.4f, "walked through a ewe");
                 Assert.IsTrue(Solids.Movers.Contains(m));
             }
+        }
+
+        // Five minutes of running at one ewe after another: never inside one, and always a way out past them.
+        [Test]
+        public void YouNeitherWalkThroughThemNorGetTrapped()
+        {
+            Farm();
+            const float R = Play.PlayerController.Radius;
+            var f = Flock.Create(root, null); var you = Solids.Free(f.Position(0) + Vector2.one * 3f, R);
+            float worst = 9f, least = 99f; string where = "";
+            for (int s = 0; s < 9000; s++)
+            {
+                int who = s / 300 % f.Count;
+                if (s % 300 == 0) you = Solids.Free(f.Position(who) + new Vector2(2f, 1f), R);
+                float t = s / 30f; f.Step(1f / 30f, you, 999f);
+                var to = f.Position(who) - you; float pace = s % 300 < 200 ? 5f : 0f; // runs at her, then stands still among them
+                you = Solids.Move(you, you + to.normalized * Mathf.Min(pace / 30f, to.magnitude), R);
+                for (int i = 0; i < f.Count; i++) { float g = Gap(f.Mover(i), you, R); if (g < worst) { worst = g; where = $"ewe {i} at {t:F1} s"; } }
+                if (s % 15 != 0) continue;
+                float far = 0f;
+                for (int k = 0; k < 16 && far < 2f; k++)
+                {
+                    var at = you; var way = new Vector2(Mathf.Cos(k * 0.3927f), Mathf.Sin(k * 0.3927f));
+                    for (int n = 0; n < 30; n++) at = Solids.Move(at, at + way * (5f / 30f), R);
+                    far = Mathf.Max(far, (at - you).magnitude);
+                }
+                least = Mathf.Min(least, far);
+            }
+            TestContext.WriteLine($"deepest overlap {-worst * 100f:F1} cm ({where}), least way out in a second {least:F1} m");
+            Assert.Greater(worst, -0.05f); Assert.Greater(least, 1.9f);
         }
 
         [Test]

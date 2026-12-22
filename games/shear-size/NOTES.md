@@ -27,6 +27,10 @@ first-person, realistic hands-on incremental for newer iPhones.
 - The factory ring is `buildings.py` (four mill buildings) and `yard.py` (one yard mesh
   per plot, `Yard<Model>.bytes`, shown by `Play/Factory.cs` with its building), both on
   `millkit.py`. `factory_render.py <out-dir>` renders them with Cycles for checking.
+- The ordinary ewes are `flocksheep.py` (`Ewe`, `EweFar` for beyond 30 m, `EweRig`: copy all three
+  together), bent by `World/EweRig.cs` and led by `World/Flock.cs`: feet are planted on footholds and
+  the legs solved to reach them, so change a speed there and the stride follows. `Ewe.shader` draws two
+  shells of loose wool within 13 m. `17d` to `17g` of the feel screenshots show the gaits stride by stride.
 - The camp (`campdressing.py`, the basket in `camp.py`, the wool
   press (`Baler.bytes`) in `press.py`, the oak in `trees.py`) is built with
   `campkit.py` and placed by `World/CampDressing.cs`. `camp_render.py <models> <out>` renders

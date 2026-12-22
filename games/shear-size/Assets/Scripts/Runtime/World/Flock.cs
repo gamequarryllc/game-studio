@@ -58,6 +58,7 @@ namespace ShearSize.World
         Ewe[] ewes;
         Group[] groups;
         System.Random rng;
+        Vector2? you; // where the player stands
         Transform cam;
         EweRig.Shape shape;
         Material material;
@@ -193,6 +194,23 @@ namespace ShearSize.World
             return best;
         }
 
+        /// <summary>Metres of air between her capsule and the nearest other one, or you; below 0 they touch.</summary>
+        float Between(Ewe e)
+        {
+            Vector2 a = e.Mover.A, b = e.Mover.B; float best = you.HasValue ? Off(you.Value, a, b) - e.Mover.Radius - Play.PlayerController.Radius : 99f;
+            foreach (var o in ewes)
+            {
+                if (o == null || o == e || (o.At - e.At).sqrMagnitude > 9f) continue;
+                Vector2 c = o.Mover.A, d = o.Mover.B;
+                float near = Mathf.Min(Mathf.Min(Off(a, c, d), Off(b, c, d)), Mathf.Min(Off(c, a, b), Off(d, a, b)));
+                if (Side(a, b, c) * Side(a, b, d) < 0f && Side(c, d, a) * Side(c, d, b) < 0f) near = 0f; // crossed
+                best = Mathf.Min(best, near - e.Mover.Radius - o.Mover.Radius);
+            }
+            return best;
+        }
+        static float Off(Vector2 p, Vector2 a, Vector2 b) { Vector2 way = b - a, q = p - a; return (q - way * Mathf.Clamp01(Vector2.Dot(q, way) / Mathf.Max(way.sqrMagnitude, 1e-4f))).magnitude; }
+        static float Side(Vector2 a, Vector2 b, Vector2 p) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+
         /// <summary>Is she alongside another and coming closer?</summary>
         bool Brushing(Ewe e, float sign) { float room = RoomAt(e, e.At); return room < 1.05f && RoomAt(e, e.At + Way(e.Yaw) * (0.3f * sign)) < room; }
 
@@ -288,10 +306,12 @@ namespace ShearSize.World
                 float score = Mathf.Cos(Tries[i] * Mathf.Deg2Rad) + 0.35f * Mathf.Cos(Mathf.DeltaAngle(yaw, e.Yaw) * Mathf.Deg2Rad);
                 if (score <= best) continue;
                 Vector2 one = e.At + way * 1.1f, two = e.At + way * 2f;
-                if (!Open(e, one) || !Open(e, two) || RoomAt(e, one) < 1f || RoomAt(e, two) < 1f) continue;
+                float room = Mathf.Min(RoomAt(e, one), RoomAt(e, two));
+                score -= Mathf.Max(0f, 1.9f - room) * 1.2f; // rather round the others with room to spare than close by
+                if (score <= best || room < 1f || !Open(e, one) || !Open(e, two)) continue;
                 if (player.HasValue && Mathf.Min((one - player.Value).magnitude, (two - player.Value).magnitude) < 1.2f) continue;
                 best = score; e.Heading = yaw; found = true;
-                if (i == 0) break;
+                if (i == 0 && room > 1.9f) break;
             }
             return found;
         }
@@ -379,6 +399,11 @@ namespace ShearSize.World
                     if ((got - to).magnitude > 0.4f * (to - e.At).magnitude) { e.Speed = Mathf.MoveTowards(e.Speed, 0f, dt * 4f); e.Stuck += dt; }
                     if ((got - e.At).magnitude > 1.5f * (to - e.At).magnitude) got = e.At + (got - e.At).normalized * (to - e.At).magnitude; // pushed, but no faster than she walks
                     to = Barred(e, got) ? e.At : got;
+                    // Nor does any part of her go further into another ewe or you, nose, rump or turning flank.
+                    var old = e.At; float yaw = e.Yaw, room = Between(e);
+                    e.At = to; Block(e);
+                    float now = Between(e);
+                    if (now < 0f && now < room) { e.At = to = old; e.Yaw = yaw - e.Rate * dt; e.Speed = Mathf.MoveTowards(e.Speed, 0f, dt * 6f); e.Rate = 0f; e.Stuck += dt * 2f; }
                 }
                 e.At = to; Block(e);
             }
@@ -573,6 +598,7 @@ namespace ShearSize.World
         /// </summary>
         public void Step(float dt, Vector2? player, float near = 18f)
         {
+            you = player;
             foreach (var g in groups)
             {
                 if ((g.Timer -= dt) > 0f) continue;
