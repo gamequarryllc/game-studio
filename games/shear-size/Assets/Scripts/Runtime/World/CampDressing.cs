@@ -7,6 +7,7 @@ namespace ShearSize.World
     /// The shepherd's camp round the wool basket (tools/blender/campdressing.py) and the
     /// hedgerow oak that replaced the lone larch (trees.py): canvas lean-to, trestle table,
     /// hurdles, hay, sacks, trough, lantern, signpost, and straw over the trodden mud.
+    /// The woolsacks are their own mesh so that the Prop shader can lay its hessian weave on them.
     /// All of it is modelled in place in world metres and is only looked at: no colliders.
     /// </summary>
     public static class CampDressing
@@ -18,20 +19,28 @@ namespace ShearSize.World
             var soft = Resources.Load<Material>("Materials/Plastic") ?? timber;
             Add(parent, "CampTimber", timber, true);
             Add(parent, "CampSoft", soft, true);
+            var sacks = Add(parent, "CampSacks", soft, true);
+            if (sacks != null)
+            {
+                var weave = new MaterialPropertyBlock();
+                weave.SetFloat("_Weave", 1f);
+                sacks.SetPropertyBlock(weave);
+            }
             Add(parent, "CampStraw", soft, false);
             Add(parent, "Oak", Resources.Load<Material>("Materials/Tree") ?? soft, true);
         }
 
-        static void Add(Transform parent, string name, Material material, bool shadows)
+        static MeshRenderer Add(Transform parent, string name, Material material, bool shadows)
         {
             var mesh = MeshBytes.Load("Models/" + name);
-            if (mesh == null) { Debug.LogWarning($"Shear Size: model {name} missing"); return; }
+            if (mesh == null) { Debug.LogWarning($"Shear Size: model {name} missing"); return null; }
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = material;
             r.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            return r;
         }
     }
 }

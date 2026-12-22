@@ -5,7 +5,7 @@ Blender axes: (X, Y, Z) = world (x, z, up). Faces are counter-clockwise seen fro
 Vertex colour RGB is the albedo (sRGB), A the roughness, as the Prop shader reads them.
 """
 import math, os, random
-from mathutils import Vector, Matrix, Euler
+from mathutils import Vector, Matrix, Euler, noise
 import meshbytes
 
 
@@ -174,3 +174,109 @@ class Kit:
             s = 1.0 + lump * (math.sin(seed + j * 2.3 + k * 1.7) * 0.6 + math.sin(seed * 1.3 + j * 0.9 - k * 2.9) * 0.4) if 0 < k < rings else 1.0
             return Vector((v.x * radii[0] * s, v.y * radii[1] * s, v.z * radii[2] * s))
         self.lathe(prof, centre, sides, colour, smooth, r.to_4x4(), deform=deform)
+
+
+# ---- weathered timber ---------------------------------------------------------------------
+MOSS = (0.21, 0.25, 0.12, 0.95)
+DIRT = (0.19, 0.155, 0.11, 0.95)
+SILVER = (0.47, 0.465, 0.44, 0.9)      # what years of rain leave of any sawn face
+
+
+def clamp(v, lo=0.0, hi=1.0):
+    return lo if v < lo else hi if v > hi else v
+
+
+def ground(c, z, k=0.0, moss=1.0):
+    """Green creeping a hand's breadth up from the grass, and damp earth below it. z is the
+    height above the ground in metres, k a noise value that makes the line ragged."""
+    m = clamp(1.0 - z / (0.30 + 0.16 * k))
+    c = mix(c, MOSS, clamp(m * m * (0.8 + 0.6 * k)) * 0.7 * moss)
+    return mix(c, DIRT, clamp(1.0 - z / 0.08) * 0.8)
+
+
+def grain(base, u, v, seed=0.0, wear=1.0):
+    """Weathered timber u metres along the grain and v metres across it: dark and pale
+    streaks, a finer figure, silvered patches, and here and there a check that has opened."""
+    g = noise.noise(Vector((u * 1.3 + seed, v * 62.0, seed * 1.7)))
+    f = noise.noise(Vector((u * 5.0 - seed, v * 120.0, 3.0 + seed)))
+    s = noise.noise(Vector((u * 2.2 + 9.0, v * 7.0, seed * 0.6)))
+    c = mix(base, SILVER, clamp(0.35 + 1.2 * s) * 0.5 * wear)
+    k = 1.0 + 0.75 * g + 0.3 * f
+    if g < -0.25: k *= 0.62
+    return tint(c, clamp(k, 0.42, 1.4))
+
+
+def _plank(self, a, b, w, h, colour, ns=3, nl=4, bevel=0.006, seed=None, moss=1.0, wear=1.0, roll=0.0, end=0.5, bow=0.0):
+    """A sawn timber from a to b, w wide and h high, with worn arrises (a chamfer that the
+    smooth normals round off), grain painted down every face in ns strips and nl lengths,
+    dark end grain, and moss and earth where it meets the ground."""
+    a, b = Vector(a), Vector(b)
+    d = b - a; L = d.length
+    r = d.to_track_quat("X", "Z").to_matrix() @ Matrix.Rotation(roll, 3, "X")
+    mid = (a + b) / 2
+    if seed is None: seed = self.rng.uniform(0.0, 60.0)
+    c = min(bevel, w * 0.3, h * 0.3)
+    hw, hh = w / 2, h / 2
+    ring = []
+    def side(p0, p1, face):
+        for s in range(ns + 1):
+            t = s / ns
+            ring.append((p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t, face, s))
+    side((hw, -hh + c), (hw, hh - c), 0)
+    side((hw - c, hh), (-hw + c, hh), 1)
+    side((-hw, hh - c), (-hw, -hh + c), 2)
+    side((-hw + c, -hh), (hw - c, -hh), 3)
+    n = len(ring)
+    verts, cols = [], []
+    for l in range(nl + 1):
+        x = -L / 2 + L * l / nl
+        sway = bow * math.sin(math.pi * l / nl)
+        for (y, z, face, s) in ring:
+            p = mid + r @ Vector((x, y + sway, z))
+            pw = self.M @ p
+            across = face * 0.37 + (y if face in (1, 3) else z)
+            col = grain(colour, x, across + seed * 0.13, seed, wear)
+            if s in (0, ns): col = tint(col, 1.12)                  # the arris, rubbed pale
+            if l in (0, nl): col = tint(col, 0.8)
+            if moss: col = ground(col, pw.z, noise.noise(pw * 3.0), moss)
+            verts.append(p); cols.append(col)
+    faces = [(l * n + j, l * n + (j + 1) % n, (l + 1) * n + (j + 1) % n, (l + 1) * n + j) for l in range(nl) for j in range(n)]
+    self.add(verts, faces, cols, True)
+    for l, flip in ((0, True), (nl, False)):
+        loop = [verts[l * n + j] for j in range(n)]
+        centre = sum(loop, Vector((0, 0, 0))) / n
+        cc = []
+        for j, p in enumerate(loop + [centre]):
+            k = end * (0.8 + 0.45 * abs(math.sin(j * 1.9 + seed))) if j < n else end * 0.7
+            q = tint(colour, k)
+            if moss: q = ground(q, (self.M @ p).z, 0.0, moss)
+            cc.append(q)
+        fs = [((j + 1) % n, j, n) if flip else (j, (j + 1) % n, n) for j in range(n)]
+        self.add(loop + [centre], fs, cc, False)
+
+
+def _batten(self, a, b, w, h=None, colour=(1, 1, 1, 1), moss=1.0, end=0.62, extend=0.0):
+    """A thin lath or rail as a plain box whose corners carry the weather: each end its own
+    tone, the cut ends darker, moss and earth by height."""
+    a, b = Vector(a), Vector(b)
+    d = b - a; h = h if h else w
+    r = d.to_track_quat("X", "Z").to_matrix()
+    c = (a + b) / 2
+    ends = [self.rng.uniform(0.8, 1.15), self.rng.uniform(0.8, 1.15)]
+    verts, cols = [], []
+    for sz in (-0.5, 0.5):
+        for sy in (-0.5, 0.5):
+            for i, sx in enumerate((-0.5, 0.5)):
+                v = c + r @ Vector((sx * (d.length + extend), sy * w, sz * h))
+                v += Vector([self.rng.uniform(-w, w) * 0.05 for _ in range(3)])
+                col = tint(mix(colour, SILVER, 0.25 * (sz + 0.5)), ends[i] * (1.06 if sz > 0 else 0.9))
+                if moss: col = ground(col, (self.M @ v).z, self.rng.uniform(-0.3, 0.6), moss)
+                verts.append(v); cols.append(col)
+    faces = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)]
+    self.add(verts, faces[:4], cols)
+    for f in faces[4:]:   # end grain
+        self.add([verts[i] for i in f], [(0, 1, 2, 3)], [tint(cols[i], end) for i in f])
+
+
+Kit.plank = _plank
+Kit.batten = _batten
