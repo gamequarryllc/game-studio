@@ -6,7 +6,7 @@ namespace ShearSize.World
 {
     /// <summary>
     /// Meadow grass round the camera (art direction v1, section 2; critique v3, 3): tufts of three
-    /// cards fanning out from the root and bending over, 21 per m² close by thinning to 4 per m² out to 40 m, never under the sheep,
+    /// cards fanning out from the root and bending over, 21 per m² close by thinning to 4 per m² out to 40 m (the shader sinks them into the ground from 22 m on), never under the sheep,
     /// thinned on the trodden mud. Each 4 m tile is one mesh, so tiles off screen cost nothing;
     /// a tile's clumps are in a hashed order, so drawing fewer of them thins it evenly.
     /// </summary>

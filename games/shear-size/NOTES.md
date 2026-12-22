@@ -33,6 +33,9 @@ first-person, realistic hands-on incremental for newer iPhones.
 - CI downloads CC0 textures from Poly Haven (meadow grass and mud from the
   "terrain" category) into `Assets/ThirdParty/`, which is not committed. The sky is
   `Resources/Shaders/Sky.shader`, no download; its sun follows `WorldBuilder.SunForward`.
+- The meadow past the blades is `MeadowBake.shader` (tussocks and drifts of tone, drawn once) read by
+  `Meadow.shader`; `Grass.shader` tufts turn to `MEADOW_GREEN` (`Pasture.hlsl`) and sink before 39 m.
+  Change that colour in one place only, or the edge of the blades shows again.
 - The shadow map ends 80 m from the player, so the ground shades itself under the
   factory from the footprints in `Play/Factory.cs`: keep them in step with `buildings.py`.
 - CI runs EditMode tests, renders feel screenshots (`Editor/FeelCapture.cs`) and a
