@@ -32,7 +32,7 @@ namespace ShearSize.UI
             public Item Item;
             public RectTransform Root;
             public Image Bg; public RawImage Icon; public Text Letter, Name, Level, Desc, Price;
-            public Button Btn; public Image BtnImg; public Style.Pop Pop;
+            public Button Btn; public Image BtnImg, Lock; public Style.Pop Pop;
         }
 
         Hud hud;
@@ -57,7 +57,7 @@ namespace ShearSize.UI
         void Build()
         {
             root = Style.Stretch("Shop", hud.transform);
-            var dim = root.gameObject.AddComponent<Image>(); dim.color = new Color(0, 0, 0, 0.6f); dim.raycastTarget = true;
+            var dim = root.gameObject.AddComponent<Image>(); dim.color = new Color(0, 0, 0, 0.85f); dim.raycastTarget = true;
 
             var panel = Style.Rect("Panel", root, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760, 360));
             var bg = Style.PanelOn(panel, Style.PanelDeep); bg.raycastTarget = true;
@@ -147,7 +147,10 @@ namespace ShearSize.UI
             c.Desc.horizontalOverflow = HorizontalWrapMode.Wrap; c.Desc.resizeTextForBestFit = true; c.Desc.resizeTextMinSize = 8; c.Desc.resizeTextMaxSize = 12; c.Desc.verticalOverflow = VerticalWrapMode.Truncate;
             c.Btn = Style.Button("Price", c.Root, new Vector2(1, 0), new Vector2(-8 - 40, 5 + 14), new Vector2(80, 28), "", Style.Go, () => TryBuy(c), 15);
             c.BtnImg = c.Btn.GetComponent<Image>();
-            c.Price = Style.Text("Label", c.Btn.transform, 16, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 1), new Vector2(88, 22));
+            Style.Image("Coin", c.Btn.transform, new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(16, 16), Style.Coin, Color.white).raycastTarget = false;
+            c.Price = Style.Text("Label", c.Btn.transform, 16, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(8, 1), new Vector2(60, 22));
+            c.Lock = Style.Image("Lock", c.Root, new Vector2(0, 1), new Vector2(34 + 20, -40 - 20), new Vector2(22, 22), Style.Padlock, Style.Cream);
+            c.Lock.raycastTarget = false;
             c.Pop = c.Root.gameObject.AddComponent<Style.Pop>(); c.Pop.Peak = 1.06f;
             return c;
         }
@@ -188,7 +191,8 @@ namespace ShearSize.UI
                 bool can = locked == null && !owned && State.Coins >= cost;
                 c.Level.text = locked != null ? "LOCKED" : it.LevelText();
                 c.Desc.text = locked ?? it.Desc();
-                c.Icon.color = c.Icon.texture == null ? new Color(1, 1, 1, 0) : locked != null ? new Color(0.45f, 0.43f, 0.40f, 0.85f) : Color.white;
+                c.Icon.color = c.Icon.texture == null ? new Color(1, 1, 1, 0) : locked != null ? new Color(0.62f, 0.60f, 0.56f, 0.55f) : Color.white;
+                c.Lock.gameObject.SetActive(locked != null);
                 c.Name.color = locked != null ? Style.Muted : Style.Cream;
                 c.Bg.color = can ? new Color(0.30f, 0.69f, 0.31f, 0.16f) : locked != null ? new Color(1, 1, 1, 0.03f) : new Color(1, 1, 1, 0.07f);
                 c.Btn.gameObject.SetActive(!owned && locked == null);

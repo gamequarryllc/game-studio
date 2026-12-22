@@ -274,11 +274,18 @@ def render(name, build):
     cam.data.type = "ORTHO"; cam.data.ortho_scale = 2.25 if thin else 2.7
     d = Vector((2.4, -3.2, 2.2)); cam.location = d
     cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler(); sc.camera = cam
+    # Fit the frame to the object as the camera sees it (8% margin), so every icon fills its tile.
+    bpy.context.view_layer.update()
+    inv = cam.matrix_world.inverted(); ex = 0.0
+    for o in obs:
+        for v in o.data.vertices:
+            p = inv @ (o.matrix_world @ v.co); ex = max(ex, abs(p.x), abs(p.y))
+    if ex > 0: cam.data.ortho_scale = 2 * ex * 1.08
     key = bpy.data.objects.new("Key", bpy.data.lights.new("Key", "AREA")); sc.collection.objects.link(key)
     key.data.energy = 900; key.data.size = 3; key.location = (-2.5, -3.0, 4.0)
     key.rotation_euler = (-key.location).to_track_quat("-Z", "Y").to_euler()
     rim = bpy.data.objects.new("Rim", bpy.data.lights.new("Rim", "AREA")); sc.collection.objects.link(rim)
-    rim.data.energy = 500; rim.data.size = 2; rim.data.color = (1.0, 0.85, 0.65); rim.location = (2.5, 3.0, 2.5)
+    rim.data.energy = 1100; rim.data.size = 1.5; rim.data.color = (1.0, 0.85, 0.65); rim.location = (2.5, 3.0, 2.5)
     rim.rotation_euler = (-rim.location).to_track_quat("-Z", "Y").to_euler()
     sc.render.filepath = os.path.join(OUT, name + ".png")
     bpy.ops.render.render(write_still=True)

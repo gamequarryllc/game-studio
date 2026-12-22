@@ -33,7 +33,7 @@ namespace ShearSize.UI
 
         RectTransform safe, popups, stick, stickKnob, marker, prompt, goalCard, bagPanel, banner;
         Text coins, shornText, bagText, goalName, goalCost, goalAction, toolName, promptText, markerText, bannerText, badgeText;
-        Image shornFill, bagFill, goalFill, goalBg, reticle, badge, markerArrow;
+        Image shornFill, bagFill, goalFill, goalBg, reticle, reticleShade, badge, markerArrow;
         RawImage goalIcon, toolIcon;
         Style.Pop coinPop, bagShake;
         Style.Pulse shopPulse, goalPulse;
@@ -154,7 +154,9 @@ namespace ShearSize.UI
             toolName = Style.Text("Name", tool, 11, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0, 10), new Vector2(70, 14), Style.Muted);
 
             // The cutting reticle: a ring that fills in while cutting.
-            reticle = Style.Image("Reticle", transform, new Vector2(0.5f, 0.44f), Vector2.zero, new Vector2(18, 18), Style.Ring, new Color(1, 1, 1, 0.5f));
+            // A dark outline ring under it keeps it readable against bright wool.
+            reticleShade = Style.Image("ReticleShade", transform, new Vector2(0.5f, 0.44f), Vector2.zero, new Vector2(22, 22), Style.ThinRing, new Color(0, 0, 0, 0.45f));
+            reticle = Style.Image("Reticle", transform, new Vector2(0.5f, 0.44f), Vector2.zero, new Vector2(18, 18), Style.ThinRing, new Color(1, 1, 1, 0.5f));
 
             // The stick: shows where the thumb landed (a ghost at rest early on).
             stick = Style.Rect("Stick", transform, Vector2.zero, new Vector2(150, 110), new Vector2(112, 112));
@@ -269,7 +271,14 @@ namespace ShearSize.UI
             // Reticle: brighter and larger while cutting.
             float rs = Cutter.Cutting ? 26f : Cutter.HasTarget ? 20f : 14f;
             reticle.rectTransform.sizeDelta = Vector2.Lerp(reticle.rectTransform.sizeDelta, new Vector2(rs, rs), Application.isPlaying ? 1f - Mathf.Exp(-dt * 18f) : 1f);
-            reticle.color = Cutter.Cutting ? new Color(1, 1, 1, 0.95f) : Cutter.HasTarget ? new Color(1, 1, 1, 0.75f) : new Color(1, 1, 1, 0.35f);
+            reticle.color = Cutter.Cutting ? new Color(1, 1, 1, 0.95f) : Cutter.HasTarget ? new Color(1, 1, 1, 0.8f) : new Color(1, 1, 1, 0.55f);
+            reticleShade.rectTransform.sizeDelta = reticle.rectTransform.sizeDelta + new Vector2(4, 4);
+            reticleShade.color = new Color(0, 0, 0, reticle.color.a * 0.5f);
+
+            // A full-screen shop or pause hides the play HUD under it, so nothing ghosts through the dim.
+            bool menu = (Shop != null && Shop.IsOpen) || (Settings != null && Settings.IsOpen);
+            if (safe.gameObject.activeSelf == menu) safe.gameObject.SetActive(!menu);
+            reticle.enabled = reticleShade.enabled = !menu;
 
             UpdateStick(dt);
             UpdateMarker();
@@ -288,8 +297,8 @@ namespace ShearSize.UI
         void UpdateStick(float dt)
         {
             var scale = Mathf.Max(0.01f, (transform as RectTransform).localScale.x);
-            bool show = Input != null && !Input.Scripted && (Input.StickActive || State.PlaySeconds < 120);
-            stick.gameObject.SetActive(show && Application.isPlaying && !Shop.IsOpen);
+            bool show = Input != null && !Input.Scripted;
+            stick.gameObject.SetActive(show && Application.isPlaying && !Shop.IsOpen && !Settings.IsOpen);
             if (!show || Input == null) return;
             if (Input.StickActive)
             {
@@ -302,7 +311,7 @@ namespace ShearSize.UI
                 var safeMin = new Vector2(safe.anchorMin.x * Screen.width, safe.anchorMin.y * Screen.height) / scale;
                 stick.anchoredPosition = safeMin + new Vector2(120, 100);
                 stickKnob.anchoredPosition = Vector2.zero;
-                stick.GetComponent<Image>().color = new Color(1, 1, 1, 0.22f);
+                stick.GetComponent<Image>().color = new Color(1, 1, 1, State.PlaySeconds < 120 ? 0.22f : 0.12f);
             }
         }
 
