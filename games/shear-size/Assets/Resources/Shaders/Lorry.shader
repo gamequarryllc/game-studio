@@ -292,7 +292,9 @@ Shader "ShearSize/Lorry"
                 float a2 = max(0.0012, rough * rough * rough * rough), d = ndh * ndh * (a2 - 1.0) + 1.0;
                 float3 F0 = lerp(0.04, base, metal), F = F0 + (1.0 - F0) * pow(1.0 - ndv, 5.0) * (1.0 - rough * 0.8);
                 float3 spec = min(a2 / (3.14159 * d * d + 1e-5) * 0.25, 5.0) * F;
-                float3 col = base * (1.0 - metal) * (L.color * sun * ndl + SampleSH(n) * ao) + spec * L.color * ndl * sun;
+                // The sunlit meadow all round throws light back up into the shaded front.
+                float3 bounce = L.color * float3(0.070, 0.075, 0.042) * saturate(0.75 - 0.5 * n.y) * saturate(1.0 - dot(n, L.direction)) * ao;
+                float3 col = base * (1.0 - metal) * (L.color * sun * ndl + SampleSH(n) * ao + bounce) + spec * L.color * ndl * sun;
                 float3 R = reflect(-V, n);
                 // What is mirrored below the horizon is meadow, not the probe's sky; glass and chrome
                 // show a line of hills and trees along it.

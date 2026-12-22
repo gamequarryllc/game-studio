@@ -34,7 +34,7 @@ LITTER = (0.78, 0.68, 0.43, 0.96)      # straw lying out: golden-grey, darker th
 LITTER_DARK = (0.54, 0.46, 0.29, 0.97)
 LITTER_PALE = (0.88, 0.79, 0.54, 0.95)
 HAY = (0.58, 0.55, 0.34, 0.97)
-HESSIAN = (0.50, 0.43, 0.31, 0.98)
+HESSIAN = (0.455, 0.405, 0.31, 0.98)
 HESSIAN_DIRT = (0.29, 0.245, 0.175, 0.98)
 TWINE = (0.66, 0.58, 0.41, 0.95)
 WOOL = (0.88, 0.84, 0.74, 0.97)
@@ -273,8 +273,8 @@ def signpost(T, S, x, y, yaw):
     zm, half, tip, shoulder = 1.33, 0.16, 0.56, 0.36
     y_in, y_out = 0.04, 0.062
     def right(z): return shoulder + (tip - shoulder) * (1.0 - abs(z - zm) / half)
-    planks = ((-0.52, [1.17, 1.20, 1.25, 1.30, zm - 0.004]), (-0.50, [zm + 0.004, 1.36, 1.41, 1.46, 1.49]))
-    nu = 12
+    planks = ((-0.52, [1.17, 1.18, 1.20, 1.222, 1.244, 1.266, 1.288, 1.31, zm - 0.004]), (-0.50, [zm + 0.004, 1.35, 1.372, 1.394, 1.416, 1.438, 1.46, 1.48, 1.49]))
+    nu = 30
     for side in (1, -1):
         for pi, (x0, zs) in enumerate(planks):
             sd = 3.0 + pi * 7.0 + side * 2.0
@@ -284,10 +284,10 @@ def signpost(T, S, x, y, yaw):
             def colour(i, j):
                 p = node(i, j)
                 wood = grain(OAK, p.x, p.z, sd, 1.2)
-                flake = noise.noise(Vector((p.x * 6.0, p.z * 15.0, sd))) + 0.6 * noise.noise(Vector((p.x * 19.0, p.z * 37.0, sd + 4.0)))
-                edge = max(0.0, 1.0 - min(i, nu - i) / 1.5) + (0.8 if j in (0, len(zs) - 1) else 0.0)
+                flake = 0.55 * noise.noise(Vector((p.x * 7.0, p.z * 14.0, sd))) + 0.7 * noise.noise(Vector((p.x * 24.0, p.z * 45.0, sd + 4.0)))
+                edge = max(0.0, 1.0 - min(i, nu - i) / 2.5) + (0.8 if j in (0, len(zs) - 1) else 0.0)
                 wash = tint(PAINT, 0.84 + 0.2 * noise.noise(Vector((p.x * 3.0, p.z * 30.0, sd + 9.0))))
-                return mix(wood, wash, clamp(0.78 + 1.5 * flake - 0.55 * edge))
+                return mix(tint(wood, 1.25), wash, clamp(0.90 + 1.1 * flake - 0.55 * edge))
             fn = node if side < 0 else (lambda i, j, node=node: node(nu - i, j))
             cf = colour if side < 0 else (lambda i, j, colour=colour: colour(nu - i, j))
             S.sheet(fn, nu, len(zs) - 1, cf, double=False, smooth=False)
@@ -301,32 +301,45 @@ def signpost(T, S, x, y, yaw):
                 S.add(quad, [(3, 2, 1, 0) if side > 0 else (0, 1, 2, 3)], [dark, tint(dark, 1.2), tint(dark, 1.2), dark], False)
             back = [Vector((px, side * y_in, pz)) for px, pz in ring]
             S.add(back, [(0, 1, 2, 3) if side > 0 else (3, 2, 1, 0)], tint(OAK_DARK, 0.7), False)
-    # Letters: strokes of raddle laid on with a flat brush, uneven, on both faces.
-    glyphs = {"W": [((0, 1), (0.25, 0)), ((0.25, 0), (0.5, 0.62)), ((0.5, 0.62), (0.75, 0)), ((0.75, 0), (1, 1))],
-              "O": [((0.28, 0), (0.72, 0)), ((0.72, 0), (1, 0.3)), ((1, 0.3), (1, 0.7)), ((1, 0.7), (0.72, 1)), ((0.72, 1), (0.28, 1)),
-                    ((0.28, 1), (0, 0.7)), ((0, 0.7), (0, 0.3)), ((0, 0.3), (0.28, 0))],
-              "L": [((0, 1), (0, 0)), ((0, 0), (0.8, 0))]}
-    def stroke(side, a, b, wide=0.013):
-        """a, b: (u, z) on the face as its reader sees it, u running left to right."""
-        p0 = Vector((a[0] + rnd.uniform(-0.004, 0.004), 0, a[1])); p1 = Vector((b[0], 0, b[1] + rnd.uniform(-0.004, 0.004)))
-        d = (p1 - p0).normalized(); nrm = Vector((-d.z, 0, d.x))
-        p0 -= d * wide * 0.8; p1 += d * wide * 0.8
-        q = [p0 - nrm * wide, p1 - nrm * wide * rnd.uniform(0.75, 1.0), p1 + nrm * wide * rnd.uniform(0.75, 1.0), p0 + nrm * wide]
-        q = [Vector((v.x if side < 0 else -v.x, side * (y_out + 0.003), v.z)) for v in q]
-        order = (0, 1, 2, 3)
-        if (q[2] - q[0]).cross(q[3] - q[1]).y * side < 0: order = (3, 2, 1, 0)
-        k = rnd.uniform(0.85, 1.1)
-        S.add(q, [order], [tint(LETTER, k), tint(LETTER, k * rnd.uniform(0.9, 1.25)), tint(LETTER, k * rnd.uniform(0.9, 1.25)), tint(LETTER, k)], False)
+    # Letters: raddle laid on with a flat brush held at a slant, so the strokes swell and thin
+    # as they turn, load at the start and run dry at the end.
+    def brush(side, pts, wide=0.020, slant=0.6):
+        """pts: (u, z) along one stroke on the face as its reader sees it, u running left to right."""
+        path = []
+        for a, b in zip(pts, pts[1:]):
+            n = max(1, round(math.hypot(b[0] - a[0], b[1] - a[1]) / 0.016))
+            path += [(a[0] + (b[0] - a[0]) * q / n, a[1] + (b[1] - a[1]) * q / n) for q in range(n)]
+        path.append(pts[-1])
+        m = len(path) - 1; sd = rnd.uniform(0, 50); V, C, F = [], [], []
+        for q, (u, z) in enumerate(path):
+            (u0, z0), (u1, z1) = path[max(0, q - 1)], path[min(m, q + 1)]
+            l = math.hypot(u1 - u0, z1 - z0) or 1.0; du, dz = (u1 - u0) / l, (z1 - z0) / l
+            f = q / m
+            half = wide * (0.62 + 0.38 * abs(math.sin(math.atan2(dz, du) - slant))) * (0.80 if q in (0, m) else 1.0) * (1.06 - 0.16 * f)
+            for e in (-1, 0, 1):
+                w = half * e * (1.0 + 0.16 * noise.noise(Vector((q * 0.55, e * 3.0, sd))))
+                x = u - dz * w; V.append(Vector((x if side < 0 else -x, side * (y_out + 0.003), z + du * w)))
+                dry = clamp(1.5 * noise.noise(Vector((x * 9.0, z * 60.0, sd))) + 0.55 * f - 0.12)      # the grain shows through a dry brush
+                C.append(mix(tint(LETTER, 0.86 + 0.22 * (e != 0) + 0.25 * noise.noise(Vector((x * 20.0, z * 20.0, 1.0)))), PAINT, 0.5 * dry))
+        for q in range(m):
+            for e in (0, 1): F.append((q * 3 + e, q * 3 + e + 1, q * 3 + e + 4, q * 3 + e + 3))
+        a, b, c = V[F[0][0]], V[F[0][1]], V[F[0][2]]
+        if (b - a).cross(c - a).y * side < 0: F = [t[::-1] for t in F]
+        S.add(V, F, C, False)
+    ring = [(0.5 - 0.5 * math.sin(2 * math.pi * q / 18), 0.5 + 0.52 * math.cos(2 * math.pi * q / 18)) for q in range(20)]     # closed a little past where it began
+    glyphs = {"W": [[(0, 1), (0.27, 0)], [(0.27, 0), (0.5, 0.80)], [(0.5, 0.80), (0.73, 0)], [(0.73, 0), (1, 1.03)]],
+              "O": [ring], "L": [[(0, 1), (0.02, 0), (0.85, 0.03)]]}
     for side in (-1, 1):
-        pen = -0.46 if side < 0 else -0.19
-        for ch in "WOOL":
-            w, hgt = (0.16 if ch == "W" else 0.12), 0.19
-            for (a, b) in glyphs[ch]:
-                stroke(side, (pen + a[0] * w, 1.235 + a[1] * hgt), (pen + b[0] * w, 1.235 + b[1] * hgt))
-            pen += w + 0.045
+        pen = -0.465 if side < 0 else -0.205
+        for ci, ch in enumerate("WOOL"):
+            w, hgt = {"W": 0.19, "O": 0.135, "L": 0.10}[ch], 0.185 + 0.012 * math.sin(ci * 2.3)
+            z0 = 1.238 + 0.006 * math.sin(ci * 1.7 + 1.0)
+            for line in glyphs[ch]:
+                brush(side, [(pen + u * w, z0 + z * hgt) for u, z in line])
+            pen += w + 0.036
         s = 1 if side < 0 else -1      # the arrow runs on toward the board's point
-        stroke(side, (s * 0.25, zm), (s * 0.47, zm), 0.012)
-        for e in (-1, 1): stroke(side, (s * 0.48, zm), (s * 0.405, zm + e * 0.05), 0.011)
+        brush(side, [(s * 0.245, zm), (s * 0.36, zm + 0.004), (s * 0.475, zm)], 0.013, 1.2)
+        for e in (-1, 1): brush(side, [(s * 0.482, zm), (s * 0.405, zm + e * 0.052)], 0.013, 0.2 * e)
         for pz in (1.2, 1.46):
             S.box((0.0, side * (y_out + 0.002), pz), (0.016, 0.008, 0.016), colour=IRON)
             S.add([Vector((-0.006, side * (y_out + 0.001), pz)), Vector((0.006, side * (y_out + 0.001), pz)), Vector((0.004, side * (y_out + 0.001), pz - 0.07)), Vector((-0.004, side * (y_out + 0.001), pz - 0.07))],
@@ -410,14 +423,24 @@ def sack(S, W, x, y, yaw=0.0, h=0.82, r=0.26, tilt=(0, 0), z=0.0, open_top=False
     else:
         prof = [(0.0, 0.72), (0.035, 0.93), (0.11, 1.06), (0.22, 1.09), (0.35, 1.07), (0.53, 1.0), (0.72, 0.87),
                 (0.80, 0.70), (0.855, 0.45), (0.89, 0.27), (0.92, 0.31), (0.96, 0.47), (1.0, 0.58)]
+    # Twice as many rows below the neck, so the cloth can crease.
+    neck = 9 if open_top else 8
+    prof = [p for a, b in zip(prof[:neck], prof[1:neck + 1]) for p in (a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.006))] + prof[neck:]
     stripe = 1.25 + 0.5 * math.sin(seed * 1.3)
-    ths = [2 * math.pi * q / 20 for q in range(20) if abs(2 * math.pi * q / 20 - stripe) > 0.13]
+    ths = [2 * math.pi * q / 32 for q in range(32) if abs(2 * math.pi * q / 32 - stripe) > 0.11]
     ths = sorted(ths + [stripe - 0.085, stripe - 0.068, stripe + 0.068, stripe + 0.085]) + [2 * math.pi]
     nu, nv = len(ths) - 1, len(prof) - 1
     la = seed * 1.7
     def smooth(a, b, v):
         t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t)
     def pleat(th): return math.sin(5 * th + seed * 2.0 + 1.5 * math.sin(th + seed))
+    def crease(th, t):
+        """Slack cloth over soft wool: sharp slanting folds where the belly sags, 1 on a ridge, -1 in a fold."""
+        cx, sy = math.cos(th), math.sin(th)
+        bend = 1.6 * noise.noise(Vector((cx * 1.5 + seed, sy * 1.5, t * 2.0)))
+        a = 1.0 - 2.0 * abs(math.sin(t * 10.5 + 1.3 * math.sin(th * 2.0 + seed) + bend + seed)) ** 0.7
+        where = clamp(0.35 + 1.5 * noise.noise(Vector((cx * 1.9 + 7.0, sy * 1.9 + seed, t * 3.1))))
+        return -a * where * clamp(t / 0.08) * (1.0 - clamp((t - 0.62) / 0.2))
     def gather(t): return 0.0 if open_top else smooth(0.5, 0.86, t)
     def shape(th, t, pr):
         cx, sy = math.cos(th), math.sin(th)
@@ -428,7 +451,7 @@ def sack(S, W, x, y, yaw=0.0, h=0.82, r=0.26, tilt=(0, 0), z=0.0, open_top=False
         g = gather(t)
         fold = (0.14 + (0.1 if t > 0.9 else 0.0)) * g * pleat(th)
         if open_top and t > 0.8: fold = 0.035 * math.sin(7 * th + seed)
-        rr = r * pr * sup * (1.0 + ear + bulge * (1.0 - 0.6 * g) + fold)
+        rr = r * pr * sup * (1.0 + ear + bulge * (1.0 - 0.6 * g) + fold + 0.085 * crease(th, t))
         if th < 1e-6 or th > 2 * math.pi - 1e-6: rr += 0.007           # the side seam, oversewn
         lean = 0.065 * t * t - 0.035 * math.sin(math.pi * min(1.0, t / 0.7)) + (max(0.0, t - 0.86) * 0.32 if not open_top else 0.0)   # the belly sags one way, the neck flops the other
         pz = h * t
@@ -443,13 +466,14 @@ def sack(S, W, x, y, yaw=0.0, h=0.82, r=0.26, tilt=(0, 0), z=0.0, open_top=False
         c = tint(HESSIAN, k)
         g = gather(t); pl = pleat(th)
         c = tint(c, 1.0 - 0.38 * g * max(0.0, -pl) + 0.1 * g * max(0.0, pl))          # the folds hold their own shade
+        cr = crease(th, t); c = tint(c, 1.0 + (0.50 if cr < 0 else 0.12) * cr)
         if noise.noise(Vector((cx * 2.3 + 5.0, sy * 2.3, t * 4.0 + seed * 3.0))) > 0.28: c = mix(c, (0.33, 0.265, 0.17, 0.9), 0.4)   # lanolin
         if i in stripe_cols: c = mix(c, (0.20, 0.255, 0.36, 0.97), clamp(0.5 - 0.2 * g + 0.5 * noise.noise(Vector((seed, t * 6.0, 2.0)))))   # dyed in, and faded
         if i in (0, nu): c = tint(c, 0.68)
         wz = (S.M @ shape(th, t, pr)).z
         c = mix(c, HESSIAN_DIRT, clamp(1.0 - wz / 0.15) * 0.8)
         if not open_top and abs(t - 0.89) < 0.02: c = tint(c, 0.7)      # pinched under the twine
-        return tint(c, 0.5) if inside else c
+        return tint(c, 0.85) if inside else c
     w = nu + 1
     verts = [shape(ths[i], *prof[j]) for j in range(nv + 1) for i in range(w)]
     cols = [colour(i, j) for j in range(nv + 1) for i in range(w)]
@@ -457,7 +481,7 @@ def sack(S, W, x, y, yaw=0.0, h=0.82, r=0.26, tilt=(0, 0), z=0.0, open_top=False
     S.add(verts, faces, cols, True)
     # The frill above the tie is seen from inside too; on the open sack the rim is rolled
     # over and down, so there the same rows turned round are its outside.
-    j0 = 9
+    j0 = 9 + neck
     sub = [verts[j * w + i] for j in range(j0, nv + 1) for i in range(w)]
     subc = [colour(i, j, not open_top) for j in range(j0, nv + 1) for i in range(w)]
     S.add(sub, [((j + 1) * w + i, (j + 1) * w + i + 1, j * w + i + 1, j * w + i) for j in range(nv - j0) for i in range(nu)], subc, True)
@@ -505,7 +529,12 @@ def sack(S, W, x, y, yaw=0.0, h=0.82, r=0.26, tilt=(0, 0), z=0.0, open_top=False
             S.tube([kn + out * 0.01, kn + out * 0.045 + side * 0.03 - Vector((0, 0, 0.03)), kn + out * (0.075 + 0.02 * q) + side * 0.045 - Vector((0, 0, 0.1 + 0.04 * q))],
                    [0.006, 0.0055, 0.004], 3, [tint(TWINE, 0.8), TWINE, tint(TWINE, 1.1)], caps=False)
         # Wool crowding out of the neck, and through a split in the seam.
-        wool(shape(0.0, 0.95, 0.0), r * 0.36, 2, seed)
+        # A teased-out tuft: many small locks, dulled by the grease and the shade of the cloth.
+        for q in range(9):
+            a = seed + q * 2.4; d = r * 0.20 * math.sqrt(q / 9.0)
+            p = shape(0.0, 0.93, 0.0) + Vector((math.cos(a) * d, math.sin(a) * d, r * (0.10 - 0.02 * q / 3.0)))
+            kt = 0.62 + 0.05 * (q * 5 % 7)
+            W.blob(p, (r * 0.15, r * 0.055, r * 0.075), lambda i, j, kt=kt: tint(WOOL, kt * (0.75 + 0.3 * ((i + j) % 2))), rot=(0.5 * math.sin(q * 1.9), 0.6 * math.cos(q * 2.7), a), sides=5, rings=4, lump=0.28, seed=seed + q)
         if int(seed * 10) % 3 != 1:
             t = 0.4 + 0.1 * math.sin(seed)
             wool(shape(0.0, t, prf(t)) - Vector((0.02, 0, 0)), 0.07, 1, seed * 2.0, 6, 4)
