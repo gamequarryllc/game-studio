@@ -114,6 +114,18 @@ def model(*names):
     return f
 
 
+def lorry(name, rear, bales):
+    """A lorry with its wheels and load (the numbers lorry.py prints), turned as it parks."""
+    def f():
+        yaw = 20.0; c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        def put(part, x=0.0, y=0.0, z=0.0, turn=0.0): load(part, prop_colour, offset=(x * c + z * s, y, z * c - x * s), yaw=yaw + turn)
+        put(name)
+        for part, x, z in (("LorryWheelF", 1.70, 0.875), ("LorryWheelR", rear, 0.805)):
+            put(part, x, 0.432, z); put(part, x, 0.432, -z, 180.0)
+        for k in range(bales): put("Bale", -0.56 - 0.75 * k, 1.03, 0.0, 180.0 * (k % 2))
+    return f
+
+
 def sack():
     cloth = mat("hessian", "#B89A6A", 0.9, sheen=0.4)
     s = prim("sphere", (0, 0, 0.5), (0.55, 0.5, 0.6), cloth, segments=32, ring_count=16)
@@ -225,11 +237,11 @@ ICONS = {
     "tool7": tool("CombineA", "CombineB", (0, -2.2, 4.6)),
     "shop": tool("ShearsA", "ShearsB", spread=9),
     "carry0": pockets, "carry1": sack, "carry2": backpack, "carry3": wheelbarrow, "bag": sack,
-    "basket": model("Basket"), "baler": model("Baler"), "truck": model("Truck"),
+    "basket": model("Basket"), "baler": model("Baler"), "truck": lorry("LorrySmall", -1.45, 3),
     "carding": model("Carding"), "spinning": model("Spinning"), "loom": model("Loom"), "knitting": model("Knitting"),
     "chute": chute, "sweater": sweater,
     "whetstone": whetstone, "stitching": stitching, "boots": boots, "lanolin": lanolin, "contract": contract,
-    "press": press, "truck2": model("Truck"),
+    "press": press, "truck2": lorry("LorryLong", -2.62, 5),
     "sheepdog": sheepdog, "saddlebags": saddlebags, "baabot": model("BaaBot"), "botblades": botblades, "silo": silo,
 }
 
