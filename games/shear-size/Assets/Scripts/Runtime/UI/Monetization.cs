@@ -31,6 +31,8 @@ namespace ShearSize.UI
         Offers.Kind shown;
         bool busy;
 
+        public bool SheetOpen => sheet.gameObject.activeSelf;
+
         public static Monetization Create(Hud hud, GameState state, Offers offers)
         {
             var m = hud.gameObject.AddComponent<Monetization>();

@@ -109,6 +109,8 @@ namespace ShearSize.Play
         {
             State.CopyFrom(state);
             if (offers != null) Offers.CopyFrom(offers);
+            Offers.SeedIncome(State.SavedIncome);
+            State.LandInTransit();
             World.Field.Follow(feet, immediate: true);
             World.Field.ImportCut(cut);
             Player.Place(feet, yaw, pitch);
@@ -136,24 +138,63 @@ namespace ShearSize.Play
 
         float playClock;
 
-        /// <summary>The Baa-bots' haul from while the game was closed, offered on a card.</summary>
+        /// <summary>
+        /// Time spent away, closed or in the background: the Baa-bots' haul from it is offered on a
+        /// card. The time waits in the state until the card is collected, and is then taken off, so
+        /// it is paid once and only once.
+        /// </summary>
         public void WelcomeBack(double awaySeconds)
         {
-            double coins = State.AwayCoins(awaySeconds);
-            if (awaySeconds < 60 || coins < 1) return;
-            double income = Offers.IncomePerSecond;
-            bool doubleable = awaySeconds >= 300 && coins > 60 * income;
-            Shop.WelcomeBack(coins, (float)(awaySeconds / 60.0), State.SiloMinutes, doubleable, paid =>
+            if (awaySeconds < 60) return;
+            State.AwayPending = (int)System.Math.Min(State.AwayPending + awaySeconds, 1e8);
+        }
+
+        /// <summary>Shows the card for uncollected time away, once no other sheet is up.</summary>
+        void OfferAwayHaul()
+        {
+            int away = State.AwayPending;
+            if (away < 60 || Shop.SheetOpen) return;
+            double coins = State.AwayCoins(away);
+            if (coins < 1) { State.AwayPending = 0; return; }
+            bool doubleable = away >= 300 && coins > 60 * Offers.IncomePerSecond;
+            int sheep = State.Runs, silo = State.SiloMinutes * 60;
+            Shop.WelcomeBack(coins, away / 60f, State.SiloMinutes, doubleable, paid =>
             {
+                if (State.Runs != sheep) return; // a card left over from the last sheep
+                // Away again while the card was up: only what still fitted in the silo is left to pay.
+                int more = Mathf.Min(State.AwayPending, silo) - Mathf.Min(away, silo);
+                State.AwayPending = more >= 60 ? more : 0;
                 State.Coins += paid;
                 Shop.Granted?.Invoke(paid);
             });
+        }
+
+        System.DateTime pausedAt;
+
+        // Coming back from the background pays like a cold start. If the app is killed there instead,
+        // SaveGame's save on pause has the time, and the next launch pays from that.
+        void OnApplicationPause(bool paused)
+        {
+            var now = System.DateTime.UtcNow;
+            if (paused) { pausedAt = now; return; }
+            if (pausedAt == default) return;
+            double away = (now - pausedAt).TotalSeconds;
+            pausedAt = default;
+            WelcomeBack(away);
+        }
+
+        /// <summary>The ending's card again, for a player who chose to keep looking first.</summary>
+        public void OfferNextSheep()
+        {
+            if (State.SweaterDone) Ending.Begin(toCard: true);
         }
 
         /// <summary>"It grew back": a fresh woolly sheep, golden shears, back at the basket.</summary>
         public void NewGamePlus()
         {
             State.NewGamePlus();
+            Offers.SeedIncome(0);
+            Dogs.Clear(); Basket.Clear(); Chutes.Clear(); // nothing from the old sheep is still on its way
             World.Field.Regrow();
             Ending.TakeOff();
             Cutter.Carry = 0f;
@@ -164,12 +205,14 @@ namespace ShearSize.Play
         void Update()
         {
             if (State == null) return;
-            if (Ending.Playing) return;
+            var now = System.DateTime.Now;
+            int today = now.Year * 1000 + now.DayOfYear;
+            if (Ending.Playing) { Offers.Tick(0f, State, today, menuOpen: true); return; }
             playClock += Time.deltaTime;
             if (playClock >= 1f) { State.AddPlayTime((int)playClock); playClock -= (int)playClock; }
-            if (State.SweaterDone && !State.EndingSeen) { Ending.Begin(); return; }
-            var now = System.DateTime.Now;
-            Offers.Tick(Time.deltaTime, State, now.Year * 1000 + now.DayOfYear);
+            if (State.SweaterDone && (!State.EndingSeen || State.EndingUnanswered) && !Player.Riding) { Ending.Begin(toCard: State.EndingUnanswered); return; }
+            Offers.Tick(Time.deltaTime, State, today, Hud.Shop.IsOpen || Hud.Settings.IsOpen || Shop.SheetOpen);
+            OfferAwayHaul();
             // The economy drives the tool, the carry and the walk.
             Cutter.ToolIndex = State.Tool;
             Cutter.CarryCap = State.CarryCapacity;
