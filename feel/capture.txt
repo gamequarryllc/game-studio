@@ -1,12 +1,12 @@
 graphics: Metal Apple Paravirtual device
 wool in the fine window at start: 497363
 wool on the whole sheep: 5479260 (GameState.TotalWool 5475200)
-frame time, busy view, High, 1560x720: median 12.9 ms, best 11.2, worst 40.8 (Apple Paravirtual device)
-frame time, busy view, Medium, 1560x720: median 11.2 ms, best 10.2, worst 14.9 (Apple Paravirtual device)
-frame time, busy view, High without Life, 1560x720: median 12.1 ms, best 11.3, worst 74.6 (Apple Paravirtual device)
-frame time, flock view, High, 1560x720: median 11.8 ms, best 10.1, worst 69.7 (Apple Paravirtual device)
-frame time, flock view, Medium, 1560x720: median 9.2 ms, best 8.3, worst 16.0 (Apple Paravirtual device)
-frame time, flock view, High without Life, 1560x720: median 11.2 ms, best 9.7, worst 18.7 (Apple Paravirtual device)
+frame time, busy view, High, 1560x720: median 13.1 ms, best 12.5, worst 18.6 (Apple Paravirtual device)
+frame time, busy view, Medium, 1560x720: median 13.1 ms, best 11.0, worst 41.1 (Apple Paravirtual device)
+frame time, busy view, High without Life, 1560x720: median 14.0 ms, best 12.8, worst 32.5 (Apple Paravirtual device)
+frame time, flock view, High, 1560x720: median 11.9 ms, best 9.8, worst 33.9 (Apple Paravirtual device)
+frame time, flock view, Medium, 1560x720: median 10.9 ms, best 9.2, worst 48.7 (Apple Paravirtual device)
+frame time, flock view, High without Life, 1560x720: median 11.8 ms, best 9.8, worst 33.9 (Apple Paravirtual device)
 after 1 nail snips: removed 0.40 wool, depth left 0.372 m
 after 4 nail snips: removed 1.60 wool, depth left 0.239 m
 after 8 nail snips: removed 3.20 wool, depth left 0.086 m

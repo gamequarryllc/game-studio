@@ -1,2 +1,2 @@
 Feel screenshots of Shear Size, written by the Unity iOS workflow.
-Source commit: f54969c0d4477bd9aa2f57e3c8d798a4bb109733
+Source commit: 6945b26579f8fcc976ec7443a9badab741f2da11
