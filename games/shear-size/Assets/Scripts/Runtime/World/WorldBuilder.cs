@@ -58,7 +58,7 @@ namespace ShearSize.World
             Sun = sunGo.AddComponent<Light>();
             Sun.type = LightType.Directional;
             Sun.color = new Color(1f, 0.851f, 0.659f); // #FFD9A8
-            Sun.intensity = 2.2f;
+            Sun.intensity = 1.8f;
             Sun.shadows = LightShadows.Soft;
             Sun.shadowStrength = 0.8f;
             RenderSettings.sun = Sun;
@@ -119,8 +119,8 @@ namespace ShearSize.World
             for (int j = 0; j < segs; j++)
             {
                 int k = i * (segs + 1) + j;
-                tris.Add(k); tris.Add(k + segs + 1); tris.Add(k + 1);
-                tris.Add(k + 1); tris.Add(k + segs + 1); tris.Add(k + segs + 2);
+                tris.Add(k); tris.Add(k + 1); tris.Add(k + segs + 1);
+                tris.Add(k + 1); tris.Add(k + segs + 2); tris.Add(k + segs + 1);
             }
             var mesh = new Mesh { name = "Hills", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             mesh.SetVertices(verts); mesh.SetTriangles(tris, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds();

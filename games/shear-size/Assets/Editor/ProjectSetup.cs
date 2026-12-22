@@ -275,7 +275,7 @@ namespace ShearSize.EditorTools
             bloom.tint.Override(new Color(1f, 0.93f, 0.82f));
             var grade = profile.Add<ColorAdjustments>(true);
             grade.contrast.Override(18f);
-            grade.postExposure.Override(0.3f);
+            grade.postExposure.Override(-0.15f); // the fleece is near white: keep it off the shoulder of the curve
             grade.saturation.Override(12f);
             grade.colorFilter.Override(new Color(1f, 0.957f, 0.902f)); // #FFF4E6
             var wb = profile.Add<WhiteBalance>(true);

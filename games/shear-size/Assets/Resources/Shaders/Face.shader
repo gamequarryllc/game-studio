@@ -92,7 +92,9 @@ Shader "ShearSize/Face"
                 col += rim * (0.25 * black + 0.05) * float3(0.26, 0.24, 0.22) * occlusion;
                 // Damp nose: a tight highlight on the muzzle cavity surroundings.
                 float3 H = normalize(L.direction + V);
-                col += pow(saturate(dot(n, H)), 80.0) * 0.25 * black * L.color * L.shadowAttenuation * (1.0 - w);
+                // Damp nose: only near the nostrils and lips (the cavity mask), not over the whole face.
+                float damp = saturate(cav * 2.0);
+                col += pow(saturate(dot(n, H)), 60.0) * 0.18 * damp * black * L.color * L.shadowAttenuation * (1.0 - w);
                 // Ears glow when the sun shines through them.
                 float through = pow(saturate(dot(V, -L.direction)), 3.0) * saturate(-ndl + 0.3);
                 col += _EarGlow.rgb * through * ear * L.color * 0.12;
