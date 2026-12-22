@@ -1,215 +1,325 @@
-"""An ordinary ewe for the grazing flock (Life.cs), about 0.95 m to the top of the back.
+"""An ordinary ewe for the grazing flock (World/Flock.cs), 0.83 m to the top of her back in full wool.
 
-Run headless:  python3 flocksheep.py [out-dir] [--render]
-Writes FlockSheep.bytes (lumpy cream fleece body, tail and four dark legs; origin on the
-ground under the middle of the body) and FlockSheepHead.bytes (woolly neck, dark Suffolk
-face, ears and eyes; origin at the neck pivot, which Life.cs puts at HeadPivot below and
-pitches down about 75 degrees to graze). Sheep frame: +Y forward (Unity +z), Z up.
-Vertex colour RGB is the albedo (sRGB) and A the roughness, for Prop.shader (with _Grain 0).
-With --render it also renders /tmp/life/flocksheep.png: three ewes, grazing, walking, looking up.
+Run headless:  blender --background --factory-startup --python flocksheep.py -- [out-dir]
+Writes Ewe.bytes (near), EweFar.bytes (beyond about 30 m) and EweRig.bytes (the skeleton both
+share, how each vertex follows it, and how much sky each vertex sees; read by EweRig.cs).
+
+She is the giant's breed: white fleece, black face, ears and legs, a cap of wool over the poll.
+Proportions are matched to photographs of black-faced ewes in the field: a deep barrel two
+thirds of her height, a level back, wool down to the knees and hocks, thin cannons, two claws to
+a foot, a roman nose, eyes at the sides and ears held out sideways. The fleece and the face are
+distance fields meshed with OpenVDB, and staples of wool swell the fleece, so its outline is
+lumpy too. Ewe.shader adds the locks and, close by, two thin shells of loose wool.
+
+Blender axes: +Y forward (Unity +z), Z up, origin on the ground under the middle of the body.
+Vertex colour: rgb sRGB albedo, a = what it is: wool 0.95, hair 0.7, hoof 0.55, nose 0.4, eye 0.1.
 """
 import math, os, struct, sys
+import numpy as np
 import bpy, bmesh
-from mathutils import Vector, Matrix, noise
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import meshbytes
+from dog import cone, fold, surface, gradient
+from gloveskin import smooth, smin, fbm
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-MODELS = os.path.join(HERE, "..", "..", "Assets", "Resources", "Models")
+HEAD_PITCH = math.radians(36)           # how far the nose hangs in the standing pose
+HEAD_SIZE = 1.12
+POLL = np.array([0, .570, .800])
+C, S = math.cos(HEAD_PITCH), math.sin(HEAD_PITCH)
 
-HEAD_PIVOT = Vector((0.0, 0.45, 0.48))  # keep in step with Life.HeadPivot (Unity x, y, z = 0, 0.48, 0.45)
-FLEECE = (0.80, 0.77, 0.70)
-FLEECE_DIRTY = (0.60, 0.53, 0.42)
-FACE = (0.105, 0.088, 0.078)
-NOSE = (0.045, 0.040, 0.038)
-HOOF = (0.06, 0.055, 0.05)
+def out_of_head(p):                     # the head's own frame: +y to the nose, z up from the poll
+    p = np.asarray(p, float) * HEAD_SIZE; return np.stack([p[..., 0], POLL[1] + p[..., 1] * C + p[..., 2] * S, POLL[2] - p[..., 1] * S + p[..., 2] * C], -1)
+def into_head(p):
+    y, z = p[..., 1] - POLL[1], p[..., 2] - POLL[2]; return np.stack([p[..., 0], y * C - z * S, y * S + z * C], -1) / HEAD_SIZE
 
+# name, parent, pivot, tip. Legs: joints in the order the leg hangs, then the toe on the ground.
+# Flock.cs solves the legs from these: nothing else holds their lengths.
+FORE = [(.098, .335, .585), (.098, .240, .455), (.098, .275, .262), (.098, .270, .085), (.098, .335, 0)]
+HIND = [(.104, -.300, .655), (.104, -.210, .470), (.104, -.405, .295), (.104, -.374, .085), (.104, -.309, 0)]
+BONES = [("body", -1, (0, 0, .60), (0, .3, .60)), ("neck", 0, (0, .300, .655), (0, .440, .730)), ("crest", 1, (0, .440, .730), tuple(POLL)),
+         ("head", 2, tuple(POLL), tuple(out_of_head((0, .270, -.075)))), ("jaw", 3, tuple(out_of_head((0, .045, -.045))), tuple(out_of_head((0, .24, -.080)))),
+         ("ear+", 3, tuple(out_of_head((.050, .034, .026))), tuple(out_of_head((.175, -.010, .016)))), ("ear-", 3, tuple(out_of_head((-.050, .034, .026))), tuple(out_of_head((-.175, -.010, .016)))),
+         ("tail", 0, (0, -.520, .720), (0, -.585, .50))]
+LEGS = []
+for joints in (FORE, HIND):
+    for side in (1, -1):
+        j = [np.array(q) * (side, 1, 1) for q in joints]; first = len(BONES); LEGS.append((first, j, side))
+        for k in range(4): BONES.append((f"leg{first}.{k}", 0 if k == 0 else first + k - 1, tuple(j[k]), tuple(j[k + 1])))
+BODY, NECK, CREST, HEAD, JAW, EAR, TAIL = 0, 1, 2, 3, 4, 5, 7
 
-def lumps(p):
-    """Billowy fleece: clumps a hand across with smaller locks on them, 0..1."""
-    big = 1.0 - abs(noise.noise(p * 7.0 + Vector((3.1, 7.7, 1.3))))
-    small = 1.0 - abs(noise.noise(p * 19.0 + Vector((9.2, 1.4, 5.5))))
-    return 0.65 * big + 0.35 * small
+# ---- shapes ----
 
+def barrel(p):
+    d = cone(p, (0, .265, .580), (0, 0, .568), .220, .242, .95)
+    d = smin(d, cone(p, (0, 0, .568), (0, -.325, .605), .242, .212, .98), .05)
+    d = smin(d, cone(p, (0, .335, .520), (0, .345, .470), .155, .115, 1.0), .06)         # brisket
+    return -smin(-d, -(p[:, 2] - .826), .045)                                             # a level back
 
-def mix(a, b, t):
-    t = max(0.0, min(1.0, t))
-    return tuple(x + (y - x) * t for x, y in zip(a, b))
+NECKLINE = [((0, .300, .650), .168), ((0, .430, .720), .126), ((0, .525, .785), .092), ((0, .553, .803), .078)]
+def neck(p):
+    d = np.full(len(p), 1e9)
+    for (a, ra), (b, rb) in zip(NECKLINE, NECKLINE[1:]): d = smin(d, cone(p, a, b, ra, rb, .92), .03)
+    return d
 
+def cap(p):
+    """Wool over the poll, between the ears and down on to the forehead, and a ruff behind the cheeks."""
+    q = into_head(p); m = fold(q)
+    d = cone(q, (0, -.026, .020), (0, .062, .050), .068, .033, 1.0)
+    return smin(d, cone(m, (.026, -.026, .0), (.022, -.020, -.055), .056, .042), .03) * HEAD_SIZE
 
-def fleece_colour(p, n):
-    l = lumps(p)
-    c = tuple(x * (0.80 + 0.26 * l) for x in FLEECE)          # hollows between clumps darker
-    tone = noise.noise(p * 2.3 + Vector((4.0, 2.0, 8.0)))
-    c = tuple(x * (1.0 + 0.05 * tone) for x in c)
-    under = (0.50 - p.z) / 0.2 + max(0.0, -n.z) * 0.5         # belly and dags pick up dirt
-    rear = max(0.0, (-p.y - 0.45) / 0.15) * max(0.0, (0.62 - p.z) / 0.2)
-    c = mix(c, FLEECE_DIRTY, max(under, rear) * 0.8)
-    return (*c, 0.95)
+def limb(p, k):
+    m = fold(p)
+    if k == 0:
+        d = cone(m, (.112, .310, .560), (.100, .255, .430), .115, .074)
+        return smin(d, cone(m, (.100, .255, .430), (.098, .273, .300), .070, .0365), .03)
+    d = cone(m, (.105, -.300, .600), (.118, -.245, .470), .165, .112)
+    return smin(d, cone(m, (.114, -.262, .455), (.104, -.392, .330), .096, .0465), .05)
 
+def tail(p): return smin(cone(p, (0, -.505, .730), (0, -.572, .640), .052, .052, .9), cone(p, (0, -.572, .640), (0, -.588, .520), .052, .034, .9), .02)
 
-LEGS = [(0.16, 0.33), (-0.16, 0.33), (0.15, -0.36), (-0.15, -0.36)]
+_r = np.random.RandomState(9); _JIT = _r.rand(24, 24, 24, 3)
+def staples(p, size):
+    """Tight rounded staples of wool with partings between them, 0..1."""
+    q = p / size; b = np.floor(q).astype(int); best = np.full(len(p), 9.0)
+    for i in (-1, 0, 1):
+        for j in (-1, 0, 1):
+            for k in (-1, 0, 1):
+                c = b + (i, j, k); w = c % 24
+                best = np.minimum(best, ((q - c - .1 - .8 * _JIT[w[:, 0], w[:, 1], w[:, 2]]) ** 2).sum(1))
+    return np.clip(1 - best / .75, 0, 1)
 
+def smooth_wool(p):
+    d = smin(barrel(p), neck(p), .06)
+    d = smin(d, limb(p, 0), .035); d = smin(d, limb(p, 1), .05)
+    return smin(smin(d, tail(p), .012), cap(p), .035)
 
-def tube(bm, x, y, rings, segs=7):
-    """A leg: rings of (height, radius) round a vertical axis, closed at the bottom."""
-    loops = []
-    for z, r in rings:
-        loops.append([bm.verts.new((x + r * math.cos(a), y + r * math.sin(a), z))
-                      for a in (2 * math.pi * k / segs for k in range(segs))])
-    for lo, hi in zip(loops, loops[1:]):
-        for k in range(segs):
-            bm.faces.new((lo[k], lo[(k + 1) % segs], hi[(k + 1) % segs], hi[k]))
-    bm.faces.new(list(reversed(loops[0])))
+def wool(p):
+    d = smooth_wool(p); near = np.abs(d) < .05; q = p[near]
+    # staples hang: a little longer down the side than across; broad folds under them
+    s = .65 * staples(q * (1, 1, .75), .072) + .35 * staples(q * (1, 1, .8) + 3.3, .040)
+    thin = .35 + .65 * smooth(.30, .44, q[:, 2]) * smooth(.045, .13, np.linalg.norm(q - out_of_head((0, .08, .03)), axis=1))
+    d = d.copy(); d[near] -= ((s - .42) * .042 + (fbm(q * 7 + 3, 2) - .5) * .026) * thin
+    return d
 
+EYE = np.array([.0525, .116, .010])
+def face(p):
+    q = into_head(p); m = fold(q)
+    d = cone(q, (0, .020, .002), (0, .105, .004), .062, .057, 1.0)
+    d = smin(d, cone(q, (0, .105, .010), (0, .175, -.008), .050, .0425, .92), .025)     # the roman nose
+    d = smin(d, cone(q, (0, .175, -.008), (0, .245, -.036), .0425, .031, .95), .02)
+    d = smin(d, cone(q, (0, .238, -.044), (0, .262, -.052), .034, .027, 1.12), .012)     # muzzle
+    d = smin(d, cone(q, (0, .060, -.060), (0, .225, -.071), .040, .0215, .80), .022)     # jaw
+    d = smin(d, cone(m, (.026, .055, -.038), (.021, .105, -.042), .042, .034), .02)      # cheeks
+    d = smin(d, cone(m, (.043, .090, .030), (.042, .128, .027), .0180, .0135), .012)      # brow
+    e = np.linalg.norm(m - EYE, axis=1); d = d + .0045 * smooth(.019, .007, e)             # the eye's hollow
+    n = np.linalg.norm((m - (.0125, .283, -.038)) * (1, 1, 1.6), axis=1); d = d + .008 * smooth(.011, .003, n)  # nostril
+    line = mouth(q); return (d + .0045 * smooth(.0045, .0005, np.abs(line)) * smooth(.150, .175, q[:, 1])) * HEAD_SIZE
+def mouth(q): return q[:, 2] + .067 + .10 * np.clip(.262 - q[:, 1], 0, 1) * -.55 - .012 * smooth(.20, .15, q[:, 1])
 
-def body(out):
-    bm = bmesh.new()
-    # The barrel: an icosphere pushed into a ewe's shape, then lumped along its normals.
-    ico = bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1.0)
-    centre = Vector((0.0, -0.02, 0.645))
-    for v in ico["verts"]:
-        u = v.co.normalized()
-        s = Vector([math.copysign(abs(c) ** 0.80, c) for c in u])  # squarer than an egg: a level back, straight sides
-        rx = 0.275 * (1.0 + 0.06 * -u.y)                       # broader over the hips
-        ry = 0.56
-        rz = 0.255 * (0.93 if u.z > 0 else 1.0)                 # a flatter back
-        q = Vector((s.x * rx, s.y * ry, s.z * rz))
-        q.z += 0.04 * max(0.0, u.y) * (1.0 - abs(u.z))         # deep chest
-        p = centre + q
-        normal = Vector((u.x / rx, u.y / ry, u.z / rz)).normalized()
-        v.co = p + normal * (0.11 * (lumps(p) - 0.55))
-    # Short docked tail, woolly.
-    tail = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
-    for v in tail["verts"]:
-        u = v.co.normalized()
-        p = Vector((0.0, -0.58, 0.66)) + Vector((u.x * 0.07, u.y * 0.08, u.z * 0.11))
-        v.co = p + u * 0.02 * (lumps(p) - 0.5)
-    # Legs: thin and dark, knees a touch thicker, tops hidden in the fleece.
-    for lx, ly in LEGS:
-        tube(bm, lx, ly, [(0.0, 0.026), (0.05, 0.024), (0.16, 0.022), (0.24, 0.032), (0.33, 0.03), (0.48, 0.05)])
-    me = bpy.data.meshes.new("FlockSheep"); bm.to_mesh(me); bm.free()
-    for poly in me.polygons: poly.use_smooth = True
-    ob = bpy.data.objects.new("FlockSheep", me); bpy.context.collection.objects.link(ob)
+# ---- which bone carries what ----
 
-    def colour(p, n):
-        for lx, ly in LEGS:
-            if (p.x - lx) ** 2 + (p.y - ly) ** 2 < 0.06 ** 2 and p.z < 0.44:
-                return (*HOOF, 0.55) if p.z < 0.06 else (*FACE, 0.8)
-        return fleece_colour(p, n)
-    nv, nt = meshbytes.write(ob, os.path.join(out, "FlockSheep.bytes"), colour)
-    print(f"[flocksheep] FlockSheep: {nv} verts, {nt} tris")
-    return nt
+def pack(W):
+    top = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, top, 1); w /= w.sum(1, keepdims=True)
+    b = np.round(w * 255).astype(int); b[:, 0] += 255 - b.sum(1); return top, b
 
+def past(p, joint, before, after, r):
+    """0 before a joint, 1 beyond it, easing over r metres either side."""
+    a = np.asarray(joint) - before; a /= np.linalg.norm(a); b = np.asarray(after) - joint; b /= np.linalg.norm(b); d = a + b; d /= np.linalg.norm(d)
+    return smooth(-r, r, (p - joint) @ d)
 
-def head(out):
-    """Neck and head about the neck pivot, at rest looking ahead and a little down."""
-    spine = [(0, -0.10, 0.02), (0, 0.0, 0.0), (0, 0.07, 0.15), (0, 0.14, 0.28), (0, 0.25, 0.28), (0, 0.35, 0.20), (0, 0.43, 0.12)]
-    radii = [(0.16, 0.16), (0.15, 0.15), (0.125, 0.125), (0.095, 0.10), (0.072, 0.082), (0.056, 0.068), (0.04, 0.048)]
-    verts = list(spine); edges = [(i, i + 1) for i in range(len(spine) - 1)]
-    for sx in (-1, 1):  # ears, out sideways and a little down, as a Suffolk carries them
-        b = len(verts)
-        verts += [(sx * 0.07, 0.20, 0.33), (sx * 0.15, 0.19, 0.30), (sx * 0.21, 0.20, 0.27)]
-        radii += [(0.02, 0.012), (0.035, 0.01), (0.015, 0.006)]
-        edges += [(4, b), (b, b + 1), (b + 1, b + 2)]
-    me = bpy.data.meshes.new("FlockSheepHead"); me.from_pydata(verts, edges, []); me.update()
-    ob = bpy.data.objects.new("FlockSheepHead", me); bpy.context.collection.objects.link(ob)
-    sk = ob.modifiers.new("skin", "SKIN"); sk.use_smooth_shade = True
-    for i, r in enumerate(radii): me.skin_vertices[0].data[i].radius = r
-    me.skin_vertices[0].data[0].use_root = True
-    sub = ob.modifiers.new("sub", "SUBSURF"); sub.levels = 1; sub.render_levels = 1
-    sm = ob.modifiers.new("smooth", "SMOOTH"); sm.factor = 0.4; sm.iterations = 3
-    # Bake the modifiers, then lump the woolly neck and add the eyes.
-    dg = bpy.context.evaluated_depsgraph_get()
-    bm = bmesh.new(); bm.from_mesh(ob.evaluated_get(dg).to_mesh()); bm.normal_update()
-    for v in bm.verts:
-        if woolly(v.co):
-            v.co += v.normal * 0.035 * (lumps(v.co + HEAD_PIVOT) - 0.35)
-    for sx in (-1, 1):
-        bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=5, radius=0.016,
-                                  matrix=Matrix.Translation((sx * 0.06, 0.28, 0.285)))
-    me2 = bpy.data.meshes.new("FlockSheepHead2"); bm.to_mesh(me2); bm.free()
-    for poly in me2.polygons: poly.use_smooth = True
-    ob2 = bpy.data.objects.new("FlockSheepHead2", me2); bpy.context.collection.objects.link(ob2)
-    bpy.data.objects.remove(ob)
+def along_leg(p, leg, r):
+    first, j, side = leg; w = np.zeros((len(p), 4)); w[:, 0] = 1
+    for k in range(1, 4):
+        t = past(p, j[k], j[k - 1], j[k + 1], r[k - 1]); w[:, k] = w[:, k - 1] * t; w[:, k - 1] *= 1 - t
+    return w
 
-    def colour(p, n):
-        if abs(abs(p.x) - 0.06) < 0.02 and abs(p.y - 0.28) < 0.02 and abs(p.z - 0.285) < 0.02:
-            return (0.03, 0.025, 0.02, 0.12)                    # wet dark eye
-        if woolly(p):
-            return fleece_colour(p + HEAD_PIVOT, n)
-        if p.y > 0.43: return (*NOSE, 0.4)
-        return (*FACE, 0.7)
-    nv, nt = meshbytes.write(ob2, os.path.join(out, "FlockSheepHead.bytes"), colour)
-    print(f"[flocksheep] FlockSheepHead: {nv} verts, {nt} tris")
-    return nt
+def follow_wool(p):
+    W = np.zeros((len(p), len(BONES))); W[:, BODY] = 1
+    def take(share, bones):
+        W[:] *= (1 - share)[:, None]
+        for b, w in bones: W[:, b] += share * w
+    db = barrel(p)
+    n1 = smooth(-.08, .10, (p - BONES[NECK][2]) @ (.88 * np.array([0, 1, 0]) + .47 * np.array([0, 0, 1]))) * smooth(-.05, .05, db - np.minimum(neck(p), cap(p)))
+    n2 = past(p, np.array(BONES[CREST][2]), np.array(BONES[NECK][2]), POLL, .06)
+    n3 = np.maximum(past(p, POLL, np.array(BONES[CREST][2]), out_of_head((0, .1, 0)), .045), smooth(-.02, .012, neck(p) - cap(p)))
+    take(n1, [(NECK, 1 - n2), (CREST, n2 * (1 - n3)), (HEAD, n2 * n3)])
+    for leg in LEGS:
+        share = smooth(-.055, .060, np.minimum(db, neck(p)) - limb(p, 0 if leg[1][0][1] > 0 else 1)) * smooth(-.02, .03, p[:, 0] * leg[2])
+        w = along_leg(p, leg, (.07, .045, .03)); take(share, [(leg[0] + k, w[:, k]) for k in range(4)])
+    take(smooth(-.02, .02, smin(db, limb(p, 1), .03) - tail(p)) * smooth(-.49, -.53, p[:, 1]), [(TAIL, 1)])
+    return pack(W)
 
+# ---- colours ----
 
-def woolly(p):
-    """The neck and a cap of wool over the poll; the face and ears are bare."""
-    if abs(p.x) > 0.09 and p.y > 0.15: return False             # ears
-    return p.y < 0.12 or (p.y < 0.24 and p.z > 0.31)
+FLEECE, DINGY = np.array([.850, .828, .772]), np.array([.72, .675, .59])
+HAIR, BROWN, NOSE, HOOF = np.array([.078, .073, .073]), np.array([.116, .099, .089]), np.array([.135, .125, .125]), np.array([.155, .140, .122])
 
+def fleece_colour(p):
+    # Only a little darker low down and behind; hollows are shaded, not painted.
+    dirt = .55 * smooth(.42, .28, p[:, 2]) + .25 * smooth(-.44, -.56, p[:, 1]) * smooth(.62, .45, p[:, 2])
+    tone = 1 + (fbm(p * 3.1 + 5, 2) - .5) * .06
+    return np.c_[(FLEECE * (1 - dirt[:, None]) + DINGY * dirt[:, None]) * tone[:, None], np.full(len(p), .95)]
 
-def load(path, name):
-    data = open(path, "rb").read(); nv, ni = struct.unpack_from("<ii", data, 0); o = 8
-    verts, cols = [], []
-    for i in range(nv):
-        x, y, z, nx, ny, nz, r, g, b, a = struct.unpack_from("<6f4B", data, o); o += 28
-        verts.append((x, z, y)); cols.append(((r / 255) ** 2.2, (g / 255) ** 2.2, (b / 255) ** 2.2, a / 255))
-    idx = struct.unpack_from("<%di" % ni, data, o)
-    faces = [(idx[i], idx[i + 2], idx[i + 1]) for i in range(0, ni, 3)]
-    me = bpy.data.meshes.new(name); me.from_pydata(verts, [], faces); me.update()
-    for poly in me.polygons: poly.use_smooth = True
-    attr = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
-    for i, c in enumerate(cols): attr.data[i].color = c
-    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; p = nt.nodes["Principled BSDF"]
-    vc = nt.nodes.new("ShaderNodeVertexColor"); vc.layer_name = "Col"
-    nt.links.new(vc.outputs["Color"], p.inputs["Base Color"]); nt.links.new(vc.outputs["Alpha"], p.inputs["Roughness"])
-    me.materials.append(m)
-    return me
+def face_colour(p):
+    q = into_head(p); m = fold(q); k = np.clip((fbm(p * (60, 30, 60)) - .3) * 1.3, 0, 1)[:, None] * .55
+    c = HAIR * (1 - k) + BROWN * k; a = np.full(len(p), .7)
+    pad = smooth(.264, .272, q[:, 1] + .25 * (q[:, 2] + .045)) * smooth(-.066, -.058, q[:, 2])
+    c = c * (1 - pad[:, None]) + NOSE * pad[:, None]; a -= .3 * pad
+    grey = smooth(.225, .262, q[:, 1])[:, None] * .35 * (1 - pad[:, None]); c = c * (1 - grey) + np.array([.24, .215, .20]) * grey      # paler hairs round the lips
+    dark = np.maximum(smooth(.010, .004, np.linalg.norm((m - (.0125, .281, -.038)) * (1, 1, 1.6), axis=1)), smooth(.004, .001, np.abs(mouth(q))) * smooth(.155, .18, q[:, 1]))
+    dark = np.maximum(dark, smooth(.019, .014, np.linalg.norm(m - EYE, axis=1)) * .7)
+    return np.c_[c * (1 - .75 * dark[:, None]), a]
 
+# ---- the parts made vertex by vertex ----
 
-def render(out):
+class Parts:
+    def __init__(self): self.P, self.N, self.C, self.T, self.I, self.W, self.n = [], [], [], [], [], [], 0
+    def add(self, p, n, c, t, i, w):
+        self.P.append(np.asarray(p, float)); self.N.append(np.asarray(n, float)); self.C.append(np.asarray(c, float)); self.T.append(np.asarray(t, int).reshape(-1, 3) + self.n)
+        self.I.append(i); self.W.append(w); self.n += len(p)
+    def shell(self, p, t, colour, weights, out=None):
+        """A closed little shape: outward faces and smooth normals from the faces themselves."""
+        p = np.asarray(p, float); t = np.asarray(t, int).reshape(-1, 3); g = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
+        away = p[t].mean(1) - (p.mean(0) if out is None else out(p[t].mean(1)))
+        flip = (g * away).sum(1) < 0; t[flip] = t[flip][:, ::-1]; g[flip] *= -1
+        n = np.zeros_like(p); [np.add.at(n, t[:, k], g) for k in range(3)]
+        self.add(p, n / np.maximum(1e-12, np.linalg.norm(n, axis=1, keepdims=True)), colour, t, *weights)
+
+# y, z, half width, half depth, down the leg from inside the wool to the crown of the hoof.
+FORE_RINGS = [(.264, .350, .022, .026), (.274, .296, .0265, .0305), (.279, .262, .0315, .0360), (.272, .228, .0255, .0295), (.269, .170, .0198, .0250), (.268, .112, .0208, .0265),
+              (.266, .084, .0245, .0300), (.284, .056, .0205, .0235), (.297, .036, .0265, .0320)]
+HIND_RINGS = [(-.380, .375, .022, .028), (-.400, .324, .0265, .0360), (-.407, .292, .0290, .0410), (-.396, .250, .0240, .0325), (-.387, .185, .0198, .0260), (-.377, .114, .0208, .0268),
+              (-.378, .084, .0245, .0300), (-.360, .056, .0205, .0235), (-.347, .036, .0265, .0320)]
+
+def legs(parts, far):
+    for leg in LEGS:
+        first, j, side = leg; rings = FORE_RINGS if j[0][1] > 0 else HIND_RINGS; toe = j[4][1]
+        if far: rings = [rings[k] for k in (0, 2, 4, 8)]
+        seg = 4 if far else 8; a = np.arange(seg) * 2 * math.pi / seg + (math.pi / 4 if far else math.pi / 8)
+        p = np.array([(j[0][0] + rx * math.cos(t), y + ry * math.sin(t), z) for y, z, rx, ry in rings for t in a])
+        t = [q for r in range(len(rings) - 1) for k in range(seg) for q in ((r * seg + k, r * seg + (k + 1) % seg, (r + 1) * seg + k), (r * seg + (k + 1) % seg, (r + 1) * seg + (k + 1) % seg, (r + 1) * seg + k))]
+        k = np.clip((fbm(p * (50, 50, 22)) - .3) * 1.3, 0, 1)[:, None] * .5; col = np.c_[HAIR * (1 - k) + BROWN * k, np.full(len(p), .7)]
+        mid = lambda c: np.stack([np.full(len(c), j[0][0]), np.interp(-c[:, 2], [-r[1] for r in rings], [r[0] for r in rings]), c[:, 2]], 1)
+        def weights(p):
+            W = np.zeros((len(p), len(BONES))); W[:, first:first + 4] = along_leg(p, leg, (.05, .022, .016)); return pack(W)
+        parts.shell(p, t, col, weights(p), mid)
+        # Two claws, pointed at the toe, a narrow cleft between them.
+        for s in ((0,) if far else (-1, 1)):
+            x = j[0][0] + s * .0145; w = .029 if far else .0135
+            top = [(x + w * cx, toe - .038 + .033 * cy, .038) for cx, cy in ((-1, .3), (-.5, .95), (.5, .95), (1, .3), (.9, -.8), (-.9, -.8))]
+            sole = [(x + w * 1.08 * cx - s * .003 * (cy > .8), toe - .034 + .035 * cy, 0) for cx, cy in ((-1, .3), (-.35, .97), (.35, .97), (1, .3), (.95, -.9), (-.95, -.9))]
+            q = np.array(top + sole); f = [v for i in range(6) for v in ((i, (i + 1) % 6, 6 + i), ((i + 1) % 6, 6 + (i + 1) % 6, 6 + i))] + [(6, 6 + i, 7 + i) for i in range(1, 5)]
+            W = np.zeros((12, len(BONES))); W[:, first + 3] = 1
+            parts.shell(q, f, np.tile(np.r_[HOOF, .55], (12, 1)) * np.r_[np.full(6, 1.15), np.full(6, .85)][:, None] ** np.array([1, 1, 1, 0]), pack(W))
+
+def ears(parts, far):
+    """Leaves held out sideways and a little down, hollow side forward."""
+    v = np.array([0, .5, 1]) if far else np.array([0, .18, .42, .68, .88, 1]); u = np.array([-1, 1]) if far else np.array([-1, 0, 1])
+    for bone, side in ((EAR, 1), (EAR + 1, -1)):
+        root, out = np.array([.040, .036, .026]), np.array([.142, -.050, -.012]); up = np.array([.10, -.42, .90]); ahead = np.array([.36, .84, .36])
+        w = .033 * np.sin(math.pi * np.clip(v * .82 + .20, 0, 1)) ** .8 + .001
+        spine = root + v[:, None] * out + (up * .016)[None] * np.sin(v * math.pi)[:, None]
+        pts = []
+        for thick in (1, 0):        # hollow front, then the back
+            for i in range(len(v)):
+                for a in u: pts.append(spine[i] + up * a * w[i] + ahead * ((.012 * a * a * (1 - v[i])) - (.0 if thick else .0065 * (1 - .6 * v[i]))))
+        pts = out_of_head(np.array(pts) * (side, 1, 1)); m, nu = len(v), len(u); t = []
+        for layer in (0, 1):
+            for i in range(m - 1):
+                for a in range(nu - 1):
+                    q = [layer * m * nu + i * nu + a, layer * m * nu + i * nu + a + 1, layer * m * nu + (i + 1) * nu + a + 1, layer * m * nu + (i + 1) * nu + a]
+                    q = q if (layer == 0) == (side > 0) else q[::-1]; t += [(q[0], q[1], q[2]), (q[0], q[2], q[3])]
+        for i in range(m - 1):       # the rims
+            for a in (0, nu - 1):
+                q = [i * nu + a, (i + 1) * nu + a, m * nu + (i + 1) * nu + a, m * nu + i * nu + a]; q = q if (a == 0) == (side > 0) else q[::-1]; t += [(q[0], q[1], q[2]), (q[0], q[2], q[3])]
+        t = np.array(t); g = np.cross(pts[t[:, 1]] - pts[t[:, 0]], pts[t[:, 2]] - pts[t[:, 0]]); n = np.zeros_like(pts); [np.add.at(n, t[:, k], g) for k in range(3)]
+        n /= np.maximum(1e-12, np.linalg.norm(n, axis=1, keepdims=True)); front = into_head(n + POLL)[:m * nu, 1].mean()
+        if front < 0: n = -n; t = t[:, ::-1]
+        inner = np.r_[np.tile(np.abs(u) < .5, m), np.zeros(m * nu, bool)]; col = np.tile(np.r_[HAIR, .7], (len(pts), 1)); col[inner, :3] = (.165, .130, .122)
+        W = np.zeros((len(pts), len(BONES))); s = np.tile(np.repeat(smooth(0, .22, v), nu), 2); W[:, bone] = s; W[:, HEAD] = 1 - s
+        parts.add(pts, n, col, t, *pack(W))
+
+def eyes(parts):
+    """Amber, with the sheep's level slot of a pupil."""
+    a = [0, .42, .75, 1.15]; b = np.arange(8) * math.pi / 4
+    for side in (1, -1):
+        look = np.array([.84 * side, .52, .10]); look /= np.linalg.norm(look); e1 = np.cross((0, 0, 1), look); e1 /= np.linalg.norm(e1); e2 = np.cross(look, e1)
+        d, col = [look], [(.02, .018, .018, .1)]
+        for r in a[1:]:
+            for t in b:
+                h, v = math.sin(r) * math.cos(t), math.sin(r) * math.sin(t); d.append(math.cos(r) * look + h * e1 + v * e2)
+                slot = r < .5 and abs(math.sin(t)) < .5
+                col.append((.02, .018, .018, .1) if slot or r > 1 else (.56, .39, .17, .1))
+        d = np.array(d); tri = [(0, 1 + k, 1 + (k + 1) % 8) for k in range(8)]
+        for r in range(2):
+            for k in range(8): o = 1 + r * 8; tri += [(o + k, o + 8 + k, o + (k + 1) % 8), (o + (k + 1) % 8, o + 8 + k, o + 8 + (k + 1) % 8)]
+        centre = EYE * (side, 1, 1) - look * .0030; W = np.zeros((len(d), len(BONES))); W[:, HEAD] = 1
+        p = out_of_head(centre + d * .0138); parts.shell(p, tri, col, pack(W), lambda c, q=out_of_head(centre): q)
+
+def tidy(P, N, T, f):
+    """Thinning leaves a few faces folded over or turned round: smooth those out and face them all outward."""
+    P = P.copy()
+    for _ in range(12):
+        g = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); g /= np.maximum(1e-12, np.linalg.norm(g, axis=1, keepdims=True))
+        mean = np.zeros_like(P); [np.add.at(mean, T[:, k], g) for k in range(3)]; mean /= np.maximum(1e-9, np.linalg.norm(mean, axis=1, keepdims=True))
+        bad = np.unique(T[((mean[T] * g[:, None]).sum(2).min(1) < .15)])
+        if len(bad) == 0: break
+        total, near = np.zeros_like(P), np.zeros(len(P))
+        for k in range(3):
+            for o in (1, 2): np.add.at(total, T[:, k], P[T[:, (k + o) % 3]]); np.add.at(near, T[:, k], 1)
+        P[bad] = .4 * P[bad] + .6 * total[bad] / near[bad][:, None]
+    bm = bmesh.new(); v = [bm.verts.new(p) for p in P]; kept = []
+    for t in T:
+        try: bm.faces.new([v[i] for i in t])
+        except ValueError: pass                       # the same face twice
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); bm.verts.index_update(); T = np.array([[q.index for q in face.verts] for face in bm.faces]); bm.free()
+    c = P[T].mean(1); g = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]])
+    if (g * gradient(f, c)).sum() < 0: T = T[:, ::-1]
+    return P, gradient(f, P), T
+
+def light(P, N, T):
+    """How much of the sky round it each vertex sees past the rest of her, 0..1."""
+    tree = BVHTree.FromPolygons([Vector(v) for v in P], T.tolist()); rng = np.random.RandomState(1); out = np.zeros(len(P)); rays = 56
+    k = np.arange(rays) + .5; z = np.sqrt(1 - k / rays); a = k * 2.39996; r = np.sqrt(1 - z * z); base = np.stack([r * np.cos(a), r * np.sin(a), z], 1)
+    for i, (p, n) in enumerate(zip(P, N)):
+        h = np.array([1.0, 0, 0]) if abs(n[0]) < .7 else np.array([0, 1.0, 0]); u = np.cross(n, h); u /= np.linalg.norm(u); w = np.cross(n, u)
+        o = Vector(p + n * .012); seen = 0
+        for d in base @ np.stack([u, w, n]):
+            hit = tree.ray_cast(o, Vector(d), .45); seen += 1 if hit[0] is None else min(1, hit[3] / .45) ** .7 * .8
+        out[i] = seen / rays
+    for _ in range(2):                                 # no single black pits
+        total, near = out * 2, np.full(len(P), 2.0)
+        for k in range(3):
+            for o in (1, 2): np.add.at(total, T[:, k], out[T[:, (k + o) % 3]]); np.add.at(near, T[:, k], 1)
+        out = total / near
+    return out
+
+def build(far):
+    parts = Parts()
+    if far: body_tris, voxel, head_tris, head_voxel = 700, .016, 240, .008
+    else: body_tris, voxel, head_tris, head_voxel = 4100, .008, 1150, .0040
+    P, N, T = surface(wool, (-.32, -.68, .22), (.32, .76, .98), voxel, body_tris); P, N, T = tidy(P, N, T, wool); parts.add(P, N, fleece_colour(P), T, *follow_wool(P))
+    lo = out_of_head((0, .30, -.13)); P, N, T = tidy(*surface(face, (-.12, .50, float(lo[2]) - .02), (.12, .90, .92), head_voxel, head_tris), face)
+    q = into_head(P); keep = (q[T][:, :, 1] > .012).all(1); T = T[keep]; used, T = np.unique(T, return_inverse=True); P, N, q = P[used], N[used], q[used]      # what the wool hides
+    W = np.zeros((len(P), len(BONES))); W[:, JAW] = smooth(-.001, .006, -mouth(q)) * smooth(.035, .10, q[:, 1]); W[:, HEAD] = 1 - W[:, JAW]
+    parts.add(P, N, face_colour(P), T.reshape(-1, 3), *pack(W)); ears(parts, far); legs(parts, far)
+    if not far: eyes(parts)
+    P, N, Col, T, I, W = (np.concatenate(k) for k in (parts.P, parts.N, parts.C, parts.T, parts.I, parts.W))
+    return P, N, Col, T, I, W, light(P, N, T)
+
+def main(out):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    body_me = load(os.path.join(out, "FlockSheep.bytes"), "Body")
-    head_me = load(os.path.join(out, "FlockSheepHead.bytes"), "Head")
-    poses = [((-1.9, 0.6, 0), math.radians(-70), math.radians(85), 0.0),   # grazing, three-quarter
-             ((0.3, -0.4, 0), math.radians(90), math.radians(25), 0.2),    # walking, side on
-             ((2.3, 0.8, 0), math.radians(150), math.radians(-12), -0.3)]  # looking up
-    for k, (at, yaw, pitch, turn) in enumerate(poses):
-        root = bpy.data.objects.new("Ewe%d" % k, None); bpy.context.collection.objects.link(root)
-        root.location = at; root.rotation_euler = (0, 0, yaw)
-        b = bpy.data.objects.new("B%d" % k, body_me); bpy.context.collection.objects.link(b); b.parent = root
-        h = bpy.data.objects.new("H%d" % k, head_me); bpy.context.collection.objects.link(h); h.parent = root
-        h.location = HEAD_PIVOT
-        h.rotation_mode = "ZXY"; h.rotation_euler = (-pitch, 0, turn)   # Blender +X pitches the nose up
-    bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, 0))
-    g = bpy.data.materials.new("Grass"); g.use_nodes = True
-    g.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.13, 0.22, 0.06, 1)
-    bpy.context.active_object.data.materials.append(g)
-    cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam")); bpy.context.collection.objects.link(cam)
-    cam.data.lens = 40; cam.location = (0.3, -6.0, 1.5)
-    cam.rotation_euler = (Vector((0.35, 0.2, 0.45)) - cam.location).to_track_quat("-Z", "Y").to_euler()
-    s = bpy.context.scene; s.camera = cam
-    w = bpy.data.worlds.new("Sky"); s.world = w; w.use_nodes = True
-    w.node_tree.nodes["Background"].inputs["Color"].default_value = (0.45, 0.6, 0.85, 1)
-    w.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.6
-    sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN")); bpy.context.collection.objects.link(sun)
-    sun.data.energy = 4; sun.data.color = (1.0, 0.85, 0.66); sun.data.angle = math.radians(3)
-    sun.rotation_euler = (math.radians(60), 0, math.radians(-35))
-    s.render.engine = "CYCLES"; s.cycles.samples = 48; s.cycles.use_denoising = True; s.cycles.device = "CPU"
-    s.render.resolution_x = 1200; s.render.resolution_y = 600
-    s.view_settings.view_transform = "AgX"
-    os.makedirs("/tmp/life", exist_ok=True)
-    s.render.filepath = "/tmp/life/flocksheep.png"
-    bpy.ops.render.render(write_still=True)
-
+    b = bytearray(struct.pack("<i", len(BONES)))
+    for name, parent, p, tip in BONES: b += struct.pack("<i6f", parent, p[0], p[2], p[1], tip[0], tip[2], tip[1])
+    for name in ("Ewe", "EweFar"):
+        P, N, Col, T, I, W, sky = build(name == "EweFar")
+        nv, nt = meshbytes.write_raw(os.path.join(out, name + ".bytes"), P.tolist(), N.tolist(), np.clip(Col, 0, 1).tolist(), T.tolist())
+        b += struct.pack("<i", nv)
+        for i in range(nv): b += struct.pack("<9B", *I[i], *W[i], int(round(255 * min(1, sky[i]))))
+        print(f"[flocksheep] {name}: {nv} verts, {nt} tris, {P.min(0).round(3)} to {P.max(0).round(3)}")
+    with open(os.path.join(out, "EweRig.bytes"), "wb") as fh: fh.write(b)
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    out = args[-1] if args and os.path.isdir(args[-1]) else MODELS
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    tris = body(out) + head(out)
-    print(f"[flocksheep] {tris} tris in all")
-    if "--render" in sys.argv: render(out)
+    main(sys.argv[-1] if os.path.isdir(sys.argv[-1]) else os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "Resources", "Models")))

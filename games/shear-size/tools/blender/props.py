@@ -2,9 +2,8 @@
 
 Run headless:  python3 props.py <out-dir>
 Writes Fence.bytes (post-and-rail fence along z = 74 with a five-bar gate, and the
-branch fence down x = 100 that ends snapped under the foreleg), Ladder.bytes (a 2.4 m
-wooden stepladder leaning on the hoof) and Flock.bytes (twelve ordinary 0.9 m sheep
-grazing at x 140-170, z 60-90, the best scale cue there is).
+branch fence down x = 100 that ends snapped under the foreleg) and Ladder.bytes (a 2.4 m
+wooden stepladder leaning on the hoof).
 Vertex colour RGB is the albedo (sRGB), A the roughness; the Prop shader adds grain.
 """
 import math, os, random, sys
@@ -17,8 +16,6 @@ import meshbytes
 WOOD = (0.39, 0.355, 0.30, 0.87)       # weathered grey-brown: the evening sun adds the warmth
 WOOD_DARK = (0.28, 0.25, 0.21, 0.9)
 GALV = (0.55, 0.56, 0.55, 0.5)
-FLEECE = (0.80, 0.75, 0.64, 0.95)
-BLACK = (0.06, 0.055, 0.05, 0.7)
 
 class Builder:
     def __init__(self):
@@ -37,11 +34,6 @@ class Builder:
         d = b - a
         rot = d.to_track_quat("X", "Z").to_euler()
         self.box((a + b) / 2, (d.length, thick, thick), rot, colour, jitter=thick * 0.06)
-
-    def ellipsoid(self, centre, radii, colour, rot=(0, 0, 0), segs=10, rings=7):
-        m = Matrix.Translation(Vector(centre)) @ Euler(rot).to_matrix().to_4x4() @ Matrix.Diagonal((*radii, 1.0))
-        res = bmesh.ops.create_uvsphere(self.bm, u_segments=segs, v_segments=rings, radius=1.0, matrix=m)
-        for v in res["verts"]: v[self.col] = colour
 
     def write(self, path, flat=True):
         if flat: bmesh.ops.split_edges(self.bm, edges=self.bm.edges[:])  # hard edges on sawn timber
@@ -112,29 +104,7 @@ def ladder(out):
     # The back legs folded flat against the front: the ladder is leaning, not standing.
     b.write(os.path.join(out, "Ladder.bytes"))
 
-def flock(out):
-    random.seed(11)
-    b = Builder()
-    for k in range(12):
-        x = random.uniform(140, 170); z = random.uniform(60, 90)
-        yaw = random.uniform(0, 2 * math.pi)
-        grazing = random.random() < 0.7
-        f = Vector((math.cos(yaw), math.sin(yaw), 0)); s = Vector((-f.y, f.x, 0))
-        base = Vector((x, z, 0))
-        tint = random.uniform(0.9, 1.05)
-        fleece = tuple(c * tint for c in FLEECE[:3]) + (FLEECE[3],)
-        rot = (0, 0, yaw)
-        b.ellipsoid(base + Vector((0, 0, 0.62)), (0.62, 0.36, 0.33), fleece, rot)                  # body
-        head = base + f * (0.62 if not grazing else 0.66) + Vector((0, 0, 0.2 if grazing else 0.78))
-        b.ellipsoid(head, (0.17, 0.09, 0.11), BLACK, (0, math.radians(55 if grazing else 10), yaw))
-        for e in (-1, 1):
-            b.ellipsoid(head - f * 0.05 + s * e * 0.1 + Vector((0, 0, 0.06)), (0.08, 0.03, 0.015), BLACK, (0, 0, yaw + e * 0.9), 6, 4)
-        for fx, sx in ((0.38, 0.17), (0.38, -0.17), (-0.38, 0.17), (-0.38, -0.17)):
-            p = base + f * fx + s * sx
-            b.box(p + Vector((0, 0, 0.2)), (0.05, 0.05, 0.42), rot, BLACK)
-    b.write(os.path.join(out, "Flock.bytes"), flat=False)
-
 if __name__ == "__main__":
     out = sys.argv[-1] if os.path.isdir(sys.argv[-1]) else "/tmp"
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    fence(out); ladder(out); flock(out)
+    fence(out); ladder(out)

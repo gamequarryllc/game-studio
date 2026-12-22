@@ -4,8 +4,8 @@ using UnityEngine.Rendering;
 namespace ShearSize.World
 {
     /// <summary>
-    /// Life around the sleeping giant (critique: "the world is empty and still"): a flock of
-    /// twelve ordinary ewes grazing in three loose groups, two parties of rooks circling over
+    /// Life around the sleeping giant (critique: "the world is empty and still"): the
+    /// flock of ordinary ewes (Flock.cs), two parties of rooks circling over
     /// the far pasture, smoke from the spinning mill's chimney once it is built, cloud shadows
     /// drifting over the land (CloudShadow in FleeceNoise.hlsl) and a few wool motes in the air round the
     /// player. Everything is placed deterministically in Create, so a still shows it at once;
@@ -13,34 +13,15 @@ namespace ShearSize.World
     /// </summary>
     public sealed class Life : MonoBehaviour
     {
-        /// <summary>Neck pivot in the ewe's frame; tools/blender/flocksheep.py builds the head about it.</summary>
-        public static readonly Vector3 HeadPivot = new Vector3(0f, 0.48f, 0.45f);
         /// <summary>The breeze, the same as the loose tufts' (Tufts.Wind).</summary>
         public static readonly Vector3 Wind = new Vector3(0.3f, 0f, 0.25f);
         /// <summary>Top of the spinning mill's chimney (buildings.py: mill at 20, 92; stack at +13, +3, 24.45 m tall).</summary>
         public static readonly Vector3 ChimneyTop = new Vector3(33f, 24.7f, 95f);
 
-        // Groups: centre x, z, how far they wander, how many. Near the camp (clear of the truck),
-        // on the pasture under the larch, and in the field over the fence (z = 74).
-        static readonly Vector4[] Groups =
-        {
-            new Vector4(126f, 36f, 4.5f, 4f), new Vector4(161f, 15f, 6f, 4f), new Vector4(150f, 97f, 7f, 4f),
-        };
         // Rooks: centre x, z, mean height, count.
         static readonly Vector4[] Rookeries = { new Vector4(178f, 42f, 38f, 6f), new Vector4(92f, 140f, 44f, 5f) };
 
-        const float GrazePitch = 84f, WalkPitch = 28f, LookPitch = -14f, WalkSpeed = 0.3f, TurnRate = 45f;
         const float CloudSize = 220f, CloudSpeed = 1.6f, CloudDarkening = 0.3f;
-
-        enum Mood { Graze, Walk, Look }
-
-        sealed class Ewe
-        {
-            public Transform Root, Body, Head;
-            public Vector2 Home, Pos, Goal;
-            public float Range, Yaw, Pitch, HeadYaw, TargetHeadYaw, Timer, Phase, Stride;
-            public Mood Mood;
-        }
 
         sealed class Rook
         {
@@ -49,7 +30,6 @@ namespace ShearSize.World
             public float Angle, Radius, Height, Speed, Phase, Flap, FlapTarget, Timer, Bob;
         }
 
-        Ewe[] ewes;
         Rook[] rooks;
         System.Random rng;
         Transform factory;
@@ -76,14 +56,10 @@ namespace ShearSize.World
             rng = new System.Random(20261222);
             factory = factoryRoot;
             plain = new MaterialPropertyBlock();
-            plain.SetFloat("_Grain", 0f); // wool and feathers, not sawn timber
+            plain.SetFloat("_Grain", 0f); // feathers, not sawn timber
             var prop = Resources.Load<Material>("Materials/Prop");
 
-            // The animated flock replaces the twelve still sheep that props.py baked into Flock.bytes.
-            var still = world.transform.Find("Flock");
-            if (still != null) still.gameObject.SetActive(false);
-
-            Flock(Resources.Load<Material>("Materials/Ewe") ?? prop);
+            Flock.Create(transform, world.Camera != null ? world.Camera.transform : null);
             Birds(prop);
             puff = PuffTexture(64);
             Smoke();
@@ -92,164 +68,6 @@ namespace ShearSize.World
         }
 
         float Rnd(float lo, float hi) => lo + (hi - lo) * (float)rng.NextDouble();
-
-        // ---------------------------------------------------------------- flock
-
-        void Flock(Material prop)
-        {
-            var bodyMesh = MeshBytes.Load("Models/FlockSheep");
-            var headMesh = MeshBytes.Load("Models/FlockSheepHead");
-            int total = 0;
-            for (int g = 0; g < Groups.Length; g++) total += (int)Groups[g].w;
-            ewes = new Ewe[total];
-            int k = 0;
-            for (int g = 0; g < Groups.Length; g++)
-            {
-                var home = new Vector2(Groups[g].x, Groups[g].y);
-                float range = Groups[g].z;
-                for (int i = 0; i < (int)Groups[g].w; i++, k++)
-                {
-                    var e = new Ewe { Home = home, Range = range };
-                    // A spot of her own: not standing in a neighbour.
-                    for (int tries = 0; tries < 30; tries++)
-                    {
-                        float a = Rnd(0f, Mathf.PI * 2f), r = range * Mathf.Sqrt(Rnd(0.05f, 0.6f));
-                        e.Pos = home + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
-                        bool clear = true;
-                        for (int j = 0; j < k; j++) clear &= Vector2.Distance(e.Pos, ewes[j].Pos) > 2.4f;
-                        if (clear) break;
-                    }
-                    e.Yaw = Rnd(0f, 360f);
-                    e.Phase = Rnd(0f, 10f);
-                    // Most graze; one in each group has her head up, one is ambling.
-                    e.Mood = i == 1 ? Mood.Look : i == 2 ? Mood.Walk : Mood.Graze;
-                    e.Pitch = e.Mood == Mood.Graze ? GrazePitch : e.Mood == Mood.Look ? LookPitch : WalkPitch;
-                    e.HeadYaw = e.TargetHeadYaw = e.Mood == Mood.Look ? Rnd(-30f, 30f) : 0f;
-                    e.Timer = Rnd(2f, 9f);
-                    e.Goal = PickGoal(e);
-                    float s = Rnd(0.92f, 1.06f); // a little variety in size
-
-                    e.Root = new GameObject("Ewe" + (k + 1)).transform;
-                    e.Root.SetParent(transform, false);
-                    e.Root.localScale = new Vector3(s, s, s);
-                    e.Body = Part("Body", bodyMesh, prop, e.Root, Vector3.zero, true);
-                    e.Head = Part("Head", headMesh, prop, e.Body, HeadPivot, true);
-                    Pose(e, 0f);
-                    ewes[k] = e;
-                }
-            }
-        }
-
-        Transform Part(string name, Mesh mesh, Material material, Transform parent, Vector3 at, bool shadows)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = at;
-            if (mesh != null && material != null)
-            {
-                go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                var r = go.AddComponent<MeshRenderer>();
-                r.sharedMaterial = material;
-                r.SetPropertyBlock(plain);
-                r.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
-            }
-            return go.transform;
-        }
-
-        Vector2 PickGoal(Ewe e)
-        {
-            float a = Rnd(0f, Mathf.PI * 2f), r = e.Range * Mathf.Sqrt(Rnd(0f, 1f));
-            return e.Home + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
-        }
-
-        void Think(Ewe e)
-        {
-            float roll = (float)rng.NextDouble();
-            switch (e.Mood)
-            {
-                case Mood.Graze:
-                    if (roll < 0.25f) { e.Mood = Mood.Walk; e.Goal = PickGoal(e); e.Timer = Rnd(8f, 20f); }
-                    else if (roll < 0.42f) { e.Mood = Mood.Look; e.TargetHeadYaw = Rnd(-35f, 35f); e.Timer = Rnd(2f, 4.5f); }
-                    else if (roll < 0.62f)
-                    {
-                        // A step or two to fresh grass, head staying low.
-                        e.Mood = Mood.Walk; e.Timer = Rnd(2f, 4f);
-                        float yaw = (e.Yaw + Rnd(-50f, 50f)) * Mathf.Deg2Rad;
-                        e.Goal = e.Pos + new Vector2(Mathf.Sin(yaw), Mathf.Cos(yaw)) * Rnd(0.6f, 1.4f);
-                    }
-                    else e.Timer = Rnd(4f, 10f);
-                    break;
-                case Mood.Look:
-                    e.Mood = Mood.Graze; e.TargetHeadYaw = 0f; e.Timer = Rnd(5f, 12f);
-                    break;
-                default:
-                    e.Mood = Mood.Graze; e.Timer = Rnd(5f, 12f);
-                    break;
-            }
-        }
-
-        void Graze(float dt, float t)
-        {
-            for (int i = 0; i < ewes.Length; i++)
-            {
-                var e = ewes[i];
-                e.Timer -= dt;
-                if (e.Timer <= 0f) Think(e);
-
-                float targetPitch;
-                if (e.Mood == Mood.Walk)
-                {
-                    var to = e.Goal - e.Pos;
-                    float dist = to.magnitude;
-                    if (dist < 0.25f) { e.Mood = Mood.Graze; e.Timer = Rnd(5f, 12f); }
-                    else
-                    {
-                        float want = Mathf.Atan2(to.x, to.y) * Mathf.Rad2Deg;
-                        e.Yaw = Mathf.MoveTowardsAngle(e.Yaw, want, TurnRate * dt);
-                        // Turn first, then walk: no sliding sideways.
-                        float facing = Mathf.Clamp01(Mathf.Cos(Mathf.DeltaAngle(e.Yaw, want) * Mathf.Deg2Rad));
-                        float speed = WalkSpeed * facing * facing;
-                        float yaw = e.Yaw * Mathf.Deg2Rad;
-                        e.Pos += new Vector2(Mathf.Sin(yaw), Mathf.Cos(yaw)) * (speed * dt);
-                        e.Stride += speed * dt;
-                    }
-                    targetPitch = WalkPitch;
-                }
-                else if (e.Mood == Mood.Look) targetPitch = LookPitch;
-                else
-                {
-                    // Head down, nibbling: small quick bobs, and a lift to chew now and then.
-                    float nibble = Mathf.Sin(t * 5.3f + e.Phase * 7f) * 3.5f;
-                    float chew = Mathf.Max(0f, Mathf.Sin(t * 0.7f + e.Phase));
-                    targetPitch = GrazePitch + nibble - 18f * chew * chew * chew * chew;
-                }
-
-                // Keep a little room between neighbours.
-                for (int j = 0; j < ewes.Length; j++)
-                {
-                    if (j == i) continue;
-                    var d = e.Pos - ewes[j].Pos;
-                    float sq = d.sqrMagnitude;
-                    if (sq < 2.6f && sq > 1e-4f) e.Pos += d * (0.35f * dt / Mathf.Sqrt(sq));
-                }
-
-                e.Pitch = Mathf.Lerp(e.Pitch, targetPitch, 1f - Mathf.Exp(-2.2f * dt));
-                e.HeadYaw = Mathf.Lerp(e.HeadYaw, e.TargetHeadYaw, 1f - Mathf.Exp(-1.8f * dt));
-                Pose(e, t);
-            }
-        }
-
-        static void Pose(Ewe e, float t)
-        {
-            e.Root.SetPositionAndRotation(new Vector3(e.Pos.x, 0f, e.Pos.y), Quaternion.Euler(0f, e.Yaw, 0f));
-            // Walking: a small rise each step and a sway; standing: breathing.
-            float step = e.Stride * 9f;
-            float lift = e.Mood == Mood.Walk ? 0.012f * Mathf.Abs(Mathf.Sin(step)) : 0.004f * Mathf.Sin(t * 1.9f + e.Phase);
-            float sway = e.Mood == Mood.Walk ? 1.6f * Mathf.Sin(step * 0.5f) : 0f;
-            e.Body.localPosition = new Vector3(0f, lift, 0f);
-            e.Body.localRotation = Quaternion.Euler(0f, 0f, sway);
-            e.Head.localRotation = Quaternion.Euler(e.Pitch, e.HeadYaw, 0f);
-        }
 
         // ---------------------------------------------------------------- rooks
 
@@ -277,14 +95,30 @@ namespace ShearSize.World
                     b.Root = new GameObject("Rook" + (k + 1)).transform;
                     b.Root.SetParent(transform, false);
                     b.Root.localScale = new Vector3(1.6f, 1.6f, 1.6f); // half as big again as life, or they are specks at 50 m
-                    Part("Body", birdBody, prop, b.Root, Vector3.zero, false);
-                    b.WingL = Part("WingL", birdWing, prop, b.Root, new Vector3(-0.035f, 0.01f, 0.02f), false);
+                    Part("Body", birdBody, prop, b.Root, Vector3.zero);
+                    b.WingL = Part("WingL", birdWing, prop, b.Root, new Vector3(-0.035f, 0.01f, 0.02f));
                     b.WingL.localScale = new Vector3(-1f, 1f, 1f);
-                    b.WingR = Part("WingR", birdWing, prop, b.Root, new Vector3(0.035f, 0.01f, 0.02f), false);
+                    b.WingR = Part("WingR", birdWing, prop, b.Root, new Vector3(0.035f, 0.01f, 0.02f));
                     Fly(b, 0f, 0f);
                     rooks[k] = b;
                 }
             }
+        }
+
+        Transform Part(string name, Mesh mesh, Material material, Transform parent, Vector3 at)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = at;
+            if (mesh != null && material != null)
+            {
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var r = go.AddComponent<MeshRenderer>();
+                r.sharedMaterial = material;
+                r.SetPropertyBlock(plain);
+                r.shadowCastingMode = ShadowCastingMode.Off;
+            }
+            return go.transform;
         }
 
         void Fly(Rook b, float dt, float t)
@@ -591,7 +425,6 @@ namespace ShearSize.World
         {
             if (!Application.isPlaying) return;
             float dt = Mathf.Min(Time.deltaTime, 0.1f), t = Time.time;
-            if (ewes != null) Graze(dt, t);
             if (rooks != null) for (int i = 0; i < rooks.Length; i++) Fly(rooks[i], dt, t);
 
             chimneyCheck -= dt;
