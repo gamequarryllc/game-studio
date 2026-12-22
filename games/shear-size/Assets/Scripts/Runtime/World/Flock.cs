@@ -143,13 +143,11 @@ namespace ShearSize.World
             e.Rig = new EweRig(shape, e.Root, material, plain);
             float shade = Rnd(-1f, 1f); tint.SetFloat(ToneId, shade * Mathf.Abs(shade)); // most much alike, a few greyer or creamier
             e.Rig.NearSkin.SetPropertyBlock(tint); e.Rig.MidSkin.SetPropertyBlock(tint); e.Rig.FarSkin.SetPropertyBlock(tint);
-            // The light model from FarFrom on: the engine wants that as a share of the picture's height.
-            float fov = 55f;
-            if (cam != null && cam.TryGetComponent<Camera>(out var c)) fov = c.fieldOfView;
+            // The light model from FarFrom on: the engine wants that as a share of the picture's height, here at the usual view (and the loose wool at the widest).
             var lod = e.Root.gameObject.AddComponent<LODGroup>();
             lod.localReferencePoint = new Vector3(0f, 0.5f, 0f); lod.size = 1.6f;
             float Share(float from, float view) => Mathf.Clamp(1.6f / (2f * from * Mathf.Tan(view * 0.5f * Mathf.Deg2Rad)) * QualitySettings.lodBias, 0.001f, 0.9f);
-            lod.SetLODs(new[] { new LOD(Share(13f, 70f), new Renderer[] { e.Rig.NearSkin }), new LOD(Share(FarFrom, fov), new Renderer[] { e.Rig.MidSkin }), new LOD(0f, new Renderer[] { e.Rig.FarSkin }) });
+            lod.SetLODs(new[] { new LOD(Share(13f, 70f), new Renderer[] { e.Rig.NearSkin }), new LOD(Share(FarFrom, 55f), new Renderer[] { e.Rig.MidSkin }), new LOD(0f, new Renderer[] { e.Rig.FarSkin }) });
             e.Mover = new Solids.Mover { Radius = Radius * e.Size };
             Solids.Movers.Add(e.Mover);
             return e;

@@ -428,16 +428,17 @@ namespace ShearSize.World
         static void Trees()
         {
             // In the hedge and just over the walls, singly and in twos and threes, with sky and hill left between them.
+            // None between (164, 92) and (70, 159) or in front of there: the ending's camera flies that way (Ending.OrbitEye).
             foreach (var (x, z, name, s) in new[]
             {
                 (-96f, -99.5f, "ash", 0.95f), (-58f, -102f, "thorn", 1.1f), (-51f, -103f, "thorn", 0.85f), (-12f, -99f, "ash", 1.05f), (38f, -101f, "thorn", 1.05f), (112f, -103.5f, "ash", 0.9f), (121f, -105f, "thorn", 1f), (150f, -101f, "thorn", 0.95f),
                 (-134f, 92f, "ash", 1.1f), (-140f, 101f, "ash", 0.9f), (-136f, 109f, "thorn", 1.1f), (-137f, 6f, "thorn", 1.15f), (-143f, -26f, "ash", 1f), (-139f, -68f, "thorn", 1f),
-                (-92f, 128f, "thorn", 1.1f), (-20f, 131f, "ash", 1.05f), (-9f, 134f, "thorn", 1f), (86f, 131f, "ash", 0.95f), (134f, 129f, "thorn", 1.05f), (160f, 128f, "ash", 1.05f), (168f, 131f, "ash", 0.85f),
+                (-92f, 128f, "thorn", 1.1f), (-20f, 131f, "ash", 1.05f), (-9f, 134f, "thorn", 1f), (143f, 139f, "thorn", 1.05f), (160f, 128f, "ash", 1.05f), (168f, 131f, "ash", 0.85f),
                 (206f, 92f, "ash", 1f), (203f, 44f, "thorn", 1.1f), (207f, 26f, "ash", 0.9f), (211f, 20f, "ash", 1.1f), (207f, -28f, "thorn", 1f), (209f, -64f, "ash", 1.05f), (198f, -98f, "thorn", 1.15f),
                 (238f, 88f, "ash", 1.1f), (246f, 84f, "thorn", 1f), (262f, 104f, "ash", 1f), (240f, -20f, "ash", 1.1f), (247f, -26f, "ash", 0.95f), (243f, -32f, "thorn", 1.1f),
                 (-168f, 60f, "thorn", 1.1f), (-176f, -92f, "ash", 1.05f), (-60f, 168f, "thorn", 1.15f), (40f, 176f, "ash", 1.1f), (47f, 180f, "ash", 0.95f), (-20f, -150f, "ash", 1.1f), (100f, -150f, "thorn", 1.2f),
             }) Put(name, x, z, Hash((int)x, (int)z) * 6.283f, s, drape: false);
-            foreach (var (x, z) in new[] { (-107f, 66f), (172f, -76f), (156f, 112f) }) // three inside, to stand under
+            foreach (var (x, z) in new[] { (-107f, 66f), (172f, -76f), (158f, 28f) }) // three inside, to stand under
                 if (Free(x, z, 0.5f) && Claim(x, z, 1.4f)) Put("thorn", x, z, Hash((int)x, (int)z) * 6.283f, drape: false, solid: true);
         }
 
