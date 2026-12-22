@@ -113,6 +113,16 @@ float3 FleeceColor(float4 slow, float tone)
 
 // Light in wool: it wraps round, glows at the edge that faces the sun, and shines
 // through when the sun is behind it. `open` darkens hollows, sun and sky alike.
+// Fresh-cut wool in full sun: a soft shoulder, so the brightest fibres settle at a warm cream
+// (about #EDE3CF on screen) with their detail kept, and stay under the bloom.
+float3 FleeceCream(float3 col, float fresh, float expose)
+{
+    const float3 top = float3(1.02, 0.91, 0.74);
+    float3 x = col * expose / top;
+    float3 soft = x < 0.6 ? x : 0.6 + 0.4 * (1.0 - exp((0.6 - x) / 0.4));
+    return lerp(col, soft * top, fresh);
+}
+
 float3 FleeceLit(float3 albedo, float3 n, float3 V, float3 lightDir, float3 light, float3 ambient, float open)
 {
     float ndl = dot(n, lightDir);

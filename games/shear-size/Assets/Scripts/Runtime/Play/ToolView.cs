@@ -123,7 +123,7 @@ namespace ShearSize.Play
         // Degrees about the line of sight: the scissors' wrist comes up from the bottom edge, between the bag bar and the tool chip.
         static readonly float[] HandTurn = { -48f, -16f, 0f, 0f, 0f, 0f, 0f, 0f };
         // Where a scissor-type tool's pivot sits relative to Rest, in camera space.
-        static readonly Vector3[] Hand = { new Vector3(0f, 0.005f, 0f), Vector3.zero, new Vector3(0.03f, -0.015f, 0f), Vector3.zero, Vector3.zero,
+        static readonly Vector3[] Hand = { new Vector3(0f, 0.005f, 0f), Vector3.zero, new Vector3(0.058f, -0.015f, 0f), Vector3.zero, Vector3.zero,
             Vector3.zero, Vector3.zero, Vector3.zero };
         // Where each moving part sits in its model (Unity axes): the mower's flywheel on top of the
         // engine, the ride-on's steering wheel in front of the seat, the combine's reel over the header.
@@ -299,7 +299,8 @@ namespace ShearSize.Play
                 swayPitch = Mathf.Clamp(swayPitch + swayVelPitch * h, -2f, 2f);
             }
 
-            lower = Mathf.MoveTowards(lower, InReach ? 0f : 0.06f, dt * 0.4f);
+            // Out of reach the hand sinks a little, but stays whole in the picture and clear of the bag bar.
+            lower = Mathf.MoveTowards(lower, InReach ? 0f : Vehicle ? 0.06f : 0.01f, dt * 0.4f);
             Vector3 toward = Vector3.forward;
             if (Cutter != null && Cutter.HasTarget)
                 toward = cam.InverseTransformPoint(Cutter.Target).normalized;

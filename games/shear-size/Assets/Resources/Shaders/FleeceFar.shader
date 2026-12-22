@@ -90,14 +90,14 @@ Shader "ShearSize/FleeceFar"
                     float3 sun = GetMainLight().direction;
                     wall = saturate(cut - ShornAt(q + float3(sun.x, 0, sun.z) * 1.6).g) * fresh; // the uncut wool shades the floor
                 }
-                albedo = lerp(albedo, _FleeceCutG.rgb * float3(1.0, 0.955, 0.87) * (1.0 + tone * 0.4), fresh);
+                albedo = lerp(albedo, _FleeceCutG.rgb * float3(1.0, 0.97, 0.91) * (1.0 + tone * 0.4), fresh);
                 n = normalize(lerp(n, n0, fresh * 0.6));
                 open = lerp(open * FleeceShade(p), 0.84 * lerp(0.86, 1.06, saturate(open)), fresh) * (1.0 - 0.8 * fresh * (1.0 - fresh)) * (1.0 - 0.45 * wall);
 
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
                 L.shadowAttenuation *= CloudShadow(p);
                 float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
-                float3 col = FleeceLit(albedo, n, V, L.direction, L.color * L.shadowAttenuation, ambient, open);
+                float3 col = FleeceCream(FleeceLit(albedo, n, V, L.direction, L.color * L.shadowAttenuation, ambient, open), fresh, 0.88);
                 col = Haze(col, i.positionWS);
                 return half4(col, 1);
             }

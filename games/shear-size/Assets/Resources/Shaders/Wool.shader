@@ -258,7 +258,7 @@ Shader "ShearSize/Wool"
                 float3 g = stub.slope * 0.8 * fine; g -= n0 * dot(g, n0);
                 n = normalize(lerp(n, normalize(n0 - g), fresh));
                 albedo = lerp(albedo, cutCol, fresh);
-                open = lerp(open, 0.92 * lerp(1.0, lerp(0.72, 1.14, smoothstep(0.2, 0.8, stub.height)), fine), fresh) * lerp(ao, lerp(1.0, ao, 0.45), fresh);
+                open = lerp(open, 0.92 * lerp(1.0, lerp(0.58, 1.22, smoothstep(0.2, 0.8, stub.height)), fine), fresh) * lerp(ao, lerp(1.0, ao, 0.45), fresh);
 
                 float3 V = normalize(GetWorldSpaceViewDir(p));
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
@@ -266,8 +266,7 @@ Shader "ShearSize/Wool"
                 float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
                 // Light bounces about inside a cut: warm off the wool, not blue off the sky.
                 ambient = lerp(ambient, dot(ambient, float3(0.3, 0.59, 0.11)) * float3(1.50, 1.30, 1.02) + L.color * 0.16, fresh);
-                light *= 1.0 - 0.28 * fresh * fine; // and the brightest fibres don't burn out
-                float3 col = FleeceLit(albedo, n, V, L.direction, light, ambient, open);
+                float3 col = FleeceCream(FleeceLit(albedo, n, V, L.direction, light, ambient, open), fresh, lerp(0.88, 0.70, fine));
 
                 col = Haze(col, i.positionWS);
                 if (_WoolDebug > 0.5)

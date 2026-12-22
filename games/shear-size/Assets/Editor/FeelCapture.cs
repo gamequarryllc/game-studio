@@ -116,6 +116,7 @@ namespace ShearSize.EditorTools
                     var tufts = ShearSize.Play.Tufts.Create(world.transform, world.Field, cam.transform);
                     tufts.Burst(hitAt, 2, tenth ? 1.6f : 1f);
                     var hud = ShearSize.UI.Hud.Create(new ShearSize.Economy.GameState { Shorn = 12 }, cutter, cam);
+                    hud.Parts = new ShearSize.World.PartTracker(world.Field.Shorn, hud.State); hud.Parts.Sweep(); hud.FeetOverride = new Vector3(eyeS.x, 0f, eyeS.z);
                     cam.targetTexture = rt; hud.Refresh(); Canvas.ForceUpdateCanvases();
                     hud.WoolPopup(hitAt + Vector3.up * 0.45f, tenth ? 9 : 1, cam, tenth);
                     // The popup places itself for the overlay canvas used in play; here the canvas hangs on the camera.
@@ -297,6 +298,12 @@ namespace ShearSize.EditorTools
             Shot(world, rt, dir, "15b-sack", new Vector3(118.1f, 1.5f, 53.0f), new Vector3(118.75f, 0.45f, 55.0f));
             Shot(world, rt, dir, "15c-sign", new Vector3(120.4f, 1.65f, 52.6f), new Vector3(121f, 1.2f, 49.9f));
             Shot(world, rt, dir, "15d-awning", new Vector3(124.6f, 1.65f, 50.4f), new Vector3(127.2f, 0.7f, 53.9f));
+            // The wool lorry from the front, the back and a wheel; the press from both sides.
+            Shot(world, rt, dir, "15e-lorry", new Vector3(131.4f, 1.65f, 48.0f), new Vector3(126.4f, 1.0f, 46.2f));
+            Shot(world, rt, dir, "15f-lorry-back", new Vector3(121.2f, 1.65f, 51.2f), new Vector3(125.2f, 0.9f, 46.8f));
+            Shot(world, rt, dir, "15g-lorry-wheel", new Vector3(128.6f, 1.3f, 48.6f), new Vector3(127.4f, 0.6f, 46.6f));
+            Shot(world, rt, dir, "15h-press", new Vector3(121.3f, 1.65f, 53.4f), new Vector3(119.25f, 0.9f, 51.2f));
+            Shot(world, rt, dir, "15i-press-back", new Vector3(117.6f, 1.65f, 49.4f), new Vector3(119.25f, 0.9f, 51.2f));
             Object.DestroyImmediate(camp);
 
             // The HUD at iPhone 15 Pro resolution (2556 x 1179) inside its safe area
@@ -317,6 +324,8 @@ namespace ShearSize.EditorTools
                 var parts = new ShearSize.World.PartTracker(world.Field.Shorn, state);
                 parts.Sweep();
                 hud.Parts = parts; hud.FeetOverride = new Vector3(heye.x, 0f, heye.z);
+                var inHand = ShearSize.Play.ToolView.Create(cam.transform, Resources.Load<Material>("Materials/Steel"));
+                inHand.ShowTool(state.Tool); inHand.Pose(1f);
                 void HudShot(string n)
                 {
                     cam.transform.position = heye; cam.transform.LookAt(hat);
@@ -333,7 +342,7 @@ namespace ShearSize.EditorTools
                 hud.Settings.Close();
                 cam.targetTexture = null;
                 ShearSize.UI.Hud.SafeOverride = null;
-                Object.DestroyImmediate(hud.gameObject);
+                Object.DestroyImmediate(hud.gameObject); Object.DestroyImmediate(inHand.gameObject);
                 Object.DestroyImmediate(cutterGo);
                 hrt.Release(); Object.DestroyImmediate(hrt);
                 W = w0; H = h0;
@@ -356,6 +365,9 @@ namespace ShearSize.EditorTools
                 var hud = ShearSize.UI.Hud.Create(state, cutter, cam);
                 var money = ShearSize.UI.Monetization.Create(hud, state, new Offers { Played = 1000 });
                 var deye = new Vector3(120.4f, 1.65f, 50.6f); var dat = new Vector3(116.5f, 0.6f, 47.0f);
+                hud.Parts = new ShearSize.World.PartTracker(world.Field.Shorn, state); hud.Parts.Sweep(); hud.FeetOverride = new Vector3(deye.x, 0f, deye.z);
+                var inHand = ShearSize.Play.ToolView.Create(cam.transform, Resources.Load<Material>("Materials/Steel"));
+                inHand.ShowTool(state.Tool); inHand.Pose(1f);
                 void MenuShot(string n)
                 {
                     cam.transform.position = deye; cam.transform.LookAt(dat);
@@ -373,7 +385,7 @@ namespace ShearSize.EditorTools
                 money.WelcomeBack(123_456, 30f, 10, true, null); MenuShot("f-welcome-back");
                 cam.targetTexture = null;
                 ShearSize.UI.Hud.SafeOverride = null;
-                Object.DestroyImmediate(hud.gameObject); Object.DestroyImmediate(cutterGo);
+                Object.DestroyImmediate(hud.gameObject); Object.DestroyImmediate(inHand.gameObject); Object.DestroyImmediate(cutterGo);
                 drt.Release(); Object.DestroyImmediate(drt);
                 W = w0; H = h0;
             }
