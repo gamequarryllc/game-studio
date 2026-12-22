@@ -1,4 +1,5 @@
 using ShearSize.Economy;
+using ShearSize.World;
 using UnityEngine;
 
 namespace ShearSize.Play
@@ -123,6 +124,7 @@ namespace ShearSize.Play
                     part.AddComponent<MeshFilter>().sharedMesh = mesh;
                     part.AddComponent<MeshRenderer>().sharedMaterial = n == "Truck" ? Resources.Load<Material>("Materials/Lorry") : prop;
                 }
+                Solids.Add(baler, Solids.Layer.Baler);
             }
             double heap = State.Pile + State.Pressed;
             pile.gameObject.SetActive(heap > 0.5);

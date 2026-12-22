@@ -27,6 +27,8 @@ namespace ShearSize.Play
         static readonly float[] Heights = { 6.4f, 12.6f, 9.4f, 13.8f, 24f };
         readonly Vector4[] tops = new Vector4[Boxes.Length];
 
+        static readonly World.Solids.Layer[] Layers = { World.Solids.Layer.Carding, World.Solids.Layer.Spinning, World.Solids.Layer.Loom, World.Solids.Layer.Knitting };
+
         readonly bool[] shown = new bool[Plots.Length];
         readonly GameObject[] standing = new GameObject[Plots.Length];
         Material material;
@@ -68,6 +70,7 @@ namespace ShearSize.Play
                     yardGo.AddComponent<MeshFilter>().sharedMesh = yard;
                     yardGo.AddComponent<MeshRenderer>().sharedMaterial = material;
                 }
+                World.Solids.Add(go, Layers[i]);
                 tops[i].x = Heights[i];
                 if (Plots[i].id == "spinning") tops[4].x = Heights[4];
                 ShadeGround();
@@ -83,6 +86,7 @@ namespace ShearSize.Play
                 Destroy(standing[i]);
                 standing[i] = null;
             }
+            World.Solids.Clear(Layers[i]);
             tops[i].x = 0f;
             if (Plots[i].id == "spinning") tops[4].x = 0f;
             ShadeGround();

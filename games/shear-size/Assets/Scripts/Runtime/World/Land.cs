@@ -31,8 +31,8 @@ namespace ShearSize.World
         /// <summary>Metres from the ground that must stay level: the sheep, the camp and the mill yard.</summary>
         public static float FromLevel(float x, float z)
         {
-            float e = Mathf.Sqrt(x * x / (97f * 97f) + z * z / (67f * 67f));
-            float d = Mathf.Max(0f, (e - 1f) * 67f);                       // the body
+            float e = Mathf.Sqrt(x * x / (99f * 99f) + z * z / (76f * 76f));
+            float d = Mathf.Max(0f, (e - 1f) * 76f);                       // the body
             d = Mathf.Min(d, Box(x, z, 89f, 0f, 35f, 62f));                // the legs
             d = Mathf.Min(d, Box(x, z, 118f, 12f, 21f, 15f));              // the head
             d = Mathf.Min(d, Mathf.Max(0f, Mathf.Sqrt((x - 122f) * (x - 122f) + (z - 54f) * (z - 54f)) - 18f)); // the camp
@@ -54,7 +54,7 @@ namespace ShearSize.World
             float level = FromLevel(x, z);
             if (level <= 0f) return 0f;
             float open = Ease(0f, 30f, level);
-            float h = (Noise(x, z, 46f, 53f) * 6.5f + Noise(x, z, 17f, 31f) * 1.5f + 0.5f) * open;
+            float h = (Noise(x, z, 46f, 53f) * 8f + Noise(x, z, 17f, 31f) * 1.5f + 0.5f) * open;
             h += (Mound(x, z, -116f, 60f, 21f, 7f) + Mound(x, z, 92f, -90f, 20f, 4.5f) - Mound(x, z, 8f, -86f, 26f, 1.6f)) * open;
 
             // Beyond the edge the land climbs: near hills first, then the ring of fells on the skyline.
@@ -63,7 +63,7 @@ namespace ShearSize.World
             {
                 var from = new Vector2(x - 40f, z); float r = from.magnitude; from /= Mathf.Max(1f, r);
                 float hills = 16f + 60f * Mathf.PerlinNoise(x * 0.0058f + 21f, z * 0.0058f + 13f);
-                h += Ease(0f, 330f, o) * hills * 0.75f + Ease(0f, 30f, o) * 1.5f;
+                h += Ease(0f, 300f, o) * hills + Ease(0f, 30f, o) * 1.5f;
                 h += Ease(0f, 300f, o) * (Noise(x, z, 160f, 9f) * 12f + Noise(x, z, 50f, 5f) * 3f);
                 float peak = 80f + 60f * Mathf.PerlinNoise(from.x * 2.2f + 11f, from.y * 2.2f + 4f);
                 float at = 1200f + 300f * Mathf.PerlinNoise(from.x * 1.3f + 2f, from.y * 1.3f + 8f);

@@ -71,6 +71,41 @@ namespace ShearSize.World
             }
         }
 
+        /// <summary>
+        /// The same for a thing with a hollow you could get stuck in (the cleft between the hoof's
+        /// claws): what it fills is drawn round tightly, and everything inside the line is solid.
+        /// </summary>
+        public static void AddWhole(Mesh mesh)
+        {
+            var at = new List<Vector2>();
+            foreach (var p in mesh.vertices) { float up = p.y - Floor(p.x, p.z); if (up >= Low && up <= High) at.Add(new Vector2(p.x, p.z)); }
+            if (at.Count < 3) return;
+            at.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y));
+            var hull = new List<Vector2>();
+            for (int pass = 0; pass < 2; pass++, at.Reverse())
+            {
+                int from = hull.Count;
+                foreach (var p in at)
+                {
+                    while (hull.Count >= from + 2 && Turn(hull[hull.Count - 2], hull[hull.Count - 1], p) <= 0f) hull.RemoveAt(hull.Count - 1);
+                    hull.Add(p);
+                }
+                hull.RemoveAt(hull.Count - 1);
+            }
+            Vector2 lo = hull[0], hi = hull[0];
+            foreach (var p in hull) { lo = Vector2.Min(lo, p); hi = Vector2.Max(hi, p); }
+            for (float x = lo.x; x <= hi.x; x += Cell)
+            for (float z = lo.y; z <= hi.y; z += Cell)
+            {
+                bool inside = true;
+                for (int i = 0; i < hull.Count && inside; i++) inside = Turn(hull[i], hull[(i + 1) % hull.Count], new Vector2(x, z)) >= 0f;
+                int k = At(x, z);
+                if (inside && k >= 0) filled[k] |= (byte)Layer.Fixed;
+            }
+        }
+
+        static float Turn(Vector2 a, Vector2 b, Vector2 c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+
         public static void Add(GameObject go, Layer layer = Layer.Fixed)
         {
             if (go == null) return;
@@ -94,6 +129,18 @@ namespace ShearSize.World
                 at = next;
             }
             return at;
+        }
+
+        /// <summary>The nearest free spot to stand on (a saved game or a chute may end where something now stands).</summary>
+        public static Vector2 Free(Vector2 p, float radius)
+        {
+            for (float r = 0f; r < 12f; r += 0.3f)
+            for (int k = 0; k < (r > 0f ? 12 : 1); k++)
+            {
+                var q = p + new Vector2(Mathf.Cos(k * 0.5236f), Mathf.Sin(k * 0.5236f)) * r;
+                if (!Blocked(q, radius) && Land.Inside(q.x, q.y, out _, out _)) return q;
+            }
+            return Out(p, radius, null, 12);
         }
 
         /// <summary>Is there something solid within this distance of the spot?</summary>

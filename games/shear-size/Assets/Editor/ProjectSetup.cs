@@ -165,6 +165,7 @@ namespace ShearSize.EditorTools
             hoof.SetColor("_MudColor", new Color(0.080f, 0.057f, 0.035f).gamma);
             hoof.SetFloat("_Smoothness", 0.30f);
             ShaderMaterial("Grass", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Grass.shader")).enableInstancing = true;
+            ShaderMaterial("Water", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Water.shader"));
             ShaderMaterial("Prop", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Prop.shader"));
             ShaderMaterial("Coat", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Coat.shader"));
             // Same shader without the wood grain: the Baa-bots' plastic.

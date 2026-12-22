@@ -11,7 +11,7 @@ namespace ShearSize.Play
     /// </summary>
     public sealed class PlayerController : MonoBehaviour
     {
-        public const float EyeHeight = 1.65f, WalkSpeed = 5f, SprintSpeed = 8f, TurnRate = 110f;
+        public const float EyeHeight = 1.65f, Radius = 0.32f, WalkSpeed = 5f, SprintSpeed = 8f, TurnRate = 110f;
         /// <summary>Critique v1, P8: twin-thumb by default (stick moves and strafes). One-thumb turns with the stick.</summary>
         public static bool OneThumb;
         public Camera Camera;
@@ -52,8 +52,9 @@ namespace ShearSize.Play
 
         public void Place(Vector3 feet, float yaw, float pitch)
         {
-            Feet = feet; Yaw = yaw; Pitch = pitch;
-            feetY = GroundHeight(feet.x, feet.z);
+            var free = Solids.Free(new Vector2(feet.x, feet.z), Radius);
+            Feet = new Vector3(free.x, feet.y, free.y); Yaw = yaw; Pitch = pitch;
+            feetY = GroundHeight(Feet.x, Feet.z);
             Feet.y = feetY;
             Apply();
         }
@@ -67,8 +68,8 @@ namespace ShearSize.Play
         float FleeceGround(float x, float z)
         {
             if (Field != null && Field.Contains(x, z))
-                return Field.SkinHeight(x, z) + 0.35f * Field.WoolDepth(x, z);
-            return SheepShape.Skin(x, z) + 0.35f * WoolUnderfoot(x, z);
+                return Land.Height(x, z) + Field.SkinHeight(x, z) + 0.35f * Field.WoolDepth(x, z);
+            return Land.Height(x, z) + SheepShape.Skin(x, z) + 0.35f * WoolUnderfoot(x, z);
         }
 
         public float WoolUnderfoot(float x, float z) =>
@@ -102,7 +103,11 @@ namespace ShearSize.Play
             var wish = (fwd * move.y + right * move.x * strafeBlend) * speed;
             float accel = wish.sqrMagnitude > velocity.sqrMagnitude ? 1f / 0.15f : 1f / 0.1f;
             velocity = Vector3.MoveTowards(velocity, wish, speed * accel * dt);
-            Feet += velocity * dt;
+            var was = new Vector2(Feet.x, Feet.z);
+            var now = Solids.Move(was, was + new Vector2(velocity.x, velocity.z) * dt, Radius);
+            Feet.x = now.x; Feet.z = now.y;
+            // Pressed against something, you are as slow as you look: no head bob and no sprint on the spot.
+            if (dt > 0f) velocity = Vector3.ClampMagnitude(velocity, Mathf.Max(0.6f, (now - was).magnitude / dt * 1.05f));
 
             float target = GroundHeight(Feet.x, Feet.z);
             feetY = Mathf.Lerp(feetY, target, 1f - Mathf.Exp(-dt * 2f * Mathf.PI * 10f)); // 10 Hz low-pass

@@ -67,6 +67,16 @@ namespace ShearSize.EditorTools
             // 1. The opening frame from the start position.
             Shot(world, rt, dir, "01-start", StartEye, StartAt);
             // The face: the whole head, the closed eye, and the nose at the end of each breath.
+            // The lie of the land.
+            Shot(world, rt, dir, "21-land-east", new Vector3(134f, 1.65f + ShearSize.World.Land.Height(134f, 62f), 62f), new Vector3(186f, 0f, 60f));
+            Shot(world, rt, dir, "21b-land-south", new Vector3(140f, 1.65f + ShearSize.World.Land.Height(140f, -30f), -30f), new Vector3(150f, -1f, -75f));
+            Shot(world, rt, dir, "21c-land-north", new Vector3(128f, 1.65f, 66f), new Vector3(118f, 6f, 130f));
+            Shot(world, rt, dir, "21d-knoll", new Vector3(-104f, 1.65f + ShearSize.World.Land.Height(-104f, 30f), 30f), new Vector3(-116f, 6f, 60f));
+            Shot(world, rt, dir, "21e-from-knoll", new Vector3(-115f, 1.65f + ShearSize.World.Land.Height(-115f, 58f), 58f), new Vector3(0f, 12f, 0f));
+            Shot(world, rt, dir, "21f-brook", new Vector3(183f, 1.0f, 30f), new Vector3(190f, -1f, 0f));
+            Shot(world, rt, dir, "21g-pond", new Vector3(141f, 1.65f + ShearSize.World.Land.Height(141f, -48f), -48f), new Vector3(157f, -0.7f, -61f));
+            Shot(world, rt, dir, "21h-from-above", new Vector3(230f, 130f, 190f), new Vector3(40f, 0f, 0f));
+            Shot(world, rt, dir, "21i-south-side", new Vector3(20f, 1.65f + ShearSize.World.Land.Height(20f, -92f), -92f), new Vector3(120f, 4f, -70f));
             Shot(world, rt, dir, "16-face", new Vector3(143f, 9f, 47f), new Vector3(118f, 9f, 9f));
             Shot(world, rt, dir, "16b-eye", new Vector3(117f, 11f, 31f), new Vector3(109.5f, 11.8f, 17f));
             Shot(world, rt, dir, "16c-nose", new Vector3(147f, 4.5f, 23f), new Vector3(134f, 5f, 13f));

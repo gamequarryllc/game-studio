@@ -8,7 +8,7 @@ namespace ShearSize.World
     /// hedgerow oak that replaced the lone larch (trees.py): canvas lean-to, trestle table,
     /// hurdles, hay, sacks, trough, lantern, signpost, and straw over the trodden mud.
     /// The woolsacks are their own mesh so that the Prop shader can lay its hessian weave on them.
-    /// All of it is modelled in place in world metres and is only looked at: no colliders.
+    /// All of it is modelled in place in world metres; WorldBuilder hands what is solid to Solids.
     /// </summary>
     public static class CampDressing
     {
@@ -34,6 +34,7 @@ namespace ShearSize.World
         {
             var mesh = MeshBytes.Load("Models/" + name);
             if (mesh == null) { Debug.LogWarning($"Shear Size: model {name} missing"); return null; }
+            if (name == "Oak") Land.Drape(mesh); // it stands out on the pasture
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;

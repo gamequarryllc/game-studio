@@ -71,9 +71,9 @@ def fence(out):
                 sag = random.uniform(-0.03, 0.03)
                 b.beam((x, 74.0 + 0.09, h), (nx, 74.0 + 0.09, h + sag), 0.09)
         x = nx
-    # Five-bar gate hung between x 124 and 129, slightly open.
+    # Five-bar gate hung between x 124 and 129, swung well open: people walk through here.
     hinge = Vector((124.2, 74.0, 0.0))
-    ang = math.radians(-12)
+    ang = math.radians(-78)
     dirv = Vector((math.cos(ang), math.sin(ang), 0))
     for i in range(5):
         h = 0.25 + i * 0.22
