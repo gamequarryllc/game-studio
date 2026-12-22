@@ -167,6 +167,9 @@ namespace ShearSize.Tests
             foreach (var b in GameState.Buildings) if (b.Id != "sweater_collar") Assert.IsTrue(s.TryBuild(b.Id), b.Id);
             yield return null; yield return null;
             Counts(4, 3, 4, 4);
+            Assert.IsNotNull(Under(game.Factory.transform, "YardSpinning"), "the mill has its yard");
+            s.CompletePart(0, 0);
+            game.Player.Place(new Vector3(20f, 0f, 10f), 0f, 0f); // on her back
 
             game.Hud.Shop.Open();
             Assert.IsTrue(s.TryBuild("sweater_collar"));
@@ -188,8 +191,23 @@ namespace ShearSize.Tests
 
             game.Ending.KeepLooking();
             yield return Run(1f);
+            OnTheKnit("after the ending");
+            yield return WalkOverHer();
+
+            // Saved up there and loaded again: still on top, with no ending in between.
+            game.GetComponent<SaveGame>().Save();
+            Drop(); yield return null;
+            game = Game.Start(world); Ready();
+            SaveGame.Attach(game, path);
+            s = game.State;
+            OnTheKnit("straight after the load");
+            yield return Run(1f);
+            Assert.IsFalse(game.Ending.CardUp);
+            OnTheKnit("after a reload");
             Assert.IsFalse(game.Ending.Playing); Assert.IsFalse(game.Ending.CardUp);
             Assert.IsTrue(game.Ending.Offered, "the next-sheep button");
+            foreach (var other in new[] { "Shorn", "CoinPill", "OfferTag" })
+                Assert.IsFalse(Overlaps(GameObject.Find("NextSheep"), Under(game.Hud.transform, other)), "the button covers " + other);
             Assert.AreEqual(0, s.Runs);
             Counts(4, 3, 4, 4);
 
@@ -199,12 +217,67 @@ namespace ShearSize.Tests
             GameObject.Find("EndingCard/Card/Button").SendMessage("Press"); // the first button: it grew back
             yield return null; yield return null; yield return null;
             Assert.AreEqual(1, s.Runs);
+            Assert.AreEqual(0, s.PartsDone, "the parts are woolly again");
+            Assert.IsNull(game.Player.Cover, "the sweater is off");
+            Assert.AreEqual(1, GameObject.FindObjectsByType<Factory>(FindObjectsSortMode.None).Length);
+            Assert.AreEqual(0, game.Factory.transform.childCount, "no yard is left behind");
             Assert.IsFalse(game.Ending.CardUp); Assert.IsFalse(game.Ending.Offered); Assert.IsFalse(game.Ending.Playing);
             Counts(0, 1, 0, 0);
             Assert.AreEqual(0, s.InTransit);
             double shorn = s.Shorn;
             yield return Run(3f);
             Assert.AreEqual(shorn, s.Shorn, "nothing works for free on the new sheep");
+        }
+
+        /// <summary>Feet on or above the knit, eye well clear of it, and there is knit here.</summary>
+        void OnTheKnit(string when)
+        {
+            var p = game.Player;
+            Assert.IsNotNull(p.Cover, when);
+            float knit = p.Cover.Height(p.Feet.x, p.Feet.z);
+            Assert.Greater(knit, 10f, when + ": still on her back");
+            Assert.AreEqual(knit, p.Feet.y, 0.25f, when);
+        }
+
+        /// <summary>From her back down her left side to the grass: the eye never goes under the shell.</summary>
+        IEnumerator WalkOverHer()
+        {
+            var p = game.Player;
+            var back = p.Feet;
+            p.Yaw = 0f; game.Input.Move = new Vector2(0f, 1f);
+            float worst = 99f;
+            for (float t = 0f; t < 25f && p.Feet.z < 75f; t += Time.deltaTime)
+            {
+                yield return null;
+                var eye = world.Camera.transform.position;
+                worst = Mathf.Min(worst, eye.y - p.Cover.Height(eye.x, eye.z));
+            }
+            float reached = p.Feet.z;
+            p.Yaw = 180f; // and up again from outside
+            for (float t = 0f; t < 25f && p.Feet.z > 10f; t += Time.deltaTime)
+            {
+                yield return null;
+                var eye = world.Camera.transform.position;
+                worst = Mathf.Min(worst, eye.y - p.Cover.Height(eye.x, eye.z));
+            }
+            game.Input.Move = Vector2.zero;
+            Debug.Log($"[probe] walked over the knit to z = {reached:F0} and back to {p.Feet.z:F0}: eye at least {worst:F2} m above it");
+            Assert.Greater(reached, 70f, "off the sheep");
+            Assert.Greater(worst, 0.5f, "the eye stays outside the shell");
+            p.Place(back, 0f, 0f);
+            yield return null;
+        }
+
+        static GameObject Under(Transform root, string name)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name == name) return t.gameObject;
+            return null;
+        }
+
+        static bool Overlaps(GameObject a, GameObject b)
+        {
+            Rect On(GameObject g) { var c = new Vector3[4]; ((RectTransform)g.transform).GetWorldCorners(c); return Rect.MinMaxRect(c[0].x, c[0].y, c[2].x, c[2].y); }
+            return On(a).Overlaps(On(b));
         }
 
         void Counts(int bots, int dogs, int chutes, int buildings)

@@ -63,7 +63,7 @@ namespace ShearSize.EditorTools
             life.Still();
             // First thing: the laptop slows down as a run goes on, so only the same moment compares.
             FrameTimes(world, rt, log, life.gameObject, "busy view", new Vector3(118.3f, 1.65f, 51.0f), new Vector3(108f, 2.5f, 44f));
-            FrameTimes(world, rt, log, life.gameObject, "flock view", new Vector3(121.5f, 1.65f, 52f), new Vector3(140f, 1.2f, 60f));
+            FrameTimes(world, rt, log, life.gameObject, "flock view", new Vector3(121.5f, 1.65f, 55f), new Vector3(131f, 1.2f, 41f));
             // 1. The opening frame from the start position.
             Shot(world, rt, dir, "01-start", StartEye, StartAt);
             // The face: the whole head, the closed eye, and the nose at the end of each breath.
@@ -223,24 +223,44 @@ namespace ShearSize.EditorTools
             life.Still();
 
             // The flock from among them, from the camp, and the rooks over the far pasture.
-            Shot(world, rt, dir, "17-flock-near", new Vector3(134.0f, 1.3f, 57.6f), new Vector3(139f, 0.5f, 60.4f));
-            Shot(world, rt, dir, "17b-flock-far", new Vector3(121.5f, 1.65f, 52f), new Vector3(140f, 1.2f, 60f));
+            Shot(world, rt, dir, "17-flock-near", new Vector3(125.5f, 1.3f, 39.2f), new Vector3(130.5f, 0.5f, 42.2f));
+            Shot(world, rt, dir, "17b-flock-far", new Vector3(121.5f, 1.65f, 55f), new Vector3(131f, 1.2f, 41f));
             // The open meadow at each graphics level.
-            Shot(world, rt, dir, "18-meadow-high", new Vector3(121.5f, 1.65f, 52f), new Vector3(140f, 1.2f, 60f));
+            Shot(world, rt, dir, "18-meadow-high", new Vector3(121.5f, 1.65f, 55f), new Vector3(131f, 1.2f, 41f));
             var two = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 2 };
             Quality.Apply(Quality.Level.Medium);
-            Shot(world, two, dir, "18b-meadow-medium", new Vector3(121.5f, 1.65f, 52f), new Vector3(140f, 1.2f, 60f));
+            Shot(world, two, dir, "18b-meadow-medium", new Vector3(121.5f, 1.65f, 55f), new Vector3(131f, 1.2f, 41f));
             Shot(world, two, dir, "18c-busy-medium", new Vector3(118.3f, 1.65f, 51.0f), new Vector3(108f, 2.5f, 44f));
             Quality.Apply(Quality.Level.High);
             Shot(world, rt, dir, "18d-busy-high", new Vector3(118.3f, 1.65f, 51.0f), new Vector3(108f, 2.5f, 44f));
             Object.DestroyImmediate(two);
             Shot(world, rt, dir, "17c-rooks", new Vector3(160f, 1.65f, 32f), new Vector3(180f, 30f, 44f));
 
-            // The ending: the giant sweater on the sheep, from the overview the camera pulls back to.
-            var sweater = ShearSize.Play.Ending.BuildSweater(world.transform);
-            Shot(world, rt, dir, "14-sweater", ShearSize.Play.Ending.OverviewEye, ShearSize.Play.Ending.OverviewAt);
-            Shot(world, rt, dir, "14b-sweater-near", new Vector3(70f, 52f, 70f), new Vector3(30f, 30f, 20f));
-            Object.DestroyImmediate(sweater.gameObject);
+            // The ending as the game frames it: the sweater on the sheep with the factory that
+            // knitted it, a later, warmer sun and wool in the air, from the low orbit's resting
+            // view on its long lens; then the cuff, sleeve and yoke from the camp, and the knit
+            // itself from 30 m.
+            {
+                var sweater = ShearSize.Play.Ending.BuildSweater(world.transform);
+                var mill = ShearSize.Play.Factory.Create(world.transform); mill.State = late;
+                mill.SendMessage("Update");
+                life.Still(mill.transform);
+                var fluff = ShearSize.Play.Ending.BuildMotes(world.transform);
+                if (fluff != null) { fluff.gameObject.SetActive(true); fluff.Simulate(12f, true, true, true); }
+                var sunWas = world.Sun.color; float fovWas = cam.fieldOfView;
+                world.Sun.color = ShearSize.Play.Ending.Dusk(sunWas);
+                cam.fieldOfView = ShearSize.Play.Ending.OrbitFov;
+                Shot(world, rt, dir, "14-sweater", ShearSize.Play.Ending.OverviewEye, ShearSize.Play.Ending.OverviewAt);
+                Shot(world, rt, dir, "14d-sweater-arrival", ShearSize.Play.Ending.OrbitEye(ShearSize.Play.Ending.StartAzimuth + 12f), ShearSize.Play.Ending.OverviewAt);
+                cam.fieldOfView = fovWas;
+                Shot(world, rt, dir, "14b-sweater-near", new Vector3(112f, 2.2f, 66f), new Vector3(96f, 4f, 46f));
+                Shot(world, rt, dir, "14c-sweater-knit", new Vector3(-20f, 3f, 78f), new Vector3(5f, 16f, 30f));
+                world.Sun.color = sunWas;
+                if (fluff != null) Object.DestroyImmediate(fluff.gameObject);
+                Object.DestroyImmediate(mill.gameObject); ShearSize.Play.Factory.ClearGround();
+                life.Still();
+                Object.DestroyImmediate(sweater.gameObject);
+            }
 
             // The camp once the baler is built: basket, box press and the wool truck.
             var camp = new GameObject("Camp");

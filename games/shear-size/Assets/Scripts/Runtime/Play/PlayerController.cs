@@ -24,10 +24,13 @@ namespace ShearSize.Play
         public float CutSpeedCap = float.PositiveInfinity; // stripe tools slow the walk in thick wool
         /// <summary>While riding a chute or its tow rope, something else moves the feet.</summary>
         public bool Riding;
+        /// <summary>The giant sweater, while the sheep wears it: the ground is on top of it.</summary>
+        public KnitSurface Cover;
 
         /// <summary>Moves the feet along a ride (chutes): looks along the way, no walking.</summary>
         public void Ride(Vector3 feet, Vector3 along)
         {
+            if (Cover != null) feet.y = Mathf.Max(feet.y, Cover.Height(feet.x, feet.z)); // the chutes run under the knit
             Feet = feet; feetY = feet.y;
             if (along.sqrMagnitude > 1e-4f) Yaw = Mathf.MoveTowardsAngle(Yaw, Mathf.Atan2(along.x, along.z) * Mathf.Rad2Deg, 240f * Time.deltaTime);
             Pitch = Mathf.MoveTowards(Pitch, -6f, 40f * Time.deltaTime);
@@ -55,7 +58,10 @@ namespace ShearSize.Play
             Apply();
         }
 
-        public float GroundHeight(float x, float z)
+        public float GroundHeight(float x, float z) =>
+            Cover != null ? Mathf.Max(FleeceGround(x, z), Cover.Height(x, z)) : FleeceGround(x, z);
+
+        float FleeceGround(float x, float z)
         {
             if (Field != null && Field.Contains(x, z))
                 return Field.SkinHeight(x, z) + 0.35f * Field.WoolDepth(x, z);

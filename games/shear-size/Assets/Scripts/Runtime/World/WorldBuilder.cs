@@ -14,18 +14,18 @@ namespace ShearSize.World
     {
         public static readonly Vector2 PatchOrigin = new Vector2(89f, 29f);
         /// <summary>The fine grid's first window: centred on the player's start beside the basket.</summary>
-        public static readonly Vector2 StartWindow = new Vector2(StartFeet.x - WoolField.Size * 0.5f, StartFeet.z - WoolField.Size * 0.5f);
+        public static readonly Vector2 StartWindow = new Vector2(126.5f - WoolField.Size * 0.5f, 41f - WoolField.Size * 0.5f);
         /// <summary>
         /// An evening sun 18 degrees up, over the sheep's far flank as seen from the start. It
         /// rakes along the camp side of the body, and the camp stays out of the sheep's shadow.
         /// </summary>
         public static readonly Vector3 SunForward = new Vector3(0.909f, -0.309f, -0.278f);
         /// <summary>
-        /// Where a run opens: in front of the chest, with the sleeping face on the left, the
-        /// fleece ahead and the hoof off to the right.
+        /// Where a run opens: far enough back that the whole sleeping face, the hoof with its
+        /// ladder and the basket are in view, with a few ordinary sheep to show the size of her.
         /// </summary>
-        public static readonly Vector3 StartFeet = new Vector3(126.5f, 0f, 41f);
-        public const float StartYaw = 250f, StartPitch = 7f; // degrees; pitch is up
+        public static readonly Vector3 StartFeet = new Vector3(131f, 0f, 60.5f);
+        public const float StartYaw = 217f, StartPitch = 8f; // degrees; pitch is up
 
         public WoolField Field { get; private set; }
         public WoolView View { get; private set; }
@@ -529,6 +529,7 @@ namespace ShearSize.World
             // Scale cues (art direction v1): field fence and gate, the fence the sheep lay
             // down on, a stepladder against the hoof, and a flock of ordinary sheep.
             Model("Fence"); Model("Ladder"); Model("Flock"); Model("Trees", "Tree");
+            CampDressing.Build(transform); // the shepherd's camp and its oak (campdressing.py, trees.py)
             var horns = Model("Horns"); // horns.py: the breed's spiral horns at the poll
             if (horns != null)
             {
