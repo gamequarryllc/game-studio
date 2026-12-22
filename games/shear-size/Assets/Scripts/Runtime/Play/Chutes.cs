@@ -37,6 +37,7 @@ namespace ShearSize.Play
         }
 
         readonly List<Chute> built = new List<Chute>();
+        public int Count => built.Count;
         Material material;
         Chute riding; float rideT; bool rideUp; float waitTop, waitBottom; Chute waitAt;
         double dumpCredit;
@@ -114,9 +115,25 @@ namespace ShearSize.Play
             return m;
         }
 
+        /// <summary>A new sheep: nothing left in the chute, nobody on it.</summary>
+        public void Clear()
+        {
+            dumpCredit = 0; waitTop = waitBottom = 0f;
+            if (riding != null) { riding = null; Player.Riding = false; }
+        }
+
         void Update()
         {
             if (State == null) return;
+            for (int i = built.Count - 1; i >= 0; i--)
+            {
+                var c = built[i];
+                if (State.Owns(c.Id)) continue;
+                if (riding == c) Clear();
+                Destroy(c.Go.GetComponent<MeshFilter>().sharedMesh);
+                Destroy(c.Go);
+                built.RemoveAt(i);
+            }
             foreach (var t in Tops)
                 if (State.Owns(t.id) && !built.Exists(c => c.Id == t.id)) Build(t.id, t.top);
             if (riding != null) { Ride(); return; }

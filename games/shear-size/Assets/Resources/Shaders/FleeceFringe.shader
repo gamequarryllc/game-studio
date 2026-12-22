@@ -35,6 +35,7 @@ Shader "ShearSize/FleeceFringe"
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
                 float3 uv : TEXCOORD2; // z: 1 at the tip
+                float4 slow : TEXCOORD3;
             };
 
             Varyings vert(Attributes v)
@@ -58,6 +59,7 @@ Shader "ShearSize/FleeceFringe"
                 float3 wp = root + side * v.uv.x * width + n * (v.uv.y * tall - 0.18 * tall - 0.02);
                 o.positionWS = wp;
                 o.normalWS = n;
+                o.slow = FleeceSlow(wp);
                 // One repeat of the strip is eight times as wide as it is tall.
                 o.uv = float3(v.uv2.y * 7.0 + v.uv.x * width / (tall * 5.0 + 0.01), v.uv.y, v.uv.y);
                 o.positionCS = TransformWorldToHClip(wp);
@@ -74,7 +76,7 @@ Shader "ShearSize/FleeceFringe"
                 float3 light = L.color * L.shadowAttenuation * CloudShadow(p);
                 float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
                 float open = lerp(0.72, 1.05, i.uv.z) * FleeceShade(p);
-                float3 col = FleeceLit(FleeceColor(p, (t.r - 0.5) * 0.35), n, V, L.direction, light, ambient, open);
+                float3 col = FleeceLit(FleeceColor(i.slow, (t.r - 0.5) * 0.35), n, V, L.direction, light, ambient, open);
                 return half4(Haze(col, i.positionWS), 1);
             }
             ENDHLSL

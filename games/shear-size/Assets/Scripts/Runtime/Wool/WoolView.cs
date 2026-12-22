@@ -18,7 +18,7 @@ namespace ShearSize.Wool
             public int Cut; public Chunk[] Chunks;
         }
 
-        sealed class Chunk { public Vector2 At; public MeshRenderer[] Layers; public Vector2Int Known = new Vector2Int(int.MinValue, 0); public float Top; public bool On = true; }
+        sealed class Chunk { public Vector2 At; public MeshRenderer[] Layers; public Vector2Int Known = new Vector2Int(int.MinValue, 0); public float Top; public bool On = true, Fuzz = true; }
 
         // Feel spec 3: near 4 m at 3.125 cm with fuzz shells, mid ring to 12 m at 6.25 cm with fewer,
         // then the whole 32 m patch at 12.5 cm with none.
@@ -26,6 +26,10 @@ namespace ShearSize.Wool
         readonly Ring mid = new Ring { Size = 12f, Quads = 192, Shells = 4, ClipMode = 1, Cut = 4, RectName = "_WoolMidRect" };
         readonly Ring all = new Ring { Size = WoolField.Size, Quads = FarQuads, ClipMode = 2, Cut = 8 };
         const int FarQuads = 256;
+
+        /// <summary>The camera: the shells have sunk into the base 12 m from it (FarLook in Wool.shader).</summary>
+        public Transform Eye;
+        const float FuzzEnds = 12.5f; // and a little for the camera's bob after this ran
 
         WoolField field;
         readonly System.Collections.Generic.List<Material> materials = new System.Collections.Generic.List<Material>();
@@ -41,9 +45,11 @@ namespace ShearSize.Wool
                 ring.Root = new GameObject("WoolRing" + ring.Size).transform;
                 ring.Root.SetParent(transform, false);
                 var layers = new Material[ring.Shells + 1];
-                // Outermost shells first; the near ring before the mid ring, and the whole patch last.
+                // Outermost shells first; the near ring before the mid ring, and the whole patch last. Lower
+                // queues draw first: hoof and props (2000), this wool, then what mostly lies behind them
+                // (head, body, meadow: see the Queue tags in their shaders), so hidden pixels are not shaded.
                 for (int s = 0; s <= ring.Shells; s++)
-                    layers[s] = MakeMaterial(shader, s, ring.Shells, ring.ClipMode, 2000 + (ring == near ? 40 : ring == mid ? 20 : 0) - s);
+                    layers[s] = MakeMaterial(shader, s, ring.Shells, ring.ClipMode, (ring == near ? 2020 : ring == mid ? 2030 : 2040) - s);
                 ring.Chunks = new Chunk[ring.Cut * ring.Cut];
                 for (int c = 0; c < ring.Chunks.Length; c++)
                 {
@@ -101,7 +107,7 @@ namespace ShearSize.Wool
         /// <summary>
         /// Turns off the chunks with no wool under them, and those lying wholly under the finer
         /// ring inside; the rest get a box as tall as the fleece there, so the camera and the
-        /// shadow cascades can skip them.
+        /// shadow cascades can skip them. Chunks too far from the camera to show fuzz lose their shells.
         /// </summary>
         void Trim(Ring ring, Vector3 inner)
         {
@@ -127,7 +133,10 @@ namespace ShearSize.Wool
                 }
                 bool covered = x0 > inner.x + seam && z0 > inner.z + seam && x0 + chunk < inner.x + hole - seam && z0 + chunk < inner.z + hole - seam;
                 bool on = k.Top > 0f && !covered;
-                if (on != k.On) { k.On = on; foreach (var r in k.Layers) r.enabled = on; }
+                // Past the fuzz's reach every pixel of a shell is thrown away, so don't draw it.
+                bool fuzz = on && (Eye == null || k.Layers[0].bounds.SqrDistance(Eye.position) < FuzzEnds * FuzzEnds);
+                if (on != k.On) { k.On = on; k.Layers[0].enabled = on; }
+                if (fuzz != k.Fuzz) { k.Fuzz = fuzz; for (int s = 1; s < k.Layers.Length; s++) k.Layers[s].enabled = fuzz; }
             }
         }
 

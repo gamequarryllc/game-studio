@@ -155,15 +155,15 @@ namespace ShearSize.EditorTools
             var fleece = ShaderMaterial("Fleece", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/FleeceFar.shader"));
             FleeceTexture("FleeceLocks", TextureWrapMode.Repeat); FleeceTexture("FleeceFringe", TextureWrapMode.Clamp);
             // Uncut wool is weathered; a cut must stand out from it at 30 m.
-            fleece.SetColor("_TipColor", new Color(0.585f, 0.60f, 0.61f));
-            fleece.SetColor("_DeepColor", new Color(0.50f, 0.50f, 0.485f)); // the dingy patches
-            fleece.SetColor("_CutColor", new Color(0.83f, 0.87f, 0.915f));
+            fleece.SetColor("_TipColor", new Color(0.725f, 0.695f, 0.63f));
+            fleece.SetColor("_DeepColor", new Color(0.60f, 0.555f, 0.48f)); // the dingy patches
+            fleece.SetColor("_CutColor", new Color(0.97f, 0.975f, 0.97f));
             ShaderMaterial("FleeceFringe", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/FleeceFringe.shader"));
             var hoof = ShaderMaterial("Hoof", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Hoof.shader"));
-            hoof.SetColor("_HornColor", new Color(0.027f, 0.026f, 0.027f).gamma); // linear values
-            hoof.SetColor("_StreakColor", new Color(0.070f, 0.065f, 0.060f).gamma);
+            hoof.SetColor("_HornColor", new Color(0.062f, 0.064f, 0.068f).gamma); // linear values
+            hoof.SetColor("_StreakColor", new Color(0.165f, 0.162f, 0.155f).gamma);
             hoof.SetColor("_MudColor", new Color(0.080f, 0.057f, 0.035f).gamma);
-            hoof.SetFloat("_Smoothness", 0.50f);
+            hoof.SetFloat("_Smoothness", 0.30f);
             ShaderMaterial("Grass", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Grass.shader")).enableInstancing = true;
             ShaderMaterial("Prop", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Prop.shader"));
             ShaderMaterial("Coat", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Coat.shader"));
@@ -172,7 +172,9 @@ namespace ShearSize.EditorTools
             ShaderMaterial("Ewe", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Ewe.shader"));
             ShaderMaterial("Tool", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Tool.shader"));
             ShaderMaterial("Glove", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Glove.shader"));
-            ShaderMaterial("Tree", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Tree.shader"));
+            var tree = ShaderMaterial("Tree", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Tree.shader"));
+            tree.SetVector("_Leaf", new Vector4(0.030f, 0.054f, 0.014f, 1f)); // the oak; linear values
+            tree.SetVector("_LeafLight", new Vector4(0.098f, 0.150f, 0.034f, 1f));
             ShaderMaterial("Face", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Face.shader"));
             LitMaterial(lit, "Wicker", new Color(0.54f, 0.42f, 0.24f), 0.15f);
             LitMaterial(lit, "Wood", new Color(0.42f, 0.35f, 0.27f), 0.1f);

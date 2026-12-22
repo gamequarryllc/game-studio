@@ -57,29 +57,37 @@ float FleeceShade(float3 p)
     return SAMPLE_TEXTURE2D_LOD(_FleeceShade, sampler_FleeceShade, (p.xz - _FleeceShadeRect.xy) * _FleeceShadeRect.zw, 0).r;
 }
 
+// The two things about the fleece that change only over metres. The vertex shaders work them out,
+// since a pixel's share of five noises cost more than the rest of the wool. `slow` below is this:
+// xyz how far the tufts are pushed about (up to 2 m, so the tile never lines up in rows), w the broad patches.
+float4 FleeceSlow(float3 p)
+{
+    return float4((float3(FleeceNoise3(p * 0.11), FleeceNoise3(p * 0.11 + 31.0), FleeceNoise3(p * 0.11 + 67.0)) - 0.5) * 4.0,
+        FleeceNoise3(p * 0.45 + 3.0) * 0.4 + FleeceNoise3(p * 0.13 + 9.0) * 0.6);
+}
+
 // Bends the normal over locks and tufts of locks (the clumps are in the mesh). `locks` is the
 // close-up sample (the caller has it already for the shells). Returns how open each
 // point is to the light, 0..1; tone gets the uneven brightness.
-float FleeceSurface(float3 p, float3 dx, float3 dy, inout float3 n, float dist, float3 w, FleeceDetail locks, out float tone)
+float FleeceSurface(float3 p, float3 dx, float3 dy, inout float3 n, float dist, float3 w, FleeceDetail locks, float4 slow, out float tone)
 {
-    // Pushed about by up to 2 m, slowly, so the tile never lines up in rows.
-    float3 q = p + (float3(FleeceNoise3(p * 0.11), FleeceNoise3(p * 0.11 + 31.0), FleeceNoise3(p * 0.11 + 67.0)) - 0.5) * 4.0;
+    float3 q = p + slow.xyz;
     FleeceDetail tufts = FleeceSample(q + 0.13, dx * 1.6, dy * 1.6, w, 3.1);
     float near = 1.0 - smoothstep(9.0, 30.0, dist);
     float mid = 1.0 - 0.6 * smoothstep(60.0, 220.0, dist);
-    float3 g = locks.slope * 0.55 * near + tufts.slope * 0.58 * mid;
+    float3 g = locks.slope * 0.42 * near + tufts.slope * 0.58 * mid;
     g -= n * dot(g, n);
     n = normalize(n - g);
-    float open = lerp(1.0, lerp(0.50, 1.08, smoothstep(0.10, 0.80, locks.height)), near * 0.9);
+    float open = lerp(1.0, lerp(0.68, 1.06, smoothstep(0.10, 0.80, locks.height)), near * 0.9);
     open *= lerp(0.74, 1.10, smoothstep(0.15, 0.80, tufts.height));
     tone = locks.tone * 0.16 * near + tufts.tone * 0.10 * mid;
     return open;
 }
 
 // Weathered wool: broad dingy patches, a little uneven from lock to lock.
-float3 FleeceColor(float3 p, float tone)
+float3 FleeceColor(float4 slow, float tone)
 {
-    float stain = 0.15 + 0.6 * smoothstep(0.25, 0.85, FleeceNoise3(p * 0.45 + 3.0) * 0.4 + FleeceNoise3(p * 0.13 + 9.0) * 0.6);
+    float stain = 0.10 + 0.45 * smoothstep(0.25, 0.85, slow.w);
     return lerp(_FleeceTipG.rgb, _FleeceDeepG.rgb, stain) * (1.0 + tone);
 }
 

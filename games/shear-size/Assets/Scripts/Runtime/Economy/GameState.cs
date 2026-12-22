@@ -83,7 +83,9 @@ namespace ShearSize.Economy
         // --- the ending and New Game+ (economy spec 8) ------------------------------
         // Kept as levels too, so the save format does not change.
         public int Runs => Level("runs");                 // finished sheep
+        // "ended": 0 not reached, 2 the card is up and unanswered, 1 answered with "keep looking".
         public bool EndingSeen => Level("ended") > 0;     // this run's ending has played
+        public bool EndingUnanswered => Level("ended") == 2;
         public int PlaySeconds => Level("playtime");      // this run, active play
         /// <summary>Golden shears: wool is worth 2x after the first sheep, +25% for each further one.</summary>
         public double GoldenMultiplier => Runs == 0 ? 1.0 : 2.0 * (1.0 + 0.25 * (Runs - 1));
@@ -97,12 +99,51 @@ namespace ShearSize.Economy
         public double BotWoolPerSecond => Level("baabot") * 5.0 * Math.Pow(1.3, Level("botblades")) * GoldenCutMultiplier;
         /// <summary>Robots keep working at 40% while you are away, for up to the silo's minutes.</summary>
         public double AwayWool(double seconds) => BotWoolPerSecond * 0.4 * Math.Min(Math.Max(0, seconds), SiloMinutes * 60.0);
-        public double AwayCoins(double seconds) => Math.Floor(AwayWool(seconds) * ValuePerWool);
+        /// <summary>Priced without the Market day and licence boost, as it always was on a cold start.</summary>
+        public double AwayCoins(double seconds) => Math.Floor(AwayWool(seconds) * ValuePerWool / BoostMultiplier);
         /// <summary>When the run was last saved, in seconds since 2026 (UTC); kept as a level like the rest.</summary>
         public int SavedAt { get => Level("savedAt"); set => Levels["savedAt"] = value; }
         public static int Clock(DateTime utc) => (int)Math.Min(int.MaxValue, Math.Max(0, (utc - new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds));
 
+        // --- body parts shorn (BodyParts): a bit each, kept as a level so older saves load ---
+        public int PartsDone => Level("parts");
+        public bool PartDone(int bit) => bit >= 0 && bit < 31 && (PartsDone & (1 << bit)) != 0;
+
+        /// <summary>Marks a part done and pays its bonus once; returns the coins paid.</summary>
+        public double CompletePart(int bit, double bonus)
+        {
+            if (bit < 0 || bit >= 31 || PartDone(bit)) return 0;
+            Levels["parts"] = PartsDone | (1 << bit);
+            if (bonus <= 0 || double.IsNaN(bonus)) return 0;
+            Coins += bonus;
+            return bonus;
+        }
+
+        public void MarkEndingShown() => Levels["ended"] = 2;
         public void MarkEnded() => Levels["ended"] = 1;
+        /// <summary>Time away whose haul has not been collected yet, in seconds; saved, so a card killed unread comes back.</summary>
+        public int AwayPending { get => Level("away"); set { if (value > 0) Levels["away"] = value; else Levels.Remove("away"); } }
+
+        /// <summary>
+        /// The last income estimate, coins a second, so offers are priced sensibly right after a
+        /// launch. Levels are whole numbers, so it is kept as a logarithm (to 0.05%).
+        /// </summary>
+        public double SavedIncome
+        {
+            get => Math.Exp(Level("income") / 1000.0) - 1.0;
+            set => Levels["income"] = (int)Math.Round(1000.0 * Math.Log(1.0 + Math.Max(0.0, value)));
+        }
+
+        /// <summary>Wool the dogs are carrying now. Saved, so a load on its way is not lost with the app.</summary>
+        public int InTransit { get => Level("dogload"); set { if (value > 0) Levels["dogload"] = value; else Levels.Remove("dogload"); } }
+
+        /// <summary>After a load: whatever the dogs were carrying has arrived.</summary>
+        public void LandInTransit()
+        {
+            int wool = InTransit;
+            InTransit = 0;
+            if (wool > 0) Dump(wool);
+        }
         public void AddPlayTime(int seconds) => Levels["playtime"] = PlaySeconds + seconds;
 
         /// <summary>
@@ -182,7 +223,13 @@ namespace ShearSize.Economy
         public static readonly string[] ContractNames = { "Market stall", "Wool shop", "Department store", "Fashion house" };
         public double PressRate => 8.0 * Math.Pow(1.6, Level("press"));
         public double TruckLoad => 80.0 * Math.Pow(1.6, Level("truck"));
-        public const float TruckEvery = 8f;
+        public const float TruckEvery = 8f; // seconds
+        /// <summary>
+        /// Room the press leaves in the truck is topped up with loose wool from the pile, which takes
+        /// four times the space of a bale. So a bigger truck pays even when the press is the bottleneck:
+        /// with wool waiting and equal levels, one more level of either raises income by 18%.
+        /// </summary>
+        public const double LooseShare = 0.25;
         public double WoollyPercent => Math.Max(0, 100.0 * (TotalWool - Shorn) / TotalWool);
 
         // Boots once walks get long (hand shears); press and truck only once wool waits for the truck.
@@ -232,16 +279,20 @@ namespace ShearSize.Economy
         }
 
         /// <summary>One wool lands in the basket (or on the baler's pile).</summary>
-        public double DumpOne()
+        public double DumpOne() => Dump(1);
+
+        /// <summary>Wool lands in the basket (or on the baler's pile). Returns the coins paid now.</summary>
+        public double Dump(double wool)
         {
-            if (Baler) { Pile += 1; return 0; }
-            double v = ValuePerWool;
+            if (Baler) { Pile += wool; return 0; }
+            double v = wool * ValuePerWool;
             Coins += v;
             Paid?.Invoke(v);
             return v;
         }
 
-        /// <summary>Baler and truck: the pile is pressed at the press rate; a truck every 20 s pays for up to its load.</summary>
+        /// <summary>Baler and truck: the pile is pressed at the press rate; a truck every 8 s pays for up to its load of
+        /// bales, and fills a quarter of any room left with loose wool.</summary>
         public double Tick(float dt)
         {
             if (!Baler) return 0;
@@ -253,7 +304,9 @@ namespace ShearSize.Economy
             double load = Math.Min(Pressed, TruckLoad);
             Pressed -= load;
             if (Pressed > 0.5 || Pile > TruckLoad) Backlog = true;
-            double pay = load * ValuePerWool;
+            double loose = Math.Min(Pile, (TruckLoad - load) * LooseShare);
+            Pile -= loose;
+            double pay = (load + loose) * ValuePerWool;
             Coins += pay;
             if (pay > 0) Paid?.Invoke(pay);
             return pay;

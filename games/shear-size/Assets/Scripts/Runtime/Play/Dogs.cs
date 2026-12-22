@@ -33,6 +33,8 @@ namespace ShearSize.Play
         }
 
         readonly List<Dog> dogs = new List<Dog>();
+        Vector3 lastFeet;
+        float playerSpeed;
         DogRig.Shape shape;
         Material material;
 
@@ -60,11 +62,47 @@ namespace ShearSize.Play
             return dog;
         }
 
+        /// <summary>
+        /// How fast a dog runs to you: easing in over the last metres, but always faster than you
+        /// are walking, or it would trot behind you for ever.
+        /// </summary>
+        public static float ChaseSpeed(float distance, float playerSpeed) =>
+            distance < TakeRange + 1.5f ? playerSpeed + 3f : Mathf.Max(RunSpeed, playerSpeed + 3f);
+
+        /// <summary>Enough in the bag to be worth the trip; otherwise the dog turns back.</summary>
+        bool WorthTaking => Cutter.Carry >= Mathf.Max(1f, 0.1f * Cutter.CarryCap);
+
+        /// <summary>Kept in the state, so a save mid-run holds the loads on their way.</summary>
+        void NoteLoads()
+        {
+            float sum = 0f;
+            foreach (var d in dogs) sum += d.Load;
+            State.InTransit = Mathf.FloorToInt(sum + 0.001f);
+        }
+
+        /// <summary>A new sheep: the dogs drop what they had and lie down at home.</summary>
+        public void Clear()
+        {
+            foreach (var d in dogs) { d.Load = 0f; d.Job = Job.Home; d.Speed = 0f; d.Root.position = d.Home; }
+            NoteLoads();
+        }
+
         void Update()
         {
             if (State == null) return;
             while (dogs.Count < State.Dogs) Spawn(dogs.Count);
+            while (dogs.Count > State.Dogs)
+            {
+                var gone = dogs[dogs.Count - 1];
+                dogs.RemoveAt(dogs.Count - 1);
+                if (gone.Load > 0f) { Basket.Deposit(gone.Load); NoteLoads(); }
+                Destroy(gone.Root.gameObject);
+            }
             float dt = Time.deltaTime;
+            var moved = Player.Feet - lastFeet; moved.y = 0f;
+            lastFeet = Player.Feet;
+            // Up to a sprint in the best boots; a jump (a chute, a new sheep) is not a speed.
+            if (dt > 0f) playerSpeed = Mathf.Lerp(playerSpeed, Mathf.Min(moved.magnitude / dt, 13f), Mathf.Clamp01(dt * 8f));
 
             // Call one dog when the bag passes 60%, unless one is already on its way.
             bool coming = dogs.Exists(d => d.Job == Job.Out);
@@ -76,11 +114,12 @@ namespace ShearSize.Play
 
             foreach (var d in dogs)
             {
+                if (d.Job == Job.Out && !WorthTaking) d.Job = Job.Home; // you emptied it yourself: turn back
                 Vector3 goal = d.Job == Job.Out ? Player.Feet : d.Job == Job.Back ? Basket.Position : d.Home;
                 var flat = new Vector3(goal.x - d.Root.position.x, 0f, goal.z - d.Root.position.z);
                 float dist = flat.magnitude;
-                float want = d.Job == Job.Home ? (dist > 0.2f ? 3f : 0f) : RunSpeed;
-                if (d.Job == Job.Out && dist < TakeRange + 1.5f) want = Mathf.Min(want, 3f);
+                float want = d.Job == Job.Out ? ChaseSpeed(dist, playerSpeed)
+                    : d.Job == Job.Back || dist > 8f ? RunSpeed : dist > 0.2f ? 3f : 0f;
                 d.Speed = Mathf.MoveTowards(d.Speed, want, dt * 18f);
                 if (dist > 0.05f)
                 {
@@ -100,6 +139,7 @@ namespace ShearSize.Play
                     Cutter.Carry -= take;
                     d.Load = take;
                     d.Job = Job.Back;
+                    NoteLoads();
                     Sound?.PlayPuff();
                     Took?.Invoke(take);
                 }
@@ -108,6 +148,7 @@ namespace ShearSize.Play
                     Basket.Deposit(d.Load);
                     d.Load = 0f;
                     d.Job = Job.Home;
+                    NoteLoads();
                 }
                 Animate(d, dt);
             }

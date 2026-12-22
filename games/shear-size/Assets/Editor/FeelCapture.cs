@@ -63,7 +63,7 @@ namespace ShearSize.EditorTools
             life.Still();
             // First thing: the laptop slows down as a run goes on, so only the same moment compares.
             FrameTimes(world, rt, log, life.gameObject, "busy view", new Vector3(118.3f, 1.65f, 51.0f), new Vector3(108f, 2.5f, 44f));
-            FrameTimes(world, rt, log, life.gameObject, "flock view", new Vector3(121.5f, 1.65f, 52f), new Vector3(140f, 1.2f, 60f));
+            FrameTimes(world, rt, log, life.gameObject, "flock view", new Vector3(121.5f, 1.65f, 55f), new Vector3(131f, 1.2f, 41f));
             // 1. The opening frame from the start position.
             Shot(world, rt, dir, "01-start", StartEye, StartAt);
             // The face: the whole head, the closed eye, and the nose at the end of each breath.
@@ -223,24 +223,44 @@ namespace ShearSize.EditorTools
             life.Still();
 
             // The flock from among them, from the camp, and the rooks over the far pasture.
-            Shot(world, rt, dir, "17-flock-near", new Vector3(134.0f, 1.3f, 57.6f), new Vector3(139f, 0.5f, 60.4f));
-            Shot(world, rt, dir, "17b-flock-far", new Vector3(121.5f, 1.65f, 52f), new Vector3(140f, 1.2f, 60f));
+            Shot(world, rt, dir, "17-flock-near", new Vector3(125.5f, 1.3f, 39.2f), new Vector3(130.5f, 0.5f, 42.2f));
+            Shot(world, rt, dir, "17b-flock-far", new Vector3(121.5f, 1.65f, 55f), new Vector3(131f, 1.2f, 41f));
             // The open meadow at each graphics level.
-            Shot(world, rt, dir, "18-meadow-high", new Vector3(121.5f, 1.65f, 52f), new Vector3(140f, 1.2f, 60f));
+            Shot(world, rt, dir, "18-meadow-high", new Vector3(121.5f, 1.65f, 55f), new Vector3(131f, 1.2f, 41f));
             var two = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 2 };
             Quality.Apply(Quality.Level.Medium);
-            Shot(world, two, dir, "18b-meadow-medium", new Vector3(121.5f, 1.65f, 52f), new Vector3(140f, 1.2f, 60f));
+            Shot(world, two, dir, "18b-meadow-medium", new Vector3(121.5f, 1.65f, 55f), new Vector3(131f, 1.2f, 41f));
             Shot(world, two, dir, "18c-busy-medium", new Vector3(118.3f, 1.65f, 51.0f), new Vector3(108f, 2.5f, 44f));
             Quality.Apply(Quality.Level.High);
             Shot(world, rt, dir, "18d-busy-high", new Vector3(118.3f, 1.65f, 51.0f), new Vector3(108f, 2.5f, 44f));
             Object.DestroyImmediate(two);
             Shot(world, rt, dir, "17c-rooks", new Vector3(160f, 1.65f, 32f), new Vector3(180f, 30f, 44f));
 
-            // The ending: the giant sweater on the sheep, from the overview the camera pulls back to.
-            var sweater = ShearSize.Play.Ending.BuildSweater(world.transform);
-            Shot(world, rt, dir, "14-sweater", ShearSize.Play.Ending.OverviewEye, ShearSize.Play.Ending.OverviewAt);
-            Shot(world, rt, dir, "14b-sweater-near", new Vector3(70f, 52f, 70f), new Vector3(30f, 30f, 20f));
-            Object.DestroyImmediate(sweater.gameObject);
+            // The ending as the game frames it: the sweater on the sheep with the factory that
+            // knitted it, a later, warmer sun and wool in the air, from the low orbit's resting
+            // view on its long lens; then the cuff, sleeve and yoke from the camp, and the knit
+            // itself from 30 m.
+            {
+                var sweater = ShearSize.Play.Ending.BuildSweater(world.transform);
+                var mill = ShearSize.Play.Factory.Create(world.transform); mill.State = late;
+                mill.SendMessage("Update");
+                life.Still(mill.transform);
+                var fluff = ShearSize.Play.Ending.BuildMotes(world.transform);
+                if (fluff != null) { fluff.gameObject.SetActive(true); fluff.Simulate(12f, true, true, true); }
+                var sunWas = world.Sun.color; float fovWas = cam.fieldOfView;
+                world.Sun.color = ShearSize.Play.Ending.Dusk(sunWas);
+                cam.fieldOfView = ShearSize.Play.Ending.OrbitFov;
+                Shot(world, rt, dir, "14-sweater", ShearSize.Play.Ending.OverviewEye, ShearSize.Play.Ending.OverviewAt);
+                Shot(world, rt, dir, "14d-sweater-arrival", ShearSize.Play.Ending.OrbitEye(ShearSize.Play.Ending.StartAzimuth + 12f), ShearSize.Play.Ending.OverviewAt);
+                cam.fieldOfView = fovWas;
+                Shot(world, rt, dir, "14b-sweater-near", new Vector3(112f, 2.2f, 66f), new Vector3(96f, 4f, 46f));
+                Shot(world, rt, dir, "14c-sweater-knit", new Vector3(-20f, 3f, 78f), new Vector3(5f, 16f, 30f));
+                world.Sun.color = sunWas;
+                if (fluff != null) Object.DestroyImmediate(fluff.gameObject);
+                Object.DestroyImmediate(mill.gameObject); ShearSize.Play.Factory.ClearGround();
+                life.Still();
+                Object.DestroyImmediate(sweater.gameObject);
+            }
 
             // The camp once the baler is built: basket, box press and the wool truck.
             var camp = new GameObject("Camp");
@@ -287,6 +307,45 @@ namespace ShearSize.EditorTools
                 Object.DestroyImmediate(hud.gameObject);
                 Object.DestroyImmediate(cutterGo);
                 hrt.Release(); Object.DestroyImmediate(hrt);
+                W = w0; H = h0;
+            }
+
+            // Every menu and card on the narrowest and the notched iPhones, inside their real safe areas
+            // (points: left and right notch inset, home bar): SE 2/3, 15 Pro, 14.
+            foreach (var (label, w, h, pt, side, home) in new[] { ("se", 1334, 750, 375f, 0f, 0f), ("15pro", 2556, 1179, 393f, 59f, 21f), ("14", 2532, 1170, 390f, 47f, 21f) })
+            {
+                int w0 = W, h0 = H; W = w; H = h;
+                var drt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+                float wide = pt * w / h;
+                ShearSize.UI.Hud.SafeOverride = new Rect(side / wide, home / pt, 1f - 2f * side / wide, 1f - home / pt);
+                var state = new ShearSize.Economy.GameState { Coins = 987_654, Shorn = 2_700_000, Tool = 0, Carry = 1, Baler = true };
+                state.Levels["sheepdog"] = 1; state.Levels["b:chute1"] = 1;
+                var cutterGo = new GameObject("CaptureCutter");
+                var cutter = cutterGo.AddComponent<ShearSize.Play.Cutter>();
+                cutter.Carry = 25; cutter.CarryCap = 25;
+                cam.targetTexture = drt;
+                var hud = ShearSize.UI.Hud.Create(state, cutter, cam);
+                var money = ShearSize.UI.Monetization.Create(hud, state, new Offers { Played = 1000 });
+                var deye = new Vector3(120.4f, 1.65f, 50.6f); var dat = new Vector3(116.5f, 0.6f, 47.0f);
+                void MenuShot(string n)
+                {
+                    cam.transform.position = deye; cam.transform.LookAt(dat);
+                    money.SendMessage("Update"); hud.Refresh(); Canvas.ForceUpdateCanvases();
+                    Shot(world, drt, dir, null, deye, dat);
+                    Shot(world, drt, dir, $"19-{label}-{n}", deye, dat, 92);
+                }
+                MenuShot("a-hud");
+                foreach (ShearSize.UI.ShopScreen.Tab tab in System.Enum.GetValues(typeof(ShearSize.UI.ShopScreen.Tab))) { hud.Shop.Open(tab); MenuShot("b-shop-" + tab.ToString().ToLowerInvariant()); }
+                hud.Shop.Close();
+                hud.Settings.Open(); Time.timeScale = 1f; MenuShot("c-settings"); hud.Settings.Close();
+                void Hide(string card) { foreach (var t in hud.GetComponentsInChildren<Transform>()) if (t.name == card) t.gameObject.SetActive(false); }
+                money.SendMessage("OpenCard"); MenuShot("d-offer"); Hide("OfferCard");
+                money.OpenCatalogue(); MenuShot("e-catalogue"); Hide("Catalogue");
+                money.WelcomeBack(123_456, 30f, 10, true, null); MenuShot("f-welcome-back");
+                cam.targetTexture = null;
+                ShearSize.UI.Hud.SafeOverride = null;
+                Object.DestroyImmediate(hud.gameObject); Object.DestroyImmediate(cutterGo);
+                drt.Release(); Object.DestroyImmediate(drt);
                 W = w0; H = h0;
             }
 

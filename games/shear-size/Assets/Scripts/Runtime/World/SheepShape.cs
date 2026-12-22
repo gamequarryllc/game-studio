@@ -173,6 +173,15 @@ namespace ShearSize.World
         /// <summary>Height of the fleece's lumps over wool `depth` metres deep, about zero on average.</summary>
         public static float Lumps(float x, float z, float depth, bool fine = false)
         {
+            // Spaced by the distance over the skin and not on the flat map: on the steep flanks
+            // round lumps came out as long ribs running down to the grass.
+            float u = x / 90f, v = z / 60f, r = Mathf.Sqrt(u * u + v * v);
+            if (r > 0.01f)
+            {
+                float dist = Mathf.Sqrt(x * x + z * z), reach = dist / r, c = Mathf.Min(r, 1f);
+                float along = 1f + 1.8f * 7225f * c * c * c * c / (9f * reach * dist);
+                x *= along; z *= along;
+            }
             float h = Mathf.Min(0.22f * depth, 1.1f) * Mounds(x, z, 9f, 3)
                     + Mathf.Min(0.06f + 0.14f * depth, 0.62f) * Mounds(x, z, 2.5f, 5);
             if (fine) h += Mathf.Min(0.04f + 0.02f * depth, 0.09f) * Mounds(x, z, 0.6f, 7);
@@ -186,7 +195,12 @@ namespace ShearSize.World
         static float Mounds(float x, float z, float size, int salt)
         {
             const float Sharp = 5f, Reach2 = 1.45f; // beyond that a mound adds nothing that shows
-            float gx = x / size, gz = z / size;
+            // Each size of mound has its own slant, and all are pushed about by slow noise: on one
+            // square grid they lined up, and down the steep flanks the rows looked like combed ribs.
+            float push = 0.55f * size, wx = x + push * (Mathf.PerlinNoise(x / (2.7f * size) + salt * 3.1f + 40f, z / (2.7f * size) + 71f) * 2f - 1f);
+            float wz = z + push * (Mathf.PerlinNoise(x / (2.7f * size) + 13f, z / (2.7f * size) + salt * 5.3f + 90f) * 2f - 1f);
+            float turn = salt * 0.62f, ct = Mathf.Cos(turn), st = Mathf.Sin(turn);
+            float gx = (wx * ct - wz * st) / size, gz = (wx * st + wz * ct) / size;
             int cx = Mathf.FloorToInt(gx), cz = Mathf.FloorToInt(gz);
             float sum = 0.55f; // a floor, so the spots where three mounds meet are saddles and not pits
             for (int oz = -1; oz <= 1; oz++)
