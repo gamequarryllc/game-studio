@@ -5,11 +5,15 @@ Blender axes: +X toward the toe, +Y to the sheep's left, +Z up; metres.
 
 Two claws, 5.2 m long at the ground and 1.5 m high at the front, matched to photographs: each a
 low wedge of horn on a D-shaped sole, leaning back at 42 degrees at the toe, with a coronet
-sloping down to the heel. The leg's short hair runs straight down onto it, lying flat and
-ending in a close, uneven line; at its upper end it thins into the wool of the leg.
+sloping down to the heel. Above the coronet the two digits close into one pastern. Its short
+hair is a skin with hairs drawn on it by the shader, under overlapping cards of about a dozen
+hairs each that lie down the leg like shingles and lap over the top of the horn.
 
-Vertex colour: R height up the horn wall (0 sole, 1 coronet; on hair 1 = black hair, 0 = the leg's wool), G cleft cavity,
-B 1 on hair, A a random tone for the hair locks.
+Vertex colour, by the byte in B (Hoof.shader unpacks it per vertex, so nothing here is blended):
+  B 0        horn: R height up the wall (0 sole, 1 coronet), G cleft cavity
+  B 255      hairy skin: R way round the digit / ROUND, G cleft, A metres up from the coronet / UP
+  B 100-107  hair card (110-117 one that laps over the horn): bit 0 the side of the card, bits 1-2 thirds of the way root to tip;
+             R a second random number, G cleft, A the card's random number
 """
 import math, os, random, sys
 import bpy, bmesh
@@ -21,7 +25,8 @@ LEN, WIDE = 5.2, 1.92
 HEEL, FRONT = 0.62, 1.50         # height of the coronet at the heel and at the toe side
 LEAN, HEEL_LEAN, TAPER = 1.66, 0.10, 0.17
 NV, NU = 26, 26                  # rings up the horn, and along the digit
-LONG = 4.2                       # rough length of the hairy digit, metres
+ROUND, UP = 10.0, 9.0            # metres one byte spans, round the digit and up it (Hoof.shader has them too)
+RIM, COAT = 420, 1000            # hair cards per claw: lapping over the horn, and up the pastern
 
 def smooth(a, b, x):
     x = min(1.0, max(0.0, (x - a) / (b - a)))
@@ -54,21 +59,26 @@ def digit(p0, mid, u):
     d = p0 - mid
     away = Vector((d.x, d.y * 1.4, 0)).normalized()
     a = math.atan2(d.y / 1.0, d.x / 1.7)
-    end = Vector((-3.4, 0.60 + 1.25 * math.sin(a), 2.30 + 2.10 * math.cos(a)))
+    # Up the leg the ridge of each digit moves to the middle, so that the cleft closes into one pastern.
+    end = Vector((-3.4, 1.85 * math.sin(a), 2.30 + 2.10 * math.cos(a)))
     start = p0 + away * 0.02 + Vector((0, 0, -0.04))
     # The front comes up at the slope of the hoof, then bends back; the heel rests on the grass.
-    c1 = start + Vector((-1.35 - 0.55 * math.cos(a), -0.16 * math.sin(a), 0.62 + 0.78 * math.cos(a)))
+    c1 = start + Vector((-1.35 - 0.55 * math.cos(a), -0.16 * math.sin(a) - 0.40 * p0.y * max(0.0, math.cos(a)), 0.62 + 0.78 * math.cos(a)))
     c2 = end + Vector((2.0, -0.12 * math.sin(a), 0.10))
     w = 1 - u
     p = start * w ** 3 + c1 * 3 * w * w * u + c2 * 3 * w * u * u + end * u ** 3
     p += away * 0.035 * math.sin(math.pi * min(1.0, u * 4.5)) ** 1.0
-    p.y = max(p.y, -0.25); p.z = max(p.z, 0.03)
+    p.y = max(p.y, -0.06); p.z = max(p.z, 0.03)
     return p, away
+
+def shade(p, out, up):
+    """How deep in the cleft the hairy skin is, for a point, the way it faces and metres above the coronet."""
+    return 0.85 * max(smooth(0.60, 0.05, p.y), 0.8 * smooth(0.05, 0.60, -out.y)) * (1 - smooth(2.2, 6.0, up))
 
 def main(out_path):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     rng = random.Random(9)
-    bm = bmesh.new(); colours = []
+    bm = bmesh.new(); colours = []; cards = []
     def vert(p, c): colours.append(c); return bm.verts.new(p)
     def skin(rows, side):
         n = len(rows[0])
@@ -95,54 +105,98 @@ def main(out_path):
         skin(rows, side)
         ring = [wall(t, o, 1.0) for t, o in pts]
         mid = sum(ring, Vector()) / n
-        rows = []
+        rows = []; walk = [0.0]
+        for p, q in zip(ring, ring[1:]): walk.append(walk[-1] + (q - p).length)
+        climb = [0.0] * n; last = None
         for r in range(NU + 1):
-            u = r / NU; row = []
-            for p0 in ring:
-                p, away = digit(p0, mid, u)
-                cleft = smooth(0.55, 0.0, p.y) * (1 - 0.8 * smooth(0.1, 0.6, u))
-                row.append(vert(S(p), (1.0 - smooth(0.62, 0.95, u), cleft, 1.0, 0.18)))
+            u = r / NU; row = []; now = [digit(p0, mid, u)[0] for p0 in ring]
+            if last: climb = [c + (p - q).length for c, p, q in zip(climb, now, last)]
+            last = now
+            for j, p in enumerate(now):
+                away = (now[(j + 1) % n] - now[j - 1]).cross(Vector((-1, 0, 0.6))).normalized()
+                if away.dot(p - sum(now, Vector()) / n) < 0: away = -away
+                cleft = shade(p, away, climb[j])
+                row.append(vert(S(p), (walk[j] / ROUND, cleft, 1.0, climb[j] / UP)))
             rows.append(row)
         skin(rows, side)
-        # Short hair lying flat: each lock follows the skin down the pastern and laps over the
-        # top of the horn in soft points.
-        def along(i, f, s):
-            """A point s metres above (or, negative, below) the coronet, and the way out."""
-            t = pts[i][0] * (1 - f) + pts[i + 1][0] * f; o = pts[i][1] * (1 - f) + pts[i + 1][1] * f
-            if s >= 0: return digit(wall(t, o, 1.0), mid, min(1.0, s / LONG))
-            p = wall(t, o, max(0.0, 1.0 + s / max(0.8, coronet(t)))); d = wall(t, o, 1.0) - mid
-            return p, Vector((d.x, d.y * 1.4, 0)).normalized()
-        for k in range(2900):
-            q = rng.random() * 35.9; i = int(q); f = q - i
-            rim = k < 1150
-            s = rng.uniform(0.04, 0.42) if rim else rng.uniform(0.25, LONG * 0.96)
-            long = s + rng.uniform(-0.06, 0.05) + 0.06 * rng.random() ** 4 if rim else rng.uniform(0.40, 0.85)
-            w = rng.uniform(0.020, 0.036) * (1.0 if rim else 1.45)
-            drift = rng.gauss(0, 0.35)
-            tone = rng.random(); path = []
-            for m in (0.0, 0.5, 1.0):
-                fi = min(35.99, max(0.0, q + drift * m)); i = int(fi)
-                p, away = along(i, fi - i, s - long * m)
-                path.append(p + away * (0.010 + (0.012 if rim else 0.030) * math.sin(math.pi * (0.15 + 0.6 * m))))
-            down = (path[2] - path[0]).normalized(); across = down.cross(away).normalized()
-            cl = smooth(0.4, 0.0, path[1].y) * 0.7
-            fur = 1.0 - smooth(0.35, 1.0, s / LONG) * rng.uniform(0.35, 1.0)
-            shade = lambda h: (fur, cl, 1.0, min(1.0, max(0.0, tone * 0.75 + h)))
-            q5 = [vert(S(path[0] - across * w * 0.6), shade(0.0)), vert(S(path[0] + across * w * 0.6), shade(0.0)),
-                  vert(S(path[1] + across * w), shade(0.10)), vert(S(path[1] - across * w), shade(0.10)), vert(S(path[2]), shade(0.25))]
-            for fc in ((0, 1, 2, 3), (3, 2, 4)):
-                fa = [q5[m] for m in fc]; nrm = (fa[1].co - fa[0].co).cross(fa[2].co - fa[0].co)
-                if nrm.dot(S(away)) < 0: fa = fa[::-1]
-                bm.faces.new(fa)
+
+        def surface(q, s):
+            """The skin s metres above (or, negative, below) the coronet at ring position q."""
+            q %= n; i = int(q); f = q - i; j = (i + 1) % n
+            t = pts[i][0] * (1 - f) + pts[j][0] * f; o = pts[i][1] * (1 - f) + pts[j][1] * f
+            top = wall(t, o, 1.0)
+            if s < 0: return wall(t, o, max(0.0, 1.0 + s / max(0.8, coronet(t))))
+            a, gone = digit(top, mid, 0.0)[0], 0.0
+            for k in range(1, 41):
+                b = digit(top, mid, k / 40)[0]; d = (b - a).length
+                if gone + d >= s: return a.lerp(b, (s - gone) / max(d, 1e-6))
+                a = b; gone += d
+            return None
+        def outward(q, s):
+            e = 0.12
+            p = [surface(q - e, s), surface(q + e, s), surface(q, max(0.02, s - 0.05) if s >= 0 else s - 0.05), surface(q, s + 0.05)]
+            if None in p: return None
+            d = (p[3] - p[2]).cross(p[1] - p[0])
+            return d.normalized() if d.length > 1e-7 else None
+
+        # Even over the skin: ring positions by metres walked, not by point number.
+        ways = [j for j in range(n) for _ in range(max(1, round(60 * (ring[(j + 1) % n] - ring[j]).length)))]
+        outer = [j for j in ways if j < 41 or j > 45]
+        def card(q, root, long, wide, lift, rim=0):
+            """One card of hairs, root to tip down the leg, over the skin; None where it would be hidden."""
+            bend = 0.55 * math.sin(root * 1.7 + q * 0.35 + side) + rng.gauss(0, 0.45)      # the coat's slow waves
+            roll = rng.gauss(0, 0.09); path = []
+            for m in range(4):
+                h = m / 3
+                at = (q + bend * h * h * long, root - long * h)
+                p, d = surface(*at), outward(*at)
+                if p is None or d is None or p.z < 0.10 or p.y < (0.02 if rim else 0.12) or (not rim and d.y < -0.80): return
+                path.append((p, d))
+            down = [(path[min(3, m + 1)][0] - path[max(0, m - 1)][0]).normalized() for m in range(4)]
+            r2, tone = rng.random(), rng.random()
+            cv = []
+            for m, ((p, d), t) in enumerate(zip(path, down)):
+                h = m / 3; across = t.cross(d).normalized()
+                up = (-0.012, 0.75 * lift, lift, 0.8 * lift)[m]                      # rooted in the skin, lying on the hairs below
+                half = wide * 0.5 * (0.85, 1.0, 0.92, 0.70)[m]
+                cl = shade(p, d, root - long * h)
+                for e in (0, 1):
+                    x = (2 * e - 1) * half
+                    cv.append((S(p + across * x + d * (up + x * roll - x * x * 0.8)), S((d + across * (2 * e - 1) * 0.25).normalized()), (r2, cl, (100.5 + 10 * rim + e + 2 * m) / 255, tone)))
+            cards.append((root, side, cv))
+        for k in range(RIM):
+            root = rng.uniform(0.10, 0.60)
+            card(rng.choice(ways) + rng.random(), root, root + rng.uniform(0.16, 0.34) + 0.12 * rng.random() ** 3, rng.uniform(0.11, 0.18), rng.uniform(0.012, 0.035), 1)
+        for k in range(COAT):
+            root = 0.45 + 6.2 * rng.random() ** 1.15
+            card(rng.choice(outer) + rng.random(), root, rng.uniform(0.45, 0.85), rng.uniform(0.14, 0.24), rng.uniform(0.015, 0.045))
     me = bpy.data.meshes.new("Hoof"); bm.to_mesh(me); bm.free()
     ob = bpy.data.objects.new("Hoof", me); bpy.context.collection.objects.link(ob)
     bpy.context.view_layer.objects.active = ob
     # Into world metres: heel 2.6 m behind the hoof centre (115, 45), toe 6 degrees toward camp.
     ob.matrix_world = Matrix.Translation((112.4, 45.0, 0.0)) @ Matrix.Rotation(math.radians(6), 4, "Z")
     bpy.context.view_layer.update()
-    order = iter(colours)
-    nv, nt = meshbytes.write(ob, out_path, lambda p, n: next(order))
-    print(f"[hoof] {nv} verts, {nt} tris, bounds {[round(c, 2) for c in ob.dimensions]}")
+    write(ob, colours, cards, out_path)
+
+def write(ob, colours, cards, out_path):
+    """Cards first and the highest rows first (they lie on the rows below), then skin, then horn:
+    front to back, so the depth test drops most of what is covered."""
+    M = ob.matrix_world; R = M.to_3x3()
+    bm = bmesh.new(); bm.from_mesh(ob.data); bmesh.ops.triangulate(bm, faces=bm.faces[:]); bm.normal_update()
+    pos, nrm, col, tris = [], [], [], []
+    for root, side, cv in sorted(cards, key=lambda c: -c[0]):
+        o = len(pos)
+        for p, d, c in cv: pos.append(M @ p); nrm.append(R @ d); col.append(c)
+        for m in range(0, 6, 2):
+            for t in ((o + m, o + m + 1, o + m + 3), (o + m, o + m + 3, o + m + 2)):
+                a, b, c = (pos[i] for i in t)
+                tris.append(t if (b - a).cross(c - a).dot(nrm[t[0]]) > 0 else (t[0], t[2], t[1]))
+    hair, o = len(tris), len(pos)
+    for v, c in zip(bm.verts, colours): pos.append(M @ v.co); nrm.append((R @ v.normal).normalized()); col.append(c)
+    tris += sorted((tuple(o + v.index for v in f.verts) for f in bm.faces), key=lambda t: -col[t[0]][2])
+    bm.free()
+    nv, nt = meshbytes.write_raw(out_path, pos, nrm, col, tris)
+    print(f"[hoof] {nv} verts, {nt} tris, {hair} of them in {len(cards)} hair cards, bounds {[round(c, 2) for c in ob.dimensions]}")
 
 if __name__ == "__main__":
     main(sys.argv[-1] if sys.argv[-1].endswith(".bytes") else "/tmp/Hoof.bytes")
