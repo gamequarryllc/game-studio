@@ -1,12 +1,12 @@
 graphics: OpenGLCore Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2)
 wool in the fine window at start: 1186
-wool on the whole sheep: 5427630 (GameState.TotalWool 5430800)
-frame time, busy view, High, 1560x720: median 14.4 ms, best 13.6, worst 15.7 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
-frame time, busy view, Medium, 1560x720: median 11.7 ms, best 10.8, worst 12.6 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
-frame time, busy view, High without Life, 1560x720: median 14.0 ms, best 13.5, worst 16.7 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
-frame time, flock view, High, 1560x720: median 14.2 ms, best 13.5, worst 15.1 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
-frame time, flock view, Medium, 1560x720: median 11.0 ms, best 10.6, worst 12.2 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
-frame time, flock view, High without Life, 1560x720: median 13.1 ms, best 12.6, worst 14.4 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
+wool on the whole sheep: 5461228 (GameState.TotalWool 5464500)
+frame time, busy view, High, 1560x720: median 14.5 ms, best 13.6, worst 15.5 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
+frame time, busy view, Medium, 1560x720: median 11.1 ms, best 10.7, worst 12.5 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
+frame time, busy view, High without Life, 1560x720: median 14.4 ms, best 13.6, worst 15.6 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
+frame time, flock view, High, 1560x720: median 13.7 ms, best 13.2, worst 16.0 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
+frame time, flock view, Medium, 1560x720: median 11.4 ms, best 10.5, worst 13.4 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
+frame time, flock view, High without Life, 1560x720: median 13.2 ms, best 12.5, worst 14.6 (Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2))
 after 1 nail snips: removed 0.40 wool, depth left 0.293 m
 after 4 nail snips: removed 1.60 wool, depth left 0.160 m
 after 8 nail snips: removed 3.19 wool, depth left 0.007 m
@@ -14,10 +14,12 @@ clippers stripe 10 m: removed 188.1 wool
 dog: lowest point 0.084 m, lowest paw 0.084 m
 dog: lowest point 0.002 m, lowest paw 0.002 m
 dog: lowest point -0.054 m, lowest paw -0.019 m
-scenery: 260 ms, 679162 near and 170995 far triangles in all; placing 49, bending 55, meshes 114, solids 42 ms
-scenery in view, start: 50 draws, 88681 triangles
-scenery in view, east: 19 draws, 75240 triangles
-scenery in view, north-west: 22 draws, 115041 triangles
-scenery in view, south-west: 12 draws, 81152 triangles
-scenery in view, from above: 97 draws, 143760 triangles
+scenery: 430 ms, 694104 near and 183214 far triangles in all; placing 115, bending 160, meshes 115, solids 40 ms
+scenery in view, start: 49 draws, 78555 triangles
+scenery in view, east: 19 draws, 86478 triangles
+scenery in view, north-west: 22 draws, 121331 triangles
+scenery in view, south-west: 12 draws, 81002 triangles
+scenery in view, from above: 98 draws, 152634 triangles
 fleece globals tip (0.48, 0.44, 0.35, 1.00) deep (0.32, 0.27, 0.20, 1.00)
+foreleg for the glow: 95.2 % shorn, glow 1.00
+it shed 946 wool in 210 locks for 945 coins
