@@ -181,6 +181,11 @@ SHOTS = {
     "hurdles-4m": ((125.6, 60.6), (127.6, 0.6, 56.3)),
     "seat-bale-4m": ((119.0, 51.9), (116.2, 0.3, 54.6)),
     "sacks-4m": ((129.6, 50.2), (128.1, 0.5, 53.6)),
+    "press-front": ((121.3, 53.4), (119.25, 0.95, 51.2)),
+    "press-back": ((117.6, 49.4), (119.25, 0.95, 51.2)),
+    "press-sun": ((117.2, 53.3), (119.25, 0.95, 51.2)),
+    "press-door": ((119.7, 53.1), (119.2, 0.85, 51.3)),
+    "press-15m": ((112.0, 64.3), (119.25, 1.0, 51.2)),
     "oak-25m": ((131.0, 44.0), (148.0, 6.0, 30.0)),
     "oak-60m": ((112.0, 78.0), (146.0, 6.0, 32.0)),
 }
@@ -204,17 +209,19 @@ for _name, (_at, _dir) in REVIEW.items():
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.endswith(".py")]
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]   # under Blender, or as a module
+    args = [a for a in argv if not a.endswith(".py")]
     models, out, only = args[0], args[1], args[2:]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"; sc.cycles.samples = int(os.environ.get("SAMPLES", "48")); sc.cycles.use_denoising = not os.environ.get("CHECK")
+    if os.environ.get("CHECK"): sc.cycles.max_bounces = 0       # or the magenta lights everything round it
     scale = float(os.environ.get("SCALE", "1"))
     sc.render.resolution_x, sc.render.resolution_y = int(W * scale), int(H * scale)
     sc.render.image_settings.file_format = "JPEG"; sc.render.image_settings.quality = 90
     sc.view_settings.view_transform = "Standard"
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "Resources", "Models")
-    for name, grain in (("Basket", 1.0), ("CampTimber", 1.0), ("CampSoft", 0.15), ("CampSacks", 0.15), ("CampStraw", 0.15), ("Oak", 0.15), ("Baler", 1.0), ("Truck", 1.0), ("Ladder", 1.0)):
+    for name, grain in (("Basket", 1.0), ("CampTimber", 1.0), ("CampSoft", 0.15), ("CampSacks", 0.15), ("CampStraw", 0.15), ("Oak", 0.15), ("Baler", 1.0), ("Truck", 0.15), ("Ladder", 1.0)):
         if name in ("Baler", "Truck") and not os.environ.get("BALER"): continue
         p = os.path.join(models, name + ".bytes")
         if not os.path.exists(p): p = os.path.join(here, name + ".bytes")

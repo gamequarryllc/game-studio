@@ -109,8 +109,8 @@ namespace ShearSize.Play
         {
             if (State.Baler && baler == null)
             {
-                // The box press beside the basket and the truck at the camp's edge (camp.py,
-                // modelled in place in world metres).
+                // The box press beside the basket and the truck at the camp's edge (camp.py and
+                // lorry.py, modelled in place in world metres).
                 baler = new GameObject("Baler");
                 baler.transform.SetParent(transform, false);
                 var prop = Resources.Load<Material>("Materials/Prop");
@@ -121,7 +121,7 @@ namespace ShearSize.Play
                     var part = new GameObject(n);
                     part.transform.SetParent(baler.transform, false);
                     part.AddComponent<MeshFilter>().sharedMesh = mesh;
-                    part.AddComponent<MeshRenderer>().sharedMaterial = prop;
+                    part.AddComponent<MeshRenderer>().sharedMaterial = n == "Truck" ? Resources.Load<Material>("Materials/Lorry") : prop;
                 }
             }
             double heap = State.Pile + State.Pressed;
