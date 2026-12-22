@@ -35,6 +35,10 @@ first-person, realistic hands-on incremental for newer iPhones.
   as the canvas speckle, which is expected). Timber gets its grain, worn edges, end grain and
   moss from `Kit.plank` and `Kit.batten`. The woolsacks are their own mesh (`CampSacks`) so
   that `Prop.shader` can weave them (`_Weave`); their wool is in `CampSoft`.
+- What stands on the land (walls, hedge, fence, gate, bridge, rocks, gorse, reeds, trees) is
+  `scenery.py` (`Scenery.bytes`, many models in one file; `~` is the far version, `+` the
+  leaves), its leaf pictures `leaves.py` (`Leaves.png`). `World/Scenery.cs` lays it along
+  `Land.Edges` at start-up. `scenery.py` reads the picture places from `leaves.py`: rebuild both.
 - The wool lorry is `lorry.py` (`Truck.bytes`) with `Lorry.shader`. Vertex alpha is what the
   surface is (paint, iron, chrome, rubber, glass, timber, hessian) and how worn, the normal's
   length is baked occlusion, and the shader adds chips, rust, dust, mud and what shows through
