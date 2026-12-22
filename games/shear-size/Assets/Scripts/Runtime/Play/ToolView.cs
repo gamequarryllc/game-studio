@@ -3,10 +3,12 @@ using UnityEngine;
 namespace ShearSize.Play
 {
     /// <summary>
-    /// The tool in view, no hands (feel spec 4). Procedural animation: blades close in
+    /// The tool in view, held in a gloved right hand (hand tools only; feel spec 4 had no
+    /// hands, and the tools seemed to float). Procedural animation: blades close in
     /// 60 ms, hold 40 ms, reopen in 180 ms; the tool lunges 3 cm toward the cut and
     /// kicks 0.4° on close; it sways after look changes and lowers when nothing is in reach.
-    /// Models: tools/blender/tools.py (two halves per tool, pivot at the origin); the
+    /// Models: tools/blender/tools.py (two halves per tool, pivot at the origin) and
+    /// tools/blender/hand.py (the glove, posed per tool in that tool's own space); the
     /// primitive scissors remain only as a fallback if a model is missing.
     /// </summary>
     public sealed class ToolView : MonoBehaviour
@@ -31,6 +33,13 @@ namespace ShearSize.Play
             v.pivot.localRotation = Quaternion.Euler(-12f, -48f, 62f);
             v.pivot.localScale = Vector3.one * 1.5f;
             var toolMat = Resources.Load<Material>("Materials/Tool");
+            var gloveMat = Resources.Load<Material>("Materials/Glove");
+            if (gloveMat == null)
+            {
+                // Project setup makes the material; a project set up before the glove existed still gets one.
+                var gloveShader = Resources.Load<Shader>("Shaders/Glove");
+                if (gloveShader != null) gloveMat = new Material(gloveShader);
+            }
             for (int i = 0; i < Models.Length; i++)
             {
                 var a = Load(Models[i] + "A", toolMat); var b = Load(Models[i] + "B", toolMat);
@@ -44,7 +53,8 @@ namespace ShearSize.Play
                     // little up and in to the comb near the reticle, like holding it at the wool.
                     var inv = Quaternion.Inverse(v.pivot.localRotation);
                     holder.localRotation = inv * Quaternion.Euler(-28f, -22f, 0f);
-                    holder.localPosition = inv * new Vector3(-0.04f, -0.03f, 0.08f);
+                    // A little higher than before the glove, so the hand on the body shows.
+                    holder.localPosition = inv * new Vector3(-0.045f, -0.02f, 0.085f);
                 }
                 else if (Models[i] == "Trimmer")
                 {
@@ -56,6 +66,18 @@ namespace ShearSize.Play
                 else holder.localPosition = Quaternion.Inverse(v.pivot.localRotation) * Hand[i];
                 b.localPosition = BPart[i];
                 a.SetParent(holder, false); b.SetParent(holder, false);
+                if (i < HandTools && gloveMat != null)
+                {
+                    // The glove is modelled in the tool's own space with the blades open, so it
+                    // hangs on the holder with no offset and shows and hides with the tool.
+                    for (int p = 0; p < HandParts.Length; p++)
+                    {
+                        if (p > 0 && HandFollow[i, p] == 0) continue; // only the scissors have separate fingers
+                        var part = Load("Hand" + Models[i] + HandParts[p], gloveMat);
+                        if (part != null) part.SetParent(holder, false);
+                        v.hand[i, p] = part;
+                    }
+                }
                 holder.gameObject.SetActive(false);
                 v.halves[i] = (holder, a, b);
             }
@@ -104,6 +126,33 @@ namespace ShearSize.Play
         // Vehicles are modelled around the eye; this is where that origin sits relative to the camera.
         static readonly Vector3[] Seat = { Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero,
             new Vector3(0f, -0.62f, 0.32f), new Vector3(0f, -0.62f, -0.1f), new Vector3(0f, 0.2f, 0f) };
+        // The gloved hand, tools 0-4 (tools/blender/hand.py, which prints the three tables).
+        // P is the palm, cuff and sleeve; F the fingers and T the thumb where they ride on a
+        // blade: 1 follows half A, -1 half B, 0 stays with the holder. A part that follows
+        // turns about its hinge (knuckles or thumb base) so that its point stays on the blade.
+        // Points and hinges are in holder space with the blades fully open.
+        const int HandTools = 5;
+        const float OpenAngle = 14f; // each half swings this far; 28° between the blades
+        static readonly string[] HandParts = { "P", "F", "T" };
+        static readonly int[,] HandFollow = {
+            { 0, -1, 1 },
+            { 0, -1, 1 },
+            { 0, 1, 0 },
+            { 0, 0, 0 },
+            { 0, 0, 0 } };
+        static readonly Vector3[,] HandPoint = {
+            { Vector3.zero, new Vector3(0.0225f, -0.0012f, -0.033f), new Vector3(-0.0225f, 0.0012f, -0.033f) },
+            { Vector3.zero, new Vector3(0.0385f, -0.0031f, -0.0646f), new Vector3(-0.0322f, 0.0031f, -0.0518f) },
+            { Vector3.zero, new Vector3(0.0463f, 0.0f, 0.1173f), Vector3.zero },
+            { Vector3.zero, Vector3.zero, Vector3.zero },
+            { Vector3.zero, Vector3.zero, Vector3.zero } };
+        static readonly Vector3[,] HandHinge = {
+            { Vector3.zero, new Vector3(-0.0236f, 0.0633f, -0.0501f), new Vector3(-0.0815f, 0.0942f, -0.0769f) },
+            { Vector3.zero, new Vector3(-0.0096f, 0.0464f, -0.0757f), new Vector3(-0.0821f, 0.066f, -0.0658f) },
+            { Vector3.zero, new Vector3(-1.9328f, 0.2091f, -0.0816f), Vector3.zero },
+            { Vector3.zero, Vector3.zero, Vector3.zero },
+            { Vector3.zero, Vector3.zero, Vector3.zero } };
+        readonly Transform[,] hand = new Transform[HandTools, 3];
         (Transform holder, Transform a, Transform b)[] halves = new (Transform, Transform, Transform)[Models.Length];
         int Shown => halves == null ? -1 : Mathf.Clamp(shownTool, 0, halves.Length - 1);
         bool Clippers => halves != null && (Shown == 3 || Shown == 4);
@@ -148,9 +197,32 @@ namespace ShearSize.Play
         void Open(float amount)
         {
             if (Clippers || Vehicle) return;
-            float a = 14f * amount; // 28° between the blades when fully open
+            float a = OpenAngle * amount; // 28° between the blades when fully open
             bladeA.localRotation = Quaternion.Euler(0f, a, 0f);
             bladeB.localRotation = Quaternion.Euler(0f, -a, 0f);
+            MoveHand(amount);
+        }
+
+        /// <summary>Fingers and thumb follow the blades they hold as the scissors work.</summary>
+        void MoveHand(float amount)
+        {
+            int k = Shown;
+            if (k < 0 || k >= HandTools) return;
+            for (int p = 0; p < HandParts.Length; p++)
+            {
+                var part = hand[k, p];
+                int follow = HandFollow[k, p];
+                if (part == null || follow == 0) continue;
+                // Where the held point is now: it turns about the pivot with its blade.
+                Vector3 open = HandPoint[k, p], hinge = HandHinge[k, p];
+                Vector3 now = Quaternion.Euler(0f, OpenAngle * (amount - 1f) * follow, 0f) * open;
+                // Swing the part about its hinge to face that point, then put the point exactly on it.
+                float swing = Mathf.DeltaAngle(Mathf.Atan2(open.x - hinge.x, open.z - hinge.z) * Mathf.Rad2Deg,
+                    Mathf.Atan2(now.x - hinge.x, now.z - hinge.z) * Mathf.Rad2Deg);
+                var turn = Quaternion.Euler(0f, swing, 0f);
+                part.localRotation = turn;
+                part.localPosition = now - turn * open;
+            }
         }
 
         /// <summary>Starts a snip; the cut lands when the blades close.</summary>

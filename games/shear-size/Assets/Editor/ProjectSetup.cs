@@ -170,6 +170,7 @@ namespace ShearSize.EditorTools
             ShaderMaterial("Plastic", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Prop.shader")).SetFloat("_Grain", 0.15f);
             ShaderMaterial("Ewe", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Ewe.shader"));
             ShaderMaterial("Tool", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Tool.shader"));
+            ShaderMaterial("Glove", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Glove.shader"));
             ShaderMaterial("Tree", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Tree.shader"));
             ShaderMaterial("Face", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Face.shader"));
             LitMaterial(lit, "Wicker", new Color(0.54f, 0.42f, 0.24f), 0.15f);
