@@ -171,6 +171,7 @@ namespace ShearSize.EditorTools
             ShaderMaterial("Plastic", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Prop.shader")).SetFloat("_Grain", 0.15f);
             ShaderMaterial("Ewe", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Ewe.shader"));
             ShaderMaterial("Tool", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Tool.shader"));
+            ShaderMaterial("Lorry", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Lorry.shader"));
             ShaderMaterial("Glove", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Glove.shader"));
             var tree = ShaderMaterial("Tree", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Tree.shader"));
             tree.SetVector("_Leaf", new Vector4(0.013f, 0.024f, 0.010f, 1f)); // the oak, a dark olive; linear values
