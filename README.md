@@ -1,3 +1,3 @@
 # Shear Size laptop screenshots
 
-Rendered on the laptop by FeelCapture. The current set in `feel/` is from game commit 705e282caee1cd9a29fb8325a68dfbdfa798e34e.
+Rendered on the laptop by FeelCapture. The current set in `feel/` is from game commit f1bebf54d5ac88af8bd6d2b8d8a0d5258daa6cda.
