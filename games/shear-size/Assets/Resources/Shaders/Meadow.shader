@@ -55,6 +55,7 @@ Shader "ShearSize/Meadow"
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 float fogFactor : TEXCOORD1;
+                float3 normalWS : TEXCOORD2;
             };
 
             #include "FleeceNoise.hlsl"
@@ -65,6 +66,7 @@ Shader "ShearSize/Meadow"
                 o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.fogFactor = ComputeFogFactor(o.positionCS.z);
+                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 return o;
             }
 
@@ -106,6 +108,7 @@ Shader "ShearSize/Meadow"
                 float3 albedo = lerp(grass, mud, smoothstep(0.3, 0.7, mudN));
                 float3 nT = normalize(lerp(nG, nM, mudN));
                 float3 n = normalize(float3(nT.x, nT.z, nT.y)); // tangent space on a flat ground: x, y(up), z
+                n = normalize(normalize(i.normalWS) + float3(n.x, 0, n.z)); // the distant hills slope
 
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
                 L.shadowAttenuation *= CloudShadow(p);

@@ -34,6 +34,7 @@ namespace ShearSize.World
         {
             Environment();
             Meadow();
+            Hills();
             SheepMass();
             Hoof();
             Head();
@@ -88,10 +89,96 @@ namespace ShearSize.World
             go.name = "Meadow";
             go.transform.SetParent(transform, false);
             go.transform.position = new Vector3(60f, -0.01f, 0f);
-            go.transform.localScale = new Vector3(300f, 1f, 300f);
+            go.transform.localScale = new Vector3(45f, 1f, 45f); // 450 m square; the hills mesh carries on beyond
             Object.DestroyImmediate(go.GetComponent<Collider>());
             go.GetComponent<Renderer>().sharedMaterial = Resources.Load<Material>("Materials/Meadow");
             BakeGroundMask();
+        }
+
+        /// <summary>
+        /// Critique v1, P5: no straight horizon. A polar mesh from 160 m out: flat at first,
+        /// rolling +-6 m, then a ring of hills 80-140 m tall at 1.2-1.5 km, with dark
+        /// tree clumps along the nearer slopes. Uses the meadow material so it fogs into
+        /// a soft silhouette.
+        /// </summary>
+        void Hills()
+        {
+            var centre = new Vector2(40f, 0f);
+            const int rings = 48, segs = 180;
+            var verts = new System.Collections.Generic.List<Vector3>();
+            var tris = new System.Collections.Generic.List<int>();
+            float R(int i) => Mathf.Lerp(150f, 2300f, Mathf.Pow(i / (float)(rings - 1), 1.6f));
+            for (int i = 0; i < rings; i++)
+            for (int j = 0; j <= segs; j++)
+            {
+                float a = j / (float)segs * Mathf.PI * 2f, r = R(i);
+                float x = centre.x + Mathf.Cos(a) * r, z = centre.y + Mathf.Sin(a) * r;
+                verts.Add(new Vector3(x, HillHeight(x, z, r, a), z));
+            }
+            for (int i = 0; i < rings - 1; i++)
+            for (int j = 0; j < segs; j++)
+            {
+                int k = i * (segs + 1) + j;
+                tris.Add(k); tris.Add(k + segs + 1); tris.Add(k + 1);
+                tris.Add(k + 1); tris.Add(k + segs + 1); tris.Add(k + segs + 2);
+            }
+            var mesh = new Mesh { name = "Hills", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            mesh.SetVertices(verts); mesh.SetTriangles(tris, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            var go = new GameObject("Hills");
+            go.transform.SetParent(transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = Resources.Load<Material>("Materials/Meadow");
+
+            // Tree clumps: dark rounded cones scattered on the slopes between 500 m and 1.3 km.
+            var rng = new System.Random(5);
+            var tv = new System.Collections.Generic.List<Vector3>(); var tc = new System.Collections.Generic.List<Color>();
+            var tt = new System.Collections.Generic.List<int>();
+            for (int n = 0; n < 900; n++)
+            {
+                float a = (float)rng.NextDouble() * Mathf.PI * 2f;
+                float r = Mathf.Lerp(420f, 1350f, Mathf.Pow((float)rng.NextDouble(), 0.7f));
+                // Clump them: skip most trees where a slow noise says "open field".
+                float x = centre.x + Mathf.Cos(a) * r, z = centre.y + Mathf.Sin(a) * r;
+                if (Mathf.PerlinNoise(x * 0.004f + 3f, z * 0.004f + 7f) < 0.48f) continue;
+                float h = 10f + 14f * (float)rng.NextDouble(), w = h * (0.35f + 0.15f * (float)rng.NextDouble());
+                float y = HillHeight(x, z, r, a) - 1f;
+                var col = Color.Lerp(new Color(0.10f, 0.16f, 0.08f), new Color(0.18f, 0.24f, 0.11f), (float)rng.NextDouble());
+                col.a = 0.9f; // roughness
+                int b = tv.Count;
+                const int sides = 7;
+                for (int k = 0; k < sides; k++)
+                {
+                    float q = k / (float)sides * Mathf.PI * 2f;
+                    tv.Add(new Vector3(x + Mathf.Cos(q) * w, y, z + Mathf.Sin(q) * w)); tc.Add(col * 0.8f);
+                    tv.Add(new Vector3(x + Mathf.Cos(q) * w * 0.8f, y + h * 0.45f, z + Mathf.Sin(q) * w * 0.8f)); tc.Add(col);
+                }
+                tv.Add(new Vector3(x, y + h, z)); tc.Add(col * 1.1f);
+                for (int k = 0; k < sides; k++)
+                {
+                    int k0 = b + k * 2, k1 = b + ((k + 1) % sides) * 2;
+                    tt.Add(k0); tt.Add(k0 + 1); tt.Add(k1); tt.Add(k1); tt.Add(k0 + 1); tt.Add(k1 + 1);
+                    tt.Add(k0 + 1); tt.Add(b + sides * 2); tt.Add(k1 + 1);
+                }
+            }
+            var trees = new Mesh { name = "FarTrees", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            trees.SetVertices(tv); trees.SetColors(tc); trees.SetTriangles(tt, 0); trees.RecalculateNormals(); trees.RecalculateBounds();
+            var tg = new GameObject("FarTrees");
+            tg.transform.SetParent(transform, false);
+            tg.AddComponent<MeshFilter>().sharedMesh = trees;
+            var tr = tg.AddComponent<MeshRenderer>(); tr.sharedMaterial = Resources.Load<Material>("Materials/Prop");
+            tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        static float HillHeight(float x, float z, float r, float a)
+        {
+            // Flat to 200 m (joins the meadow plane), rolling +-6 m out to 900 m, then the ring.
+            float roll = (Mathf.PerlinNoise(x * 0.006f, z * 0.006f) - 0.5f) * 12f + (Mathf.PerlinNoise(x * 0.02f + 9f, z * 0.02f) - 0.5f) * 3f;
+            float rollIn = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(200f, 450f, r));
+            float ringPeak = 80f + 60f * Mathf.PerlinNoise(Mathf.Cos(a) * 2.2f + 11f, Mathf.Sin(a) * 2.2f + 4f);
+            float ringR = 1200f + 300f * Mathf.PerlinNoise(Mathf.Cos(a) * 1.3f + 2f, Mathf.Sin(a) * 1.3f + 8f);
+            float ring = ringPeak * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ringR - 650f, ringR, r));
+            float knobbly = 1f + 0.35f * (Mathf.PerlinNoise(x * 0.0035f + 5f, z * 0.0035f + 1f) - 0.5f);
+            return -0.15f + roll * rollIn + ring * knobbly;
         }
 
         /// <summary>
