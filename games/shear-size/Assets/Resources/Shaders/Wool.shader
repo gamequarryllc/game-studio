@@ -160,6 +160,7 @@ Shader "ShearSize/Wool"
                 float3 normalWS   : TEXCOORD1;
                 float4 data       : TEXCOORD2; // orig, wool, fuzz, ao
                 float2 cut        : TEXCOORD4; // fresh, lip
+                float4 slow       : TEXCOORD3;
             };
 
             Varyings vert(Attributes v)
@@ -171,6 +172,7 @@ Shader "ShearSize/Wool"
                 o.positionCS = TransformWorldToHClip(s.positionWS);
                 o.data = float4(s.orig, s.wool, s.fuzz, s.ao);
                 o.cut = float2(s.fresh, s.lip);
+                o.slow = FleeceSlow(s.positionWS);
                 return o;
             }
 
@@ -213,11 +215,11 @@ Shader "ShearSize/Wool"
                 }
 
                 float tone;
-                float open = FleeceSurface(p, dx, dy, n, dist, w, locks, tone);
+                float open = FleeceSurface(p, dx, dy, n, dist, w, locks, i.slow, tone);
                 open *= lerp(FleeceShade(p), 1.0, fresh);
                 // The sides of a lock, below its top, get less light.
                 open *= lerp(1.0, lerp(0.72, 1.0, saturate(1.0 - (height - h) * 1.6)), (1.0 - far) * step(0.5, _ShellIndex));
-                float3 albedo = FleeceColor(p, tone);
+                float3 albedo = FleeceColor(i.slow, tone);
                 // Muddy tips by the ground.
                 float dirt = 1.0 - smoothstep(0.04, 0.22, p.y - skinH);
                 albedo = lerp(albedo, SRGBToLinear(float3(0.369, 0.325, 0.251)), 0.25 * dirt);

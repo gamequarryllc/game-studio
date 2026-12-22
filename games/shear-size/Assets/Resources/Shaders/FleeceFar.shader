@@ -10,7 +10,7 @@ Shader "ShearSize/FleeceFar"
     }
     SubShader
     {
-        Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Opaque" "Queue" = "Geometry" }
+        Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Opaque" "Queue" = "Geometry+55" }
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
@@ -48,6 +48,7 @@ Shader "ShearSize/FleeceFar"
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
+                float4 slow : TEXCOORD2;
             };
 
             #include "FleeceNoise.hlsl"
@@ -59,6 +60,7 @@ Shader "ShearSize/FleeceFar"
                 o.positionWS = Sink(TransformObjectToWorld(v.positionOS.xyz), v.uv.x);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
+                o.slow = FleeceSlow(o.positionWS);
                 return o;
             }
 
@@ -73,8 +75,8 @@ Shader "ShearSize/FleeceFar"
                 float3 dx = ddx(p), dy = ddy(p);
                 [branch] if (dist < 30.0) locks = FleeceSample(p, dx, dy, w, FLEECE_TILE);
                 float tone;
-                float open = FleeceSurface(p, dx, dy, n, dist, w, locks, tone);
-                float3 albedo = FleeceColor(p, tone);
+                float open = FleeceSurface(p, dx, dy, n, dist, w, locks, i.slow, tone);
+                float3 albedo = FleeceColor(i.slow, tone);
                 // Shorn ground: clean short wool, smooth, bright, with a shaded edge where the uncut wool stands over it.
                 float cut = ShornAt(p).g;
                 float fresh = smoothstep(0.08, 0.5, cut);
