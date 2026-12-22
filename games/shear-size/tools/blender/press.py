@@ -311,7 +311,7 @@ def fleece(k):
         return Vector((CX + x, y, z)) + out * (0.045 * (puff - 0.55)) * (1.0 if t < 0.9 else 0.3)
     creased = {}
     verts = [mound(2 * math.pi * i / na, j / rings) for j in range(rings + 1) for i in range(na)]
-    cols = [tint(mix(WOOL, WOOL_GREASE, clamp(0.75 - 0.75 * p + 0.5 * n3(v.x * 6.0, v.y * 6.0, v.z * 6.0))), 0.74 + 0.24 * p + 0.16 * n3(v.x * 50.0, v.y * 50.0, v.z * 50.0)) for v, p in zip(verts, creased.values())]
+    cols = [tint(mix(WOOL, WOOL_GREASE, clamp(0.75 - 0.75 * p + 0.5 * n3(v.x * 6.0, v.y * 6.0, v.z * 6.0))), 0.56 + 0.24 * p + 0.16 * n3(v.x * 50.0, v.y * 50.0, v.z * 50.0)) for v, p in zip(verts, creased.values())]
     k.add(verts, [(j * na + i, (j + 1) * na + i, (j + 1) * na + (i + 1) % na, j * na + (i + 1) % na) for j in range(rings) for i in range(na)], cols, True)
 
     def skin(a, t):
@@ -346,7 +346,7 @@ def fleece(k):
             for u in us:
                 V.append(c + side * u * wide - n * (0.5 * r * (u != 0) * (not thin)))
                 N.append((n + side * u * 0.45 + d * wave * 0.30).normalized())
-                C.append(tint(mix(WOOL, WOOL_GREASE, clamp(grease + 0.40 * (1 - f) ** 2 + 0.22 * (u != 0) * (not thin) + 0.12 * wave)), tone * (0.92 + 0.10 * wave + 0.08 * (u == 0))))
+                C.append(tint(mix(WOOL, WOOL_GREASE, clamp(grease + 0.40 * (1 - f) ** 2 + 0.22 * (u != 0) * (not thin) + 0.12 * wave)), tone * (0.88 + 0.14 * wave + 0.08 * (u == 0) + 0.10 * f)))
             radius = max(0.12, math.hypot(c.x - CX, c.y))
             pt += step_ * math.cos(turn) / (0.50 if pt < 0.68 else 0.33); pa += step_ * math.sin(turn) / radius
             pt = max(0.02, pt); turn += rnd.gauss(0, 0.22) - 0.25 * math.sin(turn) * (pt > 0.7)
@@ -355,12 +355,12 @@ def fleece(k):
     for q in range(14):                                       # matted clumps
         t = 0.70 * math.sqrt(1.0 - q / 14.0) + rnd.uniform(-0.05, 0.05)
         staple(q * 2.39996, max(0.03, t), rnd.gauss(0, 1.0 if t < 0.55 else 0.5), rnd.uniform(0.08, 0.13), rnd.uniform(0.024, 0.036), 4, rnd.uniform(0.004, 0.014))
-    for q in range(58):                                       # over them the crimped staples, three abreast
-        t = 0.74 * math.sqrt(1.0 - q / 58.0) + rnd.uniform(-0.04, 0.04)
+    for q in range(84):                                       # over them the crimped staples, fine locks lying together
+        t = 0.74 * math.sqrt(1.0 - q / 84.0) + rnd.uniform(-0.04, 0.04)
         a, turn, ln = q * 2.39996 + rnd.uniform(-0.2, 0.2), rnd.gauss(0, 1.5 if t < 0.58 else 0.6), rnd.uniform(0.09, 0.16)
-        for w in (-1, 0, 1):
-            t1 = max(0.03, t + 0.032 * w * math.sin(turn) + rnd.uniform(-0.015, 0.015))
-            staple(a + 0.017 * w * math.cos(turn) / (0.10 + 0.30 * t), t1, turn + 0.16 * w + rnd.gauss(0, 0.12), ln * rnd.uniform(0.75, 1.1), rnd.uniform(0.011, 0.019), 4, rnd.uniform(0.007, 0.016), True)
+        for w in (-1.5, -0.5, 0.5, 1.5):
+            t1 = max(0.03, t + 0.022 * w * math.sin(turn) + rnd.uniform(-0.015, 0.015))
+            staple(a + 0.012 * w * math.cos(turn) / (0.10 + 0.30 * t), t1, turn + 0.16 * w + rnd.gauss(0, 0.12), ln * rnd.uniform(0.65, 1.1), rnd.uniform(0.006, 0.011), 6, rnd.uniform(0.005, 0.020), True)
     for q in range(18):                                       # and wisps worked loose along the edge
         staple(2 * math.pi * (q + rnd.random()) / 18, rnd.uniform(0.66, 0.95), rnd.gauss(0, 0.8), rnd.uniform(0.07, 0.15), rnd.uniform(0.004, 0.008), 5, rnd.uniform(0.024, 0.040), True)
 
