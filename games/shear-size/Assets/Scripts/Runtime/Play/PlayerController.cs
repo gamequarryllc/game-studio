@@ -61,6 +61,9 @@ namespace ShearSize.Play
         public float GroundHeight(float x, float z) =>
             Cover != null ? Mathf.Max(FleeceGround(x, z), Cover.Height(x, z)) : FleeceGround(x, z);
 
+        /// <summary>The sweater lies over the sheep at (x, z): nothing there can be reached or shorn.</summary>
+        public bool UnderKnit(float x, float z) => Cover != null && Cover.Height(x, z) > FleeceGround(x, z);
+
         float FleeceGround(float x, float z)
         {
             if (Field != null && Field.Contains(x, z))

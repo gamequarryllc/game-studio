@@ -42,7 +42,14 @@ namespace ShearSize.Play
             }
             for (int i = 0; i < Models.Length; i++)
             {
-                var a = Load(Models[i] + "A", toolMat); var b = Load(Models[i] + "B", toolMat);
+                var mat = toolMat;
+                if (i >= HandTools && toolMat != null)
+                {
+                    // The vehicles live outdoors: the same enamel and steel, worn and muddy.
+                    mat = new Material(toolMat) { name = "ToolUsed", hideFlags = HideFlags.DontSave };
+                    mat.SetFloat("_Used", 1f); mat.SetFloat("_Ground", Ground[i - HandTools]);
+                }
+                var a = Load(Models[i] + "A", mat); var b = Load(Models[i] + "B", mat);
                 if (a == null || b == null) { v.halves = null; break; }
                 var holder = new GameObject(Models[i]).transform;
                 holder.SetParent(v.pivot, false);
@@ -120,6 +127,8 @@ namespace ShearSize.Play
         // Vehicles are modelled around the eye; this is where that origin sits relative to the camera.
         static readonly Vector3[] Seat = { Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero,
             new Vector3(0f, -0.62f, 0.32f), new Vector3(0f, -0.62f, -0.1f), new Vector3(0f, 0.2f, 0f) };
+        // The ground in each vehicle's model (tools.py), for the mud.
+        static readonly float[] Ground = { -1.03f, -1.03f, -2.8f };
         // The gloved hand, tools 0-4 (tools/blender/hand.py). The scissors and shears have a
         // second shape with the blades shut, blended in as they close, so the leather bends.
         const int HandTools = 5;

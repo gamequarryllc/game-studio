@@ -11,7 +11,8 @@ axes (X right, Y forward = Unity z, Z up = Unity y). ToolView.cs places them:
                relative to the camera). B is the part that moves, at ToolView.BPart: the
                mower's flywheel, the ride-on's steering wheel, the combine's reel.
 Vertex colour is a material mask read by Tool.shader: R steel, G black rubber/plastic,
-B brass, G+B together red paint; A marks a polished ground edge on steel.
+B brass, G+B together red paint; A marks a polished ground edge on steel. On the vehicles' painted
+and plastic boxes A is wear: 1 on the bevels, 0 a little way in, so paint rubs off the edges.
 Shapes are bevelled and shaded with area-weighted normals, so flat faces stay flat and
 the bevels catch the light.
 """
@@ -65,7 +66,8 @@ def circle(c, r, n, plane="XZ", ry=None):
 
 
 class Half:
-    def __init__(self):
+    def __init__(self, used=False):
+        self.used = used
         self.bm = bmesh.new()
         self.col = self.bm.verts.layers.float_color.new("Col")
 
@@ -74,6 +76,7 @@ class Half:
         """Copies a scratch bmesh in. colour: a tuple, a function of position, or None to
         use the scratch mesh's own "Col" layer."""
         if m is not None: t.transform(m)
+        if self.used and isinstance(colour, tuple) and colour[1] > 0: colour = self.wear(t, colour)
         layer = t.verts.layers.float_color.get("Col")
         vmap = {}
         for v in t.verts:
@@ -83,6 +86,18 @@ class Half:
         for f in t.faces:
             self.bm.faces.new([vmap[v] for v in f.verts])
         t.free()
+
+    def wear(self, t, colour):
+        """Gives broad flat faces a border, so wear can fade out from the bevels round them."""
+        t.normal_update()
+        for f in t.faces[:]:
+            short = min(e.calc_length() for e in f.edges)
+            if short > 0.045: bmesh.ops.inset_individual(t, faces=[f], thickness=min(0.03, short * 0.3), use_even_offset=True)
+        t.normal_update(); lay = t.verts.layers.float_color.new("Col")
+        for v in t.verts:
+            bend = max([e.calc_face_angle_signed(0) for e in v.link_edges if len(e.link_faces) == 2] + [0])
+            v[lay] = (colour[0], colour[1], colour[2], min(1.0, bend / math.radians(40)))
+        return None
 
     # -- shapes ------------------------------------------------------------------
     def box(self, c, size, colour, bevel=None, segs=1, rot=None, taper=(1, 1), warp=None):
@@ -393,7 +408,7 @@ def mower(out):
     origin is 0.62 m below and 0.32 m ahead of the eye (ToolView.Seat); the ground is at
     z = -1.03. A: steel handle with rubber grips and a red bail bar, red deck, black
     engine, wheels. B: the flywheel on top of the engine, spinning about the vertical."""
-    a = Half()
+    a = Half(used=True)
     side = [(-0.33, 0.68, -0.78), (-0.3, 0.215, 0.27), (0.3, 0.215, 0.27), (0.33, 0.68, -0.78)]
     a.tube(fillet(side, 0.07, 5), 0.0155, STEEL, segs=8, up=(1, 0, 0))                                         # handle
     for sx in (-1, 1):
@@ -430,7 +445,7 @@ def mower(out):
     lever(a, (0.8, 0.74, -0.42), (0.802, 0.73, -0.4), PLASTIC, r=0.01, kr=0.03)
     a.write(os.path.join(out, "MowerA.bytes"))
 
-    b = Half()
+    b = Half(used=True)
     b.lathe([(0, -0.004, STEEL), (0.118, -0.004, STEEL), (0.128, 0.004, STEEL), (0.128, 0.018, STEEL), (0.11, 0.024, STEEL), (0.04, 0.024, BRASS), (0.04, 0.04, BRASS), (0, 0.04, BRASS)], segs=6 * 4)
     for k in range(6):
         ang = 2 * math.pi * k / 6
@@ -443,7 +458,7 @@ def rideon(out):
     (ToolView.Seat); the ground is at z = -1.03. A: red bonnet sloping away, black cowl
     with gauges, levers, seat, wheels and the 3 m out-front deck with its steel comb.
     B: the steering wheel and column (ToolView tilts it and turns it with the view)."""
-    a = Half()
+    a = Half(used=True)
 
     def hood(co):   # narrows and drops toward the nose
         u = (co.y + 0.5) / 1.0
@@ -482,7 +497,7 @@ def rideon(out):
         a.prism([(x - 0.036, 2.52), (x + 0.036, 2.52), (x + 0.013, 2.8), (x, 2.85), (x - 0.013, 2.8)], -0.99, -0.955, EDGE)
     a.write(os.path.join(out, "RideOnA.bytes"))
 
-    b = Half()
+    b = Half(used=True)
     steering_wheel(b, 0.155, Matrix.Identity(4))
     b.write(os.path.join(out, "RideOnB.bytes"))
 
@@ -506,7 +521,7 @@ def combine(out):
     (ToolView.Seat); the machine stands on z = -2.8, so the 6 m header rides down in the
     wool. A: steering wheel and pedestal, lever console, guard rail, red feeder house and
     header with auger, cutter bar and dividers, body and wheels. B: the reel, turning."""
-    a = Half()
+    a = Half(used=True)
     steering_wheel(a, 0.19, Matrix.Translation((0, 0.56, -0.67)) @ R(x=-52), knob=False)
     a.box((0, 0.82, -1.2), (0.17, 0.15, 0.56), PLASTIC, bevel=0.03, rot=R(x=-12))                               # pedestal
     a.box((0, 0.8, -0.9), (0.36, 0.12, 0.13), PLASTIC, bevel=0.025, segs=2, rot=R(x=30))                        # instrument pod
@@ -551,7 +566,7 @@ def combine(out):
     a.box((0, 0.1, -2.1), (2.1, 0.5, 0.4), PLASTIC, bevel=0.06)                                                # axle housing
     a.write(os.path.join(out, "CombineA.bytes"))
 
-    b = Half(); rr = 0.5
+    b = Half(used=True); rr = 0.5
     b.tube([(-2.97, 0, 0), (2.97, 0, 0)], 0.05, STEEL, segs=10)
     for x in (-2.9, 0.0, 2.9):
         for k in range(6):

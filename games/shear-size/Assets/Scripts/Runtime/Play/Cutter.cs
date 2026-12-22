@@ -128,7 +128,7 @@ namespace ShearSize.Play
             var fwd = Camera.transform.forward; fwd.y = 0f;
             if (fwd.sqrMagnitude < 1e-4f) return hit;
             var p = hit + fwd.normalized * (Tool.WidthMeters * 0.25f);
-            return Field.WoolDepth(p.x, p.z) > 0.02f ? new Vector3(p.x, Field.SurfaceHeight(p.x, p.z), p.z) : hit;
+            return Field.WoolDepth(p.x, p.z) > 0.02f && !(Player != null && Player.UnderKnit(p.x, p.z)) ? new Vector3(p.x, Field.SurfaceHeight(p.x, p.z), p.z) : hit;
         }
 
         /// <summary>Called by the tool view on the frame the blades close.</summary>
@@ -252,6 +252,11 @@ namespace ShearSize.Play
                 var p = ray.origin + ray.direction * d;
                 if (!Field.Contains(p.x, p.z)) continue;
                 float surf = Field.SurfaceHeight(p.x, p.z);
+                if (Player != null && Player.Cover != null)
+                {
+                    float knit = Player.Cover.Height(p.x, p.z);
+                    if (knit > surf && p.y <= knit) return false; // she is wearing the sweater: blades don't go through it
+                }
                 if (p.y <= surf)
                 {
                     if (Field.WoolDepth(p.x, p.z) < 0.006f) return false; // bare skin or meadow

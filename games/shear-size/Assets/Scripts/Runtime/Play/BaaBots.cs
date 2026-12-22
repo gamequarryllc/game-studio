@@ -109,10 +109,13 @@ namespace ShearSize.Play
             return new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
         }
 
+        /// <summary>Wool a bot can get at: none under the sweater.</summary>
+        float Wool(Vector2 p) => Player.UnderKnit(p.x, p.y) ? 0f : Field.WoolDepthAnywhere(p.x, p.y);
+
         /// <summary>Moves the bot to p with its patch round home, if there is wool there and wool to drive into.</summary>
         bool Land(Bot bot, Vector2 p, Vector2 home)
         {
-            if (Field.WoolDepthAnywhere(p.x, p.y) < Enough || !Heading(bot, p, home, out var dir)) return false;
+            if (Wool(p) < Enough || !Heading(bot, p, home, out var dir)) return false;
             bot.Pos = p; bot.Home = home; bot.Dir = dir; bot.Placed = false;
             return true;
         }
@@ -130,7 +133,7 @@ namespace ShearSize.Play
                 while (run < 4)
                 {
                     var q = p + d * (Feeler * (run + 1));
-                    if ((q - home).sqrMagnitude > PatchRadius * PatchRadius || Field.WoolDepthAnywhere(q.x, q.y) < Enough) break;
+                    if ((q - home).sqrMagnitude > PatchRadius * PatchRadius || Wool(q) < Enough) break;
                     run++;
                 }
                 if (run > best) { best = run; dir = d; }
@@ -149,6 +152,16 @@ namespace ShearSize.Play
             var player = new Vector2(Player.Feet.x, Player.Feet.z);
             foreach (var b in bots)
             {
+                // Caught under the finished sweater: off to wool it leaves bare, or out of sight until it comes off.
+                bool covered = Player.UnderKnit(b.Pos.x, b.Pos.y);
+                if (covered)
+                {
+                    b.Idle += dt;
+                    if (b.Root.gameObject.activeSelf || b.Idle > 0f) covered = !Settle(b, player);
+                }
+                if (b.Root.gameObject.activeSelf == covered) b.Root.gameObject.SetActive(!covered);
+                if (covered) continue;
+
                 // Follow the player's work: a new patch once they are well away from where it was chosen.
                 if ((player - b.Anchor).sqrMagnitude > (PatchRadius * 2f) * (PatchRadius * 2f)) Settle(b, player);
 
@@ -162,7 +175,7 @@ namespace ShearSize.Play
 
                 var ahead = b.Pos + b.Dir * Feeler;
                 bool outOfPatch = (ahead - b.Home).sqrMagnitude > PatchRadius * PatchRadius;
-                bool bare = Field.WoolDepthAnywhere(ahead.x, ahead.y) < 0.02f;
+                bool bare = Wool(ahead) < 0.02f;
                 if (b.Turning > 0f)
                 {
                     b.Turning -= dt;

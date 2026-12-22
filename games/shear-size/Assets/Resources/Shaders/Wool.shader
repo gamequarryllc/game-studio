@@ -211,7 +211,25 @@ Shader "ShearSize/Wool"
                     if (fuzz < 0.002 || far >= 1.0) discard;
                     // The locks sink into the base with a dither, so no line shows where they end.
                     float dither = InterleavedGradientNoise(i.positionCS.xy, 0);
-                    [branch] if (height * saturate((1.0 - far) * 1.4 - 0.4 * dither) < h + (dither - 0.5) * 0.7 / _ShellCount) { discard; return 0; }
+                    float sink = saturate((1.0 - far) * 1.4 - 0.4 * dither), slice = 1.0 / _ShellCount, at = h + (dither - 0.5) * 0.7 * slice;
+                    bool inside = height * sink >= at;
+                    // Seen along the wool, the layers come apart into thin lines. There, follow the line of
+                    // sight down to the next layer: a lock standing in that gap is drawn on this one.
+                    float3 look = normalize(_WorldSpaceCameraPos - p);
+                    float facing = saturate(dot(n0, look));
+                    [branch] if (!inside && facing < 0.7 && fresh < 0.5)
+                    {
+                        float gap = fuzz * slice * (1.0 + 0.6 * (1.0 - facing) * (1.0 - facing));
+                        float run = min(gap / max(facing, 0.04), 0.28), drop = saturate(run * facing / gap) * slice;
+                        int steps = run > 0.05 ? 6 : 3;
+                        [loop] for (int k = 1; k <= steps && !inside; k++)
+                        {
+                            float t = (k - 0.5 * dither) / steps;
+                            FleeceDetail d = FleeceSample(p - look * run * t, dx, dy, w, FLEECE_TILE);
+                            if (d.height * sink >= at - drop * t) { inside = true; locks = d; height = d.height; }
+                        }
+                    }
+                    [branch] if (!inside) { discard; return 0; }
                 }
 
                 float tone;

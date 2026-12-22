@@ -78,6 +78,8 @@ namespace ShearSize.EditorTools
             // 3. Stooped at 1.0 m, close to the wool.
             Shot(world, rt, dir, "03-stooped", new Vector3(117.7f, 1.0f, 49.9f), new Vector3(116.95f, 0.3f, 48.4f));
             // 4. Grazing along the leg against the sun.
+            // Along the wool with the eye almost in it, where gaps between its layers would show.
+            Shot(world, rt, dir, "03b-low-angle", new Vector3(119.0f, 0.75f, 49.6f), new Vector3(115.5f, 0.42f, 48.6f));
             Shot(world, rt, dir, "04-against-sun", new Vector3(110f, 1.4f, 52.6f), new Vector3(98f, 2.4f, 50.0f));
 
             // Cuts: nail scissors at one spot on the flank.
