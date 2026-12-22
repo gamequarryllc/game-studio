@@ -21,6 +21,9 @@ first-person, realistic hands-on incremental for newer iPhones.
   `Assets/Resources/Models/*.bytes`, a tiny world-metre mesh format read by
   `World/MeshBytes.cs`. Blender (X,Y,Z) maps to Unity (x,z,y). FBX is not used
   because it imported rotated.
+- The sheep's head: `head.py` writes the head and `HeadFuzz.bytes` (hair and lock tips along the
+  outline) and prints the outline on the grass that `World/HeadGround.cs` holds; `horns.py` the
+  horns; `facehair.py` the two hair textures. Rebuild and copy all of them together.
 - The factory ring is `buildings.py` (four mill buildings) and `yard.py` (one yard mesh
   per plot, `Yard<Model>.bytes`, shown by `Play/Factory.cs` with its building), both on
   `millkit.py`. `factory_render.py <out-dir>` renders them with Cycles for checking.
