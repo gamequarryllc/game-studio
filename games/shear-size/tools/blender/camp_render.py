@@ -4,7 +4,8 @@ Run headless:  python3 camp_render.py <models-dir> <out-dir> [shot-name ...]
 Loads the camp's .bytes meshes, shades them roughly as the Prop shader does (vertex colour
 as sRGB albedo, A as roughness, damp at the foot, bleached tops), stands them on a meadow
 with the game's mud patch under the game's evening sun (18 degrees up), and renders 19.5:9
-frames with the game's 55 degree lens from a 1.7 m eye at 4 m, 10 m and 25 m.
+frames with the game's 55 degree lens from a 1.7 m eye at 4 m, 10 m and 25 m, and each prop
+of the review list (REVIEW) from 3 m, 8 m and 20 m.
 """
 import math, os, random, struct, sys
 import bpy
@@ -14,7 +15,7 @@ SUN_FORWARD = Vector((0.909, -0.278, -0.309))   # WorldBuilder.SunForward in Ble
 W, H = 1560, 720
 
 
-def load(path, name, grain=1.0, plain=None):
+def load(path, name, grain=1.0, plain=None, weave=False):
     b = open(path, "rb").read()
     nv, ni = struct.unpack_from("<ii", b, 0)
     verts, nrm, cols = [], [], []
@@ -51,7 +52,42 @@ def load(path, name, grain=1.0, plain=None):
     nt.links.new(tex.outputs["Fac"], ramp.inputs["Value"])
     mul = nt.nodes.new("ShaderNodeMix"); mul.data_type = "RGBA"; mul.blend_type = "MULTIPLY"; mul.inputs["Factor"].default_value = 1.0
     nt.links.new(a.outputs["Color"], mul.inputs["A"]); nt.links.new(ramp.outputs["Result"], mul.inputs["B"])
-    nt.links.new(mul.outputs["Result"], bsdf.inputs["Base Color"])
+    colour = mul.outputs["Result"]
+    detail = min(1.0, grain * 4.0)
+    if detail > 0:   # the shader's blotches and fine tooth
+        for scale, amount in ((3.1, 0.15), (85.0, 0.09)):
+            nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = scale; nz.inputs["Detail"].default_value = 0.0
+            nt.links.new(co.outputs["Object"], nz.inputs["Vector"])
+            mr = nt.nodes.new("ShaderNodeMapRange")
+            mr.inputs["From Min"].default_value = 0.25; mr.inputs["From Max"].default_value = 0.75
+            mr.inputs["To Min"].default_value = 1.0 - amount * detail; mr.inputs["To Max"].default_value = 1.0 + amount * detail
+            nt.links.new(nz.outputs["Fac"], mr.inputs["Value"])
+            m2 = nt.nodes.new("ShaderNodeMix"); m2.data_type = "RGBA"; m2.blend_type = "MULTIPLY"; m2.inputs["Factor"].default_value = 1.0
+            nt.links.new(colour, m2.inputs["A"]); nt.links.new(mr.outputs["Result"], m2.inputs["B"])
+            colour = m2.outputs["Result"]
+    if weave:        # the shader's 9 mm plain weave, laid on along the surface's main axis
+        n = 64
+        px = []
+        for y in range(n):
+            for x in range(n):
+                u, v = x / (n / 2), y / (n / 2)
+                over = (int(u) + int(v)) % 2
+                across = ((u % 1.0) if over else (v % 1.0)) * 2.0 - 1.0
+                k = 0.56 + 0.66 * (1.0 - across * across)
+                px += [k * 0.75, k * 0.75, k * 0.75, 1.0]
+        img = bpy.data.images.new("weave", n, n, alpha=False, float_buffer=True); img.colorspace_settings.name = "Non-Color"
+        img.pixels.foreach_set(px)
+        tex2 = nt.nodes.new("ShaderNodeTexImage"); tex2.image = img; tex2.projection = "BOX"; tex2.projection_blend = 0.0
+        mp2 = nt.nodes.new("ShaderNodeMapping"); mp2.inputs["Scale"].default_value = (55.0, 55.0, 55.0)
+        nt.links.new(co.outputs["Object"], mp2.inputs["Vector"]); nt.links.new(mp2.outputs["Vector"], tex2.inputs["Vector"])
+        gain = nt.nodes.new("ShaderNodeMix"); gain.data_type = "RGBA"; gain.blend_type = "MULTIPLY"; gain.inputs["Factor"].default_value = 1.0
+        up = nt.nodes.new("ShaderNodeVectorMath"); up.operation = "SCALE"; up.inputs["Scale"].default_value = 1.0 / 0.75
+        nt.links.new(tex2.outputs["Color"], up.inputs[0])
+        nt.links.new(colour, gain.inputs["A"]); nt.links.new(up.outputs["Vector"], gain.inputs["B"])
+        colour = gain.outputs["Result"]
+        bump = nt.nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.6; bump.inputs["Distance"].default_value = 0.002
+        nt.links.new(tex2.outputs["Color"], bump.inputs["Height"]); nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    nt.links.new(colour, bsdf.inputs["Base Color"])
     nt.links.new(a.outputs["Alpha"], bsdf.inputs["Roughness"])
     bsdf.inputs["Specular IOR Level"].default_value = 0.25
     if os.environ.get("CHECK"):   # Unity culls back faces: show any the camera can see in magenta
@@ -149,6 +185,23 @@ SHOTS = {
     "oak-60m": ((112.0, 78.0), (146.0, 6.0, 32.0)),
 }
 
+# The prop review (critique v4, item 5): each prop from 3, 8 and 20 m, the sun to one side.
+# name: (look-at x, height, z), (direction from it to the eye, x and z)
+REVIEW = {
+    "sack": ((118.55, 0.4, 55.0), (-0.39, 0.92)),
+    "sacks-awning": ((128.1, 0.4, 53.5), (0.40, -0.92)),
+    "sign": ((121.0, 1.2, 49.9), (-0.2, 0.98)),
+    "trough": ((122.4, 0.4, 51.6), (-0.2, -0.98)),
+    "table": ((127.0, 0.7, 53.6), (-0.67, -0.74)),
+    "post": ((119.2, 1.0, 54.4), (-0.75, -0.66)),
+    "hurdles": ((127.6, 0.6, 56.3), (-0.42, 0.91)),
+    "straw": ((118.9, 0.0, 50.6), (0.5, -0.87)),
+}
+for _name, (_at, _dir) in REVIEW.items():
+    for _d in (3, 8, 20):
+        _k = _d / math.hypot(*_dir)
+        SHOTS[f"{_name}-{_d}m"] = ((_at[0] + _dir[0] * _k, _at[2] + _dir[1] * _k), _at)
+
 
 def main():
     args = [a for a in sys.argv[1:] if not a.endswith(".py")]
@@ -161,15 +214,15 @@ def main():
     sc.render.image_settings.file_format = "JPEG"; sc.render.image_settings.quality = 90
     sc.view_settings.view_transform = "Standard"
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "Resources", "Models")
-    for name, grain in (("Basket", 1.0), ("CampTimber", 1.0), ("CampSoft", 0.15), ("CampStraw", 0.15), ("Oak", 0.15), ("Baler", 1.0), ("Truck", 1.0), ("Ladder", 1.0)):
+    for name, grain in (("Basket", 1.0), ("CampTimber", 1.0), ("CampSoft", 0.15), ("CampSacks", 0.15), ("CampStraw", 0.15), ("Oak", 0.15), ("Baler", 1.0), ("Truck", 1.0), ("Ladder", 1.0)):
         if name in ("Baler", "Truck") and not os.environ.get("BALER"): continue
         p = os.path.join(models, name + ".bytes")
         if not os.path.exists(p): p = os.path.join(here, name + ".bytes")
-        if os.path.exists(p): load(p, name, grain)
+        if os.path.exists(p): load(p, name, grain, weave=name == "CampSacks").visible_shadow = name != "CampStraw"   # as CampDressing.cs
     p = os.path.join(here, "Hoof.bytes")
     if os.path.exists(p): load(p, "Hoof", 0.0, plain=(0.10, 0.09, 0.08))
     meadow(); light()
-    cam = bpy.data.cameras.new("Cam"); cam.sensor_fit = "VERTICAL"; cam.angle_y = math.radians(55.0); cam.clip_start = 0.1; cam.clip_end = 2000
+    cam = bpy.data.cameras.new("Cam"); cam.sensor_fit = "VERTICAL"; cam.angle_y = 2.0 * math.atan(math.tan(math.radians(27.5)) / float(os.environ.get("ZOOM", "1")));   # ZOOM=3: a closer look, for checking only cam.clip_start = 0.1; cam.clip_end = 2000
     ob = bpy.data.objects.new("Cam", cam); bpy.context.collection.objects.link(ob); sc.camera = ob
     os.makedirs(out, exist_ok=True)
     for name, (eye, at) in SHOTS.items():

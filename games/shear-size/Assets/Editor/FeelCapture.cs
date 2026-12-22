@@ -293,6 +293,10 @@ namespace ShearSize.EditorTools
             }
             Shot(world, rt, dir, "02b-hoof", new Vector3(120.6f, 1.65f, 49.6f), new Vector3(115.4f, 1.9f, 45.6f));
             Shot(world, rt, dir, "15-camp", new Vector3(114.5f, 2.0f, 56.5f), new Vector3(121.5f, 0.6f, 49.5f));
+            // The props an arm's length or two away: the sack's weave and the post, then the sign.
+            Shot(world, rt, dir, "15b-sack", new Vector3(118.1f, 1.5f, 53.0f), new Vector3(118.75f, 0.45f, 55.0f));
+            Shot(world, rt, dir, "15c-sign", new Vector3(120.4f, 1.65f, 52.6f), new Vector3(121f, 1.2f, 49.9f));
+            Shot(world, rt, dir, "15d-awning", new Vector3(124.6f, 1.65f, 50.4f), new Vector3(127.2f, 0.7f, 53.9f));
             Object.DestroyImmediate(camp);
 
             // The HUD at iPhone 15 Pro resolution (2556 x 1179) inside its safe area
@@ -309,6 +313,10 @@ namespace ShearSize.EditorTools
                 cam.targetTexture = hrt;
                 var hud = ShearSize.UI.Hud.Create(state, cutter, cam);
                 var heye = new Vector3(120.4f, 1.65f, 50.6f); var hat = new Vector3(116.5f, 0.6f, 47.0f);
+                // The part bar, as in play: "LEFT HOOF 12%" for the part at the player's feet.
+                var parts = new ShearSize.World.PartTracker(world.Field.Shorn, state);
+                parts.Sweep();
+                hud.Parts = parts; hud.FeetOverride = new Vector3(heye.x, 0f, heye.z);
                 void HudShot(string n)
                 {
                     cam.transform.position = heye; cam.transform.LookAt(hat);

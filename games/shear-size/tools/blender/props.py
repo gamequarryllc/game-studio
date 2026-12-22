@@ -14,8 +14,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import meshbytes
 
 # Blender (X, Y, Z) = world (x, z, up).
-WOOD = (0.42, 0.36, 0.28, 0.85)
-WOOD_DARK = (0.30, 0.25, 0.19, 0.9)
+WOOD = (0.39, 0.355, 0.30, 0.87)       # weathered grey-brown: the evening sun adds the warmth
+WOOD_DARK = (0.28, 0.25, 0.21, 0.9)
 GALV = (0.55, 0.56, 0.55, 0.5)
 FLEECE = (0.80, 0.75, 0.64, 0.95)
 BLACK = (0.06, 0.055, 0.05, 0.7)
