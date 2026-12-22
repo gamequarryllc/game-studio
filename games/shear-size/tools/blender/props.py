@@ -15,7 +15,8 @@ import meshbytes
 # Blender (X, Y, Z) = world (x, z, up).
 WOOD = (0.39, 0.355, 0.30, 0.87)       # weathered grey-brown: the evening sun adds the warmth
 WOOD_DARK = (0.28, 0.25, 0.21, 0.9)
-GALV = (0.55, 0.56, 0.55, 0.5)
+GALV = (0.40, 0.41, 0.40, 0.62)      # old zinc, gone dull
+IRON = (0.20, 0.13, 0.09, 0.8)
 
 class Builder:
     def __init__(self):
@@ -63,8 +64,16 @@ def fence(out):
                 sag = random.uniform(-0.03, 0.03)
                 b.beam((x, 74.0 + 0.09, h), (nx, 74.0 + 0.09, h + sag), 0.09)
         x = nx
-    # Five-bar gate hung between x 124 and 129, swung well open: people walk through here.
-    hinge = Vector((124.2, 74.0, 0.0))
+    # The gateway: a stout post either side with the rails run up to it, and a five-bar gate hung
+    # on the left one, chained open to a stake. It is the way through to the mill, so it stays open.
+    for px, rail in ((124.4, 122.5), (129.4, 130.0)):
+        b.box((px, 74.0, 0.72), (0.24, 0.24, 1.5), (0, 0, 0.1), WOOD_DARK, 0.012)
+        b.box((px, 74.0, 1.49), (0.17, 0.17, 0.06), (0, 0, 0.1), WOOD, 0.01)
+        for h in (0.55, 1.0): b.beam((min(px, rail), 74.09, h), (max(px, rail), 74.09, h), 0.09)
+    hinge = Vector((124.56, 73.84, 0.0))
+    for h in (0.36, 1.02):  # strap hinges on their pins
+        b.beam((124.4, 73.86, h), (124.6, 73.82, h), 0.05, IRON)
+        b.box((124.56, 73.84, h), (0.07, 0.07, 0.12), (0, 0, 0), IRON)
     ang = math.radians(-78)
     dirv = Vector((math.cos(ang), math.sin(ang), 0))
     for i in range(5):
@@ -73,6 +82,13 @@ def fence(out):
     b.beam(hinge + Vector((0, 0, 0.2)), hinge + Vector((0, 0, 1.2)), 0.08, GALV)
     b.beam(hinge + dirv * 4.6 + Vector((0, 0, 0.2)), hinge + dirv * 4.6 + Vector((0, 0, 1.2)), 0.08, GALV)
     b.beam(hinge + Vector((0, 0, 0.25)), hinge + dirv * 4.6 + Vector((0, 0, 1.13)), 0.06, GALV)
+    for h in (0.36, 1.02): b.beam(hinge + Vector((0, 0, h)), hinge + dirv * 0.55 + Vector((0, 0, h)), 0.085, IRON)
+    end = hinge + dirv * 4.6; stake = end + Vector((-0.42, 0.12, 0))
+    b.box((stake.x, stake.y, 0.5), (0.11, 0.11, 1.05), (0.04, -0.05, 0.4), WOOD_DARK, 0.01)
+    links = 9
+    for i in range(links):  # a slack chain, every other link turned on edge
+        t = (i + 0.5) / links; p = end.lerp(stake, t); p.z = 0.86 - 0.22 * math.sin(t * math.pi)
+        b.box(p, (0.075, 0.05 if i % 2 else 0.016, 0.016 if i % 2 else 0.05), (0, 0, math.atan2(0.12, -0.42)), IRON)
     # Branch fence from the field fence down x = 100 to the foreleg, last posts snapped.
     z = 74.0
     while z >= 50.0:

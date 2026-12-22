@@ -72,13 +72,16 @@ def smooth_max(a, b, k):
     h = np.maximum(k - np.abs(a - b), 0) / k
     return np.maximum(a, b) + h * h * k * 0.25 * clamp01(np.minimum(a, b) / 2)
 
-def knee(x, z): return gauss(x, z, 88, -40, 7, 7)
+def knee(x, z):
+    t = clamp01(((x - 60) * 30 + (z + 32) * -9) / 981.0)
+    dist = np.minimum(np.hypot(x - (60 + 30 * t), z - (-32 - 9 * t)) / (11 - 3 * t), 1)
+    return (5.6 + 1.2 * np.exp(-(t - 0.9) ** 2 / 0.035)) * (0.5 + 0.5 * np.cos(dist ** 2 * math.pi))
 
 def skin(x, z):
     h = smooth_max(body(x, z), neck(x, z), 12)
     h = smooth_max(h, leg(x, z), 6)
     h = smooth_max(h, hind_cannon(x, z), 6)
-    h = smooth_max(h, 9 * knee(x, z), 6)
+    h = smooth_max(h, knee(x, z), 6)
     return np.maximum(0, h)
 
 def body_depth(x, z):
@@ -99,8 +102,8 @@ def wool_depth(x, z):
     l, b, n = leg(x, z), body(x, z), neck(x, z)
     foreleg = (l > 0.05) & (l >= b)
     is_body = ~foreleg & ((b > 0) | (n > 0))
-    other = ~foreleg & ~is_body & ((hind_cannon(x, z) > 0.05) | (knee(x, z) > 0.02))
-    return np.where(is_body, body_depth(x, z), np.where(foreleg | other, 0.4, 0.0))
+    other = ~foreleg & ~is_body & ((hind_cannon(x, z) > 0.05) | (knee(x, z) > 0.05))
+    return np.where(is_body, body_depth(x, z), np.where(foreleg | other, np.where(other & (x > 0), 1.6, 0.4), 0.0))
 
 # ---------------------------------------------------------------- the shell
 

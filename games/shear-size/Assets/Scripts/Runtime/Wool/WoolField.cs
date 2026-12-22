@@ -258,7 +258,10 @@ namespace ShearSize.Wool
 
         /// <summary>The height left in cell k of the grid with a stored cut (null: shorn to the stubble).</summary>
         ushort AfterCut(int k, ushort[] cut, int cell) =>
-            (ushort)(cut == null ? Math.Min(orig[k], skin[k] + StubbleSteps) : Math.Max(skin[k], orig[k] - cut[cell]));
+            (ushort)(cut == null || cut[cell] == ToStubble ? Math.Min(orig[k], skin[k] + StubbleSteps) : Math.Max(skin[k], orig[k] - cut[cell]));
+
+        /// <summary>A stored cut that means "down to the stubble", for cells cleared without working out their wool.</summary>
+        const ushort ToStubble = ushort.MaxValue;
 
         /// <summary>The cut of a loaded tile, or null when it is shorn to the stubble.</summary>
         ushort[] CutOf(Vector2Int t)
@@ -556,6 +559,152 @@ namespace ShearSize.Wool
             return removedM * Cell * Cell / WoolUnitM3;
         }
 
+        // ---- leftovers --------------------------------------------------------
+
+        /// <summary>Shorn share of a cell of the 0.5 m map, by its index (row x MapW + column).</summary>
+        public float ShornCell(int k) => map[k] / 255f;
+
+        readonly HashSet<Vector2Int> touched = new HashSet<Vector2Int>();
+
+        /// <summary>
+        /// Takes some cells of the 0.5 m map down to the stubble, loaded or not. `woolM3` is each
+        /// one's original wool, for those that are not loaded. Returns the wool taken from each in `got`
+        /// (wool units) and in all.
+        /// </summary>
+        public double Clear(IReadOnlyList<int> cells, int from, int to, Func<int, float> woolM3, double[] got = null)
+        {
+            const int perTile = Tile / MapSub;
+            double all = 0;
+            touched.Clear();
+            for (int c = from; c < to; c++)
+            {
+                int mk = cells[c], m = mk % MapW, n = mk / MapW;
+                int gi0 = Mathf.RoundToInt((MapMin.x + m * MapCell) / Cell), gj0 = Mathf.RoundToInt((MapMin.y + n * MapCell) / Cell);
+                var tile = new Vector2Int(TileOf(gi0), TileOf(gj0));
+                double took = 0;
+                if (Resident(gi0, gj0))
+                {
+                    long steps = 0;
+                    for (int j = gj0; j < gj0 + MapSub; j++)
+                    for (int i = gi0; i < gi0 + MapSub; i++)
+                    {
+                        int k = Index(i, j), floor = skin[k] + StubbleSteps;
+                        if (cur[k] <= floor) continue;
+                        steps += cur[k] - floor; cur[k] = (ushort)floor;
+                    }
+                    if (steps > 0)
+                    {
+                        took = steps * (MaxHeight / 65535.0) * Cell * Cell / WoolUnitM3;
+                        touched.Add(tile);
+                        RefreshMap(gi0, gj0, gi0 + MapSub - 1, gj0 + MapSub - 1);
+                    }
+                }
+                else if (map[mk] < 255)
+                {
+                    long key = Key(tile);
+                    if (store.TryGetValue(key, out var arr) && arr == null) { map[mk] = bare[mk] = 255; mapDirty = true; continue; }
+                    if (arr == null) store[key] = arr = new ushort[Tile * Tile];
+                    else if (lent.Remove(key)) store[key] = arr = (ushort[])arr.Clone(); // a save may still be reading the old one
+                    int i0 = gi0 - tile.x * Tile, j0 = gj0 - tile.y * Tile;
+                    for (int j = j0; j < j0 + MapSub; j++) for (int i = i0; i < i0 + MapSub; i++) arr[j * Tile + i] = ToStubble;
+                    storeDirty.Add(key);
+                    took = woolM3(mk) * (1.0 - map[mk] / 255.0) / WoolUnitM3;
+                    map[mk] = bare[mk] = 255;
+                    if (mapAccum != null) mapAccum[mk] = 0f;
+                    mapDirty = true;
+                }
+                if (got != null) got[c - from] = took;
+                all += took;
+            }
+            foreach (var t in touched)
+            {
+                int s = SlotOf(t.x, t.y);
+                slotCut[s] = slotDirty[s] = true;
+                UploadTile(t, curTex, cur);
+            }
+            return all;
+        }
+
+        // Crumbs are looked for on a grid of 2 x 2 fine cells (6 cm) round the cut.
+        const int CrumbCells = 88; // 5.5 m
+        const float CrumbCell = 2 * Cell;
+        /// <summary>Wool shorter than this between two patches does not join them.</summary>
+        public const float CrumbShows = 0.02f;
+        readonly byte[] crumbState = new byte[CrumbCells * CrumbCells]; // 0 bare, 1 wool, 2 seen
+        readonly int[] crumbQueue = new int[CrumbCells * CrumbCells];
+
+        /// <summary>
+        /// Islands of wool left standing near a cut: bare all round, no more than `maxArea` square
+        /// metres and `maxWool` units each. They are taken off, and `fell` hears where each stood, how
+        /// wide it was and what it held. `keep` may spare one, by its middle. Returns the wool.
+        /// </summary>
+        public double ClearCrumbs(Vector2 at, float maxArea, double maxWool, Func<Vector2, bool> keep, Action<Vector3, float, double> fell)
+        {
+            const int N = CrumbCells;
+            int gi0 = CellOf(at.x) - N, gj0 = CellOf(at.y) - N, show = Encode(CrumbShows);
+            bool any = false;
+            for (int b = 0; b < N; b++)
+            for (int a = 0; a < N; a++)
+            {
+                int gi = gi0 + a * 2, gj = gj0 + b * 2, high = 0;
+                bool there = Resident(gi, gj) && Resident(gi + 1, gj + 1) && Resident(gi + 1, gj) && Resident(gi, gj + 1);
+                if (there)
+                    for (int q = 0; q < 4; q++) { int k = Index(gi + (q & 1), gj + (q >> 1)); high = Math.Max(high, cur[k] - skin[k]); }
+                bool wool = !there || high > show; // what isn't loaded may go on for ever
+                crumbState[b * N + a] = (byte)(wool ? 1 : 0); any |= !wool;
+            }
+            if (!any) return 0;
+            int most = Mathf.CeilToInt(maxArea / (CrumbCell * CrumbCell));
+            double unit = MaxHeight / 65535.0 * Cell * Cell / WoolUnitM3, all = 0;
+            for (int start = 0; start < N * N; start++)
+            {
+                if (crumbState[start] != 1) continue;
+                int head = 0, tail = 0; bool open = false; long sumA = 0, sumB = 0;
+                crumbQueue[tail++] = start; crumbState[start] = 2;
+                while (head < tail)
+                {
+                    int c = crumbQueue[head++], a = c % N, b = c / N;
+                    sumA += a; sumB += b;
+                    open |= a == 0 || b == 0 || a == N - 1 || b == N - 1;
+                    for (int d = 0; d < 8; d++)
+                    {
+                        int x = a + (d < 3 ? -1 : d < 5 ? 0 : 1), y = b + (d == 0 || d == 3 || d == 5 ? -1 : d == 1 || d == 6 ? 0 : 1);
+                        if (x < 0 || y < 0 || x >= N || y >= N || crumbState[y * N + x] != 1) continue;
+                        crumbState[y * N + x] = 2; crumbQueue[tail++] = y * N + x;
+                    }
+                }
+                if (open || tail > most) continue;
+                var mid = new Vector2((gi0 + 2f * sumA / tail + 1f) * Cell, (gj0 + 2f * sumB / tail + 1f) * Cell);
+                if (keep != null && keep(mid)) continue;
+                long steps = 0; int top = 0;
+                for (int e = 0; e < tail; e++)
+                    for (int q = 0; q < 4; q++)
+                    {
+                        int k = Index(gi0 + crumbQueue[e] % N * 2 + (q & 1), gj0 + crumbQueue[e] / N * 2 + (q >> 1));
+                        steps += Math.Max(0, cur[k] - skin[k] - StubbleSteps); top = Math.Max(top, cur[k]);
+                    }
+                double wool = steps * unit;
+                if (wool <= 0 || wool > maxWool) continue;
+                int i0 = int.MaxValue, j0 = int.MaxValue, i1 = int.MinValue, j1 = int.MinValue;
+                for (int e = 0; e < tail; e++)
+                {
+                    int gi = gi0 + crumbQueue[e] % N * 2, gj = gj0 + crumbQueue[e] / N * 2;
+                    i0 = Math.Min(i0, gi); j0 = Math.Min(j0, gj); i1 = Math.Max(i1, gi + 1); j1 = Math.Max(j1, gj + 1);
+                    for (int q = 0; q < 4; q++) { int k = Index(gi + (q & 1), gj + (q >> 1)); cur[k] = (ushort)Math.Min(cur[k], skin[k] + StubbleSteps); }
+                }
+                for (int u = TileOf(j0); u <= TileOf(j1); u++)
+                for (int t = TileOf(i0); t <= TileOf(i1); t++)
+                {
+                    int s = SlotOf(t, u); slotCut[s] = slotDirty[s] = true;
+                    UploadTile(new Vector2Int(t, u), curTex, cur);
+                }
+                RefreshMap(i0, j0, i1, j1);
+                all += wool;
+                fell?.Invoke(new Vector3(mid.x, Decode((ushort)top), mid.y), Mathf.Sqrt(tail) * CrumbCell, wool);
+            }
+            return all;
+        }
+
         /// <summary>Recomputes the shorn map over a block of fine cells from the loaded grid.</summary>
         void RefreshMap(int i0, int j0, int i1, int j1)
         {
@@ -571,8 +720,8 @@ namespace ShearSize.Wool
                 {
                     if (!Resident(i, j)) continue;
                     int k = Index(i, j);
-                    had += Math.Max(0, orig[k] - skin[k]);
-                    left += Math.Max(0, cur[k] - skin[k]);
+                    had += Math.Max(0, orig[k] - skin[k] - StubbleSteps); // no blade takes the stubble, so it is not wool left
+                    left += Math.Max(0, cur[k] - skin[k] - StubbleSteps);
                     if (orig[k] - cur[k] >= CutShows) cutCells++;
                 }
                 if (had <= 0) continue;

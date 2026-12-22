@@ -72,6 +72,11 @@ first-person, realistic hands-on incremental for newer iPhones.
   can be reached, and that no more than 2% of any part's wool is out of reach.
 - There is no wool under the big head (`SheepShape.PastHead`), since the head is solid. After changing
   the wool's shape run `BodyPartsBake.Run` and update `GameState.TotalWool`.
+- Nobody hunts for specks (`Play/Leftovers.cs`). Small islands of wool near a cut fall off by themselves
+  (`Cutter.Crumbs`: under 0.8 m2 and 2.5 s of the tool's work, so a tall pillar is still cut by hand).
+  From 88% shorn what is left of a part glows gold; at 97% (`PartTracker.DoneAt`) the rest drops off in a
+  wave and is paid. The last part of the whole sheep keeps one glowing tuft that only the player can cut.
+  Stubble (4 mm) never counts as wool left.
 - Sound effects are synthesised at start-up in `Play/SoundKit.cs`. The music, the breeze and the
   far birds are rendered beforehand by `tools/audio` (numpy in Blender's Python) into
   `Resources/Audio/*.ogg` and played by `Play/Music.cs`. All of it is our own, nothing to license.

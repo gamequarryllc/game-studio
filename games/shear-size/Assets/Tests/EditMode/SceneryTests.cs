@@ -104,7 +104,7 @@ namespace ShearSize.Tests
                 Assert.IsFalse(lane && d > 1.2f, $"something at {p} on the lane"); // the gate stands across it
             }
             foreach (var (name, at, _) in Scenery.Placed)
-                if (Land.Water(at.x, at.y) > 0.02f) Assert.That(name, Does.StartWith("reeds").Or.EqualTo("stones").Or.EqualTo("lilies").Or.EqualTo("bridge").Or.EqualTo("rough").Or.EqualTo("fern"), $"{name} in the water at {at}");
+                if (Land.Water(at.x, at.y) > 0.02f) Assert.That(name, Does.StartWith("reeds").Or.EqualTo("stones").Or.EqualTo("lilies").Or.EqualTo("bridge").Or.EqualTo("rough").Or.EqualTo("fern").Or.StartWith("boulder"), $"{name} in the water at {at}");
             Assert.IsFalse(Scenery.Free(0f, 0f, 0.5f)); Assert.IsFalse(Scenery.Free(150f, 67f, 0.5f)); Assert.IsFalse(Scenery.Free(Land.Pond.x, Land.Pond.y, 0.5f));
         }
 

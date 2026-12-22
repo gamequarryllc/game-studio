@@ -35,6 +35,7 @@ namespace ShearSize.Play
             clips["pff"] = Variants(v => Puff(v));
             clips["coin"] = Variants(v => Clink(v));
             clips["shing"] = Variants(v => Snip(0.35f, 2500f, 9000f, 1.0f, v));
+            clips["baa"] = Variants(v => Baa(v));
             clips["whistle"] = Variants(v => Whistle(v));
             for (int i = 0; i < 8; i++) { var s = gameObject.AddComponent<AudioSource>(); s.playOnAwake = false; pool.Add(s); }
             music = gameObject.AddComponent<Music>();
@@ -62,6 +63,38 @@ namespace ShearSize.Play
 
         /// <summary>The shepherd's two-note whistle that sends a dog out.</summary>
         public void PlayWhistle() => Play("whistle", 1f, 0.5f);
+
+        /// <summary>She bleats, deep and pleased, when a part of her is done.</summary>
+        public void PlayBaa() => Play("baa", 1f, 0.6f);
+
+        AudioClip Baa(int variant)
+        {
+            // A buzzing voice through an open "a", shaken nine times a second: that shake is the bleat.
+            float len = 0.95f + 0.1f * variant, phase = 0f, body1 = 0f, v1 = 0f, body2 = 0f, v2 = 0f;
+            int n = (int)(len * Rate);
+            var d = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate, u = t / len, shake = Mathf.Sin(2f * Mathf.PI * (8.5f + variant * 0.4f) * t);
+                float f = (118f + variant * 7f) * (1f + 0.10f * Mathf.Sin(Mathf.PI * Mathf.Min(1f, u * 1.6f)) - 0.16f * u) * (1f + 0.022f * shake);
+                phase += f / Rate; phase -= Mathf.Floor(phase);
+                float voice = (1f - 2f * phase) * 0.8f + Noise() * 0.10f;
+                float open = Mathf.Clamp01(u / 0.12f); // the lips part: "m" to "aa"
+                Ring(ref body1, ref v1, voice, Mathf.Lerp(320f, 760f, open), 0.12f); Ring(ref body2, ref v2, voice, Mathf.Lerp(900f, 1350f, open), 0.10f);
+                float env = Mathf.Clamp01(t / 0.05f) * Mathf.Clamp01((len - t) / 0.25f) * (0.72f + 0.28f * shake);
+                d[i] = (v1 * 0.6f + v2 * 0.4f) * env;
+            }
+            float peak = 0.001f; foreach (float s in d) peak = Mathf.Max(peak, Mathf.Abs(s));
+            for (int i = 0; i < n; i++) d[i] *= 0.6f / peak;
+            return Make("baa" + variant, d);
+        }
+
+        /// <summary>One resonance of the throat: a two-pole band-pass filter.</summary>
+        static void Ring(ref float low, ref float band, float x, float hz, float damping)
+        {
+            float g = 2f * Mathf.Sin(Mathf.PI * hz / Rate);
+            low += g * band; band += g * (x - low - 2f * damping * band);
+        }
 
         AudioClip Whistle(int variant)
         {

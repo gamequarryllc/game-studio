@@ -100,6 +100,7 @@ namespace ShearSize.World
         const float CellArea = WoolField.MapCell * WoolField.MapCell;
         internal static float[] cellX, cellZ, cellW;
         internal static byte[] cellPart;
+        internal static int[] cellMap;  // which cell of the shorn map it is
         internal static int cells;
         static int buildCursor;
         static readonly double[] totals = new double[Count];
@@ -161,7 +162,7 @@ namespace ShearSize.World
             var (part, depth) = Unpack(cell);
             if (part == Part.None || depth <= 0f) return;
             float m3 = depth * CellArea;
-            cellX[cells] = CellX(k); cellZ[cells] = CellZ(k); cellW[cells] = m3; cellPart[cells] = (byte)part;
+            cellX[cells] = CellX(k); cellZ[cells] = CellZ(k); cellW[cells] = m3; cellPart[cells] = (byte)part; cellMap[cells] = k;
             totals[(int)part] += m3;
             cells++;
         }
@@ -174,7 +175,7 @@ namespace ShearSize.World
         public static bool Build(float budgetMs)
         {
             if (Ready) return true;
-            if (cellX == null) { cellX = new float[Cells]; cellZ = new float[Cells]; cellW = new float[Cells]; cellPart = new byte[Cells]; }
+            if (cellX == null) { cellX = new float[Cells]; cellZ = new float[Cells]; cellW = new float[Cells]; cellPart = new byte[Cells]; cellMap = new int[Cells]; }
             if (!triedFile)
             {
                 triedFile = true;
@@ -223,6 +224,12 @@ namespace ShearSize.World
 
         /// <summary>A part finished: which, and the coins it paid.</summary>
         public event Action<BodyParts.Part, double> Completed;
+
+        /// <summary>
+        /// Everything else is done and the last part has come to DoneAt: it is not finished for the
+        /// player (Leftovers leaves one tuft of it for them to snip). Heard once a pass until FinishLast.
+        /// </summary>
+        public event Action<BodyParts.Part> LastLeft;
 
         /// <summary>Passes completed since the start (fractions are valid after the first).</summary>
         public int Passes { get; private set; }
@@ -302,12 +309,29 @@ namespace ShearSize.World
                 {
                     var part = (BodyParts.Part)p;
                     if (BodyParts.TotalM3(part) <= 0 || fractions[p] < DoneAt || IsDone(part)) continue;
-                    double bonus = primed ? Math.Round(BonusShare * BodyParts.WoolUnits(part) * state.ValuePerWool) : 0;
-                    state.CompletePart(BodyParts.Bit(part), bonus);
-                    if (primed) Completed?.Invoke(part, bonus);
+                    if (OnlyOneLeft(part)) { LastLeft?.Invoke(part); continue; }
+                    Finish(part, primed);
                 }
             primed = true;
         }
+
+        void Finish(BodyParts.Part part, bool aloud)
+        {
+            double bonus = aloud ? Math.Round(BonusShare * BodyParts.WoolUnits(part) * state.ValuePerWool) : 0;
+            state.CompletePart(BodyParts.Bit(part), bonus);
+            if (aloud) Completed?.Invoke(part, bonus);
+        }
+
+        /// <summary>True when every other part is done.</summary>
+        bool OnlyOneLeft(BodyParts.Part part)
+        {
+            for (int p = 1; p < BodyParts.Count; p++)
+                if ((BodyParts.Part)p != part && BodyParts.TotalM3((BodyParts.Part)p) > 0 && !IsDone((BodyParts.Part)p)) return false;
+            return true;
+        }
+
+        /// <summary>The last tuft is cut: finishes the last part, banner, bonus and all.</summary>
+        public void FinishLast(BodyParts.Part part) { if (!IsDone(part)) Finish(part, true); }
 
         /// <summary>
         /// The part being worked on: under the reticle when there is a target, else the

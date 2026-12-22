@@ -25,7 +25,7 @@ namespace ShearSize.World
         /// ladder, the camp and the basket are in view, with ordinary sheep to show the size of her.
         /// </summary>
         public static readonly Vector3 StartFeet = new Vector3(123f, 0f, 61.8f);
-        public const float StartYaw = 206f, StartPitch = 8f; // degrees; pitch is up
+        public const float StartYaw = 190f, StartPitch = 6f; // degrees; pitch is up
 
         public WoolField Field { get; private set; }
         public WoolView View { get; private set; }
@@ -300,7 +300,7 @@ namespace ShearSize.World
         /// <summary>Bare wet earth in the brook and the pond and a little way up their banks.</summary>
         static float Wet(float x, float z, float ground)
         {
-            float above = Mathf.Abs(x - Land.BrookX(z)) < 7f ? ground - Land.BrookLevel : (new Vector2(x, z) - Land.Pond).sqrMagnitude < 400f ? ground - Land.PondLevel : 9f;
+            float above = Mathf.Abs(x - Land.BrookX(z)) < 8f ? ground - Land.BrookLevel : (new Vector2(x, z) - Land.Pond).sqrMagnitude < 400f ? ground - Land.PondLevel : 9f;
             return Mathf.Clamp01(1.3f - above * 2.6f);
         }
 

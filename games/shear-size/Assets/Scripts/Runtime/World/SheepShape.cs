@@ -29,7 +29,7 @@ namespace ShearSize.World
             h = SmoothMax(h, Neck(x, z), 12f);
             h = SmoothMax(h, Leg(x, z), 6f);
             h = SmoothMax(h, HindCannon(x, z), 6f);
-            h = SmoothMax(h, 9f * Gauss(x, z, 88f, -40f, 7f, 7f), 6f); // right knee
+            h = SmoothMax(h, RightKnee(x, z), 6f);
             return Mathf.Max(0f, h);
         }
 
@@ -86,6 +86,26 @@ namespace ShearSize.World
             return 4f * (0.5f + 0.5f * Mathf.Cos(dist * Mathf.PI)) * Mathf.Max(ends, 0.35f);
         }
 
+        /// <summary>Metres of wool on the right foreleg: thicker than on the stretched-out one, as on the bib it is tucked against.</summary>
+        const float KneeWool = 1.6f;
+
+        /// <summary>
+        /// The right foreleg, folded: the forearm lies forward from the chest at (60, -32) to a bent
+        /// knee at (90, -41), which stands a little higher and rounder than the rest.
+        /// </summary>
+        static float RightKnee(float x, float z)
+        {
+            var a = new Vector2(60f, -32f); var ab = new Vector2(30f, -9f); var p = new Vector2(x, z);
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+            float half = Mathf.Lerp(11f, 8f, t), dist = Vector2.Distance(p, a + ab * t) / half;
+            if (dist >= 1f) return 0f;
+            // The crease along its outer side, where the shank is doubled back under the forearm.
+            float across = (-ab.y * (p.x - a.x) + ab.x * (p.y - a.y)) / ab.magnitude + 3.2f + 0.8f * Mathf.Sin(t * 5f);
+            float crease = 1f - 0.24f * Mathf.Exp(-across * across / 2.2f) * Mathf.Clamp01(t * 3f);
+            float high = 5.6f + 1.2f * Mathf.Exp(-(t - 0.9f) * (t - 0.9f) / 0.035f);
+            return high * crease * (0.5f + 0.5f * Mathf.Cos(Mathf.Pow(dist, 2f) * Mathf.PI)); // broad on top, steep at the sides
+        }
+
         static float Gauss(float x, float z, float cx, float cz, float sx, float sz)
         {
             float dx = (x - cx) / sx, dz = (z - cz) / sz;
@@ -109,7 +129,7 @@ namespace ShearSize.World
             if (dh < FringeOuter) return Region.HoofFringe;
             if (Leg(x, z) > 0.05f && Leg(x, z) >= Body(x, z)) return Region.LeftForeleg;
             if (Body(x, z) > 0f || Neck(x, z) > 0f) return Region.Body;
-            if (HindCannon(x, z) > 0.05f || Gauss(x, z, 88f, -40f, 7f, 7f) > 0.02f) return Region.OtherLegs;
+            if (HindCannon(x, z) > 0.05f || RightKnee(x, z) > 0.05f) return Region.OtherLegs;
             return Region.None;
         }
 
@@ -167,7 +187,7 @@ namespace ShearSize.World
         public static float OriginalWool(float x, float z, bool fine = false)
         {
             var region = RegionAt(x, z);
-            float d = region == Region.Body ? BodyDepth(x, z) : BaseDepth(region);
+            float d = region == Region.Body ? BodyDepth(x, z) : region == Region.OtherLegs && x > 0f ? KneeWool : BaseDepth(region);
             if (d <= 0f) return 0f;
             float open = PastHead(x, z);
             if (open <= 0f) return 0f;

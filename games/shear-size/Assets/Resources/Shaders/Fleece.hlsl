@@ -9,6 +9,19 @@ TEXTURE2D(_FleeceLocks); SAMPLER(sampler_FleeceLocks); // RG slope, B height, A 
 TEXTURE2D(_FleeceShade); SAMPLER(sampler_FleeceShade); // hollows between the big lumps, baked over the whole sheep
 float4 _FleeceShadeRect; // x0, z0, 1/width, 1/depth
 
+// What is left on a nearly finished part shines gold, so it can be found from across the farm (Leftovers.cs).
+// Shorn wool is nearly white, so added light would be lost on it: the wool is tinted, with a soft halo on
+// the bare ground round it, slowly swelling and fading. 0.5 m cells. R: how strongly the part glows, G: the halo.
+TEXTURE2D(_WoolGlow); SAMPLER(sampler_WoolGlow);
+float4 _WoolGlowRect; // x0, z0, 1/width, 1/depth
+float3 FleeceGlow(float3 col, float3 p, float left, float3 n, float3 V)
+{
+    float2 g = SAMPLE_TEXTURE2D_LOD(_WoolGlow, sampler_WoolGlow, (p.xz - _WoolGlowRect.xy) * _WoolGlowRect.zw, 0).rg;
+    float edge = 1.0 - saturate(dot(n, V));
+    float k = max(g.r * left, g.g * 0.38) * (0.80 + 0.20 * sin(_Time.y * 2.2));
+    return lerp(col, col * float3(1.02, 0.56, 0.16) + float3(0.30, 0.13, 0.015) * (0.6 + edge * edge), k * 0.85);
+}
+
 #define FLEECE_TILE 0.64 // metres of wool in one tile of locks, close up
 
 struct FleeceDetail

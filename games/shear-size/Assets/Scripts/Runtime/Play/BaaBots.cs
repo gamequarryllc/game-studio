@@ -21,6 +21,8 @@ namespace ShearSize.Play
         public GameState State;
         public WoolField Field;
         public PlayerController Player;
+        /// <summary>Wool they leave alone (the last tuft of all).</summary>
+        public System.Func<Vector2, bool> Leave;
 
         sealed class Bot
         {
@@ -110,7 +112,7 @@ namespace ShearSize.Play
         }
 
         /// <summary>Wool a bot can get at: none under the sweater.</summary>
-        float Wool(Vector2 p) => Player.UnderKnit(p.x, p.y) ? 0f : Field.WoolDepthAnywhere(p.x, p.y);
+        float Wool(Vector2 p) => Player.UnderKnit(p.x, p.y) || (Leave != null && Leave(p)) ? 0f : Field.WoolDepthAnywhere(p.x, p.y);
 
         /// <summary>Moves the bot to p with its patch round home, if there is wool there and wool to drive into.</summary>
         bool Land(Bot bot, Vector2 p, Vector2 home)

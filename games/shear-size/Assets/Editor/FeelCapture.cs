@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using ShearSize.Economy;
+using ShearSize.Wool;
 using ShearSize.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -87,6 +88,8 @@ namespace ShearSize.EditorTools
             // The lie of the land.
             Shot(world, rt, dir, "21-land-east", new Vector3(134f, 1.65f + ShearSize.World.Land.Height(134f, 62f), 62f), new Vector3(186f, 0f, 60f));
             Shot(world, rt, dir, "21b-land-south", new Vector3(140f, 1.65f + ShearSize.World.Land.Height(140f, -30f), -30f), new Vector3(150f, -1f, -75f));
+            Shot(world, rt, dir, "21k-folded-leg", new Vector3(118f, 1.65f, -62f), new Vector3(86f, 3f, -38f));
+            Shot(world, rt, dir, "21l-field-gate", new Vector3(121f, 1.65f, 67.5f), new Vector3(126f, 0.7f, 72.5f));
             Shot(world, rt, dir, "21c-land-north", new Vector3(128f, 1.65f, 66f), new Vector3(118f, 6f, 130f));
             Shot(world, rt, dir, "21d-knoll", new Vector3(-104f, 1.65f + ShearSize.World.Land.Height(-104f, 30f), 30f), new Vector3(-116f, 6f, 60f));
             Shot(world, rt, dir, "21e-from-knoll", new Vector3(-115f, 1.65f + ShearSize.World.Land.Height(-115f, 58f), 58f), new Vector3(0f, 12f, 0f));
@@ -350,8 +353,6 @@ namespace ShearSize.EditorTools
                 }
                 log.AppendLine($"scenery in view, {name}: {draws} draws, {triangles} triangles");
             }
-            var stile = Scenery.Placed.Find(q => q.name == "stile").at; var before = stile - stile.normalized * 4f; // the farm is round the origin
-            var track = new Vector4(before.x, before.y, stile.x, stile.y);
             Shot(world, rt, dir, "20-wall", Stand(-30f, 112f), Spot(-42f, 118f, 0.8f));
             Shot(world, rt, dir, "20-wall-close", Stand(40f, 121.8f), Spot(38.4f, 125f, 0.6f));
             Shot(world, rt, dir, "20b-hedge", Stand(60f, -86f), Spot(48f, -95f, 1f));
@@ -363,7 +364,6 @@ namespace ShearSize.EditorTools
             Shot(world, rt, dir, "20d-rocks-far", Stand(-92f, 20f), Spot(-116f, 60f, 1f));
             Shot(world, rt, dir, "20e-pond", Stand(145.5f, -47f), Spot(157f, -62f, 0f));
             Shot(world, rt, dir, "20d-stones", new Vector3(98f, Land.Height(98f, -84f) + 1.65f, -84f), Spot(92f, -90f, 0.4f));
-            Shot(world, rt, dir, "20d-stile", Stand(track.x, track.y), Spot(track.z, track.w, 0.8f));
             Shot(world, rt, dir, "20e-brook", Stand(180f, 20f), Spot(188f, -4f, 0f));
             Shot(world, rt, dir, "20f-gorse", Stand(-100f, -70f), Spot(-106f, -79f, 0.6f));
             Shot(world, rt, dir, "20g-whole-farm-from-above", new Vector3(120f, 75f, -150f), new Vector3(20f, 0f, 20f));
@@ -492,6 +492,43 @@ namespace ShearSize.EditorTools
                 Shot(world, rt, dir, $"97-debug-hole-{m}", new Vector3(117.7f, 1.0f, 49.9f), new Vector3(116.95f, 0.3f, 48.4f));
             }
             Shader.SetGlobalFloat("_WoolDebug", 0f);
+
+            // A foreleg shorn but for some missed patches: without and with their glow, then as it sheds them.
+            {
+                world.Field.Regrow();
+                ShearSize.World.BodyParts.BuildAll();
+                var state = new ShearSize.Economy.GameState(); var leg = ShearSize.World.BodyParts.Part.LeftForeleg;
+                var parts = new ShearSize.World.PartTracker(world.Field.Shorn, state); parts.Sweep();
+                var nearEye = new Vector3(97f, 1.65f, 57.5f); var nearAt = new Vector3(91f, 3.2f, 47f);
+                var farEye = new Vector3(118f, 1.65f, 92f); var farAt = new Vector3(88f, 3f, 45f);
+                var shear = new System.Collections.Generic.List<int>();
+                for (int k = 0; k < ShearSize.World.BodyParts.Cells; k++)
+                {
+                    float x = WoolField.MapMin.x + (k % WoolField.MapW + 0.5f) * WoolField.MapCell, z = WoolField.MapMin.y + (k / WoolField.MapW + 0.5f) * WoolField.MapCell;
+                    if (ShearSize.World.BodyParts.PartAt(x, z) == leg && Mathf.PerlinNoise(x * 0.42f + 3.7f, z * 0.42f + 8.1f) < 0.74f) shear.Add(k);
+                }
+                world.Field.Follow(nearEye, immediate: true);
+                world.Field.Clear(shear, 0, shear.Count, k => SheepShape.OriginalWool(WoolField.MapMin.x + (k % WoolField.MapW + 0.5f) * WoolField.MapCell, WoolField.MapMin.y + (k / WoolField.MapW + 0.5f) * WoolField.MapCell) * WoolField.MapCell * WoolField.MapCell);
+                world.Field.Pump();
+                Shot(world, rt, dir, "24a-missed-near", nearEye, nearAt); Shot(world, rt, dir, "24a-missed-far", farEye, farAt);
+                var left = new ShearSize.Play.Leftovers(world.Field, state, parts, () => nearEye);
+                parts.Sweep(); left.Glow();
+                log.AppendLine($"foreleg for the glow: {parts.Fraction(leg):P1} shorn, glow {left.GlowOf(leg):F2}");
+                Shot(world, rt, dir, "24b-glow-near", nearEye, nearAt); Shot(world, rt, dir, "24b-glow-far", farEye, farAt);
+                world.Field.Follow(nearEye, immediate: true);
+                var fly = ShearSize.Play.Tufts.Create(world.transform, world.Field, cam.transform); int flung = 0;
+                left.Dropped += (at, wool) => { for (int i = wool > 20 ? 4 : 2; i > 0 && flung < 220; i--, flung++) fly.Fling(at, 0.4f + 0.45f * Mathf.Clamp01((float)wool / 40f)); };
+                state.CompletePart(ShearSize.World.BodyParts.Bit(leg), 0);
+                left.Shed(leg);
+                for (int f = 0; f < 22; f++) { left.Step(1f / 30f); fly.Step(1f / 30f); }
+                world.Field.Pump();
+                Shot(world, rt, dir, "24c-shedding", nearEye, nearAt);
+                for (int f = 0; f < 60; f++) { left.Step(1f / 30f); fly.Step(1f / 30f); }
+                Object.DestroyImmediate(fly.gameObject); world.Field.Pump();
+                Shot(world, rt, dir, "24d-clean-near", nearEye, nearAt); Shot(world, rt, dir, "24d-clean-far", farEye, farAt);
+                log.AppendLine($"it shed {state.Shorn:F0} wool in {flung} locks for {state.Coins:F0} coins");
+                left.Dispose();
+            }
 
             File.WriteAllText(Path.Combine(dir, "capture.txt"), log.ToString());
             Debug.Log("[capture]\n" + log);

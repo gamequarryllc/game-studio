@@ -17,8 +17,24 @@ namespace ShearSize.World
         /// <summary>The lane crosses the brook here; the locked gate stands on the near side.</summary>
         public const float BridgeZ = 64f;
 
+        /// <summary>
+        /// Metres from BrookX to the water's edge on the east (side above 0) or west. The water winds
+        /// from bank to bank in its bed, with narrows and pools; it runs straight under the bridge.
+        /// </summary>
+        public static float BrookHalf(float z, float side)
+        {
+            float own = side > 0f ? 0f : 2.1f; // each bank has nooks of its own
+            return 3.5f + BrookWild(z) * (0.55f * Mathf.Sin(z * 0.113f + 2f) + 0.45f * Mathf.Sin(z * 0.41f + own) + 0.35f * Mathf.Sin(z * 0.83f + own * 2f) - 0.5f);
+        }
+
         /// <summary>The middle of the brook, which runs along the sheep's far east side.</summary>
-        public static float BrookX(float z) => 188f + 6f * Mathf.Sin(z * 0.030f + 0.6f) + 2.5f * Mathf.Sin(z * 0.071f);
+        public static float BrookX(float z) => BrookValley(z) + BrookWild(z) * (1.7f * Mathf.Sin(z * 0.135f + 0.8f) + 0.5f * Mathf.Sin(z * 0.29f));
+
+        /// <summary>The gentle line of its valley, which the fence keeps to while the water winds about it.</summary>
+        static float BrookValley(float z) => 188f + 6f * Mathf.Sin(z * 0.030f + 0.6f) + 2.5f * Mathf.Sin(z * 0.071f);
+
+        /// <summary>0 at the bridge, where it runs straight between its walls, and 1 from 16 m away.</summary>
+        static float BrookWild(float z) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(5f, 16f, Mathf.Abs(z - BridgeZ)));
 
         // ---- the level ground ----
 
@@ -82,9 +98,9 @@ namespace ShearSize.World
             }
 
             // The brook in its valley, which opens the hills to the north and south.
-            float s = Mathf.Abs(x - BrookX(z)), course = 1f - Ease(330f, 480f, Mathf.Abs(z));
-            float bank = s < 3.6f ? Mathf.Lerp(-1.9f, BrookLevel, Ease(1.4f, 3.6f, s)) : Mathf.Lerp(BrookLevel, 0.1f, Mathf.InverseLerp(3.6f, 5.6f, s));
-            float valley = Ease(5.6f, 34f + 0.12f * Mathf.Abs(z), s);
+            float s = Mathf.Abs(x - BrookX(z)), course = 1f - Ease(330f, 480f, Mathf.Abs(z)), half = BrookHalf(z, x - BrookX(z));
+            float bank = s < half ? Mathf.Lerp(-1.4f, BrookLevel, Ease(half * 0.35f, half, s)) : Mathf.Lerp(BrookLevel, 0.1f, Mathf.InverseLerp(half, half + 2f, s));
+            float valley = Ease(half + 2f, 34f + 0.12f * Mathf.Abs(z), s);
             return Mathf.Lerp(h, Mathf.Lerp(bank, h, valley), course);
         }
 
@@ -235,7 +251,7 @@ namespace ShearSize.World
 
         static (Edge, Vector2[])[] MakeEdges()
         {
-            float FenceX(float z) => BrookX(z) - FenceFromBrook;
+            float FenceX(float z) => BrookValley(z) - FenceFromBrook;
             float North(float x) => 121f + 5f * Mathf.Sin(x * 0.027f + 1f);
             float West(float z) => -127f + 4f * Mathf.Sin(z * 0.042f);
             float South(float x) => -98f + 4f * Mathf.Sin(x * 0.031f + 2f);
@@ -303,7 +319,7 @@ namespace ShearSize.World
         {
             float px = (x - Pond.x) / PondSize.x, pz = (z - Pond.y) / PondSize.y;
             if (px * px + pz * pz < 1.7f) return Mathf.Max(0f, PondLevel - Height(x, z));
-            return Mathf.Abs(x - BrookX(z)) < 5f && Mathf.Abs(z) < 330f ? Mathf.Max(0f, BrookLevel - Height(x, z)) : 0f;
+            return Mathf.Abs(x - BrookX(z)) < 7f && Mathf.Abs(z) < 330f ? Mathf.Max(0f, BrookLevel - Height(x, z)) : 0f;
         }
     }
 }

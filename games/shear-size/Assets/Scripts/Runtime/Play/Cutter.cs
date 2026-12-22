@@ -24,6 +24,11 @@ namespace ShearSize.Play
 
         public event Action<Vector3, double, int> Snipped; // point, wool, layer (0 tip, 1 lanolin, 2 clean, 3 skin)
 
+        /// <summary>A crumb of wool left near the cut fell off by itself: where, how wide, its wool, and the part of that which did not fit the bag.</summary>
+        public event Action<Vector3, float, double, double> Crumbled;
+        /// <summary>Spares a crumb, by its middle (the last tuft of all).</summary>
+        public Func<Vector2, bool> KeepCrumb;
+
         public bool HasTarget { get; private set; }
         /// <summary>A stripe tool is in the wool and taking it off this frame.</summary>
         public bool Cutting { get; private set; }
@@ -143,6 +148,30 @@ namespace ShearSize.Play
             Carry = Mathf.Min(CarryCap, Carry + (float)got);
             sinceCut = 0f;
             Snipped?.Invoke(p, got, LayerAt(p));
+            if (got > 0) Crumbs(p);
+        }
+
+        // ---- crumbs ----------------------------------------------------------------
+
+        public const float CrumbArea = 0.8f;     // square metres
+        public const float CrumbSeconds = 2.5f;  // of the tool's own work: a deep pillar is no crumb, it is worth cutting
+        const float CrumbEvery = 0.3f;           // for the tools that never stop cutting
+        float crumbClock;
+
+        /// <summary>Whatever small islands the cut has left near it fall off and are paid like the rest.</summary>
+        public void Crumbs(Vector3 p)
+        {
+            double most = Math.Max(2.0, Tool.RatePerSecond * SnipRateBonus * CrumbSeconds);
+            Field.ClearCrumbs(new Vector2(p.x, p.z), CrumbArea, most, Spared, Fell);
+        }
+
+        bool Spared(Vector2 mid) => (KeepCrumb != null && KeepCrumb(mid)) || (Player != null && Player.UnderKnit(mid.x, mid.y));
+
+        void Fell(Vector3 at, float wide, double wool)
+        {
+            float room = Mathf.Max(0f, CarryCap - Carry);
+            Carry = Mathf.Min(CarryCap, Carry + (float)wool);
+            Crumbled?.Invoke(at, wide, wool, Math.Max(0.0, wool - room));
         }
 
         // ---- stripe tools ----------------------------------------------------------
@@ -188,6 +217,8 @@ namespace ShearSize.Play
             Carry = Mathf.Min(CarryCap, Carry + (float)got);
             stripeWool += Math.Min(got, room);
             if (got > 0.0001) { Cutting = true; sinceCut = 0f; }
+            crumbClock += Time.deltaTime;
+            if (Cutting && crumbClock > CrumbEvery) { crumbClock = 0f; Crumbs(bar); }
             // Speed cap from the wool in front of the bar.
             float depth = Mathf.Clamp(Field.WoolDepth(bar.x, bar.z), 0.02f, t.BiteMeters);
             float rate = t.RatePerSecond * SnipRateBonus * WoolField.WoolUnitM3;

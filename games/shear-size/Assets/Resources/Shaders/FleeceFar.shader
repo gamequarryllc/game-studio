@@ -99,6 +99,7 @@ Shader "ShearSize/FleeceFar"
                 float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
                 float3 col = FleeceCream(FleeceLit(albedo, n, V, L.direction, L.color * L.shadowAttenuation, ambient, open), fresh, 0.88);
                 col = Haze(col, i.positionWS);
+                col = FleeceGlow(col, p, smoothstep(0.12, 0.45, 1.0 - ShornAt(p).r), n, V);
                 return half4(col, 1);
             }
             ENDHLSL

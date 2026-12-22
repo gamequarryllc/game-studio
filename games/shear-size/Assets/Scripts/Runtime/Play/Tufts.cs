@@ -187,6 +187,22 @@ namespace ShearSize.Play
             }
         }
 
+        /// <summary>One big lock flung up from a part that sheds the last of its wool; it lies on the skin a while and fades.</summary>
+        public void Fling(Vector3 at, float size)
+        {
+            var t = Get();
+            if (t == null) return;
+            float a = (float)rng.NextDouble() * Mathf.PI * 2f, u = (float)rng.NextDouble();
+            t.V = new Vector3(Mathf.Cos(a) * (0.4f + 1.4f * u), 2.2f + 2.4f * (float)rng.NextDouble(), Mathf.Sin(a) * (0.4f + 1.4f * u));
+            t.Age = 0f; t.Delay = 0f; t.Size = size; t.Axis = Random.onUnitSphere; t.Spin = 120f + 260f * (float)rng.NextDouble();
+            t.ToBundle = t.Past = t.Settled = false;
+            t.F.sharedMesh = locks[rng.Next(locks.Length)];
+            t.T.position = at; t.T.rotation = Random.rotationUniform; t.T.localScale = Vector3.one * size;
+            block.SetColor("_BaseColor", LayerColors[2] * (0.92f + 0.12f * (float)rng.NextDouble()));
+            t.R.SetPropertyBlock(block);
+            t.T.gameObject.SetActive(true);
+        }
+
         const float Gravity = 3f;
 
         Tuft Get()
