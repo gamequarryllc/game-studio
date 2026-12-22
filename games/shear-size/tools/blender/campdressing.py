@@ -28,9 +28,9 @@ HAZEL_SPLIT = (0.63, 0.53, 0.36, 0.85) # its pale cleft face
 CANVAS = (0.80, 0.75, 0.61, 0.92)
 CANVAS_DIRT = (0.52, 0.47, 0.35, 0.95)
 ROPE = (0.64, 0.55, 0.37, 0.95)
-STRAW = (0.86, 0.73, 0.40, 0.9)
-HAY = (0.68, 0.64, 0.36, 0.95)
-HESSIAN = (0.60, 0.50, 0.33, 0.97)
+STRAW = (0.80, 0.68, 0.42, 0.95)
+HAY = (0.58, 0.55, 0.34, 0.97)
+HESSIAN = (0.54, 0.455, 0.325, 0.98)
 WOOL = (0.88, 0.84, 0.74, 0.97)
 ENAMEL = (0.91, 0.90, 0.85, 0.22)
 NAVY = (0.08, 0.11, 0.24, 0.25)
@@ -355,6 +355,18 @@ def bale(S, x, y, z=0.0, yaw=0.0, tilt=(0, 0), hay=False, seed=0):
         n = Vector((end, 0, 0.6)).normalized()
         nrm += [n, n, n]; cols += [tint(base, rnd.uniform(0.9, 1.15))] * 3
         tris += [(b, b + 1, b + 2), (b, b + 2, b + 1)]
+    # Loose stalks lying on the faces, light and dark, so no face is a flat block of colour.
+    for q in range(260):
+        n = Vector(rnd.choice(((0, 0, 1), (0, 0, 1), (0, -1, 0), (0, 1, 0), (-1, 0, 0), (1, 0, 0))))
+        p = Vector((rnd.uniform(-L / 2, L / 2), rnd.uniform(-W / 2, W / 2), rnd.uniform(0.02, H)))
+        p = Vector((n.x * (L / 2 + 0.022) if n.x else p.x, n.y * (W / 2 + 0.018) if n.y else p.y, H + 0.018 if n.z else p.z))
+        d = Vector((rnd.uniform(-0.5, 0.5), rnd.gauss(0, 1), rnd.gauss(0, 1))) if n.x else Vector((rnd.gauss(0, 0.6), rnd.gauss(0, 1), rnd.gauss(0, 1)))
+        d = (d - n * d.dot(n)).normalized()
+        side = d.cross(n).normalized() * rnd.uniform(0.003, 0.006); ln = rnd.uniform(0.07, 0.2)
+        b = len(verts); up = n * rnd.uniform(0.0, 0.03)
+        verts += [p - side, p + side, p + d * ln + side + up, p + d * ln - side + up]
+        nrm += [(n + d * 0.2).normalized()] * 4; cols += [tint(base, rnd.uniform(0.5, 1.2))] * 4
+        tris += [(b, b + 1, b + 2), (b, b + 2, b + 3), (b, b + 2, b + 1), (b, b + 3, b + 2)]
     S.raw(verts, tris, nrm, cols)
 
 
@@ -511,13 +523,13 @@ def build(out):
     yaw = AWNING[2]
     # Hay under the low back of the awning, a seat bale by the basket, sacks at the open end.
     for (x, y, z, dy, hay, sd) in ((-1.15, 0.26, 0.0, 0.03, True, 1), (-1.17, 0.74, 0.0, -0.04, True, 2), (-1.1, 0.5, 0.37, 0.12, False, 3)):
-        wx, wy = awning_fs(x, y); bale(S, wx, wy, z, yaw + dy, hay=hay, seed=sd)
-    bale(S, 116.2, 54.6, 0.0, math.radians(35), seed=4)
-    wx, wy = awning_fs(-2.55, -1.75); bale(S, wx, wy, 0.0, yaw + 0.5, seed=5)
+        wx, wy = awning_fs(x, y); bale(T, wx, wy, z, yaw + dy, hay=hay, seed=sd)
+    bale(T, 116.2, 54.6, 0.0, math.radians(35), seed=4)
+    wx, wy = awning_fs(-2.55, -1.75); bale(T, wx, wy, 0.0, yaw + 0.5, seed=5)
     for (x, y, dy, h, r, tilt, z, op, sd) in ((1.32, 0.05, 0.3, 0.84, 0.26, (0.04, -0.05), 0.0, False, 1.0), (1.2, 0.62, 1.2, 0.72, 0.25, (-0.06, 0.03), 0.0, False, 2.3),
                                                (1.38, -0.62, 2.0, 0.7, 0.27, (0.0, 0.03), 0.0, True, 3.1), (0.5, 0.82, 0.2, 0.8, 0.24, (0.0, math.radians(82)), 0.2, False, 4.4)):
-        wx, wy = awning_fs(x, y); sack(S, wx, wy, yaw + dy, h, r, tilt, z, op, sd)
-    sack(S, 118.55, 55.0, 0.7, 0.8, 0.25, (0.05, 0.04), 0.0, False, 5.2)
+        wx, wy = awning_fs(x, y); sack(T, wx, wy, yaw + dy, h, r, tilt, z, op, sd)
+    sack(T, 118.55, 55.0, 0.7, 0.8, 0.25, (0.05, 0.04), 0.0, False, 5.2)
     lantern_post(T, S, 119.2, 54.4, math.radians(-70))
     signpost(T, S, 121.0, 49.9, math.radians(162.5))
     trough(T, S, 122.4, 51.6, math.radians(-50))

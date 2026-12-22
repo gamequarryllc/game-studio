@@ -172,7 +172,9 @@ namespace ShearSize.EditorTools
             ShaderMaterial("Ewe", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Ewe.shader"));
             ShaderMaterial("Tool", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Tool.shader"));
             ShaderMaterial("Glove", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Glove.shader"));
-            ShaderMaterial("Tree", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Tree.shader"));
+            var tree = ShaderMaterial("Tree", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Tree.shader"));
+            tree.SetVector("_Leaf", new Vector4(0.030f, 0.054f, 0.014f, 1f)); // the oak; linear values
+            tree.SetVector("_LeafLight", new Vector4(0.098f, 0.150f, 0.034f, 1f));
             ShaderMaterial("Face", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Face.shader"));
             LitMaterial(lit, "Wicker", new Color(0.54f, 0.42f, 0.24f), 0.15f);
             LitMaterial(lit, "Wood", new Color(0.42f, 0.35f, 0.27f), 0.1f);

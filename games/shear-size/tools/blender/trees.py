@@ -6,7 +6,7 @@ critique v3 (a conifer alone in an English pasture looked planted by a toymaker)
 Run headless:  python3 trees.py <out-dir>   -> Trees.bytes, Oak.bytes (world metres)
 Spruces: each branch is a drooping quad whose needles are cut out by the Tree shader.
 Vertex colour: R, G = the quad's UV (0-1), B = part (0 bark, 1 foliage), A = random.
-The oak is a Prop-shader mesh like the camp: vertex colour RGB albedo, A roughness.
+The oak uses the same shader: B = 0.8 a spray of leaves, 0.65 the crown's dark heart, A = light.
 """
 import math, os, random, sys
 import bpy, bmesh
@@ -73,18 +73,15 @@ def larch(t, base, height):
             t.branch(base + Vector((0, 0, z)), d, reach, reach * 0.5 + 0.4, reach * 0.18)
         z += height * random.uniform(0.06, 0.09)
 
-BARK = (0.31, 0.27, 0.21, 0.95)
-LEAF_DARK = (0.12, 0.20, 0.075, 0.9)
-LEAF_LIGHT = (0.37, 0.46, 0.15, 0.85)
 
 def oak(out, at=(148.0, 30.0)):
     """An open-grown English oak, 13.5 m high and wider than it is tall: a short thick bole
     forking at 3.4 m into heavy crooked limbs, and a domed crown of two dozen leafy masses,
-    each shingled with sprays of leaves so the outline is ragged, not a row of balloons."""
+    each covered in small sprays of leaves."""
     k = Kit(seed=9)
     k.place(at[0], at[1])
     rnd = k.rng
-    def bark(i, j): return tint(mix(BARK, (0.30, 0.33, 0.20, 0.95), 0.35 if j in (0, 1) and i < 3 else 0.0), rnd.uniform(0.8, 1.1))
+    def bark(i, j): return (0.5, 0.5, 0.0, rnd.random())
     k.tube([(0, 0, -0.1), (0.02, 0, 0.35), (0.05, 0.02, 1.2), (0.0, 0.06, 2.5), (-0.03, 0.02, 3.5)], [1.0, 0.68, 0.55, 0.5, 0.56], 9, bark, caps=False)
     for q in range(5):   # root buttresses
         a = 2 * math.pi * q / 5 + 0.3
@@ -116,38 +113,29 @@ def oak(out, at=(148.0, 30.0)):
         r = Vector((rnd.uniform(2.1, 2.9), rnd.uniform(2.1, 2.9), rnd.uniform(1.45, 1.95)))
         lumps.append((c, r))
     for q, (c, r) in enumerate(lumps):   # the shaded heart of each mass
-        hf = (c.z - 5.0) / 8.0
-        def leaf(p, j, hf=hf):
-            return mix(tint(LEAF_DARK, 0.85), tint(LEAF_DARK, 1.2), min(1.0, max(0.0, 0.2 * p + 0.3 * hf)))
-        k.blob(c, r * 0.86, leaf, rot=(0, 0, rnd.uniform(0, 3.0)), sides=7, rings=4, lump=0.15, seed=q * 1.7)
-    # Sprays of leaves shingled over every mass: ragged kites lying on its surface with their
-    # outer edges lifted, lit by the mass's own roundness rather than each kite's tilt.
+        def leaf(p, j): return (0.5, 0.5, 0.65, 0.08)
+        k.blob(c, r * 0.74, leaf, rot=(0, 0, rnd.uniform(0, 3.0)), sides=7, rings=4, lump=0.15, seed=q * 1.7)
+    # Sprays of leaves over every mass and just inside it: small cards, each cut into a dozen
+    # leaves by the Tree shader, lit by the crown's roundness and not by the card's own tilt.
     verts, nrm, cols, tris = [], [], [], []
     for c, r in lumps:
-        for _ in range(60):
-            d = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0.3, 1))).normalized()
-            surf = c + Vector((d.x * r.x, d.y * r.y, d.z * r.z))
-            crown_d = (surf - crown_c)
+        for _ in range(230):
+            d = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0.25, 1))).normalized()
+            deep = rnd.uniform(0.80, 1.14)
+            surf = c + Vector((d.x * r.x, d.y * r.y, d.z * r.z)) * deep
+            crown_d = surf - crown_c
             if crown_d.length < 3.6: continue          # buried inside the crown
             crown_d.normalize()
-            t1 = d.cross(Vector((0, 0, 1)))
-            if t1.length < 0.1: t1 = Vector((1, 0, 0))
-            t1.normalize(); t2 = d.cross(t1)
-            spin = rnd.uniform(0, 2 * math.pi)
-            u = t1 * math.cos(spin) + t2 * math.sin(spin); w = d.cross(u)
-            size = rnd.uniform(0.75, 1.3)
-            lift = rnd.uniform(0.1, 0.4)
-            tri = [surf - u * size * 0.5 - w * size * rnd.uniform(0.3, 0.5) - d * 0.12,
-                   surf - u * size * 0.3 + w * size * rnd.uniform(0.3, 0.5) - d * 0.05,
-                   surf + u * size * rnd.uniform(0.5, 0.8) + d * lift + Vector((0, 0, -0.1))]
+            face = (d + Vector((rnd.gauss(0, 0.55), rnd.gauss(0, 0.55), rnd.gauss(0, 0.55)))).normalized()
+            u = face.cross(Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1)))).normalized(); w = face.cross(u)
+            h = rnd.uniform(0.42, 0.68)
+            nn = (d * 0.55 + crown_d * 0.45 + Vector((0, 0, 0.12))).normalized()
+            t = min(1.0, max(0.0, 0.34 + 0.26 * d.z + 0.16 * crown_d.z + 1.1 * (deep - 0.97) + rnd.uniform(-0.13, 0.13)))
             b = len(verts)
-            verts += tri
-            nn = (d * 0.5 + crown_d * 0.5 + Vector((0, 0, 0.15))).normalized()
-            nrm += [nn] * 3
-            t = min(1.0, max(0.0, 0.3 + 0.3 * crown_d.z + 0.25 * (surf.z - 5.0) / 8.0 + rnd.uniform(-0.1, 0.1)))
-            base = mix(LEAF_DARK, LEAF_LIGHT, t)
-            cols += [tint(base, 0.8), tint(base, 0.92), tint(base, 1.12)]
-            tris += [(b, b + 1, b + 2), (b, b + 2, b + 1)]   # both faces: the Prop shader culls backs, and the outline is all edge-on sprays
+            verts += [surf - u * h - w * h, surf + u * h - w * h, surf + u * h + w * h, surf - u * h + w * h]
+            nrm += [nn] * 4
+            cols += [(0.0, 0.0, 0.8, t), (1.0, 0.0, 0.8, t), (1.0, 1.0, 0.8, t), (0.0, 1.0, 0.8, t)]
+            tris += [(b, b + 1, b + 2), (b, b + 2, b + 3)]
     k.raw(verts, tris, nrm, cols)
     k.write(os.path.join(out, "Oak.bytes"), "trees")
 

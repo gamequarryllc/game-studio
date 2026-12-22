@@ -8,9 +8,9 @@ Shader "ShearSize/Sweater"
 {
     Properties
     {
-        _YarnColor ("Yarn", Color) = (0.85, 0.78, 0.65, 1)
-        _TrimColor ("Welts and band, first colour", Color) = (0.52, 0.17, 0.13, 1)
-        _InkColor ("Band, second colour", Color) = (0.13, 0.19, 0.30, 1)
+        _YarnColor ("Yarn", Color) = (0.60, 0.585, 0.53, 1)
+        _TrimColor ("Welts and band, first colour", Color) = (0.36, 0.065, 0.045, 1)
+        _InkColor ("Band, second colour", Color) = (0.055, 0.085, 0.15, 1)
         _Stitch ("Stitch width and height, relief of plain knit and of ribbing (m)", Vector) = (1.5, 1.2, 0.28, 0.45)
         _Bands ("First row of the yoke band and of the hem band", Vector) = (110, 10, 0, 0)
         _Rim ("Fuzz lit from behind", Float) = 1
@@ -75,7 +75,7 @@ Shader "ShearSize/Sweater"
             // bb: rows up from where the strand starts. x: height 0..1, y: the twist of the plies.
             float2 KnitLeg(float a, float bb)
             {
-                float d = (a - (0.08 + 0.30 * bb)) / 0.19;
+                float d = (a - (0.10 + 0.28 * bb)) / 0.245;
                 float dome = sqrt(saturate(1.0 - d * d));
                 float ends = smoothstep(-0.05, 0.25, bb) * (1.0 - smoothstep(1.05, 1.45, bb));
                 float twist = 0.5 + 0.5 * sin(6.2832 * (bb * 5.0 + d * 0.9));
@@ -158,7 +158,7 @@ Shader "ShearSize/Sweater"
                 float close = 1.0 - smoothstep(25.0, 90.0, dist);
                 albedo *= 1.0 + (FleeceHash3(float3(cell, 7.0)) - 0.5) * 0.10 * fade.x;
                 albedo *= lerp(0.90, 1.08, FleeceNoise3(q * 0.045 + 3.0));
-                float gap = lerp(0.86, lerp(0.40, 1.0, smoothstep(0.0, 0.55, h0.x)), fade.y * lerp(1.0, fade.z, rib));
+                float gap = lerp(0.86, lerp(0.50, 1.0, smoothstep(0.0, 0.50, h0.x)), fade.y * lerp(1.0, fade.z, rib));
                 albedo *= gap;
                 albedo *= lerp(1.0, 0.82 + 0.26 * h0.y, fade.x * smoothstep(0.2, 0.6, h0.x));
                 float fluff = FleeceNoise3(q * 13.0) * 0.5 + FleeceNoise3(q * 31.0) * 0.5;

@@ -22,10 +22,10 @@ namespace ShearSize.World
         public static readonly Vector3 SunForward = new Vector3(0.909f, -0.309f, -0.278f);
         /// <summary>
         /// Where a run opens: far enough back that the whole sleeping face, the hoof with its
-        /// ladder and the basket are in view, with a few ordinary sheep to show the size of her.
+        /// ladder, the camp and the basket are in view, with ordinary sheep to show the size of her.
         /// </summary>
-        public static readonly Vector3 StartFeet = new Vector3(131f, 0f, 60.5f);
-        public const float StartYaw = 217f, StartPitch = 8f; // degrees; pitch is up
+        public static readonly Vector3 StartFeet = new Vector3(123f, 0f, 61.8f);
+        public const float StartYaw = 206f, StartPitch = 8f; // degrees; pitch is up
 
         public WoolField Field { get; private set; }
         public WoolView View { get; private set; }

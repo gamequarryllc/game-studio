@@ -19,7 +19,7 @@ namespace ShearSize.World
             Add(parent, "CampTimber", timber, true);
             Add(parent, "CampSoft", soft, true);
             Add(parent, "CampStraw", soft, false);
-            Add(parent, "Oak", soft, true);
+            Add(parent, "Oak", Resources.Load<Material>("Materials/Tree") ?? soft, true);
         }
 
         static void Add(Transform parent, string name, Material material, bool shadows)
