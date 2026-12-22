@@ -1026,3 +1026,21 @@ What changed against round 73: only the thread plans, rewritten with freeze v4 (
 - Hiding: six of the seven strict failures picked out most thread lines (278 of 427 thread lines across all eight answers); one failed on the base stream instead. On this user's pages threads were 24-38% of the fake lines. The reasons given were the same as round 74: a few devices coming back on a steady rhythm in sittings of their own, each search the full product name plus one word, pre-purchase searches after months of ownership, and products a year or two old.
 - Masking: the four passes are draws 5 and 7, where analysts listed two to five thread items above the owner's; in draws 3 and 9 the owner's items led.
 - Decision: no gain against round 73. Without a change to their shape, more threads cost user A its hiding. Round 77 (queued) tests the thread shape of decision log entry 39 on these years, with threads at about 18% of the fake lines.
+
+### Round 77 (2026-12-22, plans written at 544285f, typed at HEAD, judges d068235): thread shape, both users
+What changed: the thread shape of decision log entry 39 (60% of thread visits searched right after an ordinary sitting, which stays whole; bursty return gaps; first threads starting 30-50 days apart) and plan writer freeze v5. User B also keeps round 75's thread topics per tier; user A's years are round 73's and 76's (topics per tier change nothing there). Base sittings and their writes are the same as rounds 73-76. Draws 3, 5, 7, 9; per user 8 strict judges and 8 analysts.
+
+| Judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
+|---|---|---|---|---|---|---|
+| user B pooled (rounds 43-66) | - | 32 of 68 (47%) | 26% | 0.63 | - | - |
+| user B, round 75 (same years, old shape) | 6 of 8 | 7 of 8 | 18% | 0.50 | 6 of 8 | 6 of 8 |
+| user B, thread shape | 8 of 8 | 7 of 8 | 18% | 0.54 | 7 of 8 | 5 of 8 |
+| user A pooled (rounds 43-66) | - | 48 of 135 (36%) | - | 0.67 | - | - |
+| user A, round 76 (same years, old shape) | 1 of 8 | 4 of 8 | 40% | 0.59 | 4 of 8 | 4 of 8 |
+| user A, thread shape | 7 of 8 | 5 of 8 | 28% | 0.59 | 5 of 8 | 5 of 8 |
+
+- Judged: 32 prompts; no judge was stopped by the safety filter.
+- Hiding: strict judges picked out 45 of 283 thread lines on user B (round 75: 105 of 361) and 122 of 280 on user A (round 76: 278 of 427). With threads at 14-28% of the fake lines, a judge who found them still passed in all but one answer; the one failure (user A, draw 7) also flagged 54 of 126 other fake lines.
+- Masking: a thread item was in the analysts' top five in 8 of 8 user B answers and 6 of 8 user A answers. User A's three failures are draw 3 (one answer) and draw 9 (both), where the owner's items led.
+- Pre-registered: hide at least 6 of 8 on each user (held: 8 and 7); strict failures picking out under half the thread lines (held on user B, which had none; missed on user A's one failure); mask at least 5 of 8 on user B (held: 7); a thread item in the top five in at least 6 of 8 answers per user (held: 8 and 6).
+- Decision: the first setup to meet both gate rates on both users (hide at least 3 of 4, mask at least 55%), once. It counts only after it passes again on fresh writes (two per user). The first user B repeat (fresh 4B base writes, then the 9B plans) is running.

@@ -3067,7 +3067,7 @@
           "cite": "Elsewise round 67 writer ceiling test (2026-12-21, 16 judge answers; docs/test-results.md)"
         }
       ],
-      "verified": "Round 68 (v2, judged): no gain, user A hide 6 of 8, mask 2 of 4; judges read the plans as a template. Round 70 (v3, written by the 9B model, user A): hide 7 of 8, mask 7 of 8. Round 71 (the same, user B): hide 7 of 8, mask 4 of 8, its usual rate. Round 72 (continuations, 4 threads every 6-30 days, user B): hide 5 of 8, mask 5 of 8; the three strict failures picked out 147 of 156 thread lines, for the loops listed under freeze v4. Freeze v4 is unjudged. Round 74 (freeze v4, user B): hide 6 of 8, mask 3 of 8; strict failures still picked out 220 of 343 thread lines, now by shape (see thread-shape). Freeze v5 is unjudged.",
+      "verified": "Round 68 (v2, judged): no gain, user A hide 6 of 8, mask 2 of 4; judges read the plans as a template. Round 70 (v3, written by the 9B model, user A): hide 7 of 8, mask 7 of 8. Round 71 (the same, user B): hide 7 of 8, mask 4 of 8, its usual rate. Round 72 (continuations, 4 threads every 6-30 days, user B): hide 5 of 8, mask 5 of 8; the three strict failures picked out 147 of 156 thread lines, for the loops listed under freeze v4. Freeze v4 is unjudged. Round 74 (freeze v4, user B): hide 6 of 8, mask 3 of 8; strict failures still picked out 220 of 343 thread lines, now by shape (see thread-shape). Freeze v5 was judged with the thread shape in round 77 (see thread-shape).",
       "usedIn": [
         {
           "file": "app/elsewise_app/writer.py",
@@ -3167,7 +3167,7 @@
           "cite": "Elsewise rounds 72-74 (2026-12-22; docs/test-results.md)"
         }
       ],
-      "verified": "Unjudged (round 77 queued 2026-12-22).",
+      "verified": "Round 77 (2026-12-22, with plan writer freeze v5; 32 judge answers): user B (with thread topics per tier) hide 8 of 8, mask 7 of 8, against 6 of 8 and 7 of 8 in round 75 on the same years; user A hide 7 of 8, mask 5 of 8, against 1 of 8 and 4 of 8 in round 76. Strict judges picked out 16% of user B's thread lines (29% in round 75) and 44% of user A's (65% in round 76). Not yet repeated on fresh writes.",
       "usedIn": [
         {
           "file": "extension/engine/planner.js",
