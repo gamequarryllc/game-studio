@@ -7,7 +7,6 @@ Shader "ShearSize/FleeceFar"
     {
         _TipColor ("Tip colour", Color) = (0.62, 0.59, 0.52, 1)
         _DeepColor ("Crevice colour", Color) = (0.42, 0.39, 0.33, 1)
-        _BumpStrength ("Bump strength", Float) = 0.9
     }
     SubShader
     {
@@ -18,7 +17,6 @@ Shader "ShearSize/FleeceFar"
         CBUFFER_START(UnityPerMaterial)
             float4 _TipColor;
             float4 _DeepColor;
-            float _BumpStrength;
         CBUFFER_END
         // The moving fine grid draws inside this rect; the far body steps aside there.
         float4 _WoolWindow;
@@ -30,9 +28,20 @@ Shader "ShearSize/FleeceFar"
             float2 uv = (wp.xz - _WoolShornRect.xy) * _WoolShornRect.zw;
             return SAMPLE_TEXTURE2D_LOD(_WoolShornMap, sampler_WoolShornMap, uv, 0).r;
         }
-        bool InWindow(float3 wp) { return all(wp.xz > _WoolWindow.xy) && all(wp.xz < _WoolWindow.zw); }
+        // How far inside the window a point is (negative outside).
+        float Inside(float2 p) { float2 a = min(p - _WoolWindow.xy, _WoolWindow.zw - p); return min(a.x, a.y); }
+        // The mesh carries on 1 m into the window as a skirt that dives under the fine grid.
+        bool InWindow(float3 wp) { return Inside(wp.xz) > 0.98; }
         // The far body sinks by the shorn share of its wool (uv.x holds the original depth).
-        float3 Sink(float3 wp, float wool) { wp.y -= wool * ShornAt(wp); return wp; }
+        // uv.y holds the display-only lumps: they fade out over the 6 m before the fine
+        // grid, which does not have them, so the two surfaces meet at one height.
+        float3 Sink(float3 wp, float2 wool)
+        {
+            float2 o = max(max(_WoolWindow.xy - wp.xz, wp.xz - _WoolWindow.zw), 0.0);
+            wp.y -= wool.x * ShornAt(wp) + wool.y * (1.0 - smoothstep(0.0, 6.0, length(o)));
+            if (Inside(wp.xz) > 0.5) wp.y -= 2.0;
+            return wp;
+        }
         ENDHLSL
 
         Pass
@@ -62,7 +71,7 @@ Shader "ShearSize/FleeceFar"
             Varyings vert(Attributes v)
             {
                 Varyings o;
-                o.positionWS = Sink(TransformObjectToWorld(v.positionOS.xyz), v.uv.x);
+                o.positionWS = Sink(TransformObjectToWorld(v.positionOS.xyz), v.uv.xy);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.fogFactor = ComputeFogFactor(o.positionCS.z);
@@ -76,26 +85,20 @@ Shader "ShearSize/FleeceFar"
                 float shorn = ShornAt(p);
                 float3 n = normalize(i.normalWS);
                 float dist = distance(p, _WorldSpaceCameraPos);
-                float h0;
-                n = FleeceNormal(p, n, _BumpStrength, dist, h0);
-                float3 albedo = lerp(_DeepColor.rgb, _TipColor.rgb, smoothstep(0.15, 0.85, h0)) * FleeceFarTone(h0, dist);
-                float occlusion = lerp(0.85, 1.0, smoothstep(0.15, 0.75, h0));
+                float crevice = FleeceFarSurface(p, n, dist);
+                float3 albedo = lerp(_TipColor.rgb, _DeepColor.rgb, FleeceMottle(p));
                 // Shorn ground seen from afar: cream stubble over pink skin, no fleece lumps.
                 float3 shornCol = SRGBToLinear(float3(0.80, 0.68, 0.61));
                 float bare = smoothstep(0.55, 0.95, shorn);
                 albedo = lerp(lerp(albedo, SRGBToLinear(float3(0.86, 0.82, 0.72)), smoothstep(0.1, 0.5, shorn) * 0.6), shornCol, bare);
-                occlusion = lerp(occlusion, 1.0, bare);
+                crevice = lerp(crevice, 1.0, bare);
                 n = normalize(lerp(n, normalize(i.normalWS), bare));
 
                 float3 V = normalize(GetWorldSpaceViewDir(p));
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
                 L.shadowAttenuation *= CloudShadow(p);
-                float wrapped = saturate((dot(n, L.direction) + 0.5) / 1.5);
-                float back = pow(saturate(dot(V, -L.direction)), 3.0) * 0.35;
-                float sheen = pow(1.0 - saturate(dot(n, V)), 4.0) * 0.2;
                 float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
-                float3 col = albedo * (L.color * L.shadowAttenuation * (wrapped + back) + ambient) * occlusion;
-                col += sheen * ambient;
+                float3 col = FleeceFarLit(albedo, n, V, L.direction, L.color * L.shadowAttenuation, ambient, crevice);
                 col = MixFog(col, i.fogFactor);
                 return half4(col, 1);
             }
@@ -117,7 +120,7 @@ Shader "ShearSize/FleeceFar"
             struct ShadowV { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; };
             ShadowV vertShadow(Attributes v)
             {
-                float3 wp = Sink(TransformObjectToWorld(v.positionOS.xyz), v.uv.x);
+                float3 wp = Sink(TransformObjectToWorld(v.positionOS.xyz), v.uv.xy);
                 float3 wn = TransformObjectToWorldNormal(v.normalOS);
                 float4 cs = TransformWorldToHClip(ApplyShadowBias(wp, wn, _LightDirection));
                 #if UNITY_REVERSED_Z

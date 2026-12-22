@@ -32,7 +32,7 @@ namespace ShearSize.Wool
         {
             this.field = field;
             locks = LockMask.Create();
-            farMesh = Grid("WoolFar", FarQuads, WoolField.Size);
+            farMesh = Grid("WoolFar", FarQuads, WoolField.Size, skirt: true);
             var far = new GameObject("WoolFar");
             far.transform.SetParent(transform, false);
             farRoot = far.transform;
@@ -102,14 +102,18 @@ namespace ShearSize.Wool
             Shader.SetGlobalVector(ring.RectName, new Vector4(x0 + outerCell, z0 + outerCell, x0 + ring.Size - outerCell, z0 + ring.Size - outerCell));
         }
 
-        static Mesh Grid(string name, int quads, float size)
+        /// <summary>
+        /// A flat grid the wool shader lifts to the fleece. With a skirt, a strip hangs from
+        /// its outline (marked by y = -1) and hides any gap to the far body.
+        /// </summary>
+        static Mesh Grid(string name, int quads, float size, bool skirt = false)
         {
             int n = quads + 1;
-            var v = new Vector3[n * n];
+            var v = new Vector3[n * n + (skirt ? quads * 4 : 0)];
             for (int j = 0; j < n; j++)
                 for (int i = 0; i < n; i++)
                     v[j * n + i] = new Vector3(i * size / quads, 0, j * size / quads);
-            var t = new int[quads * quads * 6];
+            var t = new int[quads * quads * 6 + (skirt ? quads * 24 : 0)];
             int k = 0;
             for (int j = 0; j < quads; j++)
                 for (int i = 0; i < quads; i++)
@@ -118,6 +122,23 @@ namespace ShearSize.Wool
                     t[k++] = a; t[k++] = c; t[k++] = b;
                     t[k++] = b; t[k++] = c; t[k++] = d;
                 }
+            if (skirt)
+            {
+                // Once round the outline: along -z, up +x, back along +z, down -x.
+                int s0 = n * n, count = quads * 4;
+                int Outline(int q)
+                {
+                    q %= count; int side = q / quads, o = q % quads;
+                    return side == 0 ? o : side == 1 ? o * n + quads : side == 2 ? quads * n + quads - o : (quads - o) * n;
+                }
+                for (int q = 0; q < count; q++) { var p = v[Outline(q)]; v[s0 + q] = new Vector3(p.x, -1f, p.z); }
+                for (int q = 0; q < count; q++)
+                {
+                    int a = Outline(q), b = Outline(q + 1), c = s0 + q, d = s0 + (q + 1) % count;
+                    t[k++] = a; t[k++] = b; t[k++] = c;
+                    t[k++] = b; t[k++] = d; t[k++] = c;
+                }
+            }
             var m = new Mesh { name = name, indexFormat = IndexFormat.UInt32, hideFlags = HideFlags.DontSave };
             m.vertices = v;
             m.triangles = t;
