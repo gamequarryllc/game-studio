@@ -236,11 +236,31 @@ namespace ShearSize.EditorTools
             Object.DestroyImmediate(two);
             Shot(world, rt, dir, "17c-rooks", new Vector3(160f, 1.65f, 32f), new Vector3(180f, 30f, 44f));
 
-            // The ending: the giant sweater on the sheep, from the overview the camera pulls back to.
-            var sweater = ShearSize.Play.Ending.BuildSweater(world.transform);
-            Shot(world, rt, dir, "14-sweater", ShearSize.Play.Ending.OverviewEye, ShearSize.Play.Ending.OverviewAt);
-            Shot(world, rt, dir, "14b-sweater-near", new Vector3(70f, 52f, 70f), new Vector3(30f, 30f, 20f));
-            Object.DestroyImmediate(sweater.gameObject);
+            // The ending as the game frames it: the sweater on the sheep with the factory that
+            // knitted it, a later, warmer sun and wool in the air, from the low orbit's resting
+            // view on its long lens; then the cuff, sleeve and yoke from the camp, and the knit
+            // itself from 30 m.
+            {
+                var sweater = ShearSize.Play.Ending.BuildSweater(world.transform);
+                var mill = ShearSize.Play.Factory.Create(world.transform); mill.State = late;
+                mill.SendMessage("Update");
+                life.Still(mill.transform);
+                var fluff = ShearSize.Play.Ending.BuildMotes(world.transform);
+                if (fluff != null) { fluff.gameObject.SetActive(true); fluff.Simulate(12f, true, true, true); }
+                var sunWas = world.Sun.color; float fovWas = cam.fieldOfView;
+                world.Sun.color = ShearSize.Play.Ending.Dusk(sunWas);
+                cam.fieldOfView = ShearSize.Play.Ending.OrbitFov;
+                Shot(world, rt, dir, "14-sweater", ShearSize.Play.Ending.OverviewEye, ShearSize.Play.Ending.OverviewAt);
+                Shot(world, rt, dir, "14d-sweater-arrival", ShearSize.Play.Ending.OrbitEye(ShearSize.Play.Ending.StartAzimuth + 12f), ShearSize.Play.Ending.OverviewAt);
+                cam.fieldOfView = fovWas;
+                Shot(world, rt, dir, "14b-sweater-near", new Vector3(112f, 2.2f, 66f), new Vector3(96f, 4f, 46f));
+                Shot(world, rt, dir, "14c-sweater-knit", new Vector3(-20f, 3f, 78f), new Vector3(5f, 16f, 30f));
+                world.Sun.color = sunWas;
+                if (fluff != null) Object.DestroyImmediate(fluff.gameObject);
+                Object.DestroyImmediate(mill.gameObject); ShearSize.Play.Factory.ClearGround();
+                life.Still();
+                Object.DestroyImmediate(sweater.gameObject);
+            }
 
             // The camp once the baler is built: basket, box press and the wool truck.
             var camp = new GameObject("Camp");
