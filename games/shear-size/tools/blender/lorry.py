@@ -2,6 +2,8 @@
 hessian wool bales roped on the bed. Our own design, built here from curves and numbers.
 
 Run headless:  python3 lorry.py <out-dir>      writes Truck.bytes
+About 12,500 triangles: points are spent where a panel bends or an outline shows (the cab's
+corners, the wings, the tyres) and saved on what is flat or hidden.
 Local axes: x forward, y to the lorry's left, z up, in metres; the wheels stand on z = 0.
 AT and YAW place it in the world (Lorry.shader has the same numbers, for the weathering
 and for what is seen through the cab's glass: change them together).
@@ -35,7 +37,7 @@ DARK = (0.03, 0.03, 0.03)
 PANE = (0.05, 0.06, 0.06)
 LENS = (0.66, 0.66, 0.60)
 OAK = (0.40, 0.335, 0.255)
-HESSIAN = (0.425, 0.37, 0.29)
+HESSIAN = (0.455, 0.405, 0.32)
 ROPE = (0.43, 0.38, 0.295)
 
 
@@ -59,6 +61,12 @@ def rrect(x0, y0, x1, y1, r, seg=0.09, n=5):
             b = math.radians(a + (90 * k / (m - 1) if m > 1 else 0))
             out.append((cx + sx * q + q * math.cos(b), cy + sy * q + q * math.sin(b)) if q > 1e-5 else (cx, cy))
     return cut(out, seg)
+
+
+def frame(us, vs):
+    """A counter-clockwise outline with a point at every us along its foot and head and at
+    every vs up its sides: where a panel bends, there are the points."""
+    return [(u, vs[0]) for u in us[:-1]] + [(us[-1], v) for v in vs[:-1]] + [(u, vs[-1]) for u in us[:0:-1]] + [(us[0], v) for v in vs[:0:-1]]
 
 
 def cut(poly, seg):
@@ -204,7 +212,8 @@ class Body(Kit):
                 if rim > roll and inside(c, outline) and all(away(c, l) > rim * 0.8 for l, _ in loops): put(c, wear[2])
             for ring in (ids0, ids1): links += [(ring[i - 1], ring[i]) for i in range(len(ring)) if ring[i] is not None and ring[i - 1] is not None]
         us = [p[0] for p in outline]; vs = [p[1] for p in outline]
-        nu = max(1, round((max(us) - min(us)) / grid)); nv = max(1, round((max(vs) - min(vs)) / grid))
+        gu, gv = grid if isinstance(grid, tuple) else (grid, grid)      # finer the way the panel bends
+        nu = max(1, round((max(us) - min(us)) / gu)); nv = max(1, round((max(vs) - min(vs)) / gv)); grid = min(gu, gv)
         for j in range(nv):
             for i in range(nu + (j % 2)):
                 q = (min(us) + (i + (0.0 if j % 2 else 0.5)) * (max(us) - min(us)) / nu, min(vs) + (j + 0.5) * (max(vs) - min(vs)) / nv)
@@ -232,9 +241,9 @@ class Body(Kit):
         self.plank(a, b, w, h, (*rgb, 0.9), moss=0.0, wear=0.8, **k)
         self.cloth(s, TIMBER, way)
 
-    def bolt(self, c, axis, r=0.011, h=0.008, col=None):
+    def bolt(self, c, axis, r=0.011, h=0.008, col=None, sides=4):
         m = Vector((0, 0, 1)).rotation_difference(Vector(axis)).to_matrix().to_4x4()
-        self.lathe([(r, 0), (r * 0.85, h), (0, h * 1.15)], c, 5, col or C(STEEL, IRON, 0.7), False, m)
+        self.lathe([(r, 0), (r * 0.85, h), (0, h * 1.15)], c, sides, col or C(STEEL, IRON, 0.7), False, m)
 
 
 # ---- the cab -------------------------------------------------------------------------------
@@ -260,61 +269,62 @@ def cab(u, z, d=0.0):
     return (x - bow * (y / hw) ** 2, y, z)
 
 
-SCREEN = rrect(0.030, 1.455, 0.765, 1.855, [0.05, 0.12, 0.10, 0.04], 0.16, 4)
+SCREEN = rrect(0.030, 1.455, 0.765, 1.855, [0.05, 0.12, 0.10, 0.04], 0.19, 3)
 DOOR = (1.015, 0.70, 1.725, EAVE)
-WINDOW = rrect(1.075, 1.455, 1.675, 1.860, [0.06, 0.06, 0.11, 0.10], 0.2, 4)
+WINDOW = rrect(1.075, 1.455, 1.675, 1.860, [0.06, 0.06, 0.11, 0.10], 0.3, 3)
+ZS = [SILL, 1.03, WAIST, 1.67, EAVE]
 
 
 def cab_parts(b):
     def side(s):
-        b.skin(cab, rrect(0, SILL, DOOR[0], EAVE, 0, 0.14), [SCREEN], 0.12, keep=lambda u, z: u < 1e-6 or z > EAVE - 1e-6 or z < SILL + 1e-6)
-        b.skin(cab, rrect(DOOR[0], DOOR[1], DOOR[2], EAVE, [0.05, 0.05, 0, 0], 0.15, 3), [WINDOW], 0.15, keep=lambda u, z: z > EAVE - 1e-6 and DOOR[0] + 1e-6 < u < DOOR[2] - 1e-6)
-        b.skin(cab, rrect(DOOR[0], SILL, DOOR[2], DOOR[1], 0, 0.2), grid=0.2, rim=0.02)
-        b.skin(cab, rrect(DOOR[2], SILL, CUTS[5], EAVE, 0, 0.16), grid=0.3, keep=lambda u, z: u > DOOR[2] + 1e-6)
+        b.skin(cab, frame([0, 0.32, 0.63, 0.755, 0.88, DOOR[0]], ZS), [SCREEN], (0.127, 0.32), keep=lambda u, z: u < 1e-6 or z > EAVE - 1e-6 or z < SILL + 1e-6)
+        b.skin(cab, rrect(DOOR[0], DOOR[1], DOOR[2], EAVE, [0.05, 0.05, 0, 0], 0.36, 2), [WINDOW], 0.3, keep=lambda u, z: z > EAVE - 1e-6 and DOOR[0] + 1e-6 < u < DOOR[2] - 1e-6)
+        b.skin(cab, rrect(DOOR[0], SILL, DOOR[2], DOOR[1], 0, 0.36), grid=0.4, rim=0.02)
+        b.skin(cab, frame([DOOR[2], 1.84, 1.941, 2.3, CUTS[5]], ZS), grid=(0.106, 0.43), keep=lambda u, z: u > DOOR[2] + 1e-6)
         for hole, w in ((SCREEN, 0.012), (WINDOW, 0.011)):
             def pane(u, z):
                 p = Vector(cab(u, z)); n = Vector((0, 1, 0)) if hole is WINDOW else Vector((0.95, 0.3 * (u / 0.7) ** 2, 0.28)).normalized()
                 return p - n * 0.016
-            b.skin(pane, hole, grid=0.25, rgb=PANE, cls=GLASS, depth=0, roll=0.012, rim=0.05, wear=(1.0, 0.8, 0.0))
+            b.skin(pane, hole, grid=0.4, rgb=PANE, cls=GLASS, depth=0, roll=0.012, rim=0.05, wear=(1.0, 0.8, 0.0))
             pts = [Vector(cab(*q)) for q in hole]
             ring = pts + [pts[0], pts[1]]
-            b.tube(ring[:-1], w, 4, C(DARK, RUBBER, 0.5), True, False, up=(0, 1, 0) if hole is WINDOW else (1, 0, 0))
+            b.tube(ring[:-1], w * 1.15, 3, C(DARK, RUBBER, 0.5), True, False, up=(0, 1, 0) if hole is WINDOW else (1, 0, 0))
         for q in ([(DOOR[0], DOOR[1]), (DOOR[0], WAIST), (DOOR[0], EAVE)], [(DOOR[2], DOOR[1]), (DOOR[2], WAIST), (DOOR[2], EAVE)]):   # dark behind the seams
-            b.tube([Vector(cab(*p)) - Vector((0, 0.022, 0)) for p in q], 0.018, 4, C(DARK, RUBBER, 0.2), True, False)
+            b.tube([Vector(cab(*p)) - Vector((0, 0.022, 0)) for p in q], 0.020, 3, C(DARK, RUBBER, 0.2), True, False)
         # The waist moulding, the gutter over the door, the hinges and the handle.
-        us = [0.80 + 0.105 * k for k in range(11)]
-        b.tube([Vector(cab(u, 1.405)) for u in us], 0.009, 5, C(GREEN, PAINT, 0.78), True)
-        b.tube([Vector(cab(u, EAVE)) * 1.0 + Vector((0, 0.008, -0.004)) for u in [0.88 + 0.09 * k for k in range(11)]], 0.013, 5, C(GREEN, PAINT, 0.72), True)
+        us = [0.80, 0.90, 1.007, 1.37, 1.737, 1.85]
+        b.tube([Vector(cab(u, 1.405)) for u in us], 0.010, 3, C(GREEN, PAINT, 0.78), True, spin=math.pi / 2)
+        b.tube([Vector(cab(u, EAVE)) * 1.0 + Vector((0, 0.008, -0.004)) for u in (0.88, 1.007, 1.37, 1.737, 1.78)], 0.014, 3, C(GREEN, PAINT, 0.72), True, spin=math.pi / 2)
         for z in (0.88, 1.30):
-            p = Vector(cab(DOOR[0], z)); b.bbox(p + Vector((0.0, 0.004, 0)), (0.034, 0.022, 0.075), C(GREEN, PAINT, 0.7), 0.006)
+            p = Vector(cab(DOOR[0], z)); b.box(p + Vector((0.0, 0.004, 0)), (0.034, 0.022, 0.075), colour=C(GREEN, PAINT, 0.7))
         h = Vector(cab(1.655, 1.335))
         m = Matrix.Rotation(-math.pi / 2, 4, "X")
-        b.lathe([(0.026, 0), (0.024, 0.006), (0.011, 0.01), (0.011, 0.034), (0, 0.036)], h, 10, C(BRIGHT, CHROME, 0.5), True, m)
-        b.tube(fillet([h + Vector((-0.01, 0.034, 0)), h + Vector((0.03, 0.040, -0.002)), h + Vector((0.115, 0.034, -0.014))], 0.02, 2), [0.011, 0.012, 0.011, 0.010, 0.007], 6, C(BRIGHT, CHROME, 0.6), True, flat=0.7)
+        b.lathe([(0.026, 0), (0.024, 0.006), (0.011, 0.01), (0.011, 0.034), (0, 0.036)], h, 6, C(BRIGHT, CHROME, 0.5), True, m)
+        b.tube(fillet([h + Vector((-0.01, 0.034, 0)), h + Vector((0.03, 0.040, -0.002)), h + Vector((0.115, 0.034, -0.014))], 0.02, 1), [0.011, 0.012, 0.010, 0.007], 4, C(BRIGHT, CHROME, 0.6), True, flat=0.7)
         # A round mirror on a bent rod, and the wiper.
         o = Vector(cab(1.0, 1.60))
         end = o + Vector((0.11, 0.21, 0.13))
-        b.tube(fillet([o, o + Vector((0.06, 0.15, 0.02)), o + Vector((0.10, 0.20, 0.05)), end], 0.05, 3), 0.007, 5, C(BLACK, PAINT, 0.7), True)
+        b.tube(fillet([o, o + Vector((0.06, 0.15, 0.02)), o + Vector((0.10, 0.20, 0.05)), end], 0.05, 1), 0.008, 3, C(BLACK, PAINT, 0.7), True)
         mm = Matrix.Translation(end) @ Vector((0, 0, 1)).rotation_difference(Vector((-0.95, 0.12, -0.05)).normalized()).to_matrix().to_4x4()
-        b.lathe([(0, -0.022), (0.05, -0.018), (0.077, -0.004), (0.080, 0.004), (0.073, 0.008)], (0, 0, 0), 16, C(BLACK, PAINT, 0.6), True, mm)
-        b.lathe([(0.074, 0.007), (0, 0.007)], (0, 0, 0), 16, C((0.72, 0.74, 0.74), CHROME, 0.45), False, mm)
+        b.lathe([(0, -0.022), (0.06, -0.016), (0.080, 0.0), (0.073, 0.008)], (0, 0, 0), 8, C(BLACK, PAINT, 0.6), True, mm)
+        b.lathe([(0.074, 0.007), (0, 0.007)], (0, 0, 0), 8, C((0.72, 0.74, 0.74), CHROME, 0.45), False, mm)
         w0 = Vector(cab(0.30, 1.885)) + Vector((0.012, 0, 0.0))
         w1 = Vector(cab(0.50, 1.62)) + Vector((0.012, 0, 0))
-        b.lathe([(0.016, -0.02), (0.016, 0.012), (0, 0.018)], w0, 8, C(BLACK, PAINT, 0.6), True, Matrix.Rotation(math.radians(80), 4, "Y"))
-        b.tube([w0 + Vector((0.012, 0, 0)), w1 + Vector((0.006, 0, 0))], 0.004, 4, C(STEEL, IRON, 0.7))
+        b.lathe([(0.016, -0.02), (0.016, 0.012), (0, 0.018)], w0, 5, C(BLACK, PAINT, 0.6), True, Matrix.Rotation(math.radians(80), 4, "Y"))
+        b.tube([w0 + Vector((0.012, 0, 0)), w1 + Vector((0.006, 0, 0))], 0.005, 3, C(STEEL, IRON, 0.7))
         d = (Vector(cab(0.56, 1.52)) - Vector(cab(0.44, 1.75)))
-        b.tube([w1 - d * 0.5, w1, w1 + d * 0.5], 0.006, 4, C(DARK, RUBBER, 0.5), flat=1.6)
+        b.tube([w1 - d * 0.5, w1, w1 + d * 0.5], 0.006, 3, C(DARK, RUBBER, 0.5), flat=1.6)
     b.both(side)
     # The roof: rings drawn in and turned over, then a low crown.
-    us = [0.0, 0.25, 0.5, 0.63, 0.72, 0.82, 0.92, 1.007, 1.25, 1.5, 1.737, 1.84, 1.941, 2.2, 2.45]
+    us = [0.0, 0.32, 0.63, 0.755, 0.88, 1.007, 1.37, 1.737, 1.84, 1.941, 2.3]
     rows = []
-    turn = [(-0.0035, -0.022), (-0.0035, 0.0), (0.012, 0.045), (0.045, 0.088), (0.095, 0.116), (0.155, 0.132)]
+    turn = [(-0.0035, -0.022), (-0.0035, 0.0), (0.018, 0.055), (0.075, 0.108), (0.155, 0.132)]
     def ring(d, dz, s=1.0):
         half = [Vector(cab(u, EAVE, d)) for u in us] + [Vector(cab(CUTS[5], EAVE, d))]
         full = half + [Vector((p.x, -p.y, p.z)) for p in half[-2:0:-1]]
         return [Vector((CAB_X + (p.x - CAB_X) * s, p.y * s, EAVE + dz)) for p in full]
-    rows = [ring(d, z) for d, z in turn] + [ring(0.155, 0.132 + 0.05 * (1 - s * s), s) for s in (0.78, 0.5, 0.22, 0.0)]
-    b.grid(rows, lambda i, j: C(GREEN, PAINT, (0.8, 0.6, 0.6, 0.6, 0.55)[j] if j < 5 else 0.5), closed=True)
+    rows = [ring(d, z) for d, z in turn] + [ring(0.155, 0.132 + 0.05 * (1 - s * s), s) for s in (0.62, 0.27, 0.0)]
+    b.grid(rows, lambda i, j: C(GREEN, PAINT, (0.8, 0.6, 0.6, 0.55)[j] if j < 4 else 0.5), closed=True)
     b.bbox((0.965, 0, 1.655), (0.022, 0.034, 0.40), C(GREEN, PAINT, 0.7), 0.008, Matrix.Rotation(-0.29, 3, "Y"))   # the split of the windscreen
 
 
@@ -339,61 +349,61 @@ def shell(y_in, front):
     """The radiator shell's outline as (y, z), drawn in by y_in."""
     w, top, bot = 0.306 - y_in, 1.312 - y_in, 0.575 + y_in
     r = max(0.03, 0.125 - y_in * 0.6)
-    loop = rrect(-w, bot, w, top, [0.05, 0.05, r, r], 9.0, 5); out = []
+    loop = rrect(-w, bot, w, top, [0.05, 0.05, r, r], 9.0, 4); out = []
     for i, p in enumerate(loop):
-        q = loop[(i + 1) % len(loop)]; n = 4 if i % 5 == 4 else 1       # the straight sides, always in as many pieces
+        q = loop[(i + 1) % len(loop)]; n = 2 if i % 4 == 3 else 1       # the straight sides, always in as many pieces
         out += [(-lerp(p[0], q[0], k / n), lerp(p[1], q[1], k / n)) for k in range(n)]
     return out
 
 
 def front(b):
     def side(s):
-        b.skin(bonnet, rrect(1.10, 0.0, NOSE, 0.655, 0, 0.13), grid=0.13, keep=lambda x, q: x > NOSE - 1e-6)
-        b.skin(bonnet, rrect(1.10, 0.655, NOSE, 1.06, 0, 0.13), grid=0.13, keep=lambda x, q: x > NOSE - 1e-6 or q > 1.05)
-        b.skin(bonnet, rrect(0.82, 0.0, 1.10, 1.06, 0, 0.10), grid=0.12, keep=lambda x, q: x < 1.10 - 1e-6 and q > 0 or q < 1e-6 and x < 1.09)
-        b.tube([Vector(bonnet(1.10, q)) - Vector((0, 0.6, 0.8)) * 0.026 for q in (0.0, 0.2, 0.42, 0.53, 0.64, 1.0)], 0.016, 4, C(DARK, RUBBER, 0.2), True, False)
+        XS = [1.10, 1.40, 1.70, 2.0, NOSE]
+        b.skin(bonnet, frame(XS, [0.0, 0.21, 0.42, 0.53, 0.655]), grid=(0.3, 0.11), keep=lambda x, q: x > NOSE - 1e-6)
+        b.skin(bonnet, frame(XS, [0.655, 0.86, 1.06]), grid=(0.4, 0.2), keep=lambda x, q: x > NOSE - 1e-6 or q > 1.05)
+        b.skin(bonnet, frame([0.82, 1.10], [0.0, 0.21, 0.42, 0.53, 0.64, 0.85, 1.06]), grid=(0.28, 0.106), keep=lambda x, q: x < 1.10 - 1e-6 and q > 0 or q < 1e-6 and x < 1.09)
+        b.tube([Vector(bonnet(1.10, q)) - Vector((0, 0.6, 0.8)) * 0.026 for q in (0.0, 0.2, 0.42, 0.53, 0.64, 1.0)], 0.018, 3, C(DARK, RUBBER, 0.2), True, False)
         # Louvres pressed out of the side panel, and the catch.
-        for k in range(5):
-            q = 0.695 + 0.030 * k; rows = []
+        for k in range(3):
+            q = 0.70 + 0.05 * k; rows = []
             for t, o in ((0.0, 0.001), (0.007, 0.007), (0.016, 0.012), (0.018, 0.000)):
                 row = []
-                for i in range(6):
-                    x = lerp(1.18, 1.72, i / 5); p = Vector(bonnet(x, q + t)); f = 0.0 if i in (0, 5) else 1.0
+                for i in range(4):
+                    x = (1.18, 1.22, 1.68, 1.72)[i]; p = Vector(bonnet(x, q + t)); f = 0.0 if i in (0, 3) else 1.0
                     row.append(p + Vector((0.30, 1, 0)).normalized() * o * f)
                 rows.append(row)
             b.grid(rows, lambda i, j: C(GREEN if j < 3 else DARK, PAINT, (0.5, 0.6, 0.85, 0.2)[j]))
-        p = Vector(bonnet(1.95, 0.80)); b.bbox(p + Vector((0, 0.01, 0)), (0.022, 0.022, 0.06), C(BLACK, PAINT, 0.75), 0.005)
+        p = Vector(bonnet(1.95, 0.80)); b.box(p + Vector((0, 0.01, 0)), (0.022, 0.022, 0.06), colour=C(BLACK, PAINT, 0.75))
         lamp(b); wing(b)
     b.both(side)
-    b.tube([Vector(bonnet(lerp(1.02, NOSE, k / 8), 0)) + Vector((0, 0, 0.001)) for k in range(9)], 0.007, 5, C(GREEN, PAINT, 0.7))   # hinge
+    b.tube([Vector(bonnet(lerp(1.02, NOSE, k / 3), 0)) + Vector((0, 0, 0.001)) for k in range(4)], 0.009, 3, C(GREEN, PAINT, 0.7), spin=math.pi / 2)   # hinge
     # The radiator shell.
     bow = lambda y, k: -0.085 * (y / 0.3) ** 2 * k
     rows = []
-    for x, d, k in ((2.20, -0.002, 0), (2.21, -0.008, 0), (2.33, -0.006, 0.4), (2.405, 0.0, 0.9), (2.432, 0.013, 1), (2.438, 0.028, 1), (2.426, 0.040, 1), (2.375, 0.044, 1)):
+    for x, d, k in ((2.20, -0.006, 0), (2.33, -0.006, 0.4), (2.405, 0.0, 0.9), (2.436, 0.018, 1), (2.426, 0.040, 1), (2.375, 0.044, 1)):
         rows.append([Vector((x + bow(y, k), y, z)) for y, z in shell(d, k)])
-    b.grid(rows, lambda i, j: C(BLACK, PAINT, (0.3, 0.8, 0.5, 0.55, 0.75, 0.7, 0.4, 0.2)[j]), closed=True, flip=True)
+    b.grid(rows, lambda i, j: C(GREEN, PAINT, (0.3, 0.5, 0.55, 0.8, 0.4, 0.2)[j]), closed=True, flip=True)
     back = [[Vector((2.365 + bow(y, 1), y, z)) for y in (-0.262, -0.13, 0, 0.13, 0.262)] for z in (0.60, 1.29)]
     b.grid(back, C(DARK, IRON, 0.2))
-    n = 18
-    for k in range(n):
-        z = 0.640 + k * 0.0352; bright = k % 4 == 3
-        hw = 0.262 if z < 1.17 else 0.262 - 0.1 + math.sqrt(max(0.0, 0.1 ** 2 - (z - 1.17) ** 2))
-        ys = [hw * t for t in (-1, -0.55, 0, 0.55, 1)]
-        b.tube([(2.402 + (0.012 if bright else 0) + bow(y, 1), y, z) for y in ys], 0.0135 if bright else 0.0105, 4, C(BRIGHT, CHROME, 0.35) if bright else C(BLACK, PAINT, 0.62), True, caps=False, spin=0.5)
-    strip = [(2.44, 0, 0.60), (2.446, 0, 0.90), (2.445, 0, 1.20), (2.436, 0, 1.285), (2.40, 0, 1.325), (2.33, 0, 1.334), (2.24, 0, 1.338)]
-    b.tube(spline(strip, 2), 0.008, 8, C(BRIGHT, CHROME, 0.55), True, flat=3.0, up=(0, 1, 0))
-    b.lathe([(0.024, 0), (0.026, 0.012), (0.018, 0.022), (0.016, 0.034), (0, 0.038)], (2.31, 0, 1.33), 12, C(BRIGHT, CHROME, 0.5))   # radiator cap
+    for k in range(11):                                                 # upright slats, every other one bright
+        y = lerp(-0.235, 0.235, k / 10); bright = k % 2 == 0; a = abs(y)
+        top = 1.268 if a < 0.162 else 1.17 + math.sqrt(max(0.0, 0.1 ** 2 - (a - 0.162) ** 2))
+        x = 2.404 + (0.010 if bright else 0) + bow(y, 1)
+        b.tube([(x, y, 0.615), (x, y, top)], 0.012 if bright else 0.010, 4, C(BRIGHT, CHROME, 0.35) if bright else C(GREEN, PAINT, 0.7), True, caps=False, flat=0.8, up=(0, 1, 0), spin=math.pi / 4)
+    strip = [(2.440, 0, 1.285), (2.40, 0, 1.325), (2.33, 0, 1.334), (2.24, 0, 1.338)]
+    b.tube(strip, 0.008, 4, C(BRIGHT, CHROME, 0.55), True, flat=3.0, up=(0, 1, 0), spin=math.pi / 4)
+    b.lathe([(0.024, 0), (0.026, 0.012), (0.017, 0.024), (0, 0.038)], (2.31, 0, 1.33), 8, C(BRIGHT, CHROME, 0.5))   # radiator cap
     # The bumper, a bowed channel, on two irons; the number plate under it.
     rows = []
-    prof = [(0.0, -0.062), (0.034, -0.058), (0.044, -0.048), (0.046, 0.0), (0.044, 0.048), (0.034, 0.058), (0.0, 0.062), (-0.010, 0.058), (-0.010, -0.058)]
-    for k in range(15):
-        y = lerp(1.01, -1.01, k / 14); f = abs(y) / 1.01
+    prof = [(0.0, -0.062), (0.040, -0.054), (0.046, 0.0), (0.040, 0.054), (0.0, 0.062), (-0.010, 0.058), (-0.010, -0.058)]
+    for k in range(9):
+        y = (1.01, 0.93, 0.80, 0.42, 0.0, -0.42, -0.80, -0.93, -1.01)[k]; f = abs(y) / 1.01
         x = 2.545 - 0.045 * f * f - 0.05 * step(0.86, 1.0, f)
         rows.append([Vector((x + px, y, 0.545 + pz * (1.0 - 0.12 * step(0.9, 1, f)))) for px, pz in prof])
-    b.grid(rows, lambda i, j: C(BLACK, PAINT, 0.95 if i in (2, 4) else 0.55 if i == 3 else 0.6), closed=True)
-    for j, fl in ((0, True), (14, False)):
+    b.grid(rows, lambda i, j: C(BLACK, PAINT, 0.95 if i in (1, 3) else 0.55 if i == 2 else 0.6), closed=True)
+    for j, fl in ((0, True), (8, False)):
         b.add(rows[j], [(0, i + 1, i + 2) if not fl else (0, i + 2, i + 1) for i in range(len(prof) - 2)], C(BLACK, PAINT, 0.7))
-    for s in (-1, 1): b.bbox((2.42, s * 0.40, 0.55), (0.24, 0.05, 0.07), C(STEEL, IRON, 0.5))
+    for s in (-1, 1): b.box((2.42, s * 0.40, 0.55), (0.24, 0.05, 0.07), colour=C(STEEL, IRON, 0.5))
     # A valance closes the gap between bumper, wings and shell.
     b.grid([[Vector((2.36 - 0.1 * (y / 0.7) ** 2, y, z)) for y in (-0.72, -0.4, 0, 0.4, 0.72)] for z in (0.50, 0.64)], C(BLACK, PAINT, 0.4))
     b.grid([[Vector((2.35 - 0.1 * (y / 0.7) ** 2, y, z)) for y in (-0.72, 0, 0.72)] for z in (0.50, 0.64)], C(DARK, IRON, 0.3), flip=True)
@@ -414,7 +424,7 @@ def write_on(b, text, at, size, col, right, up, on=None, thick=0.15):
     for ch in text:
         for (x0, y0), (x1, y1) in LETTERS[ch]:
             a, c = Vector((x + x0, y0)), Vector((x + x1, y1)); d = (c - a).normalized(); a -= d * thick * 0.3; c += d * thick * 0.3
-            n = Vector((-d.y, d.x)) * thick / 2; m = 3 if on else 1
+            n = Vector((-d.y, d.x)) * thick / 2; m = 2 if on else 1
             for k in range(m):
                 e, f = a.lerp(c, k / m), a.lerp(c, (k + 1) / m)
                 q = [at + right * p.x * size + up * p.y * size for p in (e + n, e - n, f - n, f + n)]
@@ -431,14 +441,14 @@ def plate(b, at, s):
 def lamp(b):
     c = Vector((2.40, 0.465, 1.045))
     m = Matrix.Translation(c) @ Matrix.Rotation(math.pi / 2, 4, "Y")
-    b.lathe([(0, -0.135), (0.035, -0.128), (0.072, -0.098), (0.098, -0.05), (0.108, 0.0)], (0, 0, 0), 20, C(BLACK, PAINT, 0.55), True, m)
-    b.lathe([(0.108, -0.004), (0.117, 0.002), (0.117, 0.014), (0.108, 0.022), (0.094, 0.016)], (0, 0, 0), 20, C(BRIGHT, CHROME, 0.5), True, m)
-    b.lathe([(0.100, 0.018), (0.07, 0.030), (0.035, 0.038), (0, 0.040)], (0, 0, 0), 20, lambda k, j: C(LENS, GLASS, (0.9, 0.3, 0.1, 0)[k]), True, m)
-    b.tube(fillet([(2.33, 0.465, 0.98), (2.31, 0.465, 0.87), (2.28, 0.38, 0.84), (2.25, 0.26, 0.84)], 0.05, 3), 0.018, 6, C(BLACK, PAINT, 0.6))
+    b.lathe([(0, -0.135), (0.035, -0.128), (0.072, -0.098), (0.098, -0.05), (0.108, 0.0)], (0, 0, 0), 12, C(BLACK, PAINT, 0.55), True, m)
+    b.lathe([(0.108, -0.004), (0.118, 0.010), (0.096, 0.018)], (0, 0, 0), 12, C(BRIGHT, CHROME, 0.5), True, m)
+    b.lathe([(0.100, 0.018), (0.06, 0.033), (0, 0.040)], (0, 0, 0), 12, lambda k, j: C(LENS, GLASS, (0.9, 0.25, 0)[k]), True, m)
+    b.tube(fillet([(2.33, 0.465, 0.98), (2.31, 0.465, 0.87), (2.28, 0.38, 0.84), (2.25, 0.26, 0.84)], 0.05, 1), 0.019, 4, C(BLACK, PAINT, 0.6))
     # A small side lamp on top of the wing.
     p = Vector(wing_at(0.52, 0.38)) + Vector((0, 0, 0.028)); mm = Matrix.Translation(p) @ Matrix.Rotation(math.pi / 2, 4, "Y")
-    b.lathe([(0, -0.045), (0.016, -0.036), (0.026, 0.0), (0.027, 0.012), (0.018, 0.022), (0, 0.026)], (0, 0, 0), 10, lambda k, j: C(BLACK, PAINT, 0.6) if k < 3 else C(LENS, GLASS, 0.3), True, mm)
-    b.bbox(p + Vector((-0.004, 0, -0.03)), (0.02, 0.012, 0.03), C(BLACK, PAINT, 0.6), 0.003)
+    b.lathe([(0, -0.045), (0.016, -0.036), (0.026, 0.0), (0.027, 0.012), (0.018, 0.022), (0, 0.026)], (0, 0, 0), 6, lambda k, j: C(BLACK, PAINT, 0.6) if k < 3 else C(LENS, GLASS, 0.3), True, mm)
+    b.box(p + Vector((-0.004, 0, -0.03)), (0.02, 0.012, 0.03), colour=C(BLACK, PAINT, 0.6))
 
 
 LIP = spline([(2.42, 0, 0.585), (2.375, 0, 0.70), (2.25, 0, 0.82), (2.05, 0, 0.93), (1.80, 0, 0.985), (1.55, 0, 0.98), (1.32, 0, 0.915), (1.13, 0, 0.80), (1.00, 0, 0.66), (0.93, 0, 0.53)], 6)
@@ -461,21 +471,21 @@ def wing_at(t, a, sink=0.0):
 
 
 def wing(b):
-    T = [0, 0.2, 0.4, 0.57, 0.72, 0.84, 0.94, 1.0]; A = [k / 20 for k in range(21)]
-    b.grid([[wing_at(t, a) for t in T] for a in A], lambda i, j: C(BLACK, PAINT, 0.95 if i == 7 else 0.6 if i == 6 else 0.15 if i == 0 else 0.5))
-    T2 = [0, 0.4, 0.75, 1.0]
+    T = [0, 0.26, 0.52, 0.74, 0.91, 1.0]; A = [k / 14 for k in range(15)]
+    b.grid([[wing_at(t, a) for t in T] for a in A], lambda i, j: C(BLACK, PAINT, 0.95 if i == 5 else 0.6 if i == 4 else 0.15 if i == 0 else 0.5))
+    T2 = [0, 0.55, 1.0]
     b.grid([[wing_at(t, a, 0.012) for t in T2] for a in A[::2]], C(BLACK, IRON, 0.3), flip=True)
-    b.tube([wing_at(1.0, a) + Vector((0, -0.003, 0)) for a in A], 0.010, 5, C(BLACK, PAINT, 0.85), True)
+    b.tube([wing_at(1.0, a) + Vector((0, -0.003, 0)) for a in A], 0.011, 3, C(BLACK, PAINT, 0.85), True, spin=math.pi / 2)
     # The wall of the wheel arch, in the dark.
-    top = [wing_at(0.1, a) for a in A[::3]]
+    top = [wing_at(0.1, a) for a in A[::2]]
     b.grid([[Vector((p.x, 0.50 if p.x < 2.0 else 0.42, 0.36)) for p in top], [Vector((p.x, 0.50 if p.x < 2.0 else 0.42, p.z)) for p in top]], C(DARK, IRON, 0.2))
     # The wing's inner side, beside the radiator shell.
-    nose = [wing_at(0, a) for a in A[:9]]
+    nose = [wing_at(0, a) for a in A[:7]]
     b.grid([nose, [Vector((min(p.x, 2.40), p.y, 0.56)) for p in nose]], C(BLACK, PAINT, 0.4))
 
 
 # ---- wheels ----------------------------------------------------------------------------------
-R, WY, AXLE = 0.445, 0.19, 0.432
+R, WY, AXLE, SEG = 0.445, 0.19, 0.432, 16
 
 
 def wheel(b, x, y, dish, full=True, turn=0.0):
@@ -489,46 +499,42 @@ def wheel(b, x, y, dish, full=True, turn=0.0):
     def turned(prof, segs, col, wear=None):
         rows = [[put(r, o, turn + 2 * math.pi * k / segs) for k in range(segs)] for r, o in prof]
         b.grid(rows, lambda i, j: C(col, RUBBER, wear[j] if wear else 0.5), closed=True)
-    wall = [(0.262, w * 0.70), (0.280, w * 0.92), (0.342, w * 1.07), (0.358, w * 1.04), (0.405, w * 1.0)]
     if not full:
-        turned([(r, -o) for r, o in (wall[0], wall[2], wall[4])][::-1] and [(R, w * 0.8), (0.40, w), (0.33, w * 1.05), (0.26, w * 0.7)][::-1] + [(R - 0.004, 0), (R, -w * 0.8), (0.33, -w * 1.05), (0.26, -w * 0.7)], 24, TYRE)
+        turned([(0.26, w * 0.7), (0.40, w), (R, w * 0.8), (R, -w * 0.8), (0.26, -w * 0.7)], 9, TYRE)
         return
-    turned(wall, 32, TYRE, [0.3, 0.5, 0.8, 0.5, 0.3])
-    turned([(R - 0.003, -w * 0.70), (0.424, -w * 0.985), (0.33, -w * 1.05), (0.262, -w * 0.7)], 24, TYRE)
-    # Ribs down the middle, shoulder blocks on both sides (four points to a block).
-    ribs = [(R - 0.019, w * 0.63), (R, w * 0.48), (R + 0.001, w * 0.20), (R - 0.013, w * 0.13)]
-    turned(ribs + [(r, -o) for r, o in ribs[::-1]], 32, TYRE, [0.1, 0.8, 0.8, 0.1, 0.1, 0.8, 0.8, 0.1])
-    N = 32
-    for s in (1,):
-        rows = []
-        for row, (r, o, deep) in enumerate(((0.404, w * 1.0, 0.0), (0.428, w * 0.96, 0.013), (R - 0.001, w * 0.62, 0.015))):
-            pts = []
-            for k in range(N):
-                for q, up in ((0.0, 1), (0.62, 1), (0.70, 0), (0.93, 0)):
-                    a = turn + 2 * math.pi * (k + q + 0.12 * row) / N
-                    pts.append(put(r - (0 if up else deep), s * (o - (0 if up else deep * 0.6 * (row < 3))), a))
-            rows.append(pts)
-        b.grid(rows, lambda i, j: C(TYRE, RUBBER, 0.8 if i % 4 < 2 else 0.05), closed=True, flip=s < 0)
+    turned([(0.262, w * 0.70), (0.342, w * 1.07), (0.405, w * 1.0)], SEG, TYRE, [0.3, 0.8, 0.3])
+    turned([(R - 0.003, -w * 0.70), (0.40, -w * 1.0), (0.262, -w * 0.7)], SEG, TYRE)
+    # The tread, and shoulder blocks on the side that shows (four points to a block).
+    turned([(R - 0.019, w * 0.63), (R, w * 0.46), (R, -w * 0.46), (R - 0.019, -w * 0.63)], SEG, TYRE, [0.1, 0.8, 0.8, 0.1])
+    rows = []
+    for row, (r, o, deep) in enumerate(((0.408, w * 1.0, 0.004), (R - 0.001, w * 0.62, 0.016))):
+        pts = []
+        for k in range(SEG):
+            for q, up in ((0.0, 1), (0.58, 1), (0.68, 0), (0.92, 0)):
+                a = turn + 2 * math.pi * (k + q + 0.12 * row) / SEG
+                pts.append(put(r - (0 if up else deep), o - (0 if up else deep * 0.6), a))
+        rows.append(pts)
+    b.grid(rows, lambda i, j: C(TYRE, RUBBER, 0.8 if i % 4 < 2 else 0.05), closed=True)
     # The rim, then the pressed disc with its hand holes, the hub and the nuts.
     m = Matrix.Translation(c) @ Matrix.Rotation(-math.pi / 2, 4, "X") @ Matrix.Rotation(turn, 4, "Z")
-    b.lathe([(0.274, w * 0.80), (0.279, w * 0.93), (0.264, w * 0.96), (0.254, w * 0.72), (0.238, dish - 0.01)], (0, 0, 0), 32,
-            lambda k, j: C(CREAM, PAINT, (0.2, 0.9, 0.8, 0.5, 0.1)[k]), True, m)
+    b.lathe([(0.274, w * 0.80), (0.279, w * 0.94), (0.254, w * 0.72), (0.238, dish - 0.01)], (0, 0, 0), SEG,
+            lambda k, j: C(CREAM, PAINT, (0.2, 0.9, 0.5, 0.1)[k]), True, m)
     def disc(px, py):
         r = math.hypot(px, py)
         o = dish + 0.045 * step(0.235, 0.15, r) - 0.018 * step(0.135, 0.115, r)
         return m @ Vector((px, py, o))
-    circ = [(0.238 * math.cos(2 * math.pi * k / 32), 0.238 * math.sin(2 * math.pi * k / 32)) for k in range(32)]
+    circ = [(0.238 * math.cos(2 * math.pi * k / SEG), 0.238 * math.sin(2 * math.pi * k / SEG)) for k in range(SEG)]
     holes = []
-    for k in range(8):
-        a = 2 * math.pi * k / 8; e, t = Vector((math.cos(a), math.sin(a))), Vector((-math.sin(a), math.cos(a)))
-        holes.append([tuple(e * (0.198 + 0.019 * math.cos(q)) + t * 0.034 * math.sin(q)) for q in [2 * math.pi * i / 9 for i in range(9)]])
-    b.skin(disc, circ, holes, 0.07, CREAM, hole_depth=0.012, roll=0.006, rim=0.0, depth=0.0, wear=(0.15, 0.66, 0.5))
-    b.lathe([(0.25, dish - 0.035), (0, dish - 0.035)], (0, 0, 0), 16, C(DARK, IRON, 0.2), False, m)     # the drum, in the dark behind the holes
+    for k in range(6):
+        a = 2 * math.pi * k / 6; e, t = Vector((math.cos(a), math.sin(a))), Vector((-math.sin(a), math.cos(a)))
+        holes.append([tuple(e * (0.196 + 0.021 * math.cos(q)) + t * 0.040 * math.sin(q)) for q in [2 * math.pi * i / 6 for i in range(6)]])
+    b.skin(disc, circ, holes, 0.2, CREAM, hole_depth=0.012, roll=0.006, rim=0.0, depth=0.0, wear=(0.15, 0.66, 0.5))
+    b.lathe([(0.25, dish - 0.035), (0, dish - 0.035)], (0, 0, 0), 10, C(DARK, IRON, 0.2), False, m)     # the drum, in the dark behind the holes
     o = dish + 0.027; proud = 0.055 if dish > 0 else 0.10
-    b.lathe([(0.074, o - 0.002), (0.070, o + 0.012), (0.056, o + 0.018), (0.052, o + proud * 0.7), (0.044, o + proud), (0, o + proud + 0.004)], (0, 0, 0), 16, C(STEEL, IRON, 0.65), True, m)
-    for k in range(8):
-        a = 2 * math.pi * (k + 0.5) / 8
-        b.bolt(m @ Vector((0.098 * math.cos(a), 0.098 * math.sin(a), o - 0.001)), (0, 1, 0), 0.0135, 0.022)
+    b.lathe([(0.074, o - 0.002), (0.062, o + 0.018), (0.046, o + proud), (0, o + proud + 0.004)], (0, 0, 0), 8, C(STEEL, IRON, 0.65), True, m)
+    for k in range(6):
+        a = 2 * math.pi * (k + 0.5) / 6
+        b.bolt(m @ Vector((0.098 * math.cos(a), 0.098 * math.sin(a), o - 0.001)), (0, 1, 0), 0.0145, 0.022, sides=5)
 
 
 # ---- chassis -----------------------------------------------------------------------------------
@@ -538,15 +544,15 @@ FRONT, REAR = 1.70, -1.45
 def chassis(b):
     iron = C(STEEL, IRON, 0.5)
     def side(s):
-        b.bbox((-0.10, 0.40, 0.655), (4.75, 0.065, 0.15), C(BLACK, IRON, 0.5), 0.008)
+        b.box((-0.10, 0.40, 0.655), (4.75, 0.065, 0.15), colour=C(BLACK, IRON, 0.5))
         for x, half, z in ((FRONT, 0.42, 0.50), (REAR, 0.52, 0.53)):          # leaf springs
-            for k in range(3):
-                L = half * (1 - 0.27 * k); n = 4
-                pts = [Vector((x + L * (2 * i / n - 1), 0.52, z - 0.016 * k + 0.085 * ((2 * i / n - 1) * L / half) ** 2)) for i in range(n + 1)]
-                b.tube(pts, 0.032, 4, iron, False, flat=0.22, spin=math.pi / 4)
-            b.bbox((x, 0.52, z - 0.03), (0.09, 0.10, 0.10), iron, 0.01)
+            for k in range(1):
+                L = half; n = 2
+                pts = [Vector((x + L * (2 * i / n - 1), 0.52, z - 0.022 * k + 0.085 * ((2 * i / n - 1) * L / half) ** 2)) for i in range(n + 1)]
+                b.tube(pts, 0.032, 4, iron, False, flat=0.75, spin=math.pi / 4)
+            b.box((x, 0.52, z - 0.03), (0.09, 0.10, 0.10), colour=iron)
         b.bbox((0.40, 0.885, 0.505), (0.98, 0.27, 0.022), C(BLACK, IRON, 0.7), 0.006)    # running board
-        for k in range(5): b.tube([(-0.07, 0.795 + k * 0.045, 0.516), (0.87, 0.795 + k * 0.045, 0.516)], 0.012, 4, C(STEEL, IRON, 0.9), False, False, spin=math.pi / 4)
+        for k in range(5): b.tube([(-0.07, 0.795 + k * 0.045, 0.516), (0.87, 0.795 + k * 0.045, 0.516)], 0.013, 3, C(STEEL, IRON, 0.9), False, False, spin=math.pi / 2)
         for x in (0.05, 0.75): b.beam((x, 0.42, 0.58), (x, 0.95, 0.485), 0.04, 0.02, iron)
         wheel(b, FRONT, 0.875, 0.028, turn=0.2 + s)
         wheel(b, REAR, 0.915, -0.045, turn=0.7 * s)
@@ -557,25 +563,25 @@ def chassis(b):
         b.grid([[Vector((-1.995 - 0.03 * j - 0.01 * math.sin(i * 2 + j), y, 0.64 - 0.095 * j - 0.02 * (j == 3) * (i in (0, 3)) * -1)) for i, y in enumerate((0.99, 0.88, 0.77, 0.66))] for j in range(4)], C(TYRE, RUBBER, 0.6))
     b.both(side)
     ax = [C(STEEL, IRON, 0.4)] * 2
-    b.tube([(FRONT, -0.8, 0.43), (FRONT, 0.8, 0.43)], 0.04, 8, iron); b.tube([(REAR, -0.85, 0.43), (REAR, 0.85, 0.43)], 0.055, 8, iron)
-    b.blob((REAR, 0, 0.43), (0.17, 0.15, 0.17), iron, sides=12, rings=7)
-    b.tube([(REAR, 0, 0.45), (1.2, 0, 0.60)], 0.035, 8, iron)
-    b.bbox((1.45, 0, 0.62), (1.1, 0.42, 0.34), C(DARK, IRON, 0.4), 0.05)                 # engine and sump
-    for x in (-2.35, -0.75, 0.15): b.bbox((x, 0, 0.655), (0.06, 0.78, 0.11), iron)
+    b.tube([(FRONT, -0.8, 0.43), (FRONT, 0.8, 0.43)], 0.04, 5, iron, caps=False); b.tube([(REAR, -0.85, 0.43), (REAR, 0.85, 0.43)], 0.055, 6, iron, caps=False)
+    b.blob((REAR, 0, 0.43), (0.17, 0.15, 0.17), iron, sides=8, rings=5)
+    b.tube([(REAR, 0, 0.45), (1.2, 0, 0.60)], 0.035, 5, iron, caps=False)
+    b.box((1.45, 0, 0.62), (1.1, 0.42, 0.34), colour=C(DARK, IRON, 0.4))                 # engine and sump
+    for x in (-2.35, -0.75, 0.15): b.box((x, 0, 0.655), (0.06, 0.78, 0.11), colour=iron)
     # The petrol tank on the left with its straps and cap, the battery box on the right.
     b.bbox((-0.47, 0.72, 0.60), (0.66, 0.38, 0.27), C(BLACK, PAINT, 0.55), 0.035)
-    for x in (-0.67, -0.27): b.bbox((x, 0.72, 0.60), (0.035, 0.392, 0.282), iron, 0.036)
-    b.lathe([(0.034, 0), (0.036, 0.022), (0, 0.027)], (-0.40, 0.82, 0.733), 12, C(BRIGHT, CHROME, 0.4))
+    for x in (-0.67, -0.27): b.box((x, 0.72, 0.60), (0.035, 0.392, 0.282), colour=iron)
+    b.lathe([(0.034, 0), (0.036, 0.022), (0, 0.027)], (-0.40, 0.82, 0.733), 6, C(BRIGHT, CHROME, 0.4))
     b.bbox((-0.40, -0.72, 0.60), (0.44, 0.36, 0.26), C(BLACK, PAINT, 0.6), 0.012)
-    b.tube([(1.2, -0.25, 0.42), (0.0, -0.3, 0.40), (-2.3, -0.33, 0.45), (-2.5, -0.36, 0.42)], 0.022, 7, C((0.24, 0.13, 0.08), IRON, 0.1))   # exhaust
+    b.tube([(1.2, -0.25, 0.42), (0.0, -0.3, 0.40), (-2.3, -0.33, 0.45), (-2.5, -0.36, 0.42)], 0.024, 5, C((0.24, 0.13, 0.08), IRON, 0.1))   # exhaust
 
 
 def guard(b):
-    n = 14; A = [math.radians(lerp(-4, 196, k / n)) for k in range(n + 1)]; r = 0.505
-    Y = [(0.50, 0.0), (0.90, 0.0), (0.985, -0.006), (1.02, -0.022), (1.03, -0.045)]
+    n = 12; A = [math.radians(lerp(-4, 196, k / n)) for k in range(n + 1)]; r = 0.505
+    Y = [(0.50, 0.0), (0.97, -0.002), (1.02, -0.020), (1.03, -0.045)]
     at = lambda a, y, d: Vector((REAR + (r + d) * math.cos(a), y, AXLE + (r + d) * math.sin(a)))
-    b.grid([[at(a, y, d) for y, d in Y] for a in A], lambda i, j: C(BLACK, PAINT, (0.4, 0.5, 0.6, 0.65, 0.95)[i]))
-    b.grid([[at(a, y, d - 0.008) for y, d in (Y[0], Y[2], Y[4])] for a in A], C(BLACK, IRON, 0.3), flip=True)
+    b.grid([[at(a, y, d) for y, d in Y] for a in A], lambda i, j: C(BLACK, PAINT, (0.4, 0.55, 0.65, 0.95)[i]))
+    b.grid([[at(a, y, d - 0.008) for y, d in (Y[0], Y[1], Y[3])] for a in A], C(BLACK, IRON, 0.3), flip=True)
 
 
 # ---- the bed and its load ------------------------------------------------------------------------
@@ -584,9 +590,9 @@ FLOOR, X0, X1, HALF = 1.03, -2.52, -0.13, 1.035
 
 def bed(b):
     iron = C(BLACK, IRON, 0.7); rng = b.rng
-    for y in (-0.40, 0.40): b.board((X1 - 0.02, y, 0.79), (X0 + 0.05, y, 0.79), 0.075, 0.12, tint((*OAK, 1), 0.7)[:3], 0.0)
-    for x in (-0.22, -0.72, -1.02, -1.88, -2.18, -2.46): b.board((x, -1.0, 0.915), (x, 1.0, 0.915), 0.07, 0.13, tint((*OAK, 1), 0.8)[:3], 0.5)
-    n = 9; w = 2 * HALF / n
+    for y in (-0.40, 0.40): b.board((X1 - 0.02, y, 0.79), (X0 + 0.05, y, 0.79), 0.075, 0.12, tint((*OAK, 1), 0.7)[:3], 0.0, nl=1)
+    for x in (-0.22, -0.95, -1.88, -2.46): b.board((x, -1.0, 0.915), (x, 1.0, 0.915), 0.07, 0.13, tint((*OAK, 1), 0.8)[:3], 0.5, nl=1)
+    n = 7; w = 2 * HALF / n
     for k in range(n):
         y = -HALF + w * (k + 0.5); e = rng.uniform(-0.012, 0.012)
         b.board((X1 + e, y, FLOOR - 0.02), (X0 + e, y, FLOOR - 0.02 + rng.uniform(-0.002, 0.003)), w - rng.uniform(0.006, 0.013), 0.036, tint((*OAK, 1), rng.uniform(0.85, 1.12))[:3], 0.0, nl=1)
@@ -597,33 +603,32 @@ def bed(b):
         for k in range(m):
             z = FLOOR + 0.012 + HGT * (k + 0.5); j = rng.uniform(-0.004, 0.004)
             col = tint((*OAK, 1), rng.uniform(0.82, 1.18))[:3]
-            b.board(a + Vector((0, 0, z)) + out * j, c + Vector((0, 0, z)) + out * j, 0.030, HGT - rng.uniform(0.006, 0.012), col, way, ns=1, nl=4, bow=rng.uniform(-0.005, 0.005))
+            b.board(a + Vector((0, 0, z)) + out * j, c + Vector((0, 0, z)) + out * j, 0.030, HGT - rng.uniform(0.006, 0.012), col, way, ns=1, nl=2 if L > 2.2 else 1, bow=rng.uniform(-0.006, 0.006))
         ns = 4 if L > 2.2 else 3
         for k in range(ns):
             p = a + d * L * ((k + 0.5) / ns if ns == 3 else (0.09, 0.36, 0.64, 0.91)[k]); r = Matrix((d, out, d.cross(out))).transposed()
-            b.bbox(p + out * 0.020 + Vector((0, 0, FLOOR + 0.135)), (0.046, 0.009, 0.40), iron, 0.003, r)
+            b.box(p + out * 0.020 + Vector((0, 0, FLOOR + 0.135)), (0.046, 0.009, 0.40), r, iron)
             q = p + out * 0.030 + Vector((0, 0, FLOOR - 0.045))
-            b.tube([q - d * 0.045, q + d * 0.045], 0.013, 6, iron)
-            for h in (0.07, 0.305): b.bolt(p + out * 0.024 + Vector((0, 0, FLOOR + h)), out, 0.010, 0.007)
+            b.tube([q - d * 0.045, q + d * 0.045], 0.014, 4, iron)
     boards((X1 - 0.06, HALF, 0), (X0 + 0.02, HALF, 0), (0, 1, 0), 0.0, 1)
     boards((X0 + 0.02, -HALF, 0), (X1 - 0.06, -HALF, 0), (0, -1, 0), 0.0, 2)
     boards((X0, HALF - 0.01, 0), (X0, -HALF + 0.01, 0), (-1, 0, 0), 0.5, 3)
     def side(s):
-        b.bbox((-1.32, HALF + 0.004, FLOOR - 0.045), (2.40, 0.012, 0.065), iron, 0.003)       # the iron edge of the bed
+        b.box((-1.32, HALF + 0.004, FLOOR - 0.045), (2.40, 0.012, 0.065), colour=iron)       # the iron edge of the bed
         # Corner irons and the pin on its chain that holds the tailboard.
-        b.bbox((X0 + 0.055, HALF + 0.022, FLOOR + 0.17), (0.075, 0.010, 0.38), iron, 0.003)
-        b.bbox((X0 - 0.022, HALF - 0.035, FLOOR + 0.17), (0.010, 0.075, 0.38), iron, 0.003)
-        b.tube([(X0 - 0.03, HALF + 0.035, FLOOR + 0.28), (X0 + 0.09, HALF + 0.035, FLOOR + 0.28)], 0.010, 6, iron)
-        b.tube([(X0 + 0.09, HALF + 0.035, FLOOR + 0.28), (X0 + 0.11, HALF + 0.036, FLOOR + 0.16), (X0 + 0.055, HALF + 0.03, FLOOR + 0.10)], 0.004, 4, iron)
+        b.box((X0 + 0.055, HALF + 0.022, FLOOR + 0.17), (0.075, 0.010, 0.38), colour=iron)
+        b.box((X0 - 0.022, HALF - 0.035, FLOOR + 0.17), (0.010, 0.075, 0.38), colour=iron)
+        b.tube([(X0 - 0.03, HALF + 0.035, FLOOR + 0.28), (X0 + 0.09, HALF + 0.035, FLOOR + 0.28)], 0.010, 4, iron)
+        b.tube([(X0 + 0.09, HALF + 0.035, FLOOR + 0.28), (X0 + 0.11, HALF + 0.036, FLOOR + 0.16), (X0 + 0.055, HALF + 0.03, FLOOR + 0.10)], 0.005, 3, iron, caps=False)
         for x in (-0.45, -1.32, -2.05):                                              # rope hooks
-            b.tube(fillet([(x, HALF + 0.01, FLOOR - 0.05), (x, HALF + 0.045, FLOOR - 0.06), (x, HALF + 0.045, FLOOR - 0.015)], 0.02, 2), 0.006, 5, iron)
-        b.bbox((X1, 0.62, 1.36), (0.05, 0.06, 0.92), iron, 0.006)                      # headboard posts
-        b.bbox((X0 - 0.02, 0.80, 0.80), (0.03, 0.09, 0.11), iron, 0.006)               # tail lamp
-        b.lathe([(0.033, 0), (0.030, 0.012), (0, 0.018)], (X0 - 0.036, 0.80, 0.80), 10, C((0.45, 0.05, 0.03), GLASS, 0.4), True, Matrix.Rotation(-math.pi / 2, 4, "Y"))
+            b.tube(fillet([(x, HALF + 0.01, FLOOR - 0.05), (x, HALF + 0.045, FLOOR - 0.06), (x, HALF + 0.045, FLOOR - 0.015)], 0.02, 1), 0.007, 3, iron)
+        b.box((X1, 0.62, 1.36), (0.05, 0.06, 0.92), colour=iron)                      # headboard posts
+        b.box((X0 - 0.02, 0.80, 0.80), (0.03, 0.09, 0.11), colour=iron)               # tail lamp
+        b.lathe([(0.033, 0), (0.030, 0.012), (0, 0.018)], (X0 - 0.036, 0.80, 0.80), 6, C((0.45, 0.05, 0.03), GLASS, 0.4), True, Matrix.Rotation(-math.pi / 2, 4, "Y"))
     b.both(side)
-    for k in range(6):
-        z = FLOOR + 0.07 + k * 0.137
-        b.board((X1 - 0.042, -HALF + 0.03 + rng.uniform(-0.01, 0.01), z), (X1 - 0.042, HALF - 0.03, z), 0.026, 0.132, tint((*OAK, 1), rng.uniform(0.8, 1.12))[:3], 0.5, nl=3)
+    for k in range(5):
+        z = FLOOR + 0.085 + k * 0.164
+        b.board((X1 - 0.042, -HALF + 0.03 + rng.uniform(-0.01, 0.01), z), (X1 - 0.042, HALF - 0.03, z), 0.026, 0.158, tint((*OAK, 1), rng.uniform(0.8, 1.12))[:3], 0.5, nl=1)
     plate(b, Vector((X0 - 0.03, -0.42, 0.80)), -1)
 
 
@@ -631,28 +636,28 @@ def bale(b, at, half, yaw, seed):
     """A wool bale: a sack packed until it is nearly square, swelling between its lashings,
     with a sewn flap at each end."""
     m = Matrix.Translation(at) @ Matrix.Rotation(yaw, 4, "Z")
-    n = 8; vs, idx, fs = [], {}, []
+    vs, idx, fs = [], {}, []; tie = 0.30 / half[1]
     def pt(c):
         k = tuple(round(x, 5) for x in c)
         if k in idx: return idx[k]
         s = sum(abs(x) ** 7.5 for x in c) ** (1 / 7.5); d = Vector(c) / s
         p = Vector([d[i] * half[i] for i in range(3)]); u = d.normalized()
         lump = noise.noise(p * 3.2 + Vector((seed, 0, 0))) * 0.055 + noise.noise(p * 8.0 + Vector((0, seed, 0))) * 0.018
-        for y0 in (-0.30, 0.30): lump -= 0.026 * math.exp(-((p.y - y0) / 0.035) ** 2)       # the lashings bite
-        swell = 0.03 * (1 - min(1, abs(p.y / half[1]) ** 3))
+        for y0 in (-0.30, 0.30): lump -= 0.034 * math.exp(-((p.y - y0) / 0.035) ** 2)       # the lashings bite
+        swell = 0.04 * (1 - min(1, abs(p.y / half[1]) ** 3))
         p += u * (lump + swell)
         if p.z < -half[2] * 0.95: p.z = -half[2] * 0.95
         idx[k] = len(vs); vs.append(m @ p); return idx[k]
-    g = [math.tan(math.radians(lerp(-45, 45, i / n))) for i in range(n + 1)]; g = [0.5 * (math.copysign(abs(x) ** 0.8, x) + x) for x in g]
-    cols = {}
+    g = [-1, -0.74, -0.3, 0.3, 0.74, 1]; G = (g, [-1, -0.8, -tie, 0, tie, 0.8, 1], g)       # a line of points under each lashing
     for a in range(3):
+        e, f = (a + 1) % 3, (a + 2) % 3
         for s in (-1, 1):
             if a == 2 and s < 0: continue
-            for i in range(n):
-                for j in range(n):
+            for i in range(len(G[e]) - 1):
+                for j in range(len(G[f]) - 1):
                     q = []
                     for di, dj in ((0, 0), (1, 0), (1, 1), (0, 1)):
-                        c = [0, 0, 0]; c[a] = s; c[(a + 1) % 3] = g[i + di]; c[(a + 2) % 3] = g[j + dj]; q.append(pt(c))
+                        c = [0, 0, 0]; c[a] = s; c[e] = G[e][i + di]; c[f] = G[f][j + dj]; q.append(pt(c))
                     fs.append(tuple(q) if s > 0 else tuple(q[::-1]))
     cs = [C(tint((*HESSIAN, 1), 1.0 + 0.22 * noise.noise(v * 4.0 + Vector((seed, 5, 1))) + 0.1 * noise.noise(v * 14.0))[:3], CLOTH, 0.5) for v in vs]
     b.add(vs, fs, cs, True)
@@ -662,18 +667,18 @@ def bale(b, at, half, yaw, seed):
         return (h[0] + h[1] * lift) if h[0] else None
     for y0 in (-0.30, 0.30):                                                            # lashings
         pts = []
-        for k in range(13):
-            a = math.radians(lerp(-38, 218, k / 12)); e = Vector((math.cos(a), 0, math.sin(a)))
+        for k in range(9):
+            a = math.radians(lerp(-38, 218, k / 8)); e = Vector((math.cos(a), 0, math.sin(a)))
             p = on(m @ Vector((0, y0, 0)), -(m.to_3x3() @ e), 0.002)
             if p: pts.append(p)
-        b.tube(pts, 0.009, 4, C(tint((*ROPE, 1), 0.62)[:3], CLOTH, 0.0))
+        b.tube(pts, 0.011, 3, C(tint((*ROPE, 1), 0.62)[:3], CLOTH, 0.0), spin=math.pi / 2)
     for s in (-1, 1):                                                                   # the sewn seam of the end flap
         pts = []
-        for k in range(9):
-            q = m @ Vector((half[0] * lerp(-0.80, 0.80, k / 8), 0, 0.035 + 0.012 * math.sin(k * 2.1 + seed)))
+        for k in range(6):
+            q = m @ Vector((half[0] * lerp(-0.80, 0.80, k / 5), 0, 0.035 + 0.014 * math.sin(k * 2.9 + seed)))
             p = on(q, -(m.to_3x3() @ Vector((0, s, 0))), 0.003)
             if p: pts.append(p)
-        b.tube(pts, [0.006 + 0.004 * (k % 2) for k in range(len(pts))], 4, C(tint((*HESSIAN, 1), 0.72)[:3], CLOTH, 0.1))
+        b.tube(pts, [0.007 + 0.004 * (k % 2) for k in range(len(pts))], 3, C(tint((*HESSIAN, 1), 0.72)[:3], CLOTH, 0.1))
     # WUL stencilled on the left end.
     right, up = m.to_3x3() @ Vector((-1, 0, 0)), Vector((0, 0, 1)); out = m.to_3x3() @ Vector((0, 1, 0))
     write_on(b, "WUL", m @ Vector((0.155, 0, 0.085)), 0.135, C((0.13, 0.115, 0.10), CLOTH, 0.5), right, up, lambda p: on(p, -out, 0.008) or p + out * half[1], thick=0.17)
@@ -689,8 +694,8 @@ def load(b):
         """A rope thrown over the load from hook to hook, taut between what it touches."""
         pts = [Vector((x, HALF + 0.047, FLOOR - 0.05)), Vector((x, HALF + 0.040, FLOOR + 0.375)), Vector((x, HALF - 0.01, FLOOR + 0.385))]
         top = []
-        for k in range(27):
-            y = lerp(0.75, -0.75, k / 26); hs = [t.ray_cast(Vector((x, y, 3)), Vector((0, 0, -1)))[0] for t in trees]; hs = [h.z for h in hs if h]
+        for k in range(15):
+            y = lerp(0.75, -0.75, k / 14); hs = [t.ray_cast(Vector((x, y, 3)), Vector((0, 0, -1)))[0] for t in trees]; hs = [h.z for h in hs if h]
             if hs: top.append(Vector((x, y, max(hs) + 0.010)))
         p = pts + top + [Vector((q.x, -q.y, q.z)) for q in pts[::-1]]
         mid = len(p) // 2; hull = []                                               # upper hull, y falling
@@ -698,11 +703,11 @@ def load(b):
             while len(hull) >= 2 and (hull[-1].y - hull[-2].y) * (q.z - hull[-2].z) - (hull[-1].z - hull[-2].z) * (q.y - hull[-2].y) <= 0: hull.pop()
             hull.append(q)
         path = p[:2] + hull + p[-2:]
-        b.tube(path, 0.0115, 6, C(ROPE, CLOTH, 0.0), True, twist=0.5)
+        b.tube(path, 0.014, 3, C(ROPE, CLOTH, 0.0), True, twist=0.5)
     for x in (-0.45, -1.32, -2.05): over(x)
     # A loose end coiled over the side.
     q = Vector((-2.05, HALF + 0.055, FLOOR - 0.03))
-    b.tube(spline([q, q + Vector((0.03, 0.02, -0.10)), q + Vector((-0.02, 0.015, -0.19))], 3), 0.010, 5, C(ROPE, CLOTH, 0.0), True)
+    b.tube(spline([q, q + Vector((0.03, 0.02, -0.10)), q + Vector((-0.02, 0.015, -0.19))], 2), 0.011, 3, C(ROPE, CLOTH, 0.0), True)
 
 
 def grass(b):
@@ -710,6 +715,7 @@ def grass(b):
     rng = b.rng
     spots = [((2.55, 0.80, 0.49), 0.12, 9), ((2.55, -0.55, 0.49), 0.14, 8), ((0.60, 0.99, 0.525), 0.25, 9), ((0.1, 0.95, 0.525), 0.12, 6), ((-0.45, 0.88, 0.47), 0.25, 8),
              ((REAR + 0.05, 0.62, 0.45), 0.12, 8), ((-2.02, 0.95, 0.40), 0.06, 7), ((FRONT + 0.06, 0.55, 0.46), 0.10, 7), ((-1.7, HALF + 0.02, FLOOR + 0.02), 0.25, 8), ((X0 - 0.02, 0.2, FLOOR + 0.01), 0.5, 10)]
+    spots = [(at, spread, (n + 1) // 2) for at, spread, n in spots]
     for at, spread, n in spots:
         for _ in range(n):
             p = Vector(at) + Vector((rng.uniform(-spread, spread), rng.uniform(-0.03, 0.03), rng.uniform(-0.01, 0.01)))

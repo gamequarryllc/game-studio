@@ -151,7 +151,7 @@ Shader "ShearSize/Meadow"
                 float3 drift = MeadowDrift(tone);
 
                 float2 m = (p.xz - _GroundMaskRect.xy) * _GroundMaskRect.zw;
-                float4 mask = (all(m > 0) && all(m < 1)) ? SAMPLE_TEXTURE2D(_GroundMask, sampler_GroundMask, m) : float4(1, 0, 0, 0);
+                float4 mask = (all(m > 0) && all(m < 1)) ? SAMPLE_TEXTURE2D(_GroundMask, sampler_GroundMask, m) : float4(1, 0, 0, 1);
                 float shade = mask.r;   // 1 open meadow, lower under and beside the sheep
                 float trample = mask.g; // flattened, darker grass right at the fleece
                 float mudMask = mask.b; // trodden mud round the basket and paths
@@ -159,6 +159,11 @@ Shader "ShearSize/Meadow"
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
                 float3 yard = Yards(p.xz, L.direction);
                 mudMask = max(mudMask, yard.z * 0.75);
+                // The farm lane: two wheel ruts of pale trodden stone, and worn grass between and beside them.
+                float lane = mask.a * 8.0, rag = FleeceNoise3(float3(p.xz * 1.3, 4)) - 0.5;
+                float rut = (1.0 - smoothstep(0.32, 0.62, abs(lane - 0.85) + rag * 0.35)) * step(lane, 7.9);
+                float worn = 1.0 - smoothstep(1.2, 2.3, lane + rag * 0.9);
+                trample = max(trample, worn * 0.8);
 
                 float3 grass, mud, nG, nM;
                 if (_HasTextures > 0.5)
@@ -212,9 +217,13 @@ Shader "ShearSize/Meadow"
                     grass *= lerp(float3(1, 1, 1), field.rgb, away);
                     grass = lerp(grass, float3(0.020, 0.042, 0.012), field.a * away * 0.85);
                 }
+                float steep = smoothstep(0.985, 0.90, normalize(i.normalWS).y);
+                grass *= lerp(float3(1, 1, 1), float3(1.35, 1.12, 0.95), steep * saturate(0.35 + tone.x)); // thinner, drier turf on the slopes
                 grass = lerp(grass, grass * float3(0.78, 0.8, 0.62), trample * 0.7);
                 float mudN = saturate(mudMask + (FleeceNoise3(float3(p.xz * 0.9, 1)) - 0.5) * 0.8 * mudMask);
                 float3 albedo = lerp(grass, mud, smoothstep(0.3, 0.7, mudN));
+                albedo = lerp(albedo, mud * float3(1.75, 1.62, 1.40) + 0.035, rut * 0.9);
+                mudN = max(mudN, rut);
                 float3 nT = normalize(lerp(nG, nM, mudN));
                 float3 n = normalize(float3(nT.x, nT.z, nT.y)); // tangent space on a flat ground: x, y(up), z
                 n = normalize(normalize(i.normalWS) + float3(n.x - slope.x * 0.6, 0, n.z - slope.y * 0.6)); // the distant hills slope

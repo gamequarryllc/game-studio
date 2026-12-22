@@ -138,6 +138,23 @@ namespace ShearSize.Play
                     if (c.Carry < 1f) { if (!firstDump) { firstDump = true; Mark("first dump"); } mode = Mode.Seek; }
                     break;
             }
+            GoRound(p, dt);
+        }
+
+        Vector3 lastFeet;
+        float held, detour; int side = 1, tries;
+
+        /// <summary>Walking into something and getting nowhere: step round it, further each time and to either side.</summary>
+        void GoRound(PlayerController p, float dt)
+        {
+            float moved = new Vector2(p.Feet.x - lastFeet.x, p.Feet.z - lastFeet.z).magnitude;
+            lastFeet = p.Feet;
+            if (detour > 0f) { detour -= dt; Game.Input.Move = new Vector2(side, 0.15f); return; }
+            bool wants = Game.Input.Move.y > 0.5f, slow = moved < 1f * dt && !Game.Cutter.Cutting;
+            held = wants && slow ? held + dt : Mathf.Max(0f, held - dt * 0.5f);
+            if (moved > 3f * dt) tries = 0;
+            if (held < 0.4f) return;
+            held = 0f; side = -side; tries++; detour = Mathf.Min(0.5f * tries, 4f);
         }
 
         bool firstDump;

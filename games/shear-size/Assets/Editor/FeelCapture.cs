@@ -67,6 +67,34 @@ namespace ShearSize.EditorTools
             // 1. The opening frame from the start position.
             Shot(world, rt, dir, "01-start", StartEye, StartAt);
             // The face: the whole head, the closed eye, and the nose at the end of each breath.
+            // Shorn wool as it is seen up close: the armful at the lower left, the pile by the basket.
+            {
+                var eyeF = new Vector3(115.6f, 1.65f, 54.6f); var atF = new Vector3(116.6f, 0.4f, 52.6f);
+                cam.transform.position = eyeF; cam.transform.LookAt(atF);
+                var made = new System.Collections.Generic.List<GameObject>();
+                foreach (bool armful in new[] { true, false })
+                {
+                    var go = new GameObject("Fluff"); made.Add(go);
+                    go.AddComponent<MeshFilter>().sharedMesh = ShearSize.Play.Tufts.FluffMesh(armful ? 3 : 5);
+                    var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = Resources.Load<Material>("Materials/Tuft");
+                    var b = new MaterialPropertyBlock(); b.SetFloat("_Detail", 0.7f); b.SetColor("_BaseColor", new Color(0.88f, 0.87f, 0.83f)); r.SetPropertyBlock(b);
+                    if (armful) { go.transform.SetParent(cam.transform, false); go.transform.localPosition = ShearSize.Play.CarryView.BundleLocal; go.transform.localScale = Vector3.one * 0.10f; }
+                    else { go.transform.position = new Vector3(116.6f, 0f, 52.6f); go.transform.localScale = new Vector3(1.6f, 1.36f, 1.6f); }
+                }
+                Shot(world, rt, dir, "22-shorn-wool", eyeF, atF);
+                foreach (var go in made) Object.DestroyImmediate(go);
+            }
+            // The lie of the land.
+            Shot(world, rt, dir, "21-land-east", new Vector3(134f, 1.65f + ShearSize.World.Land.Height(134f, 62f), 62f), new Vector3(186f, 0f, 60f));
+            Shot(world, rt, dir, "21b-land-south", new Vector3(140f, 1.65f + ShearSize.World.Land.Height(140f, -30f), -30f), new Vector3(150f, -1f, -75f));
+            Shot(world, rt, dir, "21c-land-north", new Vector3(128f, 1.65f, 66f), new Vector3(118f, 6f, 130f));
+            Shot(world, rt, dir, "21d-knoll", new Vector3(-104f, 1.65f + ShearSize.World.Land.Height(-104f, 30f), 30f), new Vector3(-116f, 6f, 60f));
+            Shot(world, rt, dir, "21e-from-knoll", new Vector3(-115f, 1.65f + ShearSize.World.Land.Height(-115f, 58f), 58f), new Vector3(0f, 12f, 0f));
+            Shot(world, rt, dir, "21f-brook", new Vector3(ShearSize.World.Land.BrookX(24f) - 7f, 1.65f + ShearSize.World.Land.Height(ShearSize.World.Land.BrookX(24f) - 7f, 24f), 24f), new Vector3(ShearSize.World.Land.BrookX(5f) + 1f, -1.2f, 5f));
+            Shot(world, rt, dir, "21j-pond-close", new Vector3(145f, 1.65f + ShearSize.World.Land.Height(145f, -56f), -56f), new Vector3(154f, -0.9f, -60f));
+            Shot(world, rt, dir, "21g-pond", new Vector3(141f, 1.65f + ShearSize.World.Land.Height(141f, -48f), -48f), new Vector3(157f, -0.7f, -61f));
+            Shot(world, rt, dir, "21h-from-above", new Vector3(230f, 130f, 190f), new Vector3(40f, 0f, 0f));
+            Shot(world, rt, dir, "21i-south-side", new Vector3(20f, 1.65f + ShearSize.World.Land.Height(20f, -92f), -92f), new Vector3(120f, 4f, -70f));
             Shot(world, rt, dir, "16-face", new Vector3(143f, 9f, 47f), new Vector3(118f, 9f, 9f));
             Shot(world, rt, dir, "16b-eye", new Vector3(117f, 11f, 31f), new Vector3(109.5f, 11.8f, 17f));
             Shot(world, rt, dir, "16c-nose", new Vector3(147f, 4.5f, 23f), new Vector3(134f, 5f, 13f));
@@ -190,6 +218,25 @@ namespace ShearSize.EditorTools
                 tool.GetComponentInChildren<ShearSize.Play.HeaderRide>().Settle(world.Field);
                 Shot(world, rt, dir, name, on, to);
             }
+            // The field of view setting: what is held must look the same at 70 as at 55, with an armful of
+            // wool; a vehicle shows more of itself. -only 23 does every tool, at 50 and sprinting (74) too.
+            {
+                var armful = ShearSize.Play.CarryView.Create(cam.transform, null);
+                string[] names = { "nail", "kitchen", "shears", "clippers", "trimmer", "mower", "rideon", "combine" };
+                foreach (var (label, chosen, more) in new[] { ("50", 50f, 0f), ("55", 55f, 0f), ("70", 70f, 0f), ("70-sprint", 70f, 4f) })
+                    for (int k = 0; k < names.Length; k++)
+                    {
+                        if (Only == null && (k != 2 && k != 3 && k != 7 || label != "55" && label != "70")) continue;
+                        ShearSize.Play.PlayerController.BaseFov = chosen; cam.fieldOfView = chosen + more;
+                        var (from, look) = k < 5 ? (stoop, wool) : (eye, at);
+                        cam.transform.position = from; cam.transform.LookAt(look);
+                        tool.ShowTool(k); tool.Pose(1f); armful.Pose(1f); tool.PlaceVehicle();
+                        if (k == 7) { world.Field.Follow(from, immediate: true); tool.GetComponentInChildren<ShearSize.Play.HeaderRide>().Settle(world.Field); }
+                        Shot(world, rt, dir, $"23-fov-{names[k]}-{label}", from, look);
+                    }
+                ShearSize.Play.PlayerController.BaseFov = cam.fieldOfView = ShearSize.Play.PlayerController.DefaultFov;
+                Object.DestroyImmediate(armful.gameObject);
+            }
             Object.DestroyImmediate(tool.gameObject);
 
             // A sheepdog running out across the meadow, and one standing by the basket.
@@ -247,6 +294,7 @@ namespace ShearSize.EditorTools
             // The flock from among them, from the camp, and the rooks over the far pasture.
             Shot(world, rt, dir, "17-flock-near", new Vector3(125.5f, 1.3f, 39.2f), new Vector3(130.5f, 0.5f, 42.2f));
             Shot(world, rt, dir, "17b-flock-far", new Vector3(121.5f, 1.65f, 55f), new Vector3(131f, 1.2f, 41f));
+            EweShots(world, rt, dir);
             // The open meadow at each graphics level.
             Shot(world, rt, dir, "18-meadow-high", new Vector3(121.5f, 1.65f, 55f), new Vector3(131f, 1.2f, 41f));
             var two = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 2 };
@@ -256,7 +304,7 @@ namespace ShearSize.EditorTools
             Quality.Apply(Quality.Level.High);
             Shot(world, rt, dir, "18d-busy-high", new Vector3(118.3f, 1.65f, 51.0f), new Vector3(108f, 2.5f, 44f));
             Object.DestroyImmediate(two);
-            Shot(world, rt, dir, "17c-rooks", new Vector3(160f, 1.65f, 32f), new Vector3(180f, 30f, 44f));
+            Shot(world, rt, dir, "17c-rooks", new Vector3(160f, 1.65f + ShearSize.World.Land.Height(160f, 32f), 32f), new Vector3(180f, 30f, 44f));
 
             // The ending as the game frames it: the sweater on the sheep with the factory that
             // knitted it, a later, warmer sun and wool in the air, from the low orbit's resting
@@ -283,6 +331,45 @@ namespace ShearSize.EditorTools
                 life.Still();
                 Object.DestroyImmediate(sweater.gameObject);
             }
+
+            // What stands on the land (World/Scenery.cs), from where a walker sees it.
+            float Eye(float x, float z) => Mathf.Max(Land.Height(x, z), 0f) + 1.65f;
+            Vector3 Stand(float x, float z) => new Vector3(x, Eye(x, z), z);
+            Vector3 Spot(float x, float z, float up = 0.7f) => new Vector3(x, Land.Height(x, z) + up, z);
+            log.AppendLine($"scenery: {Scenery.Milliseconds:F0} ms, {Scenery.NearTriangles} near and {Scenery.FarTriangles} far triangles in all; {Scenery.Timing}");
+            foreach (var (name, eye0, at0) in new[] { ("start", StartEye, StartAt), ("east", Stand(150f, 60f), Spot(190f, 66f, 3f)), ("north-west", Stand(-30f, 112f), Spot(-42f, 118f, 0.8f)), ("south-west", Stand(-100f, -70f), Spot(-106f, -79f)), ("from above", new Vector3(120f, 75f, -150f), new Vector3(20f, 0f, 20f)) })
+            {
+                cam.transform.position = eye0; cam.transform.LookAt(at0); cam.aspect = W / (float)H;
+                var planes = GeometryUtility.CalculateFrustumPlanes(cam); int draws = 0; long triangles = 0;
+                foreach (var r in GameObject.Find("Scenery").GetComponentsInChildren<MeshRenderer>())
+                {
+                    if (r.shadowCastingMode == ShadowCastingMode.ShadowsOnly || !GeometryUtility.TestPlanesAABB(planes, r.bounds)) continue;
+                    var lod = r.GetComponentInParent<LODGroup>();
+                    if (lod != null && (Vector3.Distance(lod.transform.TransformPoint(lod.localReferencePoint), eye0) < Scenery.NearTo) == r.name.StartsWith("Far")) continue;
+                    draws++; triangles += r.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0) / 3;
+                }
+                log.AppendLine($"scenery in view, {name}: {draws} draws, {triangles} triangles");
+            }
+            var stile = Scenery.Placed.Find(q => q.name == "stile").at; var before = stile - stile.normalized * 4f; // the farm is round the origin
+            var track = new Vector4(before.x, before.y, stile.x, stile.y);
+            Shot(world, rt, dir, "20-wall", Stand(-30f, 112f), Spot(-42f, 118f, 0.8f));
+            Shot(world, rt, dir, "20-wall-close", Stand(40f, 121.8f), Spot(38.4f, 125f, 0.6f));
+            Shot(world, rt, dir, "20b-hedge", Stand(60f, -86f), Spot(48f, -95f, 1f));
+            Shot(world, rt, dir, "20b-hedge-close", Stand(-30f, -91.4f), Spot(-31.2f, -94.8f, 1.1f));
+            Shot(world, rt, dir, "20c-bridge-gate", Stand(171f, 67f), Spot(184f, 63f, 0.9f));
+            Shot(world, rt, dir, "20c-gate", Stand(176.9f, 63.4f), Spot(180.6f, 64.2f, 0.75f));
+            Shot(world, rt, dir, "20c-bridge", new Vector3(180.2f, 1.7f, 50f), new Vector3(189f, 0.1f, 64f));
+            Shot(world, rt, dir, "20d-rocks", Stand(-108f, 53f), Spot(-116f, 60f, 1.2f));
+            Shot(world, rt, dir, "20d-rocks-far", Stand(-92f, 20f), Spot(-116f, 60f, 1f));
+            Shot(world, rt, dir, "20e-pond", Stand(145.5f, -47f), Spot(157f, -62f, 0f));
+            Shot(world, rt, dir, "20d-stones", new Vector3(98f, Land.Height(98f, -84f) + 1.65f, -84f), Spot(92f, -90f, 0.4f));
+            Shot(world, rt, dir, "20d-stile", Stand(track.x, track.y), Spot(track.z, track.w, 0.8f));
+            Shot(world, rt, dir, "20e-brook", Stand(180f, 20f), Spot(188f, -4f, 0f));
+            Shot(world, rt, dir, "20f-gorse", Stand(-100f, -70f), Spot(-106f, -79f, 0.6f));
+            Shot(world, rt, dir, "20g-whole-farm-from-above", new Vector3(120f, 75f, -150f), new Vector3(20f, 0f, 20f));
+            Shot(world, rt, dir, "20g-from-the-sheep", new Vector3(-20f, 38f, 0f), new Vector3(-120f, 5f, 60f));
+            Shot(world, rt, dir, "20h-camp-east", Stand(150f, 60f), Spot(190f, 66f, 3f));
+            Shot(world, rt, dir, "20h-north", Stand(100f, 108f), Spot(60f, 160f, 4f));
 
             // The camp once the baler is built: basket, box press and the wool truck.
             var camp = new GameObject("Camp");
@@ -412,6 +499,46 @@ namespace ShearSize.EditorTools
         }
 
         /// <summary>
+        /// One ewe at a time, on the level ground before the giant's nose: a walk and a trot as strips of eight moments
+        /// of one stride (the grass put away, so the feet show), then close up from the side, looking at you, and grazing.
+        /// </summary>
+        static void EweShots(WorldBuilder world, RenderTexture rt, string dir)
+        {
+            if (Only != null && !System.Array.Exists(Only, o => o.StartsWith("17"))) return;
+            var grass = Object.FindFirstObjectByType<Grass>();
+            var shown = new List<GameObject>();
+            void Clear() { foreach (var g in shown) Object.DestroyImmediate(g); shown.Clear(); }
+            void Close(string name, float fov, Vector3 eye, Vector3 at)
+            {
+                float was = world.Camera.fieldOfView; world.Camera.fieldOfView = fov;
+                Shot(world, rt, dir, name, eye, at);
+                world.Camera.fieldOfView = was;
+            }
+            void Strip(string name, Flock.Showing what, float stride)
+            {
+                for (int k = 0; k < 8; k++)
+                    shown.Add(Flock.Display(world.transform, new Vector2(137.2f - (k % 4) * 1.75f, k < 4 ? 19.5f : 23.5f), 270f, what, stride * (3f + k / 8f)));
+                if (grass != null) grass.gameObject.SetActive(false);
+                Close(name, 11.5f, new Vector3(134.5f, 6.2f, 38f), new Vector3(134.5f, 0.42f, 21.6f));
+                if (grass != null) grass.gameObject.SetActive(true);
+                Clear();
+            }
+            Strip("17d-ewe-walk", Flock.Showing.Walk, 0.931f);
+            Strip("17d2-ewe-trot", Flock.Showing.Trot, 0.578f);
+            shown.Add(Flock.Display(world.transform, new Vector2(135f, 21f), 270f, Flock.Showing.Walk, 3.1f));
+            Close("17e-ewe-side", 27f, new Vector3(135.0f, 1.15f, 24.0f), new Vector3(134.9f, 0.5f, 21f));
+            Clear();
+            shown.Add(Flock.Display(world.transform, new Vector2(135f, 21f), 320f, Flock.Showing.Look, 2f, 45f));
+            Close("17f-ewe-looking", 27f, new Vector3(135.3f, 1.5f, 24.0f), new Vector3(134.9f, 0.55f, 21f));
+            Close("17f2-ewe-face", 22f, new Vector3(134.9f, 1.15f, 22.9f), new Vector3(134.72f, 0.86f, 21.4f));
+            Clear();
+            shown.Add(Flock.Display(world.transform, new Vector2(135f, 21f), 300f, Flock.Showing.Graze, 4f));
+            shown.Add(Flock.Display(world.transform, new Vector2(133.2f, 19.4f), 75f, Flock.Showing.Graze, 5.2f));
+            Close("17g-ewe-grazing", 36f, new Vector3(134.6f, 1.4f, 24.2f), new Vector3(134.4f, 0.4f, 20.8f));
+            Clear();
+        }
+
+        /// <summary>
         /// Milliseconds per frame for a fixed view (busy: wool close up, body, face, grass, sky),
         /// at both graphics levels, and at High without the flock, birds and particles. The laptop slows down as it
         /// warms, so the three take turns. Only comparable on the same machine.
@@ -458,7 +585,7 @@ namespace ShearSize.EditorTools
 
         static void Shot(WorldBuilder world, RenderTexture rt, string dir, string name, Vector3 eye, Vector3 target, int quality = 88)
         {
-            if (Only != null && !(name != null && System.Array.Exists(Only, o => name.StartsWith(o)))) return;
+            if (Only != null && name != null && !System.Array.Exists(Only, o => name.StartsWith(o))) return; // the warm-up frame has no name
             var cam = world.Camera;
             cam.transform.position = eye;
             cam.transform.LookAt(target);

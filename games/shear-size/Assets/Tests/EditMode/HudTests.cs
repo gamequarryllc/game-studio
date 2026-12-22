@@ -182,6 +182,107 @@ namespace ShearSize.Tests
         }
 
         [Test]
+        public void MusicHasItsOwnSwitchUnderSoundAndItIsRemembered()
+        {
+            var keys = new[] { "set.sound", "set.music" };
+            var before = Array.ConvertAll(keys, k => PlayerPrefs.GetInt(k, 1));
+            var hadMusic = Music.On; float volume = AudioListener.volume;
+            foreach (var k in keys) PlayerPrefs.DeleteKey(k);
+            try
+            {
+                using var p = new Phone(2556, 1179, 393f, 59f, 21f);
+                SettingsScreen.Apply(null);
+                p.Hud.Settings.Open(); p.Settle();
+                var panel = p.Hud.transform.Find("Settings/SafeFrame/Panel");
+                Button sound = panel.Find("SOUNDToggle").GetComponent<Button>(), music = panel.Find("MUSICToggle").GetComponent<Button>();
+                string Says(Button b) => b.transform.Find("Label").GetComponent<Text>().text;
+                Rect a = p.On((RectTransform)sound.transform), m = p.On((RectTransform)music.transform);
+                Assert.AreEqual(a.center.x, m.center.x, 0.5f); Assert.Less(m.yMax, a.yMin, "the row below");
+                Assert.AreEqual("ON", Says(music), "on until switched off"); Assert.IsTrue(Music.On);
+
+                music.onClick.Invoke();
+                Assert.IsFalse(Music.On); Assert.AreEqual("OFF", Says(music));
+                Assert.AreEqual(0, PlayerPrefs.GetInt("set.music", 1)); Assert.AreEqual(1f, AudioListener.volume, "the snips still sound");
+                Music.On = true; SettingsScreen.Apply(null);
+                Assert.IsFalse(Music.On, "still off at the next start");
+
+                music.onClick.Invoke(); sound.onClick.Invoke();
+                Assert.IsTrue(Music.On); Assert.AreEqual(0f, AudioListener.volume, "SOUND off silences everything");
+            }
+            finally
+            {
+                for (int i = 0; i < keys.Length; i++) PlayerPrefs.SetInt(keys[i], before[i]);
+                Music.On = hadMusic; AudioListener.volume = volume;
+            }
+        }
+
+        [Test]
+        public void TheFieldOfViewIsChosenAppliedAndRememberedAndTheSprintAddsToIt()
+        {
+            bool had = PlayerPrefs.HasKey("set.fov"); float before = PlayerPrefs.GetFloat("set.fov", 55f), based = PlayerController.BaseFov;
+            PlayerPrefs.DeleteKey("set.fov");
+            var go = new GameObject("FovTest");
+            try
+            {
+                var player = go.AddComponent<PlayerController>(); player.Camera = go.AddComponent<Camera>();
+                float Seen() { player.Place(Vector3.zero, 0f, 0f); return player.Camera.fieldOfView; }
+                using var p = new Phone(2556, 1179, 393f, 59f, 21f);
+                SettingsScreen.Apply(null);
+                Assert.AreEqual(55f, Seen(), 1e-3f, "as it always was, until changed");
+                p.Hud.Settings.Open(); p.Settle();
+                var panel = p.Hud.transform.Find("Settings/SafeFrame/Panel");
+                Button wider = panel.Find("Wider").GetComponent<Button>(), narrower = panel.Find("Narrower").GetComponent<Button>();
+                wider.onClick.Invoke();
+                Assert.AreEqual(60f, Seen(), 1e-3f, "at once, with the settings still open");
+                Assert.AreEqual("60\u00B0", panel.Find("NarrowerValue").GetComponent<Text>().text);
+                for (int i = 0; i < 9; i++) wider.onClick.Invoke();
+                Assert.AreEqual(70f, Seen(), 1e-3f); Assert.AreEqual(70f, PlayerPrefs.GetFloat("set.fov"), 1e-3f);
+
+                PlayerController.BaseFov = 55f; SettingsScreen.Apply(null);
+                Assert.AreEqual(70f, Seen(), 1e-3f, "remembered at the next start");
+                typeof(PlayerController).GetField("sprint", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(player, 1f);
+                Assert.AreEqual(74f, Seen(), 1e-3f, "sprinting widens whatever was chosen");
+
+                for (int i = 0; i < 9; i++) narrower.onClick.Invoke();
+                Assert.AreEqual(50f, SettingsScreen.FieldOfView, 1e-3f);
+                PlayerPrefs.SetFloat("set.fov", 200f); SettingsScreen.Apply(null);
+                Assert.AreEqual(70f, PlayerController.BaseFov, 1e-3f, "a spoiled setting stays in range");
+            }
+            finally
+            {
+                if (had) PlayerPrefs.SetFloat("set.fov", before); else PlayerPrefs.DeleteKey("set.fov");
+                PlayerController.BaseFov = based; UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void WhatIsInTheHandsStaysAtTheSamePlaceOnScreenAtEveryFieldOfView([Values(50f, 60f, 70f)] float fov)
+        {
+            float based = PlayerController.BaseFov;
+            var go = new GameObject("HandTest");
+            try
+            {
+                var cam = go.AddComponent<Camera>(); cam.aspect = 2f;
+                Vector3 At(float f) { PlayerController.BaseFov = cam.fieldOfView = f; return cam.WorldToViewportPoint(go.transform.TransformPoint(CarryView.InView)); }
+                Vector3 usual = At(55f), now = At(fov);
+                Assert.AreEqual(usual.x, now.x, 1e-3f); Assert.AreEqual(usual.y, now.y, 1e-3f); Assert.AreEqual(usual.z, now.z, 1e-3f);
+            }
+            finally { PlayerController.BaseFov = based; UnityEngine.Object.DestroyImmediate(go); }
+        }
+
+        [Test]
+        public void NoTwoSwitchesInTheSettingsShareATap()
+        {
+            using var p = new Phone(1334, 750, 375f, 0f, 0f);
+            p.Hud.Settings.Open(); p.Settle();
+            var taps = p.Hud.transform.Find("Settings/SafeFrame/Panel").GetComponentsInChildren<Button>();
+            Rect Tap(Button b) { var hit = b.transform.Find("Hit"); return p.On((RectTransform)(hit != null ? hit : b.transform)); }
+            for (int i = 0; i < taps.Length; i++)
+                for (int j = i + 1; j < taps.Length; j++)
+                    Assert.IsFalse(Tap(taps[i]).Overlaps(Tap(taps[j])), $"{taps[i].name} and {taps[j].name}");
+        }
+
+        [Test]
         public void ATapBesideTheShopClosesIt()
         {
             using var p = new Phone(1334, 750, 375f, 0f, 0f);

@@ -147,6 +147,18 @@ namespace ShearSize.World
         }
 
         /// <summary>
+        /// 0 where the solid head rests on the end of the neck, 1 beyond it. No wool grows between
+        /// them: nobody could ever get at it (LandTests counts what is out of reach).
+        /// </summary>
+        static float PastHead(float x, float z)
+        {
+            if (x < 88f) return 1f;
+            float u = (x - 102f) / 12.1f, v = (z - 3f) / 12.5f;
+            if (x > 102f) u = 0f; // the neck ends under the head
+            return Smooth(Mathf.InverseLerp(0.95f, 1.05f, Mathf.Sqrt(u * u + v * v)));
+        }
+
+        /// <summary>
         /// Original wool depth: region depth, ±15% slow noise, and the fleece's own lumps:
         /// overlapping mounds about 9 m and 2.5 m across. With `fine`, also the 0.6 m ones,
         /// which only the cuttable grid can hold. The lumps average to nothing, so they
@@ -157,6 +169,8 @@ namespace ShearSize.World
             var region = RegionAt(x, z);
             float d = region == Region.Body ? BodyDepth(x, z) : BaseDepth(region);
             if (d <= 0f) return 0f;
+            float open = PastHead(x, z);
+            if (open <= 0f) return 0f;
             // Where the leg leaves the hoof ring, the ring's wool grows into the leg's (a ditch showed there).
             float toLeg = region == Region.HoofFringe ? RingToLeg(x, z) : 0f;
             d = Mathf.Lerp(d, BaseDepth(Region.LeftForeleg), toLeg);
@@ -167,7 +181,7 @@ namespace ShearSize.World
             // Soft edge where the fleece meets the meadow or the hoof.
             float edge = region == Region.Body ? Smooth(Mathf.Clamp01(Skin(x, z) / 4f)) // tucks under in a round hem: a steeper one pleats on the far body's grid
                        : region == Region.OtherLegs ? Smooth(Mathf.Clamp01(Skin(x, z) / 1.5f)) : EdgeFade(x, z);
-            return Mathf.Max(0f, w * edge);
+            return Mathf.Max(0f, w * edge * open);
         }
 
         /// <summary>Height of the fleece's lumps over wool `depth` metres deep, about zero on average.</summary>

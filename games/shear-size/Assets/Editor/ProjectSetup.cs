@@ -75,6 +75,8 @@ namespace ShearSize.EditorTools
             PlayerSettings.iOS.hideHomeButton = true;
             PlayerSettings.iOS.requiresFullScreen = true;
             PlayerSettings.SplashScreen.show = false;
+            // The player's own music or podcast keeps playing, and the silent switch silences the game.
+            PlayerSettings.muteOtherAudioSources = false;
             // App icon (tools/blender/icon.py): one 1024 px image, no alpha; Xcode gets every size from it.
             const string IconPath = "Assets/Art/AppIcon.png";
             if (AssetImporter.GetAtPath(IconPath) is TextureImporter iconImporter)
@@ -165,6 +167,7 @@ namespace ShearSize.EditorTools
             hoof.SetColor("_MudColor", new Color(0.080f, 0.057f, 0.035f).gamma);
             hoof.SetFloat("_Smoothness", 0.30f);
             ShaderMaterial("Grass", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Grass.shader")).enableInstancing = true;
+            ShaderMaterial("Water", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Water.shader"));
             ShaderMaterial("Prop", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Prop.shader"));
             ShaderMaterial("Coat", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Coat.shader"));
             // Same shader without the wood grain: the Baa-bots' plastic.
@@ -180,6 +183,9 @@ namespace ShearSize.EditorTools
             ShaderMaterial("HeadFuzz", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/HeadFuzz.shader"));
             ShaderMaterial("ChinGrass", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/ChinGrass.shader"));
             FleeceTexture("FaceHair", TextureWrapMode.Repeat); FleeceTexture("FaceFuzz", TextureWrapMode.Clamp);
+            // Walls, rocks and timber on the land, and everything there that has leaves (World/Scenery.cs).
+            ShaderMaterial("Scenery", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Scenery.shader"));
+            ShaderMaterial("Leaves", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Leaves.shader")).SetTexture("_Sheet", LeafSheet());
             LitMaterial(lit, "Wicker", new Color(0.54f, 0.42f, 0.24f), 0.15f);
             LitMaterial(lit, "Wood", new Color(0.42f, 0.35f, 0.27f), 0.1f);
             var tuft = ShaderMaterial("Tuft", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Tuft.shader"));
@@ -212,6 +218,27 @@ namespace ShearSize.EditorTools
             ti.wrapModeU = TextureWrapMode.Repeat; ti.wrapModeV = wrapV;
             ti.textureCompression = TextureImporterCompression.CompressedHQ;
             ti.SaveAndReimport();
+        }
+
+        /// <summary>The sheet of cut-out plants (tools/blender/leaves.py). Its small mips keep their cover, or hedges would go thin far off.</summary>
+        static Texture2D LeafSheet()
+        {
+            const string path = ResDir + "/Textures/Leaves.png";
+            if (!(AssetImporter.GetAtPath(path) is TextureImporter ti)) { Debug.LogWarning("[setup] missing texture Leaves"); return null; }
+            if (!ti.mipMapsPreserveCoverage || ti.textureShape != TextureImporterShape.Texture2D)
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.textureShape = TextureImporterShape.Texture2D;
+                ti.sRGBTexture = true;
+                ti.alphaSource = TextureImporterAlphaSource.FromInput;
+                ti.alphaIsTransparency = false; // the script has already spread the colours outward
+                ti.mipmapEnabled = true; ti.mipMapsPreserveCoverage = true; ti.alphaTestReferenceValue = 0.45f;
+                ti.anisoLevel = 2;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                ti.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
         const string MeadowDir = "Assets/ThirdParty/Meadow";
