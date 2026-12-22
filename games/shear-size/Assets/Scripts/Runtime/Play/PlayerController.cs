@@ -6,8 +6,9 @@ namespace ShearSize.Play
 {
     /// <summary>
     /// Height-field walking (feel spec 1): gravity straight down, the camera always
-    /// world-up, feet at skin + 35% of the wool so the player wades. One-thumb mode
-    /// turns with the stick; a second thumb looking turns the stick into strafe.
+    /// world-up. The wool is solid: you stand on top of what is left of it and sink as it is cut.
+    /// Its steep sides stop you; push on and you climb up them, so no pit you cut can hold you.
+    /// One-thumb mode turns with the stick; a second thumb looking turns the stick into strafe.
     /// </summary>
     public sealed class PlayerController : MonoBehaviour
     {
@@ -52,7 +53,7 @@ namespace ShearSize.Play
         Vector3 velocity;
         float eye = EyeHeight, feetY, strafeBlend = 1f, bobPhase, fullStick, sprint;
         Vector2 lookSmooth;
-        float kick, kickVel, fovKick, shake;
+        float kick, kickVel, fovKick, shake, fall, hold;
 
         /// <summary>Critique v1, P3: a 0.5° pitch kick per snip that recovers in about 90 ms.</summary>
         public void Kick(float degrees, float fov = 0f) { kick += degrees; fovKick = Mathf.Max(fovKick, fov); }
@@ -70,17 +71,68 @@ namespace ShearSize.Play
             Apply();
         }
 
-        public float GroundHeight(float x, float z) =>
-            Cover != null ? Mathf.Max(FleeceGround(x, z), Cover.Height(x, z)) : FleeceGround(x, z);
+        public const float SinkIn = 0.05f;     // the boots press the locks down this far
+        const float Foot = 0.22f, Rim = 0.25f; // a foot over the edge of a cut still holds
+        const float StepUp = 0.55f;            // higher than this is a wall, not a step
+        const float Arm = 0.65f, Below = 0.2f; // wool that reaches the eyes stays this far off
+        const float ClimbSpeed = 2.2f;
+
+        /// <summary>Where feet stand at (x, z): the wool's top, evened out over a stride so a ragged cut is no staircase.</summary>
+        public float GroundHeight(float x, float z)
+        {
+            float sum = 0f;
+            for (int i = 0; i < 8; i++) sum += Surface(x + Ring[i].x * 0.32f, z + Ring[i].y * 0.32f);
+            return Mathf.Max((sum + 2f * Surface(x, z)) * 0.1f, Top(x, z, Foot) - Rim);
+        }
+
+        static readonly Vector2[] Ring = MakeRing();
+        static Vector2[] MakeRing() { var r = new Vector2[8]; for (int i = 0; i < 8; i++) r[i] = new Vector2(Mathf.Cos(i * Mathf.PI / 4f), Mathf.Sin(i * Mathf.PI / 4f)); return r; }
+
+        /// <summary>How far the camera is above the wool under and beside it; below 0 it would be inside.</summary>
+        public float EyeRoom() { var c = Camera.transform.position; return c.y - Top(c.x, c.z, 0.3f); }
+
+        /// <summary>The highest surface within r of (x, z).</summary>
+        float Top(float x, float z, float r)
+        {
+            float top = Surface(x, z);
+            for (int i = 0; i < 8; i++) top = Mathf.Max(top, Surface(x + Ring[i].x * r, z + Ring[i].y * r));
+            return top;
+        }
+
+        float Surface(float x, float z) => Cover != null ? Mathf.Max(FleeceGround(x, z), Cover.Height(x, z)) : FleeceGround(x, z);
+
+        /// <summary>How much too high the wool stands at a spot to walk there from the height the feet are at; 0 or less is a free way.</summary>
+        float TooHigh(Vector2 p) => Mathf.Max(Top(p.x, p.y, Foot) - feetY - StepUp, Top(p.x, p.y, Arm) - feetY - eye + Below);
+
+        /// <summary>
+        /// The step from `was` to `now`, as far as the wool allows: along its face if it is too steep.
+        /// `climb` is how far the feet must still rise before the way is free.
+        /// </summary>
+        Vector2 AgainstWool(Vector2 was, Vector2 now, out float climb)
+        {
+            climb = 0f;
+            if ((now - was).sqrMagnitude < 1e-10f) return now;
+            float here = Mathf.Max(0f, TooHigh(was)) + 1e-3f, there = TooHigh(now);
+            if (there <= here) return now; // free, or no worse than where you already are
+            climb = there;
+            const float e = 0.3f;
+            var up = new Vector2(Surface(now.x + e, now.y) - Surface(now.x - e, now.y), Surface(now.x, now.y + e) - Surface(now.x, now.y - e));
+            if (up.sqrMagnitude < 1e-6f) return was;
+            up.Normalize();
+            var d = now - was; float into = Vector2.Dot(d, up);
+            if (into <= 0f) return was;
+            var slid = was + d - up * into;
+            return TooHigh(slid) <= here ? slid : was;
+        }
 
         /// <summary>The sweater lies over the sheep at (x, z): nothing there can be reached or shorn.</summary>
-        public bool UnderKnit(float x, float z) => Cover != null && Cover.Height(x, z) > FleeceGround(x, z);
+        public bool UnderKnit(float x, float z) => Cover != null && Cover.Height(x, z) > Land.Height(x, z) + SheepShape.Skin(x, z) + 0.35f * WoolUnderfoot(x, z);
 
         float FleeceGround(float x, float z)
         {
             if (Field != null && Field.Contains(x, z))
-                return Land.Height(x, z) + Field.SkinHeight(x, z) + 0.35f * Field.WoolDepth(x, z);
-            return Land.Height(x, z) + SheepShape.Skin(x, z) + 0.35f * WoolUnderfoot(x, z);
+                return Land.Height(x, z) + Field.SkinHeight(x, z) + Mathf.Max(0f, Field.WoolDepth(x, z) - SinkIn);
+            return Land.Height(x, z) + SheepShape.Skin(x, z) + Mathf.Max(0f, WoolUnderfoot(x, z) - SinkIn);
         }
 
         public float WoolUnderfoot(float x, float z) =>
@@ -116,12 +168,26 @@ namespace ShearSize.Play
             velocity = Vector3.MoveTowards(velocity, wish, speed * accel * dt);
             var was = new Vector2(Feet.x, Feet.z);
             var now = Solids.Move(was, was + new Vector2(velocity.x, velocity.z) * dt, Radius);
+            now = AgainstWool(was, now, out float climb);
             Feet.x = now.x; Feet.z = now.y;
             // Pressed against something, you are as slow as you look: no head bob and no sprint on the spot.
             if (dt > 0f) velocity = Vector3.ClampMagnitude(velocity, Mathf.Max(0.6f, (now - was).magnitude / dt * 1.05f));
 
             float target = GroundHeight(Feet.x, Feet.z);
-            feetY = Mathf.Lerp(feetY, target, 1f - Mathf.Exp(-dt * 2f * Mathf.PI * 10f)); // 10 Hz low-pass
+            float run = (now - was).magnitude, soft = Mathf.Lerp(feetY, target, 1f - Mathf.Exp(-dt * 2f * Mathf.PI * 10f)); // 10 Hz low-pass
+            if (climb > 0f && move.sqrMagnitude > 0.1f)
+            {
+                feetY = Mathf.Max(feetY + Mathf.Min(climb + 0.02f, ClimbSpeed * dt), Mathf.Min(soft, feetY + ClimbSpeed * dt)); // up the face, hand over hand
+                fall = 0f; hold = 0.15f;
+            }
+            else if (soft >= feetY) { feetY = Mathf.Min(soft, feetY + 2.2f * run + 2.5f * dt); fall = 0f; } // a step is a step, not a jump
+            else
+            {
+                // As fast as the slope under a walker, or falling off an edge.
+                hold = Mathf.Max(0f, hold - dt);
+                fall = hold > 0f ? 0f : fall + 12f * dt;
+                feetY = Mathf.Max(soft, feetY - 2.2f * run - (hold > 0f ? 0f : (1f + fall) * dt));
+            }
             Feet.y = feetY;
 
             eye = Mathf.MoveTowards(eye, StoopTarget, dt * 8f * Mathf.Abs(StoopTarget - eye) + dt * 0.2f);
@@ -139,7 +205,9 @@ namespace ShearSize.Play
             float t = Time.time * 20f * Mathf.PI * 2f;
             float sx = shake * 0.15f * Mathf.Sin(t), sy = shake * 0.15f * Mathf.Sin(t * 1.37f + 1f);
             Camera.fieldOfView = BaseFov + fovKick + 4f * sprint;
-            Camera.transform.position = Feet + Vector3.up * (eye + bob);
+            var at = Feet + Vector3.up * (eye + bob);
+            at.y = Mathf.Max(at.y, Top(at.x, at.z, 0.3f) + 0.4f); // whatever moved the feet, never inside the fleece
+            Camera.transform.position = at;
             Camera.transform.rotation = Quaternion.Euler(-Pitch + kick + sy, Yaw + sx, 0f);
         }
     }

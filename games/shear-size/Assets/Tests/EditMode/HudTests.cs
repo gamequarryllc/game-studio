@@ -44,6 +44,20 @@ namespace ShearSize.Tests
         }
 
         [Test]
+        public void TheBasketMarkerKeepsOffTheButtons()
+        {
+            var screen = new Vector2(844f, 390f);
+            var rects = new[] { new Rect(740f, 12f, 88f, 72f), new Rect(302f, 12f, 240f, 34f), new Rect(764f, 312f, 64f, 64f), new Rect(618f, 242f, 210f, 60f), new Rect(94f, 54f, 112f, 112f), new Rect(16f, 336f, 160f, 40f) };
+            for (float x = 40f; x <= 804f; x += 12f) for (float y = 40f; y <= 350f; y += 10f)
+            {
+                var at = ShearSize.UI.Hud.ClearOf(new Vector2(x, y), 38f, rects, screen);
+                foreach (var r in rects) Assert.IsFalse(new Rect(at.x - 37f, at.y - 37f, 74f, 74f).Overlaps(r), $"({x}, {y}) went to {at}, on {r}");
+                Assert.That(at.x, Is.InRange(37.8f, 806.2f)); Assert.That(at.y, Is.InRange(37.8f, 352.2f));
+            }
+            Assert.AreEqual(new Vector2(420f, 200f), ShearSize.UI.Hud.ClearOf(new Vector2(420f, 200f), 38f, rects, screen), "left alone where it is clear");
+        }
+
+        [Test]
         public void InViewTheMarkerSitsOnTheBasket()
         {
             Assert.IsFalse(Marker(0f, 0f, out var at, out _));

@@ -115,7 +115,7 @@ namespace ShearSize.Play
                 // Auto-stoop toward low wool; stand only once nothing has been in reach
                 // for 0.4 s and nothing was cut for 0.4 s (so a flickering target doesn't bob).
                 if (HasTarget)
-                    Player.StoopTarget = Mathf.Clamp(Target.y - Player.Feet.y + 0.75f, 1.0f, PlayerController.EyeHeight);
+                    Player.StoopTarget = Mathf.Clamp(Target.y - Player.Feet.y + 0.75f, ToolIndex >= 3 ? 1.35f : 1.0f, PlayerController.EyeHeight);
                 else if (sinceCut > 0.4f && sinceTarget > 0.4f)
                     Player.StoopTarget = PlayerController.EyeHeight;
             }
@@ -248,7 +248,7 @@ namespace ShearSize.Play
         /// <summary>Marches the ray over the height field in 2 cm steps.</summary>
         /// <summary>
         /// A generous cut cone (critique v1, P8): when the reticle misses, look up to 20°
-        /// around it, below first, and take the nearest wool.
+        /// around it and 28° below (60° for stripe tools), below first, and take the nearest wool.
         /// </summary>
         bool ProbeCone(out Vector3 best)
         {
@@ -258,6 +258,7 @@ namespace ShearSize.Play
             float bestD = float.MaxValue;
             foreach (var deg in ConeOffsets)
             {
+                if (deg.y < InPicture && Tool.Kind == CutKind.Snip) continue;
                 var dir = Quaternion.AngleAxis(deg.x, cam.up) * Quaternion.AngleAxis(-deg.y, cam.right) * centre.direction;
                 if (Probe(new Ray(centre.origin, dir), out var h))
                 {
@@ -272,7 +273,11 @@ namespace ShearSize.Play
         {
             new Vector2(0, -8), new Vector2(0, -15), new Vector2(-8, -6), new Vector2(8, -6),
             new Vector2(-12, 0), new Vector2(12, 0), new Vector2(0, 8), new Vector2(-14, -14), new Vector2(14, -14), new Vector2(0, -20),
+            // Standing on the fleece, the wool is underfoot and not at eye level. Scissors cut what is in
+            // the picture; a machine that is walked or driven along also cuts what is just below it.
+            new Vector2(0, -28), new Vector2(0, -36), new Vector2(0, -45), new Vector2(0, -60),
         };
+        const float InPicture = -30f;
 
         public bool Probe(Ray ray, out Vector3 hit)
         {
