@@ -9,6 +9,7 @@ Shader "ShearSize/Glove"
         _Exposure ("Exposure", Range(0, 1)) = 0.5
         _Sheen ("Leather sheen", Range(0, 1)) = 0.14
         _Grain ("Grain", Range(0, 1)) = 0.2
+        _Relief ("Grain relief", Range(0, 2)) = 0.5
     }
     SubShader
     {
@@ -27,6 +28,7 @@ Shader "ShearSize/Glove"
                 float _Exposure;
                 float _Sheen;
                 float _Grain;
+                float _Relief;
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 color : COLOR; };
@@ -55,12 +57,17 @@ Shader "ShearSize/Glove"
             half4 frag(Varyings i) : SV_Target
             {
                 float3 n = normalize(i.normalWS);
+                // Pebbled leather, or the weave of the sleeve: the grain tilts the surface.
+                float3 q = i.positionOS * 760.0;
+                float g0 = FleeceNoise3(q);
+                float3 slope = float3(FleeceNoise3(q + float3(0.6, 0, 0)), FleeceNoise3(q + float3(0, 0.6, 0)), FleeceNoise3(q + float3(0, 0, 0.6))) - g0;
+                float near = saturate(1.0 - fwidth(q.x + q.y + q.z) * 0.35);   // gone before it can shimmer
+                n = normalize(n - TransformObjectToWorldDir(slope, false) * _Relief * near);
                 float3 V = normalize(GetWorldSpaceViewDir(i.positionWS));
                 // Squaring is a cheap sRGB decode. The evening sun and exposure lift colours by
                 // over a stop (see Tool.shader), so the leather is held back to stay tan.
                 float3 albedo = i.color.rgb * i.color.rgb * _Exposure;
-                // Leather grain and scuffs, about 2 mm across in the model's own metres.
-                float grain = FleeceNoise3(i.positionOS * 520.0);
+                float grain = lerp(0.4, g0, near);
                 albedo *= 1.0 - _Grain * (grain - 0.4);
 
                 Light L = GetMainLight();

@@ -1,18 +1,14 @@
 """The gloved right hand that holds each hand tool (tools 0-4) in first person.
 
-Run headless:  python3 hand.py [out-dir]     (default: Assets/Resources/Models)
-A worn tan leather work glove with darker seams, a flared cuff and a dark sleeve that runs
-off the bottom of the screen. One procedural hand, posed once per tool and written in that
-tool's model space (tools.py: metres, Blender axes, pivot at the origin, scissors OPEN as
-ToolView rests them), so ToolView parents the parts to the tool's holder with no offset:
-  Hand<Tool>P   palm, cuff, sleeve and whatever does not move
-  Hand<Tool>F   the fingers that ride on one blade     (scissors and shears only)
-  Hand<Tool>T   the thumb that rides on the other      (scissors only)
-ToolView moves F and T with the blades: each part turns about a hinge (knuckles, thumb
-base) so that one tracked point stays on its blade. The hinges and tracked points are
-printed as C# at the end; paste them into ToolView's HandFollow, HandPoint and HandHinge.
-Vertex colour is the glove's own colour (sRGB) for Glove.shader; alpha is leather sheen
-(0 = cloth sleeve).
+Run in Blender:  blender --background --factory-startup --python hand.py -- [Tool ...] [out-dir]
+A worn cowhide driver's glove, matched to photographs. One hand, posed once per tool and
+written in that tool's model space (tools.py: metres, Blender axes, pivot at the origin,
+scissors OPEN as ToolView rests them), so ToolView hangs it on the tool's holder:
+  Hand<Tool>.bytes      the glove, blades open (or simply holding the tool)
+  Hand<Tool>Shut.bytes  the same vertices with the blades shut (scissors and shears), which
+                        ToolView blends to as they close, so the leather bends with the fingers
+This file holds the skeleton and the grips; gloveskin.py makes the leather.
+Vertex colour is the glove's own colour (sRGB); alpha is leather sheen (0 = cloth sleeve).
 The hand frame: origin at the wrist, +Y to the fingertips, +Z out of the back of the
 hand, thumb on -X.
 """
@@ -20,9 +16,8 @@ import math, os, sys, json
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-TAN = np.array([0.78, 0.57, 0.29]); SEAM = np.array([0.27, 0.16, 0.08]); CUFF = np.array([0.72, 0.64, 0.49])
-HEM = np.array([0.27, 0.17, 0.10]); CLOTH = np.array([0.15, 0.17, 0.20]); GRIME = np.array([0.43, 0.33, 0.24])
-OPEN = 14.0   # degrees each scissor half swings open (ToolView.Open)
+OPEN = 14.0   # degrees each scissor half swings open (ToolView.OpenAngle)
+HELD = None   # set while solving the shut pose: the hand stays where the open pose put it
 
 
 # --- small maths ---------------------------------------------------------------------
@@ -46,42 +41,7 @@ def blade(p, side):
     """A point on half A (side +1) or B (-1) of a closed scissor model, moved to the open pose."""
     a = math.radians(OPEN * side); c, s = math.cos(a), math.sin(a)
     return np.array([p[0] * c + p[1] * s, -p[0] * s + p[1] * c, p[2] if len(p) > 2 else 0.0])
-def noise(p):
-    return 0.5 + 0.5 * math.sin(p[0] * 311.0 + math.sin(p[1] * 173.0) * 2.1 + p[2] * 257.0) * math.sin(p[1] * 419.0 + p[2] * 97.0 + 1.3)
-
-
-class Mesh:
-    def __init__(self): self.pos = []; self.col = []; self.tris = []
-    def ring(self, pts, cols):
-        i = len(self.pos); self.pos += [tuple(p) for p in pts]; self.col += [tuple(c) for c in cols]; return list(range(i, i + len(pts)))
-    def join(self, a, b):
-        n = len(a)
-        for k in range(n):
-            j = (k + 1) % n
-            if len(b) == 1: self.tris.append((a[k], a[j], b[0]))
-            else: self.tris += [(a[k], a[j], b[j]), (a[k], b[j], b[k])]
-    def loft(self, rings, cap0=False, cap1=True):
-        """rings: [(points, colours)]. A one-point ring is a pole."""
-        ids = [self.ring(*r) for r in rings]
-        for a, b in zip(ids, ids[1:]): self.join(a, b)
-        if cap0: self.join(list(reversed(ids[0])), self.ring([np.mean(rings[0][0], axis=0)], [rings[0][1][0]]))
-        return ids
-    def normals(self):
-        p = np.array(self.pos); n = np.zeros_like(p)
-        for a, b, c in self.tris:
-            fn = np.cross(p[b] - p[a], p[c] - p[a]); n[a] += fn; n[b] += fn; n[c] += fn
-        ln = np.linalg.norm(n, axis=1, keepdims=True)
-        return n / np.maximum(ln, 1e-12)
-
-
-def shade(base, p, k=1.0, sheen=1.0):
-    c = np.asarray(base) * k * (0.93 + 0.12 * noise(p))
-    return (c[0], c[1], c[2], sheen)
-
-
 # --- fingers ---------------------------------------------------------------------------
-
-ANG = [math.radians(a) for a in (0, 17, 52, 90, 128, 163, 180, 197, 232, 270, 308, 343)]   # 0 and 180 are the side seams
 
 def chain(F0, lens, r, flex, taper=0.86, bury=0.014):
     """Walks a finger from its knuckle frame. flex: degrees of curl at each joint (toward
@@ -90,8 +50,8 @@ def chain(F0, lens, r, flex, taper=0.86, bury=0.014):
     st.append((F @ T(0, -bury, 0), r, 0.0, 0.0, 0))
     n = len(lens); arcs = []
     for i in range(n):
-        th = flex[i]; k = max(1, int(math.ceil(abs(th) / 30.0))) if abs(th) > 1 else 0
-        arcs.append((th, k, (r * 0.9) * math.tan(math.radians(abs(th)) / (2 * k)) if k else 0.0))
+        th = flex[i]; k = 3      # always the same count, so the open and shut poses match station for station
+        arcs.append((th, k, (r * 0.9) * math.tan(math.radians(abs(th)) / (2 * k))))
     for i in range(n):
         th, k, d = arcs[i]; rr = r * (1 - (1 - taper) * done / total)
         if k == 0: st.append((F.copy(), rr * 1.03, 0.0, done / total, i))
@@ -106,35 +66,6 @@ def chain(F0, lens, r, flex, taper=0.86, bury=0.014):
             rr = r * (1 - (1 - taper) * done / total)
             st.append((F.copy(), rr, 0.0, done / total, i))
     return st
-
-def centre(st): return [s[0][:3, 3] for s in st]
-
-def finger_mesh(mesh, st, flat=0.92, tip_wear=0.8, colour=TAN):
-    rings = []
-    for F, r, crease, u, bone in st:
-        pts, cols = [], []
-        for k, a in enumerate(ANG):
-            seam = k in (0, 6); palmar = k >= 7
-            rr = r * (1.05 if seam else 1.0)
-            p = xf(F, (rr * math.cos(a), 0, rr * flat * math.sin(a)))
-            kk = 1.0
-            if palmar: kk *= 0.9 - 0.3 * crease * (1.0 if k in (8, 9, 10) else 0.4)
-            elif k in (2, 3, 4): kk *= 1.0 + 0.06 * crease      # stretched pale over the knuckle
-            if u > 0.82: kk *= tip_wear + (1 - tip_wear) * (1 - (u - 0.82) / 0.18)
-            kk *= 0.66 + 0.34 * min(1.0, u / 0.16)               # darker where it is sewn to the palm
-            base = SEAM if seam else (colour * 0.7 + GRIME * 0.3 if palmar else colour)
-            pts.append(p); cols.append(shade(base, p, kk))
-        rings.append((pts, cols))
-    F, r = st[-1][0], st[-1][1]
-    for ph in (38, 66):
-        s, c = math.sin(math.radians(ph)), math.cos(math.radians(ph)); pts, cols = [], []
-        for k, a in enumerate(ANG):
-            p = xf(F, (r * c * math.cos(a), r * s, r * flat * c * math.sin(a)))
-            pts.append(p); cols.append(shade(SEAM if k in (0, 6) else colour * 0.75 + GRIME * 0.25, p, tip_wear))
-        rings.append((pts, cols))
-    p = xf(F, (0, r * 0.98, 0)); rings.append(([p], [shade(SEAM, p, 1.0)]))
-    mesh.loft(rings, cap0=True)
-
 
 def fit(x0, lo, hi, cost, steps=(20, 10, 5, 2.5, 1.0), rounds=3):
     x = list(x0); best = cost(x)
@@ -160,28 +91,12 @@ def surface(p, caps):
 # --- the hand ---------------------------------------------------------------------------
 
 FINGERS = {  # knuckle (hand frame), bone lengths, glove radius
-    "index":  ((-0.0325, 0.094, 0.000), (0.046, 0.027, 0.024), 0.0112),
-    "middle": ((-0.0105, 0.100, 0.002), (0.050, 0.031, 0.025), 0.0115),
-    "ring":   (( 0.0115, 0.096, 0.000), (0.046, 0.029, 0.025), 0.0108),
-    "pinky":  (( 0.0320, 0.086, -0.003), (0.037, 0.022, 0.023), 0.0098),
+    "index":  ((-0.0325, 0.094, 0.000), (0.046, 0.027, 0.024), 0.0123),
+    "middle": ((-0.0105, 0.100, 0.002), (0.050, 0.031, 0.025), 0.0126),
+    "ring":   (( 0.0115, 0.096, 0.000), (0.046, 0.029, 0.025), 0.0121),
+    "pinky":  (( 0.0320, 0.086, -0.003), (0.037, 0.022, 0.023), 0.0110),
 }
 THUMB = ((-0.027, 0.024, -0.010), (0.044, 0.034, 0.030), 0.0150)
-PALM = [(-0.014, 0.0300, 0.0205), (0.0, 0.0315, 0.0210), (0.02, 0.0375, 0.0200), (0.045, 0.0435, 0.0188), (0.07, 0.0462, 0.0178),
-        (0.09, 0.0468, 0.0168), (0.102, 0.0452, 0.0142), (0.110, 0.0405, 0.0092)]
-PALM_N = 22
-
-def palm_point(a, y, w, t, slant=1.0):
-    c, s = math.cos(a), math.sin(a); e = 0.72
-    x = w * math.copysign(abs(c) ** e, c); z = t * math.copysign(abs(s) ** e, s)
-    k = min(1.0, max(0.0, y / 0.09))
-    yy = y - 0.115 * x * k * slant + 0.006 * k * (1 - min(1.0, (x / w) ** 2))   # the knuckle line slants back toward the little finger and arches
-    # the ball of the thumb and the heel of the hand
-    g = math.exp(-(((x + 0.028) / 0.02) ** 2 + ((y - 0.035) / 0.03) ** 2))
-    h = math.exp(-(((x - 0.028) / 0.018) ** 2 + ((y - 0.03) / 0.03) ** 2))
-    if z < 0: z -= 0.011 * g + 0.005 * h
-    x -= 0.006 * g * (1 if z < 0.005 else 0.3)
-    return np.array([x, yy, z])
-
 def finger_frame(H, name, spread=0.0):
     k, lens, r = FINGERS[name]
     return H @ T(*k) @ Rz(spread)
@@ -189,103 +104,6 @@ def finger_frame(H, name, spread=0.0):
 def thumb_frame(H, a, b, c):
     """a swings the thumb out to the side, b drops it under the palm, c rolls it to face the fingers."""
     return H @ T(*THUMB[0]) @ Rz(a) @ Rx(-b) @ Ry(c)
-
-
-def build(H, pose, parts):
-    """pose: {finger: (spread, f1, f2, f3)}, thumb: (a, b, c, f1, f2), forearm: direction
-    to the elbow (model axes), sleeve: metres. parts: {finger or 'thumb': 'F' or 'T'}.
-    Returns {part: Mesh}."""
-    out = {}
-    def M(k):
-        k = parts.get(k, "P")
-        if k not in out: out[k] = Mesh()
-        return out[k]
-    for name, (k, lens, r) in FINGERS.items():
-        sp, f1, f2, f3 = pose[name]
-        finger_mesh(M(name), chain(finger_frame(H, name, sp), lens, r, (f1, f2, f3)))
-    a, b, c, f1, f2 = pose["thumb"]
-    finger_mesh(M("thumb"), chain(thumb_frame(H, a, b, c), THUMB[1], THUMB[2], (0, f1, f2), taper=0.78, bury=0.006), flat=0.9)
-
-    m = M("palm")
-    rings = []
-    for y, w, t in PALM:
-        pts, cols = [], []
-        for k in range(PALM_N):
-            al = 2 * math.pi * k / PALM_N; q = palm_point(al, y, w, t); p = xf(H, q)
-            back = math.sin(al) > 0.15
-            kk = 1.0 if back else 0.86
-            if y > 0.1: kk *= 0.8                      # the seam where the fingers are sewn on
-            if y < 0.004: kk *= 0.8
-            pts.append(p); cols.append(shade(TAN if back else TAN * 0.65 + GRIME * 0.35, p, kk))
-        rings.append((pts, cols))
-    p = xf(H, (0, 0.1135, 0)); rings.append(([p], [shade(SEAM, p)]))
-    m.loft(rings, cap0=True)
-    # three stitched darts on the back of the hand, and a welt across the knuckles
-    for al, y0, y1 in ((62, 0.03, 0.088), (90, 0.026, 0.092), (118, 0.03, 0.088)):
-        pts = []
-        for i in range(6):
-            y = y0 + (y1 - y0) * i / 5
-            w, t = np.interp(y, [s[0] for s in PALM], [s[1] for s in PALM]), np.interp(y, [s[0] for s in PALM], [s[2] for s in PALM])
-            pts.append(xf(H, palm_point(math.radians(al), y, w, t) + np.array([0, 0, 0.0006])))
-        welt(m, pts, 0.0011, H[:3, 2])
-    pts = []
-    for i in range(9):                                  # the strap across the knuckles
-        al = math.radians(28 + 124 * i / 8); y = 0.079
-        w, t = np.interp(y, [s[0] for s in PALM], [s[1] for s in PALM]), np.interp(y, [s[0] for s in PALM], [s[2] for s in PALM])
-        pts.append(xf(H, palm_point(al, y, w, t) * np.array([1.012, 1, 1.03])))
-    welt(m, pts, 0.0042, None, H[:3, 1])
-    # cuff: gathered at the wrist, flaring to a bound hem; then the sleeve
-    f = unit(pose["forearm"]); d0 = -H[:3, 1]; e1 = H[:3, 0].copy(); p = xf(H, (0, 0.014, 0)); path = []
-    stations = [0.0, 0.012, 0.022, 0.032, 0.044, 0.058, 0.074, 0.090, 0.104]
-    rad = [(0.0385, 0.0232), (0.0362, 0.0236), (0.0346, 0.0240), (0.0340, 0.0246), (0.0346, 0.0262), (0.0358, 0.0284), (0.0376, 0.0306), (0.0392, 0.0324), (0.0402, 0.0334)]
-    s_prev = 0.0; frames = []
-    for s in stations:
-        t = min(1.0, s / 0.036); t = t * t * (3 - 2 * t)
-        d = unit(d0 * (1 - t) + f * t)
-        p = p + d * (s - s_prev); s_prev = s
-        e1 = unit(e1 - d * np.dot(e1, d)); e2 = np.cross(d, e1)
-        frames.append((p.copy(), d.copy(), e1.copy(), e2.copy()))
-    NC = 16
-    def cring(fr, rx, rz, colour, k=1.0, sheen=1.0, n=NC):
-        pts, cols = [], []
-        for i in range(n):
-            al = 2 * math.pi * i / n
-            q = fr[0] + fr[2] * (rx * math.cos(al)) + fr[3] * (rz * math.sin(al))
-            seam = (i == 0) and sheen > 0
-            pts.append(q); cols.append(shade(SEAM if seam else colour, q, k, sheen))
-        return pts, cols
-    rings = []
-    for i, (fr, (rx, rz)) in enumerate(zip(frames, rad)):
-        gathered = i in (2, 3)
-        rings.append(cring(fr, rx, rz, TAN * 0.9 if i < 2 else SEAM * 1.5 if gathered else CUFF, 0.85 if gathered else 1.0, 1.0 if i < 4 else 0.35))
-    end = frames[-1]; rx, rz = rad[-1]
-    def at(ds): return (end[0] + end[1] * ds, end[1], end[2], end[3])
-    rings.append(cring(at(0.002), rx + 0.0022, rz + 0.0022, HEM))
-    rings.append(cring(at(0.009), rx + 0.0022, rz + 0.0022, HEM))
-    rings.append(cring(at(0.011), rx - 0.001, rz - 0.001, HEM, 0.8))
-    rings.append(cring(at(0.004), rx - 0.006, rz - 0.006, HEM, 0.45))
-    m.loft(rings, cap0=False)
-    wf = frames[3]
-    def ats(ds): return (wf[0] + f * ds, f, end[2], end[3])
-    L = pose.get("sleeve", 0.42)
-    rings = [cring(ats(0.0), 0.029, 0.023, CLOTH, 0.7, 0.0, 12), cring(ats(0.07), 0.0335, 0.028, CLOTH, 0.8, 0.0, 12),
-             cring(ats(0.07 + L * 0.5), 0.0365, 0.032, CLOTH, 1.0, 0.0, 12), cring(ats(0.07 + L), 0.040, 0.036, CLOTH, 1.0, 0.0, 12)]
-    ids = m.loft(rings, cap0=True)
-    q = wf[0] + f * (0.07 + L); m.join(ids[-1], m.ring([q], [shade(CLOTH, q, 1.0, 0.0)]))
-    elbow = wf[0] + f * (0.07 + L)
-    return out, elbow
-
-def welt(mesh, pts, r, up, side=None):
-    """A raised seam along pts. With side given it is a flat strap r wide to each side."""
-    rings = []
-    for i, p in enumerate(pts):
-        d = unit(pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)])
-        if side is not None: s = unit(side - d * np.dot(side, d)); u = np.cross(s, d); thick = 0.0014 / r
-        else: s = unit(np.cross(d, up)); u = np.cross(s, d); thick = 1.0
-        rr = r * (0.4 if i in (0, len(pts) - 1) and side is None else 1.0)
-        ring = [p + s * rr * 1.5, p + u * rr * thick, p - s * rr * 1.5, p - u * rr * 0.2 * thick]
-        rings.append((ring, [shade(SEAM, q, 1.0) for q in ring]))
-    mesh.loft(rings)
 
 
 # --- grips ------------------------------------------------------------------------------
@@ -339,6 +157,7 @@ def ellipse_caps(c, rx, ry, r, side, n=14):
 
 def seat(Hr, q, target):
     """Moves a hand frame (rotation only) so its point q lands on target."""
+    if HELD is not None: return HELD
     H = Hr.copy(); H[:3, 3] = 0; H[:3, 3] = np.asarray(target, float) - H[:3, :3] @ np.asarray(q, float); return H
 
 def forearm(H, ulnar=0.0, extend=0.0):
@@ -382,7 +201,7 @@ def clippers():
         return thumb_reach(H, np.array([-0.012, -0.072, 0.019 + R + 0.008]), np.array([0, 1, 0]), (30, 30, 40, 15, 20), caps=caps, hug=0.5)
     H, pose = barrel_grip((0, -0.13, 0.019), R, 42, 28, thumb=thumb, caps=caps, ulnar=28, extend=14)
     pose["forearm"] = unit(pose["forearm"] + 0.4 * from_camera("Clippers", (0, -1, 0)))
-    return H, pose, {}, {}
+    return H, pose
 
 
 def trimmer():
@@ -395,7 +214,7 @@ def trimmer():
     pose = {n: wrap(H, n, caps, (70, 80, 50)) for n in FINGERS}
     pose["thumb"] = thumb_reach(H, np.array([0.0, -0.012, 0.118]), np.array([0.3, 1, 0]), (20, 60, 40, 30, 30), caps=caps, hug=0.5)
     pose["forearm"] = from_camera("Trimmer", (0.42, -0.62, -0.66))
-    return H, pose, {}, {}
+    return H, pose
 
 
 def loops(cA, rA, cB, rB, tube):
@@ -408,7 +227,8 @@ def kitchen():
     capsA, capsB = loops(cA, (0.0156, 0.0196), cB, (0.0186, 0.0321), 0.0048)
     oA = blade(cA, 1); oB = blade(cB, -1); axis = blade((0, 1, 0), -1)        # the long loop's long axis
     caps = capsA + capsB + [(blade((0.004, -0.02, 0), -1), blade((0.012, -0.045, 0), -1), 0.006)]
-    H = frame((0, 0, 0), (axis[1], -axis[0], 0), (0, 0, 1)) @ Rx(-24)
+    across = np.array([axis[1], -axis[0], 0])
+    H = frame((0, 0, 0), across * 0.84 + axis * 0.54, (0, 0, 1)) @ Rx(-24)        # slanted, so the arm comes in from the lower right
     mid = oB + axis * 0.0115 + np.array([0, 0, 0.004]); rng = oB - axis * 0.0118 + np.array([0, 0, 0.004])
     H = seat(H, FINGERS["middle"][0], mid - H[:3, 1] * 0.047 + np.array([0, 0, 0.026]))
     down = unit((0.25, 0, -1))
@@ -417,8 +237,7 @@ def kitchen():
     pose["pinky"] = wrap(H, "pinky", caps, (30, 60, 40), spread=-3)
     pose["thumb"] = thumb_reach(H, oA + np.array([0, 0, -0.006]), unit((0.3, 0, -1)), (10, 50, 30, 20, 40), caps=capsA, w_dir=0.0002)
     pose["forearm"] = forearm(H, 26, 14)
-    k = np.mean([xf(H, FINGERS[n][0]) for n in FINGERS], axis=0)
-    return H, pose, {n: "F" for n in FINGERS} | {"thumb": "T"}, {"F": ("B", oB, k), "T": ("A", oA, xf(H, THUMB[0]))}
+    return H, pose
 
 
 def nail():
@@ -427,9 +246,9 @@ def nail():
     cA = (-0.0138, -0.0375, 0.0012); cB = (0.0138, -0.0375, -0.0012)
     capsA, capsB = loops(cA, (0.011, 0.0094), cB, (0.011, 0.0094), 0.0028)
     oA = blade(cA, 1); oB = blade(cB, -1)
-    H = frame((0, 0, 0), (0.94, 0.34, 0), (0, 0, 1)) @ Rx(-34)
+    along = unit((0.72, 0.69, 0)); H = frame((0, 0, 0), along, (0, 0, 1)) @ Rx(-34)
     tip = oB + np.array([0.001, 0, 0.0065])
-    H = seat(H, FINGERS["index"][0], tip - unit((0.94, 0.34, 0)) * 0.050 + np.array([0, 0, 0.058]))
+    H = seat(H, FINGERS["index"][0], tip - along * 0.050 + np.array([0, 0, 0.058]))
     k, lens, r = FINGERS["index"]
     def cost(x):
         st = chain(finger_frame(H, "index", 3), lens, r, x); F = st[-1][0]
@@ -438,7 +257,7 @@ def nail():
     pose = {"index": (3, x[0], x[1], x[2]), "middle": (0, 62, 88, 55), "ring": (0, 70, 92, 58), "pinky": (-2, 76, 92, 58)}
     pose["thumb"] = thumb_reach(H, oA + np.array([-0.001, 0, 0.0085]), unit((0.35, 0.1, -1)), (10, 50, 30, 20, 40), w_dir=0.0002)
     pose["forearm"] = forearm(H, 22, 16)
-    return H, pose, {"index": "F", "thumb": "T"}, {"F": ("B", oB, xf(H, FINGERS["index"][0])), "T": ("A", oA, xf(H, THUMB[0]))}
+    return H, pose
 
 
 def shears():
@@ -447,51 +266,52 @@ def shears():
     a0, a1 = blade((0.0165, 0.078, 0), 1), blade((0.0165, 0.172, 0), 1)
     b0, b1 = blade((-0.0165, 0.078, 0), -1), blade((-0.0165, 0.172, 0), -1)
     capsA = [(a0, a1, 0.0098)]; capsB = [(b0, b1, 0.0098)]
-    H = frame((0, 0, 0), (0.995, 0.10, 0), (0, 0, 1)) @ Rx(-6)
+    H = frame((0, 0, 0), (0.93, 0.37, 0), (0, 0, 1)) @ Rx(-6)
     H = seat(H, (0.0, 0.103, -0.0205 - 0.0098), (a0 + a1) / 2 + np.array([0, 0.004, 0]))
     pose = {n: wrap(H, n, capsA, (60, 80, 50)) for n in FINGERS}
     pose["thumb"] = thumb_reach(H, b0 + (b1 - b0) * 0.92 + np.array([0.004, 0, 0.018]), unit(b1 - b0), (40, 20, 30, 10, 15), caps=capsB, hug=0.4)
-    pose["forearm"] = forearm(H, 27, 12)
-    far = (a0 + a1) / 2 - H[:3, 1] * 2.0     # far behind the wrist: the fingers slide straight in as the grips close
-    return H, pose, {n: "F" for n in FINGERS}, {"F": ("A", (a0 + a1) / 2, far)}   # the near grip slides under the palm
+    pose["forearm"] = unit(forearm(H, 27, 12) + 0.7 * from_camera("Shears", (0.75, -0.6, -0.3)))
+    return H, pose
 
 
 GRIPS = {"Nail": nail, "Kitchen": kitchen, "Shears": shears, "Clippers": clippers, "Trimmer": trimmer}
 
-def write(mesh, path):
-    import meshbytes
-    n = mesh.normals()
-    return meshbytes.write_raw(path, mesh.pos, [tuple(v) for v in n], mesh.col, mesh.tris)
+SHUTS = ("Nail", "Kitchen", "Shears")
 
-def unity(p): return [round(float(p[0]), 4), round(float(p[2]), 4), round(float(p[1]), 4)]
+def tubes(H, pose):
+    """The posed fingers and thumb as gloveskin tubes."""
+    import gloveskin as gs
+    out = []
+    for name, (k, lens, r) in FINGERS.items():
+        sp, *f = pose[name]; st = chain(finger_frame(H, name, sp), lens, r, f)
+        out.append(gs.Tube(st, [(0.014 + sum(lens[:i]), f[i]) for i in range(3)], name))
+    a, b, c, f1, f2 = pose["thumb"]; lens = THUMB[1]
+    st = chain(thumb_frame(H, a, b, c), lens, THUMB[2], (0, f1, f2), taper=0.84, bury=0.006)
+    return out, gs.Tube(st, [(0.006 + lens[0], f1), (0.006 + lens[0] + lens[1], f2)], "thumb")
+
+def make(tool):
+    """(open mesh, shut positions or None, tool capsules used for the shade under the hand)"""
+    global OPEN, HELD
+    import gloveskin as gs
+    OPEN = 14.0; HELD = None
+    H, pose = GRIPS[tool]()
+    fingers, thumb = tubes(H, pose)
+    if tool in SHUTS:
+        OPEN = 0.0; HELD = H
+        f2, t2 = tubes(*GRIPS[tool]())
+        for a, b in zip(fingers + [thumb], f2 + [t2]): a.move = b.F @ np.linalg.inv(a.F)
+        OPEN = 14.0; HELD = None
+    g = gs.Glove(H, fingers, thumb, pose["forearm"], [(k, r) for k, _, r in FINGERS.values()], pose.get("sleeve", 0.42))
+    print(f"[hand] {tool}: wrist bent {bend(H, pose['forearm']):.0f} deg; " + "; ".join(f"{k} {tuple(round(float(v)) for v in pose[k])}" for k in (*FINGERS, "thumb")))
+    return g
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    dump = next((a[7:] for a in sys.argv[1:] if a.startswith("--json=")), None)   # for preview scripts
+    import meshbytes, gloveskin as gs
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     out = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "Resources", "Models"))
     if args and os.path.isdir(args[-1]): out = args.pop()
-    table = {}
-    for tool, grip in GRIPS.items():
-        if args and tool not in args: continue
-        H, pose, parts, track = grip()
-        meshes, elbow = build(H, pose, parts)
-        total = 0; table[tool] = {}
-        for part in "PFT":
-            if part not in meshes: continue
-            nv, nt = write(meshes[part], os.path.join(out, f"Hand{tool}{part}.bytes")); total += nt
-            follow, c, k = track.get(part, ("", (0, 0, 0), (0, 0, 0)))
-            table[tool][part] = {"follow": follow, "c": unity(c), "k": unity(k)}
-        print(f"[hand] {tool}: {total} tris, wrist bent {bend(H, pose['forearm']):.0f} deg; "
-              + "; ".join(f"{k} {tuple(round(float(v), 1) for v in pose[k])}" for k in ("index", "middle", "ring", "pinky", "thumb")))
-    if dump:
-        old = json.load(open(dump)) if os.path.exists(dump) else {}
-        old.update(table); json.dump(old, open(dump, "w"), indent=1)
-    # ToolView.cs tables (Unity axes), one row per tool, columns P, F, T
-    def v3(p): return "Vector3.zero" if not any(p) else f"new Vector3({p[0]}f, {p[1]}f, {p[2]}f)"
-    rows = {"HandFollow": [], "HandPoint": [], "HandHinge": []}
-    for tool in GRIPS:
-        g = table.get(tool, {})
-        rows["HandFollow"].append("{ " + ", ".join({"": "0", "A": "1", "B": "-1"}[g.get(p, {}).get("follow", "")] for p in "PFT") + " }")
-        rows["HandPoint"].append("{ " + ", ".join(v3(g.get(p, {}).get("c", (0, 0, 0))) for p in "PFT") + " }")
-        rows["HandHinge"].append("{ " + ", ".join(v3(g.get(p, {}).get("k", (0, 0, 0))) for p in "PFT") + " }")
-    for name, r in rows.items(): print(f"{name} = {{\n            " + ",\n            ".join(r) + " };")
+    for tool in args or GRIPS:
+        g = make(tool); pos, shut, nrm, col, tri = gs.build(g, [])
+        nv, nt = meshbytes.write_raw(os.path.join(out, f"Hand{tool}.bytes"), pos.tolist(), nrm.tolist(), col.tolist(), tri.tolist())
+        if tool in SHUTS: meshbytes.write_raw(os.path.join(out, f"Hand{tool}Shut.bytes"), shut.tolist(), nrm.tolist(), col.tolist(), tri.tolist())
+        print(f"[hand] {tool}: {nv} vertices, {nt} triangles")

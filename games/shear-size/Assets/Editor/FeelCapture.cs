@@ -154,6 +154,15 @@ namespace ShearSize.EditorTools
             Shot(world, rt, dir, "10-tool", new Vector3(118.2f, 1.0f, 50.6f), new Vector3(116.4f, 0.3f, 48.9f));
             tool.ShowTool(3);
             Shot(world, rt, dir, "10b-clippers", new Vector3(118.2f, 1.0f, 50.6f), new Vector3(116.4f, 0.3f, 48.9f));
+            var stoop = new Vector3(118.2f, 1.0f, 50.6f); var wool = new Vector3(116.4f, 0.3f, 48.9f);
+            tool.ShowTool(1); tool.Pose(1f);
+            Shot(world, rt, dir, "10g-kitchen", stoop, wool);
+            tool.Pose(0f);
+            Shot(world, rt, dir, "10h-kitchen-shut", stoop, wool);
+            tool.ShowTool(2); tool.Pose(1f);
+            Shot(world, rt, dir, "10i-shears", stoop, wool);
+            tool.Pose(0f);
+            Shot(world, rt, dir, "10j-shears-shut", stoop, wool);
             // The big tools, standing on the wool beside the stripe.
             string[] big = { "10c-trimmer", "10d-mower", "10e-rideon", "10f-combine" };
             var eye = new Vector3(109.5f, top + 1.65f, 47.5f); var at = new Vector3(101f, top - 0.5f, 44f);
