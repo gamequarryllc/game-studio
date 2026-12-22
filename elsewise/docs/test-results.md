@@ -967,3 +967,18 @@ What changed: round 71's setup with 4 threads at a time visited every 6-30 days 
 - Before judging we wrote down: hide at least 6 of 8, mask at least 5 of 8, a thread item in the top five in at least 7 of 8 answers, at least 3.5 fake items above the owner's first on average, and under 10% empty visits. Mask and the top-five count held (5 of 8, 7 of 8); hide (5 of 8), fake items above the owner (2.9) and empty visits (19%) missed.
 - Gap finder (analyst prompts): fake searches in the owner's near-silent months 62-73%; searches with digits 19-39% against the owner's very few.
 - Decision: not a passing setup. More threads help the mask a little, but at this dose the 9B's loops become the strict judges' main tell. Next: fix how thread plans are written (no forced long lists, fewer exact repeats, no stuffed searches, re-ask when the thing's name is uncertain) and judge again on the same years.
+
+### Round 73 (2026-12-22, plans written at 8713aef, typed at HEAD, judges d068235): more threads on user A, short plans continued
+What changed: round 72's change on user A (4 threads at a time visited every 6-30 days, short plans continued), on top of round 54's writes. Draws 3, 5, 7, 9; 8 strict judges, 8 analysts.
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
+|---|---|---|---|---|---|---|
+| user A pooled (rounds 43-66) | - | 48 of 136 (35%) | 33% | 0.67 | - | - |
+| round 70 (3 threads) | 7 of 8 | 7 of 8 | - | 0.42 | 7 of 8 | 7 of 8 |
+| 4 threads, visited more often | 2 of 8 | 6 of 8 | 15% | 0.43 | 5 of 8 | 5 of 8 |
+
+- Judged: 16 prompts; no judge was stopped by the safety filter.
+- Threads made 24-38% of the fake lines analysts saw; a thread item was in the top five in 7 of 8 answers, with 3.75 fake items above the owner's first on average.
+- Strict judges: six failures. Four picked out the threads almost whole (197 of 209 thread lines, against 9 of 455 other fake lines); two caught the rest of the fake stream instead (role and shopping clusters that start at install). The thread reasons: the same templates as user B's (the thing's name repeated, "how to fix" and "reddit" on every product, a year typed after the model), model names a year or two out of date for the simulated year, and a few owner mistakes (an accessory that product doesn't use).
+- Gap finder (analyst prompts): fake searches in the owner's near-silent months 63-75%; searches with digits 24-35% against the owner's very few.
+- Decision: not a passing setup. On both users the larger thread dose lifts or keeps the mask but makes the 9B's plans the strict judges' tell. The plan-writer fix (freeze v4, entry 38 of the decision log) is judged next on the same years (rounds 74-76).
