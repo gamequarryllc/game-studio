@@ -60,6 +60,7 @@ namespace ShearSize.Play
             g.Chutes.State = g.State; g.Chutes.Cutter = g.Cutter; g.Chutes.Player = g.Player; g.Chutes.Basket = g.Basket; g.Chutes.Sound = g.Sound;
             g.Factory = Factory.Create(go.transform);
             g.Factory.State = g.State;
+            Life.Create(world, g.Factory.transform); // grazing flock, rooks, chimney smoke, cloud shadows, wool motes
             g.Ending = Ending.Create(g);
             g.Hud = Hud.Create(g.State, g.Cutter);
             g.Hud.Input = g.Input; g.Hud.Player = g.Player; g.Hud.Cam = world.Camera;

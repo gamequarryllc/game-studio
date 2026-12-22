@@ -66,6 +66,21 @@ Shader "ShearSize/Face"
                 return o;
             }
 
+            // The horn, ear and leg that shade the face are 10-30 m off, so their shadows have wide
+            // soft edges: six looks at the shadow map round a disc facing the sun, the disc turned
+            // a little by every strand of hair so the looks melt together.
+            float SoftShadow(float3 p, float3 sun, float strand)
+            {
+                float3 u = normalize(cross(sun, float3(0, 1, 0))), v = cross(sun, u);
+                float sum = 0.0;
+                for (int k = 0; k < 6; k++)
+                {
+                    float a = (k + strand * 1.5) * 2.39996, r = 1.7 * sqrt((k + 0.5) / 6.0);
+                    sum += MainLightRealtimeShadow(TransformWorldToShadowCoord(p + sun * 0.4 + (u * cos(a) + v * sin(a)) * r));
+                }
+                return sum / 6.0;
+            }
+
             half4 frag(Varyings i) : SV_Target
             {
                 float3 p = i.positionWS;
@@ -123,12 +138,15 @@ Shader "ShearSize/Face"
                 float occlusion = 1.0 - 0.85 * cav;
 
                 float3 V = normalize(GetWorldSpaceViewDir(p));
-                Light L = GetMainLight(TransformWorldToShadowCoord(p));
-                L.shadowAttenuation *= CloudShadow(p);
+                Light L = GetMainLight();
+                L.shadowAttenuation = SoftShadow(p, L.direction, strand) * CloudShadow(p);
+                // Light off the sunlit fleece and grass fills the dark hair, or shade on it is a hole.
+                float fill = face * (1.0 - w);
+                L.shadowAttenuation = lerp(L.shadowAttenuation, 1.0, 0.16 * fill);
                 float ndl = dot(n, L.direction);
                 float wrapped = saturate((ndl + 0.3) / 1.3);
                 float3 light = L.color * L.shadowAttenuation;
-                float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
+                float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92) * (1.0 + 0.6 * fill);
                 float3 col = albedo * (light * wrapped + ambient) * occlusion;
                 float3 H = normalize(L.direction + V);
                 // Hair sheen: a soft band across the strands (Kajiya-Kay), broken up by them.

@@ -43,17 +43,19 @@ float FleeceBillow(float3 p, float size, out float3 g)
     return saturate(1.0 - best / 0.65);
 }
 
-// Cloud shadows (art direction v1, section 3): 60-120 m patches drifting at 3 m/s
-// across fleece and meadow, the cheapest "this is a mountain" cue there is.
-// 1 in sun, down to 0.45 under a cloud.
+float3 _SkySunDir; // toward the sun, set by WorldBuilder (the ambient bake has no main light)
+
+// Cloud shadows (art direction v1, section 3): soft patches 30-100 m across drifting over
+// fleece and meadow, the cheapest "this is a mountain" cue there is. World/Life.cs makes the
+// tiling map and moves it; with no Life the strength is 0 and there are none.
+TEXTURE2D(_CloudMap);
+float4 _CloudDrift;  // xy metres drifted, z 1 / size of the map, w how much a cloud darkens the sun
 float CloudShadow(float3 p)
 {
-    float2 q = p.xz + float2(_Time.y * 3.0, _Time.y * 1.2);
-    float n = FleeceNoise3(float3(q * 0.009, 0.0)) * 0.65 + FleeceNoise3(float3(q * 0.023, 5.0)) * 0.35;
-    return lerp(1.0, 0.45, smoothstep(0.52, 0.68, n));
+    float2 q = p.xz - _SkySunDir.xz * (p.y / max(_SkySunDir.y, 0.1)); // slide along the sunbeam to the ground
+    float cloud = SAMPLE_TEXTURE2D_LOD(_CloudMap, sampler_LinearRepeat, (q - _CloudDrift.xy) * _CloudDrift.z, 0).r;
+    return 1.0 - _CloudDrift.w * cloud;
 }
-
-float3 _SkySunDir; // toward the sun, set by WorldBuilder (the ambient bake has no main light)
 
 // The colour of the air along a view direction: cool away from the sun, gold toward it.
 float3 HazeColor(float3 dir)
