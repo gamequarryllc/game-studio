@@ -309,6 +309,10 @@ namespace ShearSize.EditorTools
                 cam.targetTexture = hrt;
                 var hud = ShearSize.UI.Hud.Create(state, cutter, cam);
                 var heye = new Vector3(120.4f, 1.65f, 50.6f); var hat = new Vector3(116.5f, 0.6f, 47.0f);
+                // The part bar, as in play: "LEFT HOOF 12%" for the part at the player's feet.
+                var parts = new ShearSize.World.PartTracker(world.Field.Shorn, state);
+                parts.Sweep();
+                hud.Parts = parts; hud.FeetOverride = new Vector3(heye.x, 0f, heye.z);
                 void HudShot(string n)
                 {
                     cam.transform.position = heye; cam.transform.LookAt(hat);
