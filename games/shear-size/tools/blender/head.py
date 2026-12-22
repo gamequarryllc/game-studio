@@ -1,13 +1,26 @@
 """Builds the sleeping sheep's head for Shear Size (world art direction v1, section 1).
 
-Run headless:  python3 head.py <out.bytes>
+Run headless:  python3 head.py <out.bytes>      (add --voxel 0.3 for a quick draft)
 Valais Blacknose type, chin on the grass, rolled 10 degrees onto its left cheek.
 Poll at world (98, 2), muzzle tip at (136, 14): 40 m long, 24 m wide at the eyes,
-22 m tall at the poll. Metaballs (positive for bone and flesh, negative for the eye
-slits, nostrils and mouth), cut flat at the ground, voxel remeshed and decimated.
+22 m tall at the poll.
+
+Construction: one signed-distance field, evaluated with numpy in the head's own frame
+(x poll to muzzle, y to the sheep's left, z up through the skull) and meshed with
+surface nets, then decimated. The anatomy is layered so that nothing can come loose:
+  1. a lofted skull (top line, chin line, half-width, cross-section shape per station):
+     domed poll, dished forehead, Roman nose, narrowing muzzle;
+  2. bone and muscle smooth-unioned onto it from inside the surface: orbital rims and
+     brows, cheekbones (facial crests), masseters, the lower jaw;
+  3. closed eyes: an eyeball under the rim with a heavy upper lid;
+  4. wool as an inflation of the skull behind the face (topknot, cheeks), with locks;
+  5. leaf-shaped drooping ears swept along a curve;
+  6. grooves cut along curves projected onto the surface: comma nostrils, the philtrum
+     and split upper lip, the mouth line, the lid line, the tear pit.
 Vertex colour: R black face, G wool (forehead and back of the head), B cavity, A ear.
 """
 import math, sys, os
+import numpy as np
 import bpy
 from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -18,149 +31,455 @@ U = Vector((38.0, 12.0, 0.0)).normalized()      # along the head, toward the muz
 S = Vector((-U.y, U.x, 0.0))                       # the sheep's left (toward camp)
 ROLL = math.radians(10)
 UP = Vector((0, 0, 1)) * math.cos(ROLL) + S * math.sin(ROLL)
+# The skull's own left: S rolled down toward the grass, square to UP.
+LEFT = S * math.cos(ROLL) - Vector((0, 0, 1)) * math.sin(ROLL)
+TRIS = 30000
+SINK = 0.6       # how far the chin line settles into the grass, metres
 
 def at(a, b, c):
-    """Head frame (a along, b to the left, c up from the chin's ground line) to world."""
+    """Head frame (a along, b to the left, c up from the chin's ground line) to world.
+    Kept for horns.py: b runs along the ground here, not along the rolled skull."""
     return P0 + U * a + S * b + UP * c + Vector((0, 0, 0))
 
-NEG = []  # cavities, for the vertex colour
-EARS = []  # (root, tip) of each ear
-LIDS = []  # lash roots on the closed lids
+_U, _L, _UP = (np.array(v, dtype=np.float64) for v in (U, LEFT, UP))
+_O = np.array(P0, dtype=np.float64) - np.array((0, 0, SINK))
 
-def seg_dist(p, a, b):
+def to_world(p):
+    """Skull frame (n, 3) to world metres."""
+    return _O + p[:, 0:1] * _U + p[:, 1:2] * _L + p[:, 2:3] * _UP
+
+def world_z(p):
+    return _O[2] + p[:, 1] * _L[2] + p[:, 2] * _UP[2]
+
+# ---------------------------------------------------------------- field helpers
+
+def smin(a, b, k):
+    h = np.clip(0.5 + 0.5 * (b - a) / k, 0.0, 1.0)
+    return b + (a - b) * h - k * h * (1.0 - h)
+
+def smax(a, b, k):
+    return -smin(-a, -b, k)
+
+def sstep(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+def ellipsoid(p, c, r):
+    q = (p - np.asarray(c)) / np.asarray(r)
+    k0 = np.sqrt((q * q).sum(-1))
+    k1 = np.sqrt(((q / np.asarray(r)) ** 2).sum(-1)) + 1e-9
+    return k0 * (k0 - 1.0) / k1
+
+def capsule(p, a, b, ra, rb):
+    a = np.asarray(a, dtype=np.float64); b = np.asarray(b, dtype=np.float64)
     ab = b - a
-    t = max(0.0, min(1.0, (p - a).dot(ab) / ab.length_squared))
-    return (p - (a + ab * t)).length
+    t = np.clip(((p - a) @ ab) / (ab @ ab), 0.0, 1.0)
+    d = p - (a + t[:, None] * ab)
+    return np.sqrt((d * d).sum(-1)) - (ra + (rb - ra) * t)
 
+def tube(p, pts, radii):
+    """Distance to a chain of capsules through pts."""
+    d = np.full(len(p), 1e9)
+    for i in range(len(pts) - 1):
+        d = np.minimum(d, capsule(p, pts[i], pts[i + 1], radii[i], radii[i + 1]))
+    return d
 
-def ball(mb, a, b, c, sa, sb, sc, negative=False, stiff=2.0):
-    e = mb.elements.new(); e.type = "ELLIPSOID"
-    e.co = at(a, b, c); e.radius = 1.0
-    e.size_x, e.size_y, e.size_z = sa, sb, sc
-    e.stiffness = stiff
-    e.use_negative = negative
-    # Orient the ellipsoid along the head frame.
-    m = __import__("mathutils").Matrix((U, S, UP)).transposed()
-    e.rotation = m.to_quaternion()
-    if negative: NEG.append((at(a, b, c), max(sa, sb, sc)))
-    return e
+def mirror(p):
+    q = p.copy(); q[:, 1] = np.abs(q[:, 1]); return q
 
-def top(a):
-    """Side profile: height of the head's top above the grass, poll to nose (a Roman nose)."""
-    t = min(1.0, max(0.0, a / 38.0))
-    return 10.5 + 11.5 * (1.0 - t ** 1.6) * (0.75 + 0.25 * math.sin(math.pi * min(1.0, t * 3.0)))
+def spline(xs, ys):
+    """Smooth curve through keys (Catmull-Rom on a fine table)."""
+    xs = np.asarray(xs, dtype=np.float64); ys = np.asarray(ys, dtype=np.float64)
+    m = np.gradient(ys, xs)
+    fx = np.linspace(xs[0], xs[-1], 2001)
+    i = np.clip(np.searchsorted(xs, fx) - 1, 0, len(xs) - 2)
+    h = xs[i + 1] - xs[i]; t = (fx - xs[i]) / h
+    fy = ((2 * t**3 - 3 * t**2 + 1) * ys[i] + (t**3 - 2 * t**2 + t) * h * m[i]
+          + (-2 * t**3 + 3 * t**2) * ys[i + 1] + (t**3 - t**2) * h * m[i + 1])
+    return lambda x: np.interp(x, fx, fy)
 
-def width(a):
-    """Half-width: 12 m at the eyes, 6.5 m at the muzzle, rounded at the poll."""
-    t = min(1.0, max(0.0, a / 38.0))
-    back = math.sin(0.5 * math.pi * min(1.0, (a + 3.0) / 12.0)) ** 0.6
-    return back * (12.0 - 5.5 * max(0.0, (t - 0.35) / 0.65) ** 0.9)
+# ---------------------------------------------------------------- 1. the skull loft
+# Stations along the head. TOP is the profile seen from the side: the poll, the dish
+# of the forehead in front of the eyes (x 14-17), then the convex Roman nose.
+KX  = [-8.0, -4.0,  0.0,  4.0,  8.0, 11.0, 14.0, 17.0, 20.0, 23.0, 26.0, 29.0, 32.0, 35.0, 38.0, 40.0]
+TOP = [16.5, 19.0, 20.3, 20.8, 20.4, 19.4, 18.0, 17.3, 17.3, 16.9, 16.1, 15.0, 13.6, 12.0, 10.4,  9.4]
+BOT = [-2.0, -2.0, -2.0, -2.0, -2.0, -2.0, -1.8, -1.5, -1.2, -1.0, -0.8, -0.5, -0.2,  0.3,  0.9,  1.3]
+WID = [ 8.0,  9.6, 10.6, 11.2, 11.5, 11.5, 11.2, 10.1,  8.8,  7.7,  6.9,  6.2,  5.6,  5.1,  4.7,  4.5]
+# Cross-section: TAPER > 0 is wider above the middle (the broad forehead over a
+# narrower jaw), < 0 is narrower above (the nasal bridge over full lips).
+TAP = [ 0.00, 0.00, 0.04, 0.08, 0.12, 0.14, 0.10, 0.00,-0.14,-0.24,-0.28,-0.24,-0.16,-0.08,-0.04,-0.04]
+# Squareness: 2 is an ellipse, higher is boxier.
+SQR = [ 2.2,  2.3,  2.4,  2.6,  2.8,  2.9,  2.8,  2.5,  2.3,  2.2,  2.2,  2.3,  2.4,  2.6,  2.7,  2.7]
+f_top, f_bot, f_wid, f_tap, f_sqr = (spline(KX, k) for k in (TOP, BOT, WID, TAP, SQR))
+NOSE_FROM, NOSE_TIP, NOSE_Z = 31.0, 40.0, 5.4    # the muzzle rounds off over these 7 m
+POLL_FROM, POLL_END = -1.0, -9.0
 
-def build():
-    mb = bpy.data.metaballs.new("Head"); mb.resolution = 0.35; mb.threshold = 0.5
-    # A chain of overlapping ellipsoids along the head: smooth because each one is
-    # much longer than the spacing.
-    a = -1.0
-    while a <= 37.0:
-        h = top(a)
-        ball(mb, a, 0, h * 0.5, 5.0, width(a) * 1.25, h * 0.62, stiff=1.2)
-        # The jaw and cheeks: wider near the grass, where the head rests on them.
-        if a < 30:
-            ball(mb, a, 0, h * 0.22, 5.0, width(a) * 1.35, h * 0.3, stiff=1.2)
-        a += 2.0
-    for side in (-1, 1):
-        ball(mb, 15.4, side * 11.6, 13.0, 2.6, 1.6, 0.4, negative=True, stiff=4.0)  # closed lid slit
-        ball(mb, 38.6, side * 3.0, 6.0, 1.6, 0.9, 0.6, negative=True, stiff=4.0)    # nostril
-    ball(mb, 34, 0, 2.2, 6.0, 8.0, 0.4, negative=True, stiff=4.0)  # mouth line
+def loft(p):
+    x, y, z = p[:, 0], np.abs(p[:, 1]), p[:, 2]
+    xc = np.clip(x, POLL_END + 0.02, NOSE_TIP - 0.02)
+    top, bot, w, tap, n = f_top(xc), f_bot(xc), f_wid(xc), f_tap(xc), f_sqr(xc)
+    zc = 0.5 * (top + bot); h = 0.5 * (top - bot)
+    # Round the two ends: every section shrinks toward a point on the centre line.
+    s = np.clip((xc - NOSE_FROM) / (NOSE_TIP - NOSE_FROM), 0.0, 1.0)
+    g = (1.0 - s ** 2.5) ** (1.0 / 2.3)
+    zc = zc + (NOSE_Z - zc) * (1.0 - g) * 0.9
+    r = np.clip((POLL_FROM - xc) / (POLL_FROM - POLL_END), 0.0, 1.0)
+    g = g * (1.0 - r ** 2.4) ** (1.0 / 2.4)
+    h = h * g; w = w * g
+    zn = (z - zc) / h
+    we = w * (1.0 + tap * np.clip(zn, -1.0, 1.0))
+    f = ((y / we) ** n + np.abs(zn) ** n) ** (1.0 / n)
+    d = (f - 1.0) * np.minimum(we, h)
+    # Past the ends the sections stop: add the overshoot so the field keeps growing.
+    return d + np.abs(x - xc)
 
-    ob = bpy.data.objects.new("Head", mb); bpy.context.collection.objects.link(ob)
-    return ob
+# ---------------------------------------------------------------- 2-3. bone, muscle, eyes
+EYE = np.array((15.4, 11.3, 13.0))       # spec: left eye near world (109, 13, 17)
+EYE_OUT = np.array((0.16, 0.95, 0.27)); EYE_OUT /= np.linalg.norm(EYE_OUT)
+_f = np.array((1.0, 0, 0)) - EYE_OUT * EYE_OUT[0]
+EYE_FWD = _f / np.linalg.norm(_f)        # along the lid, toward the nose
+EYE_UP = np.cross(EYE_FWD, EYE_OUT)      # y is mirrored, so this serves both eyes
+if EYE_UP[2] < 0: EYE_UP = -EYE_UP
+LID_HALF = 2.25                          # a 4.5 m closed lid
 
-def ear(name, root, tip, width):
-    mb = bpy.data.metaballs.new(name); mb.resolution = 0.25; mb.threshold = 0.6
-    root, tip = Vector(root), Vector(tip)
-    d = (tip - root)
-    for i in range(6):
-        t = i / 5
-        e = mb.elements.new(); e.type = "ELLIPSOID"
-        e.co = root + d * t
-        w = width * math.sin(math.pi * (0.15 + 0.8 * t)) + 0.6
-        e.size_x, e.size_y, e.size_z = d.length / 6, w, 0.7
-        e.stiffness = 2.0
-        fwd = d.normalized(); side = fwd.cross(Vector((0, 0, 1))).normalized(); up = side.cross(fwd)
-        e.rotation = __import__("mathutils").Matrix((fwd, side, up)).transposed().to_quaternion()
-    ob = bpy.data.objects.new(name, mb); bpy.context.collection.objects.link(ob)
-    return ob
+def eye_frame(p):
+    q = p - EYE
+    return q @ EYE_FWD, q @ EYE_UP, q @ EYE_OUT
 
-def to_mesh(ob):
-    bpy.ops.object.select_all(action="DESELECT")
-    ob.select_set(True); bpy.context.view_layer.objects.active = ob
-    bpy.ops.object.convert(target="MESH")
-    return bpy.context.active_object
+def lid_line(s):
+    """Height of the closed lid line across the eye: low, sagging in the middle."""
+    return -0.75 + 0.55 * s * s
 
-def main(out):
+def bones(p, d):
+    """Everything is centred under the skin, so it can only swell the surface."""
+    m = mirror(p)
+    # Masseter: the flat round cheek muscle below and behind the eye.
+    d = smin(d, ellipsoid(m, (10.5, 8.6, 5.6), (6.2, 2.9, 5.6)), 2.0)
+    # Lower jaw: a bar from the angle of the jaw to the chin, resting on the grass.
+    jaw = [(8.0, 8.3, 2.2), (17.0, 7.4, 1.4), (26.0, 5.0, 1.3), (33.0, 2.8, 1.5), (36.7, 1.2, 1.9)]
+    d = smin(d, tube(m, jaw, [2.7, 2.3, 1.9, 1.6, 1.45]), 1.6)
+    # Cheekbone: the facial crest runs from under the eye toward the nose.
+    crest = [(13.0, 10.0, 9.6), (17.5, 9.6, 9.2), (22.0, 7.9, 8.6), (26.0, 6.6, 8.3)]
+    d = smin(d, tube(m, crest, [1.5, 1.7, 1.4, 0.9]), 1.8)
+    # Orbit: a bony ring round the eye, tilted to look a little forward and up.
+    u, v, o = eye_frame(m)
+    ring = np.sqrt((np.sqrt((u / 3.3) ** 2 + (v / 2.8) ** 2) - 1.0) ** 2 * 9.0
+                   + (o + 1.15 + 0.5 * np.clip(-v / 2.8, 0.0, 1.0)) ** 2) - 1.15   # fades out under the eye
+    d = smin(d, ring, 1.3)
+    # Brow: the upper rim is heavier and runs back toward the horn base.
+    brow = [EYE + EYE_FWD * 3.4 + EYE_UP * 1.6 - EYE_OUT * 1.3,
+            EYE + EYE_FWD * 1.2 + EYE_UP * 2.9 - EYE_OUT * 0.8,
+            EYE - EYE_FWD * 1.6 + EYE_UP * 3.0 - EYE_OUT * 0.75,
+            EYE - EYE_FWD * 4.0 + EYE_UP * 1.9 - EYE_OUT * 1.2,
+            np.array((7.0, 8.5, 16.0))]
+    d = smin(d, tube(m, brow, [0.6, 1.35, 1.45, 1.3, 1.6]), 1.7)
+    # Nostril wings: the soft swell over each nostril at the end of the nose.
+    d = smin(d, ellipsoid(m, (36.6, 2.1, 6.7), (2.3, 1.7, 1.8)), 1.3)
+    # Upper lip pads either side of the split, and the chin below them.
+    d = smin(d, ellipsoid(m, (37.3, 1.5, 4.0), (2.0, 1.45, 1.35)), 0.8)
+    # Closed eye: the ball under the lids, and the upper lid lapping over the lower.
+    ball = ellipsoid(m, EYE - EYE_OUT * 1.8, (2.7, 2.5, 2.35))
+    d = smin(d, ball, 0.5)
+    upper = smax(ball - 0.34, lid_line(u / LID_HALF) - v, 0.12)
+    upper = smax(upper, np.abs(u) - (LID_HALF + 0.35), 0.4)
+    d = smin(d, upper, 0.12)
+    return d
+
+# ---------------------------------------------------------------- 4. wool
+_rng = np.random.default_rng(7)
+_LOCK_DIR = _rng.normal(size=(5, 3)); _LOCK_DIR /= np.linalg.norm(_LOCK_DIR, axis=1)[:, None]
+_LOCK_K = _LOCK_DIR * (2 * math.pi / _rng.uniform(4.5, 9.0, size=(5, 1)))
+_LOCK_PH = _rng.uniform(0, 6.28, size=5)
+
+def wool_edge(p):
+    """Wool lies behind this x: the forelock reaches between the eyes, the cheeks stay bare."""
+    y, z = np.abs(p[:, 1]), p[:, 2]
+    crown = sstep(13.5, 18.0, z) * (1.0 - sstep(5.5, 10.5, y))
+    # The line wanders with the locks, so it is not a ruled edge across the cheek.
+    return 9.2 + 6.3 * crown + 1.8 * sstep(8.0, 3.0, z) + 1.6 * (locks(p * 0.6) - 0.6)
+
+def wool_mask(p):
+    return sstep(0.9, -0.9, p[:, 0] - wool_edge(p))
+
+def locks(p):
+    """Lumpy 0..1: rounded locks with creases between them."""
+    n = np.zeros(len(p))
+    for k, ph in zip(_LOCK_K, _LOCK_PH):
+        n += np.abs(np.sin(p @ k + ph))
+    return n / len(_LOCK_K)
+
+def wool(p, d):
+    thick = 1.15 + 0.75 * sstep(12.0, 19.0, p[:, 2])      # deepest on the topknot
+    return d - wool_mask(p) * thick * (0.3 + 1.3 * locks(p))
+
+# ---------------------------------------------------------------- 5. ears
+def _bezier(a, b, c, n):
+    t = np.linspace(0, 1, n)[:, None]
+    return (1 - t) ** 2 * np.asarray(a) + 2 * t * (1 - t) * np.asarray(b) + t * t * np.asarray(c)
+
+class Ear:
+    """A leaf swept along a drooping curve: a rolled stalk at the skull, broadest at
+    the middle, pointed at the tip, cupped along its length."""
+    def __init__(self, root, mid, tip, twist):
+        self.c = _bezier(root, mid, tip, 90)
+        t = np.gradient(self.c, axis=0); self.t = t / np.linalg.norm(t, axis=1)[:, None]
+        w = np.array((1.0, 0, 0)) - self.t * self.t[:, 0:1]
+        w /= np.linalg.norm(w, axis=1)[:, None]
+        n = np.cross(self.t, w)
+        ca, sa = math.cos(twist), math.sin(twist)
+        self.w = w * ca + n * sa; self.n = n * ca - w * sa
+        s = np.linspace(0, 1, len(self.c))
+        self.half = 1.0 * np.sqrt(1.0 - s) + 2.9 * np.sin(math.pi * s ** 1.45)   # a stalk, then 7 m across
+        self.rad = 0.55 - 0.2 * s
+        self.cup = 0.62 - 0.38 * s
+        self.lo = self.c.min(0) - 5.0; self.hi = self.c.max(0) + 5.0
+
+    def dist(self, p):
+        out = np.full(len(p), 9.0)
+        box = np.all((p > self.lo) & (p < self.hi), axis=1)
+        if not box.any(): return out
+        q = p[box]
+        best = np.full(len(q), 1e9); idx = np.zeros(len(q), dtype=np.int64)
+        for i, c in enumerate(self.c):
+            dd = ((q - c) ** 2).sum(-1)
+            closer = dd < best
+            best[closer] = dd[closer]; idx[closer] = i
+        r = q - self.c[idx]
+        u = (r * self.w[idx]).sum(-1); v = (r * self.n[idx]).sum(-1); l = (r * self.t[idx]).sum(-1)
+        last = len(self.c) - 1
+        l = np.where(((idx == 0) & (l < 0)) | ((idx == last) & (l > 0)), l, 0.0)
+        half, rad = self.half[idx], self.rad[idx]
+        v = v - self.cup[idx] * u * u / np.maximum(half, 0.5)
+        e = np.maximum(np.abs(u) - np.maximum(half - rad, 0.0), 0.0)
+        out[box] = np.sqrt(e * e + v * v + l * l) - np.minimum(rad, half + 0.15)
+        return out
+
+# The left ear droops onto the grass on the cheek the head lies on; the right one hangs.
+EAR_L = Ear((5.0, 7.0, 14.3), (4.0, 18.5, 18.0), (8.5, 22.5, 5.0), math.radians(-28))
+EAR_R = Ear((5.0, -7.0, 14.3), (4.0, -17.5, 17.0), (8.0, -19.5, 3.0), math.radians(28))
+
+def ears(p):
+    return np.minimum(EAR_L.dist(p), EAR_R.dist(p))
+
+# ---------------------------------------------------------------- 6. grooves
+def flesh(p):
+    """The head before anything is cut into it."""
+    d = bones(p, loft(p))
+    return wool(p, d)
+
+def project(origins, direction, field=flesh):
+    """March each origin along direction until it lands on the surface."""
+    p = np.array(origins, dtype=np.float64)
+    direction = np.asarray(direction, dtype=np.float64)
+    for _ in range(160):
+        p += direction * np.clip(field(p), -1.0, 1.0)[:, None] * 0.5
+    return p
+
+def normal(p, field=flesh, e=0.15):
+    """Outward surface normal at each point, from the field's gradient."""
+    g = np.stack([field(p + np.eye(3)[i] * e) - field(p - np.eye(3)[i] * e) for i in range(3)], axis=1)
+    return g / np.linalg.norm(g, axis=1)[:, None]
+
+GROOVES = []   # (points, radii, depth of shade 0..1), all in the skull frame, y >= 0
+
+def plan_grooves():
+    """Lay the face's lines on the finished surface, so they follow it wherever it moves."""
+    GROOVES.clear()
+    front = lambda yz: project([(52.0, y, z) for y, z in yz], (-1, 0, 0))
+    side = lambda xz: project([(x, 40.0, z) for x, z in xz], (0, -1, 0))
+    # Nostril: a comma. A thin tail rises from the philtrum, widening up and out to a
+    # round head that hooks back along the side of the nose.
+    nos = front([(0.6, 5.0), (0.95, 5.65), (1.4, 6.35), (1.9, 7.0), (2.5, 7.35), (3.0, 7.05)])
+    # It is cut straight down into the skin (along the surface normal), so the slit
+    # stays a slit where the nose slopes away.
+    inward = -normal(nos)
+    inward[:, 0] -= 0.35; inward /= np.linalg.norm(inward, axis=1)[:, None]
+    # Kept a shallow crease: at this triangle budget a deep slot turns into a ragged pit,
+    # and the cavity colour does the darkening.
+    GROOVES.append((nos + inward * np.array([0.05, 0.1, 0.15, 0.22, 0.25, 0.15])[:, None], np.array([0.15, 0.21, 0.28, 0.36, 0.4, 0.27]), 1.0))
+    # Philtrum: the groove from between the nostrils down through the upper lip.
+    GROOVES.append((front([(0.0, 5.5), (0.0, 4.8), (0.0, 4.1), (0.0, 3.5)]), np.array([0.16, 0.24, 0.32, 0.4]), 0.8))
+    # Mouth: from the notch under the philtrum, round the lips and back along the cheek.
+    lip = np.vstack([front([(0.0, 3.5), (0.8, 2.95), (1.8, 2.6), (2.9, 2.55)]),
+                     side([(36.6, 2.75), (34.0, 3.1), (31.5, 3.5), (29.3, 4.0), (27.6, 4.7)])])
+    GROOVES.append((lip, np.array([0.4, 0.34, 0.32, 0.32, 0.32, 0.3, 0.28, 0.22, 0.14]), 0.9))
+    # Lid line: where the heavy upper lid meets the lower one.
+    ss = np.linspace(-1, 1, 9)
+    lid = project([EYE + EYE_FWD * s * LID_HALF + EYE_UP * (lid_line(s) - 0.1) + EYE_OUT * 6.0 for s in ss], -EYE_OUT)
+    GROOVES.append((lid, np.full(9, 0.2) * (1.0 - 0.45 * ss ** 2), 1.0))
+    # Tear pit: the gland groove running from the inner corner of the eye toward the nose.
+    tear = project([EYE + EYE_FWD * a + EYE_UP * b + EYE_OUT * 6.0 for a, b in ((3.0, -0.7), (4.3, -1.3), (5.7, -2.1))], -EYE_OUT)
+    GROOVES.append((tear, np.array([0.3, 0.42, 0.2]), 0.6))
+    return lid
+
+def groove_dist(p):
+    """Distance into the nearest groove (negative inside), and its shade."""
+    m = mirror(p)
+    d = np.full(len(p), 9.0); shade = np.zeros(len(p))
+    box = (m[:, 0] > 11.0) & (m[:, 2] < 17.0)
+    if box.any():
+        q = m[box]; dq = np.full(len(q), 9.0); sq = np.zeros(len(q))
+        for pts, radii, depth in GROOVES:
+            g = tube(q, pts, radii)
+            dq = np.minimum(dq, g)
+            sq = np.maximum(sq, depth * np.clip(1.15 - (g + radii.max()) / (radii.max() * 2.4), 0.0, 1.0))
+        d[box] = dq; shade[box] = sq
+    return d, shade
+
+def field(p):
+    d = flesh(p)
+    # The lower lip and chin sit back under the upper lip.
+    under = sstep(3.0, 2.2, p[:, 2]) * sstep(33.0, 37.0, p[:, 0])
+    d = d + 0.45 * under
+    d = smin(d, ears(p), 1.1)
+    g, _ = groove_dist(p)
+    d = smax(d, -g, 0.22)
+    return np.maximum(d, -world_z(p))        # cut flat at the grass
+
+# ---------------------------------------------------------------- meshing
+def surface_nets(lo, hi, h):
+    """Mesh field() = 0 inside the box: one vertex per crossing cell, one quad per
+    crossing grid edge. Returns (verts in the skull frame, quads)."""
+    ax = [np.arange(lo[i], hi[i] + h, h) for i in range(3)]
+    nx, ny, nz = (len(a) for a in ax)
+    vol = np.empty((nx, ny, nz), dtype=np.float32)
+    Y, Z = np.meshgrid(ax[1], ax[2], indexing="ij")
+    yz = np.stack([Y.ravel(), Z.ravel()], axis=1)
+    for i0 in range(0, nx, 8):
+        xs = ax[0][i0:i0 + 8]
+        p = np.empty((len(xs) * len(yz), 3))
+        p[:, 0] = np.repeat(xs, len(yz)); p[:, 1:] = np.tile(yz, (len(xs), 1))
+        vol[i0:i0 + len(xs)] = field(p).reshape(len(xs), ny, nz)
+    inside = vol < 0
+    corners = [(i, j, k) for i in (0, 1) for j in (0, 1) for k in (0, 1)]
+    def cut(a, c): return a[c[0]:nx - 1 + c[0], c[1]:ny - 1 + c[1], c[2]:nz - 1 + c[2]]
+    count = sum(cut(inside, c).astype(np.int8) for c in corners)
+    cells = np.argwhere((count > 0) & (count < 8))
+    index = np.full((nx - 1, ny - 1, nz - 1), -1, dtype=np.int64)
+    index[cells[:, 0], cells[:, 1], cells[:, 2]] = np.arange(len(cells))
+    val = np.stack([vol[cells[:, 0] + c[0], cells[:, 1] + c[1], cells[:, 2] + c[2]] for c in corners], axis=1).astype(np.float64)
+    acc = np.zeros((len(cells), 3)); n = np.zeros(len(cells))
+    for a in range(8):
+        for b in range(a + 1, 8):
+            ca, cb = np.array(corners[a]), np.array(corners[b])
+            if np.abs(ca - cb).sum() != 1: continue
+            va, vb = val[:, a], val[:, b]
+            x = (va < 0) != (vb < 0)
+            t = np.where(x, va / np.where(x, va - vb, 1.0), 0.0)
+            acc += x[:, None] * (ca + t[:, None] * (cb - ca)); n += x
+    verts = (cells + acc / n[:, None]) * h + np.array(lo)
+    quads = []
+    for axis in range(3):
+        o1, o2 = [(1, 2), (2, 0), (0, 1)][axis]
+        sl = [slice(None)] * 3; sl[axis] = slice(0, -1); sh = [slice(None)] * 3; sh[axis] = slice(1, None)
+        a, b = inside[tuple(sl)], inside[tuple(sh)]
+        e = np.argwhere(a != b)
+        e = e[(e[:, o1] > 0) & (e[:, o2] > 0) & (e[:, o1] < index.shape[o1]) & (e[:, o2] < index.shape[o2])]
+        def cell(d1, d2):
+            c = e.copy(); c[:, o1] -= d1; c[:, o2] -= d2
+            return index[c[:, 0], c[:, 1], c[:, 2]]
+        q = np.stack([cell(1, 1), cell(0, 1), cell(0, 0), cell(1, 0)], axis=1)
+        flip = ~a[e[:, 0], e[:, 1], e[:, 2]]
+        q[flip] = q[flip][:, ::-1]
+        quads.append(q)
+    return verts, np.vstack(quads)
+
+def colours(p):
+    """Per-vertex (black, wool, cavity, ear) for points in the skull frame."""
+    body = flesh(p)
+    ear_d = ears(p)
+    is_ear = np.clip((0.6 - ear_d) / 0.5, 0, 1) * np.clip((body - 0.15) / 0.7, 0, 1)
+    woolly = wool_mask(p) * (1.0 - is_ear)
+    # Valais Blacknose: black from the eyes forward and on the ears; a short brown
+    # band of thinning hair where the wool starts.
+    black = np.maximum(is_ear, sstep(-0.3, 1.5, p[:, 0] - wool_edge(p)))
+    _, cav = groove_dist(p)
+    # The hollow of each ear is shaded a little, like the other cavities.
+    for e in (EAR_L, EAR_R):
+        d2 = ((p[:, None, :] - e.c[None, ::6, :]) ** 2).sum(-1)
+        i = d2.argmin(1) * 6
+        r = p - e.c[i]
+        v = (r * e.n[i]).sum(-1) - e.cup[i] * (r * e.w[i]).sum(-1) ** 2 / np.maximum(e.half[i], 0.5)
+        cav = np.maximum(cav, 0.35 * is_ear * (v > 0.1) * (d2.min(1) < 30))
+    return np.stack([black, woolly, cav, is_ear], axis=1)
+
+def keep_weight(p):
+    """Where decimation should spend triangles: the face, least of all what the neck hides."""
+    m = mirror(p)
+    w = 0.25 + 0.45 * sstep(4.0, 12.0, p[:, 0])
+    w += 0.3 * np.clip(1.0 - np.linalg.norm(m - EYE, axis=1) / 6.0, 0, 1)
+    w += 0.3 * np.clip(1.0 - np.linalg.norm(m - np.array((38.0, 2.5, 5.5)), axis=1) / 7.0, 0, 1)
+    return np.clip(w, 0.0, 1.0)
+
+def main(out, voxel=0.2):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    head = to_mesh(build())
-    EARS[:] = [(at(4, 11, 12), at(9, 24, 0.6)), (at(3, -12, 13), at(8, -25, 0.6))]
-    left = to_mesh(ear("EarL", EARS[0][0], EARS[0][1], 3.6))
-    right = to_mesh(ear("EarR", EARS[1][0], EARS[1][1], 3.6))
-    bpy.ops.object.select_all(action="DESELECT")
-    for o in (head, left, right): o.select_set(True)
-    bpy.context.view_layer.objects.active = head
-    bpy.ops.object.join()
-    head = bpy.context.active_object
-    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.mesh.bisect(plane_co=(0, 0, 0.0), plane_no=(0, 0, 1), clear_inner=True, use_fill=True)
-    bpy.ops.object.mode_set(mode="OBJECT")
-    head.data.remesh_voxel_size = 0.18
-    bpy.ops.object.voxel_remesh()
-    sm = head.modifiers.new("Smooth", "CORRECTIVE_SMOOTH"); sm.iterations = 6; sm.factor = 0.5
-    bpy.ops.object.modifier_apply(modifier=sm.name)
-    tris = sum(len(p.vertices) - 2 for p in head.data.polygons)
-    if tris > 30000:
-        dec = head.modifiers.new("Decimate", "DECIMATE"); dec.ratio = 30000 / tris
-        bpy.ops.object.modifier_apply(modifier=dec.name)
+    lid = plan_grooves()
+    verts, quads = surface_nets((-11.0, -24.0, -6.0), (42.0, 27.0, 27.0), voxel)
+    world = to_world(verts)
+    me = bpy.data.meshes.new("Head")
+    me.vertices.add(len(world)); me.vertices.foreach_set("co", world.ravel())
+    me.loops.add(quads.size); me.loops.foreach_set("vertex_index", quads.ravel())
+    me.polygons.add(len(quads))
+    me.polygons.foreach_set("loop_start", np.arange(0, quads.size, 4))
+    me.polygons.foreach_set("loop_total", np.full(len(quads), 4))
+    me.polygons.foreach_set("use_smooth", np.ones(len(quads), dtype=bool))
+    me.update(); me.validate()
+    head = bpy.data.objects.new("Head", me); bpy.context.collection.objects.link(head)
+    bpy.context.view_layer.objects.active = head; head.select_set(True)
+    vg = head.vertex_groups.new(name="keep")
+    for i, w in enumerate(keep_weight(verts)): vg.add([i], float(w), "REPLACE")
+    lashes = 60 * 4
+    dec = head.modifiers.new("Decimate", "DECIMATE")
+    dec.ratio = (TRIS - lashes - 60) / (len(quads) * 2)
+    dec.vertex_group = "keep"; dec.invert_vertex_group = True; dec.vertex_group_factor = 2.5
+    bpy.ops.object.modifier_apply(modifier=dec.name)
 
     # Lashes: 60 short dark cards along each closed lid, drooping toward the cheek.
     import bmesh as _bm
     from mathutils.bvhtree import BVHTree
     bm = _bm.new(); bm.from_mesh(head.data)
     tree = BVHTree.FromBMesh(bm)
-    LIDS.clear()
-    for side in (-1, 1):
+    roots = []
+    for side in (1, -1):
+        flip = np.array((1.0, side, 1.0))
+        out_w = Vector(to_world((EYE_OUT * flip)[None])[0] - _O)
+        fwd_w = Vector(to_world((EYE_FWD * flip)[None])[0] - _O)
+        up_w = Vector(to_world((EYE_UP * flip)[None])[0] - _O)
         for k in range(30):
-            t = k / 29.0
-            a = 15.4 - 2.3 + 4.6 * t
-            probe = at(a, side * 30.0, 13.2 - 0.5 * math.sin(math.pi * t))
-            hit = tree.ray_cast(probe, -S * side)
+            s = -1.0 + 2.0 * k / 29.0
+            eye = EYE + EYE_FWD * s * (LID_HALF - 0.1) + EYE_UP * (lid_line(s) + 0.12) + EYE_OUT * 6.0
+            probe = Vector(to_world((eye * flip)[None])[0])
+            hit = tree.ray_cast(probe, -out_w)
             if hit[0] is None: continue
-            root = hit[0] - S * side * 0.05
-            LIDS.append(root)
-            drop = S * side * 0.55 + UP * -0.35 + U * 0.05
-            w = U * 0.09
+            root = hit[0] - out_w * 0.05
+            roots.append(np.array(root))
+            drop = out_w * 0.42 - up_w * 0.42 + fwd_w * 0.04
+            w = fwd_w * 0.09
             v = [bm.verts.new(root - w), bm.verts.new(root + w), bm.verts.new(root + w + drop), bm.verts.new(root - w + drop)]
             bm.faces.new(v)
             bm.faces.new(list(reversed([bm.verts.new(x.co.copy()) for x in v])))
     bm.to_mesh(head.data); bm.free()
 
+    # Colour every vertex from the same field the surface came from.
+    co = np.empty(len(head.data.vertices) * 3); head.data.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    rel = co - _O
+    local = np.stack([rel @ _U, rel @ _L, rel @ _UP], axis=1)
+    rgba = colours(local)
+    if roots:
+        near = np.sqrt(((co[:, None, :] - np.array(roots)[None]) ** 2).sum(-1)).min(1)
+        lash = (near < 0.72) & (np.arange(len(co)) >= len(co) - len(roots) * 8)
+        rgba[lash] = (1.0, 0.0, 0.4, 0.0)       # lash cards are black hair
+    table = {}
+    for i, v in enumerate(head.data.vertices):
+        table[(round(v.co.x, 3), round(v.co.y, 3), round(v.co.z, 3))] = rgba[i]
     def colour(p, n):
-        rel = p - P0
-        a = rel.dot(U); b = rel.dot(S); c = p.z
-        # Lashes (thin cards out at the lid line) are black hair.
-        if LIDS and min((p - q).length for q in LIDS) < 0.75: return 1.0, 0.0, 0.4, 0.0
-        # Ears are anything beyond the skull's sides near the ground or behind the poll.
-        ed = min(seg_dist(p, r, t) for r, t in EARS)
-        is_ear = min(1.0, max(0.0, (5.2 - ed) / 1.6)) * min(1.0, max(0.0, (abs(b) - 8.0) / 2.0))
-        # Valais Blacknose: black from the eyes forward and on the ears; wool topknot behind.
-        black = max(is_ear, min(1.0, max(0.0, (a - 11.0) / 4.0)))
-        wool = (1.0 - black) * min(1.0, max(0.0, (c - 4.0) / 4.0))
-        cav = 0.0
-        for q, r in NEG:
-            cav = max(cav, 1.0 - min(1.0, (p - q).length / (r * 1.6)))
-        return black, wool, cav, is_ear
+        return tuple(table[(round(p.x, 3), round(p.y, 3), round(p.z, 3))])
 
     nv, nt = meshbytes.write(head, out, colour)
     print(f"[head] {nv} verts, {nt} tris, dims {[round(x, 1) for x in head.dimensions]}")
 
 if __name__ == "__main__":
-    main(sys.argv[-1] if sys.argv[-1].endswith(".bytes") else "/tmp/Head.bytes")
+    vox = float(sys.argv[sys.argv.index("--voxel") + 1]) if "--voxel" in sys.argv else 0.2
+    outs = [a for a in sys.argv[1:] if a.endswith(".bytes")]
+    main(outs[-1] if outs else "/tmp/Head.bytes", vox)
