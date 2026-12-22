@@ -12,7 +12,7 @@ namespace ShearSize.Play
     public sealed class PlayerInput : MonoBehaviour
     {
         public const float StickRadiusPt = 56f, DeadZone = 0.14f, RecentrePt = 70f;
-        public const float YawPerPt = 0.22f, PitchPerPt = 0.15f;
+        public const float YawPerPt = 0.28f, PitchPerPt = 0.18f;
 
         /// <summary>Stick, each axis -1..1 after dead zone and response curve.</summary>
         public Vector2 Move { get; set; }

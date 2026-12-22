@@ -11,7 +11,9 @@ namespace ShearSize.Play
     /// </summary>
     public sealed class PlayerController : MonoBehaviour
     {
-        public const float EyeHeight = 1.65f, WalkSpeed = 5f, TurnRate = 110f;
+        public const float EyeHeight = 1.65f, WalkSpeed = 5f, SprintSpeed = 8f, TurnRate = 110f;
+        /// <summary>Critique v1, P8: twin-thumb by default (stick moves and strafes). One-thumb turns with the stick.</summary>
+        public static bool OneThumb;
         public Camera Camera;
         public PlayerInput Input;
         public WoolField Field;
@@ -34,7 +36,10 @@ namespace ShearSize.Play
         }
 
         Vector3 velocity;
-        float eye = EyeHeight, feetY, strafeBlend, bobPhase;
+        float eye = EyeHeight, feetY, strafeBlend = 1f, bobPhase, fullStick, sprint;
+        Vector2 lookSmooth;
+        /// <summary>0..1 while auto-sprinting (for the FOV and the HUD).</summary>
+        public float Sprint => sprint;
 
         public void Place(Vector3 feet, float yaw, float pitch)
         {
@@ -60,16 +65,24 @@ namespace ShearSize.Play
             float dt = Time.deltaTime;
             var move = Input != null ? Input.Move : Vector2.zero;
             var look = Input != null ? Input.Look : Vector2.zero;
-            bool twoThumb = Input != null && Input.LookTouchDown;
+            bool twoThumb = !OneThumb || (Input != null && Input.LookTouchDown);
 
             strafeBlend = Mathf.MoveTowards(strafeBlend, twoThumb ? 1f : 0f, dt / 0.15f);
-            Yaw += look.x;
-            Pitch = Mathf.Clamp(Pitch + look.y, -75f, 70f);
+            // 30 ms of look smoothing keeps a jittery thumb from shaking the view.
+            var lookRate = dt > 0f ? look / dt : Vector2.zero;
+            lookSmooth = Vector2.Lerp(lookSmooth, lookRate, 1f - Mathf.Exp(-dt / 0.03f));
+            if (Input != null && Input.Scripted) lookSmooth = lookRate;
+            Yaw += lookSmooth.x * dt;
+            Pitch = Mathf.Clamp(Pitch + lookSmooth.y * dt, -75f, 70f);
             Yaw += move.x * TurnRate * dt * (1f - strafeBlend);
 
             var fwd = Quaternion.Euler(0, Yaw, 0) * Vector3.forward;
             var right = Quaternion.Euler(0, Yaw, 0) * Vector3.right;
-            float speed = WalkSpeed * SpeedMultiplier * (WoolUnderfoot(Feet.x, Feet.z) > 0.15f ? 0.8f : 1f);
+            bool deep = WoolUnderfoot(Feet.x, Feet.z) > 0.15f;
+            // Auto-sprint: 1.5 s of full stick on the meadow or shorn skin.
+            fullStick = move.y > 0.9f && !deep ? fullStick + dt : 0f;
+            sprint = Mathf.MoveTowards(sprint, fullStick > 1.5f ? 1f : 0f, dt / 0.4f);
+            float speed = Mathf.Lerp(WalkSpeed, SprintSpeed, sprint) * SpeedMultiplier * (deep ? 0.8f : 1f);
             speed = Mathf.Min(speed, CutSpeedCap);
             var wish = (fwd * move.y + right * move.x * strafeBlend) * speed;
             float accel = wish.sqrMagnitude > velocity.sqrMagnitude ? 1f / 0.15f : 1f / 0.1f;
@@ -88,7 +101,7 @@ namespace ShearSize.Play
         void Apply()
         {
             if (Camera == null) return;
-            float bob = Mathf.Sin(bobPhase) * 0.012f;
+            float bob = Mathf.Sin(bobPhase) * 0.025f;
             Camera.transform.position = Feet + Vector3.up * (eye + bob);
             Camera.transform.rotation = Quaternion.Euler(-Pitch, Yaw, 0f);
         }

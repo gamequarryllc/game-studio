@@ -100,7 +100,7 @@ jobs:
       - name: Download the sky
         run: |
           d="$PROJECT/Assets/ThirdParty/HDRI"; mkdir -p "$d"
-          for slug in kloofendal_48d_partly_cloudy_puresky kloppenheim_06_puresky; do
+          for slug in belfast_sunset_puresky kloofendal_48d_partly_cloudy_puresky kloppenheim_06_puresky; do
             if curl -fsSL --retry 3 -o "$d/sky.hdr" "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/${slug}_2k.hdr"; then
               echo "sky: $slug ($(du -h "$d/sky.hdr" | cut -f1))"; break
             fi

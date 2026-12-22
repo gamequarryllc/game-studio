@@ -119,8 +119,8 @@ namespace ShearSize.EditorTools
 
             // Feel spec section 7: 60 fps on iPhone 13.
             urp.supportsHDR = true;
-            urp.msaaSampleCount = 2;
-            urp.renderScale = 0.8f;
+            urp.msaaSampleCount = 4;
+            urp.renderScale = 0.9f;
             urp.shadowDistance = 80f;
             urp.shadowCascadeCount = 4;
             urp.shadowDepthBias = 1f;
@@ -266,16 +266,26 @@ namespace ShearSize.EditorTools
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
             AssetDatabase.CreateAsset(profile, path);
             var tm = profile.Add<Tonemapping>(true);
-            tm.mode.Override(TonemappingMode.Neutral);
+            // Critique v1, P2: a warm early-evening grade.
+            tm.mode.Override(TonemappingMode.ACES);
             var bloom = profile.Add<Bloom>(true);
-            bloom.intensity.Override(0.15f);
-            bloom.threshold.Override(1.4f); // only sun glints, never sunlit wool
+            bloom.intensity.Override(0.6f);
+            bloom.threshold.Override(1.0f);
+            bloom.scatter.Override(0.7f);
+            bloom.tint.Override(new Color(1f, 0.93f, 0.82f));
             var grade = profile.Add<ColorAdjustments>(true);
-            grade.contrast.Override(14f);
-            grade.postExposure.Override(0f);
-            grade.colorFilter.Override(new Color(1f, 0.985f, 0.96f));
+            grade.contrast.Override(18f);
+            grade.postExposure.Override(0.3f);
+            grade.saturation.Override(12f);
+            grade.colorFilter.Override(new Color(1f, 0.957f, 0.902f)); // #FFF4E6
+            var wb = profile.Add<WhiteBalance>(true);
+            wb.temperature.Override(8f);
+            var smh = profile.Add<ShadowsMidtonesHighlights>(true);
+            smh.shadows.Override(new Vector4(0.94f, 0.95f, 1.06f, 0f));    // shadows a touch blue-violet
+            smh.highlights.Override(new Vector4(1.05f, 1.0f, 0.93f, 0f));  // highlights warm
             var vignette = profile.Add<Vignette>(true);
-            vignette.intensity.Override(0.15f);
+            vignette.intensity.Override(0.25f);
+            vignette.smoothness.Override(0.45f);
             foreach (var c in profile.components) AssetDatabase.AddObjectToAsset(c, profile);
             EditorUtility.SetDirty(profile);
         }

@@ -15,7 +15,7 @@ namespace ShearSize.World
         public static readonly Vector2 PatchOrigin = new Vector2(89f, 29f);
         /// <summary>The fine grid's first window: centred on the player's start beside the basket.</summary>
         public static readonly Vector2 StartWindow = new Vector2(121f - WoolField.Size * 0.5f, 50f - WoolField.Size * 0.5f);
-        public static readonly Vector3 SunForward = new Vector3(-0.45f, -0.62f, -0.64f); // critic pass: sun on the camp side, lighting the face
+        public static readonly Vector3 SunForward = new Vector3(-0.533f, -0.375f, -0.758f); // critique v1, P2: low early-evening sun (22 degrees) from the camp side, lighting the face
 
         public WoolField Field { get; private set; }
         public WoolView View { get; private set; }
@@ -56,20 +56,20 @@ namespace ShearSize.World
             sunGo.transform.rotation = Quaternion.LookRotation(SunForward.normalized);
             Sun = sunGo.AddComponent<Light>();
             Sun.type = LightType.Directional;
-            Sun.color = new Color(1f, 0.941f, 0.839f);
-            Sun.intensity = 1.6f;
+            Sun.color = new Color(1f, 0.851f, 0.659f); // #FFD9A8
+            Sun.intensity = 2.2f;
             Sun.shadows = LightShadows.Soft;
-            Sun.shadowStrength = 0.92f;
+            Sun.shadowStrength = 0.8f;
             RenderSettings.sun = Sun;
 
             var sky = Resources.Load<Material>("Materials/Sky");
             if (sky != null) RenderSettings.skybox = sky;
             RenderSettings.ambientMode = AmbientMode.Skybox;
-            RenderSettings.ambientIntensity = 1.0f;
+            RenderSettings.ambientIntensity = 1.1f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Exponential;
-            RenderSettings.fogDensity = 0.0035f; // art direction v1: camp crisp, far rump hazy
-            RenderSettings.fogColor = new Color(0.72f, 0.75f, 0.78f);
+            RenderSettings.fogDensity = 0.0018f; // critique v1, P2: lighter, warm peach haze
+            RenderSettings.fogColor = new Color(0.91f, 0.79f, 0.66f); // #E8C9A8
             DynamicGI.UpdateEnvironment();
 
             var profile = Resources.Load<VolumeProfile>("Settings/Post");

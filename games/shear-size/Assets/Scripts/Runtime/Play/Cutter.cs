@@ -60,6 +60,8 @@ namespace ShearSize.Play
         void Assist()
         {
             if (!AimAssist || Player == null || Player.Input == null || Camera == null) return;
+            // Critique v1, P8: a camera that moves by itself reads as a bug. Only bots and one-thumb play get it.
+            if (!Player.Input.Scripted && !PlayerController.OneThumb) return;
             if (Player.Input.LookTouchDown || Player.Input.SinceLookTouch < 0.6f) return;
             var eye = Camera.transform.position;
             float yaw = Player.Yaw * Mathf.Deg2Rad;
@@ -89,6 +91,7 @@ namespace ShearSize.Play
             if (Field != null) Assist();
             Vector3 hit = default;
             HasTarget = Field != null && Camera != null && Probe(Camera.ViewportPointToRay(Reticle), out hit);
+            if (!HasTarget && Field != null && Camera != null) HasTarget = ProbeCone(out hit);
             Target = hit;
             sinceCut += Time.deltaTime;
 
@@ -212,6 +215,34 @@ namespace ShearSize.Play
         }
 
         /// <summary>Marches the ray over the height field in 2 cm steps.</summary>
+        /// <summary>
+        /// A generous cut cone (critique v1, P8): when the reticle misses, look up to 20°
+        /// around it, below first, and take the nearest wool.
+        /// </summary>
+        bool ProbeCone(out Vector3 best)
+        {
+            best = default;
+            var centre = Camera.ViewportPointToRay(Reticle);
+            var cam = Camera.transform;
+            float bestD = float.MaxValue;
+            foreach (var deg in ConeOffsets)
+            {
+                var dir = Quaternion.AngleAxis(deg.x, cam.up) * Quaternion.AngleAxis(-deg.y, cam.right) * centre.direction;
+                if (Probe(new Ray(centre.origin, dir), out var h))
+                {
+                    float d = (h - centre.origin).sqrMagnitude + deg.sqrMagnitude * 0.002f;
+                    if (d < bestD) { bestD = d; best = h; }
+                }
+            }
+            return bestD < float.MaxValue;
+        }
+
+        static readonly Vector2[] ConeOffsets =
+        {
+            new Vector2(0, -8), new Vector2(0, -15), new Vector2(-8, -6), new Vector2(8, -6),
+            new Vector2(-12, 0), new Vector2(12, 0), new Vector2(0, 8), new Vector2(-14, -14), new Vector2(14, -14), new Vector2(0, -20),
+        };
+
         public bool Probe(Ray ray, out Vector3 hit)
         {
             hit = default;
