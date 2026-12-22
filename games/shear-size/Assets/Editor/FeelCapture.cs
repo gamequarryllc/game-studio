@@ -297,6 +297,12 @@ namespace ShearSize.EditorTools
             Shot(world, rt, dir, "15b-sack", new Vector3(118.1f, 1.5f, 53.0f), new Vector3(118.75f, 0.45f, 55.0f));
             Shot(world, rt, dir, "15c-sign", new Vector3(120.4f, 1.65f, 52.6f), new Vector3(121f, 1.2f, 49.9f));
             Shot(world, rt, dir, "15d-awning", new Vector3(124.6f, 1.65f, 50.4f), new Vector3(127.2f, 0.7f, 53.9f));
+            // The wool lorry from the front, the back and a wheel; the press from both sides.
+            Shot(world, rt, dir, "15e-lorry", new Vector3(131.4f, 1.65f, 48.0f), new Vector3(126.4f, 1.0f, 46.2f));
+            Shot(world, rt, dir, "15f-lorry-back", new Vector3(121.2f, 1.65f, 51.2f), new Vector3(125.2f, 0.9f, 46.8f));
+            Shot(world, rt, dir, "15g-lorry-wheel", new Vector3(128.6f, 1.3f, 48.6f), new Vector3(127.4f, 0.6f, 46.6f));
+            Shot(world, rt, dir, "15h-press", new Vector3(121.3f, 1.65f, 53.4f), new Vector3(119.25f, 0.9f, 51.2f));
+            Shot(world, rt, dir, "15i-press-back", new Vector3(117.6f, 1.65f, 49.4f), new Vector3(119.25f, 0.9f, 51.2f));
             Object.DestroyImmediate(camp);
 
             // The HUD at iPhone 15 Pro resolution (2556 x 1179) inside its safe area
