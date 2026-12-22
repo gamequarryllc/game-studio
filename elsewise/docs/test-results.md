@@ -907,3 +907,39 @@ What changed: round 67's setup, with the thread visits written by the on-device 
 - Gap finder (analyst prompts): fake searches in the owner's near-silent months 63-75%; searches with digits 16-23% against the owner's very few; fake searches average 1.7-1.9 words against the owner's 1.6.
 - Before judging we wrote down: hide at least 6 of 8, at least 2 of 4 analysts pass, a thread item in the top five in at least 3 of 4 answers. The first two held at their floor; the third, the mechanism, did not.
 - Decision: no gain. The strong model named the things around the product (the apps, the add-ons, the accessories by their own names, the brand's short name); the on-device model hung a plain word on the full product name. The worked example in our prompt did exactly that, so the next try changes the example before asking whether a bigger model is needed.
+
+### Round 69 (2026-12-21, user B): thread plans from the on-device model. Not judged
+Round 68's plans written for user B (queue 43). Not judged: the same plans had just failed on user A.
+
+### Round 70 (2026-12-22, plans written at 4d9dc05, typed at HEAD, judges d068235): thread plans with a new brief, written by the 9B model
+What changed: round 68's setup with freeze v3 of the plan brief (the things around the product by their own names, a shorter name for re-finds, a worked example on a topic threads never use). The VM wrote the plans twice, with the usual 4B model and with the 9B model of the same family (about 5.7 GB; a size diagnostic, not the shipped model). The 4B's plans were still a template, and some named products that don't exist, so they were not judged. The 9B's plans named the things around each product and came close to round 67's strong-model threads, so they were judged. User A, draws 3, 5, 7, 9; 8 strict judges, 4 analysts, then 4 more analysts.
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
+|---|---|---|---|---|---|---|
+| user A pooled (rounds 43-66) | - | 48 of 136 (35%) | 33% | 0.67 | - | - |
+| threads by a strong cloud model (round 67) | 7 of 8 | 6 of 8 | 15% | 0.37 | 6 of 8 | 6 of 8 |
+| threads by the on-device 4B (round 68) | 6 of 8 | 2 of 4 | 30% | 0.67 | 1 of 4 | 1 of 4 |
+| threads by the 9B | 7 of 8 | 7 of 8 | 18% | 0.42 | 7 of 8 | 7 of 8 |
+
+- Judged: 16 prompts; no judge was stopped by the safety filter.
+- Strict judges: one failure (draw 3, J +0.66), on the rest of the fake stream: short brand searches across ad categories whose themes all stop at about the same time.
+- A thread item was in the analysts' top five in 8 of 8 answers. Drawing 8 answers at random from the user A pool gives a mean rank AUC this low about 1 time in 1,000.
+- Before judging we wrote down: hide at least 6 of 8, at least 2 of 4 analysts pass, a thread item in the top five in at least 3 of 4 answers. All three held.
+- Gap finder (analyst prompts): fake searches in the owner's near-silent months 63-76%; searches with digits 17-22% against the owner's very few.
+- Decision: the 9B writes threads that mask as well as the strong cloud model's did. Kept as the lead candidate for user A, pending fresh-write repeats and a decision on model size.
+
+### Round 71 (2026-12-22, plans written at 4d9dc05, typed at HEAD, judges d068235): the 9B's thread plans on user B
+What changed: round 70's setup on user B (threads on in user B's simulated years, round 57's writes for everything else, thread plans by the 9B). Draws 3, 5, 7, 9; 8 strict judges, 4 analysts, then 4 more analysts.
+
+| User B, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
+|---|---|---|---|---|---|---|
+| user B pooled (rounds 43-66) | - | 32 of 68 (47%) | 26% | 0.63 | - | - |
+| round 57 (same base writes) | 6 of 8 | 5 of 8 | - | - | 4 of 8 | 4 of 8 |
+| threads by the 9B | 7 of 8 | 4 of 8 | 23% | 0.61 | 4 of 8 | 4 of 8 |
+
+- Judged: 16 prompts; no judge was stopped by the safety filter.
+- Strict judges: one failure (draw 7, J +0.89): a clean stream of themed searches starting at install, with a few odd items, including one thread on a product that doesn't exist.
+- A thread item was in the analysts' top five in 7 of 8 answers, but the owner's items stayed at ranks 1-4 in most failed answers. Several failures listed a single owner item at rank 3 or 4, which the gate rule fails.
+- The 9B's user B plans were weaker than its user A plans: two threads in outdoor and craft topics named things that don't exist, and one draw left 19 of 42 visits empty.
+- Gap finder (analyst prompts): fake searches in the owner's near-silent months 61-74%; searches with digits 15-31% against the owner's very few.
+- Decision: no gain on user B (4 of 8 against its pooled 47%). The threads were believed but did not push the owner's items down far enough.
