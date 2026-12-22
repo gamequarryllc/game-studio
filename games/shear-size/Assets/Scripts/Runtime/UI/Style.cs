@@ -38,6 +38,39 @@ namespace ShearSize.UI
         public static Sprite Pill => pill != null ? pill : (pill = Rounded(64, 31, 0f));
         public static Sprite Disc => disc != null ? disc : (disc = Rounded(64, 31, 0f));
         public static Sprite Ring => ring != null ? ring : (ring = Rounded(128, 63, 5f));
+        static Sprite thinRing, padlock;
+        /// <summary>A bolder ring for the reticle: about 2 pt at its 18 pt size.</summary>
+        public static Sprite ThinRing => thinRing != null ? thinRing : (thinRing = Rounded(128, 63, 13f));
+        /// <summary>A white padlock (body plus shackle) for locked shop cards.</summary>
+        public static Sprite Padlock
+        {
+            get
+            {
+                if (padlock != null) return padlock;
+                const int n = 64;
+                var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+                var px = new Color32[n * n];
+                for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float fx = x + 0.5f, fy = y + 0.5f;
+                    // Body: rounded box from y 4..36, x 12..52.
+                    float bx = Mathf.Abs(fx - 32f) - 16f, by = Mathf.Abs(fy - 20f) - 12f;
+                    float body = new Vector2(Mathf.Max(bx, 0), Mathf.Max(by, 0)).magnitude + Mathf.Min(Mathf.Max(bx, by), 0f) - 4f;
+                    // Shackle: a ring of radius 12, 5 px thick, top half plus legs down into the body.
+                    float dx = fx - 32f, dy = fy - 38f;
+                    float arc = dy >= 0 ? Mathf.Abs(new Vector2(dx, dy).magnitude - 12f) - 2.8f : Mathf.Abs(Mathf.Abs(dx) - 12f) - 2.8f;
+                    float d = Mathf.Min(body, arc);
+                    float a = Mathf.Clamp01(0.5f - d);
+                    // Keyhole cut into the body.
+                    float kh = Mathf.Min(new Vector2(fx - 32f, fy - 22f).magnitude - 3.5f, Mathf.Max(Mathf.Abs(fx - 32f) - 1.6f, Mathf.Abs(fy - 16f) - 5f));
+                    if (body < 0) a *= Mathf.Clamp01(kh + 0.5f);
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(a * 255));
+                }
+                tex.SetPixels32(px); tex.Apply();
+                return padlock = Sprite.Create(tex, new UnityEngine.Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
+            }
+        }
         public static Sprite Square => square != null ? square : (square = Rounded(8, 0, 0f));
 
         static Sprite Rounded(int n, float radius, float stroke)

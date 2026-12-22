@@ -153,8 +153,12 @@ namespace ShearSize.EditorTools
             var lit = Shader.Find("Universal Render Pipeline/Lit");
             MeadowMaterial();
             var fleece = ShaderMaterial("Fleece", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/FleeceFar.shader"));
-            fleece.SetColor("_TipColor", new Color(0.635f, 0.635f, 0.61f));
-            fleece.SetColor("_DeepColor", new Color(0.52f, 0.505f, 0.465f)); // the dingy patches; crevices are darkened in the shader
+            FleeceTexture("FleeceLocks", TextureWrapMode.Repeat); FleeceTexture("FleeceFringe", TextureWrapMode.Clamp);
+            // Uncut wool is weathered; a cut must stand out from it at 30 m.
+            fleece.SetColor("_TipColor", new Color(0.585f, 0.60f, 0.61f));
+            fleece.SetColor("_DeepColor", new Color(0.50f, 0.50f, 0.485f)); // the dingy patches
+            fleece.SetColor("_CutColor", new Color(0.83f, 0.87f, 0.915f));
+            ShaderMaterial("FleeceFringe", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/FleeceFringe.shader"));
             ShaderMaterial("Hoof", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Hoof.shader"));
             ShaderMaterial("Grass", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Grass.shader")).enableInstancing = true;
             ShaderMaterial("Prop", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Prop.shader"));
@@ -165,7 +169,8 @@ namespace ShearSize.EditorTools
             ShaderMaterial("Face", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Face.shader"));
             LitMaterial(lit, "Wicker", new Color(0.54f, 0.42f, 0.24f), 0.15f);
             LitMaterial(lit, "Wood", new Color(0.42f, 0.35f, 0.27f), 0.1f);
-            var tuft = LitMaterial(lit, "Tuft", new Color(0.86f, 0.81f, 0.68f), 0.05f);
+            var tuft = ShaderMaterial("Tuft", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Tuft.shader"));
+            tuft.SetColor("_BaseColor", new Color(0.84f, 0.86f, 0.87f));
             tuft.enableInstancing = true;
             var steel = LitMaterial(lit, "Steel", new Color(0.70f, 0.70f, 0.72f), 0.45f);
             steel.SetFloat("_Metallic", 1f);
@@ -176,6 +181,24 @@ namespace ShearSize.EditorTools
             sky = new Material(Shader.Find("ShearSize/Sky"));
             sky.SetFloat("_Exposure", 1f);
             AssetDatabase.CreateAsset(sky, path);
+        }
+
+        /// <summary>Import settings for the baked fleece textures (tools/blender/fleece.py): plain data, not colour.</summary>
+        static void FleeceTexture(string name, TextureWrapMode wrapV)
+        {
+            var ti = AssetImporter.GetAtPath(ResDir + "/Textures/" + name + ".png") as TextureImporter;
+            if (ti == null) { Debug.LogWarning("[setup] missing texture " + name); return; }
+            if (!ti.sRGBTexture && ti.wrapModeV == wrapV && ti.anisoLevel == 4) return;
+            ti.textureType = TextureImporterType.Default;
+            ti.textureShape = TextureImporterShape.Texture2D;
+            ti.sRGBTexture = false;
+            ti.alphaSource = TextureImporterAlphaSource.FromInput;
+            ti.alphaIsTransparency = false;
+            ti.mipmapEnabled = true;
+            ti.anisoLevel = 4;
+            ti.wrapModeU = TextureWrapMode.Repeat; ti.wrapModeV = wrapV;
+            ti.textureCompression = TextureImporterCompression.CompressedHQ;
+            ti.SaveAndReimport();
         }
 
         const string MeadowDir = "Assets/ThirdParty/Meadow";

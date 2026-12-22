@@ -43,7 +43,7 @@ namespace ShearSize.UI
         void Build()
         {
             root = Style.Stretch("Settings", hud.transform);
-            var dim = root.gameObject.AddComponent<Image>(); dim.color = new Color(0, 0, 0, 0.6f); dim.raycastTarget = true;
+            var dim = root.gameObject.AddComponent<Image>(); dim.color = new Color(0, 0, 0, 0.85f); dim.raycastTarget = true;
             var panel = Style.Rect("Panel", root, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(420, 370));
             Style.PanelOn(panel, Style.PanelDeep).raycastTarget = true;
             Style.Text("Title", panel, 26, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(300, 32)).text = "PAUSED";

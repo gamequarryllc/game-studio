@@ -24,14 +24,12 @@ namespace ShearSize.Wool
 
         WoolField field;
         readonly System.Collections.Generic.List<Material> materials = new System.Collections.Generic.List<Material>();
-        Texture2D locks;
         Mesh farMesh;
         Transform farRoot;
 
         public void Init(WoolField field, Shader shader)
         {
             this.field = field;
-            locks = LockMask.Create();
             farMesh = Grid("WoolFar", FarQuads, WoolField.Size, skirt: true);
             var far = new GameObject("WoolFar");
             far.transform.SetParent(transform, false);
@@ -60,7 +58,6 @@ namespace ShearSize.Wool
         Material MakeMaterial(Shader shader, int shell, int shellCount, int clipMode, int queue)
         {
             var m = new Material(shader) { name = "Wool" + shell, hideFlags = HideFlags.DontSave };
-            m.SetTexture("_LockTex", locks);
             m.SetFloat("_ShellIndex", shell);
             m.SetFloat("_ShellCount", Mathf.Max(1, shellCount));
             m.SetFloat("_FuzzLength", 0.05f);
@@ -149,7 +146,7 @@ namespace ShearSize.Wool
         void OnDestroy()
         {
             foreach (var m in materials) Destroy(m);
-            Destroy(locks); Destroy(farMesh);
+            Destroy(farMesh);
             if (near.Mesh != null) Destroy(near.Mesh);
             if (mid.Mesh != null) Destroy(mid.Mesh);
         }

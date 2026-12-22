@@ -15,7 +15,9 @@ namespace ShearSize.Wool
     /// a 2 m tile at a time without shifting memory: a tile that leaves hands its
     /// slot to the tile that enters. Cut tiles that leave are kept in a sparse
     /// store and come back when the player does. A coarse 0.5 m map of how much
-    /// of each spot has been shorn shows cuts on the far body and is saved too.
+    /// of each spot has been shorn shows cuts on the far body and is saved too. Beside it
+    /// goes how much of the spot has been cut at all, however lightly: that is what shows
+    /// clean wool from afar, where a cut may take only 3% of a 4.8 m fleece.
     ///
     /// The CPU arrays are the truth; the GPU mirrors them in R16 textures
     /// (0-65535 = 0-48 m) with repeat wrapping, read by the wool shader.
@@ -50,6 +52,9 @@ namespace ShearSize.Wool
         readonly Dictionary<long, ushort[]> store = new Dictionary<long, ushort[]>();
         readonly Queue<Vector2Int> pending = new Queue<Vector2Int>();
         readonly byte[] map = new byte[MapW * MapH];
+        readonly byte[] bare = new byte[MapW * MapH];   // share of the spot's ground that has been cut
+        readonly byte[] mapPixels = new byte[MapW * MapH * 2];
+        static readonly int CutShows = Mathf.RoundToInt(0.015f / MaxHeight * 65535f);
         bool mapDirty;
 
         readonly Texture2D curTex, origTex, skinTex, scratch, mapTex;
@@ -75,12 +80,12 @@ namespace ShearSize.Wool
             scratch = MakeTexture("WoolScratch", Tile);
             scratch.wrapMode = TextureWrapMode.Clamp;
             scratchData = new NativeArray<ushort>(Tile * Tile, Allocator.Persistent);
-            mapTex = new Texture2D(MapW, MapH, TextureFormat.R8, false, true)
+            mapTex = new Texture2D(MapW, MapH, TextureFormat.RG16, false, true)
             {
                 name = "WoolShornMap", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp,
                 hideFlags = HideFlags.DontSave,
             };
-            mapTex.SetPixelData(map, 0); mapTex.Apply(false, false);
+            UploadMap();
             Origin = Snap(origin);
             Ready = new Rect(Origin, Vector2.zero);
             EnqueueWindow();
@@ -179,7 +184,36 @@ namespace ShearSize.Wool
                 while (pending.Count > 0 && watch.Elapsed.TotalMilliseconds < budgetMs);
                 if (pending.Count == 0) { Ready = new Rect(Origin, Vector2.one * Size); BindWindow(); }
             }
-            if (mapDirty) { mapTex.SetPixelData(map, 0); mapTex.Apply(false, false); mapDirty = false; }
+            if (mapDirty) { UploadMap(); mapDirty = false; }
+        }
+
+        void UploadMap()
+        {
+            for (int k = 0; k < map.Length; k++) { mapPixels[2 * k] = map[k]; mapPixels[2 * k + 1] = bare[k]; }
+            mapTex.SetPixelData(mapPixels, 0); mapTex.Apply(false, false);
+        }
+
+        /// <summary>How much of the ground round a spot has been cut at all (0 to 1).</summary>
+        public float Bared(float x, float z)
+        {
+            int i = Mathf.FloorToInt((x - MapMin.x) / MapCell), j = Mathf.FloorToInt((z - MapMin.y) / MapCell);
+            return i < 0 || j < 0 || i >= MapW || j >= MapH ? 0f : bare[j * MapW + i] / 255f;
+        }
+
+        /// <summary>The cut ground of a tile that is not loaded, from its stored cut.</summary>
+        void BareFromStore(Vector2Int t, ushort[] cut)
+        {
+            int m0 = Mathf.FloorToInt((t.x * TileMeters - MapMin.x) / MapCell), n0 = Mathf.FloorToInt((t.y * TileMeters - MapMin.y) / MapCell);
+            for (int n = 0; n < Tile / MapSub; n++)
+            for (int m = 0; m < Tile / MapSub; m++)
+            {
+                if (m0 + m < 0 || n0 + n < 0 || m0 + m >= MapW || n0 + n >= MapH) continue;
+                int count = 0;
+                for (int j = 0; j < MapSub; j++)
+                for (int i = 0; i < MapSub; i++)
+                    if (cut[(n * MapSub + j) * Tile + m * MapSub + i] >= CutShows) count++;
+                bare[(n0 + n) * MapW + m0 + m] = (byte)(count * 255 / (MapSub * MapSub));
+            }
         }
 
         static int SlotOf(int t, int u) => (u & (Tiles - 1)) * Tiles + (t & (Tiles - 1));
@@ -372,6 +406,7 @@ namespace ShearSize.Wool
         // ---- cutting anywhere (helpers far from the player) ------------------
 
         float[] mapWool;  // original wool depth at each shorn-map cell, filled on demand
+        float bareAccum;
         float[] mapAccum; // fractions of a map step cut outside the window, not yet shown
 
         float MapWool(int m, int n)
@@ -437,6 +472,14 @@ namespace ShearSize.Wool
                     int add = Math.Min(cut, Math.Max(0, have - prior));
                     if (add <= 0) continue;
                     arr[idx] = (ushort)(prior + add);
+                    if (prior < CutShows && prior + add >= CutShows)
+                    {
+                        int bk = n * MapW + m;
+                        bareAccum += 255f / (MapSub * MapSub);
+                        int step = (int)bareAccum; bareAccum -= step;
+                        bare[bk] = (byte)Math.Min(255, bare[bk] + step);
+                        mapDirty = true;
+                    }
                     removedM += add * (MaxHeight / 65535.0);
                     int mk = n * MapW + m;
                     if (mapAccum == null) mapAccum = new float[MapW * MapH];
@@ -473,7 +516,7 @@ namespace ShearSize.Wool
             for (int m = Math.Max(0, m0); m <= Math.Min(MapW - 1, m1); m++)
             {
                 int gi0 = Mathf.RoundToInt((MapMin.x + m * MapCell) / Cell), gj0 = Mathf.RoundToInt((MapMin.y + n * MapCell) / Cell);
-                long had = 0, left = 0;
+                long had = 0, left = 0; int cutCells = 0;
                 for (int j = gj0; j < gj0 + MapSub; j++)
                 for (int i = gi0; i < gi0 + MapSub; i++)
                 {
@@ -481,9 +524,11 @@ namespace ShearSize.Wool
                     int k = Index(i, j);
                     had += Math.Max(0, orig[k] - skin[k]);
                     left += Math.Max(0, cur[k] - skin[k]);
+                    if (orig[k] - cur[k] >= CutShows) cutCells++;
                 }
                 if (had <= 0) continue;
                 map[n * MapW + m] = (byte)Mathf.Clamp(Mathf.RoundToInt(255f * (1f - (float)left / had)), 0, 255);
+                bare[n * MapW + m] = (byte)(cutCells * 255 / (MapSub * MapSub));
                 mapDirty = true;
             }
         }
@@ -565,6 +610,8 @@ namespace ShearSize.Wool
                 }
                 catch (EndOfStreamException) { return; }
             }
+            Array.Clear(bare, 0, bare.Length);
+            foreach (var kv in store) BareFromStore(new Vector2Int((int)(kv.Key >> 32), (int)(uint)kv.Key), kv.Value);
             // Put the cut into the loaded window: current = original minus cut, no reshaping needed.
             for (int s = 0; s < slotTile.Length; s++)
             {
