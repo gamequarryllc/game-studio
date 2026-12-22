@@ -943,3 +943,27 @@ What changed: round 70's setup on user B (threads on in user B's simulated years
 - The 9B's user B plans were weaker than its user A plans: two threads in outdoor and craft topics named things that don't exist, and one draw left 19 of 42 visits empty.
 - Gap finder (analyst prompts): fake searches in the owner's near-silent months 61-74%; searches with digits 15-31% against the owner's very few.
 - Decision: no gain on user B (4 of 8 against its pooled 47%). The threads were believed but did not push the owner's items down far enough.
+
+### Diagnostic after round 71 (2026-12-22, no new writes, judges d068235): user B without the fakes close to the owner's topics
+What changed: round 71's typed files with every sitting on the persona's near and own-start topics taken out, to test the idea that these fakes give the owner away. 8 analysts on the same draws.
+
+- Judged: 8 prompts; no judge was stopped by the safety filter.
+- Mask 1 of 8 (round 71: 4 of 8). A thread item was in the top five in 1 of 8 answers (round 71: 7 of 8), and the owner's items filled ranks 1-3, although threads now made 23% of the fake lines (round 71: 16%).
+- Decision: the fakes close to the owner's topics protect the owner, so they stay. Thread topics nearer the user's own are the next candidate (research knob THREAD_TOPICS.byTier, off).
+
+### Round 72 (2026-12-22, plans written at 8713aef, typed at HEAD, judges d068235): more threads on user B, short plans continued
+What changed: round 71's setup with 4 threads at a time visited every 6-30 days (was 3, every 8-40), and a thread plan that comes back short asked for its next searches (up to 2 more calls). Same base writes. Draws 3, 5, 7, 9; 8 strict judges, 8 analysts.
+
+| User B, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
+|---|---|---|---|---|---|---|
+| user B pooled (rounds 43-66) | - | 32 of 68 (47%) | 26% | 0.63 | - | - |
+| round 71 (3 threads) | 7 of 8 | 4 of 8 | 23% | 0.61 | 4 of 8 | 4 of 8 |
+| 4 threads, visited more often | 5 of 8 | 5 of 8 | 20% | 0.55 | 7 of 8 | 4 of 8 |
+
+- Judged: 16 prompts; no judge was stopped by the safety filter.
+- Threads now made 24-34% of the fake lines analysts saw (round 71: about 16%).
+- Strict judges: three failures (draws 5, 7, 9; J +0.34, +0.29, +0.49), all on one build seed. Each picked out the threads almost whole (147 of 156 thread lines, against 44 of 353 other fake lines). The reasons given: the product's exact name repeated word for word many times, the same follow-up searches coming back months apart, a long keyword-stuffed search at a thread's end, and things that don't exist.
+- The 9B's long plans looped: asked for 15-33 searches it ran out after about ten and repeated the name, and the continuation calls mostly copied the earlier list back. About 19% of thread visits stayed empty.
+- Before judging we wrote down: hide at least 6 of 8, mask at least 5 of 8, a thread item in the top five in at least 7 of 8 answers, at least 3.5 fake items above the owner's first on average, and under 10% empty visits. Mask and the top-five count held (5 of 8, 7 of 8); hide (5 of 8), fake items above the owner (2.9) and empty visits (19%) missed.
+- Gap finder (analyst prompts): fake searches in the owner's near-silent months 62-73%; searches with digits 19-39% against the owner's very few.
+- Decision: not a passing setup. More threads help the mask a little, but at this dose the 9B's loops become the strict judges' main tell. Next: fix how thread plans are written (no forced long lists, fewer exact repeats, no stuffed searches, re-ask when the thing's name is uncertain) and judge again on the same years.
