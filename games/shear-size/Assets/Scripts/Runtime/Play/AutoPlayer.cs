@@ -160,9 +160,19 @@ namespace ShearSize.Play
                 case Mode.Dump:
                     Game.Input.Move = Vector2.zero;
                     if (c.Carry < 1f) { if (!firstDump) { firstDump = true; Mark("first dump"); } mode = Mode.Seek; }
+                    // Slid out of the ring with wool still in the bag: step back in.
+                    else if (!InARing(p)) mode = Mode.Return;
                     break;
             }
             GoRound(p, dt);
+        }
+
+        bool InARing(PlayerController p)
+        {
+            if (Game.Basket.PlayerInRing) return true;
+            foreach (var d in Game.Chutes.DumpPoints())
+                if (d != Basket.Position && Vector2.Distance(new Vector2(d.x, d.z), new Vector2(p.Feet.x, p.Feet.z)) < Chutes.Ring) return true;
+            return false;
         }
 
         Vector3 lastFeet;
