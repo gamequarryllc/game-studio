@@ -110,7 +110,7 @@ namespace ShearSize.Play
             for (int i = 0; i < BodyParts.CellCount; i++)
             {
                 int k = BodyParts.cellMap[i];
-                if (BodyParts.cellPart[i] != (byte)part || field.ShornCell(k) >= 1f) continue;
+                if (BodyParts.cellPart[i] != (byte)part) continue; // bare ones too: the map rounds
                 if (tuft >= 0 && (Middle(k) - Middle(tuft)).magnitude < TuftRadius) continue;
                 found.Add((Vector2.Distance(here, Middle(k)), k));
             }

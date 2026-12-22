@@ -18,7 +18,13 @@ namespace ShearSize.Play
         public readonly List<(string what, float at)> Milestones = new List<(string, float)>();
         public float LongestWaitToBuy;
 
-        enum Mode { Seek, Cut, Return, Dump }
+        /// <summary>Plays on past the first minutes: walks to wool anywhere on the sheep once there is none close by.</summary>
+        public bool WholeSheep;
+        /// <summary>Saves for the last piece of the sweater but does not buy it (it ends the game), and notes when it could have.</summary>
+        public bool HoldLastPiece;
+        public float CouldFinishAt = -1f;
+
+        enum Mode { Seek, Walk, Cut, Return, Dump }
         Mode mode;
         Vector3 target;
         float sinceProgress, lastCarry, sinceBuy;
@@ -82,8 +88,29 @@ namespace ShearSize.Play
                 case Mode.Seek:
                     if (c.Full) { mode = Mode.Return; break; }
                     target = FindWool(p.Feet);
+                    if (WholeSheep && Game.State.LastTuft >= 0)
+                    {
+                        // It glows, and it is all there is left: straight to it.
+                        int k = Game.State.LastTuft;
+                        target = new Vector3(Wool.WoolField.MapMin.x + (k % Wool.WoolField.MapW + 0.5f) * Wool.WoolField.MapCell, 0f, Wool.WoolField.MapMin.y + (k / Wool.WoolField.MapW + 0.5f) * Wool.WoolField.MapCell);
+                        if ((target - new Vector3(p.Feet.x, 0f, p.Feet.z)).magnitude > 3f) { mode = Mode.Walk; walking = 0f; nearest = float.MaxValue; break; }
+                    }
+                    if (WholeSheep && target == p.Feet && FindFarWool(p.Feet, out target)) { mode = Mode.Walk; walking = 0f; nearest = float.MaxValue; break; }
                     mode = Mode.Cut; sinceProgress = 0f; lastCarry = c.Carry;
                     break;
+
+                case Mode.Walk:
+                {
+                    var to = new Vector2(target.x - p.Feet.x, target.z - p.Feet.z);
+                    p.Yaw = Mathf.MoveTowardsAngle(p.Yaw, Mathf.Atan2(to.x, to.y) * Mathf.Rad2Deg, 180f * dt);
+                    Game.Input.Move = new Vector2(0f, 1f);
+                    walkTime += dt; walking += dt;
+                    if (c.Full) { mode = Mode.Return; break; }
+                    if (to.magnitude < nearest - 0.3f) { nearest = to.magnitude; walking = 0f; }
+                    if (walking > 6f) { given.Add(target); mode = Mode.Seek; } // no way through: try elsewhere, as anyone would
+                    else if (to.magnitude < 2f) { mode = Mode.Cut; sinceProgress = 0f; idle = 0f; lastCarry = c.Carry; }
+                    break;
+                }
 
                 case Mode.Cut:
                 {
@@ -157,8 +184,33 @@ namespace ShearSize.Play
             held = 0f; side = -side; tries++; detour = Mathf.Min(0.5f * tries, 4f);
         }
 
+        /// <summary>The upgrade that brings in the most for its price (a rough guess, as a player makes); null until it can be paid.</summary>
+        static UpgradeDef BestUpgrade(GameState s)
+        {
+            double hand = ToolCatalog.All[s.Tool].RatePerSecond * s.CutRateMultiplier * 0.5, bots = s.BotWoolPerSecond, all = hand + bots;
+            UpgradeDef best = null; double top = 0;
+            foreach (var u in GameState.Upgrades)
+            {
+                if (!s.Unlocked(u) || s.Maxed(u)) continue;
+                int l = s.Level(u.Id); double gain;
+                switch (u.Id)
+                {
+                    case "whetstone": gain = 0.1 / (1 + 0.1 * l) * hand / all; break;
+                    case "lanolin": gain = 0.1 / (1 + 0.1 * l); break;
+                    case "contract": gain = 0.5; break;
+                    case "press": case "truck": gain = s.Pile > s.TruckLoad ? 0.18 : 0.002; break;
+                    case "baabot": gain = 5 * System.Math.Pow(1.3, s.Level("botblades")) / all; break;
+                    case "botblades": gain = 0.3 * bots / all; break;
+                    case "silo": gain = 0.001; break;
+                    default: gain = 0.04 * hand / all; break; // walking and carrying
+                }
+                if (gain / s.NextCost(u) > top) { top = gain / s.NextCost(u); best = u; }
+            }
+            return best != null && s.NextCost(best) <= s.Coins ? best : null;
+        }
+
         bool firstDump;
-        float cutTime, walkTime, traceTimer, idle;
+        float cutTime, walkTime, traceTimer, idle, walking, nearest;
         readonly List<Vector3> avoid = new List<Vector3>();
 
         void Nudge() => Game.Player.Yaw += 40f;
@@ -167,14 +219,19 @@ namespace ShearSize.Play
         {
             var g = s.MainGoal();
             bool bought = false;
+            if (HoldLastPiece && g.name == "Sweater: collar and cuffs")
+            {
+                if (CouldFinishAt < 0f && s.Coins >= g.cost) { CouldFinishAt = Clock; Mark("could buy the last sweater piece"); }
+                g = (GameState.GoalKind.None, "", double.MaxValue);
+            }
             if (g.kind != GameState.GoalKind.None && s.Coins >= g.cost)
             {
                 bought = s.BuyMainGoal();
-                if (bought) { earnedSinceGoal = 0; spentSinceGoal = 0; }
+                if (bought) { earnedSinceGoal = 0; spentSinceGoal = 0; if (g.kind == GameState.GoalKind.Building) Mark(g.name); }
             }
             else
             {
-                var u = s.AffordableUpgrade();
+                var u = WholeSheep ? BestUpgrade(s) : s.AffordableUpgrade();
                 // The first Baa-bot is a goal of its own for a person (a robot!), not a cheap upgrade.
                 var bot = System.Array.Find(GameState.Upgrades, x => x.Id == "baabot");
                 if (s.Level("baabot") == 0 && s.Unlocked(bot) && s.Coins >= s.NextCost(bot) && s.TryBuyUpgrade("baabot"))
@@ -227,11 +284,34 @@ namespace ShearSize.Play
                     float x = from.x + dx, z = from.z + dz;
                     if (!f.Contains(x, z) || f.WoolDepth(x, z) < minDepth) continue;
                     if (f.SurfaceHeight(x, z) - from.y > 1.8f) continue; // out of reach above
-                    if (Avoided(x, z)) continue;
+                    if (Avoided(x, z) || Game.Player.UnderKnit(x, z)) continue;
                     bestD = d; best = new Vector3(x, 0, z);
                 }
             }
             return bestD < float.MaxValue;
+        }
+
+        /// <summary>The nearest wool on the whole sheep, by the half-metre map.</summary>
+        bool FindFarWool(Vector3 from, out Vector3 best)
+        {
+            var f = Game.World.Field; float bestD = float.MaxValue; best = from;
+            for (int n = 0; n < Wool.WoolField.MapH; n++)
+            for (int m = 0; m < Wool.WoolField.MapW; m++)
+            {
+                float x = Wool.WoolField.MapMin.x + (m + 0.5f) * Wool.WoolField.MapCell, z = Wool.WoolField.MapMin.y + (n + 0.5f) * Wool.WoolField.MapCell;
+                float d = (x - from.x) * (x - from.x) + (z - from.z) * (z - from.z);
+                if (d < 1f || GivenUp(x, z) || d >= bestD || f.WoolDepthAnywhere(x, z) < 0.03f || Game.Player.UnderKnit(x, z) || Avoided(x, z)) continue;
+                bestD = d; best = new Vector3(x, 0f, z);
+            }
+            if (bestD == float.MaxValue) given.Clear();
+            return bestD < float.MaxValue;
+        }
+
+        readonly List<Vector3> given = new List<Vector3>();
+        bool GivenUp(float x, float z)
+        {
+            foreach (var g in given) if ((x - g.x) * (x - g.x) + (z - g.z) * (z - g.z) < 4f) return true;
+            return false;
         }
 
         bool Avoided(float x, float z)
@@ -246,6 +326,9 @@ namespace ShearSize.Play
             avoid.Add(p);
             if (avoid.Count > 24) avoid.RemoveAt(0);
         }
+
+        /// <summary>What it is doing, for logs.</summary>
+        public string Now => $"{mode} feet ({Game.Player.Feet.x:F1},{Game.Player.Feet.y:F1},{Game.Player.Feet.z:F1}) target ({target.x:F1},{target.z:F1}) wool there {Game.World.Field.WoolDepthAnywhere(target.x, target.z):F2} bag {Game.Cutter.Carry:F0}/{Game.Cutter.CarryCap:F0}{(Game.Player.Riding ? " riding" : "")}";
 
         public string Report()
         {
