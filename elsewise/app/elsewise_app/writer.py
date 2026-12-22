@@ -877,21 +877,23 @@ def thread_plan_schema(n: int) -> Dict[str, Any]:
             "required": ["thing", "searches"]}
 
 
-def parse_thread_plan(text: str, n: int) -> Tuple[Optional[str], List[str]]:
-    """The model's plan -> (thing, kept searches in order). Drops what the
-    other writers drop (sites, operators, non-US names), the example's own
-    searches, repeats past a third of the plan and questions past one in
-    THREAD_PLAN_QUESTIONS."""
+def _plan_items(text: str) -> Tuple[Optional[str], List[Any]]:
+    """A plan answer -> (thing, searches as written)."""
     text = THINK.sub("", text).strip()
     try:
         obj, _ = json.JSONDecoder().raw_decode(text)
-        thing, items = obj.get("thing"), obj.get("searches") or []
+        return obj.get("thing"), obj.get("searches") or []
     except (ValueError, AttributeError):  # cut off by the token limit: keep the complete strings
         strs = [json.loads('"' + m.group(1) + '"') for m in STRINGS.finditer(text)]
         strs = [x for x in strs if x not in ("thing", "searches")]
-        thing, items = (strs[0], strs[1:]) if strs else (None, [])
+        return (strs[0], strs[1:]) if strs else (None, [])
+
+
+def keep_plan(items: List[Any], n: int, own: Optional[str]) -> List[str]:
+    """The searches of a plan that are kept, in order (see parse_thread_plan).
+    Kept searches pass again unchanged, so a continuation is filtered by
+    running this over the kept searches plus the new ones."""
     example = set(THREAD_PLAN_EXAMPLE["searches"])
-    own = thing.strip().lower() if isinstance(thing, str) else None
     kept: List[str] = []
     seen: Dict[str, int] = {}
     repeats = asked = 0
@@ -914,7 +916,17 @@ def parse_thread_plan(text: str, n: int) -> Tuple[Optional[str], List[str]]:
         kept.append(q)
         if len(kept) == n:
             break
-    return (thing.strip() if isinstance(thing, str) and thing.strip() else None), kept
+    return kept
+
+
+def parse_thread_plan(text: str, n: int) -> Tuple[Optional[str], List[str]]:
+    """The model's plan -> (thing, kept searches in order). Drops what the
+    other writers drop (sites, operators, non-US names), the example's own
+    searches, repeats past a third of the plan and questions past one in
+    THREAD_PLAN_QUESTIONS."""
+    thing, items = _plan_items(text)
+    own = thing.strip().lower() if isinstance(thing, str) else None
+    return (thing.strip() if isinstance(thing, str) and thing.strip() else None), keep_plan(items, n, own)
 
 
 def split_thread_plan(visits: List[Dict[str, Any]], plan: List[str], thing: Optional[str]) -> Dict[Any, List[str]]:
@@ -943,13 +955,52 @@ def split_thread_plan(visits: List[Dict[str, Any]], plan: List[str], thing: Opti
     return out
 
 
+# Round 72 (after round 71, a fix): on long threads the 9B model ran out of
+# new searches after about ten and wrote the thing's name over and over
+# ("yaktrax kayak" 13 times of 13, "keychron q1" 16 times of 25), so the
+# repeat rules cut the plan short and up to half of a year's visits came back
+# empty (user B draw 7: 19 of 42). When a plan comes back short, the model is
+# asked for the next searches, at most THREAD_PLAN_PART at a time and at most
+# THREAD_PLAN_MORE times, shown the kept searches so far. The same rules keep
+# or drop what it writes. Numbers ours.
+THREAD_PLAN_PART = 10
+THREAD_PLAN_MORE = 2
+
+
+def thread_plan_more_prompt(user: str, kept: List[str], m: int) -> str:
+    """The first call's user text with its last line (how many to write)
+    replaced by the searches so far and how many more to write."""
+    lines = user.split("\n")[:-1]
+    lines.append("Their searches about it so far, in order: " + ", ".join(kept) + ".")
+    lines.append(f"Write their next {m} searches, in order, later on: mostly the things around it by their own names and now and then a problem; the thing itself only once in a while.")
+    return "\n".join(lines)
+
+
 def write_thread_plan(server: Any, visits: List[Dict[str, Any]], style: Optional[Dict[str, Any]]) -> Tuple[Dict[Any, List[str]], str, Dict[str, Any]]:
-    """Round 68: one model call writes a thread's searches for all its visits."""
+    """Round 68: one model call writes a thread's searches for all its visits
+    (round 72: and up to THREAD_PLAN_MORE calls more when it comes back short)."""
     system, user, n = thread_plan_prompt(visits, style)
     text, tm = server.chat(system, user, thread_plan_schema(n), max_tokens=24 + 14 * n)
-    thing, plan = parse_thread_plan(text, n)
     scores = dict(getattr(server, "last_scores", {}) or {})
-    return split_thread_plan(visits, plan, thing), text, dict(tm or {}, scores=scores, thing=thing, planned=len(plan))
+    thing, items = _plan_items(text)
+    own = thing.strip().lower() if isinstance(thing, str) else None
+    thing = thing.strip() if isinstance(thing, str) and thing.strip() else None
+    plan = keep_plan(items, n, own)
+    first, more, tm = len(plan), [], dict(tm or {})
+    for _ in range(THREAD_PLAN_MORE):
+        m = min(n - len(plan), THREAD_PLAN_PART)
+        if m <= 0 or not plan:
+            break
+        t2, tm2 = server.chat(system, thread_plan_more_prompt(user, plan, m), thread_plan_schema(m), max_tokens=24 + 14 * m)
+        more.append(t2)
+        for k in ("predicted_n", "predicted_ms", "prompt_n", "prompt_ms"):
+            if k in (tm2 or {}):
+                tm[k] = tm.get(k, 0) + tm2[k]
+        grown = keep_plan(plan + list(_plan_items(t2)[1]), n, own)
+        if len(grown) == len(plan):
+            break
+        plan = grown
+    return split_thread_plan(visits, plan, thing), text, dict(tm, scores=scores, thing=thing, planned=len(plan), first=first, more=more)
 
 
 # Round 36: analyst judges trusted interests that get more specific over the
@@ -1795,7 +1846,7 @@ class ReplayServer:
     def next_task(self, task_id: Any) -> None:
         r = self.raws.get(task_id) or {}
         if "raw" in r:
-            answers = _split_answers(str(r["raw"]))
+            answers = _split_answers(str(r["raw"])) + [str(x) for x in r.get("more") or []]  # round 72: a short plan's continuations
             scores = [r.get("scores") or {}, r.get("retry_scores") or {}]
         else:  # a session an earlier --reuse kept: its searches, unscored
             answers, scores = [json.dumps(r.get("kept") or [])], [{}]
@@ -1899,7 +1950,7 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
                         srv.next_task(("thread", tkey))
                     plans[tkey], text, tm = write_thread_plan(srv, visits, st)
                     raws.append({"thread": tkey, "raw": text, "scores": tm.get("scores") or {}, "thing": tm.get("thing"), "planned": tm.get("planned"),
-                                 "searches": sum(int(v.get("n") or 1) for v in visits)})
+                                 "searches": sum(int(v.get("n") or 1) for v in visits), "first": tm.get("first"), "more": tm.get("more") or []})
                     gen_tok += tm.get("predicted_n", 0)
                     gen_ms += tm.get("predicted_ms", 0.0)
                     pr_tok += tm.get("prompt_n", 0)

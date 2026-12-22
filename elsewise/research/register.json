@@ -2960,7 +2960,7 @@
       "id": "long-threads",
       "area": "Persona behaviour",
       "finding": "In the same review of 159 analyst answers (2026-12-20, aggregate only), 81% of failed answers put the same owner thread at rank 1-3: a low-key thread on one specific thing that the owner looked up again every so often across most of the year. Fake topics almost never have that shape: under one per judged page, and about half of all fake topics live inside two months. Among fake topics of 5 or more lines, those spread over 5 or more months reached an analyst's top five about 58% of the time, against 21% for those inside one month. People do return to one task or interest across many sessions, days to weeks apart.",
-      "ourValue": "Round 63 candidate (planner.js THREADS, off until judged): the account keeps 3 threads on interests near the user's (never their own, none a living persona holds); every 8-40 days a thread takes the place of one of the day's sittings, whichever persona sits then; the first visit comes 7-60 days after the account starts, and a thread lasts 240-480 days before a new one starts. In simulation (user A, 24 seeds, whole year) the volume is unchanged, threads spread over 9-11 months, fake topics spread over 5+ months with 8+ lines rise from 6.5 to 9.0 per year, and the 5 biggest topics fall from 42% to 37% of fake lines. All these numbers are ours.",
+      "ourValue": "Round 63 candidate (planner.js THREADS, off until judged): the account keeps 3 threads on interests near the user's (never their own, none a living persona holds); every 8-40 days a thread takes the place of one of the day's sittings, whichever persona sits then; the first visit comes 7-60 days after the account starts, and a thread lasts 240-480 days before a new one starts. In simulation (user A, 24 seeds, whole year) the volume is unchanged, threads spread over 9-11 months, fake topics spread over 5+ months with 8+ lines rise from 6.5 to 9.0 per year, and the 5 biggest topics fall from 42% to 37% of fake lines. All these numbers are ours. Round 72 candidate (bench --thread-count 4 --thread-gap 6-30): 4 threads, each visited every 6-30 days. In simulation (24 seeds per user, judge view, before writing) threads with 5 or more lines per page rise from about 2.5 to 3.9 and thread lines from 16% to 25% of fake lines; volume is unchanged. Numbers ours.",
       "kind": "tuning",
       "sources": [
         {
@@ -2975,7 +2975,7 @@
           "cite": "Elsewise plan review 2026-12-20 (159 analyst answers, 27 simulated years)"
         }
       ],
-      "verified": "Round 63 (2026-12-20, user A, 16 judges): mask 4 of 8, the same as the kept setup; a third of thread visits came back empty from the writer, so the threads ran under dose. Round 64 (with the 7% cap): mask 1 of 4, rejected. See test-results.md.",
+      "verified": "Round 63 (2026-12-20, user A, 16 judges): mask 4 of 8, the same as the kept setup; a third of thread visits came back empty from the writer, so the threads ran under dose. Round 64 (with the 7% cap): mask 1 of 4, rejected. See test-results.md. Rounds 70-71 (thread plans by the 9B model, 3 threads): user A mask 7 of 8, user B 4 of 8 (an aggregate read: user B's pages held fewer believable fake items above the owner's own long thread).",
       "usedIn": [
         {
           "file": "extension/engine/planner.js",
@@ -2992,6 +2992,10 @@
         {
           "file": "analysis/harness/writer/skeleton.py",
           "symbol": "def replaced"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "args['thread-count']"
         }
       ],
       "added": "2026-12-20"
@@ -3048,7 +3052,7 @@
       "id": "thread-plan",
       "area": "Persona behaviour",
       "finding": "Round 67 (2026-12-21, research ceiling test): with every thread visit written by a much stronger cloud model from a short brief (one exact thing the household owns; it is looked up again, then its parts, its app or updates, a problem with it, where its owners get help; about one plain question every 6-8 visits; only real names), user A masked in 6 of 8 analyst runs, rank AUC 0.37 against 0.67 for all earlier user A answers, and a thread item was in the analysts' top five in 8 of 8 answers. Written one visit at a time, the on-device model left a third to a half of the visits empty (rounds 63 and 65). People re-find: up to 40% of queries look for something the same person found before.",
-      "ourValue": "Round 68 candidate (bench --thread-plans; only with THREADS on): at a thread's first visit the on-device model writes the whole thread in one call: the thing, then as many searches as the thread's visits need, in order, from a brief like round 67's, with one worked example. Kept searches drop sites, operators, non-US names and the example's own searches; a search may repeat an earlier one until repeats are a third of the thread (THREAD_REPEAT_SHARE); at most one plain question per 7 searches. Each visit takes the next searches; when the plan runs short, a visit looks the thing up again while repeats stay under a third, else it stays empty. The shares are ours, taken from round 67's brief. Freeze v2 (round 68's first plans, before judging): a search other than the thing is kept at most twice and never twice in a row, because the small model looped through its own follow-ups; in round 67's threads only the thing itself, an app or the brand's short name came back. Freeze v3 (after round 68, where judges read the plans as a template of the full product name plus a plain word): the brief asks for the things around the product by their own names (an accessory's brand or model, its app, a program or add-on) and a shorter name for re-finds, with a worked example on a topic threads never use (an espresso machine).",
+      "ourValue": "Round 68 candidate (bench --thread-plans; only with THREADS on): at a thread's first visit the on-device model writes the whole thread in one call: the thing, then as many searches as the thread's visits need, in order, from a brief like round 67's, with one worked example. Kept searches drop sites, operators, non-US names and the example's own searches; a search may repeat an earlier one until repeats are a third of the thread (THREAD_REPEAT_SHARE); at most one plain question per 7 searches. Each visit takes the next searches; when the plan runs short, a visit looks the thing up again while repeats stay under a third, else it stays empty. The shares are ours, taken from round 67's brief. Freeze v2 (round 68's first plans, before judging): a search other than the thing is kept at most twice and never twice in a row, because the small model looped through its own follow-ups; in round 67's threads only the thing itself, an app or the brand's short name came back. Freeze v3 (after round 68, where judges read the plans as a template of the full product name plus a plain word): the brief asks for the things around the product by their own names (an accessory's brand or model, its app, a program or add-on) and a shorter name for re-finds, with a worked example on a topic threads never use (an espresso machine). Round 72 (after round 71, where the 9B ran out of new searches after about ten and repeated the thing's name, leaving up to half a year's visits empty): a plan that comes back short is continued; the model sees the kept searches so far and writes the next ones, at most 10 at a time (THREAD_PLAN_PART) and at most twice (THREAD_PLAN_MORE), kept by the same rules. Numbers ours.",
       "kind": "tuning",
       "sources": [
         {
@@ -3059,7 +3063,7 @@
           "cite": "Elsewise round 67 writer ceiling test (2026-12-21, 16 judge answers; docs/test-results.md)"
         }
       ],
-      "verified": "Round 68 (v2, judged): no gain, user A hide 6 of 8, mask 2 of 4; judges read the plans as a template. v3 unjudged.",
+      "verified": "Round 68 (v2, judged): no gain, user A hide 6 of 8, mask 2 of 4; judges read the plans as a template. Round 70 (v3, written by the 9B model, user A): hide 7 of 8, mask 7 of 8. Round 71 (the same, user B): hide 7 of 8, mask 4 of 8, its usual rate. The round 72 continuation is unjudged.",
       "usedIn": [
         {
           "file": "app/elsewise_app/writer.py",
@@ -3080,6 +3084,18 @@
         {
           "file": "app/elsewise_app/writer.py",
           "symbol": "THREAD_PLAN_OTHER_MAX"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "def keep_plan"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "THREAD_PLAN_PART"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "THREAD_PLAN_MORE"
         }
       ],
       "added": "2026-12-21"

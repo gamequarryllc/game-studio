@@ -438,6 +438,44 @@ class WriterTest(unittest.TestCase):
             writer.bench("m", d / "sk.jsonl", d / "rep.jsonl", terse, log=lambda *_: None, reuse=d / "old.jsonl", replay=d / "new.raw.jsonl")
         self.assertEqual((d / "rep.jsonl").read_text(), (d / "new.jsonl").read_text())
 
+    def test_short_thread_plan_asks_for_the_next_searches(self) -> None:
+        # Round 72: a plan that collapses into the thing's name is continued, at most THREAD_PLAN_MORE times.
+        terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 1.0, "question": 0.03}
+        visits = [{"id": i, "persona": "Grace, 21, early career", "interest": "Smartphones", "n": 1, "month": "2026-01",
+                   "thread": "thread 1: Smartphones", "stage": "thread", "tail": True} for i in range(1, 13)]
+        answers = [json.dumps({"thing": "pixel 9a", "searches": ["pixel 9a"] * 12}),
+                   json.dumps({"thing": "pixel 9a", "searches": ["pixel 9a case", "pixel 9a", "pixel buds pro", "how to reset pixel 9a",
+                                                                "googlepixel reddit", "pixel 9a case", "pixel 9a screen protector"]}),
+                   json.dumps({"thing": "pixel 9a", "searches": ["pixel 9a case", "pixel 9a case"]})]
+        calls = []
+
+        class FakeServer:
+            last_scores: dict = {}
+
+            def chat(self, system, user, schema, max_tokens=200, temperature=None):
+                calls.append((user, schema["properties"]["searches"]["minItems"]))
+                return answers[len(calls) - 1], {}
+
+        out, text, tm = writer.write_thread_plan(FakeServer(), visits, terse)
+        self.assertEqual([c[1] for c in calls], [12, 7, 2])
+        self.assertIn("so far, in order: pixel 9a, pixel 9a, pixel 9a, pixel 9a, pixel 9a.", calls[1][0])
+        self.assertIn("Write their next 7 searches", calls[1][0])
+        self.assertNotIn("Write 12 searches", calls[1][0])
+        self.assertEqual((tm["first"], tm["planned"]), (5, 10))
+        self.assertEqual([out[i] for i in range(6, 11)], [["pixel 9a case"], ["pixel buds pro"], ["how to reset pixel 9a"], ["googlepixel reddit"], ["pixel 9a screen protector"]])
+        self.assertEqual(out[11] + out[12], [])  # repeats already at a third of the thread
+        # Saved with its continuations, the plan replays with no model.
+        raw = Path(self.tmp.name) / "plan.raw.jsonl"
+        raw.write_text(json.dumps({"thread": "thread 1: Smartphones", "raw": text, "more": tm["more"]}) + "\n")
+        srv = writer.ReplayServer(raw)
+        srv.next_task(("thread", "thread 1: Smartphones"))
+        self.assertEqual(writer.write_thread_plan(srv, visits, terse)[0], out)
+        # An older saved plan with no continuations replays as it was written.
+        raw.write_text(json.dumps({"thread": "thread 1: Smartphones", "raw": text}) + "\n")
+        srv = writer.ReplayServer(raw)
+        srv.next_task(("thread", "thread 1: Smartphones"))
+        self.assertEqual(writer.write_thread_plan(srv, visits, terse)[2]["planned"], 5)
+
     def test_parse_drops_page_slugs_but_keeps_model_names(self) -> None:
         text = json.dumps(["irs-2026-schedule-1", "sony str-ds9s-vs-jbl-bar-71", "esp-wroom-32-v2", "rpi-pico-usb-c", "therm-a-rest neoair", "rx-a7a"])
         self.assertEqual(writer.parse(text, 6, []), ["therm-a-rest neoair", "rx-a7a"])  # one and two hyphens stay
