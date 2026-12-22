@@ -147,9 +147,10 @@ namespace ShearSize.World
         }
 
         /// <summary>
-        /// Original wool depth: region depth, ±15% slow noise, ±2.5 cm roll. With
-        /// `fine`, the fleece also parts into blocks about 16 cm across with
-        /// crevices between them, as a real fleece does on the sheep.
+        /// Original wool depth: region depth, ±15% slow noise, and the fleece's own lumps:
+        /// overlapping mounds about 9 m and 2.5 m across. With `fine`, also the 0.6 m ones,
+        /// which only the cuttable grid can hold. The lumps average to nothing, so they
+        /// don't change how much wool there is.
         /// </summary>
         public static float OriginalWool(float x, float z, bool fine = false)
         {
@@ -160,34 +161,46 @@ namespace ShearSize.World
             float toLeg = region == Region.HoofFringe ? RingToLeg(x, z) : 0f;
             d = Mathf.Lerp(d, BaseDepth(Region.LeftForeleg), toLeg);
             float slow = Mathf.PerlinNoise(x * 0.11f + 31.7f, z * 0.11f + 7.3f) * 2f - 1f;
-            float roll = Mathf.PerlinNoise(x * 2f + 101.3f, z * 2f + 55.1f) * 2f - 1f;
-            float w = d * (1f + 0.15f * slow) + 0.025f * roll;
+            float w = d * (1f + 0.15f * slow) + Lumps(x, z, d, fine);
             // The ring round the hoof is no torus: its height wanders ±40% over 1.5 m.
             if (region == Region.HoofFringe) w *= 1f + 0.4f * (1f - toLeg) * (Mathf.PerlinNoise(x * 0.67f + 13.1f, z * 0.67f + 4.2f) * 2f - 1f);
             // Soft edge where the fleece meets the meadow or the hoof.
-            float edge = region == Region.Body || region == Region.OtherLegs ? Smooth(Mathf.Clamp01(Skin(x, z) / 1.5f)) : EdgeFade(x, z);
-            if (fine && w > 0.12f) w += 0.05f * Lumps(x, z) - 0.035f;
+            float edge = region == Region.Body ? Smooth(Mathf.Clamp01(Skin(x, z) / 4f)) // tucks under in a round hem: a steeper one pleats on the far body's grid
+                       : region == Region.OtherLegs ? Smooth(Mathf.Clamp01(Skin(x, z) / 1.5f)) : EdgeFade(x, z);
             return Mathf.Max(0f, w * edge);
         }
 
-        /// <summary>Fleece blocks: 1 in the middle of a block, 0 in the crevice between two.</summary>
-        public static float Lumps(float x, float z)
+        /// <summary>Height of the fleece's lumps over wool `depth` metres deep, about zero on average.</summary>
+        public static float Lumps(float x, float z, float depth, bool fine = false)
         {
-            const float size = 0.16f;
+            float h = Mathf.Min(0.22f * depth, 1.1f) * Mounds(x, z, 9f, 3)
+                    + Mathf.Min(0.06f + 0.14f * depth, 0.62f) * Mounds(x, z, 2.5f, 5);
+            if (fine) h += Mathf.Min(0.04f + 0.02f * depth, 0.09f) * Mounds(x, z, 0.6f, 7);
+            return h;
+        }
+
+        /// <summary>
+        /// Overlapping round mounds of uneven height, blended where they meet so there is a
+        /// soft valley and never a crease line. About -1 to 1, 0 on average.
+        /// </summary>
+        static float Mounds(float x, float z, float size, int salt)
+        {
+            const float Sharp = 5f, Reach2 = 1.45f; // beyond that a mound adds nothing that shows
             float gx = x / size, gz = z / size;
             int cx = Mathf.FloorToInt(gx), cz = Mathf.FloorToInt(gz);
-            float f1 = 9f, f2 = 9f;
+            float sum = 0.02f;
             for (int oz = -1; oz <= 1; oz++)
             for (int ox = -1; ox <= 1; ox++)
             {
                 int ix = cx + ox, iz = cz + oz;
-                float px = ix + Hash(ix, iz, 1), pz = iz + Hash(ix, iz, 2);
-                float dx = gx - px, dz = gz - pz;
-                float d = dx * dx + dz * dz;
-                if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
+                float dx = gx - (ix + 0.12f + 0.76f * Hash(ix, iz, salt)), dz = gz - (iz + 0.12f + 0.76f * Hash(ix, iz, salt + 1));
+                float d2 = (dx * dx + dz * dz) / Reach2;
+                if (d2 >= 1f) continue;
+                float top = 0.55f + 0.45f * Hash(ix, iz, salt + 2);
+                float fall = 1f - d2;
+                sum += fall * fall * Mathf.Exp(Sharp * (top - 1.5f * d2));
             }
-            float ridge = Mathf.Clamp01((Mathf.Sqrt(f2) - Mathf.Sqrt(f1)) / 0.45f);
-            return Mathf.Sqrt(ridge);
+            return (Mathf.Log(sum) / Sharp - 0.569f) * 2.3f;
         }
 
         static float Hash(int x, int z, int salt)

@@ -16,7 +16,6 @@ Shader "ShearSize/Face"
         CBUFFER_START(UnityPerMaterial)
             float4 _EarGlow;
         CBUFFER_END
-        float4 _FleeceTipG, _FleeceDeepG; // globals, set from the Fleece material by WorldBuilder
         ENDHLSL
 
         Pass
@@ -43,6 +42,7 @@ Shader "ShearSize/Face"
             };
 
             #include "FleeceNoise.hlsl"
+            #include "Fleece.hlsl"
 
             float4 _Breath; // y: nostril flare, 0 to 1 (Breathing.cs)
 
@@ -157,13 +157,15 @@ Shader "ShearSize/Face"
                 float through = pow(saturate(dot(V, -L.direction)), 3.0) * saturate(-ndl + 0.3);
                 col += _EarGlow.rgb * through * ear * L.color * 0.12;
                 // Wool on the head: the same surface, colour and light as the body's fleece.
+                float3 dpx = ddx(p), dpy = ddy(p);
                 [branch] if (w > 0.0)
                 {
                     float3 nWool = n0;
-                    float crevice = FleeceFarSurface(p, nWool, dist);
-                    float3 woolCol = lerp(_FleeceTipG.rgb, _FleeceDeepG.rgb, FleeceMottle(p));
+                    float3 ww = FleeceWeights(n0); float tone;
+                    float crevice = FleeceSurface(p, dpx, dpy, nWool, dist, ww, FleeceSample(p, dpx, dpy, ww, FLEECE_TILE), tone);
+                    float3 woolCol = FleeceColor(p, tone);
                     float3 woolAmbient = SampleSH(nWool) * float3(1.04, 1.0, 0.92);
-                    float3 lit = FleeceFarLit(woolCol, nWool, V, L.direction, L.color * L.shadowAttenuation, woolAmbient, crevice);
+                    float3 lit = FleeceLit(woolCol, nWool, V, L.direction, L.color * L.shadowAttenuation, woolAmbient, crevice);
                     col = lerp(col, lit * occlusion, w);
                 }
                 col = MixFog(col, i.fogFactor);

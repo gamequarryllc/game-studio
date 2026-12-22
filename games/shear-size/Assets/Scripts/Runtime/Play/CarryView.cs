@@ -26,7 +26,7 @@ namespace ShearSize.Play
             r.sharedMaterial = Resources.Load<Material>("Materials/Tuft");
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var block = new MaterialPropertyBlock();
-            block.SetColor("_BaseColor", new Color(0.86f, 0.81f, 0.68f));
+            block.SetColor("_BaseColor", new Color(0.84f, 0.86f, 0.87f));
             r.SetPropertyBlock(block);
             b.transform.localPosition = BundleLocal;
             b.transform.localRotation = Quaternion.Euler(10f, 30f, 0f);

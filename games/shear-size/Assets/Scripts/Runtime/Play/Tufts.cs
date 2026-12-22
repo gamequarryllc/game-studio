@@ -14,8 +14,9 @@ namespace ShearSize.Play
         const int MaxFlying = 280, MaxSettled = 150;
         static readonly Color[] LayerColors =
         {
-            new Color(0.56f, 0.53f, 0.47f), new Color(0.85f, 0.79f, 0.62f),
-            new Color(0.93f, 0.91f, 0.85f), new Color(0.93f, 0.91f, 0.86f),
+            // Mostly the clean inside of the wool, whatever the depth: that is the reward of a cut.
+            new Color(0.74f, 0.745f, 0.74f), new Color(0.80f, 0.815f, 0.82f),
+            new Color(0.84f, 0.865f, 0.89f), new Color(0.84f, 0.865f, 0.89f),
         };
 
         sealed class Tuft
@@ -110,9 +111,11 @@ namespace ShearSize.Play
             return t;
         }
 
-        void Update()
+        void Update() => Step(Time.deltaTime);
+
+        /// <summary>Moves every tuft on by dt (the feel capture steps them by hand).</summary>
+        public void Step(float dt)
         {
-            float dt = Time.deltaTime;
             foreach (var t in all)
             {
                 if (!t.T.gameObject.activeSelf) continue;

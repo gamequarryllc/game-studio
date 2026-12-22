@@ -302,25 +302,24 @@ namespace ShearSize.World
         /// <summary>The body and the leg outside the cuttable patch: display only.</summary>
         void SheepMass()
         {
-            const float step = 1f;
-            int x0 = -94, x1 = 122, z0 = -66, z1 = 66;
+            const float step = 0.5f; // fine enough for the 2.5 m lumps
+            const int x0 = -94, x1 = 122, z0 = -66, z1 = 66;
             int nx = (int)((x1 - x0) / step) + 1, nz = (int)((z1 - z0) / step) + 1;
             var v = new Vector3[nx * nz];
-            var uv = new Vector2[nx * nz]; // x: drawn wool depth, so the shader can sink shorn spots; y: the lumps in it
+            var uv = new Vector2[nx * nz]; // x: drawn wool depth, so the shader can sink shorn spots
+            var height = new float[nx * nz];
             for (int j = 0; j < nz; j++)
             for (int i = 0; i < nx; i++)
             {
                 float x = x0 + i * step, z = z0 + j * step;
                 float skin = SheepShape.Skin(x, z);
-                float wool = SheepShape.OriginalWool(x, z);
-                float h = skin + wool, flat = h;
-                // Lumpy outline at metre scale so the silhouette is not a smooth dome.
-                if (wool > 0.2f) h += wool * 0.22f * (Mathf.PerlinNoise(x * 0.23f + 5f, z * 0.23f + 9f) - 0.5f)
-                                   + wool * 0.1f * (Mathf.PerlinNoise(x * 0.9f + 1f, z * 0.9f + 3f) - 0.5f);
+                float h = skin + SheepShape.OriginalWool(x, z);
+                height[j * nx + i] = h;
                 if (h < 0.02f) h = -0.05f;
                 v[j * nx + i] = new Vector3(x, h, z);
-                uv[j * nx + i] = new Vector2(Mathf.Max(0f, h - skin), h > 0f ? h - flat : 0f);
+                uv[j * nx + i] = new Vector2(Mathf.Max(0f, h - skin), 0f);
             }
+            FleeceTextures(height, nx, nz, x0, z0, step);
             var tris = new System.Collections.Generic.List<int>();
             for (int j = 0; j < nz - 1; j++)
             for (int i = 0; i < nx - 1; i++)
@@ -342,13 +341,112 @@ namespace ShearSize.World
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var fleece = Resources.Load<Material>("Materials/Fleece");
             go.AddComponent<MeshRenderer>().sharedMaterial = fleece;
+            Fringe(v, mesh.normals, uv, nx, nz);
             if (fleece != null)
             {
                 // As vectors, already linear: a global colour is not converted the way a
                 // material colour is, which left the fine patch far paler than the body.
                 Shader.SetGlobalVector("_FleeceTipG", fleece.GetColor("_TipColor").linear);
                 Shader.SetGlobalVector("_FleeceDeepG", fleece.GetColor("_DeepColor").linear);
+                Shader.SetGlobalVector("_FleeceCutG", fleece.GetColor("_CutColor").linear);
             }
+        }
+
+        Texture2D shade;
+
+        /// <summary>
+        /// The textures every fleece shader shares. The shade map is baked here: a point that
+        /// lies lower than the wool within 1.5 m and 4 m of it is in a hollow and gets less light.
+        /// </summary>
+        void FleeceTextures(float[] h, int nx, int nz, int x0, int z0, float step)
+        {
+            var small = Blur(h, nx, nz, 3); var big = Blur(h, nx, nz, 8);
+            var px = new byte[nx * nz];
+            for (int k = 0; k < px.Length; k++)
+            {
+                float hollow = Mathf.Clamp01((small[k] - h[k]) / 0.35f) * 0.30f + Mathf.Clamp01((big[k] - h[k]) / 1.1f) * 0.30f;
+                float crown = Mathf.Clamp01((h[k] - small[k]) / 0.35f) * 0.08f;
+                px[k] = (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(0.92f - hollow + crown));
+            }
+            shade = new Texture2D(nx, nz, TextureFormat.R8, false, true)
+            {
+                name = "FleeceShade", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
+            };
+            shade.SetPixelData(px, 0); shade.Apply(false, true);
+            Shader.SetGlobalTexture("_FleeceShade", shade);
+            Shader.SetGlobalVector("_FleeceShadeRect", new Vector4(x0 - step * 0.5f, z0 - step * 0.5f, 1f / (nx * step), 1f / (nz * step)));
+            Shader.SetGlobalTexture("_FleeceLocks", Resources.Load<Texture2D>("Textures/FleeceLocks"));
+            Shader.SetGlobalTexture("_FleeceFringe", Resources.Load<Texture2D>("Textures/FleeceFringe"));
+        }
+
+        /// <summary>Box blur, run twice, `r` cells each way.</summary>
+        static float[] Blur(float[] a, int nx, int nz, int r)
+        {
+            var b = (float[])a.Clone(); var t = new float[a.Length];
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int j = 0; j < nz; j++)
+                {
+                    float sum = 0f;
+                    for (int i = -r; i <= r; i++) sum += b[j * nx + Mathf.Clamp(i, 0, nx - 1)];
+                    for (int i = 0; i < nx; i++)
+                    {
+                        t[j * nx + i] = sum / (2 * r + 1);
+                        sum += b[j * nx + Mathf.Min(i + r + 1, nx - 1)] - b[j * nx + Mathf.Max(i - r, 0)];
+                    }
+                }
+                for (int i = 0; i < nx; i++)
+                {
+                    float sum = 0f;
+                    for (int j = -r; j <= r; j++) sum += t[Mathf.Clamp(j, 0, nz - 1) * nx + i];
+                    for (int j = 0; j < nz; j++)
+                    {
+                        b[j * nx + i] = sum / (2 * r + 1);
+                        sum += t[Mathf.Min(j + r + 1, nz - 1) * nx + i] - t[Mathf.Max(j - r, 0) * nx + i];
+                    }
+                }
+            }
+            return b;
+        }
+
+        /// <summary>
+        /// Cards of lock tips, one per metre of fleece. FleeceFringe.shader stands them up
+        /// along the outline as the camera sees it and folds away the rest.
+        /// </summary>
+        void Fringe(Vector3[] at, Vector3[] normals, Vector2[] wool, int nx, int nz)
+        {
+            var v = new System.Collections.Generic.List<Vector3>(); var n = new System.Collections.Generic.List<Vector3>();
+            var uv = new System.Collections.Generic.List<Vector2>(); var uv2 = new System.Collections.Generic.List<Vector2>();
+            var t = new System.Collections.Generic.List<int>();
+            var rng = new System.Random(5);
+            for (int j = 1; j < nz - 1; j += 2)
+            for (int i = 1; i < nx - 1; i += 2)
+            {
+                int k = j * nx + i;
+                if (wool[k].x < 0.15f) continue;
+                // Steep sides hold more fleece per metre of ground, so they get a second card.
+                int cards = normals[k].y < 0.8f ? 2 : 1;
+                for (int c = 0; c < cards; c++)
+                {
+                    int q = k + (c == 0 ? 0 : 1);
+                    if (wool[q].x < 0.15f) continue;
+                    int b = v.Count; float r = (float)rng.NextDouble();
+                    for (int e = 0; e < 4; e++)
+                    {
+                        v.Add(at[q]); n.Add(normals[q]); uv.Add(new Vector2((e & 1) * 2 - 1, e >> 1)); uv2.Add(new Vector2(wool[q].x, r));
+                    }
+                    t.Add(b); t.Add(b + 2); t.Add(b + 1); t.Add(b + 1); t.Add(b + 2); t.Add(b + 3);
+                }
+            }
+            var mesh = new Mesh { name = "FleeceFringe", indexFormat = IndexFormat.UInt32 };
+            mesh.SetVertices(v); mesh.SetNormals(n); mesh.SetUVs(0, uv); mesh.SetUVs(1, uv2); mesh.SetTriangles(t, 0);
+            mesh.RecalculateBounds(); var bounds = mesh.bounds; bounds.Expand(4f); mesh.bounds = bounds;
+            var go = new GameObject("FleeceFringe");
+            go.transform.SetParent(transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r2 = go.AddComponent<MeshRenderer>();
+            r2.sharedMaterial = Resources.Load<Material>("Materials/FleeceFringe");
+            r2.shadowCastingMode = ShadowCastingMode.Off;
         }
 
         /// <summary>Placeholder cloven hoof: two toes of dark horn. A Blender model replaces it.</summary>
@@ -426,6 +524,10 @@ namespace ShearSize.World
             go.transform.LookAt(new Vector3(113f, 3f, 44f));
         }
 
-        void OnDestroy() => Field?.Dispose();
+        void OnDestroy()
+        {
+            Field?.Dispose();
+            if (shade != null) { if (Application.isPlaying) Destroy(shade); else DestroyImmediate(shade); }
+        }
     }
 }

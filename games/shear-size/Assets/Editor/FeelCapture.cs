@@ -54,6 +54,8 @@ namespace ShearSize.EditorTools
 
             // Warm-up frame: the first render after building the world is not representative.
             Shot(world, rt, dir, null, new Vector3(121f, 1.65f, 50f), new Vector3(113f, 3f, 44f));
+            // First thing: the laptop slows down as a run goes on, so only the same moment compares.
+            FrameTime(world, rt, log);
             // 1. The opening frame from the start position.
             Shot(world, rt, dir, "01-start", new Vector3(121f, 1.65f, 50f), new Vector3(113f, 3f, 44f));
             // The face: the whole head, the closed eye, and the nose at the end of each breath.
@@ -88,6 +90,34 @@ namespace ShearSize.EditorTools
             }
             Shot(world, rt, dir, "06-snips-standing", new Vector3(118.3f, 1.65f, 51.0f), new Vector3(116.95f, 0.3f, 48.4f));
 
+            // Mid-snip: tufts in the air and the wool number, a fifth of a second after the blades close.
+            {
+                var eyeS = new Vector3(118.0f, 1.25f, 50.4f); var atS = new Vector3(116.95f, 0.35f, 48.4f);
+                cam.transform.position = eyeS; cam.transform.LookAt(atS);
+                var tufts = ShearSize.Play.Tufts.Create(world.transform, world.Field, cam.transform);
+                var hitAt = world.Field.SurfaceAt(new Vector3(spot.x, 0f, spot.y));
+                double got = 0;
+                for (int s = 0; s < 2; s++)
+                {
+                    got = world.Field.Snip(spot + new Vector2(0.16f, 0.10f * s), nail.WidthMeters, nail.BiteMeters, 90 + s);
+                    tufts.Burst(hitAt, 2, 1f);
+                    for (int k = 0; k < 9; k++) tufts.Step(1f / 60f);
+                }
+                var cutterGo = new GameObject("SnipCutter"); var cutter = cutterGo.AddComponent<ShearSize.Play.Cutter>();
+                cutter.Carry = 12; cutter.CarryCap = 40;
+                var hud = ShearSize.UI.Hud.Create(new ShearSize.Economy.GameState { Shorn = 12 }, cutter, cam);
+                cam.targetTexture = rt; hud.Refresh(); Canvas.ForceUpdateCanvases();
+                hud.WoolPopup(hitAt + Vector3.up * 0.15f, System.Math.Max(1.0, got), cam);
+                // The popup places itself for the overlay canvas used in play; here the canvas hangs on the camera.
+                foreach (var t in hud.GetComponentsInChildren<UnityEngine.UI.Text>())
+                    if (t.name == "WoolPopup") t.rectTransform.anchoredPosition = cam.WorldToScreenPoint(hitAt + Vector3.up * 0.42f) / hud.GetComponent<Canvas>().scaleFactor;
+                Canvas.ForceUpdateCanvases();
+                Shot(world, rt, dir, null, eyeS, atS);
+                Shot(world, rt, dir, "05b-mid-snip", eyeS, atS);
+                cam.targetTexture = null;
+                Object.DestroyImmediate(hud.gameObject); Object.DestroyImmediate(cutterGo); Object.DestroyImmediate(tufts.gameObject);
+            }
+
             // A clippers stripe along the top of the foreleg, near and from 10 m.
             var clip = ToolCatalog.All[3];
             world.Field.Follow(new Vector3(101f, 0f, 45f), immediate: true);
@@ -96,6 +126,11 @@ namespace ShearSize.EditorTools
             float top = world.Field.SurfaceHeight(101f, 45f);
             Shot(world, rt, dir, "07-stripe-near", new Vector3(107.5f, top + 1.65f, 45.3f), new Vector3(101f, top, 45f));
             Shot(world, rt, dir, "08-stripe-10m", new Vector3(101f, top + 6f, 54f), new Vector3(101f, top, 45f));
+            // The same stripe from 30 m, and a day's shearing on the flank (stored cut, far shader) from 40 m.
+            Shot(world, rt, dir, "08b-stripe-30m", new Vector3(104f, top + 12f, 73f), new Vector3(101f, top, 45f));
+            for (int k = 0; k < 6; k++)
+                world.Field.StripeAnywhere(new Vector2(20f, 40f + k * 0.55f), new Vector2(34f, 41f + k * 0.55f), 0.6f, 0.3f);
+            Shot(world, rt, dir, "08c-flank-cut-40m", new Vector3(34f, 12f, 86f), new Vector3(27f, 18f, 42f));
             // The whole patch from a little height.
             Shot(world, rt, dir, "09-overview", new Vector3(128f, 9f, 64f), new Vector3(104f, 2f, 45f));
 
@@ -203,6 +238,33 @@ namespace ShearSize.EditorTools
             File.WriteAllText(Path.Combine(dir, "capture.txt"), log.ToString());
             Debug.Log("[capture]\n" + log);
             Object.DestroyImmediate(world.gameObject);
+        }
+
+        /// <summary>
+        /// Milliseconds per frame for one fixed busy view (wool close up, body, face, grass, sky),
+        /// so the cost can be followed from round to round. Only comparable on the same machine.
+        /// </summary>
+        static void FrameTime(WorldBuilder world, RenderTexture rt, StringBuilder log)
+        {
+            var eye = new Vector3(118.3f, 1.65f, 51.0f); var at = new Vector3(108f, 2.5f, 44f);
+            var times = new System.Collections.Generic.List<double>();
+            var cam = world.Camera;
+            Shot(world, rt, null, null, eye, at);
+            var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
+            var req = new UniversalRenderPipeline.SingleCameraRequest { destination = rt };
+            var watch = new System.Diagnostics.Stopwatch();
+            for (int k = 0; k < 44; k++)
+            {
+                watch.Restart();
+                RenderPipeline.SubmitRenderRequest(cam, req);
+                var prev = RenderTexture.active; RenderTexture.active = rt;
+                pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); // waits for the GPU
+                RenderTexture.active = prev;
+                if (k >= 4) times.Add(watch.Elapsed.TotalMilliseconds);
+            }
+            Object.DestroyImmediate(pixel);
+            times.Sort();
+            log.AppendLine($"frame time, busy view, {W}x{H}: median {times[times.Count / 2]:F1} ms, best {times[0]:F1}, worst {times[times.Count - 1]:F1} ({SystemInfo.graphicsDeviceName})");
         }
 
         static void Shot(WorldBuilder world, RenderTexture rt, string dir, string name, Vector3 eye, Vector3 target, int quality = 88)
