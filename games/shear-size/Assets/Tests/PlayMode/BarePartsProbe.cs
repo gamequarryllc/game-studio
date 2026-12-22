@@ -66,6 +66,45 @@ namespace ShearSize.Tests
 
         Vector3 On(Vector2 p) => new Vector3(p.x, SheepShape.Skin(p.x, p.y), p.y);
 
+        /// <summary>All but one part finished, as if by hand.</summary>
+        void FinishAllBut(P last)
+        {
+            for (int n = 1; n < BodyParts.Count; n++)
+            {
+                var part = (P)n; if (part == last || BodyParts.TotalM3(part) <= 0) continue;
+                var cells = new List<int>(BodyParts.Ground(part)); world.Field.Clear(cells, 0, cells.Count, k => SheepShape.OriginalWool(Mid(k).x, Mid(k).y) * 0.25f, null, toSkin: true);
+                game.State.CompletePart(BodyParts.Bit(part), 0); game.State.MarkCleared(BodyParts.Bit(part));
+            }
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TheLastTuftIsNeverOutOfReachByTheHorns()
+        {
+            var s = game.State; for (int i = 0; i < 600 && !game.Parts.Ready; i++) yield return null;
+            game.Player.Place(new Vector3(88f, 0f, 24f), 0f, 0f); world.Field.Follow(game.Player.Feet, immediate: true);
+            FinishAllBut(P.Neck);
+            // All that is left of the neck stands where only a long arm would get at it.
+            var cut = new List<int>(); int pocket = 0;
+            foreach (int k in BodyParts.Ground(P.Neck)) if (Leftovers.InReach(Mid(k))) cut.Add(k); else if (SheepShape.OriginalWool(Mid(k).x, Mid(k).y) > 0.04f) pocket++;
+            Assert.Greater(pocket, 0, "there is such a place");
+            world.Field.Clear(cut, 0, cut.Count, k => SheepShape.OriginalWool(Mid(k).x, Mid(k).y) * 0.25f, null, toSkin: true);
+            for (int i = 0; i < 900 && !s.AllShorn; i++) { yield return null; if (s.LastTuft >= 0) Assert.IsTrue(Leftovers.InReach(Mid(s.LastTuft)), "the tuft can be reached"); }
+            Debug.Log($"[bare] {pocket} cells of the neck out of reach, shorn {game.Parts.Fraction(P.Neck):P1}, all shorn {s.AllShorn}, tuft {s.LastTuft}");
+            Assert.IsTrue(s.AllShorn, "she is finished without them");
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator ASheepFinishedByAnOlderBuildStillGetsItsEnding()
+        {
+            var s = game.State; for (int i = 0; i < 600 && !game.Parts.Ready; i++) yield return null;
+            FinishAllBut(P.None);
+            Assert.IsFalse(s.AllShorn);
+            for (int i = 0; i < 900 && !s.AllShorn; i++) yield return null;
+            Assert.IsTrue(s.AllShorn, "the ending is due");
+            for (int i = 0; i < 300 && !game.Ending.Playing; i++) yield return null;
+            Assert.IsTrue(game.Ending.Playing, "and it plays");
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator NothingIsLeftOnAFinishedPart()
         {

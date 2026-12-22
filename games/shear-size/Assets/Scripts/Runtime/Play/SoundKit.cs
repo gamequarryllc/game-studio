@@ -44,7 +44,8 @@ namespace ShearSize.Play
             for (int i = 0; i < 8; i++) { var s = gameObject.AddComponent<AudioSource>(); s.playOnAwake = false; pool.Add(s); }
             music = gameObject.AddComponent<Music>();
             snore = gameObject.AddComponent<AudioSource>();
-            snore.clip = Snore(); snore.loop = true; snore.volume = 0.6f; snore.Play();
+            snore.clip = Resources.Load<AudioClip>("Audio/snore"); snore.loop = true; snore.playOnAwake = false; snore.volume = 0f;
+            if (snore.clip != null) { snore.clip.LoadAudioData(); snore.Play(); } // waits by itself until the data is there
             ShearSize.World.Breathing.Snore = snore;
             motor = gameObject.AddComponent<AudioSource>();
             motor.clip = Motor(); motor.loop = true; motor.volume = 0f; motor.Play();
@@ -55,6 +56,7 @@ namespace ShearSize.Play
         void Update()
         {
             sinceSnip += Time.deltaTime; if (sinceSnip > 1f) streak = 0f;
+            Snoring();
             // Clippers: the motor bogs down (pitch drops) and gets louder under load.
             motorHold -= Time.deltaTime;
             bool load = motorHold > 0f;
@@ -64,6 +66,19 @@ namespace ShearSize.Play
                 motor.pitch = Mathf.MoveTowards(motor.pitch, load ? 0.92f : 1.05f, Time.deltaTime * 0.8f);
             }
         }
+
+        /// <summary>As loud as it is near, and from the side where her muzzle is. An effect, so SOUND turns it off and MUSIC does not.</summary>
+        void Snoring()
+        {
+            if (ears == null) { var c = Camera.main; if (c == null) return; ears = c.transform; }
+            var to = ShearSize.World.Breathing.Muzzle - ears.position; float far = to.magnitude;
+            snore.volume = SnoreLevel * ShearSize.World.Breathing.Heard(far);
+            snore.panStereo = 0.55f * Vector3.Dot(ears.right, to / Mathf.Max(far, 0.1f)) * Mathf.Clamp01((far - 2f) / 10f);
+        }
+
+        /// <summary>How loud the snore is at her nose.</summary>
+        public const float SnoreLevel = 0.4f;
+        Transform ears;
 
         /// <summary>The shepherd's two-note whistle that sends a dog out.</summary>
         public void PlayWhistle() => Play("whistle", 1f, 0.5f);
@@ -296,27 +311,6 @@ namespace ShearSize.Play
                 d[i] = (hum * 0.18f + chatter * 0.5f);
             }
             return Make("motor", Crossfade(d, Rate / 8));
-        }
-
-        /// <summary>The sheep's breath, one cycle of Breathing.Seconds: a sub-bass in-and-out with a rattle on the in-breath.</summary>
-        AudioClip Snore()
-        {
-            int n = Mathf.RoundToInt(ShearSize.World.Breathing.Seconds * Rate);
-            var d = new float[n];
-            float lp = 0f, a = Alpha(160f), phase = 0f;
-            for (int i = 0; i < n; i++)
-            {
-                float t = i / (float)Rate;
-                float cycle = t / ShearSize.World.Breathing.Seconds;
-                float breathIn = Mathf.Clamp01(Mathf.Sin(Mathf.PI * Mathf.Clamp01(cycle / 0.45f)));
-                float breathOut = cycle > 0.5f ? Mathf.Sin(Mathf.PI * Mathf.Clamp01((cycle - 0.5f) / 0.45f)) : 0f;
-                float f = 42f + 10f * breathIn;
-                phase += 2f * Mathf.PI * f / Rate;
-                lp += a * (Noise() - lp);
-                float rattle = Mathf.Max(0f, Mathf.Sin(2f * Mathf.PI * 23f * t)) * breathIn;
-                d[i] = (Mathf.Sin(phase) * 0.5f + lp * 1.5f) * (breathIn * (0.6f + 0.4f * rattle) + breathOut * 0.4f) * 0.8f;
-            }
-            return Make("snore", d);
         }
 
         /// <summary>Blends the tail into the head and drops the tail, so the loop has no seam.</summary>

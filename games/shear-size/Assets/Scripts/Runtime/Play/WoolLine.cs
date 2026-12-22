@@ -195,7 +195,7 @@ namespace ShearSize.Play
             Upgrades();
             ShowHeap();
             bool busy = State.Pile > 0.5 || pressed > 0.0;
-            RunPress(busy, dt); RunBelt(State.Pile > 0.5, dt);
+            RunPress(busy, dt); RunBelt(busy, dt);
             made = Mathf.Min(DockMax, made + (float)(pressed / Unit));
             while (made >= 1f)
             {

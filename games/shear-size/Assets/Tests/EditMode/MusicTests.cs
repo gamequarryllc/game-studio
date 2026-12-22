@@ -16,7 +16,7 @@ namespace ShearSize.Tests
     public class MusicTests
     {
         const string Dir = "Assets/Resources/Audio/", Copy = "Assets/MusicTestCopy.ogg";
-        static IEnumerable<string> All => Music.Tunes.Concat(Music.Breezes).Concat(Music.Birds);
+        static IEnumerable<string> All => Music.Tunes.Concat(Music.Breezes).Concat(Music.Birds).Append("snore");
 
         static float Db(double x) => (float)(20 * Math.Log10(Math.Max(1e-9, x)));
 
@@ -106,6 +106,16 @@ namespace ShearSize.Tests
                     double whole = Math.Sqrt(d.Sum(x => x * (double)x) / d.Length) * Music.Level, most = Loudest(d, c.frequency * c.channels, 0.4f) * Music.Level;
                     Debug.Log($"[music] {name} {c.length:F0} s, {Db(whole):F1} dB, loudest 0.4 s {Db(most):F1}, softest snip {Db(softest):F1}");
                     Assert.Less(Db(whole), Db(softest) - 8f, name); Assert.Less(Db(most), Db(softest) - 3f, name + " at its loudest");
+                }
+                {
+                    // The snore: under the shears even at her nose, under the band from the camp, but a phone can play it.
+                    var d = Samples("snore", out var c); float length = c.length; double most = Loudest(d, c.frequency * c.channels, 0.4f) * SoundKit.SnoreLevel, sum = 0, mid = 0; float hp = 0f, was = 0f, lp = 0f, k = 1f / (1f + 2f * Mathf.PI * 250f / c.frequency), a = 1f - Mathf.Exp(-2f * Mathf.PI * 1200f / c.frequency);
+                    foreach (float x in d) { hp = k * (hp + x - was); was = x; lp += a * (hp - lp); sum += x * (double)x; mid += lp * (double)lp; }
+                    double camp = most * ShearSize.World.Breathing.Heard(40f);
+                    Debug.Log($"[snore] {length:F1} s, loudest 0.4 s at her nose {Db(most):F1} dB, at the camp {Db(camp):F1}, softest snip {Db(softest):F1}, band {Db(Math.Sqrt(Samples(Music.Tunes[0], out _).Average(x => x * (double)x)) * Music.Level):F1}, {mid / sum:P0} of it from 250 to 1200 Hz");
+                    Assert.Less(Db(most), Db(softest) - 1f, "snore"); Assert.Greater(Db(most), Db(softest) - 12f, "it can be heard"); Assert.Less(Db(camp), Db(softest) - 14f, "from the camp");
+                    Assert.Greater(mid / sum, 0.3, "a phone's speaker plays nothing much under 250 Hz");
+                    Assert.AreEqual(ShearSize.World.Doze.Kinds.Length * ShearSize.World.Breathing.Seconds, length, 0.03f, "the face keeps time with it");
                 }
                 foreach (var name in Music.Breezes)
                 {
