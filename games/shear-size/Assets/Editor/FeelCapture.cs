@@ -161,6 +161,23 @@ namespace ShearSize.EditorTools
             var dogB = ShearSize.Play.Dogs.Display(world.transform, new Vector3(120.0f, 0f, 47.2f), Quaternion.LookRotation(new Vector3(0.4f, 0f, 1f)), false);
             Shot(world, rt, dir, "12-dogs", new Vector3(121.5f, 1.65f, 50.5f), new Vector3(119.5f, 0.4f, 47.8f));
             Object.DestroyImmediate(dogA); Object.DestroyImmediate(dogB);
+            // The three poses close up, side on, on the bare earth by the basket: running, standing, lying down.
+            var poses = new List<GameObject>();
+            for (int k = 0; k < 3; k++)
+                poses.Add(ShearSize.Play.Dogs.Display(world.transform, new Vector3(119.6f - k * 1.15f, 0f, 53.4f), Quaternion.LookRotation(new Vector3(1f, 0f, 0.35f)), k == 0, k == 2));
+            foreach (var pose in poses)
+            {
+                float low = float.MaxValue, feet = float.MaxValue;
+                foreach (var r in pose.GetComponentsInChildren<MeshFilter>())
+                    foreach (var v in r.sharedMesh.vertices)
+                    {
+                        float y = r.transform.TransformPoint(v).y;
+                        low = Mathf.Min(low, y); if (r.name.StartsWith("Leg")) feet = Mathf.Min(feet, y);
+                    }
+                log.AppendLine($"dog: lowest point {low:F3} m, lowest paw {feet:F3} m");
+            }
+            Shot(world, rt, dir, "12b-dog-poses", new Vector3(118.4f, 0.95f, 55.9f), new Vector3(118.4f, 0.28f, 53.4f));
+            foreach (var pose in poses) Object.DestroyImmediate(pose);
 
             // The factory ring and a chute, as if bought, seen from the shoulder.
             var late = new ShearSize.Economy.GameState { Baler = true };

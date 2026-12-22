@@ -121,11 +121,11 @@ def body(out):
     b.tube([h(0, 0.475, 0.648), h(0, 0.545, 0.636), h(0, 0.615, 0.626)],
            [(0.048, 0.04, 0.045), (0.037, 0.03, 0.036), (0.028, 0.022, 0.027)])
     b.ball(h(0, 0.628, 0.636), (0.021, 0.016, 0.018))                   # nose
-    # Ears: set wide, broad flat triangles standing three-quarters up, the top third tipping forward.
+    # Ears: set wide, broad flat triangles standing three-quarters up, the top half folded forward and down over itself.
     for sx in (-1, 1):
         turn = Matrix.Rotation(math.radians(-32 * sx), 4, "Z") @ Matrix.Rotation(math.radians(18 * sx), 4, "Y")
-        b.tube([h(sx * 0.048, 0.40, 0.695), h(sx * 0.062, 0.395, 0.735), h(sx * 0.072, 0.408, 0.762), h(sx * 0.08, 0.44, 0.762), h(sx * 0.084, 0.462, 0.742)],
-               [(0.046, 0.02, 0.03), (0.04, 0.018, 0.026), (0.03, 0.02, 0.018), (0.022, 0.02, 0.014), (0.012, 0.012, 0.012)], step=0.006, rot=turn)
+        b.tube([h(sx * 0.048, 0.40, 0.695), h(sx * 0.062, 0.395, 0.735), h(sx * 0.070, 0.408, 0.750), h(sx * 0.079, 0.434, 0.738), h(sx * 0.085, 0.446, 0.706)],
+               [(0.046, 0.02, 0.03), (0.04, 0.018, 0.026), (0.036, 0.020, 0.018), (0.030, 0.018, 0.020), (0.014, 0.012, 0.016)], step=0.006, rot=turn)
     ob = b.finish("DogBody", BODY_TRIS)
 
     def colour(p, n):
