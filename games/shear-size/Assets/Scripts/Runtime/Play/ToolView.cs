@@ -3,10 +3,12 @@ using UnityEngine;
 namespace ShearSize.Play
 {
     /// <summary>
-    /// The tool in view, no hands (feel spec 4). Procedural animation: blades close in
+    /// The tool in view, held in a gloved right hand (hand tools only; feel spec 4 had no
+    /// hands, and the tools seemed to float). Procedural animation: blades close in
     /// 60 ms, hold 40 ms, reopen in 180 ms; the tool lunges 3 cm toward the cut and
     /// kicks 0.4° on close; it sways after look changes and lowers when nothing is in reach.
-    /// Models: tools/blender/tools.py (two halves per tool, pivot at the origin); the
+    /// Models: tools/blender/tools.py (two halves per tool, pivot at the origin) and
+    /// tools/blender/hand.py (the glove, posed per tool in that tool's own space); the
     /// primitive scissors remain only as a fallback if a model is missing.
     /// </summary>
     public sealed class ToolView : MonoBehaviour
@@ -31,6 +33,13 @@ namespace ShearSize.Play
             v.pivot.localRotation = Quaternion.Euler(-12f, -48f, 62f);
             v.pivot.localScale = Vector3.one * 1.5f;
             var toolMat = Resources.Load<Material>("Materials/Tool");
+            var gloveMat = Resources.Load<Material>("Materials/Glove");
+            if (gloveMat == null)
+            {
+                // Project setup makes the material; a project set up before the glove existed still gets one.
+                var gloveShader = Resources.Load<Shader>("Shaders/Glove");
+                if (gloveShader != null) gloveMat = new Material(gloveShader);
+            }
             for (int i = 0; i < Models.Length; i++)
             {
                 var a = Load(Models[i] + "A", toolMat); var b = Load(Models[i] + "B", toolMat);
@@ -44,7 +53,8 @@ namespace ShearSize.Play
                     // little up and in to the comb near the reticle, like holding it at the wool.
                     var inv = Quaternion.Inverse(v.pivot.localRotation);
                     holder.localRotation = inv * Quaternion.Euler(-28f, -22f, 0f);
-                    holder.localPosition = inv * new Vector3(-0.04f, -0.03f, 0.08f);
+                    // A little higher than before the glove, so the hand on the body shows.
+                    holder.localPosition = inv * new Vector3(-0.045f, -0.02f, 0.085f);
                 }
                 else if (Models[i] == "Trimmer")
                 {
@@ -56,6 +66,12 @@ namespace ShearSize.Play
                 else holder.localPosition = Quaternion.Inverse(v.pivot.localRotation) * Hand[i];
                 b.localPosition = BPart[i];
                 a.SetParent(holder, false); b.SetParent(holder, false);
+                if (i < HandTools && gloveMat != null)
+                {
+                    // The glove is modelled in the tool's own space with the blades open, so it
+                    // hangs on the holder with no offset and shows and hides with the tool.
+                    v.hand[i] = LoadHand(Models[i], gloveMat, holder);
+                }
                 holder.gameObject.SetActive(false);
                 v.halves[i] = (holder, a, b);
             }
@@ -91,7 +107,7 @@ namespace ShearSize.Play
 
         static readonly string[] Models = { "Nail", "Kitchen", "Shears", "Clippers", "Trimmer", "Mower", "RideOn", "Combine" };
         // Critique v1, P7: a hand tool shows whole and takes about 20-25% of the screen height.
-        static readonly float[] Display = { 0.86f, 0.66f, 0.52f, 0.65f, 0.5f, 1f, 1f, 1f };
+        static readonly float[] Display = { 0.76f, 0.66f, 0.52f, 0.65f, 0.5f, 1f, 1f, 1f };
         // Where a scissor-type tool's pivot sits relative to Rest, in camera space.
         static readonly Vector3[] Hand = { new Vector3(0f, 0.005f, 0f), Vector3.zero, new Vector3(0.03f, -0.015f, 0f), Vector3.zero, Vector3.zero,
             Vector3.zero, Vector3.zero, Vector3.zero };
@@ -104,6 +120,11 @@ namespace ShearSize.Play
         // Vehicles are modelled around the eye; this is where that origin sits relative to the camera.
         static readonly Vector3[] Seat = { Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero,
             new Vector3(0f, -0.62f, 0.32f), new Vector3(0f, -0.62f, -0.1f), new Vector3(0f, 0.2f, 0f) };
+        // The gloved hand, tools 0-4 (tools/blender/hand.py). The scissors and shears have a
+        // second shape with the blades shut, blended in as they close, so the leather bends.
+        const int HandTools = 5;
+        const float OpenAngle = 14f; // each half swings this far; 28° between the blades
+        readonly SkinnedMeshRenderer[] hand = new SkinnedMeshRenderer[HandTools];
         (Transform holder, Transform a, Transform b)[] halves = new (Transform, Transform, Transform)[Models.Length];
         int Shown => halves == null ? -1 : Mathf.Clamp(shownTool, 0, halves.Length - 1);
         bool Clippers => halves != null && (Shown == 3 || Shown == 4);
@@ -120,6 +141,29 @@ namespace ShearSize.Play
             r.sharedMaterial = m;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return go.transform;
+        }
+
+        /// <summary>The glove on a tool. Returns its renderer only where the fingers work the blades.</summary>
+        static SkinnedMeshRenderer LoadHand(string tool, Material m, Transform holder)
+        {
+            var part = Load("Hand" + tool, m);
+            if (part == null) return null;
+            part.SetParent(holder, false);
+            var shut = ShearSize.World.MeshBytes.Load("Models/Hand" + tool + "Shut");
+            var mesh = part.GetComponent<MeshFilter>().sharedMesh;
+            if (shut == null || shut.vertexCount != mesh.vertexCount) return null;
+            Vector3[] from = mesh.vertices, to = shut.vertices;
+            for (int i = 0; i < to.Length; i++) to[i] -= from[i];
+            mesh.AddBlendShapeFrame("Shut", 100f, to, null, null);
+            Object.DestroyImmediate(shut);
+            Object.DestroyImmediate(part.GetComponent<MeshRenderer>());
+            Object.DestroyImmediate(part.GetComponent<MeshFilter>());
+            var r = part.gameObject.AddComponent<SkinnedMeshRenderer>();
+            r.sharedMesh = mesh;
+            r.sharedMaterial = m;
+            r.localBounds = mesh.bounds;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return r;
         }
 
         public void ShowTool(int index)
@@ -145,12 +189,17 @@ namespace ShearSize.Play
             return go.transform;
         }
 
+        /// <summary>Sets the blades by hand, 1 open to 0 shut, for a still picture.</summary>
+        public void Pose(float amount) => Open(amount);
+
         void Open(float amount)
         {
             if (Clippers || Vehicle) return;
-            float a = 14f * amount; // 28° between the blades when fully open
+            float a = OpenAngle * amount; // 28° between the blades when fully open
             bladeA.localRotation = Quaternion.Euler(0f, a, 0f);
             bladeB.localRotation = Quaternion.Euler(0f, -a, 0f);
+            int k = Shown;
+            if (k >= 0 && k < HandTools && hand[k] != null) hand[k].SetBlendShapeWeight(0, 100f * (1f - amount));
         }
 
         /// <summary>Starts a snip; the cut lands when the blades close.</summary>
