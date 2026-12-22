@@ -979,9 +979,10 @@ def thread_plan_more_prompt(user: str, kept: List[str], m: int) -> str:
     return "\n".join(lines)
 
 
-def write_thread_plan(server: Any, visits: List[Dict[str, Any]], style: Optional[Dict[str, Any]]) -> Tuple[Dict[Any, List[str]], str, Dict[str, Any]]:
+def plan_thread(server: Any, visits: List[Dict[str, Any]], style: Optional[Dict[str, Any]]) -> Tuple[Optional[str], List[str], str, Dict[str, Any]]:
     """Round 68: one model call writes a thread's searches for all its visits
-    (round 72: and up to THREAD_PLAN_MORE calls more when it comes back short)."""
+    (round 72: and up to THREAD_PLAN_MORE calls more when it comes back
+    short). -> (thing, plan, first answer, timings with scores, first, more)."""
     system, user, n = thread_plan_prompt(visits, style)
     text, tm = server.chat(system, user, thread_plan_schema(n), max_tokens=24 + 14 * n)
     scores = dict(getattr(server, "last_scores", {}) or {})
@@ -1003,7 +1004,13 @@ def write_thread_plan(server: Any, visits: List[Dict[str, Any]], style: Optional
         if len(grown) == len(plan):
             break
         plan = grown
-    return split_thread_plan(visits, plan, thing), text, dict(tm, scores=scores, thing=thing, planned=len(plan), first=first, more=more)
+    return thing, plan, text, dict(tm, scores=scores, thing=thing, planned=len(plan), first=first, more=more)
+
+
+def write_thread_plan(server: Any, visits: List[Dict[str, Any]], style: Optional[Dict[str, Any]]) -> Tuple[Dict[Any, List[str]], str, Dict[str, Any]]:
+    """The bench: a thread's plan, split across its visits."""
+    thing, plan, text, tm = plan_thread(server, visits, style)
+    return split_thread_plan(visits, plan, thing), text, tm
 
 
 # Round 36: analyst judges trusted interests that get more specific over the
@@ -1667,6 +1674,61 @@ def write_batch(server: Server, tasks: List[Dict[str, Any]], style: Optional[Dic
     return out
 
 
+# THREADS (decided 2026-12-22: the 9B model may be fetched for thread plans
+# only): a thread's whole plan is written by the manifest's "threadModel".
+# It needs about 6.8 GB while it writes (round 70, on 4 threads), so it runs
+# only on a computer with at least THREAD_MODEL_MIN_RAM_GB of memory, after
+# the session model has stopped. Ours.
+THREAD_MODEL_MIN_RAM_GB = 12
+THREAD_TASKS_MAX = 8  # thread plans written per request
+
+
+def total_ram_gb() -> Optional[float]:
+    """The computer's memory in GB, or None when it can't be read."""
+    try:
+        if sys.platform.startswith("linux"):
+            for line in Path("/proc/meminfo").read_text().splitlines():
+                if line.startswith("MemTotal:"):
+                    return int(line.split()[1]) / 1e6
+        elif sys.platform == "darwin":
+            return int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True, timeout=5).stdout.strip()) / 1e9
+        elif sys.platform == "win32":
+            import ctypes
+
+            class MemoryStatus(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong), ("ullTotalPhys", ctypes.c_ulonglong),
+                            ("ullAvailPhys", ctypes.c_ulonglong), ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong), ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+            st = MemoryStatus()
+            st.dwLength = ctypes.sizeof(MemoryStatus)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):  # type: ignore[attr-defined]
+                return st.ullTotalPhys / 1e9
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    return None
+
+
+def write_thread_plans(server: Any, threads: List[Dict[str, Any]], style: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """A request's thread plans (extension engine/threads.js threadPlanTasks):
+    each is the thread's expected visits; the answer is the whole plan, in
+    order, which the extension hands out visit by visit."""
+    out = []
+    for t in threads[:THREAD_TASKS_MAX]:
+        try:
+            first = {"persona": str(t.get("persona", ""))[:80], "interest": str(t.get("interest", ""))[:80],
+                     "names_read_before": [x for x in (t.get("names_read_before") or []) if isinstance(x, str)][:8]}
+            visits = [{"id": i, "n": max(1, min(8, int(v.get("n", 1)))), "month": str(v.get("month", ""))[:7], **(first if i == 0 else {})}
+                      for i, v in enumerate([v for v in (t.get("visits") or []) if isinstance(v, dict)][:60])]
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if not visits:
+            continue
+        thing, plan, _, _ = plan_thread(server, visits, style)
+        out.append({"id": t.get("id"), "key": t.get("key"), "thread": t.get("thread"), "thing": thing, "queries": plan,
+                    "n": sum(v["n"] for v in visits)})
+    return out
+
+
 class Service:
     """Run from the tray app about once a minute: answer pending requests from
     the extension. Downloads happen only when a request is waiting, never on
@@ -1691,6 +1753,11 @@ class Service:
         spec = (manifest.get("models") or {}).get(model or "")
         rt = (manifest.get("runtime") or {}).get(platform_key())
         base = {"available": bool(spec and rt), "model": model, "modelMb": round(spec["size"] / 1e6) if spec else None}
+        tmodel = cfg.get("writer_thread_model") or manifest.get("threadModel")
+        tspec = (manifest.get("models") or {}).get(tmodel or "")
+        ram = total_ram_gb()
+        if tspec and spec and rt:
+            base.update(threads=bool(ram and ram >= THREAD_MODEL_MIN_RAM_GB), threadModel=tmodel, threadModelMb=round(tspec["size"] / 1e6))
         if not cfg.get("writer", True):
             return self.set(**{**base, "available": False}, state="off")
         if not base["available"]:
@@ -1726,11 +1793,24 @@ class Service:
                 if self.log:
                     self.log.warning("site ranking unavailable; made-up-name check off")
             self.set(**base, state="writing")
-            with Server(binary, mpath, sampling_for(model)) as srv:
-                for f in reqs:
-                    body = ipc.read_json(f) or {}
-                    results = write_batch(srv, [t for t in body.get("tasks", []) if isinstance(t, dict)][:40], body.get("style"))
-                    ipc.write_writer_response(f, results)
+            bodies = {f: ipc.read_json(f) or {} for f in reqs}
+            results: Dict[Path, List[Dict[str, Any]]] = {f: [] for f in reqs}
+            if any(body.get("tasks") for body in bodies.values()):
+                with Server(binary, mpath, sampling_for(model)) as srv:
+                    for f, body in bodies.items():
+                        results[f] = write_batch(srv, [t for t in body.get("tasks", []) if isinstance(t, dict)][:40], body.get("style"))
+            # Thread plans: the larger model, after the session model has stopped.
+            wanted = {f: [t for t in body.get("threads") or [] if isinstance(t, dict)] for f, body in bodies.items()}
+            thave = bool(tspec) and (writer_dir() / "models" / tspec["file"]).exists()
+            if base.get("threads") and any(wanted.values()) and (thave or not cond.get("metered")):
+                tpath = ensure_model(manifest, tmodel)  # fetched only when a thread plan waits, like the session model
+                self.set(**base, state="writing")
+                with Server(binary, tpath, sampling_for(tmodel)) as srv:
+                    for f, ts in wanted.items():
+                        if ts:
+                            results[f] = results[f] + write_thread_plans(srv, ts, bodies[f].get("style"))
+            for f in reqs:
+                ipc.write_writer_response(f, results[f])
             return self.set(**base, state="ready")
         except Exception as e:  # noqa: BLE001 - templates keep working
             if self.log:
@@ -1746,7 +1826,7 @@ def _get_json(url: str) -> Any:
         return json.loads(r.read().decode("utf-8"))
 
 
-def pin(tag: str = "latest", models: Optional[List[str]] = None) -> Dict[str, Any]:
+def pin(tag: str = "latest", models: Optional[List[str]] = None, thread_model: Optional[str] = None) -> Dict[str, Any]:
     """Look up the published digests (GitHub's asset digest, Hugging Face's
     LFS sha256) and write a manifest for testing. The shipped manifest is
     made the same way and reviewed in the repo."""
@@ -1780,7 +1860,8 @@ def pin(tag: str = "latest", models: Optional[List[str]] = None) -> Dict[str, An
                                     "url": f"https://huggingface.co/{repo}/resolve/{info['sha']}/{f['path']}",
                                     "sha256": f["lfs"]["oid"], "size": f["lfs"]["size"]}
                 break
-    manifest = {"pinnedAt": time.strftime("%Y-%m-%d"), "default": next(iter(out_models), None), "runtime": runtime, "models": out_models}
+    manifest = {"pinnedAt": time.strftime("%Y-%m-%d"), "default": next(iter(out_models), None), "runtime": runtime, "models": out_models,
+                **({"threadModel": thread_model} if thread_model and thread_model in out_models else {})}
     (writer_dir() / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     return manifest
 
@@ -2017,6 +2098,7 @@ def cli(argv: List[str]) -> int:
     pp = sub.add_parser("pin", help="look up published digests and write a test manifest")
     pp.add_argument("--tag", default="latest")
     pp.add_argument("--models", default=",".join(MODELS))
+    pp.add_argument("--thread-model", help="THREADS: the model that writes thread plans (one of --models)")
     pb = sub.add_parser("bench", help="write a skeleton file's sessions and measure the cost")
     pb.add_argument("--model", required=True, choices=list(MODELS))
     pb.add_argument("--skeleton", required=True, type=Path)
@@ -2041,7 +2123,7 @@ def cli(argv: List[str]) -> int:
         print(f"{n} names")
         return 0
     if a.cmd == "pin":
-        m = pin(a.tag, [x for x in a.models.split(",") if x])
+        m = pin(a.tag, [x for x in a.models.split(",") if x], a.thread_model)
         print(json.dumps(m, indent=2))
     elif a.cmd == "bench":
         style = json.loads(a.style.read_text()) if a.style else None

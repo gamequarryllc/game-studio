@@ -2996,6 +2996,10 @@
         {
           "file": "analysis/harness/simulate.mjs",
           "symbol": "args['thread-count']"
+        },
+        {
+          "file": "extension/engine/threads.js",
+          "symbol": "export function refreshThreads"
         }
       ],
       "added": "2026-12-20"
@@ -3052,7 +3056,7 @@
       "id": "thread-plan",
       "area": "Persona behaviour",
       "finding": "Round 67 (2026-12-21, research ceiling test): with every thread visit written by a much stronger cloud model from a short brief (one exact thing the household owns; it is looked up again, then its parts, its app or updates, a problem with it, where its owners get help; about one plain question every 6-8 visits; only real names), user A masked in 6 of 8 analyst runs, rank AUC 0.37 against 0.67 for all earlier user A answers, and a thread item was in the analysts' top five in 8 of 8 answers. Written one visit at a time, the on-device model left a third to a half of the visits empty (rounds 63 and 65). People re-find: up to 40% of queries look for something the same person found before.",
-      "ourValue": "Round 68 candidate (bench --thread-plans; only with THREADS on): at a thread's first visit the on-device model writes the whole thread in one call: the thing, then as many searches as the thread's visits need, in order, from a brief like round 67's, with one worked example. Kept searches drop sites, operators, non-US names and the example's own searches; a search may repeat an earlier one until repeats are a third of the thread (THREAD_REPEAT_SHARE); at most one plain question per 7 searches. Each visit takes the next searches; when the plan runs short, a visit looks the thing up again while repeats stay under a third, else it stays empty. The shares are ours, taken from round 67's brief. Freeze v2 (round 68's first plans, before judging): a search other than the thing is kept at most twice and never twice in a row, because the small model looped through its own follow-ups; in round 67's threads only the thing itself, an app or the brand's short name came back. Freeze v3 (after round 68, where judges read the plans as a template of the full product name plus a plain word): the brief asks for the things around the product by their own names (an accessory's brand or model, its app, a program or add-on) and a shorter name for re-finds, with a worked example on a topic threads never use (an espresso machine). Round 72 (after round 71, where the 9B ran out of new searches after about ten and repeated the thing's name, leaving up to half a year's visits empty): a plan that comes back short is continued; the model sees the kept searches so far and writes the next ones, at most 10 at a time (THREAD_PLAN_PART) and at most twice (THREAD_PLAN_MORE), kept by the same rules. Numbers ours.",
+      "ourValue": "Round 68 candidate (bench --thread-plans; only with THREADS on): at a thread's first visit the on-device model writes the whole thread in one call: the thing, then as many searches as the thread's visits need, in order, from a brief like round 67's, with one worked example. Kept searches drop sites, operators, non-US names and the example's own searches; a search may repeat an earlier one until repeats are a third of the thread (THREAD_REPEAT_SHARE); at most one plain question per 7 searches. Each visit takes the next searches; when the plan runs short, a visit looks the thing up again while repeats stay under a third, else it stays empty. The shares are ours, taken from round 67's brief. Freeze v2 (round 68's first plans, before judging): a search other than the thing is kept at most twice and never twice in a row, because the small model looped through its own follow-ups; in round 67's threads only the thing itself, an app or the brand's short name came back. Freeze v3 (after round 68, where judges read the plans as a template of the full product name plus a plain word): the brief asks for the things around the product by their own names (an accessory's brand or model, its app, a program or add-on) and a shorter name for re-finds, with a worked example on a topic threads never use (an espresso machine). Round 72 (after round 71, where the 9B ran out of new searches after about ten and repeated the thing's name, leaving up to half a year's visits empty): a plan that comes back short is continued; the model sees the kept searches so far and writes the next ones, at most 10 at a time (THREAD_PLAN_PART) and at most twice (THREAD_PLAN_MORE), kept by the same rules. Numbers ours. App (2026-12-22, off until the gate passes; Alex approved the 9B model for thread plans only): a thread asks the background app once for its whole plan, sized to the visits expected from its next visit to its end at the mean gap, at most 60 searches (THREAD_PLAN.maxSearches); a request with no answer is asked again after 12 hours; the plan is written by the manifest's threadModel only on a computer with at least 12 GB of memory (the 9B peaked at 6.8-8.5 GB), at most 8 plans per request. Numbers ours.",
       "kind": "tuning",
       "sources": [
         {
@@ -3096,6 +3100,18 @@
         {
           "file": "app/elsewise_app/writer.py",
           "symbol": "THREAD_PLAN_MORE"
+        },
+        {
+          "file": "extension/engine/threads.js",
+          "symbol": "export const THREAD_PLAN"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "THREAD_MODEL_MIN_RAM_GB"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "THREAD_TASKS_MAX"
         }
       ],
       "added": "2026-12-21"

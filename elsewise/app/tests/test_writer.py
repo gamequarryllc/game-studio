@@ -486,8 +486,9 @@ class WriterTest(unittest.TestCase):
             return {"sha": "abc"} if url.endswith("GGUF") else tree
 
         with mock.patch.object(writer, "_get_json", side_effect=get), mock.patch.object(writer, "writer_dir", return_value=Path(self.tmp.name)):
-            m = writer.pin(models=["qwen3.5-9b", "qwen3.5-9b-q3"])
+            m = writer.pin(models=["qwen3.5-9b", "qwen3.5-9b-q3"], thread_model="qwen3.5-9b")
         self.assertEqual((m["models"]["qwen3.5-9b"]["sha256"], m["models"]["qwen3.5-9b-q3"]["sha256"]), ("q4_k_m", "q3_k_m"))
+        self.assertEqual(m["threadModel"], "qwen3.5-9b")
 
     def test_parse_drops_page_slugs_but_keeps_model_names(self) -> None:
         text = json.dumps(["irs-2026-schedule-1", "sony str-ds9s-vs-jbl-bar-71", "esp-wroom-32-v2", "rpi-pico-usb-c", "therm-a-rest neoair", "rx-a7a"])
@@ -755,8 +756,13 @@ class H(BaseHTTPRequestHandler):
         if self.headers.get("Authorization") != "Bearer " + key:
             self.send_response(401); self.end_headers(); return
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        n = body["response_format"]["json_schema"]["schema"]["minItems"]
-        content = json.dumps(["zarvo " + x for x in ["kalpi", "quenta", "brimlo", "taskon", "vexil", "morda", "ulvan", "dresko", "nombu", "pelko"]][:n])  # made-up names without numbers (other_variant reads "item 0", "item 1" as one line)
+        schema = body["response_format"]["json_schema"]["schema"]
+        words = ["zarvo " + x for x in ["kalpi", "quenta", "brimlo", "taskon", "vexil", "morda", "ulvan", "dresko", "nombu", "pelko"]]  # made-up names without numbers (other_variant reads "item 0", "item 1" as one line)
+        if schema.get("type") == "object":  # a thread plan
+            n = schema["properties"]["searches"]["minItems"]
+            content = json.dumps({"thing": "zarvo kalpi", "searches": (words * 3)[:n]})
+        else:
+            content = json.dumps(words[:schema["minItems"]])
         lp = {"content": [{"token": ch, "logprob": -0.1} for ch in content]} if body.get("logprobs") else None
         out = {"choices": [{"message": {"content": content}, "logprobs": lp}],
                "timings": {"predicted_n": 10, "predicted_ms": 100.0, "prompt_n": 50, "prompt_ms": 50.0}}
@@ -836,6 +842,28 @@ class ServiceTest(unittest.TestCase):
                 self.assertTrue(all(q.lower().startswith("zarvo ") for q in got["a"] + got["b"]))
                 self.assertFalse({q.lower() for q in got["a"]} & {q.lower() for q in got["b"]})  # sees the batch's earlier session on the same interest
                 self.assertEqual(ipc.read_writer_status()["state"], "ready")
+                # THREADS: a thread plan is written by the manifest's thread model, only with memory to spare.
+                (wd / "models" / "t.gguf").write_bytes(b"bigger")
+                manifest["threadModel"] = "t"
+                manifest["models"]["t"] = {"file": "t.gguf", "url": "https://huggingface.co/t.gguf", "sha256": hashlib.sha256(b"bigger").hexdigest(), "size": 6}
+                (wd / "manifest.json").write_text(json.dumps(manifest))
+                thread = {"id": "c", "key": "thread|thread 1: Drones", "thread": "thread 1: Drones", "persona": "Grace, 21, early career", "interest": "Drones",
+                          "names_read_before": [], "visits": [{"n": 2, "month": "2026-01"}, {"n": 1, "month": "2026-02"}, {"n": 2, "month": "2026-03"}]}
+                with mock.patch.object(writer, "total_ram_gb", return_value=8.0):
+                    self.assertFalse(svc.step(cfg, {})["threads"])
+                    ipc.write_writer_request({"tasks": [], "threads": [thread], "style": {}})
+                    svc.step(cfg, {})
+                    (resp,) = ipc.take_writer_responses()
+                    self.assertEqual(resp["results"], [])  # too little memory: no plan, and the extension stops asking
+                with mock.patch.object(writer, "total_ram_gb", return_value=16.0):
+                    self.assertTrue(svc.step(cfg, {})["threads"])
+                    ipc.write_writer_request({"tasks": tasks[:1], "threads": [thread], "style": {}})
+                    svc.step(cfg, {})
+                    (resp,) = ipc.take_writer_responses()
+                (plan,) = [r for r in resp["results"] if r.get("thread")]
+                self.assertEqual((plan["id"], plan["thing"], plan["n"]), ("c", "zarvo kalpi", 5))
+                self.assertEqual(plan["queries"][:3], ["zarvo kalpi", "zarvo quenta", "zarvo brimlo"])
+                self.assertEqual(len([r for r in resp["results"] if not r.get("thread")]), 1)
             finally:
                 os.environ.pop("ELSEWISE_HOME", None)
 

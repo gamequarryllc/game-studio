@@ -72,8 +72,9 @@ class Host:
             self.send({"type": "idle", "id": msg.get("id"), "ms": ms})
         elif t == "write":
             tasks = [x for x in msg.get("tasks") or [] if isinstance(x, dict)][:40]
-            if tasks:
-                ipc.write_writer_request({"tasks": tasks, "style": msg.get("style") or {}})
+            threads = [x for x in msg.get("threads") or [] if isinstance(x, dict)][:8]  # THREADS: whole plans, larger model
+            if tasks or threads:
+                ipc.write_writer_request({"tasks": tasks, "style": msg.get("style") or {}, **({"threads": threads} if threads else {})})
         elif t == "status":
             self.last_status.update({k: v for k, v in msg.items() if k != "type"})
             ipc.write_status(self.last_status)

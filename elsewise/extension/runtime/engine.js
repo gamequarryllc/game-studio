@@ -19,14 +19,16 @@ import { samplePace, pointerHabits, readingPointerPlan } from '../engine/humanIn
 import { SUGGEST, suggestPrefix, pickSuggestion, readSuggestionsInPage } from '../engine/suggest.js';
 import { dailyBudget, drawDay, sessionChance, noiseWeek } from '../engine/volume.js';
 import { dailyMinutes, dayMinutes, minutesAllowStart } from '../engine/budget.js';
-import { planDay, planSession, searchUrl, styleHours } from '../engine/planner.js';
+import { planDay, planSession, searchUrl, styleHours, THREADS } from '../engine/planner.js';
 import { blockedTermList, urlMatches, isBlocked, tokens } from '../engine/text.js';
 import { sampleAdsInFrame } from '../content/ads.js';
 import { trustedAvailable, click as trustedClick, wheel as trustedWheel, hover as trustedHover, type as trustedType, detach as trustedDetach } from './trustedInput.js';
 import { captureThumb } from './thumbs.js';
 import { userIdleMs, nativeConnected, sendNative } from './native.js';
 import { writtenKey, peekWritten, dropWritten, wantedTasks, markPending, pruneWritten, rememberByKey, rememberYear, yearHistory, countSitting, refindHistory, refindAllHistory } from '../engine/written.js';
-import { writerStyle, hostLabels } from '../engine/userStyle.js';
+import { writerStyle, hostLabels, targetStyle } from '../engine/userStyle.js';
+import { refreshThreads, nextVisit, threadPlanTasks, takeVisit, dueThread } from '../engine/threads.js';
+import { sampleQueryCount } from '../engine/behavior.js';
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
@@ -94,7 +96,7 @@ async function maintainPersonas(settings, data, now) {
   const logs = [];
   const st0 = await read('state', emptyState);
   // Searches the personas made (lowercased, last 90 days): never counted as yours.
-  const noise = new Set([...st0.personas, ...st0.retired].flatMap((p) => Object.entries(p.recent || {}).filter(([, at]) => now - at < 90 * DAY).map(([q]) => q)));
+  const noise = new Set([...st0.personas, ...st0.retired, ...(st0.threads || []), ...(st0.pastThreads || [])].flatMap((p) => Object.entries(p.recent || {}).filter(([, at]) => now - at < 90 * DAY).map(([q]) => q)));
   const userStyle = await measureUserStyle(st0.installedAt, st0.userStyle, now, data.topics, noise);
   const userTopics = userStyle?.topics || [];
   const tz = timeZone();
@@ -169,6 +171,21 @@ async function maintainPersonas(settings, data, now) {
       logs.push({ type: 'persona', personaId: p.id, text: `New persona: ${describePersona(p, data)}` });
     }
     if (s.retired.length > 200) s.retired.splice(0, s.retired.length - 200);
+    // THREADS (off until the search gate passes): the account's long threads,
+    // only with the writer on (their searches come from its larger model).
+    if (THREADS.on && settings.writer && s.personas.length) {
+      const ended = (s.threads || []).filter((x) => x.until <= now);
+      // An ended thread's searches stay 90 days, so they are never counted as yours.
+      for (const th of ended) (s.pastThreads ||= []).push({ root: th.root, recent: th.recent || {} });
+      s.pastThreads = (s.pastThreads || []).filter((x) => Object.values(x.recent).some((at) => now - at < 90 * DAY)).slice(-50);
+      const r = refreshThreads(s.threads, {
+        data, rng, now, userTopics, blocked, ageBand: s.personas[0]?.ageBand,
+        avoid: s.personas.flatMap((p) => (p.interests || []).map((i) => i.topicId)), first: !s.threadsMade, made: s.threadsMade || 0,
+      });
+      for (const th of r.threads.slice((s.threads || []).length - ended.length)) logs.push({ type: 'persona', text: `A new long-running interest starts: ${th.label}` });
+      s.threads = r.threads;
+      s.threadsMade = r.made;
+    }
   });
   for (const l of logs) await log(l);
 }
@@ -311,7 +328,8 @@ export async function tick(opts = {}) {
   const writtenFor = settings.writer ? (learnKey) => peekWritten(state.written, writtenKey(persona.id, learnKey), now) : null;
   const refindFrom = (learnKey) => refindHistory(persona, learnKey);
   const refindAll = () => refindAllHistory(persona);
-  const plan = engineRest || skipForVolume ? null : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle, writtenFor, writtenOnly: !!(writtenFor && state.writerStatus?.available), refindFrom, refindAll, ...(ownHosts ? { ownHosts } : {}), fragmentFrom: (key) => [...(persona.learned?.[key] || []).map((x) => x.term), ...(persona.regulars || []).flatMap((r) => hostLabels(r.url))], burst: (state.counters?.budget || 0) / Math.max(1, state.counters?.budgetMean || 0) });
+  const visit = engineRest || skipForVolume || !THREADS.on || !settings.writer ? null : threadVisit(state, persona, data, settings, now, searchesLeft, userStyle);
+  const plan = engineRest || skipForVolume ? null : visit ? visit.plan : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle, writtenFor, writtenOnly: !!(writtenFor && state.writerStatus?.available), refindFrom, refindAll, ...(ownHosts ? { ownHosts } : {}), fragmentFrom: (key) => [...(persona.learned?.[key] || []).map((x) => x.term), ...(persona.regulars || []).flatMap((r) => hostLabels(r.url))], burst: (state.counters?.budget || 0) / Math.max(1, state.counters?.budgetMean || 0) });
   await updateState((s) => {
     const it = s.dayPlan.items.find((i) => i.personaId === item.personaId && i.at === item.at);
     if (it) {
@@ -322,6 +340,17 @@ export async function tick(opts = {}) {
   });
   if (!plan) return;
   await updateState((s) => {
+    if (visit) {
+      // A thread visit leaves the persona as it was; the thread keeps its own
+      // searches (never counted as yours) and its place in the plan.
+      const th = (s.threads || []).find((x) => x.root === visit.root);
+      if (th) {
+        th.plan = visit.left;
+        th.next = nextVisit(now, rng);
+        th.recent = rememberSearches(th.recent, plan.searched, now);
+      }
+      return;
+    }
     const p = s.personas.find((x) => x.id === plan.personaId);
     if (p) {
       p.recent = rememberSearches(p.recent, plan.searched, now);
@@ -340,6 +369,24 @@ export async function tick(opts = {}) {
   await startSession(plan, settings, data);
 }
 
+/**
+ * THREADS: when one of the account's threads is due and its plan has
+ * searches left, this sitting becomes a visit to it: the persona sits as it
+ * would, on the thread's topic, with the plan's next searches. A copy of the
+ * persona plans it, so its own interests and history stay as they were.
+ * -> { plan, root, left } or null (the sitting runs as usual).
+ */
+export function threadVisit(state, persona, data, settings, now, searchesLeft, userStyle) {
+  const th = dueThread(state.threads, now);
+  if (!th) return null;
+  const { queries, plan: left } = takeVisit(th.plan, Math.min(Math.max(1, searchesLeft), Math.max(1, sampleQueryCount(rng, targetStyle(userStyle).single))));
+  if (!queries.length) return null;
+  const key = `topic:${th.topicId}`;
+  const clone = { ...structuredClone(persona), recent: {}, learned: { ...(persona.learned || {}), [key]: th.learned || [] } };
+  const plan = planSession(clone, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle, kind: 'thread', thread: { topicId: th.topicId }, tails: false, writtenOnly: true, writtenFor: (k) => (k === key ? { queries } : null) });
+  return plan ? { plan: { ...plan, threadRoot: th.root }, root: th.root, left } : null;
+}
+
 // Ask the background app's on-device writer for sessions ahead of time, so a
 // session never waits on the model (engine/written.js).
 const ASK_EVERY = 15 * MIN;
@@ -351,9 +398,12 @@ async function askWriter(settings, data, now) {
   const others = [...state.personas, ...(state.retired || [])]; // round 61: every persona's last year is avoided
   const tasks = wantedTasks(activePersonas(state.personas), data, rng, now, written, { userStyle: state.userStyle, others }).slice(0, 24);
   const style = writerStyle(state.userStyle);
-  if (tasks.length) sendNative({ type: 'write', tasks, style });
+  // THREADS: a thread's whole plan is asked for once, ahead of its first visit.
+  const lead = activePersonas(state.personas)[0];
+  const threads = THREADS.on && lead && state.writerStatus?.threads ? threadPlanTasks(state.threads, `${lead.name}, ${lead.age}, ${lead.lifeStage}`, rng, now, { single: targetStyle(state.userStyle).single, pending: written.pending }) : [];
+  if (tasks.length || threads.length) sendNative({ type: 'write', tasks, style, ...(threads.length ? { threads } : {}) });
   await updateState((s) => {
-    s.written = { ...markPending(written, tasks, now), lastAsk: now };
+    s.written = { ...markPending(written, [...tasks, ...threads], now), lastAsk: now };
   });
 }
 
@@ -405,6 +455,7 @@ async function startSession(plan, settings, data) {
     personaName: plan.personaName,
     label: plan.label,
     learnKey: plan.learnKey || null,
+    ...(plan.threadRoot ? { threadRoot: plan.threadRoot } : {}),
     written: !!plan.written,
     pageNames: [],
     queries: plan.queries,
@@ -867,7 +918,9 @@ async function afterPage(result, tabId) {
     const names = extractNames({ ...result.page, host: hostOf(result.url) }, blockedFor(data, settings));
     if (names.length) {
       await updateState((st) => {
-        const p = st.personas.find((x) => x.id === s.personaId);
+        const th = s.threadRoot ? (st.threads || []).find((x) => x.root === s.threadRoot) : null;
+        const p = th ? null : st.personas.find((x) => x.id === s.personaId);
+        if (th) th.learned = rememberNames({ [s.learnKey]: th.learned || [] }, s.learnKey, names, Date.now())[s.learnKey] || th.learned;
         if (p) p.learned = rememberNames(p.learned, s.learnKey, names, Date.now());
         if (st.session?.id === s.id) st.session.pageNames = [...(st.session.pageNames || []), ...names].slice(-12);
       });

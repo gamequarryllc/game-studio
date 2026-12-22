@@ -9,13 +9,14 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
-import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob, ACCOUNTS, leaveAccounts, takeAccounts, LASTING, leaveInterest, takeInterest, AFTER, oneJobFor, CONCENTRATE, OWN_ONCE, threadTopic } from '../../extension/engine/personas.js';
+import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob, ACCOUNTS, leaveAccounts, takeAccounts, LASTING, leaveInterest, takeInterest, AFTER, oneJobFor, CONCENTRATE, OWN_ONCE } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
 import { planDay, planSession, ownedThreads, FOCUS, HOUR_FIT, ARC, RETURNS, FLATTEN, THREADS, styleHours } from '../../extension/engine/planner.js';
 import { countSitting } from '../../extension/engine/written.js';
 import { rememberNames, rememberSearches, LEARN } from '../../extension/engine/learn.js';
 import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL } from '../../extension/engine/behavior.js';
 import { blockedTermList } from '../../extension/engine/text.js';
+import { refreshThreads, nextVisit } from '../../extension/engine/threads.js';
 import { dailyBudget, drawDay, sessionChance, followFactor, noiseWeek, VOLUME } from '../../extension/engine/volume.js';
 import { dailyMinutes, dayMinutes, minutesAllowStart } from '../../extension/engine/budget.js';
 
@@ -384,21 +385,18 @@ for (let k = 0; k < installs; k++) {
       // Round 63: threads end after their life; new ones start on topics no
       // living persona or other thread holds. Then each thread due today takes
       // the place of one of the day's sittings (none today: it waits a day).
-      threads = threads.filter((x) => x.until > dayStart);
-      while (threads.length < THREADS.count) {
-        const avoid = [...threads.map((x) => x.topicId), ...personas.flatMap((p) => p.interests.map((i) => i.topicId))];
-        const t = threadTopic(data, threadRng, { userTopics, blocked, ageBand: personas[0]?.ageBand, avoid });
-        if (!t) break;
-        const first = dayStart + threadRng.int(...(d === 0 ? THREADS.firstDays : THREADS.gapDays)) * DAY;
-        const until = first + threadRng.int(...THREADS.lifeDays) * DAY;
+      ({ threads, made: threadCount.threads } = refreshThreads(threads, {
+        data, rng: threadRng, now: dayStart, userTopics, blocked, ageBand: personas[0]?.ageBand,
+        avoid: personas.flatMap((p) => p.interests.map((i) => i.topicId)), first: d === 0, made: threadCount.threads,
         // Round 65 freeze v6: a thread follows a thing the person already
         // owns, so they have read a few names about it before the first visit
         // (1-3 of the topic's page names); the writer starts on one of them
         // instead of inventing a model.
-        const owned = threadRng.shuffle([...(pageNames[`topic:${t.id}`] || [])]).slice(0, threadRng.int(1, 3));
-        const learned = owned.length ? rememberNames({}, `topic:${t.id}`, owned, dayStart)[`topic:${t.id}`] || [] : [];
-        threads.push({ topicId: t.id, label: t.label, next: first, until, root: `thread ${++threadCount.threads}: ${t.label}`, learned });
-      }
+        names: (t) => {
+          const owned = threadRng.shuffle([...(pageNames[`topic:${t.id}`] || [])]).slice(0, threadRng.int(1, 3));
+          return owned.length ? rememberNames({}, `topic:${t.id}`, owned, dayStart)[`topic:${t.id}`] || [] : [];
+        },
+      }));
       const taken = new Set();
       for (const th of threads) {
         if (th.next >= dayStart + DAY) continue;
@@ -443,7 +441,7 @@ for (let k = 0; k < installs; k++) {
         const ts0 = JSON.parse(block[0]).ts;
         while (i < lines.length && JSON.parse(lines[i]).ts <= ts0) i++;
         lines.splice(i, 0, ...block);
-        th.next = r.at + threadRng.int(...THREADS.gapDays) * DAY;
+        th.next = nextVisit(r.at, threadRng);
       }
     }
     dayStats.push({ minutes, usedMin, lastMin });

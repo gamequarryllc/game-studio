@@ -88,3 +88,75 @@ test('bench: thread visits take the place of sittings and leave every other row 
   assert.equal(f.length, rows.filter((r) => !r.replaced).length);
   assert.ok(!f.some((r) => r.replaced));
 });
+
+test('app threads: started on free topics, dropped at their end, numbered for good', async () => {
+  const { refreshThreads } = await import('../extension/engine/threads.js');
+  const DAY = 864e5;
+  const avoid = data.topics.slice(0, 20).map((t) => t.id);
+  const a = refreshThreads([], { data, rng: makeRng(3), now, userTopics: ['programming'], blocked, avoid, first: true });
+  assert.equal(a.threads.length, THREADS.count);
+  assert.equal(a.made, THREADS.count);
+  assert.equal(new Set(a.threads.map((t) => t.topicId)).size, THREADS.count);
+  for (const t of a.threads) {
+    assert.ok(!avoid.includes(t.topicId));
+    assert.ok(t.next >= now + THREADS.firstDays[0] * DAY && t.next <= now + THREADS.firstDays[1] * DAY);
+    assert.ok(t.until - t.next >= THREADS.lifeDays[0] * DAY && t.until - t.next <= THREADS.lifeDays[1] * DAY);
+  }
+  const later = a.threads[0].until;
+  const b = refreshThreads(a.threads, { data, rng: makeRng(4), now: later, userTopics: ['programming'], blocked, avoid, made: a.made });
+  assert.ok(!b.threads.includes(a.threads[0]));
+  assert.equal(b.threads.length, THREADS.count);
+  assert.ok(b.threads.some((t) => t.root.startsWith(`thread ${a.made + 1}: `)));
+});
+
+test("app threads: a plan is handed out visit by visit, like the bench's split", async () => {
+  const { threadPlan, takeVisit } = await import('../extension/engine/threads.js');
+  // Same case as app/tests/test_writer.py: visits of 1, 2, 1, 1, 1 searches on a 2-search plan.
+  let plan = threadPlan('pixel 9a', ['pixel 9a', 'pixel 9a case'], 6);
+  const got = [];
+  for (const k of [1, 2, 1, 1, 1]) {
+    const v = takeVisit(plan, k);
+    got.push(v.queries);
+    plan = v.plan;
+  }
+  assert.deepEqual(got, [['pixel 9a'], ['pixel 9a case', 'pixel 9a'], ['pixel 9a'], [], []]);
+});
+
+test('app threads: plans are asked for once, sized to the visits ahead, and land on their thread', async () => {
+  const { threadPlanTasks, addThreadPlans, dueThread } = await import('../extension/engine/threads.js');
+  const DAY = 864e5;
+  const th = { topicId: 'drones', label: 'Drones', next: now + 10 * DAY, until: now + 190 * DAY, root: 'thread 1: Drones', learned: [{ term: 'DJI Mini 4 Pro', n: 2, at: now }] };
+  const [task] = threadPlanTasks([th], 'Grace, 21, early career', makeRng(2), now, { single: 0.7 });
+  assert.equal(task.key, 'thread|thread 1: Drones');
+  assert.equal(task.visits.length, Math.round(180 / ((THREADS.gapDays[0] + THREADS.gapDays[1]) / 2)));
+  assert.ok(task.visits.every((v) => v.n >= 1 && /^\d{4}-\d{2}$/.test(v.month)));
+  assert.deepEqual(task.names_read_before, ['DJI Mini 4 Pro']);
+  assert.deepEqual(threadPlanTasks([th], 'Grace, 21, early career', makeRng(2), now, { pending: { [task.id]: { key: task.key, at: now } } }), []);
+  const [withPlan] = addThreadPlans([th], [{ id: task.id, thread: th.root, thing: 'dji mini 4 pro', queries: ['dji mini 4 pro', 'dji fly app', 'dji mini 4 pro', 7, 'a b c d e f g h i j k l m n'], n: 20 }]);
+  assert.deepEqual(withPlan.plan.left, ['dji mini 4 pro', 'dji fly app', 'dji mini 4 pro']); // repeats stay
+  assert.equal(withPlan.plan.repeats, 1);
+  assert.equal(dueThread([withPlan], now), null);
+  assert.equal(dueThread([withPlan], now + 10 * DAY), withPlan);
+  assert.deepEqual(threadPlanTasks([withPlan], 'Grace, 21, early career', makeRng(2), now), []);
+});
+
+test('app threads: a due thread takes the sitting with its next searches and leaves the persona as it was', async () => {
+  const { threadVisit } = await import('../extension/runtime/engine.js');
+  const { threadPlan } = await import('../extension/engine/threads.js');
+  const p = generatePersona(data, { now, seed: 11, blocked });
+  const before = structuredClone(p);
+  const held = new Set(p.interests.map((i) => i.topicId));
+  const t = data.topics.find((x) => !held.has(x.id) && !(x.ages?.length) && ownedThing(x));
+  const th = { topicId: t.id, label: t.label, next: now - 1000, until: now + 1e10, root: `thread 1: ${t.label}`, learned: [], plan: threadPlan('zarvo kalpi', ['zarvo kalpi', 'zarvo quenta', 'zarvo brimlo'], 3) };
+  const v = threadVisit({ threads: [th] }, p, data, {}, now, 10, null);
+  assert.ok(v);
+  assert.equal(v.root, th.root);
+  assert.equal(v.plan.threadRoot, th.root);
+  assert.equal(v.plan.label, t.label);
+  assert.equal(v.plan.learnKey, `topic:${t.id}`);
+  const typed = v.plan.queries.map((q) => q.toLowerCase());
+  assert.ok(typed.some((q) => q.startsWith('zarvo')));
+  assert.deepEqual(v.left.done, ['zarvo kalpi', 'zarvo quenta', 'zarvo brimlo'].slice(0, v.left.done.length));
+  assert.deepEqual(p, before);
+  assert.equal(threadVisit({ threads: [{ ...th, next: now + 1000 }] }, p, data, {}, now, 10, null), null); // not due yet
+});

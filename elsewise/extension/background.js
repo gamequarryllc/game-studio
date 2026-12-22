@@ -5,6 +5,7 @@ import { api } from './runtime/api.js';
 import { tick, onTabComplete, onPageDone, onNoiseTabClosed, vetoPersona, correctLabel, setPersonaPaused, setTopicAvoided, runMeasurementNow, runSessionNow, cleanStoredReads, statusSummary, endSession, onInput, onNoiseUrl, forgetNoiseWindow } from './runtime/engine.js';
 import { read, emptyState, updateState, getSettings, log, forgetOld, DEFAULT_SETTINGS } from './runtime/store.js';
 import { addWritten } from './engine/written.js';
+import { addThreadPlans } from './engine/threads.js';
 import { applyWatchMode, adoptIdleTab, isNoiseTab } from './runtime/noiseWindow.js';
 import { connectNative, sendNative, setNativeHandlers } from './runtime/native.js';
 import { setPageHidden } from './runtime/trustedInput.js';
@@ -168,11 +169,18 @@ setNativeHandlers({
     }),
   onWriter: (w) =>
     updateState((s) => {
-      s.writerStatus = { available: !!w.available, state: String(w.state || ''), model: w.model || null, modelMb: w.modelMb || null, progress: w.progress ?? null, error: w.error || null, at: Date.now() };
+      s.writerStatus = { available: !!w.available, state: String(w.state || ''), model: w.model || null, modelMb: w.modelMb || null, progress: w.progress ?? null, error: w.error || null, threads: !!w.threads, threadModelMb: w.threadModelMb || null, at: Date.now() };
     }),
   onWritten: (m) =>
     updateState((s) => {
-      s.written = addWritten(s.written || {}, Array.isArray(m.results) ? m.results : [], Date.now());
+      const results = Array.isArray(m.results) ? m.results : [];
+      // THREADS: a thread's plan goes to the thread, not the session queue.
+      const plans = results.filter((r) => r && r.thread);
+      s.written = addWritten(s.written || {}, results.filter((r) => !(r && r.thread)), Date.now());
+      if (plans.length) {
+        for (const r of plans) delete s.written.pending?.[r.id];
+        s.threads = addThreadPlans(s.threads, plans);
+      }
     }),
   onCommand: async (c) => {
     const settings = await getSettings();
