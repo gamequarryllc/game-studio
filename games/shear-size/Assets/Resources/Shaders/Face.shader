@@ -95,8 +95,8 @@ Shader "ShearSize/Face"
                 float3 eye = float3(dot(e, float3(0.98713, -0.15381, -0.04372)), dot(e, float3(0.0, -0.27342, 0.96187)), dot(e, float3(0.1599, 0.9495, 0.2699)));
 
                 // Which part of the face this is.
-                float3 np = (m - float3(38.4, 0.0, 6.0)) / float3(3.4, 3.7, 2.5);
-                float nose = face * (1.0 - smoothstep(0.78, 1.0, length(np) + (FleeceNoise3(p * 1.3) - 0.5) * 0.22)); // bare, wet skin
+                float3 np = (m - float3(39.0, 0.0, 6.3)) / float3(3.0, 3.3, 2.3);
+                float nose = face * (1.0 - smoothstep(0.55, 1.05, length(np) + (FleeceNoise3(p * 1.3) - 0.5) * 0.22)); // bare, wet skin
                 float muzzle = smoothstep(25.0, 34.0, l.x);
                 float brow = exp(-(eye.x * eye.x / 14.0 + (eye.y - 3.2) * (eye.y - 3.2) / 3.0)) * smoothstep(-5.0, -2.0, eye.z);
                 float cheek = exp(-dot((m - float3(20.0, 8.6, 8.0)) / float3(6.0, 5.0, 3.0), (m - float3(20.0, 8.6, 8.0)) / float3(6.0, 5.0, 3.0)));
@@ -113,22 +113,32 @@ Shader "ShearSize/Face"
 
                 // Near black, warming to brown round the muzzle, on the brow and along the cheekbone.
                 float warm = saturate(muzzle * 0.65 + brow * 0.75 + cheek * 0.5 + ear * 0.35) * lerp(0.35, 1.25, FleeceNoise3(p * 0.31 + 6.0));
-                float3 hair = lerp(float3(0.0052, 0.0041, 0.0036), float3(0.026, 0.0145, 0.0085), saturate(warm));
+                float3 hair = lerp(float3(0.0058, 0.0051, 0.0048), float3(0.0125, 0.0093, 0.0074), saturate(warm));
+                // The breed's face is short, tightly curled wool: soft clumps with dark partings.
+                float3 curlA, curlB;
+                float curl = FleeceBillow(p + bend * 0.25, 0.85, curlA) * 0.6 + FleeceBillow(p + 7.0, 0.36, curlB) * 0.4;
+                float curly = (1.0 - nose) * (1.0 - lid) * (1.0 - 0.6 * ear);
+                hair *= lerp(1.0, lerp(0.45, 1.7, curl), curly * coarseHair);
                 hair *= lerp(0.5, 1.5, strand);
                 // Bare skin: the eyelids, finely creased along the lid, and the nose, pebbled and wet.
                 float fold = sin((eye.y - 0.24 * eye.x * eye.x * 0.4) * 11.0 + FleeceNoise3(p * 1.7) * 4.0) * 0.5 + 0.5;
-                hair = lerp(hair, float3(0.012, 0.0085, 0.0075) * lerp(0.6, 1.15, lerp(0.6, fold, fineHair)), lid * 0.85);
-                hair = lerp(hair, float3(0.0060, 0.0046, 0.0046), nose);
+                hair = lerp(hair, float3(0.0085, 0.0068, 0.0062) * lerp(0.7, 1.15, lerp(0.6, fold, fineHair)), lid * 0.85);
+                hair = lerp(hair, float3(0.0230, 0.0205, 0.0200) * lerp(0.75, 1.2, FleeceNoise3(p * 2.2)), nose);
                 hair = lerp(hair, float3(0.0015, 0.0008, 0.0008), saturate(cav * 1.2) * (1.0 - ear)); // slits hold no light
-                hair = lerp(hair, float3(0.040, 0.021, 0.016), ear * smoothstep(0.2, 0.35, cav) * 0.8);  // skin in the hollow of the ear
+                hair = lerp(hair, float3(0.020, 0.0135, 0.0115), ear * smoothstep(0.2, 0.35, cav) * 0.8);  // skin in the hollow of the ear
 
                 float w = saturate(wool * 1.2);
                 // Between the two, a grey-brown band where short hair turns to wool.
-                float3 albedo = lerp(float3(0.045, 0.036, 0.028), hair, black);
+                float3 albedo = lerp(float3(0.030, 0.026, 0.022), hair, black);
                 float3 n = n0;
                 // Strands tilt the light: one step across the lie of the hair is enough.
                 float tilt = (FleeceNoise3(q1 + float3(0.0, 0.35, 0.35)) - s1) * fineHair + (FleeceNoise3(q2 + float3(0.0, 0.35, 0.35)) - s2) * coarseHair * 0.7;
                 n = normalize(n - (HEAD_UP * 0.8 + HEAD_L * sign(l.y) * 0.5) * tilt * 0.35 * (1.0 - nose) * (1.0 - 0.7 * lid));
+                {
+                    float3 g = curlA * coarseHair + curlB * 0.5 * fineHair;
+                    g -= n * dot(g, n);
+                    n = normalize(n - g * 0.055 * curly * black);
+                }
                 if (nose > 0.0)
                 {
                     float3 g; FleeceBillow(p, 0.22, g);

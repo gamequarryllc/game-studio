@@ -102,9 +102,9 @@ def spline(xs, ys):
 # Stations along the head. TOP is the profile seen from the side: the poll, the dish
 # of the forehead in front of the eyes (x 14-17), then the convex Roman nose.
 KX  = [-8.0, -4.0,  0.0,  4.0,  8.0, 11.0, 14.0, 17.0, 20.0, 23.0, 26.0, 29.0, 32.0, 35.0, 38.0, 40.0]
-TOP = [16.5, 19.0, 20.3, 20.8, 20.4, 19.4, 18.0, 17.3, 17.3, 16.9, 16.1, 15.0, 13.6, 12.0, 10.4,  9.4]
+TOP = [16.5, 19.0, 20.3, 20.8, 20.4, 19.4, 18.1, 17.5, 17.4, 16.9, 15.8, 14.2, 12.2, 10.2,  8.6,  7.8]
 BOT = [-2.0, -2.0, -2.0, -2.0, -2.0, -2.0, -1.8, -1.5, -1.2, -1.0, -0.8, -0.5, -0.2,  0.3,  0.9,  1.3]
-WID = [ 8.0,  9.6, 10.6, 11.2, 11.5, 11.5, 11.2, 10.1,  8.8,  7.7,  6.9,  6.2,  5.6,  5.1,  4.7,  4.5]
+WID = [ 8.0,  9.6, 10.6, 11.2, 11.5, 11.5, 11.2,  9.7,  8.0,  6.7,  5.8,  5.2,  4.7,  4.3,  4.0,  3.8]
 # Cross-section: TAPER > 0 is wider above the middle (the broad forehead over a
 # narrower jaw), < 0 is narrower above (the nasal bridge over full lips).
 TAP = [ 0.00, 0.00, 0.04, 0.08, 0.12, 0.14, 0.10, 0.00,-0.14,-0.24,-0.28,-0.24,-0.16,-0.08,-0.04,-0.04]
@@ -156,25 +156,25 @@ def bones(p, d):
     # Masseter: the flat round cheek muscle below and behind the eye.
     d = smin(d, ellipsoid(m, (10.5, 8.6, 5.6), (6.2, 2.9, 5.6)), 2.0)
     # Lower jaw: a bar from the angle of the jaw to the chin, resting on the grass.
-    jaw = [(8.0, 8.3, 2.2), (17.0, 7.4, 1.4), (26.0, 5.0, 1.3), (33.0, 2.8, 1.5), (36.7, 1.2, 1.9)]
+    jaw = [(8.0, 8.3, 2.2), (17.0, 7.0, 1.4), (26.0, 4.2, 1.3), (33.0, 2.6, 1.5), (36.7, 1.2, 1.9)]
     d = smin(d, tube(m, jaw, [2.7, 2.3, 1.9, 1.6, 1.45]), 1.6)
     # Cheekbone: the facial crest runs from under the eye toward the nose.
-    crest = [(13.0, 10.0, 9.6), (17.5, 9.6, 9.2), (22.0, 7.9, 8.6), (26.0, 6.6, 8.3)]
-    d = smin(d, tube(m, crest, [1.5, 1.7, 1.4, 0.9]), 1.8)
+    crest = [(13.0, 10.0, 9.6), (17.5, 9.2, 9.2), (22.0, 7.0, 8.8), (26.0, 5.6, 8.6)]
+    d = smin(d, tube(m, crest, [1.5, 1.7, 1.35, 0.8]), 1.3)
     # Orbit: a bony ring round the eye, tilted to look a little forward and up.
     u, v, o = eye_frame(m)
     ring = np.sqrt((np.sqrt((u / 3.3) ** 2 + (v / 2.8) ** 2) - 1.0) ** 2 * 9.0
-                   + (o + 1.15 + 0.5 * np.clip(-v / 2.8, 0.0, 1.0)) ** 2) - 1.15   # fades out under the eye
-    d = smin(d, ring, 2.6)
+                   + (o + 1.35 + 0.5 * np.clip(-v / 2.8, 0.0, 1.0)) ** 2) - 0.75   # fades out under the eye
+    d = smin(d, ring, 3.6)
     # Brow: the upper rim is heavier and runs back toward the horn base.
     brow = [EYE + EYE_FWD * 3.4 + EYE_UP * 1.6 - EYE_OUT * 1.3,
             EYE + EYE_FWD * 1.2 + EYE_UP * 2.9 - EYE_OUT * 0.8,
             EYE - EYE_FWD * 1.6 + EYE_UP * 3.0 - EYE_OUT * 0.75,
             EYE - EYE_FWD * 4.0 + EYE_UP * 1.9 - EYE_OUT * 1.2,
             np.array((7.0, 8.5, 16.0))]
-    d = smin(d, tube(m, brow, [0.5, 1.05, 1.15, 1.05, 1.4]), 2.8)
+    d = smin(d, tube(m, brow, [0.45, 0.8, 0.85, 0.8, 1.3]), 3.2)
     # Nostril wings: the soft swell over each nostril at the end of the nose.
-    d = smin(d, ellipsoid(m, (36.6, 2.1, 6.7), (2.3, 1.7, 1.8)), 1.3)
+    d = smin(d, ellipsoid(m, (36.6, 2.0, 6.3), (2.2, 1.6, 1.6)), 1.3)
     # Upper lip pads either side of the split, and the chin below them.
     d = smin(d, ellipsoid(m, (37.3, 1.5, 4.0), (2.0, 1.45, 1.35)), 0.8)
     # Closed eye: the ball under the lids, and the upper lid lapping over the lower.
@@ -196,7 +196,7 @@ def wool_edge(p):
     y, z = np.abs(p[:, 1]), p[:, 2]
     crown = sstep(13.5, 18.0, z) * (1.0 - sstep(5.5, 10.5, y))
     # The line wanders with the locks, so it is not a ruled edge across the cheek.
-    return 9.2 + 6.3 * crown + 1.8 * sstep(8.0, 3.0, z) + 1.6 * (locks(p * 0.6) - 0.6)
+    return 9.2 + 7.6 * crown + 1.8 * sstep(8.0, 3.0, z) + 1.6 * (locks(p * 0.6) - 0.6)
 
 def wool_mask(p):
     return sstep(0.9, -0.9, p[:, 0] - wool_edge(p))
@@ -209,8 +209,8 @@ def locks(p):
     return n / len(_LOCK_K)
 
 def wool(p, d):
-    thick = 1.15 + 0.75 * sstep(12.0, 19.0, p[:, 2])      # deepest on the topknot
-    return d - wool_mask(p) * thick * (0.3 + 1.3 * locks(p))
+    thick = 1.35 + 1.9 * sstep(12.0, 19.0, p[:, 2])      # deepest on the topknot
+    return d - wool_mask(p) * thick * (0.55 + 0.9 * locks(p))
 
 # ---------------------------------------------------------------- 5. ears
 def _bezier(a, b, c, n):
@@ -229,9 +229,9 @@ class Ear:
         ca, sa = math.cos(twist), math.sin(twist)
         self.w = w * ca + n * sa; self.n = n * ca - w * sa
         s = np.linspace(0, 1, len(self.c))
-        self.half = 1.0 * np.sqrt(1.0 - s) + 2.9 * np.sin(math.pi * s ** 1.45) ** 0.8   # a stalk, then 7 m across, round at the tip
+        self.half = 1.15 * np.sqrt(1.0 - s) + 3.0 * np.sin(math.pi * np.clip(s, 0, 1) ** 1.15) ** 0.75   # a stalk, then 8 m across, soft at the tip
         self.rad = 0.55 - 0.2 * s
-        self.cup = 0.62 - 0.38 * s
+        self.cup = 0.42 - 0.34 * s
         self.lo = self.c.min(0) - 5.0; self.hi = self.c.max(0) + 5.0
 
     def dist(self, p):
@@ -255,8 +255,8 @@ class Ear:
         return out
 
 # The left ear droops onto the grass on the cheek the head lies on; the right one hangs.
-EAR_L = Ear((5.0, 7.0, 14.3), (4.0, 18.5, 18.0), (8.5, 22.5, 5.0), math.radians(-28))
-EAR_R = Ear((5.0, -7.0, 14.3), (4.0, -17.5, 17.0), (8.0, -19.5, 3.0), math.radians(28))
+EAR_L = Ear((5.0, 7.0, 14.6), (4.2, 15.2, 17.0), (5.6, 17.6, 6.2), math.radians(42))
+EAR_R = Ear((5.0, -7.0, 14.6), (4.2, -14.8, 16.5), (5.6, -16.8, 5.4), math.radians(-42))
 
 def ears(p):
     return np.minimum(EAR_L.dist(p), EAR_R.dist(p))
@@ -289,13 +289,13 @@ def plan_grooves():
     side = lambda xz: project([(x, 40.0, z) for x, z in xz], (0, -1, 0))
     # Nostril: a comma. A thin tail rises from the philtrum, widening up and out to a
     # round head that hooks back along the side of the nose.
-    nos = front([(0.6, 5.0), (0.95, 5.65), (1.4, 6.35), (1.9, 7.0), (2.5, 7.35), (3.0, 7.05)])
+    nos = front([(0.6, 4.9), (0.95, 5.5), (1.4, 6.1), (1.9, 6.6), (2.45, 6.85), (2.9, 6.5)])
     # It is cut straight down into the skin (along the surface normal), so the slit
     # stays a slit where the nose slopes away.
     inward = -normal(nos)
     inward[:, 0] -= 0.35; inward /= np.linalg.norm(inward, axis=1)[:, None]
     # Deep enough to hold its own shadow; keep_weight() saves triangles for it, or it turns ragged.
-    GROOVES.append((nos + inward * np.array([0.05, 0.15, 0.32, 0.52, 0.62, 0.34])[:, None], np.array([0.16, 0.24, 0.37, 0.54, 0.62, 0.40]), 1.0))
+    GROOVES.append((nos + inward * np.array([0.05, 0.15, 0.32, 0.52, 0.62, 0.34])[:, None], np.array([0.18, 0.28, 0.44, 0.64, 0.74, 0.46]), 1.0))
     # Philtrum: the groove from between the nostrils down through the upper lip.
     GROOVES.append((front([(0.0, 5.5), (0.0, 4.8), (0.0, 4.1), (0.0, 3.5)]), np.array([0.16, 0.24, 0.32, 0.4]), 0.8))
     # Mouth: from the notch under the philtrum, round the lips and back along the cheek.
