@@ -59,7 +59,7 @@ namespace ShearSize.UI
             root = Style.Stretch("Shop", hud.transform);
             var dim = root.gameObject.AddComponent<Image>(); dim.color = new Color(0, 0, 0, 0.6f); dim.raycastTarget = true;
 
-            var panel = Style.Rect("Panel", root, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760, 346));
+            var panel = Style.Rect("Panel", root, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760, 360));
             var bg = Style.PanelOn(panel, Style.PanelDeep); bg.raycastTarget = true;
 
             // Header.
@@ -91,7 +91,7 @@ namespace ShearSize.UI
             content.anchorMin = new Vector2(0, 1); content.anchorMax = new Vector2(1, 1); content.pivot = new Vector2(0.5f, 1);
             content.offsetMin = content.offsetMax = Vector2.zero;
             var gl = content.gameObject.AddComponent<GridLayoutGroup>();
-            gl.cellSize = new Vector2(200, 100); gl.spacing = new Vector2(8, 8);
+            gl.cellSize = new Vector2(200, 92); gl.spacing = new Vector2(8, 8);
             gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount; gl.constraintCount = 3;
             var fit = content.gameObject.AddComponent<ContentSizeFitter>(); fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             grid = content;
@@ -133,7 +133,7 @@ namespace ShearSize.UI
         Card MakeCard(Item it)
         {
             var c = new Card { Item = it };
-            c.Root = Style.Rect("Card " + it.Id, grid, new Vector2(0, 1), Vector2.zero, new Vector2(200, 100));
+            c.Root = Style.Rect("Card " + it.Id, grid, new Vector2(0, 1), Vector2.zero, new Vector2(200, 92));
             c.Bg = Style.PanelOn(c.Root, new Color(1, 1, 1, 0.07f));
             c.Icon = Style.IconImage("Icon", c.Root, new Vector2(0, 1), new Vector2(34, -40), 60, it.Icon);
             c.Letter = Style.Text("Letter", c.Root, 26, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(34, -40), new Vector2(56, 56), Style.Muted);
@@ -141,9 +141,9 @@ namespace ShearSize.UI
             c.Name = Style.Text("Name", c.Root, 16, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(68 + 62, -16), new Vector2(124, 20));
             c.Name.text = it.Name.ToUpperInvariant();
             c.Level = Style.Text("Level", c.Root, 12, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(68 + 62, -36), new Vector2(124, 16), Style.Gold);
-            c.Desc = Style.Text("Desc", c.Root, 12, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(66 + 64, -56), new Vector2(128, 18), Style.Muted, false);
-            c.Desc.horizontalOverflow = HorizontalWrapMode.Overflow;
-            c.Btn = Style.Button("Price", c.Root, new Vector2(1, 0), new Vector2(-8 - 44, 6 + 16), new Vector2(88, 32), "", Style.Go, () => TryBuy(c), 16);
+            c.Desc = Style.Text("Desc", c.Root, 12, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(66 + 64, -53), new Vector2(128, 15), Style.Muted, false);
+            c.Desc.horizontalOverflow = HorizontalWrapMode.Wrap; c.Desc.resizeTextForBestFit = true; c.Desc.resizeTextMinSize = 8; c.Desc.resizeTextMaxSize = 12; c.Desc.verticalOverflow = VerticalWrapMode.Truncate;
+            c.Btn = Style.Button("Price", c.Root, new Vector2(1, 0), new Vector2(-8 - 40, 6 + 14), new Vector2(80, 28), "", Style.Go, () => TryBuy(c), 15);
             c.BtnImg = c.Btn.GetComponent<Image>();
             c.Price = Style.Text("Label", c.Btn.transform, 16, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 1), new Vector2(88, 22));
             c.Pop = c.Root.gameObject.AddComponent<Style.Pop>(); c.Pop.Peak = 1.06f;
@@ -261,7 +261,7 @@ namespace ShearSize.UI
                     yield return new Item
                     {
                         Id = "baler", Icon = "baler", Name = "Baler",
-                        Desc = () => "Wool sells for x2.75. A truck takes the bales",
+                        Desc = () => "Wool sells for x2.75",
                         LevelText = () => s.Baler ? "OWNED" : "",
                         Cost = () => s.Baler ? -1 : GameState.BalerCost,
                         LockedBy = () => null,

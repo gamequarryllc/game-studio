@@ -69,8 +69,8 @@ namespace ShearSize.World
             RenderSettings.ambientIntensity = 1.1f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Exponential;
-            RenderSettings.fogDensity = 0.0018f; // critique v1, P2: lighter, warm peach haze
-            RenderSettings.fogColor = new Color(0.91f, 0.79f, 0.66f); // #E8C9A8
+            RenderSettings.fogDensity = 0.0011f; // aerial perspective: distant hills go soft blue-green, not desert tan
+            RenderSettings.fogColor = new Color(0.70f, 0.75f, 0.78f);
             DynamicGI.UpdateEnvironment();
 
             var profile = Resources.Load<VolumeProfile>("Settings/Post");
