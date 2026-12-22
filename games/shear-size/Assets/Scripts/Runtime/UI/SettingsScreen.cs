@@ -68,7 +68,7 @@ namespace ShearSize.UI
         Button Row(RectTransform panel, string label, float y, System.Action click)
         {
             Style.Text(label, panel, 17, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(30 + 110, y), new Vector2(220, 24)).text = label;
-            return Style.Button(label + "Toggle", panel, new Vector2(1, 1), new Vector2(-30 - 50, y), new Vector2(100, 40), "", Style.Go, click, 16);
+            return Style.Button(label + "Toggle", panel, new Vector2(1, 1), new Vector2(-30 - 50, y), new Vector2(100, 40), "ON", Style.Go, click, 16);
         }
 
         void Refresh()
