@@ -63,7 +63,7 @@ namespace ShearSize.EditorTools
             life.Still();
             // First thing: the laptop slows down as a run goes on, so only the same moment compares.
             FrameTimes(world, rt, log, life.gameObject, "busy view", new Vector3(118.3f, 1.65f, 51.0f), new Vector3(108f, 2.5f, 44f));
-            FrameTimes(world, rt, log, life.gameObject, "flock view", new Vector3(121.5f, 1.65f, 52f), new Vector3(140f, 1.2f, 60f));
+            FrameTimes(world, rt, log, life.gameObject, "flock view", new Vector3(121.5f, 1.65f, 55f), new Vector3(131f, 1.2f, 41f));
             // 1. The opening frame from the start position.
             Shot(world, rt, dir, "01-start", StartEye, StartAt);
             // The face: the whole head, the closed eye, and the nose at the end of each breath.
@@ -223,13 +223,13 @@ namespace ShearSize.EditorTools
             life.Still();
 
             // The flock from among them, from the camp, and the rooks over the far pasture.
-            Shot(world, rt, dir, "17-flock-near", new Vector3(134.0f, 1.3f, 57.6f), new Vector3(139f, 0.5f, 60.4f));
-            Shot(world, rt, dir, "17b-flock-far", new Vector3(121.5f, 1.65f, 52f), new Vector3(140f, 1.2f, 60f));
+            Shot(world, rt, dir, "17-flock-near", new Vector3(125.5f, 1.3f, 39.2f), new Vector3(130.5f, 0.5f, 42.2f));
+            Shot(world, rt, dir, "17b-flock-far", new Vector3(121.5f, 1.65f, 55f), new Vector3(131f, 1.2f, 41f));
             // The open meadow at each graphics level.
-            Shot(world, rt, dir, "18-meadow-high", new Vector3(121.5f, 1.65f, 52f), new Vector3(140f, 1.2f, 60f));
+            Shot(world, rt, dir, "18-meadow-high", new Vector3(121.5f, 1.65f, 55f), new Vector3(131f, 1.2f, 41f));
             var two = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 2 };
             Quality.Apply(Quality.Level.Medium);
-            Shot(world, two, dir, "18b-meadow-medium", new Vector3(121.5f, 1.65f, 52f), new Vector3(140f, 1.2f, 60f));
+            Shot(world, two, dir, "18b-meadow-medium", new Vector3(121.5f, 1.65f, 55f), new Vector3(131f, 1.2f, 41f));
             Shot(world, two, dir, "18c-busy-medium", new Vector3(118.3f, 1.65f, 51.0f), new Vector3(108f, 2.5f, 44f));
             Quality.Apply(Quality.Level.High);
             Shot(world, rt, dir, "18d-busy-high", new Vector3(118.3f, 1.65f, 51.0f), new Vector3(108f, 2.5f, 44f));

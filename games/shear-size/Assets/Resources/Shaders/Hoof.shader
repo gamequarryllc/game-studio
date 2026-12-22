@@ -1,5 +1,5 @@
-// The giant cloven hoof (tools/blender/hoof.py): smooth grey keratin with a soft sheen and
-// shallow growth rings, a little dried mud and grass stain at the base, and short dark hair
+// The giant cloven hoof (tools/blender/hoof.py): matte, chalky grey keratin with fine streaks
+// down the wall and shallow growth rings, a little dried mud and grass stain at the base, and short dark hair
 // lying flat on the pastern and lapping over the top of the horn.
 // Vertex colour R = height up the wall (0 sole, 1 coronet), G = cleft, B = hair, A = tone of a lock.
 Shader "ShearSize/Hoof"
@@ -71,18 +71,22 @@ Shader "ShearSize/Hoof"
                 float3 s = float3(l.x + 0.55 * h * smoothstep(1.0, 4.5, l.x), l.y, i.color.r);
                 float close = 1.0 - smoothstep(10.0, 34.0, dist);
 
-                // Smooth grey keratin: broad soft clouding, with only the faintest lines down the wall.
+                // Matte grey keratin: broad soft clouding and fine streaks down the wall.
                 float band = FleeceNoise3(float3(s.x * 0.8, s.z * 1.3, s.y * 0.8));
                 float3 lq = float3(s.x * 7.0, s.z * 0.8, s.y * 7.0);
                 float line1 = FleeceNoise3(lq);
                 float lines = lerp(0.5, line1, close);
                 float3 albedo = lerp(_HornColor.rgb, _StreakColor.rgb, smoothstep(0.25, 0.85, band) * 0.6);
-                albedo *= lerp(0.88, 1.12, lines);
+                float fine = lerp(0.5, FleeceNoise3(lq * float3(3.1, 1.6, 3.1) + 9.0), close);
+                albedo *= lerp(0.70, 1.30, lines) * lerp(0.80, 1.20, fine);
                 // Shallow growth rings, parallel to the coronet, and a dark rim right under the hair.
                 float ringAt = s.z * 38.0 + 1.6 * FleeceNoise3(p * 0.8);
                 float ring = 0.5 + 0.5 * sin(ringAt);
                 albedo *= lerp(0.93, 1.04, ring);
-                albedo = lerp(albedo, float3(0.011, 0.010, 0.010), smoothstep(0.62, 0.97, s.z + (lines - 0.5) * 0.22) * 0.85); // stained dark where the hair begins
+                albedo = lerp(albedo, float3(0.011, 0.010, 0.010), smoothstep(0.80, 0.99, s.z + (lines - 0.5) * 0.16) * 0.8); // stained dark where the hair begins
+                // The worn lower edge is paler, with a ragged, chipped line.
+                float worn = 1.0 - smoothstep(0.05, 0.26, s.z + (fine - 0.5) * 0.16 + (band - 0.5) * 0.14);
+                albedo = lerp(albedo, _StreakColor.rgb * lerp(0.9, 1.7, fine), worn * 0.65);
                 float smooth = _Smoothness * lerp(0.92, 1.05, lines);
                 // A few hairline chips along the worn edge.
                 float crack = (1.0 - smoothstep(0.0, 0.03, abs(FleeceNoise3(float3(s.x * 1.5, s.z * 0.8, s.y * 1.5) + 31.0) - 0.5))) * (1.0 - smoothstep(0.05, 0.3, s.z));
@@ -92,8 +96,8 @@ Shader "ShearSize/Hoof"
                 float crumb = FleeceNoise3(p * 13.0 + 3.0) * 0.6 + FleeceNoise3(p * 31.0 + 8.0) * 0.4;
                 float clump = FleeceNoise3(p * 2.3 + 21.0), runs = FleeceNoise3(float3(s.x * 5.0, h * 0.7, s.y * 5.0) + 12.0);
                 float mud = smoothstep(-0.16, 0.20, 0.12 + clump * 0.55 + (runs - 0.4) * 0.5 + (crumb - 0.5) * 0.5 - h);
-                float splash = smoothstep(0.76, 0.80, FleeceNoise3(p * 9.0 + 40.0) + (crumb - 0.5) * 0.15) * (1.0 - smoothstep(0.7, 1.4, h));
-                mud = max(mud, splash * 0.8);
+                float splash = smoothstep(0.70, 0.88, FleeceNoise3(p * 9.0 + 40.0) + (crumb - 0.5) * 0.15) * (1.0 - smoothstep(0.7, 1.4, h));
+                mud = max(mud, splash * 0.55);
                 float3 mudCol = _MudColor.rgb * lerp(0.45, 1.35, crumb) * lerp(0.7, 1.15, clump) * lerp(0.6, 1.0, saturate(h / 0.7));
                 float grass = smoothstep(0.52, 0.80, FleeceNoise3(float3(s.x * 2.6, h * 1.1, s.y * 2.6) + 17.0)) * (1.0 - smoothstep(0.2, 0.9, h));
                 albedo = lerp(albedo, mudCol, mud * 0.92);
@@ -127,7 +131,7 @@ Shader "ShearSize/Hoof"
                 float fres = 0.04 + 0.96 * pow(1.0 - saturate(dot(n, V)), 5.0);
                 float3 spec = ggx * 0.04 * L.color * ndl * L.shadowAttenuation * lerp(0.16, 0.03, hair);
                 float3 envRaw = GlossyEnvironmentReflection(reflect(-V, n), 1.0 - smooth, occlusion);
-                float3 env = dot(envRaw, float3(0.3, 0.59, 0.11)) * float3(0.9, 0.86, 0.8) * fres * 0.55 * (1.0 - hair); // neutral, no blue sheen
+                float3 env = dot(envRaw, float3(0.3, 0.59, 0.11)) * float3(0.9, 0.86, 0.8) * fres * 0.20 * (1.0 - hair); // neutral, no blue sheen
                 float3 ambient = SampleSH(n);
                 float3 col = albedo * (L.color * L.shadowAttenuation * ndl + ambient) * occlusion + spec + env;
                 col = Haze(col, i.positionWS);
