@@ -109,7 +109,7 @@ namespace ShearSize.Play
             if (Camera == null) return;
             float bob = Mathf.Sin(bobPhase) * 0.025f;
             float dt = Time.deltaTime;
-            kick = Mathf.SmoothDamp(kick, 0f, ref kickVel, 0.03f);
+            kick = Mathf.SmoothDamp(kick, 0f, ref kickVel, 0.045f);
             fovKick = Mathf.MoveTowards(fovKick, 0f, dt * 15f);
             float t = Time.time * 20f * Mathf.PI * 2f;
             float sx = shake * 0.15f * Mathf.Sin(t), sy = shake * 0.15f * Mathf.Sin(t * 1.37f + 1f);

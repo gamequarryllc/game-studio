@@ -98,32 +98,39 @@ namespace ShearSize.EditorTools
             }
             Shot(world, rt, dir, "06-snips-standing", new Vector3(118.3f, 1.65f, 51.0f), new Vector3(116.95f, 0.3f, 48.4f));
 
-            // Mid-snip: tufts in the air and the wool number, a fifth of a second after the blades close.
+            // Mid-snip, as played: scissors in hand, the wool bursting out and the wool number, at three
+            // moments after the blades close; then the bigger burst of every tenth snip.
             {
                 var eyeS = new Vector3(118.0f, 1.25f, 50.4f); var atS = new Vector3(116.95f, 0.35f, 48.4f);
                 cam.transform.position = eyeS; cam.transform.LookAt(atS);
-                var tufts = ShearSize.Play.Tufts.Create(world.transform, world.Field, cam.transform);
+                Random.InitState(5);
+                var held = ShearSize.Play.ToolView.Create(cam.transform, Resources.Load<Material>("Materials/Steel"));
                 var hitAt = world.Field.SurfaceAt(new Vector3(spot.x, 0f, spot.y));
-                double got = 0;
-                for (int s = 0; s < 2; s++)
-                {
-                    got = world.Field.Snip(spot + new Vector2(0.16f, 0.10f * s), nail.WidthMeters, nail.BiteMeters, 90 + s);
-                    tufts.Burst(hitAt, 2, 1f);
-                    for (int k = 0; k < 9; k++) tufts.Step(1f / 60f);
-                }
                 var cutterGo = new GameObject("SnipCutter"); var cutter = cutterGo.AddComponent<ShearSize.Play.Cutter>();
                 cutter.Carry = 12; cutter.CarryCap = 40;
-                var hud = ShearSize.UI.Hud.Create(new ShearSize.Economy.GameState { Shorn = 12 }, cutter, cam);
-                cam.targetTexture = rt; hud.Refresh(); Canvas.ForceUpdateCanvases();
-                hud.WoolPopup(hitAt + Vector3.up * 0.15f, System.Math.Max(1.0, got), cam);
-                // The popup places itself for the overlay canvas used in play; here the canvas hangs on the camera.
-                foreach (var t in hud.GetComponentsInChildren<UnityEngine.UI.Text>())
-                    if (t.name == "WoolPopup") t.rectTransform.anchoredPosition = cam.WorldToScreenPoint(hitAt + Vector3.up * 0.42f) / hud.GetComponent<Canvas>().scaleFactor;
-                Canvas.ForceUpdateCanvases();
-                Shot(world, rt, dir, null, eyeS, atS);
-                Shot(world, rt, dir, "05b-mid-snip", eyeS, atS);
-                cam.targetTexture = null;
-                Object.DestroyImmediate(hud.gameObject); Object.DestroyImmediate(cutterGo); Object.DestroyImmediate(tufts.gameObject);
+                foreach (bool tenth in new[] { false, true })
+                {
+                    world.Field.Snip(spot + new Vector2(0.16f, tenth ? 0.10f : 0f), nail.WidthMeters, nail.BiteMeters, tenth ? 91 : 90);
+                    var tufts = ShearSize.Play.Tufts.Create(world.transform, world.Field, cam.transform);
+                    tufts.Burst(hitAt, 2, tenth ? 1.6f : 1f);
+                    var hud = ShearSize.UI.Hud.Create(new ShearSize.Economy.GameState { Shorn = 12 }, cutter, cam);
+                    cam.targetTexture = rt; hud.Refresh(); Canvas.ForceUpdateCanvases();
+                    hud.WoolPopup(hitAt + Vector3.up * 0.45f, tenth ? 9 : 1, cam, tenth);
+                    // The popup places itself for the overlay canvas used in play; here the canvas hangs on the camera.
+                    foreach (var t in hud.GetComponentsInChildren<UnityEngine.UI.Text>())
+                        if (t.name == "WoolPopup") t.rectTransform.anchoredPosition = cam.WorldToScreenPoint(hitAt + Vector3.up * 0.45f) / hud.GetComponent<Canvas>().scaleFactor;
+                    int frame = 0;
+                    foreach (var (until, name) in tenth ? new[] { (15, "05c-tenth-snip") } : new[] { (5, "05b-mid-snip-1"), (14, "05b-mid-snip"), (28, "05b-mid-snip-3") })
+                    {
+                        for (; frame < until; frame++) { tufts.Step(1f / 60f); hud.StepPopups(1f / 60f); }
+                        Canvas.ForceUpdateCanvases();
+                        Shot(world, rt, dir, null, eyeS, atS);
+                        Shot(world, rt, dir, name, eyeS, atS);
+                    }
+                    cam.targetTexture = null;
+                    Object.DestroyImmediate(hud.gameObject); Object.DestroyImmediate(tufts.gameObject);
+                }
+                Object.DestroyImmediate(cutterGo); Object.DestroyImmediate(held.gameObject);
             }
 
             // A clippers stripe along the top of the foreleg, near and from 10 m.

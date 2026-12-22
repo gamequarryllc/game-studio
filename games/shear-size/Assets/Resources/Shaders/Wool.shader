@@ -86,7 +86,7 @@ Shader "ShearSize/Wool"
             s.orig = HOrig(uv);
             float skin = HSkin(uv);
             s.wool = max(s.cur - skin, 0);
-            s.fresh = smoothstep(0.008, 0.03, s.orig - s.cur);
+            s.fresh = smoothstep(0.008, 0.02, s.orig - s.cur);
             // Beside a cut the uncut locks lose their neighbours' support and puff up into a lip.
             float beside = 0;
             for (int k = 0; k < 4; k++)
@@ -227,10 +227,10 @@ Shader "ShearSize/Wool"
                 float fine = 1.0 - smoothstep(6.0, 18.0, dist);
                 float3 cutCol = _FleeceCutG.rgb * lerp(float3(0.95, 0.90, 0.83), 1.0, smoothstep(0.006, 0.03, wool));
                 cutCol *= 1.0 + 0.10 * stub.tone * fine;
-                float3 g = stub.slope * 0.45 * fine; g -= n0 * dot(g, n0);
+                float3 g = stub.slope * 0.8 * fine; g -= n0 * dot(g, n0);
                 n = normalize(lerp(n, normalize(n0 - g), fresh));
                 albedo = lerp(albedo, cutCol, fresh);
-                open = lerp(open, 0.75 * lerp(1.0, lerp(0.62, 1.08, stub.height), fine), fresh) * ao;
+                open = lerp(open, 0.92 * lerp(1.0, lerp(0.50, 1.22, smoothstep(0.2, 0.8, stub.height)), fine), fresh) * ao;
 
                 float3 V = normalize(GetWorldSpaceViewDir(p));
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
