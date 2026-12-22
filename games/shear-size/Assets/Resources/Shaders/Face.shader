@@ -6,8 +6,6 @@ Shader "ShearSize/Face"
     Properties
     {
         _HairColor ("Face hair", Color) = (0.048, 0.039, 0.034, 1)
-        _WoolTip ("Wool tip", Color) = (0.60, 0.55, 0.46, 1)
-        _WoolDeep ("Wool deep", Color) = (0.53, 0.49, 0.41, 1)
         _EarGlow ("Ear glow", Color) = (0.55, 0.25, 0.21, 1)
     }
     SubShader
@@ -18,10 +16,9 @@ Shader "ShearSize/Face"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         CBUFFER_START(UnityPerMaterial)
             float4 _HairColor;
-            float4 _WoolTip;
-            float4 _WoolDeep;
             float4 _EarGlow;
         CBUFFER_END
+        float4 _FleeceTipG, _FleeceDeepG; // globals, set from the Fleece material by WorldBuilder
         ENDHLSL
 
         Pass
@@ -70,14 +67,10 @@ Shader "ShearSize/Face"
                 // Short hair: fine noise breaks up the black so it reads as hair, not rubber.
                 float hairN = FleeceNoise3(p * float3(3.0, 9.0, 3.0)) * 0.6 + FleeceNoise3(p * 0.4) * 0.4;
                 float3 hair = _HairColor.rgb * lerp(0.75, 1.5, hairN);
-                // Wool on the head: the far fleece look.
-                float lumps;
-                float3 nWool = FleeceNormal(p, n0, 1.4, dist, lumps);
-                float3 woolCol = lerp(_WoolDeep.rgb, _WoolTip.rgb, smoothstep(0.15, 0.85, lumps));
                 // Between the two, a grey-brown band where short hair turns to wool.
                 float w = saturate(wool * 1.2);
-                float3 albedo = lerp(lerp(float3(0.12, 0.105, 0.09), hair, black), woolCol, w);
-                float3 n = normalize(lerp(n0, nWool, w));
+                float3 albedo = lerp(float3(0.12, 0.105, 0.09), hair, black);
+                float3 n = n0;
                 float occlusion = 1.0 - 0.85 * cav;
 
                 float3 V = normalize(GetWorldSpaceViewDir(p));
@@ -98,6 +91,16 @@ Shader "ShearSize/Face"
                 // Ears glow when the sun shines through them.
                 float through = pow(saturate(dot(V, -L.direction)), 3.0) * saturate(-ndl + 0.3);
                 col += _EarGlow.rgb * through * ear * L.color * 0.12;
+                // Wool on the head: the same surface, colour and light as the body's fleece.
+                [branch] if (w > 0.0)
+                {
+                    float3 nWool = n0;
+                    float crevice = FleeceFarSurface(p, nWool, dist);
+                    float3 woolCol = lerp(_FleeceTipG.rgb, _FleeceDeepG.rgb, FleeceMottle(p));
+                    float3 woolAmbient = SampleSH(nWool) * float3(1.04, 1.0, 0.92);
+                    float3 lit = FleeceFarLit(woolCol, nWool, V, L.direction, L.color * L.shadowAttenuation, woolAmbient, crevice);
+                    col = lerp(col, lit * occlusion, w);
+                }
                 col = MixFog(col, i.fogFactor);
                 return half4(col, 1);
             }

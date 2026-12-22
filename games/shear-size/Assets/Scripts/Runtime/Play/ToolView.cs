@@ -44,15 +44,16 @@ namespace ShearSize.Play
                     // little up and in to the comb near the reticle, like holding it at the wool.
                     var inv = Quaternion.Inverse(v.pivot.localRotation);
                     holder.localRotation = inv * Quaternion.Euler(-28f, -22f, 0f);
-                    holder.localPosition = inv * new Vector3(-0.06f, 0.03f, 0.12f) / 1.5f;
+                    holder.localPosition = inv * new Vector3(-0.04f, -0.03f, 0.08f);
                 }
                 else if (Models[i] == "Trimmer")
                 {
                     // Held at the hip: the bar runs from the bottom right in toward the reticle.
                     var inv = Quaternion.Inverse(v.pivot.localRotation);
-                    holder.localRotation = inv * Quaternion.Euler(-8f, -10f, 0f);
-                    holder.localPosition = inv * new Vector3(0.03f, -0.06f, 0.16f);
+                    holder.localRotation = inv * Quaternion.Euler(-6f, -10f, 0f);
+                    holder.localPosition = inv * new Vector3(0.03f, -0.13f, 0.16f);
                 }
+                else holder.localPosition = Quaternion.Inverse(v.pivot.localRotation) * Hand[i];
                 b.localPosition = BPart[i];
                 a.SetParent(holder, false); b.SetParent(holder, false);
                 holder.gameObject.SetActive(false);
@@ -89,11 +90,17 @@ namespace ShearSize.Play
         }
 
         static readonly string[] Models = { "Nail", "Kitchen", "Shears", "Clippers", "Trimmer", "Mower", "RideOn", "Combine" };
-        static readonly float[] Display = { 2.0f, 1.15f, 0.8f, 0.75f, 0.5f, 1f, 1f, 1f }; // readable on a phone at arm's length
-        // Where each moving part sits in its model (Unity axes): the mower's blade boss under the
+        // Critique v1, P7: a hand tool shows whole and takes about 20-25% of the screen height.
+        static readonly float[] Display = { 0.86f, 0.66f, 0.52f, 0.65f, 0.5f, 1f, 1f, 1f };
+        // Where a scissor-type tool's pivot sits relative to Rest, in camera space.
+        static readonly Vector3[] Hand = { new Vector3(0f, 0.005f, 0f), Vector3.zero, new Vector3(0.03f, -0.015f, 0f), Vector3.zero, Vector3.zero,
+            Vector3.zero, Vector3.zero, Vector3.zero };
+        // Where each moving part sits in its model (Unity axes): the mower's flywheel on top of the
         // engine, the ride-on's steering wheel in front of the seat, the combine's reel over the header.
         static readonly Vector3[] BPart = { Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero,
-            new Vector3(0f, -0.57f, 1.25f), new Vector3(0f, -0.42f, 0.42f), new Vector3(0f, -2.2f, 4.6f) };
+            new Vector3(0f, -0.57f, 1.25f), new Vector3(0f, 0.16f, 0.62f), new Vector3(0f, -2.2f, 4.6f) };
+        // The ride-on's steering column runs forward and down from the wheel at this angle.
+        const float WheelTilt = 55f;
         // Vehicles are modelled around the eye; this is where that origin sits relative to the camera.
         static readonly Vector3[] Seat = { Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero,
             new Vector3(0f, -0.62f, 0.32f), new Vector3(0f, -0.62f, -0.1f), new Vector3(0f, 0.2f, 0f) };
@@ -203,7 +210,7 @@ namespace ShearSize.Play
                     // The wheel follows how fast the view turns.
                     float yawRate = Mathf.DeltaAngle(0f, (Quaternion.Inverse(lastCamRot) * cam.rotation).eulerAngles.y) / Mathf.Max(dt, 1e-4f);
                     steer = Mathf.Lerp(steer, Mathf.Clamp(yawRate * 0.8f, -90f, 90f), dt * 6f);
-                    bp.localRotation = Quaternion.Euler(-28f, 0f, 0f) * Quaternion.Euler(0f, 0f, -steer);
+                    bp.localRotation = Quaternion.Euler(WheelTilt, 0f, 0f) * Quaternion.Euler(0f, 0f, -steer);
                 }
             }
 
@@ -213,10 +220,19 @@ namespace ShearSize.Play
             var e = d.eulerAngles;
             float dYaw = Mathf.DeltaAngle(0f, e.y), dPitch = Mathf.DeltaAngle(0f, e.x);
             float w = 2f * Mathf.PI * 12f, z = 0.8f;
-            swayVelYaw += (-w * w * swayYaw - 2f * z * w * swayVelYaw) * dt - dYaw;
-            swayVelPitch += (-w * w * swayPitch - 2f * z * w * swayVelPitch) * dt - dPitch;
-            swayYaw = Mathf.Clamp(swayYaw + swayVelYaw * dt, -2f, 2f);
-            swayPitch = Mathf.Clamp(swayPitch + swayVelPitch * dt, -2f, 2f);
+            swayVelYaw -= dYaw;
+            swayVelPitch -= dPitch;
+            // This spring is too stiff for one step a frame: at 30 fps it blew up to NaN and
+            // the tool vanished. Short steps keep it stable at any frame rate.
+            int steps = Mathf.Clamp(Mathf.CeilToInt(dt * 240f), 1, 60);
+            float h = Mathf.Min(dt, 0.25f) / steps;
+            for (int i = 0; i < steps; i++)
+            {
+                swayVelYaw += (-w * w * swayYaw - 2f * z * w * swayVelYaw) * h;
+                swayVelPitch += (-w * w * swayPitch - 2f * z * w * swayVelPitch) * h;
+                swayYaw = Mathf.Clamp(swayYaw + swayVelYaw * h, -2f, 2f);
+                swayPitch = Mathf.Clamp(swayPitch + swayVelPitch * h, -2f, 2f);
+            }
 
             lower = Mathf.MoveTowards(lower, InReach ? 0f : 0.06f, dt * 0.4f);
             Vector3 toward = Vector3.forward;

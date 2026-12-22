@@ -40,12 +40,19 @@ def vc_mat(name, rough=0.5, metal_from_r=False):
     return m
 
 
-def load(name, colour_fn, kind="prop", offset=(0, 0, 0)):
+def load(name, colour_fn, kind="prop", offset=(0, 0, 0), tilt=0.0, yaw=0.0):
+    """offset, tilt (degrees about x) and yaw (about y) are in Unity axes, as in ToolView."""
     path = os.path.join(MODELS, name + ".bytes")
     data = open(path, "rb").read(); nv, ni = struct.unpack_from("<ii", data, 0); o = 8
-    verts, cols, metal = [], [], []
+    verts, cols, metal, normals = [], [], [], []
+    ct, st = math.cos(math.radians(tilt)), math.sin(math.radians(tilt)); cy, sy = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+
+    def turn(x, y, z):
+        y, z = y * ct - z * st, y * st + z * ct
+        return x * cy + z * sy, y, -x * sy + z * cy
     for i in range(nv):
         x, y, z, nx, ny, nz, r, g, b, a = struct.unpack_from("<6f4B", data, o); o += 28
+        x, y, z = turn(x, y, z); nx, ny, nz = turn(nx, ny, nz); normals.append((nx, nz, ny))
         verts.append((x + offset[0], z + offset[2], y + offset[1]))
         c, m = colour_fn(r / 255, g / 255, b / 255, a / 255)
         cols.append(c); metal.append(m)
@@ -53,6 +60,7 @@ def load(name, colour_fn, kind="prop", offset=(0, 0, 0)):
     faces = [(idx[i], idx[i + 2], idx[i + 1]) for i in range(0, ni, 3)]
     me = bpy.data.meshes.new(name); me.from_pydata(verts, [], faces); me.update()
     for poly in me.polygons: poly.use_smooth = True
+    if kind == "tool": me.normals_split_custom_set_from_vertices(normals)   # the models carry weighted normals
     ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
     col = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
     for i, c in enumerate(cols): col.data[i].color = c
@@ -67,12 +75,13 @@ def prop_colour(r, g, b, a):
     return c, 0.0
 
 
-HANDLE = lin("#C23B2E")
+PAINT = lin("#C23B2E")
 
 
 def tool_colour(r, g, b, a):
-    steel, plastic, brass = r, g, b
-    base = [steel * 0.62 + plastic * HANDLE[i] + brass * (0.78, 0.58, 0.28)[i] for i in range(3)]
+    """The same masks as Tool.shader: R steel, G black plastic, B brass, G and B together red paint."""
+    paint = min(g, b); steel, plastic, brass = r, g - paint, b - paint
+    base = [steel * 0.62 + plastic * 0.03 + brass * (0.78, 0.58, 0.28)[i] + paint * PAINT[i] for i in range(3)]
     return tuple(base) + (1.0,), min(1.0, steel + brass)
 
 
@@ -91,10 +100,11 @@ def prim(kind, loc, scale, m, rot=(0, 0, 0), **kw):
 
 # --- the icon list ------------------------------------------------------------------
 
-def tool(a, b=None, boff=(0, 0, 0)):
+def tool(a, b=None, boff=(0, 0, 0), tilt=0.0, spread=0.0):
+    """boff and tilt place the moving part as ToolView does; spread opens scissor halves."""
     def f():
-        load(a, tool_colour, "tool")
-        if b: load(b, tool_colour, "tool", boff)
+        load(a, tool_colour, "tool", yaw=spread)
+        if b: load(b, tool_colour, "tool", boff, tilt, -spread)
     return f
 
 
@@ -211,11 +221,11 @@ def sheepdog():
 
 
 ICONS = {
-    "tool0": tool("NailA", "NailB"), "tool1": tool("KitchenA", "KitchenB"), "tool2": tool("ShearsA", "ShearsB"),
+    "tool0": tool("NailA", "NailB", spread=10), "tool1": tool("KitchenA", "KitchenB", spread=10), "tool2": tool("ShearsA", "ShearsB", spread=9),
     "tool3": tool("ClippersA", "ClippersB"), "tool4": tool("TrimmerA", "TrimmerB"),
-    "tool5": tool("MowerA", "MowerB", (0, -0.57, 1.25)), "tool6": tool("RideOnA", "RideOnB", (0, -0.42, 0.42)),
+    "tool5": tool("MowerA", "MowerB", (0, -0.57, 1.25)), "tool6": tool("RideOnA", "RideOnB", (0, 0.16, 0.62), tilt=55),
     "tool7": tool("CombineA", "CombineB", (0, -2.2, 4.6)),
-    "shop": tool("ShearsA", "ShearsB"),
+    "shop": tool("ShearsA", "ShearsB", spread=9),
     "carry0": pockets, "carry1": sack, "carry2": backpack, "carry3": wheelbarrow, "bag": sack,
     "basket": model("Basket"), "baler": model("Baler"), "truck": model("Truck"),
     "carding": model("Carding"), "spinning": model("Spinning"), "loom": model("Loom"), "knitting": model("Knitting"),
