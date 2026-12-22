@@ -21,6 +21,14 @@ namespace ShearSize.Play
         public bool LookTouchDown { get; private set; }
         public float SinceLookTouch { get; private set; } = 99f;
         public bool LeftHanded;
+        /// <summary>Settings: look sensitivity, 0.5 to 2.</summary>
+        public static float Sensitivity = 1f;
+        /// <summary>For the HUD's stick: where the thumb landed (screen px) and how far it moved (pt).</summary>
+        public bool StickActive => stickFinger >= 0;
+        public Vector2 StickOrigin => stickOrigin;
+        public Vector2 StickOffsetPt { get; private set; }
+        /// <summary>Touches that start on a button or panel don't steer.</summary>
+        public static System.Func<Vector2, bool> OverUi;
         public bool Scripted; // a bot drives Move and Look
 
         int stickFinger = -1, lookFinger = -1;
@@ -45,16 +53,18 @@ namespace ShearSize.Play
                 if (LeftHanded) leftSide = p.x > Screen.width * 0.55f;
                 if (t.phase == UnityEngine.InputSystem.TouchPhase.Began)
                 {
+                    if (OverUi != null && OverUi(p)) continue;
                     if (leftSide && stickFinger < 0) { stickFinger = id; stickOrigin = p; }
                     else if (!leftSide && lookFinger < 0) { lookFinger = id; lastLook = p; }
                 }
                 bool ended = t.phase == UnityEngine.InputSystem.TouchPhase.Ended || t.phase == UnityEngine.InputSystem.TouchPhase.Canceled;
                 if (id == stickFinger)
                 {
-                    if (ended) { stickFinger = -1; continue; }
+                    if (ended) { stickFinger = -1; StickOffsetPt = Vector2.zero; continue; }
                     Vector2 d = (p - stickOrigin) / ptScale;
                     if (d.magnitude > RecentrePt) { stickOrigin = p - d.normalized * RecentrePt * ptScale; d = d.normalized * RecentrePt; }
                     move = Shape(d / StickRadiusPt);
+                    StickOffsetPt = d;
                 }
                 else if (id == lookFinger)
                 {
@@ -62,7 +72,7 @@ namespace ShearSize.Play
                     lookDown = true;
                     Vector2 d = (p - lastLook) / ptScale;
                     lastLook = p;
-                    look += new Vector2(d.x * YawPerPt, d.y * PitchPerPt);
+                    look += new Vector2(d.x * YawPerPt, d.y * PitchPerPt) * Sensitivity;
                 }
             }
 

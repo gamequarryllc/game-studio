@@ -45,19 +45,10 @@ namespace ShearSize.UI
             var safe = hud.Safe;
             // Offer tag: left edge, a third of the way down.
             tag = Hud.Rect("OfferTag", safe, new Vector2(0, 0.62f), new Vector2(0, 0.62f), new Vector2(18 + 110, 0), new Vector2(220, 30));
-            var tagHit = tag.gameObject.AddComponent<Image>(); tagHit.color = new Color(0.08f, 0.07f, 0.06f, 0.55f);
+            var tagHit = Style.PanelOn(tag, new Color(0.55f, 0.36f, 0.12f, 0.92f)); tagHit.raycastTarget = true;
             var tagBtn = tag.gameObject.AddComponent<Button>(); tagBtn.targetGraphic = tagHit;
             tagBtn.onClick.AddListener(OpenCard);
             tagText = Hud.Txt("Text", tag, hud.labels, 13, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(110 + 10, 0), new Vector2(220, 20));
-            Img("Stripe", tag, new Vector2(0, 0.5f), new Vector2(2, 0), new Vector2(4, 30), Hud.Raddle);
-
-            // Catalogue: a quiet line under the woolly meter.
-            var cat = Hud.Rect("CatalogueButton", safe, new Vector2(0, 1), new Vector2(0, 1), new Vector2(18 + 60, -68), new Vector2(120, 20));
-            var catHit = cat.gameObject.AddComponent<Image>(); catHit.color = new Color(0, 0, 0, 0);
-            var catBtn = cat.gameObject.AddComponent<Button>(); catBtn.targetGraphic = catHit;
-            catBtn.onClick.AddListener(OpenCatalogue);
-            var ct = Hud.Txt("Text", cat, hud.labels, 11, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(60, 0), new Vector2(120, 16));
-            ct.text = "CATALOGUE"; ct.color = new Color(Hud.Fleece.r, Hud.Fleece.g, Hud.Fleece.b, 0.6f);
 
             card = Panel("OfferCard", new Vector2(360, 170));
             cardTitle = Hud.Txt("Title", card, hud.labels, 18, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(330, 24));
@@ -121,7 +112,7 @@ namespace ShearSize.UI
             Granted?.Invoke(c);
         }
 
-        void OpenCatalogue() { if (!busy) Open(catalogue); }
+        public void OpenCatalogue() { if (!busy) Open(catalogue); }
 
         void Buy(Offers.Product p)
         {
@@ -136,7 +127,7 @@ namespace ShearSize.UI
             });
         }
 
-        void RestoreAll() => Store.Restore(ids => { foreach (var id in ids) Offers.Purchased(id, State); Notice(ids.Length > 0 ? "Purchases restored." : "Nothing to restore."); });
+        public void RestoreAll() => Store.Restore(ids => { foreach (var id in ids) Offers.Purchased(id, State); Notice(ids.Length > 0 ? "Purchases restored." : "Nothing to restore."); });
 
         // --- mocks -----------------------------------------------------------------------
 
@@ -216,18 +207,15 @@ namespace ShearSize.UI
         RectTransform Panel(string name, Vector2 size)
         {
             var r = Hud.Rect(name, (RectTransform)hud.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, size);
-            var bg = r.gameObject.AddComponent<Image>(); bg.color = new Color(0.07f, 0.065f, 0.06f, 0.92f);
+            Style.PanelOn(r, Style.PanelDeep).raycastTarget = true;
             return r;
         }
 
         Button Btn(RectTransform parent, string label, Vector2 anchor, Vector2 pos, Color color, Action click, float width = 130)
         {
-            var r = Hud.Rect("Button", parent, anchor, anchor, pos, new Vector2(width, 32));
-            var img = r.gameObject.AddComponent<Image>(); img.color = color;
-            var b = r.gameObject.AddComponent<Button>(); b.targetGraphic = img;
-            if (click != null) b.onClick.AddListener(() => click());
-            var t = Hud.Txt("Label", r, hud.labels, 13, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(width, 20));
-            t.text = label;
+            if (color == Hud.Raddle) color = Style.Go;
+            var b = Style.Button("Button", parent, anchor, pos, new Vector2(width, 40), label, color, click, 15);
+            b.transform.SetAsLastSibling();
             return b;
         }
 

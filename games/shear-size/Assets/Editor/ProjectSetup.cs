@@ -29,9 +29,26 @@ namespace ShearSize.EditorTools
             EnsureRenderPipeline();
             EnsureMaterials();
             EnsurePostProfile();
+            ConfigureIcons();
             EnsureScene();
             AssetDatabase.SaveAssets();
             Debug.Log("[setup] done");
+        }
+
+        /// <summary>UI icons: crisp, clamped, no mipmaps, transparent edges.</summary>
+        static void ConfigureIcons()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Resources/Icons" }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (!(AssetImporter.GetAtPath(path) is TextureImporter ti)) continue;
+                if (ti.alphaIsTransparency && !ti.mipmapEnabled && ti.wrapMode == TextureWrapMode.Clamp) continue;
+                ti.textureType = TextureImporterType.Default;
+                ti.alphaIsTransparency = true; ti.mipmapEnabled = false;
+                ti.wrapMode = TextureWrapMode.Clamp; ti.filterMode = FilterMode.Bilinear;
+                ti.textureCompression = TextureImporterCompression.Uncompressed;
+                ti.SaveAndReimport();
+            }
         }
 
         static void ConfigurePlayer()

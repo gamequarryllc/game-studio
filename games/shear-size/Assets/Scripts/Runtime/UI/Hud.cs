@@ -6,33 +6,61 @@ using UnityEngine.UI;
 namespace ShearSize.UI
 {
     /// <summary>
-    /// Feel spec 6: no panels, boxes, gradients or emoji. Text sits on the world with
-    /// a soft shadow. Coins top left, "woolly %" under them, the carry line at the
-    /// bottom, the goal chip top right (tap to buy), and the reticle dot.
+    /// Critique v1, P1. The always-on HUD in rounded panels on an 844 x 390 pt landscape
+    /// canvas: coin pill and shorn bar top left; settings and the shop button (with a
+    /// badge counting what you can afford) top right, the goal card under it; the bag
+    /// bar bottom centre; the tool chip bottom right; a visible stick where the thumb
+    /// lands; a basket marker when the bag fills; first-session prompts.
     /// </summary>
     public sealed class Hud : MonoBehaviour
     {
-        internal static readonly Color Fleece = new Color(0.937f, 0.914f, 0.863f);   // #EFE9DC
-        internal static readonly Color Raddle = new Color(0.710f, 0.224f, 0.169f);   // #B5392B
+        internal static readonly Color Fleece = Style.Cream;
+        internal static readonly Color Raddle = Style.Red;
 
         public GameState State;
         public Cutter Cutter;
+        public PlayerInput Input;
+        public PlayerController Player;
+        public Camera Cam;
         public System.Action Bought;
+        /// <summary>Screenshots only: a normalised safe area to lay out in (an iPhone's notch and home bar).</summary>
+        public static UnityEngine.Rect? SafeOverride;
 
         internal Font numbers, labels;
         internal RectTransform Safe => safe;
-        RectTransform safe;
-        Text coins, woolly, carryText, goalName, goalCount, upgradeLine;
-        Image carryFill, goalFill, reticle, coinDisc;
-        RectTransform popups;
-        float shownCoins;
+        public ShopScreen Shop { get; private set; }
+        public SettingsScreen Settings { get; private set; }
 
-        /// <param name="captureCamera">Screenshots only: draw into this camera instead of over the screen.</param>
+        RectTransform safe, popups, stick, stickKnob, marker, prompt, goalCard, bagPanel, banner;
+        Text coins, shornText, bagText, goalName, goalCost, goalAction, toolName, promptText, markerText, bannerText, badgeText;
+        Image shornFill, bagFill, goalFill, goalBg, reticle, badge, markerArrow;
+        RawImage goalIcon, toolIcon;
+        Style.Pop coinPop, bagShake;
+        Style.Pulse shopPulse, goalPulse;
+        float shownCoins, bannerAge = 99f, sinceMoved, walked, fullFor;
+        int lastTool = -1, lastAffordable, affordableCache;
+        float affordTimer;
+        static readonly System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult> hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+
+        /// <summary>True when a screen point is on a button or panel (so the touch doesn't steer).</summary>
+        public bool OverUi(Vector2 screen)
+        {
+            if (Shop.IsOpen || Settings.IsOpen) return true;
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            if (es == null) return false;
+            var ped = new UnityEngine.EventSystems.PointerEventData(es) { position = screen };
+            hits.Clear();
+            es.RaycastAll(ped, hits);
+            return hits.Count > 0;
+        }
+        bool everSnipped;
+
         public static Hud Create(GameState state, Cutter cutter, Camera captureCamera = null)
         {
             var go = new GameObject("Hud");
             var canvas = go.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 10;
             if (captureCamera != null)
             {
                 canvas.renderMode = RenderMode.ScreenSpaceCamera;
@@ -43,6 +71,7 @@ namespace ShearSize.UI
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(844, 390); // iPhone landscape, in points
             scaler.matchWidthOrHeight = 1f;
+            scaler.referencePixelsPerUnit = 100f;
             go.AddComponent<GraphicRaycaster>();
             if (Object.FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>() == null)
             {
@@ -51,111 +80,293 @@ namespace ShearSize.UI
                 es.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
             }
             var h = go.AddComponent<Hud>();
-            h.State = state; h.Cutter = cutter;
+            h.State = state; h.Cutter = cutter; h.Cam = captureCamera;
             h.Build();
             return h;
         }
 
         void Build()
         {
-            numbers = Resources.Load<Font>("Fonts/BarlowCondensed-SemiBold");
-            labels = Resources.Load<Font>("Fonts/BigShouldersStencil-Bold");
-            safe = Rect("Safe", transform as RectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            numbers = labels = Style.Font;
+            safe = Style.Stretch("Safe", transform);
+            var tl = new Vector2(0, 1); var tr = new Vector2(1, 1); var bc = new Vector2(0.5f, 0); var br = new Vector2(1, 0);
 
-            // Top left: coins and woolly %.
-            // Boxes are centred on their position, so a left-aligned box sits half its width in.
-            coinDisc = Img("CoinDisc", safe, new Vector2(0, 1), new Vector2(26, -22), new Vector2(16, 16), Disc(), Fleece);
-            coins = Txt("Coins", safe, numbers, 28, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(40 + 120, -22), new Vector2(240, 34));
-            woolly = Txt("Woolly", safe, labels, 13, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(18 + 120, -46), new Vector2(240, 18));
-            woolly.color = new Color(Fleece.r, Fleece.g, Fleece.b, 0.6f);
+            // Top left: coins, then how much of the sheep is shorn.
+            var coinPill = Style.Rect("CoinPill", safe, tl, new Vector2(16 + 80, -14 - 20), new Vector2(160, 40));
+            Style.PanelOn(coinPill);
+            Style.Image("Coin", coinPill, new Vector2(0, 0.5f), new Vector2(22, 0), new Vector2(28, 28), Style.Coin, Color.white);
+            coins = Style.Text("Coins", coinPill, 26, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(44 + 56, 1), new Vector2(112, 34), Style.Cream);
+            coinPop = coinPill.gameObject.AddComponent<Style.Pop>();
 
-            // Bottom centre: carry.
-            carryText = Txt("Carry", safe, numbers, 15, TextAnchor.LowerCenter, new Vector2(0.5f, 0), new Vector2(0, 26), new Vector2(160, 20));
-            Img("CarryLine", safe, new Vector2(0.5f, 0), new Vector2(0, 16), new Vector2(160, 3), null, new Color(1, 1, 1, 0.25f));
-            carryFill = Img("CarryFill", safe, new Vector2(0.5f, 0), new Vector2(0, 16), new Vector2(160, 3), null, Fleece);
-            carryFill.type = Image.Type.Filled; carryFill.fillMethod = Image.FillMethod.Horizontal; carryFill.sprite = Square();
+            var shorn = Style.Rect("Shorn", safe, tl, new Vector2(16 + 80, -60 - 12), new Vector2(160, 24));
+            Style.PanelOn(shorn, Style.PanelFill, false);
+            shornText = Style.Text("Label", shorn, 13, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(10 + 70, 2), new Vector2(140, 18), Style.Cream);
+            Style.Image("Track", shorn, new Vector2(0.5f, 0), new Vector2(0, 5), new Vector2(142, 3), Style.Square, new Color(1, 1, 1, 0.18f));
+            shornFill = Style.Image("Fill", shorn, new Vector2(0.5f, 0), new Vector2(0, 5), new Vector2(142, 3), Style.Square, Style.Gold);
+            shornFill.type = Image.Type.Filled; shornFill.fillMethod = Image.FillMethod.Horizontal;
 
-            // Top right: the goal chip and an affordable upgrade under it.
-            var chip = Rect("GoalChip", safe, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-18 - 75, -36), new Vector2(150, 64));
-            var chipButton = chip.gameObject.AddComponent<Button>();
-            var hit = chip.gameObject.AddComponent<Image>(); hit.color = new Color(0, 0, 0, 0); // invisible hit target
-            chipButton.targetGraphic = hit;
-            chipButton.onClick.AddListener(() => { if (State.BuyMainGoal()) Bought?.Invoke(); });
-            goalName = Txt("GoalName", chip, labels, 13, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(-75, -8), new Vector2(150, 16));
-            goalCount = Txt("GoalCount", chip, numbers, 20, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(-75, -28), new Vector2(150, 24));
-            Img("GoalLine", chip, new Vector2(1, 1), new Vector2(-60, -46), new Vector2(120, 2), null, new Color(1, 1, 1, 0.25f));
-            goalFill = Img("GoalFill", chip, new Vector2(1, 1), new Vector2(-60, -46), new Vector2(120, 2), Square(), Fleece);
+            // Top right: shop button with its badge, settings beside it.
+            var shopBtn = Style.Button("ShopButton", safe, tr, new Vector2(-16 - 32, -14 - 32), new Vector2(64, 64), null, Style.PanelFill, () => Shop.Open());
+            Style.IconImage("Icon", shopBtn.transform, new Vector2(0.5f, 0.5f), new Vector2(0, 6), 40, "shop");
+            Style.Text("Label", shopBtn.transform, 13, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0, 11), new Vector2(60, 16)).text = "SHOP";
+            shopPulse = shopBtn.gameObject.AddComponent<Style.Pulse>();
+            badge = Style.Image("Badge", shopBtn.transform, tr, new Vector2(-4, -4), new Vector2(24, 24), Style.Disc, Style.Red);
+            badge.gameObject.AddComponent<Style.Pop>();
+            badgeText = Style.Text("Count", badge.transform, 15, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 1), new Vector2(24, 20), Color.white, false);
+
+            Style.Button("SettingsButton", safe, tr, new Vector2(-16 - 64 - 10 - 22, -14 - 22), new Vector2(44, 44), "II", Style.PanelFill, () => Settings.Open(), 18);
+
+            // Goal card under the shop: the next big thing, tap to buy when it's green.
+            goalCard = Style.Rect("GoalCard", safe, tr, new Vector2(-16 - 105, -88 - 30), new Vector2(210, 60));
+            goalBg = Style.PanelOn(goalCard);
+            goalBg.raycastTarget = true;
+            var goalBtn = goalCard.gameObject.AddComponent<Button>(); goalBtn.targetGraphic = goalBg;
+            goalBtn.onClick.AddListener(() =>
+            {
+                if (State.BuyMainGoal()) { Bought?.Invoke(); coinPop.Play(); }
+                else Shop.Open(ShopScreen.Tab.Tools);
+            });
+            goalCard.gameObject.AddComponent<Style.Press>();
+            goalPulse = goalCard.gameObject.AddComponent<Style.Pulse>(); goalPulse.Amount = 0.04f;
+            goalIcon = Style.IconImage("Icon", goalCard, new Vector2(0, 0.5f), new Vector2(30, 2), 44, "");
+            Style.Text("Next", goalCard, 11, TextAnchor.UpperLeft, tl, new Vector2(58 + 70, -12), new Vector2(140, 14), Style.Muted).text = "NEXT";
+            goalName = Style.Text("Name", goalCard, 16, TextAnchor.UpperLeft, tl, new Vector2(58 + 70, -27), new Vector2(140, 20));
+            goalCost = Style.Text("Cost", goalCard, 15, TextAnchor.UpperLeft, tl, new Vector2(58 + 70, -44), new Vector2(140, 18), Style.Gold);
+            goalAction = Style.Text("Action", goalCard, 15, TextAnchor.MiddleRight, new Vector2(1, 0.5f), new Vector2(-12 - 30, -12), new Vector2(60, 18), Color.white);
+            Style.Image("Track", goalCard, new Vector2(0.5f, 0), new Vector2(0, 5), new Vector2(194, 4), Style.Square, new Color(1, 1, 1, 0.15f));
+            goalFill = Style.Image("Fill", goalCard, new Vector2(0.5f, 0), new Vector2(0, 5), new Vector2(194, 4), Style.Square, Style.Gold);
             goalFill.type = Image.Type.Filled; goalFill.fillMethod = Image.FillMethod.Horizontal;
 
-            var up = Rect("Upgrade", safe, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-18 - 75, -88), new Vector2(150, 44));
-            var upButton = up.gameObject.AddComponent<Button>();
-            var upHit = up.gameObject.AddComponent<Image>(); upHit.color = new Color(0, 0, 0, 0);
-            upButton.targetGraphic = upHit;
-            upButton.onClick.AddListener(() =>
-            {
-                var u = State.AffordableUpgrade();
-                if (u != null && State.TryBuyUpgrade(u.Id)) Bought?.Invoke();
-            });
-            upgradeLine = Txt("UpgradeLine", up, labels, 13, TextAnchor.MiddleRight, new Vector2(1, 0.5f), new Vector2(-75, 0), new Vector2(150, 20));
+            // Bottom centre: the bag.
+            bagPanel = Style.Rect("Bag", safe, bc, new Vector2(0, 12 + 17), new Vector2(240, 34));
+            Style.PanelOn(bagPanel);
+            Style.IconImage("Icon", bagPanel, new Vector2(0, 0.5f), new Vector2(20, 0), 26, "bag");
+            Style.Image("Track", bagPanel, new Vector2(0, 0.5f), new Vector2(38 + 70, 0), new Vector2(140, 12), Style.Pill, new Color(1, 1, 1, 0.14f), true);
+            bagFill = Style.Image("Fill", bagPanel, new Vector2(0, 0.5f), new Vector2(38 + 70, 0), new Vector2(140, 12), Style.Pill, Style.Cream, true);
+            bagFill.type = Image.Type.Filled; bagFill.fillMethod = Image.FillMethod.Horizontal;
+            bagText = Style.Text("Count", bagPanel, 15, TextAnchor.MiddleRight, new Vector2(1, 0.5f), new Vector2(-10 - 26, 1), new Vector2(52, 20));
+            bagShake = bagPanel.gameObject.AddComponent<Style.Pop>(); bagShake.Peak = 1.12f; bagShake.Time = 0.25f;
 
-            // Reticle: a 4 pt dot, 6% below centre.
-            reticle = Img("Reticle", transform as RectTransform, new Vector2(0.5f, 0.44f), Vector2.zero, new Vector2(4, 4), Disc(), Fleece);
-            reticle.raycastTarget = false;
-            popups = Rect("Popups", transform as RectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            // Bottom right: the tool in hand.
+            var tool = Style.Rect("ToolChip", safe, br, new Vector2(-16 - 36, 12 + 36), new Vector2(72, 72));
+            Style.PanelOn(tool);
+            toolIcon = Style.IconImage("Icon", tool, new Vector2(0.5f, 0.5f), new Vector2(0, 7), 48, "tool0");
+            toolName = Style.Text("Name", tool, 11, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0, 10), new Vector2(70, 14), Style.Muted);
+
+            // The cutting reticle: a ring that fills in while cutting.
+            reticle = Style.Image("Reticle", transform, new Vector2(0.5f, 0.44f), Vector2.zero, new Vector2(18, 18), Style.Ring, new Color(1, 1, 1, 0.5f));
+
+            // The stick: shows where the thumb landed (a ghost at rest early on).
+            stick = Style.Rect("Stick", transform, Vector2.zero, new Vector2(150, 110), new Vector2(112, 112));
+            var ring = stick.gameObject.AddComponent<Image>(); ring.sprite = Style.Ring; ring.color = new Color(1, 1, 1, 0.35f); ring.raycastTarget = false;
+            stickKnob = Style.Image("Knob", stick, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(48, 48), Style.Disc, new Color(1, 1, 1, 0.45f)).rectTransform;
+
+            // Basket marker.
+            marker = Style.Rect("BasketMarker", transform, Vector2.zero, Vector2.zero, new Vector2(56, 56));
+            Style.Image("Bg", marker, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(44, 44), Style.Disc, Style.PanelDeep);
+            Style.IconImage("Icon", marker, new Vector2(0.5f, 0.5f), new Vector2(0, 1), 32, "basket");
+            markerArrow = Style.Image("Arrow", marker, new Vector2(0.5f, 0.5f), new Vector2(0, -26), new Vector2(14, 8), Style.Square, Style.Gold);
+            markerText = Style.Text("Distance", marker, 13, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0, -10), new Vector2(60, 16), Style.Gold);
+
+            // First-session prompt.
+            prompt = Style.Rect("Prompt", safe, bc, new Vector2(0, 62 + 20), new Vector2(330, 40));
+            Style.PanelOn(prompt, Style.PanelDeep);
+            promptText = Style.Text("Text", prompt, 16, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 1), new Vector2(320, 24));
+
+            // Unlock banner, top centre.
+            banner = Style.Rect("Banner", safe, new Vector2(0.5f, 1), new Vector2(0, -14 - 32), new Vector2(420, 64));
+            Style.PanelOn(banner, Style.PanelDeep);
+            bannerText = Style.Text("Text", banner, 22, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 1), new Vector2(400, 30), Style.Gold);
+            banner.gameObject.SetActive(false);
+
+            popups = Style.Stretch("Popups", transform);
+            Shop = ShopScreen.Create(this);
+            Settings = SettingsScreen.Create(this);
         }
 
         void Update() => Refresh();
 
+        /// <summary>A banner for a new tool, carry or building: "CLIPPERS UNLOCKED".</summary>
+        public void Banner(string text)
+        {
+            bannerText.text = text;
+            bannerAge = 0f;
+            banner.gameObject.SetActive(true);
+            banner.SetAsLastSibling();
+        }
+
         public void Refresh()
         {
             var sa = Screen.safeArea;
-            if (Screen.width <= 0 || Screen.height <= 0) sa = new Rect(0, 0, 1, 1);
             float sw = Mathf.Max(1, Screen.width), sh = Mathf.Max(1, Screen.height);
-            safe.anchorMin = new Vector2(Mathf.Clamp01(sa.xMin / sw), Mathf.Clamp01(sa.yMin / sh));
-            safe.anchorMax = new Vector2(Mathf.Clamp01(sa.xMax / sw), Mathf.Clamp01(sa.yMax / sh));
-            if (!Application.isPlaying) { safe.anchorMin = Vector2.zero; safe.anchorMax = Vector2.one; }
+            if (SafeOverride.HasValue) { safe.anchorMin = SafeOverride.Value.min; safe.anchorMax = SafeOverride.Value.max; }
+            else if (!Application.isPlaying || Screen.width <= 0) { safe.anchorMin = Vector2.zero; safe.anchorMax = Vector2.one; }
+            else
+            {
+                safe.anchorMin = new Vector2(Mathf.Clamp01(sa.xMin / sw), Mathf.Clamp01(sa.yMin / sh));
+                safe.anchorMax = new Vector2(Mathf.Clamp01(sa.xMax / sw), Mathf.Clamp01(sa.yMax / sh));
+            }
+            float dt = Application.isPlaying ? Time.unscaledDeltaTime : 0f;
 
-            // Coins tick up rather than jump.
+            // Coins tick up rather than jump, with a pop on every gain.
             float target = (float)State.Coins;
             if (!Application.isPlaying) shownCoins = target;
-            shownCoins = target < shownCoins ? target : Mathf.MoveTowards(shownCoins, target, Mathf.Max(20f, (target - shownCoins) * 8f) * Time.deltaTime);
+            if (target > shownCoins + 0.5f && Application.isPlaying && coinPop != null && Time.frameCount % 6 == 0) coinPop.Play();
+            shownCoins = target < shownCoins ? target : Mathf.MoveTowards(shownCoins, target, Mathf.Max(20f, (target - shownCoins) * 8f) * dt);
             coins.text = Format(shownCoins);
-            double w = State.WoollyPercent;
-            woolly.text = (w > 99 ? w.ToString("F3") : w > 90 ? w.ToString("F2") : w.ToString("F1")) + "% WOOLLY";
 
+            double shornPct = 100.0 - State.WoollyPercent;
+            shornText.text = "SHEEP " + (shornPct < 10 ? shornPct.ToString("F2") : shornPct.ToString("F1")) + "% SHORN";
+            shornFill.fillAmount = Mathf.Clamp01((float)(shornPct / 100.0));
+
+            // Bag.
             int carry = Mathf.FloorToInt(Cutter.Carry + 0.001f);
             int cap = Mathf.RoundToInt(Cutter.CarryCap);
-            carryText.text = carry + " / " + cap;
-            carryFill.fillAmount = cap > 0 ? Cutter.Carry / Cutter.CarryCap : 0f;
-            carryFill.color = Cutter.Full ? Raddle : Fleece;
-            carryText.color = Cutter.Full ? Raddle : Fleece;
+            bagText.text = carry + "/" + cap;
+            bagFill.fillAmount = cap > 0 ? Cutter.Carry / Cutter.CarryCap : 0f;
+            bagFill.color = Cutter.Full ? Style.Red : Style.Cream;
+            fullFor = Cutter.Full ? fullFor + dt : 0f;
+            if (Cutter.Full && fullFor <= dt + 0.0001f && bagShake != null) bagShake.Play();
 
+            // Shop badge: how many things you can buy right now.
+            affordTimer -= dt;
+            if (affordTimer <= 0f || !Application.isPlaying) { affordTimer = 0.25f; affordableCache = ShopScreen.AffordableCount(State); }
+            int affordable = affordableCache;
+            badge.gameObject.SetActive(affordable > 0);
+            badgeText.text = affordable > 9 ? "9+" : affordable.ToString();
+            shopPulse.On = affordable > 0 && !Shop.IsOpen;
+            if (affordable > lastAffordable && Application.isPlaying) badge.GetComponent<Style.Pop>()?.Play();
+            lastAffordable = affordable;
+
+            // Goal card.
             var g = State.MainGoal();
             bool hasGoal = g.kind != GameState.GoalKind.None;
-            goalName.text = hasGoal ? g.name.ToUpperInvariant() : "";
-            goalCount.text = hasGoal ? Format(Mathf.Min((float)State.Coins, (float)g.cost)) + " / " + Format((float)g.cost) : "";
-            goalFill.fillAmount = hasGoal ? Mathf.Clamp01((float)(State.Coins / g.cost)) : 0f;
-            bool affordable = hasGoal && State.Coins >= g.cost;
-            goalFill.color = affordable ? Raddle : Fleece;
-            goalCount.color = affordable ? Raddle : Fleece;
+            goalCard.gameObject.SetActive(hasGoal);
+            if (hasGoal)
+            {
+                bool can = State.Coins >= g.cost;
+                goalName.text = g.name.ToUpperInvariant();
+                goalCost.text = Format((float)g.cost);
+                goalFill.fillAmount = Mathf.Clamp01((float)(State.Coins / g.cost));
+                goalFill.color = can ? Style.Go : Style.Gold;
+                goalBg.color = can ? new Color(Style.GoDark.r, Style.GoDark.g, Style.GoDark.b, 0.92f) : Style.PanelFill;
+                goalAction.text = can ? "BUY" : "";
+                goalPulse.On = can;
+                goalIcon.texture = Style.Icon(ShopScreen.GoalIconId(State, g));
+                goalIcon.color = goalIcon.texture != null ? Color.white : new Color(1, 1, 1, 0);
+            }
 
-            var u = State.AffordableUpgrade();
-            upgradeLine.text = u != null ? u.Name.ToUpperInvariant() + "  " + Format((float)State.NextCost(u)) : "";
+            // Tool chip.
+            if (State.Tool != lastTool)
+            {
+                if (lastTool >= 0 && Application.isPlaying) Banner(ToolCatalog.All[State.Tool].Name.ToUpperInvariant() + " UNLOCKED");
+                lastTool = State.Tool;
+                toolName.text = ToolCatalog.All[State.Tool].Name.ToUpperInvariant();
+                toolIcon.texture = Style.Icon("tool" + State.Tool);
+                toolIcon.color = toolIcon.texture != null ? Color.white : new Color(1, 1, 1, 0);
+            }
 
-            var rc = reticle.color; rc.a = Cutter.HasTarget ? 0.8f : 0.35f; reticle.color = rc;
+            // Reticle: brighter and larger while cutting.
+            float rs = Cutter.Cutting ? 26f : Cutter.HasTarget ? 20f : 14f;
+            reticle.rectTransform.sizeDelta = Vector2.Lerp(reticle.rectTransform.sizeDelta, new Vector2(rs, rs), Application.isPlaying ? 1f - Mathf.Exp(-dt * 18f) : 1f);
+            reticle.color = Cutter.Cutting ? new Color(1, 1, 1, 0.95f) : Cutter.HasTarget ? new Color(1, 1, 1, 0.75f) : new Color(1, 1, 1, 0.35f);
+
+            UpdateStick(dt);
+            UpdateMarker();
+            UpdatePrompt(dt);
+
+            if (bannerAge < 2f)
+            {
+                bannerAge += dt;
+                float a = Mathf.Clamp01(bannerAge / 0.15f) * Mathf.Clamp01((1.8f - bannerAge) / 0.3f);
+                banner.localScale = Vector3.one * (1f + 0.12f * Mathf.Clamp01(1f - bannerAge / 0.2f));
+                foreach (var gfx in banner.GetComponentsInChildren<Graphic>()) { var c = gfx.color; c.a = a * (gfx == bannerText ? 1f : gfx.name == "Edge" ? 0.22f : 0.94f); gfx.color = c; }
+                if (bannerAge >= 2f) banner.gameObject.SetActive(false);
+            }
         }
 
-        /// <summary>A world-space "+5" that rises 40 pt over 0.6 s.</summary>
+        void UpdateStick(float dt)
+        {
+            var scale = Mathf.Max(0.01f, (transform as RectTransform).localScale.x);
+            bool show = Input != null && !Input.Scripted && (Input.StickActive || State.PlaySeconds < 120);
+            stick.gameObject.SetActive(show && Application.isPlaying && !Shop.IsOpen);
+            if (!show || Input == null) return;
+            if (Input.StickActive)
+            {
+                stick.anchoredPosition = Input.StickOrigin / scale;
+                stickKnob.anchoredPosition = Input.StickOffsetPt * (56f / PlayerInput.StickRadiusPt);
+                stick.GetComponent<Image>().color = new Color(1, 1, 1, 0.45f);
+            }
+            else
+            {
+                var safeMin = new Vector2(safe.anchorMin.x * Screen.width, safe.anchorMin.y * Screen.height) / scale;
+                stick.anchoredPosition = safeMin + new Vector2(120, 100);
+                stickKnob.anchoredPosition = Vector2.zero;
+                stick.GetComponent<Image>().color = new Color(1, 1, 1, 0.22f);
+            }
+        }
+
+        void UpdateMarker()
+        {
+            var cam = Cam != null ? Cam : Camera.main;
+            bool show = Application.isPlaying && cam != null && Cutter.CarryCap > 0 && Cutter.Carry / Cutter.CarryCap >= 0.8f && !State.Baler || (Application.isPlaying && cam != null && Cutter.Full);
+            if (Player != null && (Player.Feet - Basket.Position).magnitude < 6f) show = false;
+            marker.gameObject.SetActive(show);
+            if (!show) return;
+            var scale = Mathf.Max(0.01f, (transform as RectTransform).localScale.x);
+            var world = Basket.Position + Vector3.up * 2.2f;
+            var sp = cam.WorldToScreenPoint(world);
+            bool behind = sp.z < 0;
+            if (behind) sp = -sp;
+            var size = new Vector2(Screen.width, Screen.height);
+            Vector2 p = new Vector2(sp.x, sp.y);
+            var centre = size * 0.5f;
+            var margin = 64f * scale;
+            bool off = behind || p.x < margin || p.x > size.x - margin || p.y < margin || p.y > size.y - margin;
+            if (off)
+            {
+                var d = p - centre; if (behind) d = -d; if (d.sqrMagnitude < 1f) d = Vector2.down;
+                float k = Mathf.Min((centre.x - margin) / Mathf.Max(0.001f, Mathf.Abs(d.x)), (centre.y - margin) / Mathf.Max(0.001f, Mathf.Abs(d.y)));
+                p = centre + d * k;
+                markerArrow.gameObject.SetActive(true);
+                markerArrow.rectTransform.parent.localRotation = Quaternion.identity;
+                float ang = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg;
+                markerArrow.rectTransform.anchoredPosition = new Vector2(Mathf.Cos(ang * Mathf.Deg2Rad), Mathf.Sin(ang * Mathf.Deg2Rad)) * 28f;
+                markerArrow.rectTransform.localRotation = Quaternion.Euler(0, 0, ang);
+            }
+            else markerArrow.gameObject.SetActive(false);
+            marker.anchoredPosition = p / scale;
+            float dist = Player != null ? (Player.Feet - Basket.Position).magnitude : 0f;
+            markerText.text = Mathf.RoundToInt(dist) + " m";
+        }
+
+        void UpdatePrompt(float dt)
+        {
+            string text = null;
+            if (Application.isPlaying && State.Runs == 0 && Input != null && !Input.Scripted)
+            {
+                if (Input.Move.sqrMagnitude > 0.01f) walked += dt;
+                if (State.Shorn > 0) everSnipped = true;
+                if (Cutter.Full && !State.Baler) text = "Bag full! Take it to the basket";
+                else if (walked < 1.5f && State.Shorn <= 0 && State.PlaySeconds < 300) text = "Drag on the left to walk. Drag on the right to look";
+                else if (!everSnipped && State.PlaySeconds < 300) text = "Walk up to the wool and aim at it to snip";
+            }
+            prompt.gameObject.SetActive(text != null && !Shop.IsOpen);
+            if (text != null) promptText.text = text;
+        }
+
+        /// <summary>A world-space "+5" that pops and rises 48 pt over 0.8 s.</summary>
         public void Popup(Vector3 world, double amount, Camera cam)
         {
             if (cam == null || amount <= 0) return;
             var sp = cam.WorldToScreenPoint(world);
             if (sp.z < 0) return;
-            var t = Txt("Popup", popups, numbers, 20, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, new Vector2(160, 28));
+            var t = Style.Text("Popup", popups, 24, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, new Vector2(200, 32), Style.Gold);
             t.text = "+" + Format((float)amount);
             var scale = (transform as RectTransform).localScale.x;
             t.rectTransform.anchoredPosition = new Vector2(sp.x, sp.y) / Mathf.Max(0.01f, scale);
             t.gameObject.AddComponent<Rise>();
+            if (coinPop != null) coinPop.Play();
         }
 
         sealed class Rise : MonoBehaviour
@@ -164,23 +375,27 @@ namespace ShearSize.UI
             void Start() { text = GetComponent<Text>(); start = ((RectTransform)transform).anchoredPosition; }
             void Update()
             {
-                age += Time.deltaTime;
-                ((RectTransform)transform).anchoredPosition = start + Vector2.up * 40f * Mathf.Clamp01(age / 0.6f);
-                var c = text.color; c.a = 1f - Mathf.Clamp01((age - 0.4f) / 0.4f); text.color = c;
-                if (age > 0.8f) Destroy(gameObject);
+                age += Time.unscaledDeltaTime;
+                float k = Mathf.Clamp01(age / 0.8f);
+                ((RectTransform)transform).anchoredPosition = start + Vector2.up * 48f * (1f - (1f - k) * (1f - k));
+                transform.localScale = Vector3.one * (age < 0.12f ? Mathf.Lerp(0.6f, 1.25f, age / 0.12f) : Mathf.Lerp(1.25f, 1f, Mathf.Clamp01((age - 0.12f) / 0.15f)));
+                var c = text.color; c.a = 1f - Mathf.Clamp01((age - 0.55f) / 0.35f); text.color = c;
+                if (age > 0.9f) Destroy(gameObject);
             }
         }
 
-        public static string Format(float v)
+        public static string Format(float v) => Format((double)v);
+
+        public static string Format(double v)
         {
-            if (v < 1_000_000f) return Mathf.FloorToInt(v).ToString("N0");
-            string[] units = { "M", "B", "T" };
+            if (v < 1_000_000) return System.Math.Floor(v).ToString("N0");
+            string[] units = { "M", "B", "T", "Qa" };
             double x = v / 1_000_000.0; int i = 0;
             while (x >= 1000 && i < units.Length - 1) { x /= 1000; i++; }
             return x.ToString(x < 10 ? "F2" : x < 100 ? "F1" : "F0") + units[i];
         }
 
-        // --- building blocks ---------------------------------------------------
+        // --- older building blocks, kept for the offer cards and the ending -------------------
 
         internal static RectTransform Rect(string name, RectTransform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 pos, Vector2 size)
         {
@@ -194,46 +409,15 @@ namespace ShearSize.UI
 
         internal static Text Txt(string name, RectTransform parent, Font font, int size, TextAnchor align, Vector2 anchor, Vector2 pos, Vector2 box)
         {
-            var r = Rect(name, parent, anchor, anchor, pos, box);
-            var t = r.gameObject.AddComponent<Text>();
-            t.font = font; t.fontSize = size; t.alignment = align; t.color = Fleece;
-            t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
-            t.raycastTarget = false;
-            var sh = r.gameObject.AddComponent<Shadow>();
-            sh.effectColor = new Color(0, 0, 0, 0.6f); sh.effectDistance = new Vector2(1, -1);
+            var t = Style.Text(name, parent, size + 2, align, anchor, pos, box);
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
             return t;
         }
 
-        internal static Image Img(string name, RectTransform parent, Vector2 anchor, Vector2 pos, Vector2 size, Sprite sprite, Color color)
-        {
-            var r = Rect(name, parent, anchor, anchor, pos, size);
-            var i = r.gameObject.AddComponent<Image>();
-            i.sprite = sprite; i.color = color; i.raycastTarget = false;
-            return i;
-        }
+        internal static Image Img(string name, RectTransform parent, Vector2 anchor, Vector2 pos, Vector2 size, Sprite sprite, Color color) =>
+            Style.Image(name, parent, anchor, pos, size, sprite, color);
 
-        static Sprite disc, square;
-        internal static Sprite Disc()
-        {
-            if (disc != null) return disc;
-            const int n = 64;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(n / 2f, n / 2f));
-                tex.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(n / 2f - d)));
-            }
-            tex.Apply();
-            return disc = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
-        }
-        internal static Sprite Square()
-        {
-            if (square != null) return square;
-            var tex = new Texture2D(4, 4); var px = new Color[16];
-            for (int i = 0; i < 16; i++) px[i] = Color.white;
-            tex.SetPixels(px); tex.Apply();
-            return square = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f));
-        }
+        internal static Sprite Disc() => Style.Disc;
+        internal static Sprite Square() => Style.Square;
     }
 }

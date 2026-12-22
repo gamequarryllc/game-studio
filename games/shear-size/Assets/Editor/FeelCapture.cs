@@ -95,12 +95,8 @@ namespace ShearSize.EditorTools
             // The nail scissors in view, stooped over fresh wool.
             var tool = ShearSize.Play.ToolView.Create(cam.transform, Resources.Load<Material>("Materials/Steel"));
             Shot(world, rt, dir, "10-tool", new Vector3(118.2f, 1.0f, 50.6f), new Vector3(116.4f, 0.3f, 48.9f));
-            // Store 1: nail scissors at the hoof, the leg rising out of frame.
-            Store(world, dir, "1-scissors", new Vector3(118.6f, 1.25f, 51.2f), new Vector3(114.5f, 1.4f, 47.6f));
             tool.ShowTool(3);
             Shot(world, rt, dir, "10b-clippers", new Vector3(118.2f, 1.0f, 50.6f), new Vector3(116.4f, 0.3f, 48.9f));
-            // Store 2: clippers in hand at the end of the stripe along the foreleg.
-            Store(world, dir, "2-stripe", new Vector3(107.2f, top + 1.5f, 45.6f), new Vector3(99f, top - 0.6f, 45f));
             // The big tools, standing on the wool beside the stripe.
             string[] big = { "10c-trimmer", "10d-mower", "10e-rideon", "10f-combine" };
             var eye = new Vector3(109.5f, top + 1.65f, 47.5f); var at = new Vector3(101f, top - 0.5f, 44f);
@@ -110,7 +106,7 @@ namespace ShearSize.EditorTools
                 tool.ShowTool(4 + k);
                 tool.PlaceVehicle();
                 Shot(world, rt, dir, big[k], eye, at);
-                if (k == 2) Store(world, dir, "3-rideon", eye, at);
+
             }
             Object.DestroyImmediate(tool.gameObject);
 
@@ -126,14 +122,12 @@ namespace ShearSize.EditorTools
             var factory = ShearSize.Play.Factory.Create(world.transform); factory.State = late;
             factory.SendMessage("Update");
             Shot(world, rt, dir, "13-factory", new Vector3(60f, 30f, 40f), new Vector3(10f, 6f, 90f));
-            Store(world, dir, "4-factory", new Vector3(60f, 30f, 40f), new Vector3(10f, 6f, 90f));
             Object.DestroyImmediate(factory.gameObject);
 
             // The ending: the giant sweater on the sheep, from the overview the camera pulls back to.
             var sweater = ShearSize.Play.Ending.BuildSweater(world.transform);
             Shot(world, rt, dir, "14-sweater", ShearSize.Play.Ending.OverviewEye, ShearSize.Play.Ending.OverviewAt);
             Shot(world, rt, dir, "14b-sweater-near", new Vector3(70f, 52f, 70f), new Vector3(30f, 30f, 20f));
-            Store(world, dir, "5-sweater", ShearSize.Play.Ending.OverviewEye, ShearSize.Play.Ending.OverviewAt);
             Object.DestroyImmediate(sweater.gameObject);
 
             // The camp once the baler is built: basket, box press and the wool truck.
@@ -147,17 +141,41 @@ namespace ShearSize.EditorTools
             Shot(world, rt, dir, "15-camp", new Vector3(114.5f, 2.0f, 56.5f), new Vector3(121.5f, 0.6f, 49.5f));
             Object.DestroyImmediate(camp);
 
-            // The HUD over the opening view: 12 coins, 3 of 5 carried, whetstone affordable.
-            var state = new ShearSize.Economy.GameState { Coins = 12, Shorn = 140 };
-            var cutterGo = new GameObject("CaptureCutter");
-            var cutter = cutterGo.AddComponent<ShearSize.Play.Cutter>();
-            cutter.Carry = 3; cutter.CarryCap = 5;
-            var hud = ShearSize.UI.Hud.Create(state, cutter, cam);
-            hud.Refresh();
-            Canvas.ForceUpdateCanvases();
-            Shot(world, rt, dir, "11-hud", new Vector3(120.4f, 1.65f, 50.6f), new Vector3(116.5f, 0.6f, 47.0f));
-            Object.DestroyImmediate(hud.gameObject);
-            Object.DestroyImmediate(cutterGo);
+            // The HUD at iPhone 15 Pro resolution (2556 x 1179) inside its safe area
+            // (59 pt each side for the Dynamic Island in landscape, 21 pt for the home bar).
+            {
+                int w0 = W, h0 = H; W = 2556; H = 1179;
+                var hrt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 1 };
+                ShearSize.UI.Hud.SafeOverride = new Rect(59f / 852f, 21f / 393f, 1f - 118f / 852f, 1f - 21f / 393f);
+                var state = new ShearSize.Economy.GameState { Coins = 4_820, Shorn = 9_400, Tool = 2, Carry = 2, Baler = true };
+                state.Levels["whetstone"] = 6; state.Levels["stitching"] = 3; state.Levels["sheepdog"] = 1;
+                var cutterGo = new GameObject("CaptureCutter");
+                var cutter = cutterGo.AddComponent<ShearSize.Play.Cutter>();
+                cutter.Carry = 97; cutter.CarryCap = 120;
+                cam.targetTexture = hrt;
+                var hud = ShearSize.UI.Hud.Create(state, cutter, cam);
+                var heye = new Vector3(120.4f, 1.65f, 50.6f); var hat = new Vector3(116.5f, 0.6f, 47.0f);
+                void HudShot(string n)
+                {
+                    cam.transform.position = heye; cam.transform.LookAt(hat);
+                    hud.Refresh(); Canvas.ForceUpdateCanvases();
+                    Shot(world, hrt, dir, null, heye, hat);
+                    Shot(world, hrt, dir, n, heye, hat, 92);
+                }
+                HudShot("11-hud");
+                hud.Shop.Open(ShearSize.UI.ShopScreen.Tab.Tools); HudShot("11b-shop-tools");
+                hud.Shop.Open(ShearSize.UI.ShopScreen.Tab.Upgrades); HudShot("11c-shop-upgrades");
+                hud.Shop.Open(ShearSize.UI.ShopScreen.Tab.Factory); HudShot("11d-shop-factory");
+                hud.Shop.Close();
+                hud.Settings.Open(); Time.timeScale = 1f; HudShot("11e-settings");
+                hud.Settings.Close();
+                cam.targetTexture = null;
+                ShearSize.UI.Hud.SafeOverride = null;
+                Object.DestroyImmediate(hud.gameObject);
+                Object.DestroyImmediate(cutterGo);
+                hrt.Release(); Object.DestroyImmediate(hrt);
+                W = w0; H = h0;
+            }
 
             // Shader debug views of the overview: wool albedo, then far / uncut / far-lit masks.
             log.AppendLine($"fleece globals tip {Shader.GetGlobalVector("_FleeceTipG")} deep {Shader.GetGlobalVector("_FleeceDeepG")}");

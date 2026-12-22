@@ -62,6 +62,9 @@ namespace ShearSize.Play
             g.Factory.State = g.State;
             g.Ending = Ending.Create(g);
             g.Hud = Hud.Create(g.State, g.Cutter);
+            g.Hud.Input = g.Input; g.Hud.Player = g.Player; g.Hud.Cam = world.Camera;
+            SettingsScreen.Apply(g.Input);
+            PlayerInput.OverUi = p => g.Hud != null && g.Hud.OverUi(p);
             g.Basket.Popup = (p, coins) => g.Hud.Popup(p, coins, world.Camera);
             g.Hud.Bought = () => { g.Sound.PlayShing(); Haptics.Play(Haptics.Purchase); };
             g.Cutter.Snipped += (p, wool, layer) =>
