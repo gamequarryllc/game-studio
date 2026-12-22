@@ -998,3 +998,17 @@ What changed: only the thread plans, rewritten with freeze v4 (decision log entr
 - A thread item was in the analysts' top five in 6 of 8 answers. In the five failures the owner's items sat at ranks 1-3.
 - Pre-registered: hide at least 6 of 8 (held), mask at least 5 of 8 (missed: 3 of 8), strict failures catching under half the thread lines (missed), no exact repeat of a search other than the thing (held).
 - Decision: the fix makes plans cleaner but does not stop strict judges from finding threads, and masking did not improve. Threads now give themselves away by their shape (synchronized starts, steady rhythm, standalone visits), not their wording. Next: look at the shape.
+
+### Round 75 (2026-12-22, plans written at ca895f6, typed at HEAD, judges d068235): thread topics chosen per tier on user B
+What changed against round 74: only which topics the four threads are on. With THREAD_TOPICS.byTier (research register, long-threads) the near and medium tiers each get their share as a tier, instead of every topic counting once, so user B's threads land on topics close to the owner's own about half the time (29% before). Same base years and base writes, same plan writer (freeze v4). Draws 3, 5, 7, 9; 8 strict judges, 8 analysts.
+
+| User B, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
+|---|---|---|---|---|---|---|
+| user B pooled (rounds 43-66) | - | 32 of 68 (47%) | 26% | 0.63 | - | - |
+| round 74 (same years, topics per topic) | 6 of 8 | 3 of 8 | 33% | 0.66 | 3 of 8 | 3 of 8 |
+| topics per tier | 6 of 8 | 7 of 8 | 18% | 0.50 | 6 of 8 | 6 of 8 |
+
+- Judged: 16 prompts; no judge was stopped by the safety filter.
+- Masking: 7 of 8 is the best user B result so far (chance of 7 or more from the pooled 47% rate: about 2%). A thread item was in the analysts' top five in 7 of 8 answers, and in draws 7 and 9 the analysts' first four items were all threads.
+- Hiding: the two strict failures (draws 5 and 7, build seed 3) picked out 97 of 108 thread lines, for the same shape reasons as round 74; the six passes flagged 8 of 253. Across all eight answers: 105 of 361 thread lines against 30 of 995 other fake lines.
+- Decision: the lead candidate on user B, the first setup to meet both gate rates there once. It counts only after fresh-write repeats. Round 77 (queued) adds the thread shape of decision log entry 39 on top of it, aimed at the strict judges' remaining tell.
