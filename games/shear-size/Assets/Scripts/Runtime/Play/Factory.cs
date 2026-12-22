@@ -5,7 +5,8 @@ namespace ShearSize.Play
 {
     /// <summary>
     /// The factory ring (economy spec 2): each building appears on its plot along the
-    /// sheep's left side once bought. Models: tools/blender/buildings.py, in world metres.
+    /// sheep's left side once bought, with its stretch of the mill yard. Models:
+    /// tools/blender/buildings.py and yard.py, in world metres.
     /// </summary>
     public sealed class Factory : MonoBehaviour
     {
@@ -27,6 +28,7 @@ namespace ShearSize.Play
         readonly Vector4[] tops = new Vector4[Boxes.Length];
 
         readonly bool[] shown = new bool[Plots.Length];
+        readonly GameObject[] standing = new GameObject[Plots.Length];
         Material material;
         MaterialPropertyBlock walls;
 
@@ -46,20 +48,47 @@ namespace ShearSize.Play
             if (State == null) return;
             for (int i = 0; i < Plots.Length; i++)
             {
-                if (shown[i] || !State.Owns(Plots[i].id)) continue;
-                shown[i] = true;
+                if (shown[i] == State.Owns(Plots[i].id)) continue;
+                shown[i] = !shown[i];
+                if (!shown[i]) { Clear(i); continue; }
                 var mesh = World.MeshBytes.Load("Models/" + Plots[i].model);
                 if (mesh == null) continue;
-                var go = new GameObject(Plots[i].model);
+                var go = standing[i] = new GameObject(Plots[i].model);
                 go.transform.SetParent(transform, false);
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var r = go.AddComponent<MeshRenderer>();
                 r.sharedMaterial = material; r.SetPropertyBlock(walls);
+                // The plot's yard (tools/blender/yard.py): track, setts, fence, bales and carts, in
+                // world metres like the building. Plain prop material: no wall courses on timber.
+                var yard = World.MeshBytes.Load("Models/Yard" + Plots[i].model);
+                if (yard != null)
+                {
+                    var yardGo = new GameObject("Yard" + Plots[i].model);
+                    yardGo.transform.SetParent(go.transform, false); // comes and goes with its building
+                    yardGo.AddComponent<MeshFilter>().sharedMesh = yard;
+                    yardGo.AddComponent<MeshRenderer>().sharedMaterial = material;
+                }
                 tops[i].x = Heights[i];
                 if (Plots[i].id == "spinning") tops[4].x = Heights[4];
                 ShadeGround();
             }
         }
+
+        /// <summary>The plot is meadow again (a new sheep).</summary>
+        void Clear(int i)
+        {
+            if (standing[i] != null)
+            {
+                foreach (var f in standing[i].GetComponentsInChildren<MeshFilter>()) Destroy(f.sharedMesh); // the yard's too
+                Destroy(standing[i]);
+                standing[i] = null;
+            }
+            tops[i].x = 0f;
+            if (Plots[i].id == "spinning") tops[4].x = 0f;
+            ShadeGround();
+        }
+
+        public int Count { get { int n = 0; foreach (var g in standing) if (g != null) n++; return n; } }
 
         void ShadeGround()
         {

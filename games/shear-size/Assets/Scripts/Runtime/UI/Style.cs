@@ -198,20 +198,26 @@ namespace ShearSize.UI
             var colors = b.colors; colors.pressedColor = new Color(0.82f, 0.82f, 0.82f); colors.disabledColor = new Color(0.6f, 0.6f, 0.6f, 0.7f); b.colors = colors;
             if (click != null) b.onClick.AddListener(() => click());
             r.gameObject.AddComponent<Press>();
-            if (size.y < 44f || size.x < 44f)
-            {
-                // Grow the hit area without growing the art.
-                var hit = Stretch("Hit", r);
-                hit.offsetMin = new Vector2(-Mathf.Max(0, (44 - size.x) / 2), -Mathf.Max(0, (44 - size.y) / 2));
-                hit.offsetMax = -hit.offsetMin;
-                var hi = hit.gameObject.AddComponent<Image>(); hi.color = new Color(0, 0, 0, 0);
-            }
+            GrowHit(r, size);
             if (!string.IsNullOrEmpty(label))
             {
                 var t = Text("Label", r, fontSize, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, size - new Vector2(8, 0));
                 t.text = label;
             }
             return b;
+        }
+
+        /// <summary>44 pt on every iPhone: the canvas is always 390 units tall, and the smallest screen is 375 pt.</summary>
+        public const float MinTap = 46f;
+
+        /// <summary>Grows the area that takes a tap to the minimum without growing the art.</summary>
+        public static void GrowHit(RectTransform r, Vector2 size)
+        {
+            if (size.x >= MinTap && size.y >= MinTap) return;
+            var hit = Stretch("Hit", r);
+            hit.offsetMin = new Vector2(-Mathf.Max(0, (MinTap - size.x) / 2), -Mathf.Max(0, (MinTap - size.y) / 2));
+            hit.offsetMax = -hit.offsetMin;
+            hit.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, 0);
         }
 
         public static void SetLabel(Button b, string text)

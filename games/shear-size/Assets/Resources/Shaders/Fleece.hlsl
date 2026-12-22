@@ -75,10 +75,10 @@ float FleeceSurface(float3 p, float3 dx, float3 dy, inout float3 n, float dist, 
     FleeceDetail tufts = FleeceSample(q + 0.13, dx * 1.6, dy * 1.6, w, 3.1);
     float near = 1.0 - smoothstep(9.0, 30.0, dist);
     float mid = 1.0 - 0.6 * smoothstep(60.0, 220.0, dist);
-    float3 g = locks.slope * 0.55 * near + tufts.slope * 0.58 * mid;
+    float3 g = locks.slope * 0.42 * near + tufts.slope * 0.58 * mid;
     g -= n * dot(g, n);
     n = normalize(n - g);
-    float open = lerp(1.0, lerp(0.50, 1.08, smoothstep(0.10, 0.80, locks.height)), near * 0.9);
+    float open = lerp(1.0, lerp(0.68, 1.06, smoothstep(0.10, 0.80, locks.height)), near * 0.9);
     open *= lerp(0.74, 1.10, smoothstep(0.15, 0.80, tufts.height));
     tone = locks.tone * 0.16 * near + tufts.tone * 0.10 * mid;
     return open;
@@ -87,7 +87,7 @@ float FleeceSurface(float3 p, float3 dx, float3 dy, inout float3 n, float dist, 
 // Weathered wool: broad dingy patches, a little uneven from lock to lock.
 float3 FleeceColor(float4 slow, float tone)
 {
-    float stain = 0.15 + 0.6 * smoothstep(0.25, 0.85, slow.w);
+    float stain = 0.10 + 0.45 * smoothstep(0.25, 0.85, slow.w);
     return lerp(_FleeceTipG.rgb, _FleeceDeepG.rgb, stain) * (1.0 + tone);
 }
 

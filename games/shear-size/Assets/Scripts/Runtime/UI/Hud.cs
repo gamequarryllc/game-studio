@@ -23,6 +23,8 @@ namespace ShearSize.UI
         public PlayerController Player;
         public Camera Cam;
         public System.Action Bought;
+        /// <summary>Per-part progress for the shorn bar; without it the bar shows the whole sheep.</summary>
+        public ShearSize.World.PartTracker Parts;
         /// <summary>Screenshots only: a normalised safe area to lay out in (an iPhone's notch and home bar).</summary>
         public static UnityEngine.Rect? SafeOverride;
 
@@ -32,14 +34,25 @@ namespace ShearSize.UI
         public SettingsScreen Settings { get; private set; }
 
         RectTransform safe, popups, stick, stickKnob, marker, prompt, goalCard, bagPanel, banner;
-        Text coins, shornText, bagText, goalName, goalCost, goalAction, toolName, promptText, markerText, bannerText, badgeText;
+        Text coins, shornText, shornPct, wholeText, bagText, goalName, goalCost, goalAction, toolName, promptText, markerText, bannerText, badgeText;
         Image shornFill, bagFill, goalFill, goalBg, reticle, reticleShade, badge, markerArrow;
         RawImage goalIcon, toolIcon;
         Style.Pop coinPop, bagShake;
         Style.Pulse shopPulse, goalPulse;
-        float shownCoins, bannerAge = 99f, sinceMoved, walked, fullFor;
+        double shownCoins;
+        float bannerAge = 99f, sinceMoved, walked, fullFor;
         int lastTool = -1, lastAffordable, affordableCache;
+        int shownPart = -1, shownPctKey = -1, shownWholeKey = -1;
         float affordTimer;
+        // What the texts show now, so a string is only built when its number changed.
+        double coinsKey = -1, goalCostShown = -1;
+        int bagShown = -1, capShown = -1, badgeShown = -1, distanceShown = -1;
+        (int tool, int carry, bool baler, int levels, int runs) goalFrom = (-1, 0, false, 0, 0);
+        (GameState.GoalKind kind, string name, double cost) goal;
+        string goalShown;
+        Image stickRing;
+        Graphic[] bannerParts;
+        readonly System.Collections.Generic.List<RectTransform> frames = new System.Collections.Generic.List<RectTransform>();
         static readonly System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult> hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
 
         /// <summary>True when a screen point is on a button or panel (so the touch doesn't steer).</summary>
@@ -65,7 +78,7 @@ namespace ShearSize.UI
             {
                 canvas.renderMode = RenderMode.ScreenSpaceCamera;
                 canvas.worldCamera = captureCamera;
-                canvas.planeDistance = 0.2f;
+                canvas.planeDistance = captureCamera.nearClipPlane * 1.02f; // in front of the hand, as the overlay canvas is in play
             }
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -98,16 +111,21 @@ namespace ShearSize.UI
             coins = Style.Text("Coins", coinPill, 26, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(44 + 56, 1), new Vector2(112, 34), Style.Cream);
             coinPop = coinPill.gameObject.AddComponent<Style.Pop>();
 
-            var shorn = Style.Rect("Shorn", safe, tl, new Vector2(16 + 80, -60 - 12), new Vector2(160, 24));
+            // The part being worked on ("LEFT FORELEG 34%") with its own fill, the whole sheep small under it.
+            var shorn = Style.Rect("Shorn", safe, tl, new Vector2(16 + 90, -60 - 19), new Vector2(180, 38));
             Style.PanelOn(shorn, Style.PanelFill, false);
-            shornText = Style.Text("Label", shorn, 13, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(10 + 70, 2), new Vector2(140, 18), Style.Cream);
-            Style.Image("Track", shorn, new Vector2(0.5f, 0), new Vector2(0, 5), new Vector2(142, 3), Style.Square, new Color(1, 1, 1, 0.18f));
-            shornFill = Style.Image("Fill", shorn, new Vector2(0.5f, 0), new Vector2(0, 5), new Vector2(142, 3), Style.Square, Style.Gold);
+            shornText = Style.Text("Label", shorn, 13, TextAnchor.MiddleLeft, tl, new Vector2(10 + 60, -11), new Vector2(120, 18), Style.Cream);
+            shornText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            shornPct = Style.Text("Percent", shorn, 14, TextAnchor.MiddleRight, tr, new Vector2(-10 - 25, -11), new Vector2(50, 18), Style.Gold);
+            Style.Image("Track", shorn, new Vector2(0.5f, 1), new Vector2(0, -23), new Vector2(162, 4), Style.Square, new Color(1, 1, 1, 0.18f));
+            shornFill = Style.Image("Fill", shorn, new Vector2(0.5f, 1), new Vector2(0, -23), new Vector2(162, 4), Style.Square, Style.Gold);
             shornFill.type = Image.Type.Filled; shornFill.fillMethod = Image.FillMethod.Horizontal;
+            wholeText = Style.Text("Whole", shorn, 10, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(10 + 80, 7), new Vector2(160, 12), Style.Muted, false);
 
             // Top right: shop button with its badge, settings beside it.
             var shopBtn = Style.Button("ShopButton", safe, tr, new Vector2(-16 - 32, -14 - 32), new Vector2(64, 64), null, Style.PanelFill, () => Shop.Open());
-            Style.IconImage("Icon", shopBtn.transform, new Vector2(0.5f, 0.5f), new Vector2(0, 6), 40, "shop");
+            // A coin, not Icons/shop.png: that is a picture of the hand shears, the same as the tool chip's.
+            Style.Image("Icon", shopBtn.transform, new Vector2(0.5f, 0.5f), new Vector2(0, 7), new Vector2(34, 34), Style.Coin, Color.white);
             Style.Text("Label", shopBtn.transform, 13, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0, 11), new Vector2(60, 16)).text = "SHOP";
             shopPulse = shopBtn.gameObject.AddComponent<Style.Pulse>();
             badge = Style.Image("Badge", shopBtn.transform, tr, new Vector2(-4, -4), new Vector2(24, 24), Style.Disc, Style.Red);
@@ -148,10 +166,11 @@ namespace ShearSize.UI
             bagShake = bagPanel.gameObject.AddComponent<Style.Pop>(); bagShake.Peak = 1.12f; bagShake.Time = 0.25f;
 
             // Bottom right: the tool in hand.
-            var tool = Style.Rect("ToolChip", safe, br, new Vector2(-16 - 36, 12 + 36), new Vector2(72, 72));
-            Style.PanelOn(tool);
+            var tool = Style.Rect("ToolChip", safe, br, new Vector2(-16 - 44, 12 + 36), new Vector2(88, 72));
+            Style.PanelOn(tool, new Color(Style.PanelFill.r, Style.PanelFill.g, Style.PanelFill.b, 0.97f)); // the gloved hand is right behind it
             toolIcon = Style.IconImage("Icon", tool, new Vector2(0.5f, 0.5f), new Vector2(0, 7), 48, "tool0");
-            toolName = Style.Text("Name", tool, 11, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0, 10), new Vector2(70, 14), Style.Muted);
+            toolName = Style.Text("Name", tool, 11, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0, 10), new Vector2(82, 14), Style.Muted);
+            toolName.resizeTextForBestFit = true; toolName.resizeTextMinSize = 8; toolName.resizeTextMaxSize = 11; toolName.verticalOverflow = VerticalWrapMode.Truncate; // one line, always
 
             // The cutting reticle: a ring that fills in while cutting.
             // A dark outline ring under it keeps it readable against bright wool.
@@ -160,7 +179,7 @@ namespace ShearSize.UI
 
             // The stick: shows where the thumb landed (a ghost at rest early on).
             stick = Style.Rect("Stick", transform, Vector2.zero, new Vector2(150, 110), new Vector2(112, 112));
-            var ring = stick.gameObject.AddComponent<Image>(); ring.sprite = Style.Ring; ring.color = new Color(1, 1, 1, 0.35f); ring.raycastTarget = false;
+            var ring = stickRing = stick.gameObject.AddComponent<Image>(); ring.sprite = Style.Ring; ring.color = new Color(1, 1, 1, 0.35f); ring.raycastTarget = false;
             stickKnob = Style.Image("Knob", stick, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(48, 48), Style.Disc, new Color(1, 1, 1, 0.45f)).rectTransform;
 
             // Basket marker.
@@ -179,6 +198,7 @@ namespace ShearSize.UI
             banner = Style.Rect("Banner", safe, new Vector2(0.5f, 1), new Vector2(0, -14 - 32), new Vector2(420, 64));
             Style.PanelOn(banner, Style.PanelDeep);
             bannerText = Style.Text("Text", banner, 22, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 1), new Vector2(400, 30), Style.Gold);
+            bannerParts = banner.GetComponentsInChildren<Graphic>();
             banner.gameObject.SetActive(false);
 
             popups = Style.Stretch("Popups", transform);
@@ -197,34 +217,69 @@ namespace ShearSize.UI
             banner.SetAsLastSibling();
         }
 
+        /// <summary>A rect that always covers the safe area: menus and cards go in one, clear of the notch and the home bar.</summary>
+        internal RectTransform SafeFrame(Transform parent)
+        {
+            var f = Style.Stretch("SafeFrame", parent);
+            frames.Add(f);
+            FitSafe();
+            return f;
+        }
+
+        void FitSafe()
+        {
+            Vector2 min = Vector2.zero, max = Vector2.one;
+            if (SafeOverride.HasValue) { min = SafeOverride.Value.min; max = SafeOverride.Value.max; }
+            else if (Application.isPlaying && Screen.width > 0)
+            {
+                var sa = Screen.safeArea;
+                float sw = Screen.width, sh = Mathf.Max(1, Screen.height);
+                min = new Vector2(Mathf.Clamp01(sa.xMin / sw), Mathf.Clamp01(sa.yMin / sh));
+                max = new Vector2(Mathf.Clamp01(sa.xMax / sw), Mathf.Clamp01(sa.yMax / sh));
+            }
+            safe.anchorMin = min; safe.anchorMax = max;
+            foreach (var f in frames) { f.anchorMin = min; f.anchorMax = max; }
+        }
+
+        /// <summary>
+        /// The next coin count to show: up at 8x the gap per second, at least 20 a second, and
+        /// exactly the target in the end. Doubles, because a float cannot count past 16.7 million.
+        /// </summary>
+        public static double StepCoins(double shown, double target, float dt)
+        {
+            double step = System.Math.Max(20.0, (target - shown) * 8.0) * dt;
+            return target - shown <= step ? target : shown + step;
+        }
+
+        /// <summary>Changes whenever Format(v) would, so the string is only built then.</summary>
+        public static double FormatKey(double v)
+        {
+            if (v < 1_000_000) return System.Math.Floor(v);
+            int unit = 1; double x = v / 1_000_000.0;
+            while (x >= 1000 && unit < 4) { x /= 1000; unit++; }
+            int digits = x < 10 ? 100 : x < 100 ? 10 : 1;
+            return unit * 1e9 + digits * 1e6 + System.Math.Floor(x * digits * 2); // half steps: rounding turns over there
+        }
+
         public void Refresh()
         {
-            var sa = Screen.safeArea;
-            float sw = Mathf.Max(1, Screen.width), sh = Mathf.Max(1, Screen.height);
-            if (SafeOverride.HasValue) { safe.anchorMin = SafeOverride.Value.min; safe.anchorMax = SafeOverride.Value.max; }
-            else if (!Application.isPlaying || Screen.width <= 0) { safe.anchorMin = Vector2.zero; safe.anchorMax = Vector2.one; }
-            else
-            {
-                safe.anchorMin = new Vector2(Mathf.Clamp01(sa.xMin / sw), Mathf.Clamp01(sa.yMin / sh));
-                safe.anchorMax = new Vector2(Mathf.Clamp01(sa.xMax / sw), Mathf.Clamp01(sa.yMax / sh));
-            }
+            FitSafe();
             float dt = Application.isPlaying ? Time.unscaledDeltaTime : 0f;
 
             // Coins tick up rather than jump, with a pop on every gain.
-            float target = (float)State.Coins;
+            double target = State.Coins;
             if (!Application.isPlaying) shownCoins = target;
-            if (target > shownCoins + 0.5f && Application.isPlaying && coinPop != null && Time.frameCount % 6 == 0) coinPop.Play();
-            shownCoins = target < shownCoins ? target : Mathf.MoveTowards(shownCoins, target, Mathf.Max(20f, (target - shownCoins) * 8f) * dt);
-            coins.text = Format(shownCoins);
+            if (target > shownCoins + 0.5 && Application.isPlaying && coinPop != null && Time.frameCount % 6 == 0) coinPop.Play();
+            shownCoins = StepCoins(shownCoins, target, dt);
+            double key = FormatKey(shownCoins);
+            if (key != coinsKey) { coinsKey = key; coins.text = Format(shownCoins); }
 
-            double shornPct = 100.0 - State.WoollyPercent;
-            shornText.text = "SHEEP " + (shornPct < 10 ? shornPct.ToString("F2") : shornPct.ToString("F1")) + "% SHORN";
-            shornFill.fillAmount = Mathf.Clamp01((float)(shornPct / 100.0));
+            RefreshShorn(dt);
 
             // Bag.
             int carry = Mathf.FloorToInt(Cutter.Carry + 0.001f);
             int cap = Mathf.RoundToInt(Cutter.CarryCap);
-            bagText.text = carry + "/" + cap;
+            if (carry != bagShown || cap != capShown) { bagShown = carry; capShown = cap; bagText.text = carry + "/" + cap; }
             bagFill.fillAmount = cap > 0 ? Cutter.Carry / Cutter.CarryCap : 0f;
             bagFill.color = Cutter.Full ? Style.Red : Style.Cream;
             fullFor = Cutter.Full ? fullFor + dt : 0f;
@@ -232,30 +287,39 @@ namespace ShearSize.UI
 
             // Shop badge: how many things you can buy right now.
             affordTimer -= dt;
-            if (affordTimer <= 0f || !Application.isPlaying) { affordTimer = 0.25f; affordableCache = ShopScreen.AffordableCount(State); }
+            bool quarter = affordTimer <= 0f;
+            if (quarter) affordTimer = 0.25f;
+            if (quarter || !Application.isPlaying) affordableCache = ShopScreen.AffordableCount(State);
             int affordable = affordableCache;
             badge.gameObject.SetActive(affordable > 0);
-            badgeText.text = affordable > 9 ? "9+" : affordable.ToString();
+            if (affordable != badgeShown) { badgeShown = affordable; badgeText.text = affordable > 9 ? "9+" : affordable.ToString(); }
             shopPulse.On = affordable > 0 && !Shop.IsOpen;
             if (affordable > lastAffordable && Application.isPlaying) badge.GetComponent<Style.Pop>()?.Play();
             lastAffordable = affordable;
 
             // Goal card.
-            var g = State.MainGoal();
+            // The goal only moves when something was bought; four times a second is a safety net.
+            var from = (State.Tool, State.Carry, State.Baler, State.Levels.Count, State.Runs);
+            if (quarter || !from.Equals(goalFrom)) { goalFrom = from; goal = State.MainGoal(); }
+            var g = goal;
             bool hasGoal = g.kind != GameState.GoalKind.None;
             goalCard.gameObject.SetActive(hasGoal);
             if (hasGoal)
             {
                 bool can = State.Coins >= g.cost;
-                goalName.text = g.name.ToUpperInvariant();
-                goalCost.text = Format((float)g.cost);
+                if (g.name != goalShown || g.cost != goalCostShown)
+                {
+                    goalShown = g.name; goalCostShown = g.cost;
+                    goalName.text = g.name.ToUpperInvariant();
+                    goalCost.text = Format(g.cost);
+                    goalIcon.texture = Style.Icon(ShopScreen.GoalIconId(State, g));
+                    goalIcon.color = goalIcon.texture != null ? Color.white : new Color(1, 1, 1, 0);
+                }
                 goalFill.fillAmount = Mathf.Clamp01((float)(State.Coins / g.cost));
                 goalFill.color = can ? Style.Go : Style.Gold;
                 goalBg.color = can ? new Color(Style.GoDark.r, Style.GoDark.g, Style.GoDark.b, 0.92f) : Style.PanelFill;
                 goalAction.text = can ? "BUY" : "";
                 goalPulse.On = can;
-                goalIcon.texture = Style.Icon(ShopScreen.GoalIconId(State, g));
-                goalIcon.color = goalIcon.texture != null ? Color.white : new Color(1, 1, 1, 0);
             }
 
             // Tool chip.
@@ -289,10 +353,49 @@ namespace ShearSize.UI
                 bannerAge += dt;
                 float a = Mathf.Clamp01(bannerAge / 0.15f) * Mathf.Clamp01((1.8f - bannerAge) / 0.3f);
                 banner.localScale = Vector3.one * (1f + 0.12f * Mathf.Clamp01(1f - bannerAge / 0.2f));
-                foreach (var gfx in banner.GetComponentsInChildren<Graphic>()) { var c = gfx.color; c.a = a * (gfx == bannerText ? 1f : gfx.name == "Edge" ? 0.22f : 0.94f); gfx.color = c; }
+                foreach (var gfx in bannerParts) { var c = gfx.color; c.a = a * (gfx == bannerText ? 1f : gfx.name == "Edge" ? 0.22f : 0.94f); gfx.color = c; }
                 if (bannerAge >= 2f) banner.gameObject.SetActive(false);
             }
         }
+
+        /// <summary>
+        /// The shorn bar: the part under the reticle (or nearest the feet) and how far it is
+        /// to done, then the whole sheep. Texts change only when what they show changes.
+        /// </summary>
+        void RefreshShorn(float dt)
+        {
+            double wholePct = 100.0 - State.WoollyPercent;
+            int wholeKey = (int)System.Math.Floor(wholePct * 100.0);
+            bool parts = Parts != null && Parts.Ready;
+            if (!parts)
+            {
+                if (shownPart != 0) { shownPart = 0; shornText.text = "WHOLE SHEEP"; wholeText.text = ""; shownPctKey = shownWholeKey = -1; shornFill.color = Style.Gold; }
+                if (wholeKey != shownPctKey) { shownPctKey = wholeKey; shornPct.text = WholePct(wholePct); }
+                shornFill.fillAmount = Mathf.Clamp01((float)(wholePct / 100.0));
+                return;
+            }
+            var feet = Player != null ? Player.Feet : Cutter.Target;
+            var part = Parts.UpdateFocus(Cutter.HasTarget, Cutter.Target, feet, dt);
+            bool done = Parts.IsDone(part);
+            float progress = Parts.Progress(part);
+            if ((int)part != shownPart)
+            {
+                shownPart = (int)part; shownPctKey = -1;
+                shornText.text = ShearSize.World.BodyParts.Name(part);
+            }
+            float pct = progress * 100f;
+            int pctKey = done ? 10000 : Mathf.Min(Mathf.FloorToInt(pct * 10f), 999);
+            if (pctKey != shownPctKey)
+            {
+                shownPctKey = pctKey;
+                shornPct.text = done ? "100%" : pct < 10f ? (pctKey / 10f).ToString("F1") + "%" : (pctKey / 10) + "%";
+                shornFill.color = done ? Style.Go : Style.Gold;
+            }
+            shornFill.fillAmount = progress;
+            if (wholeKey != shownWholeKey) { shownWholeKey = wholeKey; wholeText.text = "WHOLE SHEEP " + WholePct(wholePct); }
+        }
+
+        static string WholePct(double pct) => (pct < 10 ? pct.ToString("F2") : pct.ToString("F1")) + "%";
 
         void UpdateStick(float dt)
         {
@@ -304,14 +407,14 @@ namespace ShearSize.UI
             {
                 stick.anchoredPosition = Input.StickOrigin / scale;
                 stickKnob.anchoredPosition = Input.StickOffsetPt * (56f / PlayerInput.StickRadiusPt);
-                stick.GetComponent<Image>().color = new Color(1, 1, 1, 0.45f);
+                stickRing.color = new Color(1, 1, 1, 0.45f);
             }
             else
             {
                 var safeMin = new Vector2(safe.anchorMin.x * Screen.width, safe.anchorMin.y * Screen.height) / scale;
                 stick.anchoredPosition = safeMin + new Vector2(120, 100);
                 stickKnob.anchoredPosition = Vector2.zero;
-                stick.GetComponent<Image>().color = new Color(1, 1, 1, State.PlaySeconds < 120 ? 0.22f : 0.12f);
+                stickRing.color = new Color(1, 1, 1, State.PlaySeconds < 120 ? 0.22f : 0.12f);
             }
         }
 
@@ -323,30 +426,52 @@ namespace ShearSize.UI
             marker.gameObject.SetActive(show);
             if (!show) return;
             var scale = Mathf.Max(0.01f, (transform as RectTransform).localScale.x);
-            var world = Basket.Position + Vector3.up * 2.2f;
-            var sp = cam.WorldToScreenPoint(world);
-            bool behind = sp.z < 0;
-            if (behind) sp = -sp;
-            var size = new Vector2(Screen.width, Screen.height);
-            Vector2 p = new Vector2(sp.x, sp.y);
-            var centre = size * 0.5f;
-            var margin = 64f * scale;
-            bool off = behind || p.x < margin || p.x > size.x - margin || p.y < margin || p.y > size.y - margin;
+            var to = Basket.Position + Vector3.up * 2.2f - cam.transform.position;
+            float bearing = Mathf.DeltaAngle(cam.transform.eulerAngles.y, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
+            bool off = PlaceMarker(cam.transform.InverseTransformDirection(to), bearing, Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad),
+                new Vector2(Screen.width, Screen.height), 64f * scale, out var p, out var way);
+            markerArrow.gameObject.SetActive(off);
             if (off)
             {
-                var d = p - centre; if (behind) d = -d; if (d.sqrMagnitude < 1f) d = Vector2.down;
-                float k = Mathf.Min((centre.x - margin) / Mathf.Max(0.001f, Mathf.Abs(d.x)), (centre.y - margin) / Mathf.Max(0.001f, Mathf.Abs(d.y)));
-                p = centre + d * k;
-                markerArrow.gameObject.SetActive(true);
-                markerArrow.rectTransform.parent.localRotation = Quaternion.identity;
-                float ang = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg;
-                markerArrow.rectTransform.anchoredPosition = new Vector2(Mathf.Cos(ang * Mathf.Deg2Rad), Mathf.Sin(ang * Mathf.Deg2Rad)) * 28f;
-                markerArrow.rectTransform.localRotation = Quaternion.Euler(0, 0, ang);
+                markerArrow.rectTransform.anchoredPosition = way * 28f;
+                markerArrow.rectTransform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(way.y, way.x) * Mathf.Rad2Deg);
             }
-            else markerArrow.gameObject.SetActive(false);
             marker.anchoredPosition = p / scale;
             float dist = Player != null ? (Player.Feet - Basket.Position).magnitude : 0f;
-            markerText.text = Mathf.RoundToInt(dist) + " m";
+            int metres = Mathf.RoundToInt(dist);
+            if (metres != distanceShown) { distanceShown = metres; markerText.text = metres + " m"; }
+        }
+
+        /// <summary>
+        /// Where the basket marker goes. On screen it sits on the basket. Off screen it sits on the
+        /// screen's edge (true is returned) and `way` points there; for anything behind the player that
+        /// is always the left or right edge, whichever is the shorter turn.
+        /// </summary>
+        /// <param name="local">From the camera to the basket, in the camera's own axes.</param>
+        /// <param name="bearing">How far to turn to face it, in degrees: right is positive, -180 to 180.</param>
+        /// <param name="tanHalfFov">Tangent of half the vertical field of view.</param>
+        public static bool PlaceMarker(Vector3 local, float bearing, float tanHalfFov, Vector2 screen, float margin, out Vector2 at, out Vector2 way)
+        {
+            var centre = screen * 0.5f;
+            var room = centre - Vector2.one * margin;
+            var d = new Vector2(local.x, local.y);
+            way = Vector2.zero;
+            if (local.z > 0.01f)
+            {
+                var p = d * (centre.y / (local.z * tanHalfFov));
+                at = centre + p;
+                if (Mathf.Abs(p.x) <= room.x && Mathf.Abs(p.y) <= room.y) return false;
+            }
+            if (Mathf.Abs(bearing) > 90f)
+            {
+                d.x = Mathf.Max(Mathf.Abs(d.x), 0.001f) * (bearing < 0f ? -1f : 1f);
+                float most = Mathf.Abs(d.x) * room.y / room.x; // no steeper than the corner, so it stays on the side
+                d.y = Mathf.Clamp(d.y, -most, most);
+            }
+            if (d.sqrMagnitude < 1e-8f) d = Vector2.down;
+            at = centre + d * Mathf.Min(room.x / Mathf.Max(1e-5f, Mathf.Abs(d.x)), room.y / Mathf.Max(1e-5f, Mathf.Abs(d.y)));
+            way = d.normalized;
+            return true;
         }
 
         void UpdatePrompt(float dt)
@@ -371,7 +496,7 @@ namespace ShearSize.UI
             var sp = cam.WorldToScreenPoint(world);
             if (sp.z < 0) return;
             var t = Style.Text("Popup", popups, 24, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, new Vector2(200, 32), Style.Gold);
-            t.text = "+" + Format((float)amount);
+            t.text = "+" + Format(amount);
             var scale = (transform as RectTransform).localScale.x;
             t.rectTransform.anchoredPosition = new Vector2(sp.x, sp.y) / Mathf.Max(0.01f, scale);
             t.gameObject.AddComponent<Rise>();
@@ -413,6 +538,11 @@ namespace ShearSize.UI
                 if (age > 0.9f && Application.isPlaying) Destroy(gameObject);
             }
         }
+
+        /// <summary>"SHEEP 0.17% SHORN": two decimals while they are the only thing that moves.</summary>
+        public static string ShornLabel(double percent) => "SHEEP " + percent.ToString(percent < 10 ? "F2" : "F1") + "% SHORN";
+        /// <summary>Changes whenever ShornLabel would.</summary>
+        public static double ShornKey(double percent) => percent < 10 ? System.Math.Floor(percent * 200) : 1e6 + System.Math.Floor(percent * 20);
 
         public static string Format(float v) => Format((double)v);
 

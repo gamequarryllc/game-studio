@@ -30,6 +30,7 @@ namespace ShearSize.Wool
         public const float Size = Res * Cell;
         public const float WoolUnitM3 = 0.01f;
         const float Stubble = 0.004f;
+        static readonly int StubbleSteps = Encode(Stubble);
         const int Tile = 64;
         const int Tiles = Res / Tile;           // 16 tile slots per side
         public const float TileMeters = Tile * Cell; // 2 m
@@ -49,7 +50,12 @@ namespace ShearSize.Wool
         readonly Vector2Int[] slotTile = new Vector2Int[Tiles * Tiles];
         readonly bool[] slotReady = new bool[Tiles * Tiles];
         readonly bool[] slotCut = new bool[Tiles * Tiles];
+        // Cut tiles outside the window: how much is gone from each cell, or null when the tile is shorn to the stubble.
         readonly Dictionary<long, ushort[]> store = new Dictionary<long, ushort[]>();
+        // Saving: which tiles changed since the last snapshot, and which stored arrays that snapshot still reads.
+        readonly bool[] slotDirty = new bool[Tiles * Tiles];
+        readonly HashSet<long> storeDirty = new HashSet<long>(), lent = new HashSet<long>();
+        CutPack pack = new CutPack();
         readonly Queue<Vector2Int> pending = new Queue<Vector2Int>();
         readonly byte[] map = new byte[MapW * MapH];
         readonly byte[] bare = new byte[MapW * MapH];   // share of the spot's ground that has been cut
@@ -223,9 +229,14 @@ namespace ShearSize.Wool
         void LoadTile(Vector2Int t)
         {
             int s = SlotOf(t.x, t.y);
-            if (slotReady[s] && slotTile[s] != t && slotCut[s]) store[Key(slotTile[s])] = CutOf(slotTile[s]);
+            if (slotReady[s] && slotTile[s] != t && slotCut[s])
+            {
+                long old = Key(slotTile[s]);
+                store[old] = CutOf(slotTile[s]);
+                if (slotDirty[s]) storeDirty.Add(old);
+            }
             int gi0 = t.x * Tile, gj0 = t.y * Tile;
-            store.TryGetValue(Key(t), out var saved);
+            bool wasCut = store.TryGetValue(Key(t), out var saved);
             for (int j = 0; j < Tile; j++)
             {
                 float z = (gj0 + j + 0.5f) * Cell;
@@ -237,24 +248,53 @@ namespace ShearSize.Wool
                     int k = Index(gi0 + i, gj0 + j);
                     skin[k] = Encode(sk);
                     orig[k] = Encode(sk + w);
-                    cur[k] = saved == null ? orig[k] : (ushort)Math.Max(skin[k], orig[k] - saved[j * Tile + i]);
+                    cur[k] = !wasCut ? orig[k] : AfterCut(k, saved, j * Tile + i);
                 }
             }
-            if (saved != null) store.Remove(Key(t));
-            slotTile[s] = t; slotReady[s] = true; slotCut[s] = saved != null;
+            if (wasCut) store.Remove(Key(t));
+            slotTile[s] = t; slotReady[s] = true; slotCut[s] = wasCut; slotDirty[s] = storeDirty.Remove(Key(t));
             UploadTile(t, origTex, orig); UploadTile(t, skinTex, skin); UploadTile(t, curTex, cur);
         }
 
+        /// <summary>The height left in cell k of the grid with a stored cut (null: shorn to the stubble).</summary>
+        ushort AfterCut(int k, ushort[] cut, int cell) =>
+            (ushort)(cut == null ? Math.Min(orig[k], skin[k] + StubbleSteps) : Math.Max(skin[k], orig[k] - cut[cell]));
+
+        /// <summary>The cut of a loaded tile, or null when it is shorn to the stubble.</summary>
         ushort[] CutOf(Vector2Int t)
         {
+            var live = CopyLive(t);
             var a = new ushort[Tile * Tile];
-            int gi0 = t.x * Tile, gj0 = t.y * Tile;
-            for (int j = 0; j < Tile; j++)
-                for (int i = 0; i < Tile; i++)
-                {
-                    int k = Index(gi0 + i, gj0 + j);
-                    a[j * Tile + i] = (ushort)Math.Max(0, orig[k] - cur[k]);
-                }
+            bool shorn = CutSnapshot.CutOf(live, a, StubbleSteps);
+            CutSnapshot.Return(live);
+            return shorn ? null : a;
+        }
+
+        /// <summary>A loaded tile's current, original and skin heights, copied row by row.</summary>
+        ushort[] CopyLive(Vector2Int t)
+        {
+            var live = CutSnapshot.Rent();
+            int at = Index(t.x * Tile, t.y * Tile);
+            for (int r = 0; r < Tile; r++)
+            {
+                NativeArray<ushort>.Copy(cur, at + r * Res, live, r * Tile, Tile);
+                NativeArray<ushort>.Copy(orig, at + r * Res, live, CutPack.Cells + r * Tile, Tile);
+                NativeArray<ushort>.Copy(skin, at + r * Res, live, CutPack.Cells * 2 + r * Tile, Tile);
+            }
+            return live;
+        }
+
+        /// <summary>The cut of a tile that is shorn to the stubble, cell by cell.</summary>
+        static ushort[] ShornCut(Vector2Int t)
+        {
+            var a = new ushort[Tile * Tile];
+            for (int k = 0; k < a.Length; k++)
+            {
+                float x = (t.x * Tile + k % Tile + 0.5f) * Cell, z = (t.y * Tile + k / Tile + 0.5f) * Cell;
+                float sk = SheepShape.Skin(x, z);
+                int o = Encode(sk + SheepShape.OriginalWool(x, z, true));
+                a[k] = (ushort)(o - Math.Min(o, Encode(sk) + StubbleSteps));
+            }
             return a;
         }
 
@@ -395,7 +435,8 @@ namespace ShearSize.Wool
                 for (int t = TileOf(i0); t <= TileOf(i1); t++)
                 {
                     if (!Resident(t * Tile, u * Tile)) continue;
-                    slotCut[SlotOf(t, u)] = true;
+                    int s = SlotOf(t, u);
+                    slotCut[s] = slotDirty[s] = true;
                     UploadTile(new Vector2Int(t, u), curTex, cur);
                 }
                 RefreshMap(i0, j0, i1, j1);
@@ -434,6 +475,7 @@ namespace ShearSize.Wool
             int i0 = CellOf(min.x), j0 = CellOf(min.y), i1 = CellOf(max.x), j1 = CellOf(max.y);
             double removedM = 0;
             bool loadedHit = false;
+            long dirtied = long.MinValue;
             ushort stub = Encode(Stubble);
             for (int j = j0; j <= j1; j++)
             {
@@ -466,11 +508,17 @@ namespace ShearSize.Wool
                     var tile = new Vector2Int(TileOf(i), TileOf(j));
                     long key = Key(tile);
                     if (!store.TryGetValue(key, out var arr)) store[key] = arr = new ushort[Tile * Tile];
+                    else if (arr == null) store[key] = arr = ShornCut(tile);
                     int idx = (j - tile.y * Tile) * Tile + (i - tile.x * Tile);
                     int have = Mathf.RoundToInt(Mathf.Max(0f, wool - Stubble) / MaxHeight * 65535f);
                     int prior = arr[idx];
                     int add = Math.Min(cut, Math.Max(0, have - prior));
                     if (add <= 0) continue;
+                    if (key != dirtied)
+                    {
+                        dirtied = key; storeDirty.Add(key);
+                        if (lent.Remove(key)) store[key] = arr = (ushort[])arr.Clone(); // a save may still be reading the old one
+                    }
                     arr[idx] = (ushort)(prior + add);
                     if (prior < CutShows && prior + add >= CutShows)
                     {
@@ -499,7 +547,8 @@ namespace ShearSize.Wool
                 for (int t = TileOf(i0); t <= TileOf(i1); t++)
                 {
                     if (!Resident(t * Tile, u * Tile)) continue;
-                    slotCut[SlotOf(t, u)] = true;
+                    int s = SlotOf(t, u);
+                    slotCut[s] = slotDirty[s] = true;
                     UploadTile(new Vector2Int(t, u), curTex, cur);
                 }
                 RefreshMap(i0, j0, i1, j1);
@@ -535,29 +584,56 @@ namespace ShearSize.Wool
 
         // ---- saving -----------------------------------------------------------
 
-        const int SaveMagic = 0x53484C54; // "TLHS"
+        const int SaveMagic = 0x53484C54; // "TLHS": raw tiles, up to save version 3
+        const int PackMagic = 0x32484C54; // "TLH2": tiles packed one by one, and both maps
+
+        /// <summary>
+        /// Copies out what was cut since the last snapshot: cheap, on the main thread. The snapshot's
+        /// Pack and Write then do the slow part on any thread. Take the next one only when that is done.
+        /// </summary>
+        public CutSnapshot TakeSnapshot()
+        {
+            if (pack.Pending)
+            {
+                // The last snapshot never got packed: start again with every tile.
+                pack = new CutPack();
+                MarkAllDirty();
+            }
+            else lent.Clear();
+            pack.Pending = true;
+            var snap = new CutSnapshot(pack, PackMagic, StubbleSteps, map, bare);
+            foreach (long key in storeDirty)
+            {
+                var cut = store[key];
+                snap.AddStored(key, cut);
+                if (cut != null) lent.Add(key);
+            }
+            storeDirty.Clear();
+            for (int s = 0; s < slotTile.Length; s++)
+            {
+                if (!slotReady[s] || !slotDirty[s]) continue;
+                snap.AddLoaded(Key(slotTile[s]), CopyLive(slotTile[s]));
+                slotDirty[s] = false;
+            }
+            return snap;
+        }
+
+        void MarkAllDirty()
+        {
+            for (int s = 0; s < slotTile.Length; s++) slotDirty[s] = slotReady[s] && slotCut[s];
+            foreach (long key in store.Keys) storeDirty.Add(key);
+        }
 
         /// <summary>Every cut tile (loaded or stored) and the shorn map, for saving.</summary>
         public byte[] ExportCut()
         {
-            var ms = new MemoryStream();
-            var w = new BinaryWriter(ms);
-            var tiles = new Dictionary<long, ushort[]>(store);
-            for (int s = 0; s < slotTile.Length; s++)
-                if (slotReady[s] && slotCut[s]) tiles[Key(slotTile[s])] = CutOf(slotTile[s]);
-            w.Write(SaveMagic);
-            w.Write(tiles.Count);
-            foreach (var kv in tiles)
-            {
-                w.Write(kv.Key);
-                foreach (var v in kv.Value) w.Write(v);
-            }
-            w.Write(map.Length); w.Write(map);
-            w.Flush();
+            var snap = TakeSnapshot();
+            snap.Pack();
+            var ms = new MemoryStream(snap.Length);
+            snap.Write(new BinaryWriter(ms));
             return ms.ToArray();
         }
 
-        /// <summary>Restores a saved cut. Also reads the old single-patch format (1024 x 1024 at 89, 29).</summary>
         /// <summary>New Game+: every cut is forgotten and the whole fleece is back.</summary>
         public void Regrow()
         {
@@ -572,10 +648,16 @@ namespace ShearSize.Wool
             ImportCut(ms.ToArray());
         }
 
+        /// <summary>
+        /// Restores a saved cut: packed tiles, the raw tiles of save version 3 and before, or the
+        /// oldest single patch (1024 x 1024 at 89, 29). Damaged bytes change nothing.
+        /// </summary>
         public void ImportCut(byte[] bytes)
         {
             if (bytes == null) return;
-            store.Clear();
+            var store = new Dictionary<long, ushort[]>();
+            var packs = new CutPack();
+            bool packed = false;
             if (bytes.Length == Res * Res * 2)
             {
                 int gi0 = CellOf(89f + Cell * 0.5f), gj0 = CellOf(29f + Cell * 0.5f);
@@ -595,41 +677,67 @@ namespace ShearSize.Wool
                 try
                 {
                     var r = new BinaryReader(new MemoryStream(bytes));
-                    if (r.ReadInt32() != SaveMagic) return;
+                    int magic = r.ReadInt32();
+                    if (magic != SaveMagic && magic != PackMagic) return;
+                    packed = magic == PackMagic;
                     int count = r.ReadInt32();
+                    var planes = new byte[Tile * Tile * 2];
                     for (int c = 0; c < count; c++)
                     {
                         long key = r.ReadInt64();
+                        if (packed)
+                        {
+                            int size = r.ReadInt32();
+                            var p = r.ReadBytes(size);
+                            if (p.Length != size) return;
+                            store[key] = CutPack.Unpack(p, planes);
+                            packs.Put(key, p);
+                            continue;
+                        }
                         var a = new ushort[Tile * Tile];
-                        for (int k = 0; k < a.Length; k++) a[k] = r.ReadUInt16();
+                        if (r.Read(planes, 0, planes.Length) != planes.Length) return;
+                        Buffer.BlockCopy(planes, 0, a, 0, planes.Length);
                         store[key] = a;
                     }
                     int len = r.ReadInt32();
                     var m = r.ReadBytes(len);
-                    if (m.Length == map.Length) Buffer.BlockCopy(m, 0, map, 0, map.Length);
+                    var b = packed ? r.ReadBytes(len) : null;
+                    if (packed && b.Length != len) return;
+                    if (m.Length == map.Length)
+                    {
+                        Buffer.BlockCopy(m, 0, map, 0, map.Length);
+                        if (packed) Buffer.BlockCopy(b, 0, bare, 0, bare.Length);
+                    }
                 }
-                catch (EndOfStreamException) { return; }
+                catch (Exception e) when (e is IOException || e is InvalidDataException) { return; }
             }
-            Array.Clear(bare, 0, bare.Length);
-            foreach (var kv in store) BareFromStore(new Vector2Int((int)(kv.Key >> 32), (int)(uint)kv.Key), kv.Value);
+            if (!packed)
+            {
+                Array.Clear(bare, 0, bare.Length);
+                foreach (var kv in store) BareFromStore(new Vector2Int((int)(kv.Key >> 32), (int)(uint)kv.Key), kv.Value);
+            }
+            this.store.Clear(); storeDirty.Clear(); lent.Clear();
+            foreach (var kv in store) this.store.Add(kv.Key, kv.Value);
+            pack = packs; // a save still running keeps the old one
             // Put the cut into the loaded window: current = original minus cut, no reshaping needed.
             for (int s = 0; s < slotTile.Length; s++)
             {
                 if (!slotReady[s]) continue;
                 var t = slotTile[s];
-                store.TryGetValue(Key(t), out var a);
+                bool wasCut = store.TryGetValue(Key(t), out var a);
                 int gi0 = t.x * Tile, gj0 = t.y * Tile;
                 for (int j = 0; j < Tile; j++)
                     for (int i = 0; i < Tile; i++)
                     {
                         int k = Index(gi0 + i, gj0 + j);
-                        cur[k] = a == null ? orig[k] : (ushort)Math.Max(skin[k], orig[k] - a[j * Tile + i]);
+                        cur[k] = !wasCut ? orig[k] : AfterCut(k, a, j * Tile + i);
                     }
-                if (a != null) store.Remove(Key(t));
-                slotCut[s] = a != null;
+                if (wasCut) this.store.Remove(Key(t));
+                slotCut[s] = wasCut; slotDirty[s] = false;
                 UploadTile(t, curTex, cur);
-                if (a != null) RefreshMap(gi0, gj0, gi0 + Tile - 1, gj0 + Tile - 1);
+                if (wasCut) RefreshMap(gi0, gj0, gi0 + Tile - 1, gj0 + Tile - 1);
             }
+            if (!packed) MarkAllDirty();
             mapDirty = true;
             Pump(0f);
         }

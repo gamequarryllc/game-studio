@@ -126,9 +126,9 @@ Shader "ShearSize/Face"
                     float3 hair = lerp(float3(0.0042, 0.0042, 0.0046), float3(0.0074, 0.0063, 0.0059), saturate(warm));
                     // The breed's face is short, tightly curled wool: soft clumps with dark partings.
                     float3 curlA, curlB;
-                    float curl = FleeceBillow(p + bend * 0.25, 0.85, curlA) * 0.6 + FleeceBillow(p + 7.0, 0.36, curlB) * 0.4;
+                    float curl = FleeceBillow(float3(lie.x * 0.38, lie.y, lie.z), 0.62, curlA) * 0.6 + FleeceBillow(p + 7.0, 0.36, curlB) * 0.4;
                     float curly = (1.0 - nose) * (1.0 - lid) * (1.0 - 0.6 * ear);
-                    hair *= lerp(1.0, lerp(0.45, 1.7, curl), curly * coarseHair);
+                    hair *= lerp(1.0, lerp(0.72, 1.30, curl), curly * coarseHair);
                     hair *= lerp(0.5, 1.5, strand);
                     // Bare skin: the eyelids, finely creased along the lid, and the nose, pebbled and wet.
                     [branch] if (lid > 0.0)
@@ -148,7 +148,7 @@ Shader "ShearSize/Face"
                     {
                         float3 g = curlA * coarseHair + curlB * 0.5 * fineHair;
                         g -= n * dot(g, n);
-                        n = normalize(n - g * 0.055 * curly * black);
+                        n = normalize(n - g * 0.026 * curly * black);
                     }
                     [branch] if (nose > 0.0)
                     {
