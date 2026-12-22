@@ -83,7 +83,7 @@ def fill(src, written, dst):
         if seen[sid] < len(w.get(sid, [])):  # a session the writer left short loses its last searches
             r["query"] = w[sid][seen[sid]]
             if r.get("host"):  # round 77 (THREADS.embed): a thread visit searched right after its host sitting is part of that sitting
-                r["session"] = r["host"]
+                r["visit"], r["session"] = r["session"], r["host"]  # typed as its own visit (type.mjs), sampled with its host
             out.append(r)
         seen[sid] += 1
     with open(dst, "w") as f:

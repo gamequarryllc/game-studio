@@ -10,6 +10,7 @@ import { generatePersona, threadTopic, topicTiers, ownedThing, THREAD_TOPICS } f
 import { planSession, THREADS, THREAD_SHAPE } from '../extension/engine/planner.js';
 import { makeRng } from '../extension/engine/rng.js';
 import { blockedTermList } from '../extension/engine/text.js';
+import { POPULATION_STYLE } from '../extension/engine/userStyle.js';
 
 const data = loadData();
 const blocked = blockedTermList(data.guardrails);
@@ -270,5 +271,14 @@ test('round 77 knob (bench): an embedded visit follows its host sitting, which s
   const f = readFileSync(filled, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   const fh = f.filter((r) => r.stage === 'thread' && r.host);
   assert.equal(fh.length, hosted.length);
-  assert.ok(fh.every((r) => r.session === r.host));
+  assert.ok(fh.every((r) => r.session === r.host && r.visit && r.visit.endsWith(':thread')));
+  // type.mjs types such a visit on its own (as the app does), then leaves it in its host's session
+  const style = join(dir, 'style.json');
+  writeFileSync(style, JSON.stringify(POPULATION_STYLE));
+  const typed = join(dir, 't.jsonl');
+  execFileSync('node', [join(here, '../analysis/harness/writer/type.mjs'), filled, style, typed], { env: { ...process.env, TZ: 'America/New_York' } });
+  const t = readFileSync(typed, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const th = t.filter((r) => r.stage === 'thread' && r.visit);
+  assert.ok(th.length >= hosted.length * 0.8, 'embedded visits survive typing'); // a visit typed as one re-find keeps one search
+  assert.ok(th.every((r) => r.session === r.host && r.label === hosted.find((h) => h.thread === r.thread).label));
 });

@@ -74,8 +74,12 @@ const rows = readFileSync(inFile, 'utf8').split('\n').filter(Boolean).map((l) =>
 const sessions = new Map();
 for (const r of rows) {
   if (r.source !== 'persona') continue;
-  if (!sessions.has(r.session)) sessions.set(r.session, []);
-  sessions.get(r.session).push(r);
+  // Round 77: a thread visit that follows its host sitting (skeleton.py fill
+  // sets session to the host's, keeping its own as visit) is typed on its own,
+  // as the extension types a thread visit (engine.js threadVisit).
+  const sid = r.visit || r.session;
+  if (!sessions.has(sid)) sessions.set(sid, []);
+  sessions.get(sid).push(r);
 }
 let typos = 0;
 let total = 0;
@@ -189,7 +193,7 @@ for (const [sid, list] of [...sessions].sort((a, b) => a[1][0].ts - b[1][0].ts))
 }
 if (PACE.on) {
   const bySession = new Map();
-  for (const r of rows) if (r.source === 'persona' && !dropped.has(r)) (bySession.get(r.session) || bySession.set(r.session, []).get(r.session)).push(r);
+  for (const r of rows) if (r.source === 'persona' && !dropped.has(r)) (bySession.get(r.visit || r.session) || bySession.set(r.visit || r.session, []).get(r.visit || r.session)).push(r);
   for (const [sid, all] of bySession) {
     all.sort((a, b) => a.ts - b.ts);
     const main = all.filter((r) => !retries.has(r) && !r.fragment);
