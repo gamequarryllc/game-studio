@@ -381,20 +381,27 @@ class WriterTest(unittest.TestCase):
         self.assertIn("Pixel 9a", user)
         self.assertIn("5 times, from January 2026 to March 2026", user)
         self.assertIn("1.4 words", system)
-        # Sites, the example's own searches, repeats past a third and a second question are dropped.
+        # Sites, the example's own searches, repeats past a fifth (freeze v4) and a second question are dropped.
         text = json.dumps({"thing": "pixel 9a", "searches": ["pixel 9a", "pixel 9a case", "espresso reddit", "pixel 9a", "how to reset pixel 9a",
                                                              "pixel 9a", "pixel.com/help", "pixel 9a", "how do i update pixel 9a", "r/googlepixel"]})
-        self.assertEqual(writer.parse_thread_plan(text, n), ("pixel 9a", ["pixel 9a", "pixel 9a case", "pixel 9a", "how to reset pixel 9a", "pixel 9a"]))
+        self.assertEqual(writer.parse_thread_plan(text, n), ("pixel 9a", ["pixel 9a", "pixel 9a case", "pixel 9a", "how to reset pixel 9a"]))
         self.assertEqual(writer.parse_thread_plan('{"thing": "pixel 9a", "searches": ["pixel 9a", "pixel 9a ca', n), ("pixel 9a", ["pixel 9a"]))  # cut off
         # Freeze v2: a search other than the thing comes back at most once (no loops).
         loop = json.dumps({"thing": "eufy cam", "searches": ["eufy cam", "eufy app", "eufy app", "eufy app", "eufy cam", "eufy app login", "eufy app login"]})
         self.assertEqual(writer.parse_thread_plan(loop, 9)[1], ["eufy cam", "eufy app", "eufy cam", "eufy app login"])
+        # Freeze v4: the thing (or a shorter name made of its words) comes back, never twice running; any other search once only.
         self.assertEqual(writer.parse_thread_plan(json.dumps({"thing": "eufy cam", "searches": ["eufy cam", "eufy cam", "eufy app", "eufy cam", "eufy app"]}), 9)[1],
-                         ["eufy cam", "eufy cam", "eufy app", "eufy cam", "eufy app"])  # the thing may come back in a row; others not
+                         ["eufy cam", "eufy app", "eufy cam"])
+        self.assertEqual(writer.parse_thread_plan(json.dumps({"thing": "shure sm7b", "searches": [
+            "shure sm7b", "sm7b", "cloudlifter cl-1", "sm7b", "sm7b pop filter", "sm7b", "sm7b pop filter", "sm7b xlr cable gain booster preamp setting",
+            "sm7b sm7b gain", "why does my sm7b sound so quiet on my focusrite scarlett", "shure sm7b"]}), 12)[1],
+            ["shure sm7b", "sm7b", "cloudlifter cl-1", "sm7b", "sm7b pop filter", "sm7b", "why does my sm7b sound so quiet on my focusrite scarlett"])
         visits = [t for t in tasks if t.get("stage")]
-        # A plan that runs short: the thing comes back while repeats stay under a third, then visits stay empty.
+        # Freeze v4: a plan that runs short is spread evenly over all the visits.
         self.assertEqual(writer.split_thread_plan(visits, ["pixel 9a", "pixel 9a case"], "pixel 9a"),
-                         {2: ["pixel 9a"], 3: ["pixel 9a case", "pixel 9a"], 5: ["pixel 9a"], 6: [], 7: []})
+                         {2: [], 3: ["pixel 9a"], 5: [], 6: ["pixel 9a case"], 7: []})
+        # A full plan: each visit takes its own number of searches.
+        self.assertEqual(writer.split_thread_plan(visits, ["a", "b", "c", "d", "e", "f"], "a"), {2: ["a"], 3: ["b", "c"], 5: ["d"], 6: ["e"], 7: ["f"]})
         d = Path(self.tmp.name)
         (d / "sk.jsonl").write_text("".join(json.dumps(t) + "\n" for t in tasks))
         (d / "old.jsonl").write_text("".join(json.dumps({"id": i, "queries": [f"pasta {i}"]}) + "\n" for i in (1, 4)))
@@ -426,10 +433,9 @@ class WriterTest(unittest.TestCase):
                 mock.patch.object(writer, "Server", FakeServer), mock.patch.dict(writer.WRITER, {"threadPlans": True}):
             res = writer.bench("m", d / "sk.jsonl", d / "new.jsonl", terse, log=lambda *_: None, reuse=d / "old.jsonl")
         rows = {r["id"]: r["queries"] for r in (json.loads(l) for l in (d / "new.jsonl").read_text().splitlines())}
-        self.assertEqual(len(calls), 1)
-        self.assertEqual(calls[0]["properties"]["searches"]["minItems"], 6)
-        self.assertEqual(rows, {1: ["pasta 1"], 2: ["pixel 9a"], 3: ["pixel 9a case", "pixel 9a"], 4: ["pasta 4"], 5: ["pixel 9a update"], 6: ["googlepixel reddit"], 7: ["pixel 9a"]})
-        self.assertEqual((res["reused_sessions"], res["short_sessions"]), (2, 0))
+        self.assertEqual([c["properties"]["searches"]["minItems"] for c in calls], [6, 1])  # 5 kept, one more asked for, nothing new
+        self.assertEqual(rows, {1: ["pasta 1"], 2: ["pixel 9a"], 3: ["pixel 9a case", "pixel 9a"], 4: ["pasta 4"], 5: [], 6: ["pixel 9a update"], 7: ["googlepixel reddit"]})
+        self.assertEqual((res["reused_sessions"], res["short_sessions"]), (2, 1))
         raws = [json.loads(l) for l in (d / "new.raw.jsonl").read_text().splitlines()]
         self.assertEqual([r["thing"] for r in raws if "thing" in r], ["pixel 9a"])
         # A saved plan replays with no model (bench --replay), through today's selection.
@@ -457,16 +463,18 @@ class WriterTest(unittest.TestCase):
                 return answers[len(calls) - 1], {}
 
         out, text, tm = writer.write_thread_plan(FakeServer(), visits, terse)
-        self.assertEqual([c[1] for c in calls], [12, 7, 2])
-        self.assertIn("so far, in order: pixel 9a, pixel 9a, pixel 9a, pixel 9a, pixel 9a.", calls[1][0])
-        self.assertIn("Write their next 7 searches", calls[1][0])
+        self.assertEqual([c[1] for c in calls], [12, 10, 5])
+        self.assertIn("Write 12 searches in order", calls[0][0])
+        self.assertIn("so far, in order: pixel 9a.", calls[1][0])
+        self.assertIn("Write their next 10 searches, in order, later on: new searches, none of the ones above again", calls[1][0])
         self.assertNotIn("Write 12 searches", calls[1][0])
-        self.assertEqual((tm["first"], tm["planned"]), (5, 10))
-        self.assertEqual([out[i] for i in range(6, 11)], [["pixel 9a case"], ["pixel buds pro"], ["how to reset pixel 9a"], ["googlepixel reddit"], ["pixel 9a screen protector"]])
-        self.assertEqual(out[11] + out[12], [])  # repeats already at a third of the thread
+        self.assertEqual((tm["first"], tm["planned"]), (1, 7))
+        # Freeze v4: the 7 searches are spread over the 12 visits, in order, to the thread's end (the same case as tests/threads.test.mjs).
+        self.assertEqual([out[i] for i in range(1, 13)], [["pixel 9a"], [], ["pixel 9a case"], [], ["pixel 9a"], ["pixel buds pro"], [], ["how to reset pixel 9a"], [],
+                                                         ["googlepixel reddit"], [], ["pixel 9a screen protector"]])
         # Saved with its continuations, the plan replays with no model.
         raw = Path(self.tmp.name) / "plan.raw.jsonl"
-        raw.write_text(json.dumps({"thread": "thread 1: Smartphones", "raw": text, "more": tm["more"]}) + "\n")
+        raw.write_text(json.dumps({"thread": "thread 1: Smartphones", "raw": text, "more": tm["more"], "more_scores": tm["more_scores"]}) + "\n")
         srv = writer.ReplayServer(raw)
         srv.next_task(("thread", "thread 1: Smartphones"))
         self.assertEqual(writer.write_thread_plan(srv, visits, terse)[0], out)
@@ -474,7 +482,39 @@ class WriterTest(unittest.TestCase):
         raw.write_text(json.dumps({"thread": "thread 1: Smartphones", "raw": text}) + "\n")
         srv = writer.ReplayServer(raw)
         srv.next_task(("thread", "thread 1: Smartphones"))
-        self.assertEqual(writer.write_thread_plan(srv, visits, terse)[2]["planned"], 5)
+        self.assertEqual(writer.write_thread_plan(srv, visits, terse)[2]["planned"], 1)
+
+    def test_a_thing_the_model_is_unsure_of_is_asked_for_again(self) -> None:
+        # Freeze v4: a thing named with a token below THREAD_THING_MIN_LOGPROB is asked for again, keeping the surest.
+        terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 1.0, "question": 0.03}
+        visits = [{"id": i, "persona": "Grace, 21, early career", "interest": "Kayaking", "n": 1, "month": "2026-01",
+                   "thread": "thread 2: Kayaking", "stage": "thread", "tail": True} for i in range(1, 4)]
+        answers = [("sunfish 16", -2.2), ("pelican maxim 100x", -2.6), ("old town loon 106", -0.4)]
+        temps = []
+
+        class FakeServer:
+            last_scores: dict = {}
+
+            def chat(self, system, user, schema, max_tokens=200, temperature=None):
+                temps.append(temperature)
+                thing, sc = answers[len(temps) - 1]
+                self.last_scores = {thing: sc}
+                return json.dumps({"thing": thing, "searches": [thing, thing + " paddle", thing + " seat"]}), {}
+
+        out, text, tm = writer.write_thread_plan(FakeServer(), visits, terse)
+        self.assertEqual(temps, [None, 0.3, 0.3])
+        self.assertEqual((tm["thing"], tm["chosen"], out[1]), ("old town loon 106", 2, ["old town loon 106"]))
+        raw = Path(self.tmp.name) / "plan.raw.jsonl"
+        raw.write_text(json.dumps({"thread": "thread 2: Kayaking", "raw": text, "scores": tm["scores"], "tries": tm["tries"], "try_scores": tm["try_scores"],
+                                   "more": tm["more"], "more_scores": tm["more_scores"]}) + "\n")
+        srv = writer.ReplayServer(raw)
+        srv.next_task(("thread", "thread 2: Kayaking"))
+        self.assertEqual(writer.write_thread_plan(srv, visits, terse)[0], out)
+        # A sure first answer is kept with no second call.
+        answers[0] = ("old town loon 106", -0.1)
+        temps.clear()
+        self.assertEqual(writer.write_thread_plan(FakeServer(), visits, terse)[2]["chosen"], 0)
+        self.assertEqual(temps, [None])
 
     def test_pin_takes_the_models_own_quantization(self) -> None:
         # Round 72 diagnostic: the 9B at Q3_K_M pins its Q3_K_M file; every other model keeps Q4_K_M.

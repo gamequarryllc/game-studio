@@ -23,6 +23,7 @@ Command line (testing and benchmarks):
 """
 import hashlib
 import json
+import math
 import os
 import platform as _platform
 import random
@@ -828,7 +829,7 @@ def off_thread(low: str, anchor: str, known: set) -> bool:
 PROMPT_THREAD_PLAN = """You recall, in order, what one person typed into Google about one thing they own, over many months.
 
 They own or use ONE exact thing: a specific product, model or tool. They come back to it every few weeks. Owners look up:
-- the thing again (normal: about a third of the searches repeat an earlier one exactly), often by a shorter name for it
+- the thing again now and then, often by a shorter name for it; any other search they type only once
 - the things around it, by their own names: an accessory or part by its brand or model, its app, a program or add-on it works with
 - a problem with it, now and then typed as a plain question the way people type (about one search in seven)
 - where its owners talk or get help (its subreddit, a forum, the support page), once in a while
@@ -852,7 +853,32 @@ THREAD_PLAN_QUESTIONS = 7  # at most one plain question per this many searches (
 # other search came back at most once or twice (an app, the brand's short
 # name). So a search other than the thing is kept at most this many times,
 # and never twice in a row (the model also wrote each follow-up twice running).
-THREAD_PLAN_OTHER_MAX = 2
+THREAD_PLAN_OTHER_MAX = 1  # freeze v4: 1 (was 2), see below
+# Freeze v4 (after round 72, a fix). With more visits per thread the 9B's
+# plans became the strict judges' main tell on user B: 147 of 156 thread
+# lines picked out in the three failures, for the thing's name typed word for
+# word again and again, the same follow-ups coming back months apart, long
+# keyword-stuffed searches at a thread's end, and things that don't exist.
+# The model looped once asked for more than about a dozen searches (the
+# schema made it write exactly that many) and its continuations copied the
+# list back. Now: the first call writes at most THREAD_PLAN_FIRST searches,
+# continuations ask for new ones only; the thing (or a shorter name made of
+# its words) comes back until repeats are THREAD_PLAN_REPEAT_SHARE of the
+# thread, never twice running; any other search is kept once; a search with
+# more than THREAD_PLAN_MAX_WORDS words that is not a question, or with a
+# word typed twice ("microbit v2 microbit v2 ..."), is dropped; a thing whose
+# name the model wrote with a token below THREAD_THING_MIN_LOGPROB (the
+# invented ones of rounds 71-72
+# were at -2.2 to -3.2, the real ones mostly above -2) is asked for again, up
+# to THREAD_THING_TRIES answers, keeping the surest. When a plan is shorter
+# than its visits need, each visit takes its share of it, so a thread stays
+# as long and gets thinner instead of stopping early. Numbers ours.
+THREAD_PLAN_FIRST = 12
+THREAD_PLAN_REPEAT_SHARE = 0.2
+THREAD_PLAN_MAX_WORDS = 6
+THREAD_THING_MIN_LOGPROB = -2.0
+THREAD_THING_TRIES = 3
+PLAN_SMALL_WORDS = {"the", "and", "for", "how", "with", "you", "your", "can", "does", "not", "are", "what", "why", "when", "from"}
 
 
 def thread_plan_prompt(visits: List[Dict[str, Any]], style: Optional[Dict[str, Any]]) -> Tuple[str, str, int]:
@@ -870,7 +896,9 @@ def thread_plan_prompt(visits: List[Dict[str, Any]], style: Optional[Dict[str, A
     if months:
         when = f"in {span(months[0])}" if months[0] == months[-1] else f"from {span(months[0])} to {span(months[-1])}"
         lines.append(f"They come back to it {'once' if len(visits) == 1 else f'{len(visits)} times'}, {when}.")
-    lines.append(f"Write {n} searches in order, the first one the name of the thing.")
+    k = min(n, THREAD_PLAN_FIRST)
+    lines.append(f"Write {k} searches in order, the first one the name of the thing." if k == n else
+                 f"Write their first {k} searches, in order, the first one the name of the thing.")
     return system, "\n".join(lines), n
 
 
@@ -900,6 +928,7 @@ def keep_plan(items: List[Any], n: int, own: Optional[str]) -> List[str]:
     kept: List[str] = []
     seen: Dict[str, int] = {}
     repeats = asked = 0
+    own_words = set((own or "").split())
     for q in items:
         if not isinstance(q, str):
             continue
@@ -907,11 +936,19 @@ def keep_plan(items: List[Any], n: int, own: Optional[str]) -> List[str]:
         low = q.lower().rstrip("?")
         if not q or low in example or BANNED.search(q) or NOT_US.search(q) or len(q.split()) > WRITER["maxWords"]:
             continue
+        question = bool(QUESTION.match(q) or q.endswith("?"))
+        words = low.split()
+        content = [w for w in words if len(w) > 2 and w not in PLAN_SMALL_WORDS]
+        if (len(words) > THREAD_PLAN_MAX_WORDS and not question) or len(set(content)) < len(content):
+            continue
         if low in seen:
-            if repeats + 1 > THREAD_REPEAT_SHARE * n or (low != own and (seen[low] >= THREAD_PLAN_OTHER_MAX or kept[-1].lower().rstrip("?") == low)):
+            thing_like = bool(own_words) and set(words) <= own_words
+            if not thing_like and seen[low] >= THREAD_PLAN_OTHER_MAX:
+                continue
+            if repeats + 1 > THREAD_PLAN_REPEAT_SHARE * n or kept[-1].lower().rstrip("?") == low:
                 continue
             repeats += 1
-        if QUESTION.match(q) or q.endswith("?"):
+        if question:
             if asked + 1 > max(1, n // THREAD_PLAN_QUESTIONS):
                 continue
             asked += 1
@@ -932,24 +969,39 @@ def parse_thread_plan(text: str, n: int) -> Tuple[Optional[str], List[str]]:
     return (thing.strip() if isinstance(thing, str) and thing.strip() else None), keep_plan(items, n, own)
 
 
+def visit_share(want: int, ratio: float, carry: float) -> Tuple[int, float]:
+    """Freeze v4: how many of a short plan's searches a visit that wants
+    `want` takes, at the plan's `ratio` of searches to searches needed, with
+    the fraction left over from earlier visits (0.5 at the first visit).
+    -> (count, carry). The same arithmetic as the extension's takeVisit."""
+    if ratio >= 1:
+        return want, carry
+    x = want * ratio + carry
+    k = math.floor(x + 1e-9)
+    return k, x - k
+
+
 def split_thread_plan(visits: List[Dict[str, Any]], plan: List[str], thing: Optional[str]) -> Dict[Any, List[str]]:
-    """Each visit takes its next searches from the plan, in order. When the
-    plan runs out, a visit looks the thing up again while repeats stay under
-    a third of the thread, else it stays empty (a visit with nothing usable,
-    as in round 65)."""
+    """Each visit takes its next searches from the plan, in order (freeze v4:
+    its share of them when the plan is short). When the plan runs out, a
+    visit looks the thing up again while repeats stay under
+    THREAD_PLAN_REPEAT_SHARE of the thread, else it stays empty (a visit
+    with nothing usable, as in round 65)."""
     out: Dict[Any, List[str]] = {}
     rest = list(plan)
     done: List[str] = []
     n = sum(int(v.get("n") or 1) for v in visits)
+    ratio, carry = (len(plan) / n if n else 1.0), 0.5  # rounded half up, so the searches spread evenly
     repeats = sum(1 for i, x in enumerate(plan) if x.lower() in (y.lower() for y in plan[:i]))
     for v in visits:
         qs: List[str] = []
-        for _ in range(int(v.get("n") or 1)):
+        k, carry = visit_share(int(v.get("n") or 1), ratio, carry)
+        for _ in range(k):
             if rest:
                 qs.append(rest.pop(0))
             elif thing and thing not in qs:
                 again = thing.lower() in (x.lower() for x in done)
-                if again and repeats + 1 > THREAD_REPEAT_SHARE * n:
+                if again and repeats + 1 > THREAD_PLAN_REPEAT_SHARE * n:
                     break
                 repeats += 1 if again else 0
                 qs.append(thing)
@@ -967,7 +1019,7 @@ def split_thread_plan(visits: List[Dict[str, Any]], plan: List[str], thing: Opti
 # THREAD_PLAN_MORE times, shown the kept searches so far. The same rules keep
 # or drop what it writes. Numbers ours.
 THREAD_PLAN_PART = 10
-THREAD_PLAN_MORE = 2
+THREAD_PLAN_MORE = 3  # freeze v4: 3 (was 2), as the first call now writes at most THREAD_PLAN_FIRST
 
 
 def thread_plan_more_prompt(user: str, kept: List[str], m: int) -> str:
@@ -975,7 +1027,8 @@ def thread_plan_more_prompt(user: str, kept: List[str], m: int) -> str:
     replaced by the searches so far and how many more to write."""
     lines = user.split("\n")[:-1]
     lines.append("Their searches about it so far, in order: " + ", ".join(kept) + ".")
-    lines.append(f"Write their next {m} searches, in order, later on: mostly the things around it by their own names and now and then a problem; the thing itself only once in a while.")
+    lines.append(f"Write their next {m} searches, in order, later on: new searches, none of the ones above again; mostly the things around it by their own names "
+                 "and now and then a problem; the thing itself only once in a while.")
     return "\n".join(lines)
 
 
@@ -984,27 +1037,46 @@ def plan_thread(server: Any, visits: List[Dict[str, Any]], style: Optional[Dict[
     (round 72: and up to THREAD_PLAN_MORE calls more when it comes back
     short). -> (thing, plan, first answer, timings with scores, first, more)."""
     system, user, n = thread_plan_prompt(visits, style)
-    text, tm = server.chat(system, user, thread_plan_schema(n), max_tokens=24 + 14 * n)
-    scores = dict(getattr(server, "last_scores", {}) or {})
+    k0 = min(n, THREAD_PLAN_FIRST)
+    tm: Dict[str, Any] = {}
+
+    def add(tm2: Optional[Dict[str, Any]]) -> None:
+        for key in ("predicted_n", "predicted_ms", "prompt_n", "prompt_ms"):
+            if key in (tm2 or {}):
+                tm[key] = tm.get(key, 0) + tm2[key]
+
+    def sure(sc: Dict[str, float], name: Any) -> float:
+        low = {str(a).lower(): b for a, b in sc.items()}
+        return low.get(str(name).strip().lower(), 0.0) if isinstance(name, str) and name.strip() else -99.0
+
+    answers: List[Tuple[str, Dict[str, float]]] = []
+    for t in range(THREAD_THING_TRIES):
+        text_t, tm_t = server.chat(system, user, thread_plan_schema(k0), max_tokens=24 + 14 * k0, temperature=0.3 if t else None)
+        add(tm_t)
+        answers.append((text_t, dict(getattr(server, "last_scores", {}) or {})))
+        if sure(answers[-1][1], _plan_items(text_t)[0]) >= THREAD_THING_MIN_LOGPROB:
+            break
+    best = max(range(len(answers)), key=lambda i: sure(answers[i][1], _plan_items(answers[i][0])[0]))
+    text, scores = answers[best]
     thing, items = _plan_items(text)
     own = thing.strip().lower() if isinstance(thing, str) else None
     thing = thing.strip() if isinstance(thing, str) and thing.strip() else None
     plan = keep_plan(items, n, own)
-    first, more, tm = len(plan), [], dict(tm or {})
+    first, more, more_scores = len(plan), [], []
     for _ in range(THREAD_PLAN_MORE):
         m = min(n - len(plan), THREAD_PLAN_PART)
         if m <= 0 or not plan:
             break
         t2, tm2 = server.chat(system, thread_plan_more_prompt(user, plan, m), thread_plan_schema(m), max_tokens=24 + 14 * m)
+        add(tm2)
         more.append(t2)
-        for k in ("predicted_n", "predicted_ms", "prompt_n", "prompt_ms"):
-            if k in (tm2 or {}):
-                tm[k] = tm.get(k, 0) + tm2[k]
+        more_scores.append(dict(getattr(server, "last_scores", {}) or {}))
         grown = keep_plan(plan + list(_plan_items(t2)[1]), n, own)
         if len(grown) == len(plan):
             break
         plan = grown
-    return thing, plan, text, dict(tm, scores=scores, thing=thing, planned=len(plan), first=first, more=more)
+    return thing, plan, answers[0][0], dict(tm, scores=answers[0][1], thing=thing, planned=len(plan), first=first, more=more, more_scores=more_scores,
+                                         tries=[a for a, _ in answers[1:]], try_scores=[b for _, b in answers[1:]], chosen=best)
 
 
 def write_thread_plan(server: Any, visits: List[Dict[str, Any]], style: Optional[Dict[str, Any]]) -> Tuple[Dict[Any, List[str]], str, Dict[str, Any]]:
@@ -1930,8 +2002,13 @@ class ReplayServer:
 
     def next_task(self, task_id: Any) -> None:
         r = self.raws.get(task_id) or {}
-        if "raw" in r:
-            answers = _split_answers(str(r["raw"])) + [str(x) for x in r.get("more") or []]  # round 72: a short plan's continuations
+        if "thread" in r and "raw" in r:  # round 72: a short plan's continuations; freeze v4: the thing asked again first
+            tries, more = [str(x) for x in r.get("tries") or []], [str(x) for x in r.get("more") or []]
+            answers = _split_answers(str(r["raw"]))[:1] + tries + more
+            ts, ms = list(r.get("try_scores") or []), list(r.get("more_scores") or [])
+            scores = [r.get("scores") or {}] + (ts + [{}] * len(tries))[:len(tries)] + (ms + [{}] * len(more))[:len(more)]
+        elif "raw" in r:
+            answers = _split_answers(str(r["raw"]))
             scores = [r.get("scores") or {}, r.get("retry_scores") or {}]
         else:  # a session an earlier --reuse kept: its searches, unscored
             answers, scores = [json.dumps(r.get("kept") or [])], [{}]
@@ -2035,7 +2112,9 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
                         srv.next_task(("thread", tkey))
                     plans[tkey], text, tm = write_thread_plan(srv, visits, st)
                     raws.append({"thread": tkey, "raw": text, "scores": tm.get("scores") or {}, "thing": tm.get("thing"), "planned": tm.get("planned"),
-                                 "searches": sum(int(v.get("n") or 1) for v in visits), "first": tm.get("first"), "more": tm.get("more") or []})
+                                 "searches": sum(int(v.get("n") or 1) for v in visits), "first": tm.get("first"), "more": tm.get("more") or [],
+                                 "more_scores": tm.get("more_scores") or [], "tries": tm.get("tries") or [], "try_scores": tm.get("try_scores") or [],
+                                 "chosen": tm.get("chosen", 0)})
                     gen_tok += tm.get("predicted_n", 0)
                     gen_ms += tm.get("predicted_ms", 0.0)
                     pr_tok += tm.get("prompt_n", 0)

@@ -13,11 +13,11 @@ import { sampleQueryCount } from './behavior.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
-// repeatShare: the writer's THREAD_REPEAT_SHARE (a search may repeat an
-// earlier one until repeats are about a third of the thread). pendingHours:
+// repeatShare: the writer's THREAD_PLAN_REPEAT_SHARE (the thing may be looked
+// up again until repeats are a fifth of the thread; freeze v4). pendingHours:
 // a plan asked for with no answer by then is asked again. maxSearches: the
 // most searches one plan is asked for (a long thread at a short gap).
-export const THREAD_PLAN = { repeatShare: 0.34, pendingHours: 12, maxSearches: 60 };
+export const THREAD_PLAN = { repeatShare: 0.2, pendingHours: 12, maxSearches: 60 };
 
 /**
  * The threads still running at `now`, topped up to THREADS.count with new
@@ -45,28 +45,46 @@ export function nextVisit(at, rng) {
   return at + rng.int(...THREADS.gapDays) * DAY;
 }
 
-/** A written plan as the app returns it: { thing, left, done, repeats, n }. */
+/**
+ * A written plan as the app returns it: { thing, left, done, repeats, n,
+ * ratio, carry }. ratio: the plan's searches over the searches its visits
+ * need (freeze v4: a short plan is spread over all the visits).
+ */
 export function threadPlan(thing, searches, n) {
   const low = (searches || []).map((q) => q.toLowerCase());
+  const need = Math.max(n || 0, low.length);
   return {
     thing: typeof thing === 'string' && thing.trim() ? thing.trim() : null,
     left: [...(searches || [])],
     done: [],
     repeats: low.filter((q, i) => low.indexOf(q) < i).length,
-    n: Math.max(n || 0, low.length),
+    n: need,
+    ratio: need ? low.length / need : 1,
+    carry: 0.5, // rounded half up, so the searches spread evenly
   };
 }
 
+/** The writer's visit_share: how many of a short plan's searches a visit wanting `want` takes. -> [count, carry] */
+export function visitShare(want, ratio, carry) {
+  if (!(ratio < 1)) return [want, carry];
+  const x = want * ratio + carry;
+  const k = Math.floor(x + 1e-9);
+  return [k, x - k];
+}
+
 /**
- * One visit's searches: the next `k` of the plan. When the plan runs out, the
- * thing is looked up again while repeats stay under a third of the thread,
- * else the visit gets fewer (none: the sitting runs as an ordinary one). The
- * same rule as the bench's split_thread_plan. -> { queries, plan }
+ * One visit's searches: the next `k` of the plan (freeze v4: its share of a
+ * short plan). When the plan runs out, the thing is looked up again while
+ * repeats stay under THREAD_PLAN.repeatShare of the thread, else the visit
+ * gets fewer (none: the sitting runs as an ordinary one). The same rule as
+ * the bench's split_thread_plan. -> { queries, plan }
  */
 export function takeVisit(plan, k) {
   const p = { ...plan, left: [...(plan?.left || [])], done: [...(plan?.done || [])], repeats: plan?.repeats || 0 };
+  const [take, carry] = visitShare(k, plan?.ratio ?? 1, plan?.carry ?? 0.5);
+  p.carry = carry;
   const qs = [];
-  for (let i = 0; i < k; i++) {
+  for (let i = 0; i < take; i++) {
     if (p.left.length) qs.push(p.left.shift());
     else if (p.thing && !qs.includes(p.thing)) {
       const again = p.done.some((x) => x.toLowerCase() === p.thing.toLowerCase());

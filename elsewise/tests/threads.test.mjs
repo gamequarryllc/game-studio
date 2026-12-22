@@ -111,15 +111,23 @@ test('app threads: started on free topics, dropped at their end, numbered for go
 
 test("app threads: a plan is handed out visit by visit, like the bench's split", async () => {
   const { threadPlan, takeVisit } = await import('../extension/engine/threads.js');
-  // Same case as app/tests/test_writer.py: visits of 1, 2, 1, 1, 1 searches on a 2-search plan.
-  let plan = threadPlan('pixel 9a', ['pixel 9a', 'pixel 9a case'], 6);
-  const got = [];
-  for (const k of [1, 2, 1, 1, 1]) {
-    const v = takeVisit(plan, k);
-    got.push(v.queries);
-    plan = v.plan;
-  }
-  assert.deepEqual(got, [['pixel 9a'], ['pixel 9a case', 'pixel 9a'], ['pixel 9a'], [], []]);
+  // Same cases as app/tests/test_writer.py (freeze v4: a short plan is spread evenly over the visits).
+  const hand = (plan, ks) => {
+    const got = [];
+    for (const k of ks) {
+      const v = takeVisit(plan, k);
+      got.push(v.queries);
+      plan = v.plan;
+    }
+    return got;
+  };
+  assert.deepEqual(hand(threadPlan('pixel 9a', ['pixel 9a', 'pixel 9a case'], 6), [1, 2, 1, 1, 1]), [[], ['pixel 9a'], [], ['pixel 9a case'], []]);
+  assert.deepEqual(hand(threadPlan('pixel 9a', ['a', 'b', 'c', 'd', 'e', 'f'], 6), [1, 2, 1, 1, 1]), [['a'], ['b', 'c'], ['d'], ['e'], ['f']]);
+  const seven = ['pixel 9a', 'pixel 9a case', 'pixel 9a', 'pixel buds pro', 'how to reset pixel 9a', 'googlepixel reddit', 'pixel 9a screen protector'];
+  assert.deepEqual(hand(threadPlan('pixel 9a', seven, 12), Array(12).fill(1)), [['pixel 9a'], [], ['pixel 9a case'], [], ['pixel 9a'], ['pixel buds pro'], [],
+    ['how to reset pixel 9a'], [], ['googlepixel reddit'], [], ['pixel 9a screen protector']]);
+  // A full plan run out: the thing again while repeats stay under a fifth, then nothing.
+  assert.deepEqual(hand(threadPlan('pixel 9a', ['pixel 9a', 'pixel 9a case'], 2), [1, 1, 1, 1]), [['pixel 9a'], ['pixel 9a case'], [], []]);
 });
 
 test('app threads: plans are asked for once, sized to the visits ahead, and land on their thread', async () => {
