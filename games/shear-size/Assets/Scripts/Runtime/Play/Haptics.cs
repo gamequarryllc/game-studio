@@ -28,8 +28,12 @@ namespace ShearSize.Play
         public static float[] SnipFor(int toolIndex) =>
             toolIndex <= 0 ? NailSnip : toolIndex == 1 ? KitchenSnip : ShearsSnip;
 
-        /// <summary>One small tick, intensity falling from 0.5 to 0.2 over a dump.</summary>
-        public static void Tick(float intensity) => Play(new[] { T, 0f, 0f, intensity, 0.6f });
+        /// <summary>
+        /// One small tick, intensity falling from 0.5 to 0.2 over a dump. Every call builds a pattern
+        /// and a player in ShearHaptics.mm, so callers batch theirs (Basket: one per 30 ms at most).
+        /// </summary>
+        public static void Tick(float intensity) { tick[3] = intensity; Play(tick); }
+        static readonly float[] tick = { T, 0f, 0f, 0.5f, 0.6f };
 
         public static void Play(float[] pattern)
         {
