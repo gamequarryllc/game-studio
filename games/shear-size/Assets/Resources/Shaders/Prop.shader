@@ -30,7 +30,6 @@ Shader "ShearSize/Prop"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
-            #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 color : COLOR; };
@@ -40,7 +39,6 @@ Shader "ShearSize/Prop"
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
                 float4 color : TEXCOORD2;
-                float fogFactor : TEXCOORD3;
             };
 
             #include "FleeceNoise.hlsl"
@@ -52,7 +50,6 @@ Shader "ShearSize/Prop"
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.color = v.color;
-                o.fogFactor = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
 
@@ -96,7 +93,7 @@ Shader "ShearSize/Prop"
                 float spec = a2 / (3.14159 * d * d + 1e-4) * 0.04;
                 float3 ambient = SampleSH(n);
                 float3 col = albedo * (L.color * L.shadowAttenuation * ndl + ambient * ground) + spec * L.color * ndl * L.shadowAttenuation;
-                col = MixFog(col, i.fogFactor);
+                col = Haze(col, i.positionWS);
                 return half4(col, 1);
             }
             ENDHLSL

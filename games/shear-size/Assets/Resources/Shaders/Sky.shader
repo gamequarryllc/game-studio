@@ -20,7 +20,6 @@ Shader "ShearSize/Sky"
             CBUFFER_START(UnityPerMaterial)
                 float _Exposure;
             CBUFFER_END
-            float3 _SkySunDir; // toward the sun, set by WorldBuilder (a global: the ambient bake has no main light)
 
             struct Varyings { float4 positionCS : SV_POSITION; float3 dir : TEXCOORD0; };
             Varyings vert(float4 positionOS : POSITION)
@@ -66,6 +65,7 @@ Shader "ShearSize/Sky"
                         col = lerp(col, cloud, cover * 0.88);
                     }
                 }
+                col = lerp(col, HazeColor(d), exp(-up * 11.0) * 0.9); // the haze layer seen edge-on
                 col += float3(1.0, 0.88, 0.66) * smoothstep(0.99955, 0.9998, dot(d, sun)) * 8.0;
                 col = lerp(col, float3(0.17, 0.21, 0.10), smoothstep(0.0, -0.12, d.y)); // the meadow's bounce
                 return half4(col * _Exposure, 1);

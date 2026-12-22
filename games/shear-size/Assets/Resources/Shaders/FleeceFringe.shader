@@ -18,7 +18,6 @@ Shader "ShearSize/FleeceFringe"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
-            #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "FleeceNoise.hlsl"
@@ -36,7 +35,6 @@ Shader "ShearSize/FleeceFringe"
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
                 float3 uv : TEXCOORD2; // z: 1 at the tip
-                float fogFactor : TEXCOORD3;
             };
 
             Varyings vert(Attributes v)
@@ -63,7 +61,6 @@ Shader "ShearSize/FleeceFringe"
                 // One repeat of the strip is eight times as wide as it is tall.
                 o.uv = float3(v.uv2.y * 7.0 + v.uv.x * width / (tall * 5.0 + 0.01), v.uv.y, v.uv.y);
                 o.positionCS = TransformWorldToHClip(wp);
-                o.fogFactor = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
 
@@ -78,7 +75,7 @@ Shader "ShearSize/FleeceFringe"
                 float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
                 float open = lerp(0.72, 1.05, i.uv.z) * FleeceShade(p);
                 float3 col = FleeceLit(FleeceColor(p, (t.r - 0.5) * 0.35), n, V, L.direction, light, ambient, open);
-                return half4(MixFog(col, i.fogFactor), 1);
+                return half4(Haze(col, i.positionWS), 1);
             }
             ENDHLSL
         }

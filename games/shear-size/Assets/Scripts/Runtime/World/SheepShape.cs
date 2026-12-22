@@ -188,7 +188,7 @@ namespace ShearSize.World
             const float Sharp = 5f, Reach2 = 1.45f; // beyond that a mound adds nothing that shows
             float gx = x / size, gz = z / size;
             int cx = Mathf.FloorToInt(gx), cz = Mathf.FloorToInt(gz);
-            float sum = 0.02f;
+            float sum = 0.55f; // a floor, so the spots where three mounds meet are saddles and not pits
             for (int oz = -1; oz <= 1; oz++)
             for (int ox = -1; ox <= 1; ox++)
             {
@@ -200,7 +200,7 @@ namespace ShearSize.World
                 float fall = 1f - d2;
                 sum += fall * fall * Mathf.Exp(Sharp * (top - 1.5f * d2));
             }
-            return (Mathf.Log(sum) / Sharp - 0.569f) * 2.3f;
+            return (Mathf.Log(sum) / Sharp - 0.580f) * 2.3f;
         }
 
         static float Hash(int x, int z, int salt)

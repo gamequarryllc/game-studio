@@ -147,7 +147,6 @@ Shader "ShearSize/Wool"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
-            #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "FleeceNoise.hlsl"
@@ -160,7 +159,6 @@ Shader "ShearSize/Wool"
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS   : TEXCOORD1;
                 float4 data       : TEXCOORD2; // orig, wool, fuzz, ao
-                float  fogFactor  : TEXCOORD3;
                 float2 cut        : TEXCOORD4; // fresh, lip
             };
 
@@ -172,7 +170,6 @@ Shader "ShearSize/Wool"
                 o.normalWS = s.normalWS;
                 o.positionCS = TransformWorldToHClip(s.positionWS);
                 o.data = float4(s.orig, s.wool, s.fuzz, s.ao);
-                o.fogFactor = ComputeFogFactor(o.positionCS.z);
                 o.cut = float2(s.fresh, s.lip);
                 return o;
             }
@@ -239,9 +236,11 @@ Shader "ShearSize/Wool"
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
                 float3 light = L.color * L.shadowAttenuation * CloudShadow(p);
                 float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
+                // Light bounces about inside a cut: warm off the wool, not blue off the sky.
+                ambient = lerp(ambient, dot(ambient, float3(0.3, 0.59, 0.11)) * float3(1.16, 1.0, 0.80) + L.color * 0.07, fresh);
                 float3 col = FleeceLit(albedo, n, V, L.direction, light, ambient, open);
 
-                col = MixFog(col, i.fogFactor);
+                col = Haze(col, i.positionWS);
                 if (_WoolDebug > 0.5)
                 {
                     if (_WoolDebug < 1.5) col = albedo;

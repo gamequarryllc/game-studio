@@ -28,7 +28,6 @@ Shader "ShearSize/Face"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
-            #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 color : COLOR; };
@@ -38,7 +37,6 @@ Shader "ShearSize/Face"
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
                 float4 color : TEXCOORD2;
-                float fogFactor : TEXCOORD3;
             };
 
             #include "FleeceNoise.hlsl"
@@ -65,7 +63,6 @@ Shader "ShearSize/Face"
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.color = v.color;
-                o.fogFactor = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
 
@@ -155,7 +152,7 @@ Shader "ShearSize/Face"
                 }
                 // Ears glow when the sun shines through them.
                 float through = pow(saturate(dot(V, -L.direction)), 3.0) * saturate(-ndl + 0.3);
-                col += _EarGlow.rgb * through * ear * L.color * 0.12;
+                col += _EarGlow.rgb * through * ear * L.color * 0.045;
                 // Wool on the head: the same surface, colour and light as the body's fleece.
                 float3 dpx = ddx(p), dpy = ddy(p);
                 [branch] if (w > 0.0)
@@ -168,7 +165,7 @@ Shader "ShearSize/Face"
                     float3 lit = FleeceLit(woolCol, nWool, V, L.direction, L.color * L.shadowAttenuation, woolAmbient, crevice);
                     col = lerp(col, lit * occlusion, w);
                 }
-                col = MixFog(col, i.fogFactor);
+                col = Haze(col, i.positionWS);
                 return half4(col, 1);
             }
             ENDHLSL

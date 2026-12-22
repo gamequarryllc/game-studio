@@ -1,129 +1,131 @@
 """Builds the giant cloven hoof for Shear Size (world art direction v1, section 1).
 
-Run headless:  python3 hoof.py <out.bytes>   (bpy as a module; written in world metres)
+Run headless:  blender --background --factory-startup --python hoof.py -- <out.bytes>
 Blender axes: +X toward the toe, +Y to the sheep's left, +Z up; metres.
-Two claws, each 5.5 m long, 2.6 m wide, 3.2 m tall at the coronet, splayed 6 degrees,
-a narrow split between them that opens at the toe, and two dewclaws behind. Vertex colour R holds a 0-1 "ground" mask
-(0 at the sole), G a cavity mask for the cleft, B the worn rim, used by the Hoof shader.
+
+Two claws, 5.4 m long at the ground and 3 m high at the front. Each is a horn wall on a
+D-shaped sole, flat along the cleft, that leans back at 50 degrees at the toe and ends at a
+coronet sloping down to the heel. Above the coronet a hairy digit grows out of each claw;
+the two run together, back and up into the wool of the leg. Locks of hair hang from the
+coronet over the top of the horn.
+
+Vertex colour: R height up the horn wall (0 sole, 1 coronet; 1 on hair), G cleft cavity,
+B 1 on hair, A a random tone for the hair locks. Hoof.shader repeats wall() backwards to
+find which line down the wall a point is on: keep the two in step.
 """
-import math, sys
-import bpy, bmesh, os
+import math, os, random, sys
+import bpy, bmesh
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import meshbytes
 from mathutils import Vector, Matrix
 
-L, W, H = 5.5, 2.6, 3.2
-HEEL_H = 1.7
+LEN, WIDE = 5.4, 2.45
+HEEL, FRONT = 1.45, 3.0          # height of the coronet at the heel and at the toe side
+LEAN, HEEL_LEAN, TAPER = 2.5, 0.15, 0.16
+NV, NU = 40, 16                  # rings up the horn, and along the digit
 
-def smoothstep(a, b, x):
+def smooth(a, b, x):
     x = min(1.0, max(0.0, (x - a) / (b - a)))
     return x * x * (3.0 - 2.0 * x)
 
-def width(t):
-    """Width of one claw along its length (t 0 heel, 1 toe): full at the quarters, then an almost
-    straight outer edge running in to a pointed toe."""
-    return W * (0.80 + 0.20 * smoothstep(0.0, 0.3, t)) * (1.0 - max(0.0, (t - 0.38) / 0.62) ** 2.0) ** 0.85
+def coronet(t): return HEEL + (FRONT - HEEL) * smooth(-0.1, 1.0, t)
 
-def height(t):
-    """Heel bulb, up to the coronet, then the straight dorsal wall down to the toe at 48 degrees."""
-    if t < 0.5: return HEEL_H + (H - HEEL_H) * smoothstep(0.0, 0.5, t)
-    return H + (0.5 - H) * (t - 0.5) / 0.5
+def outline():
+    """(t along the claw 0 heel..1 toe, distance out from the cleft side) once round the sole."""
+    pts = []
+    for i in range(37):                                             # the outer wall, heel to toe
+        t = 0.5 - 0.5 * math.cos(math.pi * i / 36)
+        heel = math.sqrt(max(0.0, 1 - max(0.0, 1 - t / 0.26) ** 2))
+        toe = max(0.0, 1 - max(0.0, (t - 0.36) / 0.64) ** 2.1) ** 0.72
+        pts.append((t, max(0.10, WIDE * (0.30 + 0.70 * heel) * toe)))
+    for i in range(1, 14):                                          # back along the cleft
+        t = 1 - i / 14
+        pts.append((t, 0.10 * smooth(0.0, 0.12, min(t, 1 - t) * -1 + 0.12)))
+    return pts
 
-# Half a cross-section, from the outer rim over the top to the cleft: (across, up), with
-# firm corners at the coronet and along the dorsal edge.
-SECTION = [(1.06, 0.0), (0.80, 0.80), (0.60, 0.965), (0.22, 1.0), (0.05, 0.93), (0.0, 0.0)]
-_seg = [math.hypot((b[0] - a[0]) * 1.0, (b[1] - a[1]) * 1.2) for a, b in zip(SECTION, SECTION[1:])]
+def wall(t, out, v):
+    """A point on the horn wall, v 0 at the sole to 1 at the coronet."""
+    x0, x1 = HEEL_LEAN * v, LEN - LEAN * v
+    gap = 0.10 + 0.30 * smooth(0.45, 1.0, t) * (1 - 0.5 * v)        # the cleft opens at the toe
+    flare = 0.07 * (1 - v) ** 4 * (1 if out > 0.2 else 0)
+    return Vector((x0 + (x1 - x0) * t, gap + out * (1 - TAPER * v) + flare, v * coronet(t)))
 
-def section(s):
-    d = s * sum(_seg)
-    for (a, b), l in zip(zip(SECTION, SECTION[1:]), _seg):
-        if d <= l: return a[0] + (b[0] - a[0]) * d / l, a[1] + (b[1] - a[1]) * d / l
-        d -= l
-    return SECTION[-1]
-
-def claw(name, side):
-    """One claw as a lofted shell: flat inner face along the cleft, a sloping outer wall that
-    flares to a worn rim at the ground, and a firm edge where wall meets coronet."""
-    bm = bmesh.new(); rows = []
-    nx, ns = 64, 40
-    for i in range(nx + 1):
-        t = 0.992 * math.sin(0.5 * math.pi * i / nx)                    # rows crowd together round the toe
-        w, h = max(0.05, width(t)), height(t)
-        gap = 0.10 + 0.24 * smoothstep(0.55, 1.0, t)           # the split opens toward the toe
-        row = []
-        for j in range(ns + 1):
-            # A little averaging along the section takes the knife edge off the corners.
-            near = [section(min(1.0, max(0.0, j / ns + d))) for d in (-0.008, 0.0, 0.008)] if 0 < j < ns else [section(j / ns)]
-            u, up = (sum(q[k] for q in near) / len(near) for k in (0, 1))
-            y, z = gap + w * u, h * up
-            x = t * L - 0.25 * up * smoothstep(0.6, 1.0, t)
-            row.append(bm.verts.new((x, side * y, z)))
-        rows.append(row)
-    for a, b in zip(rows, rows[1:]):
-        for j in range(ns): bm.faces.new((a[j], a[j + 1], b[j + 1], b[j]))
-    bm.faces.new(rows[0]); bm.faces.new(rows[-1])
-    for a, b in zip(rows, rows[1:]): bm.faces.new((a[0], b[0], b[-1], a[-1]))  # sole
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    me = bpy.data.meshes.new(name); bm.to_mesh(me)
-    ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
-    return ob
-
-def dewclaw(name, loc):
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.6, location=loc, segments=24, ring_count=12)
-    ob = bpy.context.active_object; ob.name = name
-    ob.scale = (1.0, 0.75, 1.3); ob.rotation_euler = (0.0, math.radians(-35), 0.0)
-    return ob
-
-def main(out):
+def main(out_path):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    left = claw("ClawL", -1)
-    right = claw("ClawR", +1)
-    left.rotation_euler = (0, 0, math.radians(-3)); right.rotation_euler = (0, 0, math.radians(3))
-    meshes = [left, right]
-    meshes += [dewclaw("DewL", (-0.7, -1.1, 1.3)), dewclaw("DewR", (-0.7, 1.1, 1.3))]
-    bpy.ops.object.select_all(action="DESELECT")
-    for ob in meshes: ob.select_set(True)
-    bpy.context.view_layer.objects.active = meshes[0]
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    bpy.ops.object.join()
-    hoof = bpy.context.active_object; hoof.name = "Hoof"
-    # Chip the ground edge and add growth ridges every 0.25 m on the wall.
-    me = hoof.data
-    for v in me.vertices:
-        z = v.co.z
-        n = v.normal
-        side = max(0.0, 1.0 - abs(n.z))  # walls only
-        # Growth ridges run parallel to the coronet, so they climb from toe to heel.
-        ridge = 0.008 * math.sin((z + 0.22 * v.co.x) / 0.24 * 2 * math.pi + 0.9 * math.sin(v.co.x * 1.3 + v.co.y))
-        coronet = 0.05 * math.exp(-((z / max(0.4, height(min(1.0, max(0.0, v.co.x / L)))) - 0.84) / 0.06) ** 2)
-        chip = 0.0
-        if z < 0.6:
-            bite = max(0.0, math.sin(v.co.x * 5.1 + v.co.y * 3.7) * math.sin(v.co.x * 2.3 - v.co.y * 4.9))
-            chip = -0.30 * bite * (1 - z / 0.6)
-        ridge += coronet
-        v.co += n * side * (ridge + chip)
-        if v.co.z < 0: v.co.z = 0
-    dec = hoof.modifiers.new("Decimate", "DECIMATE"); dec.ratio = 1.0
-    bpy.ops.object.modifier_apply(modifier=dec.name)
-    tris = sum(len(p.vertices) - 2 for p in me.polygons)
-    if tris > 9000:
-        dec = hoof.modifiers.new("Decimate", "DECIMATE"); dec.ratio = 9000 / tris
-        bpy.ops.object.modifier_apply(modifier=dec.name)
-    bpy.ops.object.shade_smooth()
+    rng = random.Random(9)
+    bm = bmesh.new(); colours = []
+    def vert(p, c): colours.append(c); return bm.verts.new(p)
+    def skin(rows, side):
+        n = len(rows[0])
+        for a, b in zip(rows, rows[1:]):
+            for j in range(n):
+                k = (j + 1) % n
+                f = (a[j], a[k], b[k], b[j])
+                bm.faces.new(f[::-1] if side > 0 else f)       # facing outward
+    pts = outline(); n = len(pts)
+    for side in (1, -1):
+        S = lambda p: Vector((p.x, p.y * side, p.z))
+        # The horn.
+        rows = []
+        for r in range(NV + 1):
+            v = r / NV; row = []
+            for t, o in pts:
+                p = wall(t, o, v)
+                away = (wall(t, o + 0.1, v) - p).normalized() if o > 0.2 else Vector((0, 0, 0))
+                p += away * 0.011 * math.sin(p.z / 0.27 * 2 * math.pi + 1.3 * math.sin(p.x))      # growth rings
+                if v < 0.16: p += away * -0.16 * (1 - v / 0.16) * max(0.0, math.sin(p.x * 5.3 + side) * math.sin(p.x * 2.1 + 1.7 + side * 2))  # chips
+                inner = 1.0 if o < 0.2 else smooth(0.9, 0.0, p.y - 0.2) * 0.7
+                row.append(vert(S(p), (v, inner * (1 - 0.35 * v), 0.0, 0.5)))
+            rows.append(row)
+        skin(rows, side)
+        # The hairy digit: from a soft swelling over the coronet, back and up into the leg.
+        ring = [wall(t, o, 1.0) for t, o in pts]
+        mid = sum(ring, Vector()) / n
+        rows = []
+        for r in range(NU + 1):
+            u = r / NU; row = []
+            for (t, o), p0 in zip(pts, ring):
+                d = p0 - mid
+                away = Vector((d.x, d.y * 1.4, 0)).normalized()
+                a = math.atan2(d.y / 1.05, d.x / 1.35)
+                end = Vector((-3.4, 0.72 + 1.55 * math.sin(a), 2.75 + 1.75 * math.cos(a)))
+                start = p0 + away * 0.045 + Vector((0, 0, -0.10))
+                c1, c2 = start + Vector((-0.75, 0, 1.0)), end + Vector((1.9, 0, 0.25))
+                w = 1 - u
+                p = start * w ** 3 + c1 * 3 * w * w * u + c2 * 3 * w * u * u + end * u ** 3
+                p += away * 0.05 * math.sin(math.pi * min(1.0, u * 3.2))
+                cleft = smooth(0.7, 0.0, p.y) * (1 - 0.6 * u)
+                row.append(vert(S(p), (1.0, cleft, 1.0, 0.5)))
+            rows.append(row)
+        skin(rows, side)
+        # Locks hanging over the top of the horn, in three rows.
+        for k in range(620):
+            q = rng.random() * 36; i = int(q); f = q - i
+            t = pts[i][0] * (1 - f) + pts[i + 1][0] * f; o = pts[i][1] * (1 - f) + pts[i + 1][1] * f
+            top, low = wall(t, o, 1.0), wall(t, o, 0.86)
+            along = (wall(min(1, t + 0.01), pts[i][1] * 0 + o, 1.0) - top)
+            down = (low - top).normalized()
+            d = top - mid; away = Vector((d.x, d.y * 1.4, 0)).normalized()
+            across = down.cross(away).normalized()
+            row = k % 3
+            root = top + away * (0.045 + 0.022 * row) - down * (0.02 + 0.13 * row)
+            long = rng.uniform(0.30, 0.85); w = rng.uniform(0.022, 0.050)
+            lean = across * rng.gauss(0, 0.16)
+            b = root + (down + away * 0.05 + lean) * long * 0.6
+            tip = b + (down - away * 0.06 + lean * 1.6) * long * 0.4
+            tone = rng.random()
+            for back in (0, 1):
+                q4 = [vert(S(x), (1.0, 0.0, 1.0, tone)) for x in (root - across * w, root + across * w, b + across * w * 0.7, b - across * w * 0.7, tip)]
+                for fc in ((0, 1, 2, 3), (3, 2, 4)): bm.faces.new([q4[m] for m in (fc[::-1] if back else fc)])
+    me = bpy.data.meshes.new("Hoof"); bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new("Hoof", me); bpy.context.collection.objects.link(ob)
+    bpy.context.view_layer.objects.active = ob
     # Into world metres: heel 2.6 m behind the hoof centre (115, 45), toe 6 degrees toward camp.
-    hoof.rotation_euler = (0, 0, math.radians(6)); hoof.location = (112.4, 45.0, 0.0)
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    bm = bmesh.new(); bm.from_mesh(hoof.data)              # firm corners stay firm
-    bmesh.ops.split_edges(bm, edges=[e for e in bm.edges if e.calc_face_angle(0) > math.radians(38)])
-    bm.to_mesh(hoof.data); bm.free()
-    heel = Vector((112.4, 45.0, 0.0))
-    def colour(p, n):
-        r = min(1.0, p.z / H)
-        inner = max(0.0, 1.0 - abs(p.y - 45.0 - (p.x - heel.x) * math.tan(math.radians(6))) / 0.75)
-        g = inner * (1.0 - 0.6 * smoothstep(0.6, 1.0, p.z / H)) if p.x > heel.x else 0.0
-        return r, g, 1.0 - smoothstep(0.3, 0.75, p.z), 1.0
-    nv, nt = meshbytes.write(hoof, out, colour)
-    print(f"[hoof] {nv} verts, {nt} tris, bounds {[round(c, 2) for c in hoof.dimensions]}")
+    ob.matrix_world = Matrix.Translation((112.4, 45.0, 0.0)) @ Matrix.Rotation(math.radians(6), 4, "Z")
+    bpy.context.view_layer.update()
+    order = iter(colours)
+    nv, nt = meshbytes.write(ob, out_path, lambda p, n: next(order))
+    print(f"[hoof] {nv} verts, {nt} tris, bounds {[round(c, 2) for c in ob.dimensions]}")
 
 if __name__ == "__main__":
     main(sys.argv[-1] if sys.argv[-1].endswith(".bytes") else "/tmp/Hoof.bytes")

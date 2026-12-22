@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using ShearSize.Economy;
@@ -22,11 +23,14 @@ namespace ShearSize.EditorTools
         // App Store 6.9-inch iPhone, landscape. Store frames are clean (no HUD); captions are added later.
         const int StoreW = 2868, StoreH = 1320;
 
+        static Vector3 StartEye => WorldBuilder.StartFeet + Vector3.up * 1.65f;
+        static Vector3 StartAt => StartEye + Quaternion.Euler(-WorldBuilder.StartPitch, WorldBuilder.StartYaw, 0f) * Vector3.forward * 10f;
+
         static void Store(WorldBuilder world, string dir, string name, Vector3 eye, Vector3 target)
         {
             int w = W, h = H;
             W = StoreW; H = StoreH;
-            var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 1 };
+            var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
             Shot(world, rt, dir, null, eye, target); // warm-up at the new size
             Shot(world, rt, dir, "store-" + name, eye, target, 95);
             rt.Release(); Object.DestroyImmediate(rt);
@@ -41,7 +45,7 @@ namespace ShearSize.EditorTools
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var world = WorldBuilder.Build();
             var cam = world.Camera;
-            var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 1 };
+            var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
             var log = new StringBuilder();
             log.AppendLine($"graphics: {SystemInfo.graphicsDeviceType} {SystemInfo.graphicsDeviceName}");
             log.AppendLine($"wool in the fine window at start: {world.Field.TotalWool():F0}");
@@ -53,11 +57,11 @@ namespace ShearSize.EditorTools
             log.AppendLine($"wool on the whole sheep: {sheep:F0} (GameState.TotalWool {ShearSize.Economy.GameState.TotalWool:F0})");
 
             // Warm-up frame: the first render after building the world is not representative.
-            Shot(world, rt, dir, null, new Vector3(121f, 1.65f, 50f), new Vector3(113f, 3f, 44f));
+            Shot(world, rt, dir, null, StartEye, StartAt);
             // First thing: the laptop slows down as a run goes on, so only the same moment compares.
-            FrameTime(world, rt, log);
+            FrameTimes(world, rt, log);
             // 1. The opening frame from the start position.
-            Shot(world, rt, dir, "01-start", new Vector3(121f, 1.65f, 50f), new Vector3(113f, 3f, 44f));
+            Shot(world, rt, dir, "01-start", StartEye, StartAt);
             // The face: the whole head, the closed eye, and the nose at the end of each breath.
             Shot(world, rt, dir, "16-face", new Vector3(143f, 9f, 47f), new Vector3(118f, 9f, 9f));
             Shot(world, rt, dir, "16b-eye", new Vector3(117f, 11f, 31f), new Vector3(109.5f, 11.8f, 17f));
@@ -180,6 +184,7 @@ namespace ShearSize.EditorTools
                 part.AddComponent<MeshFilter>().sharedMesh = ShearSize.World.MeshBytes.Load("Models/" + n);
                 part.AddComponent<MeshRenderer>().sharedMaterial = Resources.Load<Material>("Materials/Prop");
             }
+            Shot(world, rt, dir, "02b-hoof", new Vector3(120.6f, 1.65f, 49.6f), new Vector3(115.4f, 1.9f, 45.6f));
             Shot(world, rt, dir, "15-camp", new Vector3(114.5f, 2.0f, 56.5f), new Vector3(121.5f, 0.6f, 49.5f));
             Object.DestroyImmediate(camp);
 
@@ -187,7 +192,7 @@ namespace ShearSize.EditorTools
             // (59 pt each side for the Dynamic Island in landscape, 21 pt for the home bar).
             {
                 int w0 = W, h0 = H; W = 2556; H = 1179;
-                var hrt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 1 };
+                var hrt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
                 ShearSize.UI.Hud.SafeOverride = new Rect(59f / 852f, 21f / 393f, 1f - 118f / 852f, 1f - 21f / 393f);
                 var state = new ShearSize.Economy.GameState { Coins = 4_820, Shorn = 9_400, Tool = 2, Carry = 2, Baler = true };
                 state.Levels["whetstone"] = 6; state.Levels["stitching"] = 3; state.Levels["sheepdog"] = 1;
@@ -242,29 +247,44 @@ namespace ShearSize.EditorTools
 
         /// <summary>
         /// Milliseconds per frame for one fixed busy view (wool close up, body, face, grass, sky),
-        /// so the cost can be followed from round to round. Only comparable on the same machine.
+        /// as played and with the anti-aliasing taken off step by step. The laptop slows down as it
+        /// warms, so the three take turns. Only comparable on the same machine.
         /// </summary>
-        static void FrameTime(WorldBuilder world, RenderTexture rt, StringBuilder log)
+        static void FrameTimes(WorldBuilder world, RenderTexture rt, StringBuilder log)
         {
             var eye = new Vector3(118.3f, 1.65f, 51.0f); var at = new Vector3(108f, 2.5f, 44f);
-            var times = new System.Collections.Generic.List<double>();
             var cam = world.Camera;
+            var data = cam.GetUniversalAdditionalCameraData();
+            var smaa = data.antialiasing;
+            var plain = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
+            var names = new[] { "as played", "no SMAA", "no SMAA or MSAA" };
+            var times = new[] { new List<double>(), new List<double>(), new List<double>() };
             Shot(world, rt, null, null, eye, at);
             var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
-            var req = new UniversalRenderPipeline.SingleCameraRequest { destination = rt };
             var watch = new System.Diagnostics.Stopwatch();
-            for (int k = 0; k < 44; k++)
+            for (int turn = 0; turn < 21; turn++)
             {
-                watch.Restart();
-                RenderPipeline.SubmitRenderRequest(cam, req);
-                var prev = RenderTexture.active; RenderTexture.active = rt;
-                pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); // waits for the GPU
-                RenderTexture.active = prev;
-                if (k >= 4) times.Add(watch.Elapsed.TotalMilliseconds);
+                int v = turn % 3;
+                data.antialiasing = v == 0 ? smaa : AntialiasingMode.None;
+                var target = v == 2 ? plain : rt;
+                var req = new UniversalRenderPipeline.SingleCameraRequest { destination = target };
+                for (int k = 0; k < 9; k++)
+                {
+                    watch.Restart();
+                    RenderPipeline.SubmitRenderRequest(cam, req);
+                    var prev = RenderTexture.active; RenderTexture.active = target;
+                    pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); // waits for the GPU
+                    RenderTexture.active = prev;
+                    if (k >= 3 && turn >= 3) times[v].Add(watch.Elapsed.TotalMilliseconds);
+                }
             }
-            Object.DestroyImmediate(pixel);
-            times.Sort();
-            log.AppendLine($"frame time, busy view, {W}x{H}: median {times[times.Count / 2]:F1} ms, best {times[0]:F1}, worst {times[times.Count - 1]:F1} ({SystemInfo.graphicsDeviceName})");
+            data.antialiasing = smaa;
+            Object.DestroyImmediate(pixel); Object.DestroyImmediate(plain);
+            for (int v = 0; v < 3; v++)
+            {
+                var t = times[v]; t.Sort();
+                log.AppendLine($"frame time, busy view, {names[v]}, {W}x{H}: median {t[t.Count / 2]:F1} ms, best {t[0]:F1}, worst {t[t.Count - 1]:F1} ({SystemInfo.graphicsDeviceName})");
+            }
         }
 
         static void Shot(WorldBuilder world, RenderTexture rt, string dir, string name, Vector3 eye, Vector3 target, int quality = 88)

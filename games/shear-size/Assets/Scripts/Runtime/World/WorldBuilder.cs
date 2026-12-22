@@ -14,8 +14,18 @@ namespace ShearSize.World
     {
         public static readonly Vector2 PatchOrigin = new Vector2(89f, 29f);
         /// <summary>The fine grid's first window: centred on the player's start beside the basket.</summary>
-        public static readonly Vector2 StartWindow = new Vector2(121f - WoolField.Size * 0.5f, 50f - WoolField.Size * 0.5f);
-        public static readonly Vector3 SunForward = new Vector3(-0.533f, -0.375f, -0.758f); // critique v1, P2: low early-evening sun (22 degrees) from the camp side, lighting the face
+        public static readonly Vector2 StartWindow = new Vector2(StartFeet.x - WoolField.Size * 0.5f, StartFeet.z - WoolField.Size * 0.5f);
+        /// <summary>
+        /// An evening sun 18 degrees up, over the sheep's far flank as seen from the start. It
+        /// rakes along the camp side of the body, and the camp stays out of the sheep's shadow.
+        /// </summary>
+        public static readonly Vector3 SunForward = new Vector3(0.909f, -0.309f, -0.278f);
+        /// <summary>
+        /// Where a run opens: in front of the chest, with the sleeping face on the left, the
+        /// fleece ahead and the hoof off to the right.
+        /// </summary>
+        public static readonly Vector3 StartFeet = new Vector3(126.5f, 0f, 41f);
+        public const float StartYaw = 250f, StartPitch = 7f; // degrees; pitch is up
 
         public WoolField Field { get; private set; }
         public WoolView View { get; private set; }
@@ -59,8 +69,8 @@ namespace ShearSize.World
             sunGo.transform.rotation = Quaternion.LookRotation(SunForward.normalized);
             Sun = sunGo.AddComponent<Light>();
             Sun.type = LightType.Directional;
-            Sun.color = new Color(1f, 0.851f, 0.659f); // #FFD9A8
-            Sun.intensity = 2.15f;
+            Sun.color = new Color(1f, 0.80f, 0.57f); // #FFCC91, an evening sun
+            Sun.intensity = 2.45f;
             Sun.shadows = LightShadows.Soft;
             Sun.shadowStrength = 0.8f;
             RenderSettings.sun = Sun;
@@ -257,7 +267,7 @@ namespace ShearSize.World
                 float here = skin[j * W + i];
                 // Sun shadow: march toward the sun over the skin (plus about a metre of wool).
                 float lit = 1f;
-                for (float t = 1f; t < 45f && lit > 0f; t += 1f)
+                for (float t = 1f; t < 130f && lit > 0f; t += t < 30f ? 1f : 2f)
                 {
                     float h = Sk(x + flat.x * t, z + flat.y * t);
                     if (h > 0.2f && h + 1.2f > here + t * slope) lit = Mathf.Clamp01(lit - 0.5f);
@@ -364,7 +374,7 @@ namespace ShearSize.World
             var px = new byte[nx * nz];
             for (int k = 0; k < px.Length; k++)
             {
-                float hollow = Mathf.Clamp01((small[k] - h[k]) / 0.35f) * 0.30f + Mathf.Clamp01((big[k] - h[k]) / 1.1f) * 0.30f;
+                float hollow = Mathf.Clamp01((small[k] - h[k]) / 0.35f) * 0.17f + Mathf.Clamp01((big[k] - h[k]) / 1.1f) * 0.30f;
                 float crown = Mathf.Clamp01((h[k] - small[k]) / 0.35f) * 0.08f;
                 px[k] = (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(0.92f - hollow + crown));
             }
@@ -518,10 +528,11 @@ namespace ShearSize.World
             Camera.clearFlags = CameraClearFlags.Skybox;
             var data = go.AddComponent<UniversalAdditionalCameraData>();
             data.renderPostProcessing = true;
-            data.antialiasing = AntialiasingMode.None;
+            data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing; // on top of 4x MSAA: grass and lock tips are cut out by alpha
+            data.antialiasingQuality = AntialiasingQuality.Medium;
             go.tag = "MainCamera";
-            go.transform.position = new Vector3(121f, 1.65f, 50f);
-            go.transform.LookAt(new Vector3(113f, 3f, 44f));
+            go.transform.position = StartFeet + Vector3.up * 1.65f;
+            go.transform.rotation = Quaternion.Euler(-StartPitch, StartYaw, 0f);
         }
 
         void OnDestroy()

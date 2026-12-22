@@ -25,7 +25,6 @@ Shader "ShearSize/Grass"
             #pragma fragment frag
             #pragma multi_compile_instancing
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
-            #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -42,7 +41,6 @@ Shader "ShearSize/Grass"
                 float3 positionWS : TEXCOORD0;
                 float2 uv : TEXCOORD1;
                 float3 tint : TEXCOORD2;
-                float fogFactor : TEXCOORD3;
                 float4 grows : TEXCOORD4;
             };
 
@@ -68,7 +66,6 @@ Shader "ShearSize/Grass"
                 float r = Hash(root.xz);
                 o.tint = float3(r, Hash(root.zx + 3.1), 0);
                 o.grows = PastureMix(root.xz);
-                o.fogFactor = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
 
@@ -120,7 +117,7 @@ Shader "ShearSize/Grass"
                 float through = pow(saturate(dot(V, -L.direction)), 4.0) * 0.6 * y;  // backlit blades glow
                 float ao = lerp(0.45, 1.0, y);
                 float3 col = albedo * (L.color * L.shadowAttenuation * lerp(0.35, 1.0, shade) * (ndl + through) + SampleSH(n) * lerp(0.5, 1.0, shade)) * ao;
-                col = MixFog(col, i.fogFactor);
+                col = Haze(col, i.positionWS);
                 return half4(col, alpha);
             }
             ENDHLSL

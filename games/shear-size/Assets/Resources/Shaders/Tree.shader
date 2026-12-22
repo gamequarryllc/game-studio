@@ -43,7 +43,6 @@ Shader "ShearSize/Tree"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
-            #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "FleeceNoise.hlsl"
 
@@ -54,7 +53,6 @@ Shader "ShearSize/Tree"
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
                 float4 color : TEXCOORD2;
-                float fogFactor : TEXCOORD3;
             };
 
             Varyings vert(Attributes v)
@@ -68,7 +66,6 @@ Shader "ShearSize/Tree"
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.positionCS = TransformWorldToHClip(wp);
                 o.color = v.color;
-                o.fogFactor = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
 
@@ -89,7 +86,7 @@ Shader "ShearSize/Tree"
                 float through = pow(saturate(dot(V, -L.direction)), 4.0) * 0.4 * foliage;
                 float ao = lerp(0.55, 1.0, saturate(i.color.r + (1.0 - foliage)));
                 float3 col = albedo * (L.color * L.shadowAttenuation * (wrap + through) + SampleSH(float3(0, 1, 0)) * 0.9) * ao;
-                col = MixFog(col, i.fogFactor);
+                col = Haze(col, i.positionWS);
                 return half4(col, 1);
             }
             ENDHLSL

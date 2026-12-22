@@ -1,4 +1,4 @@
-// Shared noise and the cloud shadows. The look of the fleece itself is in Fleece.hlsl.
+// Shared noise, the cloud shadows and the haze. The look of the fleece itself is in Fleece.hlsl.
 #ifndef SHEARSIZE_FLEECE_NOISE
 #define SHEARSIZE_FLEECE_NOISE
 
@@ -51,6 +51,30 @@ float CloudShadow(float3 p)
     float2 q = p.xz + float2(_Time.y * 3.0, _Time.y * 1.2);
     float n = FleeceNoise3(float3(q * 0.009, 0.0)) * 0.65 + FleeceNoise3(float3(q * 0.023, 5.0)) * 0.35;
     return lerp(1.0, 0.45, smoothstep(0.52, 0.68, n));
+}
+
+float3 _SkySunDir; // toward the sun, set by WorldBuilder (the ambient bake has no main light)
+
+// The colour of the air along a view direction: cool away from the sun, gold toward it.
+float3 HazeColor(float3 dir)
+{
+    float s = dot(dir, _SkySunDir) * 0.5 + 0.5;
+    s *= s;
+    return lerp(float3(0.56, 0.68, 0.77), float3(1.12, 0.80, 0.50), s * s) * 0.92;
+}
+
+// Evening haze (critique v2, light): thin air everywhere, and a layer that pools below about
+// 15 m. Replaces URP's fog in our own shaders; analytic, so it costs one exp more.
+#define HAZE_LAYER 7.0
+float3 Haze(float3 col, float3 p)
+{
+    float3 v = p - _WorldSpaceCameraPos;
+    float dist = max(length(v), 1e-3);
+    float k = v.y / HAZE_LAYER;
+    float through = abs(k) < 1e-3 ? 1.0 : (1.0 - exp(-k)) / k;       // mean density along the ray
+    float pooled = 0.0021 * exp(-max(_WorldSpaceCameraPos.y, 0.0) / HAZE_LAYER) * through * max(dist - 18.0, 0.0);
+    float amount = min(1.0 - exp(-pooled - 0.00040 * dist), 0.93);
+    return lerp(col, HazeColor(v / dist), amount);
 }
 
 #endif
