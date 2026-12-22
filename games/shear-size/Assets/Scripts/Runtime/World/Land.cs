@@ -33,7 +33,7 @@ namespace ShearSize.World
         {
             float e = Mathf.Sqrt(x * x / (99f * 99f) + z * z / (76f * 76f));
             float d = Mathf.Max(0f, (e - 1f) * 76f);                       // the body
-            d = Mathf.Min(d, Box(x, z, 89f, 0f, 35f, 62f));                // the legs
+            d = Mathf.Min(d, Box(x, z, 86f, 0f, 38f, 67f));                // the legs
             d = Mathf.Min(d, Box(x, z, 118f, 12f, 21f, 15f));              // the head
             d = Mathf.Min(d, Mathf.Max(0f, Mathf.Sqrt((x - 122f) * (x - 122f) + (z - 54f) * (z - 54f)) - 18f)); // the camp
             d = Mathf.Min(d, Box(x, z, -6f, 88f, 76f, 16f));               // the mill

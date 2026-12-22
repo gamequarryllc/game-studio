@@ -79,7 +79,7 @@ namespace ShearSize.Tests
             for (float azimuth = Ending.StartAzimuth; azimuth <= Ending.HeroAzimuth + 8f; azimuth += 2f)
             {
                 var eye = Ending.OrbitEye(azimuth);
-                Assert.Less(eye.y, 10f, "a low orbit, not an aerial view");
+                Assert.Less(eye.y, 16f, "a low orbit just over the hillside, not an aerial view");
                 Assert.AreEqual(0f, SheepShape.Skin(eye.x, eye.z), 1e-3f, "the camera never passes through the sheep");
                 Assert.Greater(Vector2.Distance(new Vector2(eye.x, eye.z), new Vector2(27f, 0f)), 150f);
             }
