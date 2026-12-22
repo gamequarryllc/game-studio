@@ -101,6 +101,7 @@ Shader "ShearSize/Hoof"
                         chip = smoothstep(0.62, 0.68, FleeceNoise3(float3(w * 6.0, s.z * 13.0, 17.0)) + 0.10 - s.z * 0.55) * (1.0 - smoothstep(0.22, 0.34, s.z)) * close;
                     }
                     albedo = lerp(_HornColor.rgb, _StreakColor.rgb, smoothstep(0.25, 0.85, band) * 0.6);
+                    fine = 0.5 + (fine - 0.5) * lerp(0.25, 0.95, smoothstep(0.3, 0.7, FleeceNoise3(float3(s.x * 1.3, s.z * 1.7, s.y * 1.3) + 13.0))); // the wall is rubbed smooth in places
                     albedo *= lerp(0.84, 1.16, lines) * lerp(0.52, 1.48, fine);
                     // Shallow growth rings, parallel to the coronet, and a dark rim right under the hair.
                     float ringAt = s.z * 38.0 + 1.6 * FleeceNoise3(p * 0.8);
