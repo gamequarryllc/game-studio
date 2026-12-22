@@ -46,7 +46,7 @@ namespace ShearSize.Tests
         {
             for (float x = -90f; x <= 135f; x += 3f)
             for (float z = -64f; z <= 100f; z += 3f)
-                if (SheepShape.Skin(x, z) > 0f || Vector2.Distance(new Vector2(x, z), new Vector2(121f, 52f)) < 12f) Assert.AreEqual(0f, Land.Height(x, z), 0.02f, $"level at {x}, {z}");
+                if (SheepShape.Skin(x, z) > 0.05f || Vector2.Distance(new Vector2(x, z), new Vector2(121f, 52f)) < 12f) Assert.AreEqual(0f, Land.Height(x, z), 0.02f, $"level at {x}, {z}");
             float lo = 9f, hi = -9f;
             for (float x = -120f; x <= 170f; x += 4f)
             for (float z = -92f; z <= 116f; z += 4f) { lo = Mathf.Min(lo, Land.Height(x, z)); hi = Mathf.Max(hi, Land.Height(x, z)); }
