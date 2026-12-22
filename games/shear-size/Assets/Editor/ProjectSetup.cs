@@ -155,9 +155,9 @@ namespace ShearSize.EditorTools
             var fleece = ShaderMaterial("Fleece", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/FleeceFar.shader"));
             FleeceTexture("FleeceLocks", TextureWrapMode.Repeat); FleeceTexture("FleeceFringe", TextureWrapMode.Clamp);
             // Uncut wool is weathered; a cut must stand out from it at 30 m.
-            fleece.SetColor("_TipColor", new Color(0.585f, 0.60f, 0.61f));
-            fleece.SetColor("_DeepColor", new Color(0.50f, 0.50f, 0.485f)); // the dingy patches
-            fleece.SetColor("_CutColor", new Color(0.83f, 0.87f, 0.915f));
+            fleece.SetColor("_TipColor", new Color(0.725f, 0.695f, 0.63f));
+            fleece.SetColor("_DeepColor", new Color(0.60f, 0.555f, 0.48f)); // the dingy patches
+            fleece.SetColor("_CutColor", new Color(0.97f, 0.975f, 0.97f));
             ShaderMaterial("FleeceFringe", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/FleeceFringe.shader"));
             var hoof = ShaderMaterial("Hoof", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Hoof.shader"));
             hoof.SetColor("_HornColor", new Color(0.027f, 0.026f, 0.027f).gamma); // linear values

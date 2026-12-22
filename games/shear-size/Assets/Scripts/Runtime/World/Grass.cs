@@ -126,7 +126,7 @@ namespace ShearSize.World
                 float yaw = Rand(ref seed) * Mathf.PI * 2f, hRand = Rand(ref seed), wRand = Rand(ref seed);
                 if (SheepShape.Skin(x, z) > 0.02f) continue;                // no grass under the sheep
                 float toHoof = Vector2.Distance(new Vector2(x, z), SheepShape.LeftHoof);
-                if (toHoof < SheepShape.HoofRadius + 0.2f || SheepShape.RegionAt(x, z) != SheepShape.Region.None) continue; // nor under wool or hoof
+                if (toHoof < SheepShape.HoofRadius ? UnderHoof(x, z) : SheepShape.RegionAt(x, z) != SheepShape.Region.None) continue; // nor under wool or hoof
                 float mud = Mud(x, z);
                 if (mud > 0.5f && wRand < mud) continue;                     // trodden ground
                 float h = Mathf.Lerp(0.15f, 0.36f, hRand * hRand);
@@ -182,6 +182,13 @@ namespace ShearSize.World
                     foreach (int c in new[] { 0, 2, 1, 1, 2, 3 }) indices[i++] = (ushort)(b + c);
                 }
             return indices;
+        }
+
+        /// <summary>The ground the two claws stand on (tools/blender/hoof.py): 5.2 by 4 m, turned 6 degrees.</summary>
+        static bool UnderHoof(float x, float z)
+        {
+            float dx = x - 112.4f, dz = z - 45f, along = dx * 0.9945f + dz * 0.1045f, across = Mathf.Abs(dz * 0.9945f - dx * 0.1045f);
+            return along > -0.6f && along < 5.4f && across < Mathf.Lerp(2.3f, 1.3f, Mathf.Clamp01((along - 3f) / 2.4f));
         }
 
         static float Mud(float x, float z)
