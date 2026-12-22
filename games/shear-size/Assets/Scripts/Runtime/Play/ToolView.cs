@@ -95,7 +95,7 @@ namespace ShearSize.Play
             else v.ShowTool(0);
             v.lastCamRot = camera.rotation;
             v.Open(1f);
-            root.localPosition = Rest;
+            v.Fit(Rest);
             return v;
         }
 
@@ -206,7 +206,7 @@ namespace ShearSize.Play
         }
 
         /// <summary>Sets the blades by hand, 1 open to 0 shut, for a still picture.</summary>
-        public void Pose(float amount) => Open(amount);
+        public void Pose(float amount) { Open(amount); Fit(Rest); }
 
         void Open(float amount)
         {
@@ -304,9 +304,19 @@ namespace ShearSize.Play
             Vector3 toward = Vector3.forward;
             if (Cutter != null && Cutter.HasTarget)
                 toward = cam.InverseTransformPoint(Cutter.Target).normalized;
-            transform.localPosition = Rest + Vector3.down * lower + toward * lunge + buzz;
+            Fit(Rest + Vector3.down * lower + toward * lunge + buzz);
             transform.localRotation = Quaternion.Euler(swayPitch - kick, swayYaw, 0f);
             PlaceVehicle();
+        }
+
+        /// <summary>
+        /// Places the tool for the chosen field of view (PlayerController.HandScale). The vehicles are
+        /// real machines round the player, so a wider view simply shows more of them.
+        /// </summary>
+        void Fit(Vector3 at)
+        {
+            var k = Vehicle ? Vector3.one : PlayerController.HandScale;
+            transform.localScale = k; transform.localPosition = Vector3.Scale(k, at);
         }
 
         /// <summary>A vehicle turns with the view but does not pitch with it, and it hums a little.</summary>

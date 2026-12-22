@@ -190,6 +190,25 @@ namespace ShearSize.EditorTools
                 tool.GetComponentInChildren<ShearSize.Play.HeaderRide>().Settle(world.Field);
                 Shot(world, rt, dir, name, on, to);
             }
+            // The field of view setting: what is held must look the same at 70 as at 55, with an armful of
+            // wool; a vehicle shows more of itself. -only 23 does every tool, at 50 and sprinting (74) too.
+            {
+                var armful = ShearSize.Play.CarryView.Create(cam.transform, null);
+                string[] names = { "nail", "kitchen", "shears", "clippers", "trimmer", "mower", "rideon", "combine" };
+                foreach (var (label, chosen, more) in new[] { ("50", 50f, 0f), ("55", 55f, 0f), ("70", 70f, 0f), ("70-sprint", 70f, 4f) })
+                    for (int k = 0; k < names.Length; k++)
+                    {
+                        if (Only == null && (k != 2 && k != 3 && k != 7 || label != "55" && label != "70")) continue;
+                        ShearSize.Play.PlayerController.BaseFov = chosen; cam.fieldOfView = chosen + more;
+                        var (from, look) = k < 5 ? (stoop, wool) : (eye, at);
+                        cam.transform.position = from; cam.transform.LookAt(look);
+                        tool.ShowTool(k); tool.Pose(1f); armful.Pose(1f); tool.PlaceVehicle();
+                        if (k == 7) { world.Field.Follow(from, immediate: true); tool.GetComponentInChildren<ShearSize.Play.HeaderRide>().Settle(world.Field); }
+                        Shot(world, rt, dir, $"23-fov-{names[k]}-{label}", from, look);
+                    }
+                ShearSize.Play.PlayerController.BaseFov = cam.fieldOfView = ShearSize.Play.PlayerController.DefaultFov;
+                Object.DestroyImmediate(armful.gameObject);
+            }
             Object.DestroyImmediate(tool.gameObject);
 
             // A sheepdog running out across the meadow, and one standing by the basket.

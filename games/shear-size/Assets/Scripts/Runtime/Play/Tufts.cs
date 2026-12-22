@@ -198,7 +198,7 @@ namespace ShearSize.Play
                 }
                 if (t.ToBundle && t.Age > t.Delay && Camera != null)
                 {
-                    var bundle = Camera.TransformPoint(CarryView.BundleLocal);
+                    var bundle = Camera.TransformPoint(CarryView.InView);
                     var to = bundle - t.T.position;
                     t.V = Vector3.Lerp(t.V, to.normalized * 4f, dt * 6f);
                     if (to.magnitude < 0.1f) { Release(t); Collected?.Invoke(); continue; }

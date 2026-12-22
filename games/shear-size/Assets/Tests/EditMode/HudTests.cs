@@ -217,6 +217,60 @@ namespace ShearSize.Tests
         }
 
         [Test]
+        public void TheFieldOfViewIsChosenAppliedAndRememberedAndTheSprintAddsToIt()
+        {
+            bool had = PlayerPrefs.HasKey("set.fov"); float before = PlayerPrefs.GetFloat("set.fov", 55f), based = PlayerController.BaseFov;
+            PlayerPrefs.DeleteKey("set.fov");
+            var go = new GameObject("FovTest");
+            try
+            {
+                var player = go.AddComponent<PlayerController>(); player.Camera = go.AddComponent<Camera>();
+                float Seen() { player.Place(Vector3.zero, 0f, 0f); return player.Camera.fieldOfView; }
+                using var p = new Phone(2556, 1179, 393f, 59f, 21f);
+                SettingsScreen.Apply(null);
+                Assert.AreEqual(55f, Seen(), 1e-3f, "as it always was, until changed");
+                p.Hud.Settings.Open(); p.Settle();
+                var panel = p.Hud.transform.Find("Settings/SafeFrame/Panel");
+                Button wider = panel.Find("Wider").GetComponent<Button>(), narrower = panel.Find("Narrower").GetComponent<Button>();
+                wider.onClick.Invoke();
+                Assert.AreEqual(60f, Seen(), 1e-3f, "at once, with the settings still open");
+                Assert.AreEqual("60\u00B0", panel.Find("NarrowerValue").GetComponent<Text>().text);
+                for (int i = 0; i < 9; i++) wider.onClick.Invoke();
+                Assert.AreEqual(70f, Seen(), 1e-3f); Assert.AreEqual(70f, PlayerPrefs.GetFloat("set.fov"), 1e-3f);
+
+                PlayerController.BaseFov = 55f; SettingsScreen.Apply(null);
+                Assert.AreEqual(70f, Seen(), 1e-3f, "remembered at the next start");
+                typeof(PlayerController).GetField("sprint", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(player, 1f);
+                Assert.AreEqual(74f, Seen(), 1e-3f, "sprinting widens whatever was chosen");
+
+                for (int i = 0; i < 9; i++) narrower.onClick.Invoke();
+                Assert.AreEqual(50f, SettingsScreen.FieldOfView, 1e-3f);
+                PlayerPrefs.SetFloat("set.fov", 200f); SettingsScreen.Apply(null);
+                Assert.AreEqual(70f, PlayerController.BaseFov, 1e-3f, "a spoiled setting stays in range");
+            }
+            finally
+            {
+                if (had) PlayerPrefs.SetFloat("set.fov", before); else PlayerPrefs.DeleteKey("set.fov");
+                PlayerController.BaseFov = based; UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void WhatIsInTheHandsStaysAtTheSamePlaceOnScreenAtEveryFieldOfView([Values(50f, 60f, 70f)] float fov)
+        {
+            float based = PlayerController.BaseFov;
+            var go = new GameObject("HandTest");
+            try
+            {
+                var cam = go.AddComponent<Camera>(); cam.aspect = 2f;
+                Vector3 At(float f) { PlayerController.BaseFov = cam.fieldOfView = f; return cam.WorldToViewportPoint(go.transform.TransformPoint(CarryView.InView)); }
+                Vector3 usual = At(55f), now = At(fov);
+                Assert.AreEqual(usual.x, now.x, 1e-3f); Assert.AreEqual(usual.y, now.y, 1e-3f); Assert.AreEqual(usual.z, now.z, 1e-3f);
+            }
+            finally { PlayerController.BaseFov = based; UnityEngine.Object.DestroyImmediate(go); }
+        }
+
+        [Test]
         public void NoTwoSwitchesInTheSettingsShareATap()
         {
             using var p = new Phone(1334, 750, 375f, 0f, 0f);

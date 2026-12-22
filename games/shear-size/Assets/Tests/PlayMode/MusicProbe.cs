@@ -35,6 +35,9 @@ namespace ShearSize.Tests
         public IEnumerator TheBandPlaysAndTheSwitchesWork()
         {
             var music = go.AddComponent<Music>();
+            // On a machine with no sound device Unity's audio clock runs a thousand times too fast, and
+            // a tune is over within a frame. Looped, it plays until something here stops it.
+            music.GetComponents<AudioSource>()[0].loop = true;
             yield return Until(() => music.Playing, 8f, "the first tune starts soon");
             string first = music.Tune;
             Time.timeScale = 0f;
