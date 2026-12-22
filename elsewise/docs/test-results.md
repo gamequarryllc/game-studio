@@ -982,3 +982,19 @@ What changed: round 72's change on user A (4 threads at a time visited every 6-3
 - Strict judges: six failures. Four picked out the threads almost whole (197 of 209 thread lines, against 9 of 455 other fake lines); two caught the rest of the fake stream instead (role and shopping clusters that start at install). The thread reasons: the same templates as user B's (the thing's name repeated, "how to fix" and "reddit" on every product, a year typed after the model), model names a year or two out of date for the simulated year, and a few owner mistakes (an accessory that product doesn't use).
 - Gap finder (analyst prompts): fake searches in the owner's near-silent months 63-75%; searches with digits 24-35% against the owner's very few.
 - Decision: not a passing setup. On both users the larger thread dose lifts or keeps the mask but makes the 9B's plans the strict judges' tell. The plan-writer fix (freeze v4, entry 38 of the decision log) is judged next on the same years (rounds 74-76).
+
+### Round 74 (2026-12-22, plans written at ca895f6, typed at HEAD, judges d068235): round 72's user B years with the fixed plan writer
+What changed: only the thread plans, rewritten with freeze v4 (decision log entry 38) on round 72's skeletons and base writes. Draws 3, 5, 7, 9; 8 strict judges, 8 analysts.
+
+| User B, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
+|---|---|---|---|---|---|---|
+| user B pooled (rounds 43-66) | - | 32 of 68 (47%) | 26% | 0.63 | - | - |
+| round 72 (same years, old plan writer) | 5 of 8 | 5 of 8 | 20% | 0.55 | 7 of 8 | 4 of 8 |
+| fixed plan writer | 6 of 8 | 3 of 8 | 33% | 0.66 | 3 of 8 | 3 of 8 |
+
+- Judged: 16 prompts; no judge was stopped by the safety filter.
+- The fix worked on the text: exact repeats fell (1-5 per thread, from 3-11), stuffed searches and copied lists were gone, and two unsure product names were asked for again. Thread lines per analyst page stayed about the same (33-48).
+- Strict judges still picked out most thread lines in 7 of 8 answers (220 of 343 thread lines, against 5 of 1,007 other fake lines); five passed only because threads were under a quarter of the fake lines. The reasons given changed: the threads all start within a few weeks of install and come back on a steady monthly rhythm; each visit stands alone, never inside the owner's own mixed sittings; each thread tells a tidy owner's story (buy, set up, fix, next year's model, with years typed); and a few modifiers don't fit the product ("app" on running shoes).
+- A thread item was in the analysts' top five in 6 of 8 answers. In the five failures the owner's items sat at ranks 1-3.
+- Pre-registered: hide at least 6 of 8 (held), mask at least 5 of 8 (missed: 3 of 8), strict failures catching under half the thread lines (missed), no exact repeat of a search other than the thing (held).
+- Decision: the fix makes plans cleaner but does not stop strict judges from finding threads, and masking did not improve. Threads now give themselves away by their shape (synchronized starts, steady rhythm, standalone visits), not their wording. Next: look at the shape.
