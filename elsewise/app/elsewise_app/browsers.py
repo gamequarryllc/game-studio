@@ -52,14 +52,73 @@ class Browser:
                 return [str(path)]
         return None
 
-    def launch_args(self, chrome_ids: Optional[List[str]] = None) -> List[str]:
+    def launch_args(self, chrome_ids: Optional[List[str]] = None, profile: Optional[str] = None) -> List[str]:
         # Chromium browsers open straight onto the extension's own idle page,
         # and the extension adopts that window as its noise window, so the
         # app never opens a window of yours. Firefox gives extensions a random
         # address per install, so it simply starts as usual.
+        # Without a profile Chromium opens the profile used last, which may
+        # be someone else's or one without Elsewise, so name the profile
+        # Elsewise runs in when we know it.
         if self.kind == "chromium" and chrome_ids:
-            return [f"chrome-extension://{chrome_ids[0]}/ui/idle.html"]
+            pre = [f"--profile-directory={profile}"] if profile else []
+            return pre + [f"chrome-extension://{chrome_ids[0]}/ui/idle.html"]
         return []
+
+    def user_data_dir(self, flatpak: bool = False) -> Optional[Path]:
+        """Where this Chromium browser keeps its profiles."""
+        if self.kind != "chromium":
+            return None
+        p = platform()
+        if p == "linux":
+            rel = _LINUX_DATA.get(self.id)
+            if not rel:
+                return None
+            if flatpak and self.flatpak_id:
+                return HOME / ".var" / "app" / self.flatpak_id / "config" / rel
+            return _cfg(rel)
+        if p == "mac":
+            rel = _MAC_DATA.get(self.id)
+            return MAC_SUPPORT / rel if rel else None
+        rel = _WIN_DATA.get(self.id)
+        local = os.environ.get("LOCALAPPDATA")
+        return Path(local) / rel if rel and local else None
+
+
+_LINUX_DATA = {"chrome": "google-chrome", "chromium": "chromium", "brave": "BraveSoftware/Brave-Browser", "edge": "microsoft-edge"}
+_MAC_DATA = {"chrome": "Google/Chrome", "chromium": "Chromium", "brave": "BraveSoftware/Brave-Browser", "edge": "Microsoft Edge"}
+_WIN_DATA = {"chrome": r"Google\Chrome\User Data", "chromium": r"Chromium\User Data", "brave": r"BraveSoftware\Brave-Browser\User Data", "edge": r"Microsoft\Edge\User Data"}
+
+
+def extension_profile(data_dir: Optional[Path], chrome_ids: List[str]) -> Optional[str]:
+    """The profile folder (e.g. "Default", "Profile 2") where Elsewise runs.
+
+    The extension keeps its state in chrome.storage.local, which Chromium
+    stores per profile under "Local Extension Settings/<extension id>". If
+    more than one profile has it, the one written most recently wins. None
+    when nothing is found, and the browser then opens as before.
+    """
+    if not data_dir or not chrome_ids:
+        return None
+    best, best_t = None, -1.0
+    try:
+        profiles = [d for d in data_dir.iterdir() if d.is_dir()]
+    except OSError:
+        return None
+    for prof in profiles:
+        if prof.name in ("Guest Profile", "System Profile"):
+            continue
+        for ext_id in chrome_ids:
+            store = prof / "Local Extension Settings" / ext_id
+            try:
+                if not store.is_dir():
+                    continue
+                t = max([store.stat().st_mtime] + [f.stat().st_mtime for f in store.iterdir()])
+            except OSError:
+                continue
+            if t > best_t:
+                best, best_t = prof.name, t
+    return best
 
 
 def _cfg(*parts: str) -> Path:
@@ -140,7 +199,8 @@ def launch(b: Browser, chrome_ids: Optional[List[str]] = None) -> bool:
         from . import CHROME_EXTENSION_IDS
 
         chrome_ids = CHROME_EXTENSION_IDS
-    args = b.launch_args(chrome_ids)
+    profile = extension_profile(b.user_data_dir(flatpak=cmd[0] == "flatpak"), chrome_ids) if b.kind == "chromium" else None
+    args = b.launch_args(chrome_ids, profile)
     if cmd[0] == "open":  # mac
         cmd = cmd + (["--args"] + args if args else [])
     else:
