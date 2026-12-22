@@ -49,8 +49,8 @@ namespace ShearSize.Play
 
         static readonly Vector3[] LegAt =
         {
-            new Vector3(0.075f, 0.46f, 0.20f), new Vector3(-0.075f, 0.46f, 0.20f),
-            new Vector3(0.075f, 0.46f, -0.20f), new Vector3(-0.075f, 0.46f, -0.20f),
+            new Vector3(0.08f, 0.42f, 0.21f), new Vector3(-0.08f, 0.42f, 0.21f),
+            new Vector3(0.08f, 0.42f, -0.25f), new Vector3(-0.08f, 0.42f, -0.25f),
         };
 
         Dog Spawn(int index)
@@ -143,17 +143,17 @@ namespace ShearSize.Play
             float[] offset = { 0f, 0.35f, 0.55f, 0.85f };
             for (int i = 0; i < 4; i++)
             {
-                float a = resting ? (i < 2 ? -80f : 75f) : swing * Mathf.Sin(d.Phase + offset[i] * 2f * Mathf.PI);
+                float a = resting ? (i < 2 ? -68f : 67f) : swing * Mathf.Sin(d.Phase + offset[i] * 2f * Mathf.PI);
                 d.Legs[i].localRotation = Quaternion.Euler(a, 0f, 0f);
             }
             float bob = d.Speed > 0.1f ? Mathf.Abs(Mathf.Sin(d.Phase)) * 0.06f * run : 0f;
             float pitch = d.Speed > 0.1f ? Mathf.Sin(d.Phase) * 6f * run : 0f;
-            d.Body.localPosition = new Vector3(0f, resting ? -0.36f : bob, 0f);
+            d.Body.localPosition = new Vector3(0f, resting ? -0.20f : bob, 0f);
             d.Body.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
 
-        /// <summary>A standing dog for screenshots (FeelCapture), mid-stride if running.</summary>
-        public static GameObject Display(Transform parent, Vector3 at, Quaternion facing, bool running)
+        /// <summary>A dog for screenshots (FeelCapture): standing, mid-stride if running, or lying down at home.</summary>
+        public static GameObject Display(Transform parent, Vector3 at, Quaternion facing, bool running, bool lying = false)
         {
             var d = Create(parent);
             var dog = new Dog { Root = new GameObject("Sheepdog").transform };
@@ -161,7 +161,7 @@ namespace ShearSize.Play
             dog.Root.position = at; dog.Root.rotation = facing;
             dog.Body = d.Part("Body", d.bodyMesh, dog.Root, Vector3.zero);
             for (int i = 0; i < 4; i++) dog.Legs[i] = d.Part("Leg" + i, d.legMesh, dog.Body, LegAt[i]);
-            dog.Speed = running ? RunSpeed : 0f; dog.Phase = 1.1f; dog.Job = running ? Job.Out : Job.Back;
+            dog.Speed = running ? RunSpeed : 0f; dog.Phase = 1.1f; dog.Job = lying ? Job.Home : running ? Job.Out : Job.Back;
             d.Animate(dog, 0f);
             d.enabled = false;
             return d.gameObject;

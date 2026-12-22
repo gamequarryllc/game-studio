@@ -40,7 +40,6 @@ Shader "ShearSize/Meadow"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
-            #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             TEXTURE2D(_GrassDiff); SAMPLER(sampler_GrassDiff);
@@ -81,7 +80,6 @@ Shader "ShearSize/Meadow"
             {
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
-                float fogFactor : TEXCOORD1;
                 float3 normalWS : TEXCOORD2;
             };
 
@@ -131,7 +129,6 @@ Shader "ShearSize/Meadow"
                 Varyings o;
                 o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
-                o.fogFactor = ComputeFogFactor(o.positionCS.z);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 return o;
             }
@@ -206,7 +203,7 @@ Shader "ShearSize/Meadow"
                 float ndl = saturate(dot(n, L.direction));
                 float3 ambient = SampleSH(float3(0, 1, 0));
                 float3 col = albedo * (L.color * L.shadowAttenuation * ndl * lerp(0.35, 1.0, shade) + ambient * lerp(0.45, 1.0, shade) * yard.y) * lerp(0.6, 1.0, yard.y);
-                col = MixFog(col, i.fogFactor);
+                col = Haze(col, i.positionWS);
                 return half4(col, 1);
             }
             ENDHLSL

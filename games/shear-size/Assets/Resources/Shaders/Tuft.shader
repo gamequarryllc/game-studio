@@ -20,7 +20,6 @@ Shader "ShearSize/Tuft"
             #pragma fragment frag
             #pragma multi_compile_instancing
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
-            #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "FleeceNoise.hlsl"
@@ -37,7 +36,6 @@ Shader "ShearSize/Tuft"
                 float3 normalWS : TEXCOORD1;
                 float3 positionOS : TEXCOORD2;
                 float3 normalOS : TEXCOORD3;
-                float fogFactor : TEXCOORD4;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -52,7 +50,6 @@ Shader "ShearSize/Tuft"
                 o.positionWS = TransformObjectToWorld(v.positionOS.xyz * 1.25);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
-                o.fogFactor = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
 
@@ -72,7 +69,7 @@ Shader "ShearSize/Tuft"
                 float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
                 float open = 0.80 * lerp(0.55, 1.08, smoothstep(0.15, 0.85, d.height));
                 float3 col = FleeceLit(UNITY_ACCESS_INSTANCED_PROP(Props, _BaseColor).rgb * (1.0 + d.tone * 0.12), n, V, L.direction, light, ambient, open);
-                return half4(MixFog(col, i.fogFactor), 1);
+                return half4(Haze(col, i.positionWS), 1);
             }
             ENDHLSL
         }

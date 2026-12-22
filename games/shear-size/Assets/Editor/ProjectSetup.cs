@@ -123,7 +123,7 @@ namespace ShearSize.EditorTools
             urp.supportsHDR = true;
             urp.msaaSampleCount = 4;
             urp.renderScale = 0.9f;
-            urp.shadowDistance = 80f;
+            urp.shadowDistance = 110f; // the evening sun is low and its shadows long
             urp.shadowCascadeCount = 4;
             urp.shadowDepthBias = 1f;
             urp.shadowNormalBias = 1.5f;
@@ -159,7 +159,11 @@ namespace ShearSize.EditorTools
             fleece.SetColor("_DeepColor", new Color(0.50f, 0.50f, 0.485f)); // the dingy patches
             fleece.SetColor("_CutColor", new Color(0.83f, 0.87f, 0.915f));
             ShaderMaterial("FleeceFringe", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/FleeceFringe.shader"));
-            ShaderMaterial("Hoof", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Hoof.shader"));
+            var hoof = ShaderMaterial("Hoof", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Hoof.shader"));
+            hoof.SetColor("_HornColor", new Color(0.030f, 0.023f, 0.018f).gamma); // linear values
+            hoof.SetColor("_StreakColor", new Color(0.115f, 0.084f, 0.055f).gamma);
+            hoof.SetColor("_MudColor", new Color(0.080f, 0.057f, 0.035f).gamma);
+            hoof.SetFloat("_Smoothness", 0.52f);
             ShaderMaterial("Grass", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Grass.shader")).enableInstancing = true;
             ShaderMaterial("Prop", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Prop.shader"));
             // Same shader without the wood grain: the Baa-bots' plastic and the dogs' coats.
@@ -269,7 +273,7 @@ namespace ShearSize.EditorTools
             // Critique v1, P2: a warm early-evening grade.
             tm.mode.Override(TonemappingMode.ACES);
             var bloom = profile.Add<Bloom>(true);
-            bloom.intensity.Override(0.6f);
+            bloom.intensity.Override(0.5f);
             bloom.threshold.Override(1.0f);
             bloom.scatter.Override(0.7f);
             bloom.tint.Override(new Color(1f, 0.93f, 0.82f));
@@ -284,7 +288,7 @@ namespace ShearSize.EditorTools
             smh.shadows.Override(new Vector4(0.94f, 0.95f, 1.06f, 0f));    // shadows a touch blue-violet
             smh.highlights.Override(new Vector4(1.05f, 1.0f, 0.93f, 0f));  // highlights warm
             var vignette = profile.Add<Vignette>(true);
-            vignette.intensity.Override(0.25f);
+            vignette.intensity.Override(0.22f);
             vignette.smoothness.Override(0.45f);
             foreach (var c in profile.components) AssetDatabase.AddObjectToAsset(c, profile);
             EditorUtility.SetDirty(profile);

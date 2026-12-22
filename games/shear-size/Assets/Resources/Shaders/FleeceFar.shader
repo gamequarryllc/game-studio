@@ -40,7 +40,6 @@ Shader "ShearSize/FleeceFar"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
-            #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; };
@@ -49,7 +48,6 @@ Shader "ShearSize/FleeceFar"
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
-                float fogFactor : TEXCOORD2;
             };
 
             #include "FleeceNoise.hlsl"
@@ -61,7 +59,6 @@ Shader "ShearSize/FleeceFar"
                 o.positionWS = Sink(TransformObjectToWorld(v.positionOS.xyz), v.uv.x);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
-                o.fogFactor = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
 
@@ -90,7 +87,7 @@ Shader "ShearSize/FleeceFar"
                 L.shadowAttenuation *= CloudShadow(p);
                 float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
                 float3 col = FleeceLit(albedo, n, V, L.direction, L.color * L.shadowAttenuation, ambient, open);
-                col = MixFog(col, i.fogFactor);
+                col = Haze(col, i.positionWS);
                 return half4(col, 1);
             }
             ENDHLSL

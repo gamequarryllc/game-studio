@@ -97,10 +97,7 @@ namespace ShearSize.Play
             };
             world.Camera.gameObject.AddComponent<AudioListener>();
 
-            // Feel spec 1: start on the meadow beside the basket, facing the left hoof.
-            var start = new Vector3(121f, 0f, 50f);
-            var toHoof = new Vector3(115f - 121f, 0f, 45f - 50f);
-            g.Player.Place(start, Quaternion.LookRotation(toHoof).eulerAngles.y, 10f);
+            g.Player.Place(WorldBuilder.StartFeet, WorldBuilder.StartYaw, WorldBuilder.StartPitch);
             return g;
         }
 
@@ -144,8 +141,7 @@ namespace ShearSize.Play
             World.Field.Regrow();
             Ending.TakeOff();
             Cutter.Carry = 0f;
-            var start = new Vector3(121f, 0f, 50f);
-            Player.Place(start, Quaternion.LookRotation(new Vector3(-6f, 0f, -5f)).eulerAngles.y, 10f);
+            Player.Place(WorldBuilder.StartFeet, WorldBuilder.StartYaw, WorldBuilder.StartPitch);
             World.Field.Follow(Player.Feet, immediate: true);
         }
 
