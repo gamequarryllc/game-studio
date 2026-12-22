@@ -41,7 +41,27 @@ namespace ShearSize.World
         public static bool Filled(float x, float z) { int k = At(x, z); return filled != null && k >= 0 && filled[k] != 0; }
 
         /// <summary>The firm ground a walker stands on, without wool.</summary>
-        static float Floor(float x, float z) => Land.Height(x, z) + SheepShape.Skin(x, z);
+        static float Floor(float x, float z) => Land.Height(x, z) + Skin(x, z);
+
+        // The sheep's own shape is dear to work out and the models ask for it a million times, so
+        // it is worked out once per 40 cm, where it is asked for, and drawn straight in between.
+        const float SkinCell = 0.4f;
+        const int SW = W / 2 + 2, SD = D / 2 + 2;
+        static float[] skins; // 1 more than the skin; 0 is not worked out yet
+        static float SkinAt(int i, int j)
+        {
+            float s = skins[j * SW + i];
+            if (s == 0f) skins[j * SW + i] = s = 1f + SheepShape.Skin(X0 + i * SkinCell, Z0 + j * SkinCell);
+            return s - 1f;
+        }
+        static float Skin(float x, float z)
+        {
+            skins ??= new float[SW * SD];
+            float u = (x - X0) / SkinCell, v = (z - Z0) / SkinCell;
+            if (!(u >= 0f && v >= 0f && u < SW - 1 && v < SD - 1)) return SheepShape.Skin(x, z);
+            int i = (int)u, j = (int)v; u -= i; v -= j;
+            return Mathf.Lerp(Mathf.Lerp(SkinAt(i, j), SkinAt(i + 1, j), u), Mathf.Lerp(SkinAt(i, j + 1), SkinAt(i + 1, j + 1), u), v);
+        }
 
         /// <summary>Marks what a model fills between knee and head height above the ground under it.</summary>
         public static void Add(Mesh mesh, Matrix4x4 place, Layer layer = Layer.Fixed)
