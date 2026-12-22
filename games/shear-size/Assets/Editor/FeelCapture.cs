@@ -18,7 +18,20 @@ namespace ShearSize.EditorTools
     /// </summary>
     public static class FeelCapture
     {
-        const int W = 1560, H = 720; // 19.5:9
+        static int W = 1560, H = 720; // 19.5:9
+        // App Store 6.9-inch iPhone, landscape. Store frames are clean (no HUD); captions are added later.
+        const int StoreW = 2868, StoreH = 1320;
+
+        static void Store(WorldBuilder world, string dir, string name, Vector3 eye, Vector3 target)
+        {
+            int w = W, h = H;
+            W = StoreW; H = StoreH;
+            var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 1 };
+            Shot(world, rt, dir, null, eye, target); // warm-up at the new size
+            Shot(world, rt, dir, "store-" + name, eye, target, 95);
+            rt.Release(); Object.DestroyImmediate(rt);
+            W = w; H = h;
+        }
 
         public static void Run()
         {
@@ -82,8 +95,12 @@ namespace ShearSize.EditorTools
             // The nail scissors in view, stooped over fresh wool.
             var tool = ShearSize.Play.ToolView.Create(cam.transform, Resources.Load<Material>("Materials/Steel"));
             Shot(world, rt, dir, "10-tool", new Vector3(118.2f, 1.0f, 50.6f), new Vector3(116.4f, 0.3f, 48.9f));
+            // Store 1: nail scissors at the hoof, the leg rising out of frame.
+            Store(world, dir, "1-scissors", new Vector3(118.6f, 1.25f, 51.2f), new Vector3(114.5f, 1.4f, 47.6f));
             tool.ShowTool(3);
             Shot(world, rt, dir, "10b-clippers", new Vector3(118.2f, 1.0f, 50.6f), new Vector3(116.4f, 0.3f, 48.9f));
+            // Store 2: clippers in hand at the end of the stripe along the foreleg.
+            Store(world, dir, "2-stripe", new Vector3(107.2f, top + 1.5f, 45.6f), new Vector3(99f, top - 0.6f, 45f));
             // The big tools, standing on the wool beside the stripe.
             string[] big = { "10c-trimmer", "10d-mower", "10e-rideon", "10f-combine" };
             var eye = new Vector3(109.5f, top + 1.65f, 47.5f); var at = new Vector3(101f, top - 0.5f, 44f);
@@ -93,6 +110,7 @@ namespace ShearSize.EditorTools
                 tool.ShowTool(4 + k);
                 tool.PlaceVehicle();
                 Shot(world, rt, dir, big[k], eye, at);
+                if (k == 2) Store(world, dir, "3-rideon", eye, at);
             }
             Object.DestroyImmediate(tool.gameObject);
 
@@ -108,12 +126,14 @@ namespace ShearSize.EditorTools
             var factory = ShearSize.Play.Factory.Create(world.transform); factory.State = late;
             factory.SendMessage("Update");
             Shot(world, rt, dir, "13-factory", new Vector3(60f, 30f, 40f), new Vector3(10f, 6f, 90f));
+            Store(world, dir, "4-factory", new Vector3(60f, 30f, 40f), new Vector3(10f, 6f, 90f));
             Object.DestroyImmediate(factory.gameObject);
 
             // The ending: the giant sweater on the sheep, from the overview the camera pulls back to.
             var sweater = ShearSize.Play.Ending.BuildSweater(world.transform);
             Shot(world, rt, dir, "14-sweater", ShearSize.Play.Ending.OverviewEye, ShearSize.Play.Ending.OverviewAt);
             Shot(world, rt, dir, "14b-sweater-near", new Vector3(70f, 52f, 70f), new Vector3(30f, 30f, 20f));
+            Store(world, dir, "5-sweater", ShearSize.Play.Ending.OverviewEye, ShearSize.Play.Ending.OverviewAt);
             Object.DestroyImmediate(sweater.gameObject);
 
             // The camp once the baler is built: basket, box press and the wool truck.
@@ -160,7 +180,7 @@ namespace ShearSize.EditorTools
             Object.DestroyImmediate(world.gameObject);
         }
 
-        static void Shot(WorldBuilder world, RenderTexture rt, string dir, string name, Vector3 eye, Vector3 target)
+        static void Shot(WorldBuilder world, RenderTexture rt, string dir, string name, Vector3 eye, Vector3 target, int quality = 88)
         {
             var cam = world.Camera;
             cam.transform.position = eye;
@@ -180,7 +200,7 @@ namespace ShearSize.EditorTools
             tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
             tex.Apply();
             RenderTexture.active = prev;
-            if (name != null) File.WriteAllBytes(Path.Combine(dir, name + ".jpg"), tex.EncodeToJPG(88));
+            if (name != null) File.WriteAllBytes(Path.Combine(dir, name + ".jpg"), tex.EncodeToJPG(quality));
             Object.DestroyImmediate(tex);
             if (name != null) Debug.Log("[capture] " + name);
         }
