@@ -33,7 +33,8 @@ first-person, realistic hands-on incremental for newer iPhones.
   `bot-timeline.txt` to the `shear-size-shots` branch under `feel/`.
 - A push cancels the running build (one concurrency group), so let a run reach
   "Publish the screenshots" before pushing again.
-- Saves: `Play/SaveGame.cs`, gzip binary with a version number; bump it and keep
+- Saves: `Play/SaveGame.cs`, binary with a version number; the fleece in it is packed tile by
+  tile (`Wool/CutPack.cs`) on another thread. Bump the version and keep
   reading older versions when the state changes.
 - Mock ads and purchases: `UI/Monetization.cs` behind `IAds` / `IStore`; offer
   rules in `Economy/Offers.cs` (opt-in only, daily caps, nothing before 3 minutes).
