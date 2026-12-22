@@ -549,6 +549,7 @@ namespace ShearSize.World
             // down on, a stepladder against the hoof, and a flock of ordinary sheep.
             Model("Fence", drape: true); Model("Ladder"); Model("Trees", "Tree", drape: true);
             CampDressing.Build(transform); // the shepherd's camp and its oak (campdressing.py, trees.py)
+            Scenery.Build(transform); // walls, hedge, bridge, rocks and what grows on the land (scenery.py)
             var horns = Model("Horns"); // horns.py: the breed's spiral horns at the poll
             if (horns != null)
             {

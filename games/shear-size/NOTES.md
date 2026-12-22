@@ -39,6 +39,10 @@ first-person, realistic hands-on incremental for newer iPhones.
   as the canvas speckle, which is expected). Timber gets its grain, worn edges, end grain and
   moss from `Kit.plank` and `Kit.batten`. The woolsacks are their own mesh (`CampSacks`) so
   that `Prop.shader` can weave them (`_Weave`); their wool is in `CampSoft`.
+- What stands on the land (walls, hedge, fence, gate, bridge, rocks, gorse, reeds, trees) is
+  `scenery.py` (`Scenery.bytes`, many models in one file; `~` is the far version, `+` the
+  leaves), its leaf pictures `leaves.py` (`Leaves.png`). `World/Scenery.cs` lays it along
+  `Land.Edges` at start-up. `scenery.py` reads the picture places from `leaves.py`: rebuild both.
 - The wool lorry is `lorry.py` (`Truck.bytes`) with `Lorry.shader`. Vertex alpha is what the
   surface is (paint, iron, chrome, rubber, glass, timber, hessian) and how worn, the normal's
   length is baked occlusion, and the shader adds chips, rust, dust, mud and what shows through
@@ -58,6 +62,16 @@ first-person, realistic hands-on incremental for newer iPhones.
   `bot-timeline.txt` to the `shear-size-shots` branch under `feel/`.
 - A push cancels the running build (one concurrency group), so let a run reach
   "Publish the screenshots" before pushing again.
+- The land is `World/Land.cs`: one grid of heights that the ground mesh, the grass, the lane, the
+  water and every walker read, so nothing can float or sink. It is level (within 2 cm) under the sheep,
+  camp, lorry and mill; build new things there or add a pad to `Land.FromLevel`. `Land.Edges` are the
+  lines you cannot cross and what stands on each; keep a visible wall, hedge or fence on every one.
+- What you bump into is `World/Solids.cs`: models mark the 20 cm squares they fill between knee and
+  head height, so a remodelled prop needs no new collider. List new solid models in
+  `WorldBuilder.SolidModels`. `LandTests` checks that nobody gets out, that everything that matters
+  can be reached, and that no more than 2% of any part's wool is out of reach.
+- There is no wool under the big head (`SheepShape.PastHead`), since the head is solid. After changing
+  the wool's shape run `BodyPartsBake.Run` and update `GameState.TotalWool`.
 - Sound effects are synthesised at start-up in `Play/SoundKit.cs`. The music, the breeze and the
   far birds are rendered beforehand by `tools/audio` (numpy in Blender's Python) into
   `Resources/Audio/*.ogg` and played by `Play/Music.cs`. All of it is our own, nothing to license.

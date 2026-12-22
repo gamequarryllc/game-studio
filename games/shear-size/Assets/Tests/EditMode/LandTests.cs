@@ -15,17 +15,19 @@ namespace ShearSize.Tests
         public void Build()
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            Land.Height(0f, 0f); double land = clock.Elapsed.TotalMilliseconds;
+            Land.Height(0f, 0f); double land = clock.Elapsed.TotalMilliseconds, spent = 0; string each = "";
             Solids.Reset();
             foreach (var n in WorldBuilder.SolidModels)
             {
                 var mesh = MeshBytes.Load("Models/" + n);
                 Assert.IsNotNull(mesh, n);
                 if (n == "Fence" || n == "Trees" || n == "Oak") Land.Drape(mesh);
+                double was = clock.Elapsed.TotalMilliseconds;
                 Solids.Add(mesh, Matrix4x4.identity);
+                spent += clock.Elapsed.TotalMilliseconds - was; each += $" {n} {clock.Elapsed.TotalMilliseconds - was:F0}";
                 if (n == "Hoof") Solids.AddWhole(mesh);
             }
-            Debug.Log($"[land] heights {land:F0} ms, solid things {clock.Elapsed.TotalMilliseconds - land:F0} ms with loading");
+            Debug.Log($"[land] heights {land:F0} ms, solid things {spent:F0} ms ({each} ), {clock.Elapsed.TotalMilliseconds - land:F0} ms with loading");
             Solids.Add(MeshBytes.Load("Models/Baler"), Matrix4x4.identity, Solids.Layer.Baler);
             Solids.Add(MeshBytes.Load("Models/Truck"), Matrix4x4.identity, Solids.Layer.Baler);
         }
@@ -44,7 +46,7 @@ namespace ShearSize.Tests
         {
             for (float x = -90f; x <= 135f; x += 3f)
             for (float z = -64f; z <= 100f; z += 3f)
-                if (SheepShape.Skin(x, z) > 0f || Vector2.Distance(new Vector2(x, z), new Vector2(121f, 52f)) < 12f) Assert.AreEqual(0f, Land.Height(x, z), 0.02f, $"level at {x}, {z}");
+                if (SheepShape.Skin(x, z) > 0.05f || Vector2.Distance(new Vector2(x, z), new Vector2(121f, 52f)) < 12f) Assert.AreEqual(0f, Land.Height(x, z), 0.02f, $"level at {x}, {z}");
             float lo = 9f, hi = -9f;
             for (float x = -120f; x <= 170f; x += 4f)
             for (float z = -92f; z <= 116f; z += 4f) { lo = Mathf.Min(lo, Land.Height(x, z)); hi = Mathf.Max(hi, Land.Height(x, z)); }

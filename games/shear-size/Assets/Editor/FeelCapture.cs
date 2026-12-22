@@ -332,6 +332,45 @@ namespace ShearSize.EditorTools
                 Object.DestroyImmediate(sweater.gameObject);
             }
 
+            // What stands on the land (World/Scenery.cs), from where a walker sees it.
+            float Eye(float x, float z) => Mathf.Max(Land.Height(x, z), 0f) + 1.65f;
+            Vector3 Stand(float x, float z) => new Vector3(x, Eye(x, z), z);
+            Vector3 Spot(float x, float z, float up = 0.7f) => new Vector3(x, Land.Height(x, z) + up, z);
+            log.AppendLine($"scenery: {Scenery.Milliseconds:F0} ms, {Scenery.NearTriangles} near and {Scenery.FarTriangles} far triangles in all; {Scenery.Timing}");
+            foreach (var (name, eye0, at0) in new[] { ("start", StartEye, StartAt), ("east", Stand(150f, 60f), Spot(190f, 66f, 3f)), ("north-west", Stand(-30f, 112f), Spot(-42f, 118f, 0.8f)), ("south-west", Stand(-100f, -70f), Spot(-106f, -79f)), ("from above", new Vector3(120f, 75f, -150f), new Vector3(20f, 0f, 20f)) })
+            {
+                cam.transform.position = eye0; cam.transform.LookAt(at0); cam.aspect = W / (float)H;
+                var planes = GeometryUtility.CalculateFrustumPlanes(cam); int draws = 0; long triangles = 0;
+                foreach (var r in GameObject.Find("Scenery").GetComponentsInChildren<MeshRenderer>())
+                {
+                    if (r.shadowCastingMode == ShadowCastingMode.ShadowsOnly || !GeometryUtility.TestPlanesAABB(planes, r.bounds)) continue;
+                    var lod = r.GetComponentInParent<LODGroup>();
+                    if (lod != null && (Vector3.Distance(lod.transform.TransformPoint(lod.localReferencePoint), eye0) < Scenery.NearTo) == r.name.StartsWith("Far")) continue;
+                    draws++; triangles += r.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0) / 3;
+                }
+                log.AppendLine($"scenery in view, {name}: {draws} draws, {triangles} triangles");
+            }
+            var stile = Scenery.Placed.Find(q => q.name == "stile").at; var before = stile - stile.normalized * 4f; // the farm is round the origin
+            var track = new Vector4(before.x, before.y, stile.x, stile.y);
+            Shot(world, rt, dir, "20-wall", Stand(-30f, 112f), Spot(-42f, 118f, 0.8f));
+            Shot(world, rt, dir, "20-wall-close", Stand(40f, 121.8f), Spot(38.4f, 125f, 0.6f));
+            Shot(world, rt, dir, "20b-hedge", Stand(60f, -86f), Spot(48f, -95f, 1f));
+            Shot(world, rt, dir, "20b-hedge-close", Stand(-30f, -91.4f), Spot(-31.2f, -94.8f, 1.1f));
+            Shot(world, rt, dir, "20c-bridge-gate", Stand(171f, 67f), Spot(184f, 63f, 0.9f));
+            Shot(world, rt, dir, "20c-gate", Stand(176.9f, 63.4f), Spot(180.6f, 64.2f, 0.75f));
+            Shot(world, rt, dir, "20c-bridge", new Vector3(180.2f, 1.7f, 50f), new Vector3(189f, 0.1f, 64f));
+            Shot(world, rt, dir, "20d-rocks", Stand(-108f, 53f), Spot(-116f, 60f, 1.2f));
+            Shot(world, rt, dir, "20d-rocks-far", Stand(-92f, 20f), Spot(-116f, 60f, 1f));
+            Shot(world, rt, dir, "20e-pond", Stand(145.5f, -47f), Spot(157f, -62f, 0f));
+            Shot(world, rt, dir, "20d-stones", new Vector3(98f, Land.Height(98f, -84f) + 1.65f, -84f), Spot(92f, -90f, 0.4f));
+            Shot(world, rt, dir, "20d-stile", Stand(track.x, track.y), Spot(track.z, track.w, 0.8f));
+            Shot(world, rt, dir, "20e-brook", Stand(180f, 20f), Spot(188f, -4f, 0f));
+            Shot(world, rt, dir, "20f-gorse", Stand(-100f, -70f), Spot(-106f, -79f, 0.6f));
+            Shot(world, rt, dir, "20g-whole-farm-from-above", new Vector3(120f, 75f, -150f), new Vector3(20f, 0f, 20f));
+            Shot(world, rt, dir, "20g-from-the-sheep", new Vector3(-20f, 38f, 0f), new Vector3(-120f, 5f, 60f));
+            Shot(world, rt, dir, "20h-camp-east", Stand(150f, 60f), Spot(190f, 66f, 3f));
+            Shot(world, rt, dir, "20h-north", Stand(100f, 108f), Spot(60f, 160f, 4f));
+
             // The camp once the baler is built: basket, box press and the wool truck.
             var camp = new GameObject("Camp");
             foreach (var n in new[] { "Baler", "Truck" })
@@ -546,7 +585,7 @@ namespace ShearSize.EditorTools
 
         static void Shot(WorldBuilder world, RenderTexture rt, string dir, string name, Vector3 eye, Vector3 target, int quality = 88)
         {
-            if (Only != null && !(name != null && System.Array.Exists(Only, o => name.StartsWith(o)))) return;
+            if (Only != null && name != null && !System.Array.Exists(Only, o => name.StartsWith(o))) return; // the warm-up frame has no name
             var cam = world.Camera;
             cam.transform.position = eye;
             cam.transform.LookAt(target);
