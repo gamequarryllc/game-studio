@@ -203,5 +203,8 @@ def main():
     for name, x in pasture.sounds().items():
         if want and name not in want and "pasture" not in want: continue
         write(x, f"{out}/{name}.wav"); write(x, f"{out}/{name}.ogg", 48)
+    if not want or "snore" in want:
+        import snore
+        x = snore.snore(); write(x, f"{out}/snore.wav"); write(x, f"{out}/snore.ogg", 48)
 
 if __name__ == "__main__": main()
