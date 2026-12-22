@@ -425,7 +425,9 @@ namespace ShearSize.EditorTools
             cam.transform.LookAt(target);
             // As in play, the fine grid follows the player (the eye); the near rings sit where they look.
             world.Field.Follow(eye, immediate: true);
-            world.View.Focus(target);
+            // As in play, the fine wool lies round the feet of whoever stands there; from the air, round what is looked at.
+            float under = world.Field.Contains(eye.x, eye.z) ? world.Field.SurfaceHeight(eye.x, eye.z) : 0f;
+            world.View.Focus(eye.y - under < 3f ? eye : target);
             cam.aspect = (float)W / H;
             var grass = Object.FindFirstObjectByType<Grass>();
             if (grass != null) grass.Draw();

@@ -73,18 +73,27 @@ Shader "ShearSize/FleeceFar"
                 float3 w = FleeceWeights(n0);
                 FleeceDetail locks = (FleeceDetail)0;
                 float3 dx = ddx(p), dy = ddy(p);
-                [branch] if (dist < 30.0) locks = FleeceSample(p, dx, dy, w, FLEECE_TILE);
+                float3 V = normalize(GetWorldSpaceViewDir(p));
+                [branch] if (dist < 60.0) locks = FleeceLocks(p, dx, dy, w, n0, V, dist, i.slow);
                 float tone;
                 float open = FleeceSurface(p, dx, dy, n, dist, w, locks, i.slow, tone);
                 float3 albedo = FleeceColor(i.slow, tone);
                 // Shorn ground: clean short wool, smooth, bright, with a shaded edge where the uncut wool stands over it.
-                float cut = ShornAt(p).g;
-                float fresh = smoothstep(0.08, 0.5, cut);
-                albedo = lerp(albedo, _FleeceCutG.rgb * (1.0 + tone * 0.4), fresh);
+                // The map is coarse, so the wool itself breaks up its edge: whole clumps stand or are gone.
+                float fresh = 0.0, wall = 0.0;
+                [branch] if (max(ShornAt(p).g, max(ShornAt(p + float3(1.5, 0, 1.5)).g, ShornAt(p - float3(1.5, 0, 1.5)).g)) > 0.0)
+                {
+                    float3 q = p + (float3(FleeceNoise3(p * 0.9), 0.5, FleeceNoise3(p * 0.9 + 17.0)) - 0.5) * 1.1;
+                    float torn = (FleeceNoise3(p * 2.6 + 5.0) - 0.5) * 0.6 + (locks.height - 0.5) * 0.35 * step(dist, 60.0);
+                    float cut = max(ShornAt(q).g, max(ShornAt(q + float3(0.5, 0, 0.5)).g, ShornAt(q - float3(0.5, 0, 0.5)).g)); // a stripe is thin from here
+                    fresh = smoothstep(0.16, 0.50, cut + torn * saturate(cut * 6.0));
+                    float3 sun = GetMainLight().direction;
+                    wall = saturate(cut - ShornAt(q + float3(sun.x, 0, sun.z) * 1.6).g) * fresh; // the uncut wool shades the floor
+                }
+                albedo = lerp(albedo, _FleeceCutG.rgb * float3(1.0, 0.955, 0.87) * (1.0 + tone * 0.4), fresh);
                 n = normalize(lerp(n, n0, fresh * 0.6));
-                open = lerp(open * FleeceShade(p), 0.66 * lerp(0.86, 1.06, saturate(open)), fresh) * (1.0 - 0.5 * fresh * (1.0 - fresh));
+                open = lerp(open * FleeceShade(p), 0.84 * lerp(0.86, 1.06, saturate(open)), fresh) * (1.0 - 0.8 * fresh * (1.0 - fresh)) * (1.0 - 0.45 * wall);
 
-                float3 V = normalize(GetWorldSpaceViewDir(p));
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
                 L.shadowAttenuation *= CloudShadow(p);
                 float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);

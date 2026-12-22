@@ -57,6 +57,25 @@ float FleeceShade(float3 p)
     return SAMPLE_TEXTURE2D_LOD(_FleeceShade, sampler_FleeceShade, (p.xz - _FleeceShadeRect.xy) * _FleeceShadeRect.zw, 0).r;
 }
 
+// The locks where there are no shells: the same pattern, given depth by looking a little way
+// down between the locks, and swelling with distance so a clump never shrinks to grain.
+#define FLEECE_FAR_TILE 1.7
+FleeceDetail FleeceDeep(float3 p, float3 dx, float3 dy, float3 w, float3 n, float3 V, float tile, float depth)
+{
+    float3 along = (V - n * dot(n, V)) / max(dot(n, V), 0.35);
+    float h = FleeceSample(p, dx, dy, w, tile).height;
+    return FleeceSample(p - along * (1.0 - h) * depth, dx, dy, w, tile);
+}
+FleeceDetail FleeceLocks(float3 p, float3 dx, float3 dy, float3 w, float3 n, float3 V, float dist, float4 slow)
+{
+    float c = smoothstep(5.0, 16.0, dist);
+    FleeceDetail a = (FleeceDetail)0, b = (FleeceDetail)0;
+    [branch] if (c < 1.0) a = FleeceDeep(p, dx, dy, w, n, V, FLEECE_TILE, 0.05);
+    [branch] if (c > 0.0) b = FleeceDeep(p + 0.29 + slow.xyz * 0.6, dx, dy, w, n, V, FLEECE_FAR_TILE, 0.11);
+    a.slope = lerp(a.slope, b.slope, c); a.height = lerp(a.height, b.height, c); a.tone = lerp(a.tone, b.tone, c);
+    return a;
+}
+
 // The two things about the fleece that change only over metres. The vertex shaders work them out,
 // since a pixel's share of five noises cost more than the rest of the wool. `slow` below is this:
 // xyz how far the tufts are pushed about (up to 2 m, so the tile never lines up in rows), w the broad patches.
@@ -73,13 +92,14 @@ float FleeceSurface(float3 p, float3 dx, float3 dy, inout float3 n, float dist, 
 {
     float3 q = p + slow.xyz;
     FleeceDetail tufts = FleeceSample(q + 0.13, dx * 1.6, dy * 1.6, w, 3.1);
-    float near = 1.0 - smoothstep(9.0, 30.0, dist);
+    float near = 1.0 - smoothstep(24.0, 60.0, dist), away = smoothstep(1.3, 3.6, dist) * near;
     float mid = 1.0 - 0.6 * smoothstep(60.0, 220.0, dist);
-    float3 g = locks.slope * 0.42 * near + tufts.slope * 0.58 * mid;
+    float3 g = locks.slope * lerp(0.42, 0.62, away) * near + tufts.slope * lerp(0.58, 0.24, away) * mid; // big swirls alone look like stucco
     g -= n * dot(g, n);
     n = normalize(n - g);
     float open = lerp(1.0, lerp(0.68, 1.06, smoothstep(0.10, 0.80, locks.height)), near * 0.9);
-    open *= lerp(0.74, 1.10, smoothstep(0.15, 0.80, tufts.height));
+    open *= lerp(1.0, lerp(0.62, 1.16, smoothstep(0.15, 0.75, locks.height)), away); // dark partings, bright tips
+    open *= lerp(lerp(0.74, 0.86, away), 1.10, smoothstep(0.15, 0.80, tufts.height));
     tone = locks.tone * 0.16 * near + tufts.tone * 0.10 * mid;
     return open;
 }
