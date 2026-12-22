@@ -1,8 +1,10 @@
 // The sheepdogs' coat (tools/blender/dog.py): locks of hair over a skin, lit along the hair.
 // Vertex colour rgb = albedo (sRGB), a = place along a lock (0 root .. 0.8 tip, 1 = wet: eye, nose).
 // uv0 = standing position and the place across a lock (1 on the bare skin); tangent = lie of the hair.
+// _Brown (per dog, Dogs.cs) turns the black hair toward liver brown.
 Shader "ShearSize/Coat"
 {
+    Properties { _Brown ("Brown instead of black", Range(0, 1)) = 0 }
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Opaque" "Queue" = "Geometry" }
@@ -21,6 +23,10 @@ Shader "ShearSize/Coat"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "FleeceNoise.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+                float _Brown;
+            CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 tangentOS : TANGENT; float4 color : COLOR; float4 rest : TEXCOORD0; };
             struct Varyings
@@ -52,6 +58,8 @@ Shader "ShearSize/Coat"
                 float wet = step(0.93, i.color.a), along = i.color.a;
                 float close = 1.0 - smoothstep(2.0, 7.0, distance(p, _WorldSpaceCameraPos));
                 float3 albedo = pow(saturate(i.color.rgb), 2.2);
+                float black = (1.0 - smoothstep(0.03, 0.15, albedo.g)) * (1.0 - wet);
+                albedo += _Brown * black * float3(0.055, 0.022, 0.008);
 
                 // Single hairs: fine lines along the lock, gone before they shimmer.
                 float skin = step(0.9, i.rest.w);
@@ -93,6 +101,9 @@ Shader "ShearSize/Coat"
             #pragma fragment fragShadow
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+            CBUFFER_START(UnityPerMaterial)
+                float _Brown;
+            CBUFFER_END
             float3 _LightDirection;
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
             float4 vertShadow(Attributes v) : SV_POSITION

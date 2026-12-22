@@ -193,8 +193,8 @@ namespace ShearSize.EditorTools
 
             // A sheepdog running out across the meadow, and one standing by the basket.
             var dogA = ShearSize.Play.Dogs.Display(world.transform, new Vector3(119.2f, 0f, 48.6f), Quaternion.LookRotation(new Vector3(-1f, 0f, 0.3f)), true);
-            var dogB = ShearSize.Play.Dogs.Display(world.transform, new Vector3(120.0f, 0f, 47.2f), Quaternion.LookRotation(new Vector3(0.4f, 0f, 1f)), false);
-            Shot(world, rt, dir, "12-dogs", new Vector3(121.5f, 1.65f, 50.5f), new Vector3(119.5f, 0.4f, 47.8f));
+            var dogB = ShearSize.Play.Dogs.Display(world.transform, new Vector3(120.0f, 0f, 47.2f), Quaternion.LookRotation(new Vector3(0.4f, 0f, 1f)), false, false, 1.1f, 1);
+            Shot(world, rt, dir, "12-dogs", new Vector3(122.3f, 1.35f, 48.6f), new Vector3(119.4f, 0.35f, 47.8f));
             Object.DestroyImmediate(dogA); Object.DestroyImmediate(dogB);
             // The three poses close up, side on, on the bare earth by the basket: running, standing, lying down.
             var poses = new List<GameObject>();
@@ -219,11 +219,17 @@ namespace ShearSize.EditorTools
             Shot(world, rt, dir, "12b-dog-poses", new Vector3(118.4f, 0.95f, 55.9f), new Vector3(118.4f, 0.28f, 53.4f));
             Shot(world, rt, dir, "12c-dog-close", new Vector3(118.75f, 0.72f, 54.75f), new Vector3(118.35f, 0.42f, 53.4f));
             foreach (var pose in poses) Object.DestroyImmediate(pose);
-            // The gallop, frame by frame.
+            // The pack at a gallop, each dog as the game dresses it and somewhere else in its stride:
+            // how far along, how far behind the front rank, heading, phase.
             poses.Clear();
-            for (int k = 0; k < 6; k++)
-                poses.Add(ShearSize.Play.Dogs.Display(world.transform, new Vector3(121.3f - k * 1.2f, 0f, 53.4f), Quaternion.LookRotation(new Vector3(1f, 0f, 0f)), true, false, k * Mathf.PI / 3f));
-            Shot(world, rt, dir, "12d-dog-gallop", new Vector3(118.3f, 0.9f, 57.4f), new Vector3(118.3f, 0.3f, 53.4f));
+            var pack = new[]
+            {
+                new Vector4(121.05f, 60.65f, 2f, 1.1f), new Vector4(119.75f, 59.55f, -5f, 3.9f), new Vector4(118.45f, 61.35f, 4f, 5.6f),
+                new Vector4(116.55f, 60.15f, -3f, 2.4f), new Vector4(115.25f, 61.15f, 6f, 0.2f),
+            };
+            for (int k = 0; k < pack.Length; k++)
+                poses.Add(ShearSize.Play.Dogs.Display(world.transform, new Vector3(pack[k].x, 0f, pack[k].y), Quaternion.Euler(0f, 90f + pack[k].z, 0f), true, false, pack[k].w, k));
+            Shot(world, rt, dir, "12d-dog-gallop", new Vector3(118.0f, 0.9f, 64.7f), new Vector3(118.1f, 0.35f, 60.5f));
             foreach (var pose in poses) Object.DestroyImmediate(pose);
 
             // The factory ring and a chute, as if bought, seen from the shoulder.
