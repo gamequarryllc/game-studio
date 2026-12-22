@@ -52,6 +52,9 @@ Shader "ShearSize/Tool"
                 return o;
             }
 
+            // The evening sun and exposure lift colours by over a stop: full-strength red came out coral.
+            #define PAINT_EXPOSURE 0.42
+
             half4 frag(Varyings i) : SV_Target
             {
                 // Paint is where the plastic and brass masks overlap, so models that use only
@@ -62,7 +65,7 @@ Shader "ShearSize/Tool"
                 float3 V = normalize(GetWorldSpaceViewDir(i.positionWS));
                 // Brushing along the blade (object z), a few hundred lines per 10 cm.
                 float brush = FleeceNoise3(i.positionOS * float3(900.0, 900.0, 18.0));
-                float3 base = steel * float3(0.62, 0.63, 0.65) + plastic * float3(0.025, 0.025, 0.028) + brass * float3(0.78, 0.58, 0.28) + paint * _Paint.rgb;
+                float3 base = steel * float3(0.62, 0.63, 0.65) + plastic * float3(0.025, 0.025, 0.028) + brass * float3(0.78, 0.58, 0.28) + paint * _Paint.rgb * PAINT_EXPOSURE;
                 float metal = saturate(steel + brass);
                 float rough = lerp(lerp(0.62, 0.45, paint), lerp(0.32, 0.18, edge), metal) + (brush - 0.5) * 0.12 * metal + _Wear * 0.1;
                 rough = saturate(rough);
@@ -81,7 +84,7 @@ Shader "ShearSize/Tool"
                 // Held low, steel mirrors meadow and wool as much as sky: keep the sky's blue in check.
                 float envLum = dot(env, float3(0.3, 0.59, 0.11));
                 env = lerp(envLum * float3(0.95, 0.93, 0.88), env, 0.35) * F;
-                float3 col = diffuse + min(spec, 6.0) + env * lerp(0.6, 1.0, metal);
+                float3 col = diffuse + min(spec, 6.0) + env * lerp(0.6, 1.7, metal); // steel lifted so blades stand out from the grass
 
                 // Clear coat over the paint: a second, tight dielectric lobe and a faint sky mirror.
                 float coat = paint * _Coat;
