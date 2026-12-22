@@ -160,3 +160,24 @@ test('app threads: a due thread takes the sitting with its next searches and lea
   assert.deepEqual(p, before);
   assert.equal(threadVisit({ threads: [{ ...th, next: now + 1000 }] }, p, data, {}, now, 10, null), null); // not due yet
 });
+
+test('round 74 knob: with byTier the tier shares apply to the tiers, not to each topic', () => {
+  assert.equal(THREAD_TOPICS.byTier, false);
+  const userTopics = ['programming'];
+  const tiers = topicTiers(data.topics, userTopics);
+  const share = () => {
+    const rng = makeRng(21);
+    let near = 0;
+    for (let k = 0; k < 2000; k++) near += tiers.get(threadTopic(data, rng, { userTopics, blocked }).id) === 'near' ? 1 : 0;
+    return near / 2000;
+  };
+  const bySize = share();
+  THREAD_TOPICS.byTier = true;
+  try {
+    const byTier = share();
+    assert.ok(Math.abs(byTier - 0.5) < 0.05, `byTier ${byTier}`);
+    assert.ok(bySize < 0.4, `by topic ${bySize}`); // 17 near against 40 medium topics for this user
+  } finally {
+    THREAD_TOPICS.byTier = false;
+  }
+});

@@ -441,7 +441,12 @@ export function threadTopic(data, rng, { userTopics = [], blocked = [], ageBand,
   const tiers = topicTiers(data.topics, userTopics);
   const pool = data.topics.filter((t) => ['near', 'medium'].includes(tiers.get(t.id)) && eligible(t, ageBand) && !itemBlocked(t, blocked) && !avoid.includes(t.id));
   const owned = pool.filter(ownedThing);
-  return rng.weighted(owned.length ? owned : pool, (t) => ALT_SELF.tierShare[tiers.get(t.id)]) || null;
+  const from = owned.length ? owned : pool;
+  // THREAD_TOPICS.byTier (round 74 knob, research): the tier shares apply to
+  // the tiers, as for personas' interests, not to each topic, so a tier with
+  // many topics no longer wins by its size.
+  const size = (tier) => from.filter((t) => tiers.get(t.id) === tier).length;
+  return rng.weighted(from, (t) => ALT_SELF.tierShare[tiers.get(t.id)] / (THREAD_TOPICS.byTier ? size(tiers.get(t.id)) : 1)) || null;
 }
 
 /**
@@ -459,6 +464,7 @@ export function threadTopic(data, rng, { userTopics = [], blocked = [], ageBand,
 export const THREAD_TOPICS = {
   areas: ['tech', 'cars', 'making', 'home', 'outdoors', 'pets', 'crafts'], mediaAreas: ['media', 'music'], handsOn: ['tech', 'making'],
   not: ['apartment-hunting', 'tech-careers', 'startups', 'online-courses', 'remote-work', 'parenting', 'hosting', 'interior-design', 'road-trips', 'formula-1', 'car-culture'],
+  byTier: false,
 };
 export function ownedThing(t) {
   const a = t.areas || [];

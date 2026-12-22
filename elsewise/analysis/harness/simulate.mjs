@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
-import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob, ACCOUNTS, leaveAccounts, takeAccounts, LASTING, leaveInterest, takeInterest, AFTER, oneJobFor, CONCENTRATE, OWN_ONCE } from '../../extension/engine/personas.js';
+import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob, ACCOUNTS, leaveAccounts, takeAccounts, LASTING, leaveInterest, takeInterest, AFTER, oneJobFor, CONCENTRATE, OWN_ONCE, THREAD_TOPICS } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
 import { planDay, planSession, ownedThreads, FOCUS, HOUR_FIT, ARC, RETURNS, FLATTEN, THREADS, styleHours } from '../../extension/engine/planner.js';
 import { countSitting } from '../../extension/engine/written.js';
@@ -154,6 +154,7 @@ if (args['own-once'] === 'on') OWN_ONCE.on = true;
 if (args.threads === 'on') THREADS.on = true;
 if (args['thread-count'] != null) THREADS.count = +args['thread-count'];
 if (args['thread-gap']) THREADS.gapDays = String(args['thread-gap']).split('-').map(Number);
+if (args['thread-tiers'] === 'on') THREAD_TOPICS.byTier = true; // round 74 knob (personas.js threadTopic)
 // --tier-tag: analysis only. Each persona row carries the tier of its
 // interest (own, near, medium, far), so the label check can tell fake
 // searches that sit on the user's own topics from the rest.
