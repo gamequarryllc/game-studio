@@ -10,7 +10,7 @@ hair is a skin with hairs drawn on it by the shader, under overlapping cards of 
 hairs each that lie down the leg like shingles and lap over the top of the horn.
 
 Vertex colour, by the byte in B (Hoof.shader unpacks it per vertex, so nothing here is blended):
-  B 0        horn: R height up the wall (0 sole, 1 coronet), G cleft cavity
+  B 0        horn: R height up the wall (0 sole, 1 coronet), G cleft cavity, A way round the wall / ROUND
   B 255      hairy skin: R way round the digit / ROUND, G cleft, A metres up from the coronet / UP
   B 100-107  hair card (110-117 one that laps over the horn): bit 0 the side of the card, bits 1-2 thirds of the way root to tip;
              R a second random number, G cleft, A the card's random number
@@ -91,16 +91,18 @@ def main(out_path):
     for side in (1, -1):
         S = lambda p: Vector((p.x, p.y * side, p.z))
         # The horn: smooth, with a few shallow growth rings and a worn edge.
+        foot = [wall(t, o, 0.5) for t, o in pts]; way = [0.0]                        # the fibres of the horn run straight down from here
+        for p, q in zip(foot, foot[1:]): way.append(way[-1] + (q - p).length)
         rows = []
         for r in range(NV + 1):
             v = r / NV; row = []
-            for t, o in pts:
+            for (t, o), along in zip(pts, way):
                 p = wall(t, o, v)
                 away = (wall(t, o + 0.1, v) - p).normalized() if o > 0.2 else Vector((0, 0, 0))
                 p += away * 0.007 * math.sin(v * 38 + 1.1 * math.sin(p.x + side))
                 if v < 0.12: p += away * -0.10 * (1 - v / 0.12) * max(0.0, math.sin(p.x * 3.7 + side) * math.sin(p.x * 1.7 + 1.7 + side * 2))
                 inner = 1.0 if o < 0.2 else smooth(0.75, 0.0, p.y - 0.15) * 0.6
-                row.append(vert(S(p), (v, inner * (1 - 0.35 * v), 0.0, 0.5)))
+                row.append(vert(S(p), (v, inner * (1 - 0.35 * v), 0.0, along / ROUND)))
             rows.append(row)
         skin(rows, side)
         ring = [wall(t, o, 1.0) for t, o in pts]

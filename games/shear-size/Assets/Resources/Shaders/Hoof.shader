@@ -46,7 +46,7 @@ Shader "ShearSize/Hoof"
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
                 float4 color : TEXCOORD2;   // R height up the horn, G cleft
-                float4 hair : TEXCOORD3;    // x hairs across, y root 0 to tip 1 (on skin: hair lengths up it), z 0 horn, 1 skin, 2 card, 3 card over the horn, w a card's random number
+                float4 hair : TEXCOORD3;    // x hairs across (on horn: metres round the wall), y root 0 to tip 1 (on skin: hair lengths up it), z 0 horn, 1 skin, 2 card, 3 card over the horn, w a card's random number
             };
 
             #include "FleeceNoise.hlsl"
@@ -60,7 +60,7 @@ Shader "ShearSize/Hoof"
                 o.color = v.color;
                 float kind = floor(v.color.b * 255.0 + 0.5);
                 float rim = kind > 109.0, code = kind - 100.0 - 10.0 * rim, edge = fmod(code, 2.0);
-                o.hair = kind < 1.0 ? 0.0
+                o.hair = kind < 1.0 ? float4(v.color.a * 10.0, 0.0, 0.0, 0.0)     // metres round the wall
                     : kind > 254.0 ? float4(v.color.r * 10.0 / 0.014, v.color.a * 9.0 / 0.60, 1.0, 0.0)     // ROUND and UP in hoof.py
                     : float4(edge * floor(lerp(9.0, 14.0, v.color.r) * (1.0 - 0.35 * rim)), (code - edge) / 6.0, 2.0 + rim, v.color.a);
                 return o;
@@ -78,20 +78,30 @@ Shader "ShearSize/Hoof"
                 float close = 1.0 - smoothstep(10.0, 34.0, dist);
 
                 // Horn and hair share only a narrow seam, so each is worked out just where it shows.
+                float foot = fwidth(i.hair.x); // on horn: metres of wall a pixel covers, across the fibres
+                float sun = 1.0; // share of the sun let in
                 float3 albedo = 0, along = 0; float smooth = _Smoothness, cover = 1.0, sheen = 0.0;
                 [branch] if (hair < 1.0)
                 {
                     // Matte grey keratin: broad soft clouding and fine streaks down the wall.
                     float band = FleeceNoise3(float3(s.x * 0.8, s.z * 1.3, s.y * 0.8));
-                    float lines = 0.5, fine = 0.5;
+                    float lines = 0.5, fine = 0.5, crack = 0.0, chip = 0.0, w = i.hair.x;
                     [branch] if (close > 0.0)
                     {
-                        float3 lq = float3(s.x * 7.0, s.z * 0.8, s.y * 7.0);
-                        lines = lerp(0.5, FleeceNoise3(lq), close);
-                        fine = lerp(0.5, FleeceNoise3(lq * float3(3.1, 1.6, 3.1) + 9.0), close);
+                        // Fibres straight down the wall, each set only while a pixel can hold it.
+                        lines = lerp(0.5, FleeceNoise3(float3(w * 14.0, s.z * 2.6, 2.0)), close);
+                        float fibre = FleeceNoise3(float3(w * 48.0, s.z * 6.0, 5.0)) - 0.5;
+                        float thread = FleeceNoise3(float3(w * 125.0, s.z * 15.0, 9.0)) - 0.5;
+                        fine = 0.5 + close * (fibre * (1.0 - smoothstep(0.014, 0.032, foot)) + 0.8 * thread * (1.0 - smoothstep(0.006, 0.014, foot)));
+                        // A few hairline cracks: they wander with the fibres and come and go.
+                        float c = FleeceNoise3(float3(w * 2.3 + (lines - 0.5) * 0.25, s.z * 1.1, 31.0));
+                        crack = (1.0 - smoothstep(0.4, 1.0, abs(c - 0.5) / (0.007 + foot * 2.0)))
+                              * smoothstep(0.50, 0.62, FleeceNoise3(float3(w * 1.7, s.z * 2.6, 44.0))) * saturate(1.0 - 3.0 * i.color.g) * close;
+                        // Flakes broken out of the worn edge.
+                        chip = smoothstep(0.62, 0.68, FleeceNoise3(float3(w * 6.0, s.z * 13.0, 17.0)) + 0.10 - s.z * 0.55) * (1.0 - smoothstep(0.22, 0.34, s.z)) * close;
                     }
                     albedo = lerp(_HornColor.rgb, _StreakColor.rgb, smoothstep(0.25, 0.85, band) * 0.6);
-                    albedo *= lerp(0.70, 1.30, lines) * lerp(0.80, 1.20, fine);
+                    albedo *= lerp(0.84, 1.16, lines) * lerp(0.52, 1.48, fine);
                     // Shallow growth rings, parallel to the coronet, and a dark rim right under the hair.
                     float ringAt = s.z * 38.0 + 1.6 * FleeceNoise3(p * 0.8);
                     float ring = 0.5 + 0.5 * sin(ringAt);
@@ -101,12 +111,8 @@ Shader "ShearSize/Hoof"
                     float worn = 1.0 - smoothstep(0.05, 0.26, s.z + (fine - 0.5) * 0.16 + (band - 0.5) * 0.14);
                     albedo = lerp(albedo, _StreakColor.rgb * lerp(0.9, 1.7, fine), worn * 0.65);
                     smooth *= lerp(0.92, 1.05, lines);
-                    // A few hairline chips along the worn edge.
-                    [branch] if (s.z < 0.3)
-                    {
-                        float crack = (1.0 - smoothstep(0.0, 0.03, abs(FleeceNoise3(float3(s.x * 1.5, s.z * 0.8, s.y * 1.5) + 31.0) - 0.5))) * (1.0 - smoothstep(0.05, 0.3, s.z));
-                        albedo *= 1.0 - 0.45 * crack;
-                    }
+                    albedo = lerp(albedo, _StreakColor.rgb * lerp(0.7, 1.2, fine), chip * 0.6);
+                    albedo *= 1.0 - 0.65 * crack;
 
                     // Dried mud caked at the base: a ragged, crumbly edge with runs and splashes above it.
                     float mud = 0.0;
@@ -114,18 +120,29 @@ Shader "ShearSize/Hoof"
                     {
                         float crumb = FleeceNoise3(p * 13.0 + 3.0) * 0.6 + FleeceNoise3(p * 31.0 + 8.0) * 0.4;
                         float clump = FleeceNoise3(p * 2.3 + 21.0), runs = FleeceNoise3(float3(s.x * 5.0, h * 0.7, s.y * 5.0) + 12.0);
-                        mud = smoothstep(-0.16, 0.20, 0.12 + clump * 0.55 + (runs - 0.4) * 0.5 + (crumb - 0.5) * 0.5 - h);
-                        float splash = smoothstep(0.70, 0.88, FleeceNoise3(p * 9.0 + 40.0) + (crumb - 0.5) * 0.15) * (1.0 - smoothstep(0.7, 1.4, h));
+                        float caked = 0.10 + clump * 0.55 + (runs - 0.4) * 0.5 + (crumb - 0.5) * 0.5 - h;
+                        mud = smoothstep(lerp(-0.16, -0.03, close), lerp(0.20, 0.08, close), caked); // a cut edge near by, soft far off
+                        float splash = smoothstep(lerp(0.70, 0.74, close), lerp(0.88, 0.84, close), FleeceNoise3(p * 9.0 + 40.0) + (crumb - 0.5) * 0.15) * (1.0 - smoothstep(0.7, 1.4, h));
                         mud = max(mud, splash * 0.55);
                         float3 mudCol = _MudColor.rgb * lerp(0.45, 1.35, crumb) * lerp(0.7, 1.15, clump) * lerp(0.6, 1.0, saturate(h / 0.7));
                         float grass = smoothstep(0.52, 0.80, FleeceNoise3(float3(s.x * 2.6, h * 1.1, s.y * 2.6) + 17.0)) * (1.0 - smoothstep(0.2, 0.9, h));
                         albedo = lerp(albedo, mudCol, mud * 0.92);
                         albedo = lerp(albedo, float3(0.040, 0.050, 0.018), grass * 0.35);
                         smooth *= 1.0 - 0.80 * max(mud, grass * 0.6);
+                        [branch] if (close > 0.0)
+                        {
+                            // It stands out from the wall: a paler, dried lip, and lumps lit from the sky,
+                            // by how the crumbs change a finger's width higher up.
+                            float higher = FleeceNoise3((p + float3(-0.012, 0.022, 0.006)) * 13.0 + 3.0) * 0.6 + FleeceNoise3((p + float3(-0.012, 0.022, 0.006)) * 31.0 + 8.0) * 0.4;
+                            float lump = clamp((crumb - higher) * 2.4, -0.45, 0.6);
+                            albedo *= 1.0 + close * mud * (lump + 0.18 * (1.0 - smoothstep(0.06, 0.22, caked)));
+                        }
                     }
 
-                    // The rings catch the light a little.
-                    n = normalize(n - float3(0, 1, 0) * cos(ringAt) * 0.05 * close * (1.0 - mud) * (1.0 - hair));
+                    // The rings catch the light a little, some more than others.
+                    n = normalize(n - float3(0, 1, 0) * (cos(ringAt) * (0.02 + 0.10 * band) + cos(ringAt * 2.7 + band * 5.0) * 0.05 * lines) * close * (1.0 - mud));
+                    // Each fibre leans its own way, so the light breaks up along the wall.
+                    n = normalize(n + normalize(cross(float3(0, 1, 0), n) + 1e-4) * ((fine - 0.5) * 0.22 + (lines - 0.5) * 0.10) * (1.0 - mud * 0.8));
                 }
 
                 [branch] if (hair > 0.0)
@@ -162,6 +179,8 @@ Shader "ShearSize/Hoof"
                     hairCol = lerp(hairCol, float3(0.205, 0.170, 0.128), step(r.y, wool) * lerp(0.25, 0.85, r.z));
                     hairCol *= lerp(0.45, 1.0, smoothstep(0.0, 0.55, t)) * (1.0 - 1.1 * abs(f) * fine);  // roots lie in shade
                     albedo = hairCol;
+                    // Only the tips take the full sun, and none reaches into the cleft (the shadow map leaks there).
+                    sun = lerp(0.42, 1.0, max(pale, wool)) * (1.0 - smoothstep(0.15, 0.42, i.color.g));
                     smooth *= 0.25;
                     // The way the hair lies: down the leg, along the skin. Each hair is round.
                     along = float3(0.80, -0.60, -0.084); along = normalize(along - n * dot(along, n));
@@ -174,7 +193,7 @@ Shader "ShearSize/Hoof"
 
                 float3 V = normalize(GetWorldSpaceViewDir(p));
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
-                L.shadowAttenuation *= CloudShadow(p);
+                L.shadowAttenuation *= CloudShadow(p) * sun;
                 float ndl = saturate(dot(n, L.direction));
                 float3 H = normalize(L.direction + V);
                 float rough = max(0.08, (1.0 - smooth) * (1.0 - smooth));
