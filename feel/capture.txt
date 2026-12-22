@@ -1,9 +1,14 @@
 graphics: Metal Apple Paravirtual device
-wool in the fine window at start: 3452
-wool on the whole sheep: 5477649 (GameState.TotalWool 5475200)
-frame time, busy view, 1560x720: median 25.5 ms, best 15.7, worst 150.8 (Apple Paravirtual device)
-after 1 nail snips: removed 0.40 wool, depth left 0.376 m
-after 4 nail snips: removed 1.60 wool, depth left 0.243 m
-after 8 nail snips: removed 3.20 wool, depth left 0.090 m
-clippers stripe 10 m: removed 172.6 wool
+wool in the fine window at start: 497363
+wool on the whole sheep: 5479260 (GameState.TotalWool 5475200)
+frame time, busy view, as played, 1560x720: median 25.0 ms, best 19.0, worst 70.4 (Apple Paravirtual device)
+frame time, busy view, no SMAA, 1560x720: median 27.3 ms, best 18.9, worst 75.8 (Apple Paravirtual device)
+frame time, busy view, no SMAA or MSAA, 1560x720: median 24.2 ms, best 18.6, worst 40.1 (Apple Paravirtual device)
+after 1 nail snips: removed 0.40 wool, depth left 0.372 m
+after 4 nail snips: removed 1.60 wool, depth left 0.239 m
+after 8 nail snips: removed 3.20 wool, depth left 0.086 m
+clippers stripe 10 m: removed 174.1 wool
+dog: lowest point 0.033 m, lowest paw 0.033 m
+dog: lowest point -0.001 m, lowest paw -0.001 m
+dog: lowest point -0.039 m, lowest paw -0.001 m
 fleece globals tip (0.30, 0.32, 0.33, 1.00) deep (0.21, 0.21, 0.20, 1.00)
