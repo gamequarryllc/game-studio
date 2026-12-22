@@ -14,7 +14,7 @@ namespace ShearSize.World
     {
         public const float BrookLevel = -0.85f, PondLevel = -0.7f;
         public static readonly Vector2 Pond = new Vector2(156f, -60f), PondSize = new Vector2(13f, 10f);
-        /// <summary>The lane crosses the brook here; the locked gate stands on the near side.</summary>
+        /// <summary>The lane crosses the brook here; a gate stands on the near side.</summary>
         public const float BridgeZ = 64f;
 
         /// <summary>
@@ -197,8 +197,9 @@ namespace ShearSize.World
             new Vector2(420f, 150f), new Vector2(330f, 96f), new Vector2(262f, 92f), new Vector2(222f, 72f), new Vector2(201f, BridgeZ), new Vector2(176f, BridgeZ),
             new Vector2(158f, 66.5f), new Vector2(141f, 67.5f), new Vector2(130.5f, 70f), new Vector2(126.5f, 75.2f), new Vector2(117f, 77f),
         });
-        /// <summary>From the lane to the back of the wool lorry.</summary>
-        public static readonly Vector2[] Spur = Smooth(new[] { new Vector2(147f, 67.3f), new Vector2(138f, 63f), new Vector2(133.5f, 55f), new Vector2(130f, 48.5f) });
+        static Vector2[][] ruts;
+        /// <summary>The wool lorries' way off the lane, round to their two bays and back to it (WoolYard).</summary>
+        static Vector2[][] Ruts => ruts ??= new[] { WoolYard.Ruts(0), WoolYard.Ruts(1) };
 
         public static Vector2[] Smooth(Vector2[] p)
         {
@@ -231,9 +232,9 @@ namespace ShearSize.World
         /// <summary>Metres from the middle of the lane or its spur, more where they peter out into the grass at their ends.</summary>
         public static float FromLane(float x, float z)
         {
-            if (x < 110f || z < 40f) return 99f;
+            if (x < 110f || z < 24f) return 99f;
             float lane = FromLine(Lane, x, z) + Mathf.Max(0f, 9f - Vector2.Distance(new Vector2(x, z), Lane[Lane.Length - 1])) * 0.3f + Mathf.Max(0f, x - 225f) * 0.09f;
-            return Mathf.Min(lane, FromLine(Spur, x, z) + Mathf.Max(0f, 3f - Vector2.Distance(new Vector2(x, z), Spur[Spur.Length - 1])) * 0.8f);
+            return x > 168f ? lane : Mathf.Min(lane, Mathf.Min(FromLine(Ruts[0], x, z), FromLine(Ruts[1], x, z)) + 0.15f);
         }
 
         // ---- the edge of the farm ----
@@ -243,7 +244,7 @@ namespace ShearSize.World
         /// <summary>
         /// The edge, once round, each stretch starting where the last one ended: dry-stone walls to
         /// the north and west, a hawthorn hedge to the south, a fence along the brook to the east and
-        /// the locked gate where the lane comes in. The farm is on the left as the points run.
+        /// the gate where the lane comes in. The farm is on the left as the points run.
         /// </summary>
         public static readonly (Edge kind, Vector2[] line)[] Edges = MakeEdges();
 

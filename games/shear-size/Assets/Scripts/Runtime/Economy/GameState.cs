@@ -226,6 +226,8 @@ namespace ShearSize.Economy
         public readonly Dictionary<string, int> Levels = new Dictionary<string, int>();
 
         public event Action<double> Paid; // coins paid in
+        /// <summary>A lorry has left: wool pressed in bales, loose wool on top, coins for both.</summary>
+        public event Action<double, double, double> Sent;
 
         public int Level(string id) => Levels.TryGetValue(id, out var l) ? l : 0;
 
@@ -326,7 +328,7 @@ namespace ShearSize.Economy
             Pile -= loose;
             double pay = (load + loose) * ValuePerWool;
             Coins += pay;
-            if (pay > 0) Paid?.Invoke(pay);
+            if (pay > 0) { Paid?.Invoke(pay); Sent?.Invoke(load, loose, pay); }
             return pay;
         }
 

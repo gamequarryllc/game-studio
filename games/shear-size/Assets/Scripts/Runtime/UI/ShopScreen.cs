@@ -266,6 +266,11 @@ namespace ShearSize.UI
             { "botblades", "Baa-bots cut 40% faster" }, { "silo", "Bots keep earning while you're away" },
         };
 
+        /// <summary>The levels you can see at the camp (WoolLine).</summary>
+        static string CampNews(string id, int level) =>
+            id == "press" ? level + 1 == Play.WoolLine.BeltAt ? "60% faster, with a wool belt" : level + 1 == Play.WoolLine.CraneAt ? "60% faster, and a bale crane" : null
+            : id != "truck" ? null : level == 0 ? "60% more, with stake sides" : level == 3 ? "60% more: a longer lorry" : level == 7 ? "60% more: three bales high" : null;
+
         static readonly Dictionary<string, string> UnlockText = new Dictionary<string, string>
         {
             { "shears", "Needs hand shears" }, { "baler", "Needs the baler" }, { "backlog", "When wool waits for the truck" },
@@ -389,7 +394,7 @@ namespace ShearSize.UI
                 Desc = () => id == "baabot" && s.Level(id) > 0 ? "Yours cut " + Hud.Format(s.BotWoolPerSecond) + " wool a second"
                     : id == "contract" && s.Level(id) < GameState.ContractNames.Length
                     ? "Sell to a " + GameState.ContractNames[s.Level(id)].ToLowerInvariant() + ": x1.5"
-                    : UpgradeDesc.TryGetValue(id, out var d) ? d : "",
+                    : CampNews(id, s.Level(id)) ?? (UpgradeDesc.TryGetValue(id, out var d) ? d : ""),
                 LevelText = () => s.Maxed(u) ? "MAX" : "LV " + s.Level(id) + " / " + u.Max,
                 Cost = () => s.Maxed(u) ? -1 : s.NextCost(u),
                 Level = () => id == "baabot" ? (int)Math.Min(1e9, s.BotWoolPerSecond * 10) : s.Level(id), // the text changes with this

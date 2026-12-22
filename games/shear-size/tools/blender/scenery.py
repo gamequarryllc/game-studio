@@ -504,14 +504,18 @@ def letters(k, text, x, z, high, step, y, colour):
         x -= step
 
 
+leaf = Kit(730)
+
+
 def gate():
-    """Five bars between stone stoops 3.8 m apart, chained and padlocked, with a painted board."""
+    """Stone stoops 3.8 m apart, and in a file of its own (LaneGate.bytes, x from the first stoop) the five-barred
+    gate between them with its painted board: it swings open for the wool lorries (Scenery.LaneGate)."""
     k, far = part("gate", 730), part("gate~", 731); rnd = k.rng; oak = (0.43, 0.395, 0.335, 0.9)
     for x in (0.0, 3.8):
         s = 1 if x == 0 else -1
         for kit, n, lv in ((k, 12, [(0.0, 0.0), (0.25, 0.0), (0.5, 0.05), (0.75, 0.0), (0.93, 0.15), (1.0, 1.0)]), (far, 5, CHEAP)):
             block(kit, [(x - 0.19, -0.16), (x + 0.19, -0.15), (x + 0.18, 0.16), (x - 0.18, 0.17)], -0.5, 1.55 if s > 0 else 1.48, (0.55, 0.54, 0.495), n=n, levels=lv, bevel=0.06, rough=0.03, moss=0.45, dark=0.62)
-    a, b, y = 0.30, 3.50, 0.0
+    k, far = leaf, Kit(731); a, b, y = 0.30, 3.50, 0.0    # from here on what moves
     bars = [0.30, 0.50, 0.71, 0.94, 1.19]
     for i, z in enumerate(bars):
         h = 0.085 if i < 4 else 0.105; k.plank((a, y, z), (b, y, z + rnd.uniform(-0.008, 0.004)), 0.032, h, tint(oak, rnd.uniform(0.88, 1.1), 0.9), ns=2, nl=5, bevel=0.006, moss=0); far.beam((a, y, z), (b, y, z), 0.035, h, tint(oak, 0.95, 0.9))
@@ -521,14 +525,6 @@ def gate():
         put((a + 0.10, -0.032, 0.30), (2.0, -0.032, 1.17), 0.028, 0.08); put((2.0, -0.032, 0.26), (2.0, -0.032, 1.22), 0.028, 0.08)
     for z in (0.42, 1.10):    # hinges on iron pins let into the stone
         k.box((a + 0.22, 0.045, z), (0.50, 0.010, 0.045), colour=IRON); k.tube([(0.17, 0.02, z), (a - 0.02, 0.02, z)], 0.016, 6, IRON); k.tube([(a - 0.04, 0.02, z - 0.06), (a - 0.04, 0.02, z + 0.07)], 0.018, 6, IRON)
-    ring = 26     # the chain: links round stoop and gate end, each turned a quarter against the last
-    P = [Vector((3.60 + 0.26 * math.cos(2 * math.pi * i / ring), 0.23 * math.sin(2 * math.pi * i / ring), 0.97 - 0.05 * math.sin(2 * math.pi * i / ring) - (0.05 if math.cos(2 * math.pi * i / ring) < 0 else 0))) for i in range(ring)]
-    for i in range(ring):
-        p, d = P[i], (P[(i + 1) % ring] - P[i]); side = Vector((0, 0, 1)) if i % 2 else d.normalized().cross(Vector((0, 0, 1))).normalized(); l = d * 0.68; w = side * 0.015
-        loop = [p - l * 0.55 + w * 0.7, p + l * 0.55 + w * 0.7, p + l + w * 0, p + l * 0.55 - w * 0.7, p - l * 0.55 - w * 0.7, p - l]
-        k.tube(loop + [loop[0]], 0.0052, 4, (0.36, 0.345, 0.32, 0.6), caps=False)
-    lock = Vector((3.34, 0.10, 0.80)); k.box(lock, (0.062, 0.026, 0.055), colour=(0.55, 0.43, 0.16, 0.6)); k.box(lock + Vector((0, 0.0135, -0.008)), (0.012, 0.002, 0.02), colour=(0.06, 0.05, 0.04, 0.8))
-    k.tube([lock + Vector((-0.02, 0, 0.025)), lock + Vector((-0.02, 0, 0.058)), lock + Vector((0, 0, 0.075)), lock + Vector((0.02, 0, 0.058)), lock + Vector((0.02, 0, 0.025))], 0.0052, 6, (0.60, 0.60, 0.58, 0.6))
     cream = (0.90, 0.87, 0.74, 0.9); mid = 1.72     # the board, wired to the bars
     for i in range(2): k.plank((mid - 0.42, 0.045, 0.80 + i * 0.165), (mid + 0.42, 0.045, 0.80 + i * 0.165 + 0.006 * (1 - 2 * i)), 0.018, 0.16, tint(cream, 0.98 + 0.05 * i, 0.9), ns=2, nl=4, bevel=0.004, moss=0, wear=0.35)
     far.box((mid, 0.045, 0.88), (0.84, 0.02, 0.33), colour=tint(cream, 0.92, 0.9))
@@ -683,4 +679,4 @@ def write(path):
 
 
 if __name__ == "__main__":
-    build(); write(os.path.join(sys.argv[-1], "Scenery.bytes"))
+    build(); write(os.path.join(sys.argv[-1], "Scenery.bytes")); leaf.write(os.path.join(sys.argv[-1], "LaneGate.bytes"), "lane gate")

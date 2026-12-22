@@ -1,0 +1,689 @@
+using System.Collections.Generic;
+using ShearSize.Economy;
+using ShearSize.World;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace ShearSize.Play
+{
+    /// <summary>
+    /// What happens to the wool at the camp, to watch: heap, press, bales on the dock, lorries. It only
+    /// follows the money (GameState.Tick), which never waits for it: a lorry leaves on every payout and
+    /// carries what was paid for. It starts scrappy, with wool tossed into the press and bales shoved
+    /// up a plank; "Baler press" 1 brings the belt and 3 the crane, "Bigger truck" 1 stakes for a second
+    /// layer, 4 the long lorry and 8 a third layer. The heap grows when the press is too slow, the
+    /// bales on the dock when the lorries are too small. Places and roads: WoolYard.
+    /// </summary>
+    public sealed class WoolLine : MonoBehaviour
+    {
+        public GameState State;
+        public PlayerController Player;
+        public SoundKit Sound;
+        public System.Action<Vector3, double> Popup; // world point, coins
+        public System.Action<string> Hint;
+
+        public const int BeltAt = 1, CraneAt = 3, DockMax = 12;
+        /// <summary>Bales a full lorry carries, for a level of "Bigger truck".</summary>
+        public static int Room(int level) => level >= 8 ? 15 : level >= 4 ? 10 : level >= 1 ? 6 : 3;
+        static bool IsLong(int level) => level >= 4;
+
+        // The lorries' own measures (tools/blender/lorry.py): x forward from the model's middle, y up, z left.
+        public struct Build { public float Tail, Front, Rear, Front0, Floor, FirstBale; public string Body, Stakes; }
+        public static readonly Build Small = new Build { Tail = -2.52f, Rear = -1.45f, Front = 1.70f, Front0 = 2.63f, Floor = 1.03f, FirstBale = -0.56f, Body = "LorrySmall", Stakes = "LorrySmallStakes" };
+        public static readonly Build Long = new Build { Tail = -4.07f, Rear = -2.62f, Front = 1.70f, Front0 = 2.69f, Floor = 1.03f, FirstBale = -0.56f, Body = "LorryLong", Stakes = "LorryLongStakes" };
+        const float Pitch = 0.75f, High = 0.68f, Axle = 0.432f, WheelR = 0.432f, FrontOut = 0.875f, RearOut = 0.805f;
+
+        // ---- the parts -------------------------------------------------------------------------
+
+        sealed class Lorry
+        {
+            public Transform Root; public readonly Transform[] Wheels = new Transform[4];
+            public Build Of; public int Room, Bay; public float S, Speed, Rolled; public bool Leaving, Parked;
+            public readonly List<Bale> Load = new List<Bale>(); public Transform Loose; public float LooseTo;
+            public int Aboard; // with those on their way to it
+            public Solids.Mover Solid; public float Puffs, Tooted = -9f, Sway;
+        }
+
+        sealed class Bale { public Transform T; public Vector3 From; public Quaternion Turn; public float Age, Takes; public Vector3 To; public Quaternion ToTurn; public Transform In; public int Way; public float Wait; }
+
+        readonly List<Lorry> lorries = new List<Lorry>();
+        readonly List<Bale> dock = new List<Bale>(), moving = new List<Bale>();
+        readonly Stack<Bale> spare = new Stack<Bale>();
+        readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>();
+        Material prop, lorryPaint, wool, smokeMat, coinMat;
+        MaterialPropertyBlock block;
+        Mesh fluff, coin; Texture2D puff;
+        Transform heap, press, ram, belt, crane, jib, trolley, rope, hook, skid, dockT;
+        readonly List<Transform> slats = new List<Transform>(), riding = new List<Transform>(), tossed = new List<Transform>();
+        ParticleSystem smoke, coins;
+        bool built, seen;
+        int press0 = -1;
+
+        Mesh Model(string name) => meshes.TryGetValue(name, out var m) ? m : meshes[name] = MeshBytes.Load("Models/" + name);
+
+        Transform Part(string name, Mesh mesh, Material material, Transform parent)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            if (mesh != null) { go.AddComponent<MeshFilter>().sharedMesh = mesh; go.AddComponent<MeshRenderer>().sharedMaterial = material; }
+            return go.transform;
+        }
+
+        static Vector3 On(Vector2 p, float y = 0f) => new Vector3(p.x, Land.Height(p.x, p.y) + y, p.y);
+        static Quaternion Facing(Vector2 d) => WoolYard.Facing(d);
+
+        public void Init()
+        {
+            prop = Resources.Load<Material>("Materials/Prop"); lorryPaint = Resources.Load<Material>("Materials/Lorry"); wool = Resources.Load<Material>("Materials/Tuft");
+            block = new MaterialPropertyBlock();
+            fluff = Tufts.FluffMesh(5);
+            heap = Wool("WoolPile", transform); heap.position = On(WoolYard.Heap); heap.gameObject.SetActive(false);
+            State.Sent += Sent;
+        }
+
+        Transform Wool(string name, Transform parent)
+        {
+            var t = Part(name, fluff, wool, parent);
+            block.Clear(); block.SetFloat("_Detail", 0.7f); block.SetColor("_BaseColor", new Color(0.88f, 0.87f, 0.83f));
+            t.GetComponent<MeshRenderer>().SetPropertyBlock(block);
+            return t;
+        }
+
+        void OnDestroy()
+        {
+            if (State != null) State.Sent -= Sent;
+            foreach (var l in lorries) Solids.Movers.Remove(l.Solid);
+            foreach (var o in new Object[] { fluff, coin, puff, smokeMat, coinMat }) if (o != null) Destroy(o);
+        }
+
+        // ---- the camp's own machines ----------------------------------------------------------------
+
+        void BuildCamp()
+        {
+            built = true;
+            press = Part("Baler", null, null, transform);
+            press.SetPositionAndRotation(On(WoolYard.Press), Facing(WoolYard.Travel));
+            Part("BalerBody", Model("Baler"), prop, press).localPosition = WoolYard.PressFrom;
+            ram = Part("PressRam", Model("PressRam"), prop, press);
+            dockT = Part("Dock", Model("Dock"), prop, transform); dockT.SetPositionAndRotation(On(WoolYard.Dock), Facing(WoolYard.Travel));
+            Solids.Add(press.gameObject, Solids.Layer.Baler);
+            for (int i = 0; i < 3; i++) { var t = Wool("Tossed", transform); t.gameObject.SetActive(false); tossed.Add(t); }
+            Particles();
+            for (int bay = 0; bay < 2; bay++)
+            {
+                var l = Come(bay);
+                l.S = bay == 0 ? WoolYard.Routes[0].Stop : WoolYard.Routes[1].Hold; Stand(l, 0f);
+            }
+            made = Mathf.Min(DockMax, Mathf.FloorToInt((float)(State.Pressed / Unit)));
+            for (; made >= 1f; made--) Settle(NewBale(), dock.Count);
+            press0 = -1;
+        }
+
+        /// <summary>Everything the owned levels bring, put up when they are bought.</summary>
+        void Upgrades()
+        {
+            int level = State.Level("press");
+            if (level == press0) return;
+            press0 = level;
+            bool wantBelt = level >= BeltAt, wantCrane = level >= CraneAt;
+            if (wantBelt && belt == null)
+            {
+                belt = Part("Elevator", Model("Elevator"), prop, transform); belt.SetPositionAndRotation(On(WoolYard.Belt), Facing(WoolYard.Travel));
+                for (int i = 0; i < 16; i++) slats.Add(Part("Slat", Model("ElevatorSlat"), prop, belt));
+                for (int i = 0; i < 7; i++) riding.Add(Wool("OnTheBelt", belt));
+                Solids.Add(belt.gameObject, Solids.Layer.Baler);
+                foreach (var t in tossed) t.gameObject.SetActive(false);
+            }
+            if (wantCrane && crane == null)
+            {
+                crane = Part("Crane", Model("CraneBase"), prop, transform); crane.position = On(WoolYard.Crane);
+                Solids.Add(crane.gameObject, Solids.Layer.Baler);
+                jib = Part("CraneJib", Model("CraneJib"), prop, crane);
+                trolley = Part("CraneTrolley", Model("CraneTrolley"), prop, jib);
+                rope = Part("CraneRope", RopeMesh(), prop, jib);
+                hook = Part("CraneHook", Model("CraneHook"), prop, jib);
+                Swing(1f);
+                if (skid != null) skid.gameObject.SetActive(false);
+            }
+        }
+
+        /// <summary>A new sheep, or another save: back to what the state says.</summary>
+        public void Clear()
+        {
+            foreach (var l in lorries) { Solids.Movers.Remove(l.Solid); Destroy(l.Root.gameObject); }
+            lorries.Clear(); dock.Clear(); moving.Clear(); spare.Clear(); slung.Clear(); slats.Clear(); riding.Clear(); tossed.Clear();
+            foreach (var t in new[] { press, belt, crane, skid, dockT }) if (t != null) Destroy(t.gameObject);
+            foreach (var t in GetComponentsInChildren<Transform>()) if (t != transform && t.parent == transform && t != heap && (t.name == "Bale" || t.name == "Tossed")) Destroy(t.gameObject);
+            press = belt = crane = skid = dockT = jib = null; built = false; press0 = -1; made = 0f; lift = Lift.Rest;
+            if (smoke != null) { Destroy(smoke.gameObject); Destroy(coins.gameObject); smoke = coins = null; }
+            Solids.Clear(Solids.Layer.Baler);
+        }
+
+        static Mesh RopeMesh()
+        {
+            // A square rod one metre down from its top, stretched to length.
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var c = new List<Color32>(); var t = new List<int>();
+            for (int k = 0; k < 4; k++)
+            {
+                float a = k * Mathf.PI / 2f, b = a + Mathf.PI / 2f, m = a + Mathf.PI / 4f; const float r = 0.014f; int o = v.Count;
+                v.Add(new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r)); v.Add(new Vector3(Mathf.Cos(b) * r, 0f, Mathf.Sin(b) * r));
+                v.Add(new Vector3(Mathf.Cos(b) * r, -1f, Mathf.Sin(b) * r)); v.Add(new Vector3(Mathf.Cos(a) * r, -1f, Mathf.Sin(a) * r));
+                for (int q = 0; q < 4; q++) { n.Add(new Vector3(Mathf.Cos(m), 0f, Mathf.Sin(m))); c.Add(new Color32(52, 48, 44, 150)); }
+                t.AddRange(new[] { o, o + 1, o + 2, o, o + 2, o + 3 });
+            }
+            var mesh = new Mesh { name = "Rope" }; mesh.SetVertices(v); mesh.SetNormals(n); mesh.SetColors(c); mesh.SetTriangles(t, 0); mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        // ---- each frame -------------------------------------------------------------------------------
+
+        /// <summary>Wool in one bale as drawn: a full lorry is always Room bales.</summary>
+        double Unit => State.TruckLoad / Room(State.Level("truck"));
+        float made, thump, beltAt, toss;
+        double pressedNow;
+
+        /// <summary>`pressed` is the wool that went through the press in this step.</summary>
+        public void Step(double pressed, float dt)
+        {
+            if (!State.Baler) { if (built) Clear(); ShowHeap(); return; }
+            if (!built) BuildCamp();
+            Upgrades();
+            ShowHeap();
+            bool busy = State.Pile > 0.5 || pressed > 0.0;
+            RunPress(busy, dt); RunBelt(State.Pile > 0.5, dt);
+            made = Mathf.Min(DockMax, made + (float)(pressed / Unit));
+            while (made >= 1f)
+            {
+                made--;
+                if (dock.Count >= DockMax) continue; // it shows full: more would only be a taller wall
+                var b = NewBale();
+                b.T.SetPositionAndRotation(press.TransformPoint(new Vector3(-0.1f, 0.25f, 0.2f)), press.rotation * Quaternion.Euler(0f, 90f, 0f));
+                Settle(b, dock.Count, 0.55f);
+            }
+            for (int i = moving.Count - 1; i >= 0; i--) if (Move(moving[i], dt)) moving.RemoveAt(i);
+            Lorries(dt);
+            if (crane != null) RunCrane(dt); else ByHand(dt);
+        }
+
+        void ShowHeap()
+        {
+            double w = State.Baler ? State.Pile : 0;
+            heap.gameObject.SetActive(w > 0.5);
+            float r = Mathf.Pow((float)w * 0.01f, 1f / 3f) * 1.15f;
+            if (r > 1.5f) r = 1.5f + 0.55f * Mathf.Log(r / 1.5f); // a wool mountain would bury the camp
+            heap.localScale = new Vector3(r * 2f, r * 1.7f, r * 2f);
+        }
+
+        float Near(Vector3 p) => Player == null ? 1f : Mathf.Clamp01(1.15f / (1f + (Player.Feet - p).sqrMagnitude / 196f) - 0.05f);
+
+        void RunPress(bool busy, float dt)
+        {
+            // Down hard, up slowly. Deeper levels thump faster.
+            float every = Mathf.Lerp(1.5f, 0.55f, State.Level("press") / 10f), was = thump;
+            if (busy || thump > 0.02f) thump += dt / every;
+            bool hit = was < 0.16f && thump >= 0.16f;
+            if (thump >= 1f) thump = busy ? thump % 1f : 0f;
+            float down = thump < 0.16f ? thump / 0.16f : 1f - Mathf.SmoothStep(0f, 1f, (thump - 0.16f) / 0.84f);
+            ram.localPosition = new Vector3(0f, 1.66f - 0.62f * down * down, 0f);
+            float shake = thump >= 0.16f && thump < 0.5f ? Mathf.Exp(-(thump - 0.16f) * 12f) : 0f;
+            press.position = On(WoolYard.Press) + new Vector3(Mathf.Sin(Time.time * 95f), 0f, Mathf.Cos(Time.time * 83f)) * 0.012f * shake;
+            press.localScale = new Vector3(1f + 0.012f * shake, 1f - 0.02f * shake, 1f + 0.012f * shake);
+            if (hit) Sound?.PlayThump(Near(press.position));
+        }
+
+        static readonly Vector2 BeltFrom = new Vector2(0.15f, 0.42f), BeltTo = new Vector2(2.62f, 2.02f);
+
+        void RunBelt(bool busy, float dt)
+        {
+            if (belt == null)
+            {
+                // Armfuls of wool lobbed from the heap over the rim.
+                if (busy) toss += dt * 1.1f;
+                Vector3 a = On(WoolYard.Heap, 0.5f), b = press.TransformPoint(new Vector3(0f, WoolYard.PressTop + 0.15f, 0f));
+                for (int i = 0; i < tossed.Count; i++)
+                {
+                    float t = (toss + i / 3f) % 1f * 1.5f;
+                    bool fly = busy && t < 1f;
+                    tossed[i].gameObject.SetActive(fly);
+                    if (!fly) continue;
+                    tossed[i].position = Vector3.Lerp(a, b, t) + Vector3.up * (5.2f * t * (1f - t));
+                    tossed[i].rotation = Quaternion.Euler(t * 300f, i * 120f, t * 200f);
+                    tossed[i].localScale = Vector3.one * 0.42f;
+                }
+                return;
+            }
+            var way = BeltTo - BeltFrom; float length = way.magnitude; way /= length;
+            if (busy) beltAt += dt * Mathf.Lerp(1.1f, 2.4f, State.Level("press") / 10f);
+            var tilt = Quaternion.Euler(0f, 0f, Mathf.Atan2(way.y, way.x) * Mathf.Rad2Deg);
+            for (int i = 0; i < slats.Count; i++)
+            {
+                float s = (beltAt + i * length / slats.Count) % length;
+                slats[i].localPosition = BeltFrom + way * s; slats[i].localRotation = tilt;
+            }
+            for (int i = 0; i < riding.Count; i++)
+            {
+                float s = (beltAt + i * length / riding.Count) % length, wide = 0.34f + 0.1f * ((i * 7) % 5) / 5f;
+                riding[i].gameObject.SetActive(busy);
+                riding[i].localPosition = (Vector3)(BeltFrom + way * s) + new Vector3(0f, 0.12f, ((i * 5) % 3 - 1) * 0.06f);
+                riding[i].localRotation = Quaternion.Euler(0f, i * 77f, 0f) * tilt;
+                riding[i].localScale = Vector3.one * wide * Mathf.Clamp01(s / 0.25f) * Mathf.Clamp01((length - s) / 0.2f + 0.3f);
+            }
+        }
+
+        // ---- bales ------------------------------------------------------------------------------------
+
+        Bale NewBale()
+        {
+            var b = spare.Count > 0 ? spare.Pop() : new Bale { T = Part("Bale", Model("Bale"), lorryPaint, transform) };
+            b.T.gameObject.SetActive(true); b.T.localScale = Vector3.one; Lifted(b.T, 0.4f);
+            return b;
+        }
+
+        void Lifted(Transform t, float by) { block.Clear(); block.SetFloat("_Lift", by); if (t.TryGetComponent<MeshRenderer>(out var r)) r.SetPropertyBlock(block); }
+
+        void Away(Bale b) { b.T.gameObject.SetActive(false); b.T.SetParent(transform, true); spare.Push(b); }
+
+        static Vector3 DockSpot(int k) => new Vector3((k % 3 - 1) * 0.80f, 0.16f + k / 3 * High, 0f);
+
+        /// <summary>To its place on the dock.</summary>
+        void Settle(Bale b, int k, float takes = 0f)
+        {
+            dock.Add(b);
+            Send(b, dockT, DockSpot(k), Quaternion.Euler(0f, (k * 37 % 7 - 3) * 1.6f, 0f), takes, 0);
+        }
+
+        void Send(Bale b, Transform to, Vector3 at, Quaternion turn, float takes, int way)
+        {
+            b.T.SetParent(to, true); b.In = to; b.To = at; b.ToTurn = turn; b.From = b.T.localPosition; b.Turn = b.T.localRotation; b.Age = 0f; b.Takes = takes; b.Way = way;
+            if (takes <= 0f) { b.T.localPosition = at; b.T.localRotation = turn; moving.Remove(b); }
+            else if (!moving.Contains(b)) moving.Add(b);
+        }
+
+        /// <summary>Way 0 slides over with a small hop, 1 is shoved up the plank in three goes. True when there.</summary>
+        bool Move(Bale b, float dt)
+        {
+            b.Age += dt; float t = Mathf.Clamp01(b.Age / b.Takes);
+            if (b.Way == 1)
+            {
+                // Along the ground to the plank's foot, up it, over the tailboard and down into place.
+                float u = (Mathf.Floor(t * 4f) + Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t * 4f % 1f * 1.5f))) / 4f; if (t >= 1f) u = 1f;
+                var l = b.In.InverseTransformPoint(skid.position); var foot = new Vector3(l.x, l.y + 0.05f, 0f); var top = new Vector3(l.x + 2.3f, foot.y + 1.42f, 0f);
+                b.T.localPosition = u < 0.3f ? Vector3.Lerp(b.From, foot, u / 0.3f) : u < 0.75f ? Vector3.Lerp(foot, top, (u - 0.3f) / 0.45f) : Vector3.Lerp(top, b.To, (u - 0.75f) / 0.25f) + Vector3.up * 0.25f * Mathf.Sin((u - 0.75f) * 4f * Mathf.PI);
+                b.T.localRotation = Quaternion.Slerp(b.Turn, b.ToTurn, u / 0.3f) * Quaternion.Euler(0f, 0f, 30f * Mathf.Clamp01((u - 0.27f) / 0.06f) * Mathf.Clamp01((0.8f - u) / 0.06f));
+            }
+            else
+            {
+                float e = Mathf.SmoothStep(0f, 1f, t);
+                b.T.localPosition = Vector3.Lerp(b.From, b.To, e) + Vector3.up * 0.22f * Mathf.Sin(t * Mathf.PI);
+                b.T.localRotation = Quaternion.Slerp(b.Turn, b.ToTurn, e);
+            }
+            if (t >= 1f) { b.T.localPosition = b.To; b.T.localRotation = b.ToTurn; }
+            return t >= 1f;
+        }
+
+        // ---- the lorries ------------------------------------------------------------------------------
+
+        Lorry Come(int bay)
+        {
+            int level = State.Level("truck");
+            var l = new Lorry { Bay = bay, Room = Room(level), Of = IsLong(level) ? Long : Small };
+            l.Root = Part("Lorry", Model(l.Of.Body), lorryPaint, transform);
+            if (level >= 1) Part("Stakes", Model(l.Of.Stakes), lorryPaint, l.Root);
+            for (int k = 0; k < 4; k++)
+            {
+                bool front = k < 2, left = k % 2 == 0;
+                l.Wheels[k] = Part("Wheel", Model(front ? "LorryWheelF" : "LorryWheelR"), lorryPaint, l.Root);
+                l.Wheels[k].localPosition = new Vector3(front ? l.Of.Front : l.Of.Rear, Axle, (front ? FrontOut : RearOut) * (left ? 1f : -1f));
+                Lifted(l.Wheels[k], Axle);
+            }
+            l.Loose = Wool("Loose", l.Root); l.Loose.gameObject.SetActive(false);
+            l.Solid = new Solids.Mover { Radius = 1.12f };
+            Solids.Movers.Add(l.Solid);
+            lorries.Add(l);
+            Stand(l, 0f);
+            return l;
+        }
+
+        /// <summary>The lorry being loaded: of those standing in a bay, the one that has stood there longest.</summary>
+        Lorry Loading { get { foreach (var l in lorries) if (l.Parked && !l.Leaving) return l; return null; } }
+        Lorry InBay(int bay, Lorry but) { foreach (var l in lorries) if (l != but && l.Bay == bay && (l.Parked || l.Leaving && l.S < WoolYard.Routes[bay].Stop + 9f || !l.Leaving && l.S > WoolYard.Routes[bay].Hold + 0.5f)) return l; return null; }
+
+        void Lorries(float dt)
+        {
+            if (LaneGate.Instance != null)
+            {
+                var g = LaneGate.Instance.transform.position; bool near = false;
+                foreach (var l in lorries) { var d = l.Root.position - g; near |= Mathf.Abs(d.x) < 19f && Mathf.Abs(d.z) < 9f && (l.Leaving ? d.x < 7f : d.x > -7f); }
+                LaneGate.Instance.Wanted = near;
+            }
+            // The next one sets out early enough to be here when its bay is wanted, and crosses the bridge between two that leave.
+            int here = 0; foreach (var l in lorries) if (!l.Leaving) here++;
+            if (here < 3 && State.TruckTimer > 1f && State.TruckTimer < 3f)
+            {
+                int taken = 0; foreach (var l in lorries) if (!l.Leaving) taken += l.Bay == 0 ? 1 : -1;
+                var going = Loading;
+                Come(taken > 0 ? 1 : taken < 0 ? 0 : going != null ? going.Bay : 0);
+            }
+            for (int i = 0; i < lorries.Count; i++)
+            {
+                var l = lorries[i]; var r = WoolYard.Routes[l.Bay];
+                if (!l.Parked)
+                {
+                    float to = l.Leaving ? r.Length + 50f : InBay(l.Bay, l) == null ? r.Stop : r.Hold;
+                    float most = Pace(l, r), left = Mathf.Max(0f, to - l.S);
+                    most = Mathf.Min(most, Mathf.Sqrt(2f * 4.2f * left));
+                    if (InTheWay(l)) most = 0f;
+                    l.Speed = Mathf.MoveTowards(l.Speed, most, (most < l.Speed ? 11f : 4.6f) * dt);
+                    float go = Mathf.Min(l.Speed * dt, left);
+                    l.S += go; l.Rolled += go;
+                    if (!l.Leaving && r.Stop - l.S < 0.05f)
+                    {
+                        l.S = r.Stop; l.Speed = 0f; l.Parked = true; l.Sway = 1f;
+                        lorries.RemoveAt(i); lorries.Add(l); i--; // last in, last loaded
+                        Stand(l, dt);
+                        continue;
+                    }
+                    if (l.Leaving && l.S >= r.Length - 6f) { Gone(l); i--; continue; }
+                }
+                Stand(l, dt);
+            }
+        }
+
+        static float Pace(Lorry l, WoolYard.Route r)
+        {
+            float fromBay = Mathf.Abs(l.S - r.Stop);
+            return l.Leaving ? Mathf.Lerp(6.5f, 15f, Mathf.InverseLerp(8f, 45f, fromBay)) : Mathf.Lerp(7.2f, 14.5f, Mathf.InverseLerp(38f, 62f, fromBay));
+        }
+
+        /// <summary>It stops for you, and toots.</summary>
+        bool InTheWay(Lorry l)
+        {
+            if (Player == null) return false;
+            var d = Player.Feet - l.Root.position; var f = l.Root.right;
+            float ahead = Vector3.Dot(d, f) - l.Of.Front0, side = Vector3.Dot(d, l.Root.forward);
+            if (ahead < -0.3f || ahead > 1.6f + l.Speed * l.Speed / 18f || Mathf.Abs(side) > 1.6f || Mathf.Abs(d.y) > 3f) return false;
+            if (Time.time - l.Tooted > 4f) { l.Tooted = Time.time; Sound?.PlayHonk(0.5f * Near(l.Root.position)); }
+            return true;
+        }
+
+        /// <summary>Sets a lorry down on its wheels where it has got to.</summary>
+        void Stand(Lorry l, float dt)
+        {
+            var r = WoolYard.Routes[l.Bay]; float wheelbase = l.Of.Front - l.Of.Rear, behind = l.Of.Rear - l.Of.Tail - WoolYard.AxleFromTail;
+            Vector2 back = r.At(l.S + behind), front = r.At(l.S + behind + wheelbase), ahead = r.At(l.S + behind + wheelbase + 1f);
+            Vector3 b = new Vector3(back.x, WoolYard.Road(back), back.y), f = new Vector3(front.x, WoolYard.Road(front), front.y);
+            var along = (f - b).normalized;
+            l.Sway = Mathf.MoveTowards(l.Sway, 0f, dt * 1.2f);
+            float rock = Mathf.Sin(l.S * 2.1f) * 0.006f * Mathf.Min(1f, l.Speed / 5f) + Mathf.Sin(l.Sway * 14f) * 0.012f * l.Sway;
+            var turn = Quaternion.LookRotation(Vector3.Cross(along, Vector3.up), Vector3.up) * Quaternion.Euler(rock * Mathf.Rad2Deg, 0f, rock * 30f);
+            l.Root.SetPositionAndRotation(b - along * l.Of.Rear, turn);
+            var steer = Vector2.SignedAngle(front - back, ahead - front);
+            float spin = -l.Rolled / WheelR * Mathf.Rad2Deg;
+            for (int k = 0; k < 4; k++)
+            {
+                bool left = k % 2 == 0;
+                l.Wheels[k].localRotation = Quaternion.Euler(0f, (k < 2 ? -Mathf.Clamp(steer, -28f, 28f) : 0f), 0f) * Quaternion.Euler(0f, 0f, spin) * (left ? Quaternion.identity : Quaternion.Euler(0f, 180f, 0f));
+            }
+            Vector3 nose = l.Root.TransformPoint(new Vector3(l.Of.Front0 - 1.0f, 0f, 0f)), tail = l.Root.TransformPoint(new Vector3(l.Of.Tail + 1.05f, 0f, 0f));
+            l.Solid.A = new Vector2(tail.x, tail.z); l.Solid.B = new Vector2(nose.x, nose.z);
+            if (l.LooseTo > 0f)
+            {
+                float s = Mathf.MoveTowards(l.Loose.localScale.y, l.LooseTo, dt * 3f);
+                l.Loose.localScale = new Vector3(s * 1.5f, s, s * 1.35f);
+            }
+            // Exhaust: thick when it pulls away.
+            if (smoke == null || dt <= 0f || Near(l.Root.position) < 0.02f) return;
+            l.Puffs += dt * (l.Leaving && l.Speed < 8f ? 22f : l.Parked ? 2.5f : 7f);
+            for (; l.Puffs >= 1f; l.Puffs--)
+            {
+                var at = l.Root.TransformPoint(new Vector3(l.Of.Tail - 0.05f, 0.42f, -0.36f));
+                float g = Random.Range(0.42f, 0.6f);
+                smoke.Emit(new ParticleSystem.EmitParams
+                {
+                    position = at, velocity = -l.Root.right * Random.Range(0.6f, 1.6f) + Vector3.up * Random.Range(0.35f, 0.9f), startSize = Random.Range(0.35f, 0.6f) * (l.Leaving ? 1.5f : 1f), startLifetime = Random.Range(0.9f, 1.8f),
+                    startColor = new Color(g, g, g, l.Leaving ? 0.5f : 0.28f), rotation = Random.value * 360f,
+                }, 1);
+            }
+        }
+
+        void Gone(Lorry l)
+        {
+            foreach (var b in l.Load) { moving.Remove(b); Away(b); }
+            Solids.Movers.Remove(l.Solid); lorries.Remove(l);
+            Destroy(l.Root.gameObject);
+        }
+
+        /// <summary>The place of a lorry's k-th bale, in the lorry's own axes.</summary>
+        static Vector3 Slot(Lorry l, int k)
+        {
+            int row = l.Of.Tail < -3f ? 5 : 3;
+            return new Vector3(l.Of.FirstBale - k % row * Pitch, l.Of.Floor + k / row * High, 0.03f * ((k * 5) % 3 - 1));
+        }
+
+        void Load(Lorry l, Bale b, float takes, int way)
+        {
+            int k = l.Load.Count; l.Load.Add(b);
+            Send(b, l.Root, Slot(l, k), Quaternion.Euler(0f, (k * 53 % 7 - 3) * 0.9f, 0f), takes, way);
+        }
+
+        /// <summary>The payout: what it paid for is on the lorry, and the lorry goes.</summary>
+        void Sent(double bales, double loose, double pay)
+        {
+            var l = Loading;
+            var at = l != null ? l.Root.position + Vector3.up * 2.6f : On(WoolYard.Dock, 1.6f);
+            Popup?.Invoke(at, pay);
+            Coins(at, pay);
+            if (l == null) return;
+            // Bales already sold but still on the dock hop on at the last moment.
+            int stay = Mathf.Min(DockMax, Mathf.FloorToInt((float)(State.Pressed / Unit)));
+            if (lift == Lift.Over || lift == Lift.Down) Drop(l);
+            while (dock.Count > stay && l.Load.Count < l.Room) { var b = dock[dock.Count - 1]; dock.RemoveAt(dock.Count - 1); Load(l, b, 0.35f, 0); }
+            float share = (float)(loose / State.TruckLoad);
+            if (share > 0.01f)
+            {
+                int row = l.Of.Tail < -3f ? 5 : 3, layers = (l.Load.Count + row - 1) / row;
+                l.Loose.gameObject.SetActive(true); l.Loose.localScale = Vector3.one * 0.05f; l.LooseTo = Mathf.Lerp(0.6f, 1.35f, share / (float)GameState.LooseShare);
+                l.Loose.localPosition = new Vector3(l.Of.FirstBale - Pitch * (row - 1) * 0.5f, l.Of.Floor + layers * High + 0.12f, 0f);
+            }
+            l.Parked = false; l.Leaving = true; l.Tooted = Time.time;
+            float near = Near(l.Root.position);
+            Sound?.PlayHonk(0.55f * near); Sound?.PlayPull(0.6f * near);
+            if (!seen && State.Level("lorryseen") == 0 && Player != null && (Player.Feet - l.Root.position).magnitude < 60f)
+            {
+                seen = true; State.Levels["lorryseen"] = 1;
+                Hint?.Invoke("The wool lorry! Each load that drives off is sold");
+            }
+        }
+
+        // ---- loading ----------------------------------------------------------------------------------
+
+        float handWait;
+        /// <summary>Before the crane: one bale at a time up a greasy plank.</summary>
+        void ByHand(float dt)
+        {
+            var l = Loading;
+            if (skid == null) { skid = Part("Skid", Model("Skid"), prop, transform); skid.gameObject.SetActive(false); }
+            skid.gameObject.SetActive(l != null);
+            if (l == null) return;
+            skid.SetPositionAndRotation(On(WoolYard.Tail[l.Bay] - WoolYard.Fore * 2.32f), Facing(WoolYard.Fore));
+            handWait -= dt;
+            if (handWait > 0f || l.Load.Count >= l.Room || dock.Count == 0 || moving.Contains(dock[dock.Count - 1])) return;
+            var b = dock[dock.Count - 1]; dock.RemoveAt(dock.Count - 1);
+            Load(l, b, 1.5f, 1);
+            handWait = Mathf.Clamp(7f / l.Room, 0.9f, 2f);
+        }
+
+        enum Lift { Rest, Reach, Up, Over, Down }
+        Lift lift; Lorry lifting; float liftAge, turnAt = 100f, outAt = 3f, hookAt = 3f;
+        readonly List<Bale> slung = new List<Bale>();
+        const float RopeTop = 4.47f, Hang = 0.55f;
+
+        Vector2 Reach(Vector3 p) { var d = new Vector2(p.x, p.z) - WoolYard.Crane; return new Vector2(Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg, d.magnitude); }
+
+        /// <summary>Turns the jib, runs the trolley and pays out the rope toward the wanted spot; `quick` is how briskly. True when there.</summary>
+        bool Go(Vector3 to, float hookY, float quick, float dt)
+        {
+            var r = Reach(to);
+            float off = Mathf.Abs(Mathf.DeltaAngle(turnAt, r.x));
+            turnAt = Mathf.MoveTowardsAngle(turnAt, r.x, Mathf.Clamp(off * 5f, 12f, 150f) * quick * dt);
+            outAt = Mathf.MoveTowards(outAt, r.y, 3.4f * quick * dt); hookAt = Mathf.MoveTowards(hookAt, hookY, Mathf.Clamp(Mathf.Abs(hookAt - hookY) * 6f, 1f, 5.5f) * quick * dt);
+            return off < 1.5f && Mathf.Abs(outAt - r.y) < 0.05f && Mathf.Abs(hookAt - hookY) < 0.03f;
+        }
+
+        void Swing(float dt)
+        {
+            jib.localRotation = Quaternion.Euler(0f, -turnAt, 0f);
+            trolley.localPosition = new Vector3(outAt, RopeTop, 0f);
+            rope.localPosition = trolley.localPosition; rope.localScale = new Vector3(1f, Mathf.Max(0.05f, RopeTop - hookAt), 1f);
+            hook.localPosition = new Vector3(outAt, hookAt, 0f);
+            hook.localRotation = Quaternion.Euler(0f, 0f, 0f);
+        }
+
+        /// <summary>Four bales to a lift, laid out as they hang below the hook.</summary>
+        static Vector3 InSling(int k, int of) => new Vector3(k % 2 == 0 ? -0.37f : 0.37f, -Hang - High * (of > 2 && k < 2 ? 2f : 1f), 0f);
+
+        void RunCrane(float dt)
+        {
+            var l = Loading; liftAge += dt;
+            float ground = crane.position.y;
+            // As brisk as the lorry's room asks for: four lifts in a timetable of eight seconds at the most.
+            int room = Room(State.Level("truck")); float quick = Mathf.Lerp(0.85f, 1.9f, room / 15f);
+            switch (lift)
+            {
+                case Lift.Rest:
+                {
+                    Go(dockT.position, ground * 0f + 2.6f, quick, dt);
+                    if (l == null || dock.Count == 0 || l.Load.Count >= l.Room) break;
+                    int waiting = Mathf.Min(4, l.Room - l.Load.Count);
+                    // Not for a single bale, unless the lorry is about to go.
+                    if (dock.Count < Mathf.Min(waiting, room >= 10 ? 4 : 2) && State.TruckTimer < GameState.TruckEvery - 3.2f) break;
+                    if (moving.Contains(dock[dock.Count - 1])) break;
+                    lift = Lift.Reach; lifting = l; liftAge = 0f;
+                    break;
+                }
+                case Lift.Reach:
+                {
+                    int n = Mathf.Min(4, Mathf.Min(dock.Count, l != null ? l.Room - l.Load.Count : 0));
+                    if (n == 0) { lift = Lift.Rest; break; }
+                    float top = 0.16f + ((dock.Count - 1) / 3 + 1) * High;
+                    if (!Go(dockT.position, top + Hang, quick, dt)) break;
+                    lifting = l;
+                    for (int i = 0; i < n; i++)
+                    {
+                        var b = dock[dock.Count - 1]; dock.RemoveAt(dock.Count - 1); slung.Add(b);
+                        Send(b, hook, InSling(i, n), Quaternion.identity, 0.16f, 0);
+                    }
+                    lift = Lift.Up; liftAge = 0f;
+                    break;
+                }
+                case Lift.Up:
+                    // Clear of the stack first, then round.
+                    if (Go(dockT.position, RopeTop - 0.25f, quick * 1.5f, dt) || hookAt > 3.6f) { lift = Lift.Over; liftAge = 0f; }
+                    break;
+                case Lift.Over:
+                case Lift.Down:
+                {
+                    if (lifting == null || !lifting.Parked) { if (l == null) { Go(dockT.position, RopeTop - 0.25f, quick, dt); break; } lifting = l; lift = Lift.Over; }
+                    var bed = lifting.Root.TransformPoint(new Vector3(lifting.Of.FirstBale - Pitch * ((lifting.Of.Tail < -3f ? 5 : 3) - 1) * 0.5f, 0f, 0f));
+                    float need = lifting.Of.Floor + High * (lifting.Load.Count / (lifting.Of.Tail < -3f ? 5 : 3)) + Hang + High * (slung.Count > 2 ? 2 : 1) + 0.15f;
+                    if (lift == Lift.Over) { if (Go(bed, RopeTop - 0.25f, quick, dt)) lift = Lift.Down; break; }
+                    if (Go(bed, Mathf.Min(RopeTop - 0.1f, need), quick * 1.3f, dt)) Drop(lifting);
+                    break;
+                }
+            }
+            Swing(dt);
+        }
+
+        /// <summary>Lets go: each bale tumbles into its place.</summary>
+        void Drop(Lorry l)
+        {
+            foreach (var b in slung) { if (l.Load.Count < l.Room) Load(l, b, 0.32f, 0); else Settle(b, dock.Count, 0.5f); }
+            slung.Clear(); lift = Lift.Rest; l.Sway = 1f;
+            Sound?.PlayThump(0.6f * Near(l.Root.position));
+        }
+
+        // ---- smoke and coins -----------------------------------------------------------------------------
+
+        void Particles()
+        {
+            var shader = Resources.Load<Shader>("Shaders/LifeParticle"); if (shader == null) return;
+            const int N = 32; puff ??= new Texture2D(N, N, TextureFormat.RGBA32, false) { hideFlags = HideFlags.DontSave, wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[N * N];
+            for (int j = 0; j < N; j++)
+            for (int i = 0; i < N; i++)
+            {
+                float x = (i + 0.5f) / N * 2f - 1f, y = (j + 0.5f) / N * 2f - 1f, d = Mathf.Sqrt(x * x + y * y) + 0.35f * (Mathf.PerlinNoise(i * 0.22f, j * 0.22f) - 0.5f);
+                px[j * N + i] = new Color32(255, 255, 255, (byte)(255f * Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(0.15f, 0.92f, d))));
+            }
+            puff.SetPixels32(px); puff.Apply(false);
+            smokeMat ??= new Material(shader) { hideFlags = HideFlags.DontSave, mainTexture = puff }; smokeMat.SetTexture("_BaseMap", puff);
+            smoke = System_("LorrySmoke", smokeMat, 160, -0.02f);
+            var grow = smoke.sizeOverLifetime; grow.enabled = true; grow.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.4f), new Keyframe(1f, 2.4f)));
+            var fade = smoke.colorOverLifetime; fade.enabled = true;
+            var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.08f), new GradientAlphaKey(0f, 1f) });
+            fade.color = g;
+            coin ??= CoinMesh();
+            if (coinMat == null) { coinMat = new Material(Resources.Load<Material>("Materials/Plastic")) { hideFlags = HideFlags.DontSave }; coinMat.SetFloat("_Lamp", 0f); }
+            coins = System_("LorryCoins", coinMat, 90, 1.1f);
+            var r = coins.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Mesh; r.mesh = coin; r.alignment = ParticleSystemRenderSpace.World;
+            var spin = coins.rotationOverLifetime; spin.enabled = true; spin.separateAxes = true; spin.x = new ParticleSystem.MinMaxCurve(-12f, 12f); spin.y = new ParticleSystem.MinMaxCurve(-4f, 4f); spin.z = new ParticleSystem.MinMaxCurve(-12f, 12f);
+            var end = coins.sizeOverLifetime; end.enabled = true; end.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.6f), new Keyframe(0.1f, 1f), new Keyframe(0.75f, 1f), new Keyframe(1f, 0f)));
+        }
+
+        ParticleSystem System_(string name, Material material, int max, float falls)
+        {
+            var go = new GameObject(name); go.SetActive(false); go.transform.SetParent(transform, false);
+            var ps = go.AddComponent<ParticleSystem>(); var main = ps.main;
+            main.playOnAwake = false; main.loop = false; main.maxParticles = max; main.gravityModifier = falls; main.simulationSpace = ParticleSystemSimulationSpace.World; main.startRotation3D = falls > 0f;
+            var emission = ps.emission; emission.enabled = false; var shape = ps.shape; shape.enabled = false;
+            var r = go.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = material; r.shadowCastingMode = ShadowCastingMode.Off;
+            go.SetActive(true);
+            return ps;
+        }
+
+        static Mesh CoinMesh()
+        {
+            const int n = 14; const float r = 0.5f, h = 0.07f; var gold = new Color32(247, 190, 52, 70); var edge = new Color32(206, 140, 26, 80);
+            var v = new List<Vector3>(); var nn = new List<Vector3>(); var c = new List<Color32>(); var t = new List<int>();
+            for (int s = -1; s <= 1; s += 2)
+            {
+                int o = v.Count; v.Add(new Vector3(0f, h * s * 0.7f, 0f)); nn.Add(Vector3.up * s); c.Add(gold);
+                for (int k = 0; k < n; k++) { float a = k * Mathf.PI * 2f / n; v.Add(new Vector3(Mathf.Cos(a) * r, h * s, Mathf.Sin(a) * r)); nn.Add(Vector3.up * s); c.Add(gold); }
+                for (int k = 0; k < n; k++) { int a = o + 1 + k, b = o + 1 + (k + 1) % n; if (s > 0) t.AddRange(new[] { o, b, a }); else t.AddRange(new[] { o, a, b }); }
+            }
+            for (int k = 0; k < n; k++)
+            {
+                float a = k * Mathf.PI * 2f / n, b = (k + 1) * Mathf.PI * 2f / n; int o = v.Count;
+                foreach (var (q, y) in new[] { (a, -h), (b, -h), (b, h), (a, h) }) { var d = new Vector3(Mathf.Cos(q), 0f, Mathf.Sin(q)); v.Add(d * r + Vector3.up * y); nn.Add(d); c.Add(edge); }
+                t.AddRange(new[] { o, o + 2, o + 1, o, o + 3, o + 2 });
+            }
+            var m = new Mesh { name = "Coin", hideFlags = HideFlags.DontSave }; m.SetVertices(v); m.SetNormals(nn); m.SetColors(c); m.SetTriangles(t, 0); m.RecalculateBounds();
+            return m;
+        }
+
+        void Coins(Vector3 at, double pay)
+        {
+            if (coins == null || Near(at) < 0.02f) return;
+            int n = Mathf.Clamp(10 + Mathf.RoundToInt(5f * Mathf.Log10(1f + (float)pay)), 10, 44);
+            for (int i = 0; i < n; i++)
+            {
+                float a = Random.value * Mathf.PI * 2f, wide = Random.Range(0.5f, 2.6f);
+                coins.Emit(new ParticleSystem.EmitParams
+                {
+                    position = at + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.4f, velocity = new Vector3(Mathf.Cos(a) * wide, Random.Range(4.2f, 7.5f), Mathf.Sin(a) * wide),
+                    startSize = Random.Range(0.17f, 0.26f), startLifetime = Random.Range(1.0f, 1.5f), rotation3D = new Vector3(Random.value, Random.value, Random.value) * 360f,
+                }, 1);
+            }
+        }
+
+        // ---- for the tests and the captures ------------------------------------------------------------------
+
+        public int BalesWaiting => dock.Count;
+        public int Standing { get { int n = 0; foreach (var l in lorries) if (l.Parked) n++; return n; } }
+        public int OnTheRoad => lorries.Count - Standing;
+        public int LoadedNow => Loading?.Load.Count ?? 0;
+        public bool HasBelt => belt != null;
+        public bool HasCrane => crane != null;
+        public IEnumerable<(Vector2 tail, Vector2 nose, int bales, bool leaving)> Where() { foreach (var l in lorries) yield return (l.Solid.A, l.Solid.B, l.Load.Count, l.Leaving); }
+    }
+}

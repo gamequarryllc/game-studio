@@ -571,9 +571,15 @@ namespace ShearSize.UI
             return true;
         }
 
+        string told; float tellFor;
+        /// <summary>A line of explanation for a few seconds, where the first hints stand.</summary>
+        public void Tell(string text) { told = text; tellFor = 6f; }
+
         void UpdatePrompt(float dt)
         {
             string text = null;
+            tellFor -= dt;
+            if (tellFor > 0f) text = told;
             if (Application.isPlaying && State.Runs == 0 && Input != null && !Input.Scripted)
             {
                 if (Input.Move.sqrMagnitude > 0.01f) walked += dt;

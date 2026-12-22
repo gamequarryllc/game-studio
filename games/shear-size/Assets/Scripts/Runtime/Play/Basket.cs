@@ -8,7 +8,7 @@ namespace ShearSize.Play
     /// The dump point at (118, 52) (feel spec 5). Walk into the 1.6 m ring and the
     /// load arcs into the basket at a pace of min(1, 0.3 + 0.03 × wool) seconds, each
     /// wool a "pff", a coin clink climbing in pitch and a haptic tick. Once the baler
-    /// is built the wool goes to its pile instead and the truck pays every 8 s.
+    /// is built the wool goes to its heap instead and a lorry pays every 8 s (WoolLine).
     /// </summary>
     public sealed class Basket : MonoBehaviour
     {
@@ -36,31 +36,29 @@ namespace ShearSize.Play
             lastBeat = Time.time; Beats++;
             return true;
         }
-        Transform pile;
-        GameObject baler;
+        /// <summary>What becomes of the wool once the press stands: belt, bales, lorries.</summary>
+        public WoolLine Line { get; private set; }
 
         public void Init()
         {
-            var heap = new GameObject("WoolPile");
-            pile = heap.transform;
-            heap.AddComponent<MeshFilter>().sharedMesh = Tufts.FluffMesh(5);
-            var wool = heap.AddComponent<MeshRenderer>();
-            wool.sharedMaterial = Resources.Load<Material>("Materials/Tuft");
-            var finer = new MaterialPropertyBlock(); finer.SetFloat("_Detail", 0.7f); finer.SetColor("_BaseColor", new Color(0.88f, 0.87f, 0.83f));
-            wool.SetPropertyBlock(finer);
-            pile.SetParent(transform, false);
-            pile.position = Position + new Vector3(-1.4f, 0f, 0.6f);
-            pile.gameObject.SetActive(false);
-            State.Paid += pay => { if (State.Baler && pay > 0) Popup?.Invoke(Position + Vector3.up * 1.6f, pay); };
+            var go = new GameObject("WoolLine");
+            go.transform.SetParent(transform, false);
+            Line = go.AddComponent<WoolLine>();
+            Line.State = State; Line.Player = Player; Line.Sound = Sound;
+            Line.Popup = (p, coins) => Popup?.Invoke(p, coins);
+            Line.Init();
+            State.Sent += (bales, loose, pay) => sent += bales;
         }
+        double sent;
 
         public bool PlayerInRing =>
             Player != null && Vector2.Distance(new Vector2(Player.Feet.x, Player.Feet.z), new Vector2(Position.x, Position.z)) < Ring;
 
         void Update()
         {
+            double pressed = State.Pressed; sent = 0;
             State.Tick(Time.deltaTime);
-            UpdateBalerLook();
+            Line.Step(State.Baler ? State.Pressed + sent - pressed : 0, Time.deltaTime);
 
             if (!dumping && PlayerInRing && Cutter.Carry >= 1f)
             {
@@ -94,7 +92,7 @@ namespace ShearSize.Play
         double helperCredit;
 
         /// <summary>A new sheep: nothing half-tipped from the old one.</summary>
-        public void Clear() { helperCredit = 0; credit = 0f; dumpTotal = 0; dumping = false; }
+        public void Clear() { helperCredit = 0; credit = 0f; dumpTotal = 0; dumping = false; Line.Clear(); }
 
         /// <summary>A helper (a sheepdog) drops its load here: same pay as the player's dump.</summary>
         public void Deposit(double wool) => Deposit(wool, Position + Vector3.up * 0.9f);
@@ -107,32 +105,6 @@ namespace ShearSize.Play
             double coins = n > 0 ? State.Dump(n) : 0;
             if (n > 0 && Beat()) { Sound?.PlayPuff(); if (!State.Baler) Sound?.PlayCoin(0); }
             if (coins > 0) Popup?.Invoke(popupAt, coins);
-        }
-
-        void UpdateBalerLook()
-        {
-            if (State.Baler && baler == null)
-            {
-                // The box press beside the basket and the truck at the camp's edge (camp.py and
-                // lorry.py, modelled in place in world metres).
-                baler = new GameObject("Baler");
-                baler.transform.SetParent(transform, false);
-                var prop = Resources.Load<Material>("Materials/Prop");
-                foreach (var n in new[] { "Baler", "Truck" })
-                {
-                    var mesh = ShearSize.World.MeshBytes.Load("Models/" + n);
-                    if (mesh == null) continue;
-                    var part = new GameObject(n);
-                    part.transform.SetParent(baler.transform, false);
-                    part.AddComponent<MeshFilter>().sharedMesh = mesh;
-                    part.AddComponent<MeshRenderer>().sharedMaterial = n == "Truck" ? Resources.Load<Material>("Materials/Lorry") : prop;
-                }
-                Solids.Add(baler, Solids.Layer.Baler);
-            }
-            double heap = State.Pile + State.Pressed;
-            pile.gameObject.SetActive(heap > 0.5);
-            float r = Mathf.Pow((float)heap * 0.01f, 1f / 3f) * 1.3f; // volume to radius
-            pile.localScale = new Vector3(r * 2f, r * 1.7f, r * 2f);
         }
     }
 }
