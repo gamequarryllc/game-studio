@@ -1,13 +1,16 @@
-// The wool lorry (tools/blender/lorry.py): sun-bleached paint chipped on its edges, rust where
+// The wool lorries (tools/blender/lorry.py): sun-bleached paint chipped on its edges, rust where
 // water stands, dust on top and dried mud below, real-looking glass, timber and hessian, in
 // one draw call. Vertex colour RGB is the albedo (sRGB); A holds what the surface is and how
-// worn: class * 32 + wear * 31 (see lorry.py). The normal's length is baked occlusion.
+// worn: class * 32 + wear * 31 (see lorry.py). The normal's length is baked occlusion, with 2
+// added on what rolls. All weathering is in object space (the lorry's own axes), so it stays
+// on the lorry while it drives.
 Shader "ShearSize/Lorry"
 {
     Properties
     {
         _Wear ("How worn the paint is", Range(0, 1)) = 1
         _Mud ("How muddy", Range(0, 1)) = 1
+        _Lift ("Height of the origin above the ground (wheels, bales)", Float) = 0
     }
     SubShader
     {
@@ -18,6 +21,7 @@ Shader "ShearSize/Lorry"
         CBUFFER_START(UnityPerMaterial)
             float _Wear;
             float _Mud;
+            float _Lift;
         CBUFFER_END
         ENDHLSL
 
@@ -42,22 +46,27 @@ Shader "ShearSize/Lorry"
                 float4 normalWS : TEXCOORD1;   // w: occlusion
                 float4 color : TEXCOORD2;
                 float3 positionOS : TEXCOORD3;
+                float3 normalOS : TEXCOORD4;
+                float rolls : TEXCOORD5;       // 1 on a wheel
             };
 
             Varyings vert(Attributes v)
             {
                 Varyings o;
                 o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
-                o.normalWS = float4(TransformObjectToWorldNormal(v.normalOS), length(v.normalOS));
+                float len = length(v.normalOS);
+                o.rolls = step(1.5, len);
+                o.normalWS = float4(TransformObjectToWorldNormal(v.normalOS), len - 2.0 * o.rolls);
+                o.normalOS = v.normalOS / max(len, 1e-4);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.color = v.color;
                 o.positionOS = v.positionOS.xyz;
                 return o;
             }
 
-            // The lorry's own axes (AT and YAW in lorry.py): x forward, y to its left, z up.
-            static const float2 At = float2(125.5, 46.5), Fore = float2(0.93969, -0.34202), Left = float2(0.34202, 0.93969);
-            float3 ToLocal(float3 v) { return float3(dot(v.xz, Fore), dot(v.xz, Left), v.y); }
+            // The lorry's own axes (see lorry.py): x forward, y to its left, z up. The meshes are
+            // written in them, as Unity's x forward, z left, y up.
+            float3 ToLocal(float3 os) { return os.xzy; }
 
             float In(float2 p, float2 lo, float2 hi, float soft)
             {
@@ -106,14 +115,18 @@ Shader "ShearSize/Lorry"
             half4 frag(Varyings i) : SV_Target
             {
                 float3 p = i.positionWS, n = normalize(i.normalWS.xyz), V = normalize(GetWorldSpaceViewDir(p));
-                float3 l = ToLocal(p - float3(At.x, 0, At.y));
-                float3 nl = ToLocal(n);
+                float3 l = ToLocal(i.positionOS), nl = normalize(ToLocal(i.normalOS));
+                float rolls = step(0.5, i.rolls);
+                l.z += _Lift;
+                // How high this point stands for the mud. A wheel goes round, so there it is told by
+                // the distance from the axle: worst on the tread, wherever that is just now.
+                float h = lerp(l.z, _Lift + 0.32 - length(i.positionOS.xy), rolls);
                 float ao = saturate(i.normalWS.w);
                 float code = i.color.a * 255.0 + 0.2, kind = floor(code / 32.0), w = saturate((code - kind * 32.0) / 31.0);
                 float edge = saturate(w * 2.0 - 1.0), seam = saturate(1.0 - w * 2.0);
                 float3 base = pow(saturate(i.color.rgb), 2.2);
                 float dist = distance(p, _WorldSpaceCameraPos), near = 1.0 - smoothstep(9.0, 13.0, dist);
-                float up = saturate(n.y);
+                float up = saturate(nl.z) * (1.0 - rolls);
 
                 // Noise at four sizes; the two finest only near by.
                 float broad = FleeceNoise3(l * 2.3 + 5.0), hand = FleeceNoise3(l * 7.0 + 19.0);
@@ -128,7 +141,7 @@ Shader "ShearSize/Lorry"
                 float ragged = (mid - 0.5) * 0.9 + (fine - 0.5) * 0.55 + (hand - 0.5) * 0.5;
 
                 float rough = 0.6, metal = 0.0, coat = 0.0;
-                float3 bump = 0.0, glow = 0.0;
+                float3 bump = 0.0 /* in the lorry's axes */, glow = 0.0;
                 float dustable = 1.0, mirror = 0.0;
                 const float3 Rust = float3(0.105, 0.040, 0.016), RustPale = float3(0.155, 0.070, 0.032);
                 const float3 Dust = float3(0.185, 0.155, 0.112), Mud = float3(0.150, 0.116, 0.078);
@@ -152,7 +165,7 @@ Shader "ShearSize/Lorry"
                     rub = max(rub, chip) * _Wear;
                     float primer = smoothstep(0.40, 0.46, rub), bare = smoothstep(0.52, 0.60, rub);
                     // Rust: along seams and the lower edges, in blisters, with tears run down from it.
-                    float low = 1.0 - smoothstep(0.64, 0.90, l.z);
+                    float low = 1.0 - smoothstep(0.64, 0.90, h);
                     float wet = seam * (0.22 + 0.30 * where) + low * 0.40 * (1.0 - max(black, cream)) + cream * 0.15 - (0.10 + 0.16 * calm) * (1.0 - low) * (1.0 - cream) + (broad - 0.5) * 0.40 + (hand - 0.5) * 0.35 + (mid - 0.5) * 0.65 + (fine - 0.5) * 0.3;
                     float rust = smoothstep(0.34, 0.50, wet * _Wear);
                     float tears = smoothstep(0.62, 0.85, runs) * smoothstep(0.10, 0.40, wet + 0.12) * (1.0 - up) * 0.5;
@@ -209,7 +222,7 @@ Shader "ShearSize/Lorry"
                         float arc = length(float2(abs(l.y) - 0.285, l.z - 1.885));
                         float swept = step(0.5, nl.x) * smoothstep(0.42, 0.405, arc) * smoothstep(0.07, 0.09, arc);
                         film = saturate(film + step(0.5, nl.x) * (1.0 - swept) * (0.08 + 0.18 * hand)) * lerp(1.0, 0.35, swept);
-                        glow = near > 0.0 || dist < 30.0 ? Interior(l, -ToLocal(V), -V) : float3(0.02, 0.022, 0.022);
+                        glow = near > 0.0 || dist < 30.0 ? Interior(l, -ToLocal(TransformWorldToObjectDir(V)), -V) : float3(0.02, 0.022, 0.022);
                     }
                     base = Dust * 1.1;
                     glow *= 1.0 - film;
@@ -258,7 +271,7 @@ Shader "ShearSize/Lorry"
                         base *= lerp(float3(0.74, 0.70, 0.62), float3(1.10, 1.09, 1.06), smoothstep(0.30, 0.65, broad * 0.5 + hand * 0.5));
                         float3 bl = (float3(FleeceNoise3(l * float3(9, 9, 16) + 60.0), FleeceNoise3(l * float3(9, 9, 16) + 80.0), FleeceNoise3(l * float3(12, 12, 9) + 95.0)) - 0.5);
                         bl.z *= 0.8;
-                        bump = (float3(Fore.x, 0, Fore.y) * bl.x + float3(Left.x, 0, Left.y) * bl.y + float3(0, 1, 0) * bl.z) * 0.55;
+                        bump = bl * 0.55;
                     }
                     rough = 0.95;
                 }
@@ -270,10 +283,12 @@ Shader "ShearSize/Lorry"
                     float hold = kind > 4.5 ? 0.35 : 1.0;
                     float lie = up * up * (0.20 + 0.65 * smoothstep(0.35, 0.80, broad * 0.55 + hand * 0.45)) * (0.7 + 0.6 * fine) + 0.18 * smoothstep(0.55, 0.9, runs) * (1.0 - up);
                     base = lerp(base, Dust * (0.8 + 0.4 * grit), saturate(lie * 0.55 * hold * (1.0 - edge * 0.5)));
-                    float spray = exp(-pow((l.x - 0.75) / 0.48, 2.0)) * 0.50 + exp(-pow((l.x + 2.25) / 0.40, 2.0)) * 0.26;
-                    float height = l.z - (hand - 0.5) * 0.30 - (mid - 0.5) * 0.22;
-                    float splash = (1.0 - smoothstep(0.25, 0.80 + spray, height)) * (0.55 + 0.45 * smoothstep(0.3, 0.6, mid)) * _Mud * (1.0 - 0.55 * smoothstep(2.05, 2.40, l.x)) * smoothstep(0.15, 0.55, broad * 0.5 + hand * 0.5 + (0.45 - l.z) * 0.8);
-                    float fleck = smoothstep(0.62, 0.78, FleeceNoise3(l * float3(55.0, 55.0, 38.0) + 3.0) * 0.6 + FleeceNoise3(l * 170.0) * 0.4) * (1.0 - smoothstep(0.55, 1.15 + spray, l.z)) * near * _Mud;
+                    float3 back = float3((l.x - 0.75) / 0.48, (l.x + 2.25) / 0.40, (l.x + 3.42) / 0.40);   // behind the wheels of either lorry
+                    back = exp(-back * back);
+                    float spray = back.x * 0.50 + max(back.y, back.z) * 0.26;
+                    float height = h - (hand - 0.5) * 0.30 - (mid - 0.5) * 0.22;
+                    float splash = (1.0 - smoothstep(0.25, 0.80 + spray, height)) * (0.55 + 0.45 * smoothstep(0.3, 0.6, mid)) * _Mud * (1.0 - 0.55 * smoothstep(2.05, 2.40, l.x)) * smoothstep(0.15, 0.55, broad * 0.5 + hand * 0.5 + (0.45 - h) * 0.8);
+                    float fleck = smoothstep(0.62, 0.78, FleeceNoise3(l * float3(55.0, 55.0, 38.0) + 3.0) * 0.6 + FleeceNoise3(l * 170.0) * 0.4) * (1.0 - smoothstep(0.55, 1.15 + spray, h)) * near * _Mud;
                     float cake = saturate(max(splash * lerp(0.80, 0.60, kind == 3.0), fleck * 0.55));
                     if (kind > 6.5) cake *= 1.0 - 0.75 * step(0.35, base.r);     // the plate has been wiped
                     base = lerp(base, Mud * (kind == 3.0 ? 0.62 : 1.0) * (0.65 + 0.7 * fine) * (0.85 + 0.3 * hand), cake);
@@ -281,7 +296,7 @@ Shader "ShearSize/Lorry"
                     metal *= 1.0 - dull; coat *= 1.0 - dull; rough = lerp(rough, 0.93, dull);
                     bump += (float3(mid, fine, hand) - 0.5) * 0.12 * cake;
                 }
-                n = normalize(n + bump);
+                n = normalize(n + mul((float3x3)GetObjectToWorldMatrix(), bump.xzy));
                 rough = saturate(rough);
 
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));

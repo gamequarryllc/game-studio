@@ -9,13 +9,13 @@ of the review list (REVIEW) from 3 m, 8 m and 20 m.
 """
 import math, os, random, struct, sys
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 SUN_FORWARD = Vector((0.909, -0.278, -0.309))   # WorldBuilder.SunForward in Blender axes
 W, H = 1560, 720
 
 
-def load(path, name, grain=1.0, plain=None, weave=False):
+def load(path, name, grain=1.0, plain=None, weave=False, at=None):
     b = open(path, "rb").read()
     nv, ni = struct.unpack_from("<ii", b, 0)
     verts, nrm, cols = [], [], []
@@ -37,6 +37,7 @@ def load(path, name, grain=1.0, plain=None, weave=False):
     for p in me.polygons: p.use_smooth = True
     me.normals_split_custom_set_from_vertices(nrm)
     ob = bpy.data.objects.new(name, me)
+    if at: ob.matrix_world = at
     bpy.context.collection.objects.link(ob)
     mat = bpy.data.materials.new(name); mat.use_nodes = True
     nt = mat.node_tree
@@ -221,11 +222,18 @@ def main():
     sc.render.image_settings.file_format = "JPEG"; sc.render.image_settings.quality = 90
     sc.view_settings.view_transform = "Standard"
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "Resources", "Models")
-    for name, grain in (("Basket", 1.0), ("CampTimber", 1.0), ("CampSoft", 0.15), ("CampSacks", 0.15), ("CampStraw", 0.15), ("Oak", 0.15), ("Baler", 1.0), ("Truck", 0.15), ("Ladder", 1.0)):
-        if name in ("Baler", "Truck") and not os.environ.get("BALER"): continue
+    for name, grain in (("Basket", 1.0), ("CampTimber", 1.0), ("CampSoft", 0.15), ("CampSacks", 0.15), ("CampStraw", 0.15), ("Oak", 0.15), ("Baler", 1.0), ("Ladder", 1.0)):
+        if name == "Baler" and not os.environ.get("BALER"): continue
         p = os.path.join(models, name + ".bytes")
         if not os.path.exists(p): p = os.path.join(here, name + ".bytes")
         if os.path.exists(p): load(p, name, grain, weave=name == "CampSacks").visible_shadow = name != "CampStraw"   # as CampDressing.cs
+    if os.environ.get("BALER"):          # the parked lorry, put together as the numbers of lorry.py say
+        park = Matrix.Translation((125.5, 46.5, 0)) @ Matrix.Rotation(math.radians(-20), 4, "Z"); half = Matrix.Rotation(math.pi, 4, "Z")
+        parts = [("LorrySmall", Matrix())] + [("Bale", Matrix.Translation((-0.56 - 0.75 * k, 0, 1.03))) for k in range(3)]
+        for w, x, y in (("LorryWheelF", 1.70, 0.875), ("LorryWheelR", -1.45, 0.805)): parts += [(w, Matrix.Translation((x, y, 0.432))), (w, Matrix.Translation((x, -y, 0.432)) @ half)]
+        for name, m in parts:
+            p = os.path.join(models, name + ".bytes")
+            load(p if os.path.exists(p) else os.path.join(here, name + ".bytes"), name, 0.15, at=park @ m)
     p = os.path.join(here, "Hoof.bytes")
     if os.path.exists(p): load(p, "Hoof", 0.0, plain=(0.10, 0.09, 0.08))
     meadow(); light()
