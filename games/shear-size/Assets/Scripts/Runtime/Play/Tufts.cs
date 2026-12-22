@@ -116,6 +116,33 @@ namespace ShearSize.Play
             return m;
         }
 
+        /// <summary>
+        /// A heap of shorn wool, about 1 unit across: many small lumps, each wearing the fleece's own
+        /// locks, piled round a middle one. A single lump looked like a smeared ball up close.
+        /// </summary>
+        public static Mesh FluffMesh(int seed)
+        {
+            const int count = 60;
+            var lumps = new Mesh[4];
+            for (int i = 0; i < lumps.Length; i++) lumps[i] = LumpMesh(seed * 7 + i);
+            var parts = new CombineInstance[count + 1];
+            parts[0] = new CombineInstance { mesh = lumps[0], transform = Matrix4x4.Scale(Vector3.one * 0.85f) };
+            var r = new System.Random(seed);
+            float R() => (float)r.NextDouble();
+            for (int i = 0; i < count; i++)
+            {
+                float up = 1f - 2f * (i + 0.5f) / count, a = i * 2.39996f, flat = Mathf.Sqrt(1f - up * up);
+                var n = new Vector3(Mathf.Cos(a) * flat, up, Mathf.Sin(a) * flat);
+                var at = Vector3.Scale(n * (0.33f + 0.07f * R()), new Vector3(1.2f, 0.75f, 1f));
+                float size = 0.24f + 0.12f * R();
+                parts[i + 1] = new CombineInstance { mesh = lumps[r.Next(lumps.Length)], transform = Matrix4x4.TRS(at, Quaternion.Euler(R() * 360f, R() * 360f, R() * 360f), Vector3.one * size) };
+            }
+            var m = new Mesh { name = "Fluff", hideFlags = HideFlags.DontSave };
+            m.CombineMeshes(parts, true, true); m.RecalculateBounds();
+            foreach (var l in lumps) { if (Application.isPlaying) Destroy(l); else DestroyImmediate(l); }
+            return m;
+        }
+
         /// <summary>Throws the cut wool out. Strength 1 is a snip; more is a bigger burst, less a stripe tool's steady spray.</summary>
         public void Burst(Vector3 at, int layer, float strength)
         {

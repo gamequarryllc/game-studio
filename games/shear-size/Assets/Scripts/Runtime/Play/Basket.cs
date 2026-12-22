@@ -41,10 +41,13 @@ namespace ShearSize.Play
 
         public void Init()
         {
-            pile = GameObject.CreatePrimitive(PrimitiveType.Sphere).transform;
-            pile.name = "WoolPile";
-            Object.DestroyImmediate(pile.GetComponent<Collider>());
-            pile.GetComponent<Renderer>().sharedMaterial = Resources.Load<Material>("Materials/Tuft");
+            var heap = new GameObject("WoolPile");
+            pile = heap.transform;
+            heap.AddComponent<MeshFilter>().sharedMesh = Tufts.FluffMesh(5);
+            var wool = heap.AddComponent<MeshRenderer>();
+            wool.sharedMaterial = Resources.Load<Material>("Materials/Tuft");
+            var finer = new MaterialPropertyBlock(); finer.SetFloat("_Detail", 0.7f); finer.SetColor("_BaseColor", new Color(0.88f, 0.87f, 0.83f));
+            wool.SetPropertyBlock(finer);
             pile.SetParent(transform, false);
             pile.position = Position + new Vector3(-1.4f, 0f, 0.6f);
             pile.gameObject.SetActive(false);
@@ -129,7 +132,7 @@ namespace ShearSize.Play
             double heap = State.Pile + State.Pressed;
             pile.gameObject.SetActive(heap > 0.5);
             float r = Mathf.Pow((float)heap * 0.01f, 1f / 3f) * 1.3f; // volume to radius
-            pile.localScale = new Vector3(r * 2f, r, r * 2f);
+            pile.localScale = new Vector3(r * 2f, r * 1.7f, r * 2f);
         }
     }
 }

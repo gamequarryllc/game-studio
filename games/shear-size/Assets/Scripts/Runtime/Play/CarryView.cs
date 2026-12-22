@@ -21,12 +21,13 @@ namespace ShearSize.Play
             v.Cutter = cutter;
             var b = new GameObject("Bundle");
             b.transform.SetParent(go.transform, false);
-            b.AddComponent<MeshFilter>().sharedMesh = Tufts.LumpMesh(3);
+            b.AddComponent<MeshFilter>().sharedMesh = Tufts.FluffMesh(3);
             var r = b.AddComponent<MeshRenderer>();
             r.sharedMaterial = Resources.Load<Material>("Materials/Tuft");
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var block = new MaterialPropertyBlock();
-            block.SetColor("_BaseColor", new Color(0.84f, 0.86f, 0.87f));
+            block.SetColor("_BaseColor", new Color(0.86f, 0.84f, 0.79f));
+            block.SetFloat("_Detail", 0.7f); // small locks: the big ones looked smeared
             r.SetPropertyBlock(block);
             b.transform.localPosition = BundleLocal;
             b.transform.localRotation = Quaternion.Euler(10f, 30f, 0f);

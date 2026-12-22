@@ -212,8 +212,13 @@ namespace ShearSize.World
             return Mathf.Sqrt(best);
         }
 
-        /// <summary>Metres from the middle of the lane or its spur.</summary>
-        public static float FromLane(float x, float z) => x < 118f || z < 40f ? 99f : Mathf.Min(FromLine(Lane, x, z), FromLine(Spur, x, z));
+        /// <summary>Metres from the middle of the lane or its spur, more where they peter out into the grass at their ends.</summary>
+        public static float FromLane(float x, float z)
+        {
+            if (x < 118f || z < 40f) return 99f;
+            float lane = FromLine(Lane, x, z) + Mathf.Max(0f, 2.5f - Vector2.Distance(new Vector2(x, z), Lane[Lane.Length - 1])) + Mathf.Max(0f, x - 225f) * 0.09f;
+            return Mathf.Min(lane, FromLine(Spur, x, z) + Mathf.Max(0f, 3f - Vector2.Distance(new Vector2(x, z), Spur[Spur.Length - 1])) * 0.8f);
+        }
 
         // ---- the edge of the farm ----
 

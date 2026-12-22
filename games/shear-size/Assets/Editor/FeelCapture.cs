@@ -67,6 +67,23 @@ namespace ShearSize.EditorTools
             // 1. The opening frame from the start position.
             Shot(world, rt, dir, "01-start", StartEye, StartAt);
             // The face: the whole head, the closed eye, and the nose at the end of each breath.
+            // Shorn wool as it is seen up close: the armful at the lower left, the pile by the basket.
+            {
+                var eyeF = new Vector3(115.6f, 1.65f, 54.6f); var atF = new Vector3(116.6f, 0.4f, 52.6f);
+                cam.transform.position = eyeF; cam.transform.LookAt(atF);
+                var made = new System.Collections.Generic.List<GameObject>();
+                foreach (bool armful in new[] { true, false })
+                {
+                    var go = new GameObject("Fluff"); made.Add(go);
+                    go.AddComponent<MeshFilter>().sharedMesh = ShearSize.Play.Tufts.FluffMesh(armful ? 3 : 5);
+                    var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = Resources.Load<Material>("Materials/Tuft");
+                    var b = new MaterialPropertyBlock(); b.SetFloat("_Detail", 0.7f); b.SetColor("_BaseColor", new Color(0.88f, 0.87f, 0.83f)); r.SetPropertyBlock(b);
+                    if (armful) { go.transform.SetParent(cam.transform, false); go.transform.localPosition = ShearSize.Play.CarryView.BundleLocal; go.transform.localScale = Vector3.one * 0.10f; }
+                    else { go.transform.position = new Vector3(116.6f, 0f, 52.6f); go.transform.localScale = new Vector3(1.6f, 1.36f, 1.6f); }
+                }
+                Shot(world, rt, dir, "22-shorn-wool", eyeF, atF);
+                foreach (var go in made) Object.DestroyImmediate(go);
+            }
             // The lie of the land.
             Shot(world, rt, dir, "21-land-east", new Vector3(134f, 1.65f + ShearSize.World.Land.Height(134f, 62f), 62f), new Vector3(186f, 0f, 60f));
             Shot(world, rt, dir, "21b-land-south", new Vector3(140f, 1.65f + ShearSize.World.Land.Height(140f, -30f), -30f), new Vector3(150f, -1f, -75f));
@@ -266,7 +283,7 @@ namespace ShearSize.EditorTools
             Quality.Apply(Quality.Level.High);
             Shot(world, rt, dir, "18d-busy-high", new Vector3(118.3f, 1.65f, 51.0f), new Vector3(108f, 2.5f, 44f));
             Object.DestroyImmediate(two);
-            Shot(world, rt, dir, "17c-rooks", new Vector3(160f, 1.65f, 32f), new Vector3(180f, 30f, 44f));
+            Shot(world, rt, dir, "17c-rooks", new Vector3(160f, 1.65f + ShearSize.World.Land.Height(160f, 32f), 32f), new Vector3(180f, 30f, 44f));
 
             // The ending as the game frames it: the sweater on the sheep with the factory that
             // knitted it, a later, warmer sun and wool in the air, from the low orbit's resting
