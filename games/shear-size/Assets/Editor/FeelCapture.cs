@@ -349,8 +349,8 @@ namespace ShearSize.EditorTools
                 }
                 log.AppendLine($"scenery in view, {name}: {draws} draws, {triangles} triangles");
             }
-            var stile = Scenery.Placed.Find(q => q.name == "stile").at; var from = stile - stile.normalized * 4f; // the farm is round the origin
-            var track = new Vector4(from.x, from.y, stile.x, stile.y);
+            var stile = Scenery.Placed.Find(q => q.name == "stile").at; var before = stile - stile.normalized * 4f; // the farm is round the origin
+            var track = new Vector4(before.x, before.y, stile.x, stile.y);
             Shot(world, rt, dir, "20-wall", Stand(-30f, 112f), Spot(-42f, 118f, 0.8f));
             Shot(world, rt, dir, "20-wall-close", Stand(40f, 121.8f), Spot(38.4f, 125f, 0.6f));
             Shot(world, rt, dir, "20b-hedge", Stand(60f, -86f), Spot(48f, -95f, 1f));
@@ -544,7 +544,7 @@ namespace ShearSize.EditorTools
 
         static void Shot(WorldBuilder world, RenderTexture rt, string dir, string name, Vector3 eye, Vector3 target, int quality = 88)
         {
-            if (Only != null && !(name != null && System.Array.Exists(Only, o => name.StartsWith(o)))) return;
+            if (Only != null && name != null && !System.Array.Exists(Only, o => name.StartsWith(o))) return; // the warm-up frame has no name
             var cam = world.Camera;
             cam.transform.position = eye;
             cam.transform.LookAt(target);

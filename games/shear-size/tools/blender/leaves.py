@@ -158,7 +158,7 @@ def build():
                 q = (max(-0.48, min(0.48, p[0] + math.cos(a2) * ln)), min(0.49, p[1] + math.sin(a2) * ln), 0.05)
                 b.stem([p, q], 0.007, 0.003, shade(BARK, random.uniform(0.7, 1.2)))
                 if random.random() < 0.55 and max(abs(q[0]), abs(q[1])) < 0.4: b.leaf(q, a2, 0.10, HAWTHORN, green())
-    for name, flowers in (("gorse", 1.0), ("spines", 0.10)):    # upright shoots, foot at the bottom, in flower from half way up
+    for name, flowers in (("gorse", 0.62), ("spines", 0.10)):    # upright shoots, foot at the bottom, in flower from half way up
         b.cell(name)
         for s in range(9):
             x0 = random.uniform(-0.10, 0.10); x1 = max(-0.40, min(0.40, -0.40 + 0.80 * s / 8 + random.uniform(-0.05, 0.05))); top = 0.44 - 0.75 * x1 * x1 - random.uniform(0, 0.16); z = random.uniform(0, 0.12)
@@ -172,7 +172,7 @@ def build():
                 t = 1.0 - 0.62 * random.random() ** 1.25; p = line(min(t, 0.97)); r = 0.036 * (1.15 - 0.5 * t); q = way + random.uniform(-1.5, 1.5)
                 p = p + Vector((random.gauss(0, r), random.gauss(0, r), random.uniform(0.03, 0.09)))
                 if max(abs(p.x), abs(p.y)) > 0.455: continue
-                y = lerp((0.60, 0.46, 0.035), (0.74, 0.62, 0.09), random.random())
+                y = lerp((0.39, 0.345, 0.045), (0.52, 0.48, 0.10), random.random())
                 b.leaf(p, q, 0.036, PETAL, y, tilt=0.6, fold=0.6); b.leaf(p, q + 0.8, 0.026, PETAL, shade(y, 0.84), tilt=0.7, fold=0.6)
     b.cell("bramble")
     for s in range(5):

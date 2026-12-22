@@ -322,10 +322,11 @@ def bush(k, lobes, tiles, count, size, bottom=0.25, spread=0.6, bright=0.0, lift
             s = size * rnd.uniform(0.75, 1.2); u, v = facing(rnd, d, spread)
             if v.z < 0: v = -v
             n = d * 0.7 + (p - mid).normalized() * 0.3 + Vector((0, 0, lift)); l = 0.42 + 0.30 * d.z + 1.2 * (deep - 0.95) + bright + rnd.uniform(-0.1, 0.1)
+            tile = tiles(p) if callable(tiles) else rnd.choice(tiles)
             if out:      # growing outward and up, foot in the bush
                 g = (d + Vector((rnd.gauss(0, 0.25), rnd.gauss(0, 0.25), 0.55 + rnd.gauss(0, 0.25)))).normalized(); u = g.cross(Vector([rnd.gauss(0, 1) for _ in range(3)])).normalized()
-                card(k, p - g * s * 0.55, u * s * 0.5, g * s, rnd.choice(tiles), n, (l - 0.30, l + 0.12), upright=True); continue
-            card(k, p, u * s / 2, v * s, rnd.choice(tiles), n, (l - 0.05, l + 0.07))
+                card(k, p - g * s * 0.55, u * s * 0.5, g * s, tile, n, (l - 0.30, l + 0.12), upright=True); continue
+            card(k, p, u * s / 2, v * s, tile, n, (l - 0.05, l + 0.07))
 
 
 def tuft(k, x, y, w, h, tile, z=0.0, light=(0.25, 0.8), cards=2, lean=0.12, normal=(0, 0, 1)):
@@ -402,20 +403,23 @@ def hedge(v):
 
 def bushes():
     for i, (w, h, seed) in enumerate(((0.62, 0.85, 1), (1.0, 1.3, 2), (1.35, 1.8, 3))):
-        rnd = random.Random(seed + 80); lobes = [((0, 0, h * 0.42), (w * 0.72, w * 0.66, h * 0.52))]
-        for q in range(3 + i):
-            a = 2 * math.pi * q / (3 + i) + rnd.uniform(-0.4, 0.4); d = w * rnd.uniform(0.42, 0.62); hh = h * rnd.uniform(0.50, 0.86)
-            lobes.append(((math.cos(a) * d, math.sin(a) * d, hh * 0.45), (w * rnd.uniform(0.38, 0.52), w * rnd.uniform(0.38, 0.52), hh * 0.55)))
-        near, far = part(f"gorse{i}+", 600 + i), part(f"gorse{i}+~", 610 + i); mixt = ["gorse"] * 3 + ["spines"] * 2
+        # Lopsided on purpose: a tall crown off to one side, humps of every size trailing away from it.
+        rnd = random.Random(seed + 80); lobes = [((-w * 0.22, w * 0.08, h * 0.44), (w * 0.60, w * 0.50, h * 0.54))]
+        for q in range(4 + i):
+            a = 2 * math.pi * q / (4 + i) + rnd.uniform(-0.6, 0.6); d = w * rnd.uniform(0.40, 0.85); hh = h * rnd.uniform(0.32, 0.82); wide = w * rnd.uniform(0.24, 0.50)
+            lobes.append(((math.cos(a) * d * 1.2, math.sin(a) * d * 0.8, hh * 0.42), (wide * rnd.uniform(0.9, 1.3), wide * rnd.uniform(0.8, 1.1), hh * 0.58)))
+        near, far = part(f"gorse{i}+", 600 + i), part(f"gorse{i}+~", 610 + i); 
+        # In flower by patches, more towards the top; the rest is dark green spines.
+        mixt = lambda p, i=i, h=h: "gorse" if 0.30 + 0.35 * p.z / h + 1.5 * n3(p.x * 1.9 + i * 7, p.y * 1.9, p.z * 1.9) + rnd.uniform(-0.12, 0.12) > 0.5 else "spines"
         for q, (c, r) in enumerate(lobes):
-            heart(near, c, [x * 0.70 for x in r], 0.02, 6, 3, seed=q); heart(far, c, [x * 0.80 for x in r], 0.10, 5, 3, seed=q)
-        bush(near, lobes, mixt, (110, 200, 300)[i], 0.44, bottom=0.10, bright=0.10, out=True); bush(far, lobes, mixt, (20, 30, 42)[i], 0.80, bottom=0.15, bright=0.10, out=True)
+            heart(near, c, [x * 0.52 for x in r], 0.05, 6, 3, seed=q); heart(far, c, [x * 0.66 for x in r], 0.12, 5, 3, seed=q)
+        bush(near, lobes, mixt, (150, 260, 380)[i], 0.42, bottom=0.10, bright=0.10, out=True); bush(far, lobes, mixt, (20, 30, 42)[i], 0.80, bottom=0.15, bright=0.10, out=True)
         for q in range(9 + 4 * i):    # bare green skirts and long grass round its foot
             a = near.rng.uniform(0, 6.28); d = w * near.rng.uniform(0.72, 0.98); x, y = math.cos(a) * d, math.sin(a) * d
             card(near, (x * 0.85, y * 0.85, -0.05), (-math.sin(a) * 0.3, math.cos(a) * 0.3, 0), (math.cos(a) * 0.22, math.sin(a) * 0.22, 0.5), "spines" if q % 3 else "grass", (math.cos(a), math.sin(a), 0.5), (0.12, 0.50), upright=True)
     for i, (w, h) in enumerate(((1.3, 0.75), (1.9, 1.0))):
         near, far = part(f"bramble{i}+", 620 + i), part(f"bramble{i}+~", 630 + i); rnd = near.rng
-        lobes = [((0, 0, h * 0.3), (w * 0.7, w * 0.5, h * 0.62)), ((w * 0.5, 0.1, h * 0.2), (w * 0.5, w * 0.45, h * 0.5)), ((-w * 0.45, -0.1, h * 0.2), (w * 0.5, w * 0.42, h * 0.45))]
+        lobes = [((0, 0, h * 0.3), (w * 0.7, w * 0.5, h * 0.62)), ((w * 0.62, 0.25, h * 0.16), (w * 0.52, w * 0.34, h * 0.36)), ((-w * 0.45, -0.3, h * 0.24), (w * 0.42, w * 0.50, h * 0.56)), ((w * 1.05, 0.05, h * 0.08), (w * 0.30, w * 0.24, h * 0.24))]
         for q, (c, r) in enumerate(lobes): heart(near, c, [x * 0.8 for x in r], 0.05, 6, 3, seed=q); heart(far, c, [x * 0.88 for x in r], 0.14, 5, 3, seed=q)
         bush(near, lobes, ["bramble"], (90, 150)[i], 0.55, bottom=0.05, bright=0.06); bush(far, lobes, ["bramble"], (12, 18)[i], 0.95, bottom=0.1, bright=0.06)
         for _ in range(6 + 3 * i):     # canes that arch out and root again
@@ -432,9 +436,9 @@ def bushes():
         card(k, (x, y, 0.015 + 0.006 * x), (math.cos(a) * 0.55, math.sin(a) * 0.55, 0), (-math.sin(a) * 1.1, math.cos(a) * 1.1, 0), "lily", (0, 0, 1), (0.75, 0.75))
     k = part("fern+", 670); fronds(k, 0, 0, 9, 0.85); fronds(k, 0.5, 0.25, 6, 0.6)
     k = part("foxglove+", 671)
-    for x, y in ((0, 0), (0.45, 0.2), (-0.3, 0.35), (0.1, -0.4)): tuft(k, x, y, 0.8, k.rng.uniform(0.95, 1.35), "foxglove", light=(0.45, 0.9))
+    for x, y in ((0, 0), (0.35, 0.15), (0.75, 0.5), (-0.6, -0.2)): tuft(k, x, y, 0.8, k.rng.uniform(0.70, 1.40), "foxglove", light=(0.45, 0.9))
     k = part("parsley+", 672)
-    for x, y in ((0, 0), (0.6, 0.15), (-0.5, 0.3), (0.2, -0.5), (-0.45, -0.4)): tuft(k, x, y, 1.0, k.rng.uniform(0.85, 1.25), "parsley", light=(0.4, 0.9))
+    for x, y in ((0, 0), (0.5, 0.15), (1.2, 0.45), (0.3, -0.6), (-0.8, -0.25)): tuft(k, x, y, 1.0, k.rng.uniform(0.65, 1.30), "parsley", light=(0.4, 0.9))
     k = part("rough+", 673)     # a drift of long pale grass
     for _ in range(10): a, d = k.rng.uniform(0, 6.28), 0.8 * math.sqrt(k.rng.random()); tuft(k, math.cos(a) * d, math.sin(a) * d, 0.6, k.rng.uniform(0.35, 0.7), "grass", z=-0.03, light=(0.25, 0.85), cards=2)
 
@@ -453,7 +457,7 @@ def tree(name, seed, high, bole, crown, lobes, tiles, sprays, size, lean=0.0):
     for q, (c, r) in enumerate(masses):
         end = Vector(c); mid = fork.lerp(end, 0.5) + Vector((rnd.uniform(-0.3, 0.3), rnd.uniform(-0.3, 0.3), -0.1 * high * 0.3)); 
         if q % 2 == 0 or q < 5: solid.tube([fork - Vector((0, 0, 0.2)), mid, end], [r0 * 0.55, r0 * 0.36, r0 * 0.12], 5, [bark(fork, 0.7), bark(mid, 0.7), bark(end, 0.6)], caps=False)
-        heart(leaf, c, [x * 0.45 for x in r], 0.07, 6, 3, seed=q); heart(leaf_far, c, [x * 0.62 for x in r], 0.10, 5, 3, seed=q)
+        heart(leaf, c, [x * 0.32 for x in r], 0.16, 6, 3, seed=q); heart(leaf_far, c, [x * 0.62 for x in r], 0.10, 5, 3, seed=q)
         if q % 4 == 0: far.tube([fork, end], [r0 * 0.5, r0 * 0.15], 3, (0.2, 0.17, 0.14, 0.7), caps=False)
     bush(leaf, masses, tiles, sprays, size, bottom=bole * 0.7, spread=0.55, lift=0.15); bush(leaf_far, masses, tiles, sprays // 7, size * 2.0, bottom=bole * 0.7, spread=0.5, lift=0.15)
 
