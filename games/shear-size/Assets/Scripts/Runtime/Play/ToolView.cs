@@ -73,6 +73,7 @@ namespace ShearSize.Play
                 else holder.localPosition = Quaternion.Inverse(v.pivot.localRotation) * Hand[i];
                 b.localPosition = BPart[i];
                 a.SetParent(holder, false); b.SetParent(holder, false);
+                if (Models[i] == "Combine") HeaderRide.Attach(holder, b, part => Load(part, mat));
                 if (i < HandTools && gloveMat != null)
                 {
                     // The glove is modelled in the tool's own space with the blades open, so it

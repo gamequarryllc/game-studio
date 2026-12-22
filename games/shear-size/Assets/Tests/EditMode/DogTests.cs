@@ -26,6 +26,15 @@ namespace ShearSize.Tests
             Assert.AreEqual(3f, Dogs.ChaseSpeed(2f, 0f), "easing in to someone who stands still");
         }
 
+        // Every dog surges and eases in its own time, but over a while carries exactly what the economy says.
+        [Test]
+        public void EveryDogAveragesTheUsualSpeed([Values(0, 1, 2, 3)] int index)
+        {
+            double sum = 0; int n = 0;
+            for (float t = 0f; t < 2f * Mathf.PI / 0.9f * 10f; t += 0.01f, n++) sum += Dogs.Pace(index, t);
+            Assert.AreEqual(1.0, sum / n, 0.001);
+        }
+
         // Standing or lying, a dog rests on the ground: not sunk into it and not floating.
         [Test]
         public void ItsPawsMeetTheGround([Values(false, true)] bool lying)

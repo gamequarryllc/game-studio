@@ -28,9 +28,29 @@ namespace ShearSize.Play
             public Transform Root;
             public DogRig Rig;
             public Job Job;
-            public float Load, Phase, Speed, Rest, Age;
+            public float Load, Phase, Speed, Rest, Age, Aside;
+            public int Index;
             public Vector3 Home;
         }
+
+        // No two dogs alike (critique v4: six identical dogs in single file). Each has its size, coat, side of
+        // the track, place in the stride and spot to lie in. None of it changes how much wool they carry.
+        static readonly float[] Sizes = { 1f, 0.92f, 1.06f, 0.96f, 1.03f, 0.90f };
+        static readonly float[] Browns = { 0f, 0.55f, 0f, 1f, 0.25f, 0.7f };
+        static readonly float[] Lanes = { 0f, 0.75f, -0.7f, 0.35f, -0.35f, 1.0f };
+        static readonly Vector2[] Beds = { Vector2.zero, new Vector2(0.06f, 0.30f), new Vector2(-0.05f, -0.22f), new Vector2(0.10f, 0.14f) };
+        static readonly float[] Turns = { 0f, 17f, -12f, 26f };
+        static readonly int BrownId = Shader.PropertyToID("_Brown");
+
+        public static float Size(int index) => Sizes[index % Sizes.Length];
+
+        /// <summary>
+        /// A dog's running speed over the usual one: it surges and eases a little as it goes, in its own
+        /// time, but its average is exactly 1, so the wool carried in a minute stays what the economy says.
+        /// </summary>
+        public static float Pace(int index, float age) => 1f + 0.07f * Mathf.Sin(age * 0.9f + index * 1.9f);
+
+        static Quaternion Bed(int index) => Quaternion.Euler(0f, Turns[index % Turns.Length], 0f) * Quaternion.LookRotation(new Vector3(-1f, 0f, -0.6f));
 
         readonly List<Dog> dogs = new List<Dog>();
         Vector3 lastFeet;
@@ -50,16 +70,30 @@ namespace ShearSize.Play
 
         Dog Spawn(int index)
         {
-            var dog = new Dog { Root = new GameObject("Sheepdog" + (index + 1)).transform };
+            var dog = new Dog { Root = new GameObject("Sheepdog" + (index + 1)).transform, Index = index };
             dog.Root.SetParent(transform, false);
-            // Lying in a row beside the basket, facing the sheep.
-            dog.Home = Basket.Position + new Vector3(1.6f + 0.9f * index, 0f, 1.4f);
+            // Lying beside the basket, more or less in a row, facing the sheep.
+            var bed = Beds[index % Beds.Length];
+            dog.Home = Basket.Position + new Vector3(1.6f + 0.9f * index + bed.x, 0f, 1.4f + bed.y);
             dog.Root.position = dog.Home;
-            dog.Root.rotation = Quaternion.LookRotation(new Vector3(-1f, 0f, -0.6f));
-            if (shape != null) dog.Rig = new DogRig(shape, dog.Root, material);
-            dog.Rest = 1f; dog.Age = index * 2.7f;
+            dog.Root.rotation = Bed(index);
+            Dress(dog);
+            dog.Rest = 1f; dog.Age = index * 2.7f; dog.Phase = index * 2.4f;
             dogs.Add(dog);
             return dog;
+        }
+
+        /// <summary>The dog's body: its own size and coat.</summary>
+        void Dress(Dog dog)
+        {
+            if (shape == null) return;
+            dog.Root.localScale = Vector3.one * Size(dog.Index);
+            dog.Rig = new DogRig(shape, dog.Root, material);
+            float brown = Browns[dog.Index % Browns.Length];
+            if (brown <= 0f) return;
+            var block = new MaterialPropertyBlock();
+            block.SetFloat(BrownId, brown);
+            dog.Rig.Renderer.SetPropertyBlock(block);
         }
 
         /// <summary>
@@ -83,7 +117,7 @@ namespace ShearSize.Play
         /// <summary>A new sheep: the dogs drop what they had and lie down at home.</summary>
         public void Clear()
         {
-            foreach (var d in dogs) { d.Load = 0f; d.Job = Job.Home; d.Speed = 0f; d.Root.position = d.Home; }
+            foreach (var d in dogs) { d.Load = 0f; d.Job = Job.Home; d.Speed = d.Aside = 0f; d.Root.position = d.Home; }
             NoteLoads();
         }
 
@@ -118,8 +152,13 @@ namespace ShearSize.Play
                 Vector3 goal = d.Job == Job.Out ? Player.Feet : d.Job == Job.Back ? Basket.Position : d.Home;
                 var flat = new Vector3(goal.x - d.Root.position.x, 0f, goal.z - d.Root.position.z);
                 float dist = flat.magnitude;
+                float pace = Pace(d.Index, d.Age);
                 float want = d.Job == Job.Out ? ChaseSpeed(dist, playerSpeed)
                     : d.Job == Job.Back || dist > 8f ? RunSpeed : dist > 0.2f ? 3f : 0f;
+                // Its own pace, only where that still gains on you.
+                if (want == RunSpeed && (d.Job != Job.Out || RunSpeed * 0.93f >= playerSpeed + 3f)) want *= pace;
+                // Each keeps its own side of the track, and comes in to it at the ends.
+                d.Aside = Mathf.MoveTowards(d.Aside, Lanes[d.Index % Lanes.Length] * Mathf.Clamp01((dist - 2.5f) / 5f) * Mathf.Clamp01(d.Speed / RunSpeed), dt * 1.2f);
                 d.Speed = Mathf.MoveTowards(d.Speed, want, dt * 18f);
                 if (dist > 0.05f)
                 {
@@ -131,7 +170,7 @@ namespace ShearSize.Play
                     d.Root.rotation = Quaternion.RotateTowards(d.Root.rotation, face, 540f * dt);
                 }
                 else if (d.Job == Job.Home)
-                    d.Root.rotation = Quaternion.RotateTowards(d.Root.rotation, Quaternion.LookRotation(new Vector3(-1f, 0f, -0.6f)), 180f * dt);
+                    d.Root.rotation = Quaternion.RotateTowards(d.Root.rotation, Bed(d.Index), 180f * dt);
 
                 if (d.Job == Job.Out && dist < TakeRange)
                 {
@@ -168,7 +207,7 @@ namespace ShearSize.Play
             if (d.Rig == null) return;
             float run = Mathf.Clamp01(d.Speed / RunSpeed), go = Mathf.Clamp01(d.Speed / 1.5f), gallop = Mathf.SmoothStep(0f, 1f, (run - 0.35f) / 0.35f);
             d.Age += dt;
-            d.Phase += dt * Mathf.Lerp(2.0f, 3.2f, run) * 2f * Mathf.PI * (d.Speed > 0.1f ? 1f : 0f);
+            d.Phase += dt * Mathf.Lerp(2.0f, 3.2f, run) * 2f * Mathf.PI * (d.Speed > 0.1f ? 1f : 0f) / Size(d.Index); // short legs, quicker steps
             bool resting = d.Job == Job.Home && d.Speed < 0.1f;
             d.Rest = Mathf.MoveTowards(d.Rest, resting ? 1f : 0f, dt * (resting ? 1.6f : 5f));
             float lie = Mathf.SmoothStep(0f, 1f, d.Rest);
@@ -204,7 +243,7 @@ namespace ShearSize.Play
             // Resting dogs look about now and then; working dogs look where they are going.
             float look = lie * 34f * Mathf.Sin(d.Age * 0.31f) * Mathf.SmoothStep(0f, 1f, Mathf.Sin(d.Age * 0.83f) + 0.4f);
             float bob = (Mathf.Abs(Mathf.Sin(d.Phase + 0.6f)) * 0.045f * gallop - 0.012f) * go;
-            d.Rig.Pose(pose, new Vector3(0f, Mathf.Lerp(bob, LieDrop, lie), 0f), look);
+            d.Rig.Pose(pose, new Vector3(d.Aside / Size(d.Index), Mathf.Lerp(bob, LieDrop, lie), 0f), look);
         }
 
         /// <summary>One leg's swing, and how far it is folded up while it comes forward.</summary>
@@ -215,14 +254,14 @@ namespace ShearSize.Play
         }
 
         /// <summary>A dog for screenshots (FeelCapture): standing, mid-stride if running, or lying down at home.</summary>
-        public static GameObject Display(Transform parent, Vector3 at, Quaternion facing, bool running, bool lying = false, float phase = 1.1f)
+        public static GameObject Display(Transform parent, Vector3 at, Quaternion facing, bool running, bool lying = false, float phase = 1.1f, int index = 0)
         {
             var d = Create(parent);
-            var dog = new Dog { Root = new GameObject("Sheepdog").transform };
+            var dog = new Dog { Root = new GameObject("Sheepdog").transform, Index = index };
             dog.Root.SetParent(d.transform, false);
             dog.Root.position = at; dog.Root.rotation = facing;
-            if (d.shape != null) dog.Rig = new DogRig(d.shape, dog.Root, d.material);
-            dog.Speed = running ? RunSpeed : 0f; dog.Phase = phase; dog.Job = lying ? Job.Home : running ? Job.Out : Job.Back; dog.Rest = lying ? 1f : 0f;
+            d.Dress(dog);
+            dog.Speed = running ? RunSpeed * Pace(index, phase) : 0f; dog.Phase = phase; dog.Job = lying ? Job.Home : running ? Job.Out : Job.Back; dog.Rest = lying ? 1f : 0f;
             d.Animate(dog, 0f);
             d.enabled = false;
             return d.gameObject;

@@ -324,6 +324,7 @@ namespace ShearSize.Play
             var mat = new Material(shader) { name = "EndingMotes", hideFlags = HideFlags.DontSave };
             mat.SetTexture("_BaseMap", tex);
             mat.SetColor("_BaseColor", new Color(1.6f, 1.35f, 1.0f, 1f)); // warm, and bright enough to bloom
+            mat.SetFloat("_OffSky", 1f); // against the sky they read as stars
 
             var go = new GameObject("EndingMotes");
             go.SetActive(false); // configured before it plays

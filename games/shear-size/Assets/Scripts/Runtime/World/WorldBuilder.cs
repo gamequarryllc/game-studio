@@ -114,6 +114,8 @@ namespace ShearSize.World
                 Shader.SetGlobalVector("_BladeTip", blades.GetColor("_Tip").linear);
             }
             pasture = Bake("PastureBake", "_PastureMap", 512, 512, 10, TextureWrapMode.Repeat); // what grows where (Pasture.hlsl)
+            swathes = Bake("MeadowBake", "_MeadowMap", 512, 512, 10, TextureWrapMode.Repeat);     // its clumps and drifts of tone
+            if (swathes != null) swathes.anisoLevel = 4;
             plants = Bake("GrassBake", "_GrassPlants", 1024, 512, 6, TextureWrapMode.Clamp);      // the tufts, clover and flowers
         }
 
@@ -137,7 +139,7 @@ namespace ShearSize.World
             return tex;
         }
 
-        Texture2D pasture, plants;
+        Texture2D pasture, plants, swathes;
 
         /// <summary>
         /// Critique v1, P5: no straight horizon. A polar mesh from 160 m out: flat at first,
@@ -607,6 +609,7 @@ namespace ShearSize.World
         {
             Field?.Dispose();
             if (pasture != null) { if (Application.isPlaying) Destroy(pasture); else DestroyImmediate(pasture); }
+            if (swathes != null) { if (Application.isPlaying) Destroy(swathes); else DestroyImmediate(swathes); }
             if (plants != null) { if (Application.isPlaying) Destroy(plants); else DestroyImmediate(plants); }
             if (shade != null) { if (Application.isPlaying) Destroy(shade); else DestroyImmediate(shade); }
         }

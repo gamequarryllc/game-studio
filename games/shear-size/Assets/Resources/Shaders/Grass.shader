@@ -75,10 +75,17 @@ Shader "ShearSize/Grass"
                 wp.y *= tall;
                 if (tall > 1.5) wp.xz = lerp(root.xz, wp.xz, 0.6);
 
+                // Far off a tuft first takes on the colour of the meadow, then sinks into it, each at its own
+                // distance (22-39 m), so the field of blades has no edge. A sunken tuft draws nothing.
+                float away = distance(root.xz, _WorldSpaceCameraPos.xz);
+                float stand = saturate((lerp(22.0, 39.0, frac(r * 5.0 + r2 * 3.0)) - away) / 8.0);
+                float merge = smoothstep(7.0, 27.0, away);
+                wp.y *= stand; wp.xz = lerp(root.xz, wp.xz, smoothstep(0.0, 0.3, stand));
+
                 float t = _Time.y;
                 float gust = sin(t * 1.3 + root.x * 0.11 + root.z * 0.07) * 0.5 + 0.5;
                 float sway = sin(t * 2.4 + root.x * 0.9 + root.z * 0.6) * (0.03 + 0.06 * gust);
-                wp.xz += float2(sway, sway * 0.6) * h * h * tall;
+                wp.xz += float2(sway, sway * 0.6) * h * h * tall * stand;
                 o.positionWS = wp;
                 o.positionCS = TransformWorldToHClip(wp);
                 if (r > 0.5) u = 1.0 - u;
@@ -88,6 +95,10 @@ Shader "ShearSize/Grass"
                 float even = lerp(0.85, 1.18, r2);
                 o.tip = PastureTint(tip, grows) * even;
                 o.root = PastureTint(GrassGround(_Root.rgb, _Tip.rgb), grows) * even;
+                float3 meadow = PastureTint(MEADOW_GREEN, grows) * MeadowDrift(MeadowToneLod0(root.xz));
+                o.tip = lerp(o.tip, meadow * 1.45, merge * 0.85);
+                o.root = lerp(o.root, meadow * 1.0, merge * 0.85);
+                o.petal = lerp(o.petal, meadow * 2.0, merge * 0.6);
                 float2 m = (root.xz - _GroundMaskRect.xy) * _GroundMaskRect.zw;
                 float shade = (all(m > 0) && all(m < 1)) ? SAMPLE_TEXTURE2D_LOD(_GroundMask, sampler_GroundMask, m, 0).r : 1.0;
                 Light L = GetMainLight(TransformWorldToShadowCoord(wp + float3(0, 0.05, 0)));
@@ -108,9 +119,7 @@ Shader "ShearSize/Grass"
                 float mip = max(0.0, 0.5 * log2(max(dot(px, px) * 0.5, 1e-6)));
                 float a = plant.a * (1.0 + min(mip, 5.0) * 0.20);
                 float alpha = saturate((a - 0.5) / max(fwidth(a), 0.02) + 0.5);
-                // Thin out with distance so the edge of the grass field never shows (28-40 m).
-                float keep = saturate((40.0 - distance(i.positionWS, _WorldSpaceCameraPos)) / 12.0);
-                clip(min(alpha - 0.05, keep - Hash(floor(i.positionCS.xy))));
+                clip(alpha - 0.05);
 
                 float y = plant.r;
                 float3 albedo = lerp(i.root, i.tip, smoothstep(0.05, 0.95, y)) * lerp(0.45, 1.2, plant.g);

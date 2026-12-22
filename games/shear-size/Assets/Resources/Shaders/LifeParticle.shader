@@ -2,12 +2,14 @@
 // in Resources, so a build always ships it: URP's Particles/Unlit, which only code asks for,
 // is stripped, and its transparent variant with it. Texture times vertex colour times
 // _BaseColor, warmer on the side toward the sun, in the same haze as everything else.
+// Motes fade out above the horizon (_OffSky): against the blue, bright specks read as stars.
 Shader "ShearSize/LifeParticle"
 {
     Properties
     {
         _BaseMap ("Texture", 2D) = "white" {}
         [HDR] _BaseColor ("Colour", Color) = (1, 1, 1, 1)
+        _OffSky ("Fades above the horizon", Float) = 0
     }
     SubShader
     {
@@ -30,6 +32,7 @@ Shader "ShearSize/LifeParticle"
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
                 half4 _BaseColor;
+                float _OffSky;
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; half4 color : COLOR; float2 uv : TEXCOORD0; };
@@ -41,6 +44,8 @@ Shader "ShearSize/LifeParticle"
                 o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.color = v.color * _BaseColor;
+                float up = normalize(o.positionWS - _WorldSpaceCameraPos).y;
+                o.color.a *= 1.0 - _OffSky * smoothstep(-0.04, 0.02, up);
                 o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
                 return o;
             }
