@@ -16,7 +16,8 @@ import { countSitting } from '../../extension/engine/written.js';
 import { rememberNames, rememberSearches, LEARN } from '../../extension/engine/learn.js';
 import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL } from '../../extension/engine/behavior.js';
 import { blockedTermList } from '../../extension/engine/text.js';
-import { refreshThreads, nextVisit } from '../../extension/engine/threads.js';
+import { refreshThreads, nextVisit, threadPlanTasks } from '../../extension/engine/threads.js';
+import { targetStyle } from '../../extension/engine/userStyle.js';
 import { dailyBudget, drawDay, sessionChance, followFactor, noiseWeek, VOLUME } from '../../extension/engine/volume.js';
 import { dailyMinutes, dayMinutes, minutesAllowStart } from '../../extension/engine/budget.js';
 
@@ -172,6 +173,10 @@ if (args['thread-stagger']) THREADS.staggerDays = args['thread-stagger'] === 'of
 // interest (own, near, medium, far), so the label check can tell fake
 // searches that sit on the user's own topics from the rest.
 const tierTag = !!args['tier-tag'];
+// Product path (before ship): --thread-tasks FILE writes the plan request the app's askWriter would send for
+// each thread when it starts (threads.js threadPlanTasks: estimated visits, no names read yet), from its own
+// rng, so the years are unchanged. The bench's --thread-tasks writes plans from these, as the app does.
+const threadTasks = args['thread-tasks'] ? [] : null;
 if (args['after-share'] != null) AFTER.share = +args['after-share'];
 if (args['after-half'] != null) AFTER.halfLifeDays = +args['after-half'];
 // --interests A-B: research only. Interests a persona starts with (app: 5-12).
@@ -217,6 +222,8 @@ for (let k = 0; k < installs; k++) {
   const accRng = makeRng(hashString(`${install}:${seed0}:accounts`)); // round 44
   const afterRng = makeRng(hashString(`${install}:${seed0}:after`)); // round 56
   const threadRng = makeRng(hashString(`${install}:${seed0}:threads`)); // round 63
+  const taskRng = makeRng(hashString(`${install}:${seed0}:thread-tasks`)); // --thread-tasks only
+  const tasked = new Set();
   let threads = []; // THREADS: { topicId, label, first, next, until, root, learned }
   const freedAccounts = [];
   const freedInterests = []; // round 45
@@ -411,6 +418,15 @@ for (let k = 0; k < installs; k++) {
           return owned.length ? rememberNames({}, `topic:${t.id}`, owned, dayStart)[`topic:${t.id}`] || [] : [];
         },
       }));
+      if (threadTasks) {
+        const lead = personas[0];
+        for (const th of threads) {
+          if (tasked.has(th.root)) continue;
+          tasked.add(th.root);
+          // As engine.js askWriter: asked when the thread starts; the app has read no names about it yet.
+          threadTasks.push(...threadPlanTasks([{ ...th, learned: [] }], lead ? `${lead.name}, ${lead.age}, ${lead.lifeStage}` : '', taskRng, dayStart, { single: targetStyle(userStyle).single }));
+        }
+      }
       const taken = new Set();
       for (const th of threads) {
         if (th.next >= dayStart + DAY) continue;
@@ -473,6 +489,7 @@ for (let k = 0; k < installs; k++) {
   }
 }
 writeFileSync(out, lines.join('\n') + '\n');
+if (threadTasks) writeFileSync(args['thread-tasks'], threadTasks.map((t) => JSON.stringify(t)).join('\n') + (threadTasks.length ? '\n' : ''));
 // Persona time against the activity budget: the gate stops new sessions, so a
 // day can only run over by the session that was already going.
 const withBudget = dayStats.filter((d) => d.minutes != null);

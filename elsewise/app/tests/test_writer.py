@@ -491,6 +491,60 @@ class WriterTest(unittest.TestCase):
         srv.next_task(("thread", "thread 1: Smartphones"))
         self.assertEqual(writer.write_thread_plan(srv, visits, terse)[2]["planned"], 1)
 
+    def test_product_path_writes_the_plan_the_app_asks_for(self) -> None:
+        # Before ship (bench --thread-tasks): the plan comes from the app's own request (the visits it expects,
+        # no names read yet) and is handed out over the visits that came, as the extension's takeVisit does.
+        terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 1.0, "question": 0.03}
+        visit = lambda i, n=1: {"id": i, "persona": "Grace, 21, early career", "interest": "Smartphones", "n": n, "month": "2026-02",  # noqa: E731
+                                "thread": "thread 1: Smartphones", "stage": "thread", "tail": True, **({"names_read_before": ["Pixel 9a"]} if i == 2 else {})}
+        tasks = [{"id": 1, "persona": "Grace, 21, early career", "interest": "Cooking", "n": 1}, visit(2), visit(3, 2), visit(4)]
+        asked = {"id": "x1", "key": "thread|thread 1: Smartphones", "thread": "thread 1: Smartphones", "persona": "Mo, 40, mid career",
+                 "interest": "Smartphones", "names_read_before": [], "visits": [{"n": 2, "month": "2026-01"}] * 4}
+        d = Path(self.tmp.name)
+        (d / "sk.jsonl").write_text("".join(json.dumps(t) + "\n" for t in tasks))
+        (d / "old.jsonl").write_text(json.dumps({"id": 1, "queries": ["pasta 1"]}) + "\n")
+        (d / "tt.jsonl").write_text(json.dumps(asked) + "\n")
+        users = []
+
+        class FakeServer:
+            load_seconds = 0.0
+            last_scores: dict = {}
+
+            def __init__(self, *a, **k) -> None:
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def chat(self, system, user, schema, max_tokens=200, temperature=None):
+                users.append((user, schema["properties"]["searches"]["minItems"]))
+                return json.dumps({"thing": "pixel 9a", "searches": ["pixel 9a", "pixel buds pro", "googlepixel reddit", "pixel 9a case"]}), {}
+
+            def usage(self):
+                return {}
+
+        manifest = {"models": {"m": {"file": "m.gguf", "size": 1}}, "runtime": {writer.platform_key(False): {"asset": "rt", "size": 1}}}
+        with mock.patch.object(writer, "load_manifest", return_value=manifest), mock.patch.object(writer, "ensure_runtime", return_value=d), \
+                mock.patch.object(writer, "ensure_model", return_value=d / "m.gguf"), mock.patch.object(writer, "_battery_watts", return_value=None), \
+                mock.patch.object(writer, "Server", FakeServer), mock.patch.dict(writer.WRITER, {"threadPlans": True}):
+            res = writer.bench("m", d / "sk.jsonl", d / "new.jsonl", terse, log=lambda *_: None, reuse=d / "old.jsonl", thread_tasks=d / "tt.jsonl")
+        self.assertEqual(users[0][1], 8)  # sized on the 4 expected visits of 2, not the 3 that came
+        self.assertIn("40, mid career", users[0][0])  # the request's persona, not the first visit's
+        self.assertNotIn("Pixel 9a", users[0][0])  # the app has read no names when it asks
+        rows = {r["id"]: r["queries"] for r in (json.loads(l) for l in (d / "new.jsonl").read_text().splitlines())}
+        # 5 searches for 8 planned (the continuation adds one repeat of the thing): each visit takes its share (threads.js visitShare).
+        self.assertEqual(rows, {1: ["pasta 1"], 2: ["pixel 9a"], 3: ["pixel buds pro"], 4: ["googlepixel reddit"]})
+        self.assertEqual(res["app_plans_missing"], 0)
+        raws = [json.loads(l) for l in (d / "new.raw.jsonl").read_text().splitlines()]
+        self.assertEqual([(r.get("app"), r["searches"]) for r in raws if "thing" in r], [(True, 8)])
+        # The continuation added one repeat of the thing (5 for 8). The share follows the planned size:
+        self.assertEqual(writer.split_thread_plan([visit(2), visit(3, 2), visit(4)], ["a", "b", "c", "d"], "a", planned=8), {2: ["a"], 3: ["b"], 4: []})
+        self.assertEqual(writer.split_thread_plan([visit(2), visit(3, 2), visit(4)], ["a", "b", "c", "d"], "a", planned=6), {2: ["a"], 3: ["b"], 4: ["c"]})
+        self.assertEqual(writer.split_thread_plan([visit(2), visit(3, 2), visit(4)], ["a", "b", "c", "d"], "a"), {2: ["a"], 3: ["b", "c"], 4: ["d"]})
+
     def test_a_thing_the_model_is_unsure_of_is_asked_for_again(self) -> None:
         # Freeze v4: a thing named with a token below THREAD_THING_MIN_LOGPROB is asked for again, keeping the surest.
         terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 1.0, "question": 0.03}

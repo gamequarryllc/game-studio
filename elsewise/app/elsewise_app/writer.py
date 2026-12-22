@@ -991,16 +991,18 @@ def visit_share(want: int, ratio: float, carry: float) -> Tuple[int, float]:
     return k, x - k
 
 
-def split_thread_plan(visits: List[Dict[str, Any]], plan: List[str], thing: Optional[str]) -> Dict[Any, List[str]]:
+def split_thread_plan(visits: List[Dict[str, Any]], plan: List[str], thing: Optional[str], planned: Optional[int] = None) -> Dict[Any, List[str]]:
     """Each visit takes its next searches from the plan, in order (freeze v4:
     its share of them when the plan is short). When the plan runs out, a
     visit looks the thing up again while repeats stay under
     THREAD_PLAN_REPEAT_SHARE of the thread, else it stays empty (a visit
-    with nothing usable, as in round 65)."""
+    with nothing usable, as in round 65). `planned`: the searches the plan
+    was asked for when that differs from these visits' (the app sizes a plan
+    on the visits it expects; extension threads.js threadPlan)."""
     out: Dict[Any, List[str]] = {}
     rest = list(plan)
     done: List[str] = []
-    n = sum(int(v.get("n") or 1) for v in visits)
+    n = sum(int(v.get("n") or 1) for v in visits) if planned is None else max(int(planned), len(plan))
     ratio, carry = (len(plan) / n if n else 1.0), 0.5  # rounded half up, so the searches spread evenly
     repeats = sum(1 for i, x in enumerate(plan) if x.lower() in (y.lower() for y in plan[:i]))
     for v in visits:
@@ -1790,19 +1792,25 @@ def total_ram_gb() -> Optional[float]:
     return None
 
 
+def app_thread_visits(t: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """A thread plan request from the extension as plan_thread's visits
+    (empty if it is malformed)."""
+    try:
+        first = {"persona": str(t.get("persona", ""))[:80], "interest": str(t.get("interest", ""))[:80],
+                 "names_read_before": [x for x in (t.get("names_read_before") or []) if isinstance(x, str)][:8]}
+        return [{"id": i, "n": max(1, min(8, int(v.get("n", 1)))), "month": str(v.get("month", ""))[:7], **(first if i == 0 else {})}
+                for i, v in enumerate([v for v in (t.get("visits") or []) if isinstance(v, dict)][:60])]
+    except (TypeError, ValueError, AttributeError):
+        return []
+
+
 def write_thread_plans(server: Any, threads: List[Dict[str, Any]], style: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """A request's thread plans (extension engine/threads.js threadPlanTasks):
     each is the thread's expected visits; the answer is the whole plan, in
     order, which the extension hands out visit by visit."""
     out = []
     for t in threads[:THREAD_TASKS_MAX]:
-        try:
-            first = {"persona": str(t.get("persona", ""))[:80], "interest": str(t.get("interest", ""))[:80],
-                     "names_read_before": [x for x in (t.get("names_read_before") or []) if isinstance(x, str)][:8]}
-            visits = [{"id": i, "n": max(1, min(8, int(v.get("n", 1)))), "month": str(v.get("month", ""))[:7], **(first if i == 0 else {})}
-                      for i, v in enumerate([v for v in (t.get("visits") or []) if isinstance(v, dict)][:60])]
-        except (TypeError, ValueError, AttributeError):
-            continue
+        visits = app_thread_visits(t)
         if not visits:
             continue
         thing, plan, _, _ = plan_thread(server, visits, style)
@@ -2034,7 +2042,7 @@ class ReplayServer:
 
 
 def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]] = None, log=print, gpu: bool = False,
-          reuse: Optional[Path] = None, replay: Optional[Path] = None) -> Dict[str, Any]:
+          reuse: Optional[Path] = None, replay: Optional[Path] = None, thread_tasks: Optional[Path] = None) -> Dict[str, Any]:
     """Write every session of a skeleton file in order, like the product would
     (each session sees the persona's own earlier searches on that interest),
     and measure what it costs. With `reuse` (an earlier bench output of the
@@ -2081,6 +2089,18 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
         alive_span.setdefault(str(t.get("thread") or t["persona"]), [j, j])[1] = j
     arcs = arc_label_patterns() if WRITER["depthStages"] or WRITER["intents"] else []
     plans: Dict[Any, Dict[Any, List[str]]] = {}  # round 68: thread -> visit id -> searches
+    # Product path (before ship): the plan requests the app would send
+    # (simulate --thread-tasks): visits it expects, no names read yet. Each
+    # plan is written from its request and handed out over the visits that
+    # came, as the extension's takeVisit does.
+    app_tasks: Optional[Dict[str, Dict[str, Any]]] = None
+    if thread_tasks is not None:
+        app_tasks = {}
+        for line in thread_tasks.read_text().splitlines():
+            if line.strip():
+                t = json.loads(line)
+                app_tasks[str(t.get("thread"))] = t
+    app_missing = 0
     rows, raws, gen_tok, gen_ms, pr_tok, pr_ms, short, watts, fallbacks = [], [], 0, 0.0, 0, 0.0, 0, [], 0
     with (ReplayServer(replay) if replay is not None else Server(binary, mpath, sampling_for(model), gpu=gpu)) as srv:
         t1 = time.time()
@@ -2120,9 +2140,17 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
                     visits = [t for t in tasks[j:] if t.get("stage") == "thread" and t.get("thread") == tkey]
                     if replay is not None:
                         srv.next_task(("thread", tkey))
-                    plans[tkey], text, tm = write_thread_plan(srv, visits, st)
+                    asked = app_thread_visits(app_tasks[str(tkey)]) if app_tasks is not None and str(tkey) in app_tasks else None
+                    if app_tasks is not None and not asked:
+                        app_missing += 1
+                    if asked:
+                        thing, plan, text, tm = plan_thread(srv, asked, st)
+                        plans[tkey] = split_thread_plan(visits, plan, thing, planned=sum(v["n"] for v in asked))
+                    else:
+                        plans[tkey], text, tm = write_thread_plan(srv, visits, st)
                     raws.append({"thread": tkey, "raw": text, "scores": tm.get("scores") or {}, "thing": tm.get("thing"), "planned": tm.get("planned"),
-                                 "searches": sum(int(v.get("n") or 1) for v in visits), "first": tm.get("first"), "more": tm.get("more") or [],
+                                 "searches": sum(int(v.get("n") or 1) for v in (asked or visits)), **({"app": True} if asked else {}),
+                                 "first": tm.get("first"), "more": tm.get("more") or [],
                                  "more_scores": tm.get("more_scores") or [], "tries": tm.get("tries") or [], "try_scores": tm.get("try_scores") or [],
                                  "chosen": tm.get("chosen", 0)})
                     gen_tok += tm.get("predicted_n", 0)
@@ -2169,7 +2197,7 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
         "model": model, "file": spec.get("file"), "model_mb": round(spec.get("size", 0) / 1e6), "runtime": rt.get("asset"),
         "runtime_mb": round(rt.get("size", 0) / 1e6), "gpu": gpu, "download_and_check_s": round(fetched, 1),
         "threads": threads(), "cpu_count": os.cpu_count(), "load_s": round(load, 1), "sessions": len(tasks),
-        "searches": sum(len(r["queries"]) for r in rows), "reused_sessions": reused, "short_sessions": short, "schema_fallbacks": fallbacks, "write_s": round(wall, 1),
+        "searches": sum(len(r["queries"]) for r in rows), "reused_sessions": reused, "short_sessions": short, **({"app_plans_missing": app_missing} if app_tasks is not None else {}), "schema_fallbacks": fallbacks, "write_s": round(wall, 1),
         "s_per_session": round(wall / max(1, len(tasks) - reused), 2), "gen_tok_per_s": round(gen_tok / (gen_ms / 1000), 1) if gen_ms else None,
         "prompt_tok_per_s": round(pr_tok / (pr_ms / 1000), 1) if pr_ms else None, **use,
         "battery_idle_w": round(sum(idle) / len(idle), 1) if idle else None,
@@ -2200,6 +2228,7 @@ def cli(argv: List[str]) -> int:
     pb.add_argument("--reuse", type=Path, help="earlier output of the same skeleton: write only the sessions the knob changes or adds, keep the rest")
     pb.add_argument("--replay", type=Path, help="an earlier bench's .raw.jsonl of the same skeleton: no model; its saved answers go through today's selection")
     pb.add_argument("--thread-plans", action="store_true", help="round 68 arm: a thread's visits come from one plan written at its first visit (THREADS v3)")
+    pb.add_argument("--thread-tasks", type=Path, help="product path: thread plans written from the app's own requests (simulate --thread-tasks), not from the skeleton's visits")
     pb.add_argument("--history", choices=["product", "all"], default="all", help="what each session is shown and filtered against (all = every earlier search of the year, as judged; product = the app's short memory before round 61)")
     pn = sub.add_parser("names", help="build known_names.txt from a site ranking (Tranco CSV or zip)")
     pn.add_argument("ranking", type=Path)
@@ -2231,7 +2260,9 @@ def cli(argv: List[str]) -> int:
         if a.reuse and not a.ask and not any('"tail": true' in l for l in a.skeleton.read_text().splitlines()):
             p.error("--reuse only makes sense with a knob that changes or adds some sessions (--ask, or a skeleton with AFTER's tail sittings)")
         WRITER["benchHistory"] = a.history
-        bench(a.model, a.skeleton, a.out, style, gpu=a.gpu, reuse=a.reuse, replay=a.replay)
+        if a.thread_tasks and not a.thread_plans:
+            p.error("--thread-tasks needs --thread-plans")
+        bench(a.model, a.skeleton, a.out, style, gpu=a.gpu, reuse=a.reuse, replay=a.replay, thread_tasks=a.thread_tasks)
     elif a.cmd == "clean":
         shutil.rmtree(writer_dir(), ignore_errors=True)
         print("Deleted", writer_dir())
