@@ -73,6 +73,8 @@ namespace ShearSize.Play
                 g.lastSnip = p;
                 g.State.CheckFinds();
                 g.Tufts.Burst(p, layer, 1f);
+                if (g.Cutter.ToolIndex < 3) g.Player.Kick(0.5f, g.Cutter.ToolIndex >= 2 ? 1.5f : 0f);
+                g.woolPopup += wool; g.woolPopupAt = p;
                 g.Sound.PlaySnip(g.Cutter.ToolIndex);
                 Haptics.Play(Haptics.SnipFor(g.Cutter.ToolIndex));
             };
@@ -116,7 +118,9 @@ namespace ShearSize.Play
             if (State.EndingSeen) Ending.ShowSweater();
         }
 
-        Vector3 lastSnip;
+        Vector3 lastSnip, woolPopupAt;
+        double woolPopup;
+        float woolPopupClock;
         float playClock;
 
         /// <summary>The Baa-bots' haul from while the game was closed, offered on a card.</summary>
@@ -161,6 +165,14 @@ namespace ShearSize.Play
             Player.SpeedMultiplier = State.WalkMultiplier;
             Player.CutSpeedCap = Cutter.CutSpeedCap;
             // The fine wool follows the player over the whole sheep.
+            // Motor tools hum in the hands; a "+N" wool count rises from the cut twice a second.
+            Player.MotorShake = Cutter.ToolIndex >= 3 && Cutter.Cutting ? 1f : 0f;
+            woolPopupClock += Time.deltaTime;
+            if (woolPopupClock > 0.45f && woolPopup >= 1.0)
+            {
+                Hud.WoolPopup(woolPopupAt + Vector3.up * 0.25f, woolPopup, World.Camera);
+                woolPopup = 0; woolPopupClock = 0f;
+            }
             World.Field.Follow(Player.Feet);
             World.Field.Pump();
             World.View.Focus(Player.Feet);

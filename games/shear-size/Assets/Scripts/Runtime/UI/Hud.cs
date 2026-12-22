@@ -369,6 +369,19 @@ namespace ShearSize.UI
             if (coinPop != null) coinPop.Play();
         }
 
+        /// <summary>Wool picked up at the cut: white "+N", smaller than coins.</summary>
+        public void WoolPopup(Vector3 world, double wool, Camera cam)
+        {
+            if (cam == null || wool < 1) return;
+            var sp = cam.WorldToScreenPoint(world);
+            if (sp.z < 0) return;
+            var t = Style.Text("WoolPopup", popups, 20, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, new Vector2(160, 28), Style.Cream);
+            t.text = "+" + Format(System.Math.Floor(wool));
+            var scale = (transform as RectTransform).localScale.x;
+            t.rectTransform.anchoredPosition = new Vector2(sp.x, sp.y) / Mathf.Max(0.01f, scale);
+            t.gameObject.AddComponent<Rise>();
+        }
+
         sealed class Rise : MonoBehaviour
         {
             float age; Text text; Vector2 start;

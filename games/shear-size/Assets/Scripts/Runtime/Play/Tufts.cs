@@ -11,7 +11,7 @@ namespace ShearSize.Play
     /// </summary>
     public sealed class Tufts : MonoBehaviour
     {
-        const int MaxFlying = 120, MaxSettled = 150;
+        const int MaxFlying = 280, MaxSettled = 150;
         static readonly Color[] LayerColors =
         {
             new Color(0.56f, 0.53f, 0.47f), new Color(0.85f, 0.79f, 0.62f),
@@ -69,19 +69,21 @@ namespace ShearSize.Play
 
         public void Burst(Vector3 at, int layer, float strength)
         {
-            int count = 6 + rng.Next(5);
+            // Critique v1, P3: 14-20 tufts, 4-9 cm, thrown up and toward the camera.
+            int count = 14 + rng.Next(7);
+            var toCam = Camera != null ? Vector3.ProjectOnPlane(Camera.position - at, Vector3.up).normalized : Vector3.zero;
             for (int i = 0; i < count; i++)
             {
                 var t = Get();
                 if (t == null) return;
                 float a = (float)rng.NextDouble() * Mathf.PI * 2f;
-                float speed = 1.2f + (float)rng.NextDouble() * 1.0f;
-                var dir = new Vector3(Mathf.Cos(a) * 0.6f, 1f, Mathf.Sin(a) * 0.6f).normalized;
+                float speed = 1.5f + (float)rng.NextDouble() * 1.5f;
+                var dir = (new Vector3(Mathf.Cos(a) * 0.5f, 1f, Mathf.Sin(a) * 0.5f) + toCam * 0.7f).normalized;
                 t.V = dir * speed * strength;
                 t.Age = 0f;
-                t.Size = 0.02f + 0.025f * (float)rng.NextDouble();
+                t.Size = 0.04f + 0.05f * (float)rng.NextDouble();
                 t.Spin = ((float)rng.NextDouble() - 0.5f) * 400f;
-                t.ToBundle = rng.NextDouble() < 0.6;
+                t.ToBundle = rng.NextDouble() < 0.82;
                 t.Settled = false;
                 t.T.position = at + Vector3.up * 0.02f;
                 t.T.rotation = Random.rotationUniform;

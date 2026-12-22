@@ -38,6 +38,12 @@ namespace ShearSize.Play
         Vector3 velocity;
         float eye = EyeHeight, feetY, strafeBlend = 1f, bobPhase, fullStick, sprint;
         Vector2 lookSmooth;
+        float kick, kickVel, fovKick, shake, baseFov = -1f;
+
+        /// <summary>Critique v1, P3: a 0.5° pitch kick per snip that recovers in about 90 ms.</summary>
+        public void Kick(float degrees, float fov = 0f) { kick += degrees; fovKick = Mathf.Max(fovKick, fov); }
+        /// <summary>Continuous fine shake while a motor tool cuts (0..1).</summary>
+        public float MotorShake { set => shake = value; }
         /// <summary>0..1 while auto-sprinting (for the FOV and the HUD).</summary>
         public float Sprint => sprint;
 
@@ -102,8 +108,15 @@ namespace ShearSize.Play
         {
             if (Camera == null) return;
             float bob = Mathf.Sin(bobPhase) * 0.025f;
+            float dt = Time.deltaTime;
+            kick = Mathf.SmoothDamp(kick, 0f, ref kickVel, 0.03f);
+            fovKick = Mathf.MoveTowards(fovKick, 0f, dt * 15f);
+            float t = Time.time * 20f * Mathf.PI * 2f;
+            float sx = shake * 0.15f * Mathf.Sin(t), sy = shake * 0.15f * Mathf.Sin(t * 1.37f + 1f);
+            if (baseFov < 0f) baseFov = Camera.fieldOfView;
+            Camera.fieldOfView = baseFov + fovKick + 4f * sprint;
             Camera.transform.position = Feet + Vector3.up * (eye + bob);
-            Camera.transform.rotation = Quaternion.Euler(-Pitch, Yaw, 0f);
+            Camera.transform.rotation = Quaternion.Euler(-Pitch + kick + sy, Yaw + sx, 0f);
         }
     }
 }

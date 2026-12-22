@@ -12,7 +12,7 @@ namespace ShearSize.UI
     {
         Hud hud;
         RectTransform root;
-        Button sound, haptics, lefty;
+        Button sound, haptics, lefty, oneThumb;
         Text sensText;
 
         public bool IsOpen => root != null && root.gameObject.activeSelf;
@@ -21,12 +21,14 @@ namespace ShearSize.UI
         public static bool HapticsOn { get => PlayerPrefs.GetInt("set.haptics", 1) == 1; set { PlayerPrefs.SetInt("set.haptics", value ? 1 : 0); Haptics.Enabled = value; } }
         public static float Sensitivity { get => PlayerPrefs.GetFloat("set.sens", 1f); set { PlayerPrefs.SetFloat("set.sens", value); PlayerInput.Sensitivity = value; } }
         public static bool LeftHanded { get => PlayerPrefs.GetInt("set.lefty", 0) == 1; set => PlayerPrefs.SetInt("set.lefty", value ? 1 : 0); }
+        public static bool OneThumb { get => PlayerPrefs.GetInt("set.onethumb", 0) == 1; set { PlayerPrefs.SetInt("set.onethumb", value ? 1 : 0); PlayerController.OneThumb = value; } }
 
         public static void Apply(PlayerInput input)
         {
             AudioListener.volume = SoundOn ? 1f : 0f;
             Haptics.Enabled = HapticsOn;
             PlayerInput.Sensitivity = Sensitivity;
+            PlayerController.OneThumb = OneThumb;
             if (input != null) input.LeftHanded = LeftHanded;
         }
 
@@ -42,7 +44,7 @@ namespace ShearSize.UI
         {
             root = Style.Stretch("Settings", hud.transform);
             var dim = root.gameObject.AddComponent<Image>(); dim.color = new Color(0, 0, 0, 0.6f); dim.raycastTarget = true;
-            var panel = Style.Rect("Panel", root, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(420, 320));
+            var panel = Style.Rect("Panel", root, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(420, 370));
             Style.PanelOn(panel, Style.PanelDeep).raycastTarget = true;
             Style.Text("Title", panel, 26, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(300, 32)).text = "PAUSED";
             Style.Button("Close", panel, new Vector2(1, 1), new Vector2(-30, -28), new Vector2(44, 44), "X", new Color(1, 1, 1, 0.12f), Close, 20);
@@ -51,6 +53,7 @@ namespace ShearSize.UI
             sound = Row(panel, "SOUND", y, () => { SoundOn = !SoundOn; Refresh(); }); y -= 50;
             haptics = Row(panel, "HAPTICS", y, () => { HapticsOn = !HapticsOn; Refresh(); }); y -= 50;
             lefty = Row(panel, "STICK ON THE RIGHT", y, () => { LeftHanded = !LeftHanded; if (hud.Input != null) hud.Input.LeftHanded = LeftHanded; Refresh(); }); y -= 50;
+            oneThumb = Row(panel, "TURN WITH THE STICK", y, () => { OneThumb = !OneThumb; Refresh(); }); y -= 50;
 
             Style.Text("Sens", panel, 17, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(30 + 110, y), new Vector2(220, 24)).text = "LOOK SPEED";
             Style.Button("Slower", panel, new Vector2(1, 1), new Vector2(-30 - 132, y), new Vector2(44, 40), "-", new Color(1, 1, 1, 0.12f), () => { Sensitivity = Mathf.Max(0.5f, Sensitivity - 0.1f); Refresh(); }, 22);
@@ -70,7 +73,7 @@ namespace ShearSize.UI
 
         void Refresh()
         {
-            Toggle(sound, SoundOn); Toggle(haptics, HapticsOn); Toggle(lefty, LeftHanded);
+            Toggle(sound, SoundOn); Toggle(haptics, HapticsOn); Toggle(lefty, LeftHanded); Toggle(oneThumb, OneThumb);
             sensText.text = Sensitivity.ToString("0.0") + "x";
         }
 
