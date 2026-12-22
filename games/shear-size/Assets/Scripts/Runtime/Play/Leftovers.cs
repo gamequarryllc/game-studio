@@ -27,7 +27,7 @@ namespace ShearSize.Play
         readonly float[] original = new float[BodyParts.Cells]; // m3 in each map cell, for wool that isn't loaded
         readonly byte[] glow = new byte[BodyParts.Cells * 2];
         readonly Texture2D glowTex;
-        bool tableRead, glowing;
+        bool tableRead, glowing, mark = true;
         int seenPasses;
 
         sealed class Wave { public BodyParts.Part Part; public bool Aloud; public List<int> Cells; public List<float> Out; public int At; public float Age, Far; public double Wool; }
@@ -62,7 +62,7 @@ namespace ShearSize.Play
         }
 
         /// <summary>After a load or on a new sheep: forget what was under way. Finished parts that still have scraps shed them on the next pass.</summary>
-        public void Reset() { waves.Clear(); seenPasses = parts.Passes; }
+        public void Reset() { waves.Clear(); seenPasses = parts.Passes; mark = true; }
 
         /// <summary>The spot belongs to the last tuft, which nothing but the player's blades may touch.</summary>
         public bool IsLastTuft(Vector2 p) => state.LastTuft >= 0 && (p - Middle(state.LastTuft)).sqrMagnitude < (TuftRadius + 0.7f) * (TuftRadius + 0.7f);
@@ -76,6 +76,7 @@ namespace ShearSize.Play
         {
             if (!BodyParts.Ready) return;
             ReadTable();
+            if (mark) { mark = false; MarkFinished(); }
             for (int w = waves.Count - 1; w >= 0; w--) if (Run(waves[w], dt)) waves.RemoveAt(w);
             if (parts.Passes == seenPasses) return;
             seenPasses = parts.Passes;
@@ -87,6 +88,20 @@ namespace ShearSize.Play
             }
             if (state.LastTuft >= 0) CheckTuft();
             Glow();
+        }
+
+        /// <summary>After a load: finished parts are bare to the skin, and so is all of the last one but its tuft.</summary>
+        void MarkFinished()
+        {
+            var bare = new List<int>();
+            for (int p = 1; p < BodyParts.Count; p++)
+            {
+                int bit = BodyParts.Bit((BodyParts.Part)p);
+                if (state.PartCleared(bit)) bare.AddRange(BodyParts.Ground((BodyParts.Part)p));
+                else if (state.LastTuft >= 0 && !state.PartDone(bit))
+                    foreach (int k in BodyParts.Ground((BodyParts.Part)p)) if ((Middle(k) - Middle(state.LastTuft)).magnitude >= TuftRadius) bare.Add(k);
+            }
+            if (bare.Count > 0) field.MarkBare(bare);
         }
 
         void ReadTable()
@@ -107,10 +122,8 @@ namespace ShearSize.Play
             var from = player(); var here = new Vector2(from.x, from.z);
             var wave = new Wave { Part = part, Aloud = aloud, Cells = new List<int>(), Out = new List<float>() };
             var found = new List<(float d, int k)>();
-            for (int i = 0; i < BodyParts.CellCount; i++)
+            foreach (int k in BodyParts.Ground(part)) // bare ones too: the map rounds
             {
-                int k = BodyParts.cellMap[i];
-                if (BodyParts.cellPart[i] != (byte)part) continue; // bare ones too: the map rounds
                 if (tuft >= 0 && (Middle(k) - Middle(tuft)).magnitude < TuftRadius) continue;
                 found.Add((Vector2.Distance(here, Middle(k)), k));
             }
@@ -130,7 +143,7 @@ namespace ShearSize.Play
             while (to < w.Cells.Count && w.Out[to] <= reach + 1e-3f) to++;
             if (to > w.At)
             {
-                double all = field.Clear(w.Cells, w.At, to, woolAt, got);
+                double all = field.Clear(w.Cells, w.At, to, woolAt, got, toSkin: true);
                 w.Wool += all; state.Shorn += all;
                 if (w.Aloud && Dropped != null)
                     for (int i = w.At; i < to; i++) if (got[i - w.At] > 0.3) Dropped(OnWool(w.Cells[i]), got[i - w.At]);

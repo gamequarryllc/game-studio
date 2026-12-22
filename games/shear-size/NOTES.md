@@ -77,7 +77,9 @@ first-person, realistic hands-on incremental for newer iPhones.
   (`Cutter.Crumbs`: under 0.8 m2 and 2.5 s of the tool's work, so a tall pillar is still cut by hand).
   From 88% shorn what is left of a part glows gold; at 97% (`PartTracker.DoneAt`) the rest drops off in a
   wave and is paid. The last part of the whole sheep keeps one glowing tuft that only the player can cut.
-  Stubble (4 mm) never counts as wool left.
+  Stubble (4 mm) never counts as wool left. A finished part has none: it goes down to the skin
+  with the rim round it (`BodyParts.Ground`), and `Leftovers` marks it so again after a load (`WoolField.MarkBare`), since
+  the save doesn't say. `BarePartsProbe` finishes all sixteen and looks.
 - Sound effects are synthesised at start-up in `Play/SoundKit.cs`. The music, the breeze and the
   far birds are rendered beforehand by `tools/audio` (numpy in Blender's Python) into
   `Resources/Audio/*.ogg` and played by `Play/Music.cs`. All of it is our own, nothing to license.
@@ -95,6 +97,11 @@ first-person, realistic hands-on incremental for newer iPhones.
 - The ending: the sweater comes down 3.5 s after the last tuft is snipped (`Game.Update`), never on a woolly sheep. Pieces not
   bought by then are knitted for free (`GameState.FinishSweater`), since there is no wool left to pay for them. An older save
   that saw the ending early sees it again when she is bare.
+- Baa-bots must be easy to see (`Play/BaaBots.cs`, model `tools/blender/bots.py`): a new one drops in on wool 2 to 5 m before the
+  player once the shop is closed (`Ahead`), and stays there for its first minute; later patches are picked inside the view if
+  there is wool. The lamp is the vertices with alpha 0 (`_Lamp` in `Prop.shader`), swollen with distance so it never shrinks away.
+  One particle system throws the wool for all of them. `Hud.UpdateBotMarker` points to the nearest when none is in view.
+  `BotSightProbe` checks it from eight places; with `SHOTS_DIR` set its by-name tests also take pictures.
 - The wool is solid (`Play/PlayerController.cs`): feet stand on `Surface` (skin + the wool left - 5 cm), evened out over a
   stride. More than 55 cm up is a wall that you slide along; push on and you climb it, so no pit can hold you.
   `FadeByEye` in `Fleece.hlsl` dithers away wool within 0.35-0.6 m of the eye as a safety net.

@@ -37,6 +37,7 @@ namespace ShearSize.Play
             clips["shing"] = Variants(v => Snip(0.35f, 2500f, 9000f, 1.0f, v));
             clips["baa"] = Variants(v => Baa(v));
             clips["whistle"] = Variants(v => Whistle(v));
+            clips["beep"] = Variants(v => Beep(v));
             for (int i = 0; i < 8; i++) { var s = gameObject.AddComponent<AudioSource>(); s.playOnAwake = false; pool.Add(s); }
             music = gameObject.AddComponent<Music>();
             snore = gameObject.AddComponent<AudioSource>();
@@ -66,6 +67,23 @@ namespace ShearSize.Play
 
         /// <summary>She bleats, deep and pleased, when a part of her is done.</summary>
         public void PlayBaa() => Play("baa", 1f, 0.6f);
+
+        /// <summary>A Baa-bot says hello: three quick notes going up.</summary>
+        public void PlayBeep() => Play("beep", 1f, 0.45f);
+
+        AudioClip Beep(int variant)
+        {
+            float[] notes = { 784f, 988f, 1319f }; const float Each = 0.095f; float len = Each * 3f + 0.12f, ph = 0f;
+            int n = (int)(len * Rate); var d = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate; int k = Mathf.Min(2, (int)(t / Each)); float lt = t - k * Each, hold = k == 2 ? Each + 0.12f : Each;
+                ph += 2f * Mathf.PI * notes[k] * (1f + 0.02f * variant) / Rate;
+                float env = Mathf.Clamp01(lt / 0.006f) * Mathf.Clamp01((hold - lt) / 0.03f) * Mathf.Exp(-lt / 0.13f);
+                d[i] = (Mathf.Sin(ph) + 0.28f * Mathf.Sin(2f * ph) + 0.12f * Mathf.Sin(3f * ph)) * env * 0.32f; // round, not a square-wave bleep
+            }
+            return Make("beep" + variant, d);
+        }
 
         AudioClip Baa(int variant)
         {

@@ -9,6 +9,7 @@ Shader "ShearSize/Prop"
         _Grain ("Grain", Float) = 1
         _Wall ("Building walls: courses, rain streaks, damp", Float) = 0
         _Weave ("Sackcloth: a plain weave of coarse yarn", Float) = 0
+        _Lamp ("Vertices with alpha 0 are a blinking lamp", Float) = 0
     }
     SubShader
     {
@@ -20,6 +21,7 @@ Shader "ShearSize/Prop"
             float _Grain;
             float _Wall;
             float _Weave;
+            float _Lamp;
         CBUFFER_END
         ENDHLSL
 
@@ -52,6 +54,8 @@ Shader "ShearSize/Prop"
                 Varyings o;
                 o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                // A lamp never gets smaller than a few pixels, so it can be found from across the sheep.
+                if (_Lamp > 0.5 && v.color.a < 0.02) o.positionWS += normalize(o.normalWS) * 0.003 * distance(o.positionWS, _WorldSpaceCameraPos);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.color = v.color;
                 o.positionOS = v.positionOS.xyz;
@@ -63,6 +67,11 @@ Shader "ShearSize/Prop"
                 float3 p = i.positionWS;
                 float3 n = normalize(i.normalWS);
                 float3 albedo = pow(saturate(i.color.rgb), 2.2);
+                if (_Lamp > 0.5 && i.color.a < 0.02)
+                {
+                    float blink = smoothstep(0.35, 0.8, sin(_Time.y * 5.2));
+                    return half4(albedo * lerp(0.7, 7.0, blink), 1);
+                }
                 float grain = FleeceNoise3(p * float3(1.5, 14.0, 14.0)) * 0.5 + FleeceNoise3(p * float3(14.0, 14.0, 1.5)) * 0.5;
                 albedo *= lerp(1.0 - 0.35 * _Grain, 1.0 + 0.2 * _Grain, grain);
                 float rough = i.color.a;

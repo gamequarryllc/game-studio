@@ -192,6 +192,14 @@ namespace ShearSize.UI
             markerArrow = Style.Image("Arrow", marker, new Vector2(0.5f, 0.5f), new Vector2(0, -26), new Vector2(14, 8), Style.Square, Style.Gold);
             markerText = Style.Text("Distance", marker, 13, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0, -10), new Vector2(60, 16), Style.Gold);
 
+            // The same for the Baa-bots, a little smaller: one for all of them.
+            botMarker = Style.Rect("BotMarker", transform, Vector2.zero, Vector2.zero, new Vector2(56, 56));
+            Style.Image("Bg", botMarker, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(36, 36), Style.Disc, Style.PanelDeep);
+            Style.IconImage("Icon", botMarker, new Vector2(0.5f, 0.5f), new Vector2(0, 1), 28, "baabot");
+            botArrow = Style.Image("Arrow", botMarker, new Vector2(0.5f, 0.5f), new Vector2(0, -22), new Vector2(11, 6), Style.Square, new Color(0.45f, 0.72f, 1f));
+            botText = Style.Text("Distance", botMarker, 12, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0, -6), new Vector2(90, 15), new Color(0.72f, 0.87f, 1f));
+            botMarker.gameObject.SetActive(false);
+
             // First-session prompt.
             prompt = Style.Rect("Prompt", safe, bc, new Vector2(0, 62 + 20), new Vector2(330, 40));
             Style.PanelOn(prompt, Style.PanelDeep);
@@ -350,7 +358,7 @@ namespace ShearSize.UI
             reticle.enabled = reticleShade.enabled = !menu;
 
             UpdateStick(dt);
-            UpdateMarker();
+            UpdateMarker(); UpdateBotMarker();
             UpdatePrompt(dt);
 
             if (bannerAge < 2f)
@@ -404,7 +412,7 @@ namespace ShearSize.UI
 
         void UpdateStick(float dt)
         {
-            var scale = Mathf.Max(0.01f, (transform as RectTransform).localScale.x);
+            var scale = Mathf.Max(0.01f, Canvas.scaleFactor);
             // In play the stick shows for touch input; in an editor capture the resting ghost shows too.
             bool show = Application.isPlaying ? Input != null && !Input.Scripted : Cam != null;
             stick.gameObject.SetActive(show && !Shop.IsOpen && !Settings.IsOpen && (monetization == null || !monetization.ModalOpen));
@@ -426,6 +434,44 @@ namespace ShearSize.UI
             }
         }
 
+        public ShearSize.Play.BaaBots Bots;
+        RectTransform botMarker; Image botArrow; Text botText;
+        int botMetres = -1, botCount; float botsLost;
+
+        /// <summary>Points to the nearest Baa-bot once none has been in view for a second and a half.</summary>
+        void UpdateBotMarker()
+        {
+            var cam = Cam != null ? Cam : Camera.main; Vector3 at = default;
+            bool lost = Application.isPlaying && cam != null && Player != null && Bots != null && !Shop.IsOpen && Bots.Lost(out at);
+            botsLost = lost ? botsLost + Time.deltaTime : 0f;
+            bool show = botsLost > 1.5f;
+            if (botMarker.gameObject.activeSelf != show) botMarker.gameObject.SetActive(show);
+            if (!show) return;
+            var scale = Mathf.Max(0.01f, Canvas.scaleFactor);
+            var to = at + Vector3.up * 0.8f - cam.transform.position;
+            float bearing = Mathf.DeltaAngle(cam.transform.eulerAngles.y, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
+            // Behind a rise it is "on screen" but not to be seen: then the marker stands over the spot.
+            bool off = PlaceMarker(cam.transform.InverseTransformDirection(to), bearing, Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad),
+                Canvas.pixelRect.size, 60f * scale, out var p, out var way);
+            botArrow.gameObject.SetActive(off);
+            if (off)
+            {
+                botArrow.rectTransform.anchoredPosition = way * 23f;
+                botArrow.rectTransform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(way.y, way.x) * Mathf.Rad2Deg);
+            }
+            var taken = Buttons();
+            if (marker.gameObject.activeSelf) taken.Add(new UnityEngine.Rect(marker.anchoredPosition - Vector2.one * MarkerHalf, Vector2.one * MarkerHalf * 2f));
+            botMarker.anchoredPosition = ClearOf(p / scale, 44f, taken, (transform as RectTransform).rect.size);
+            int metres = Mathf.RoundToInt((Player.Feet - at).magnitude);
+            if (metres != botMetres || Bots.Count != botCount)
+            {
+                botMetres = metres; botCount = Bots.Count;
+                botText.text = botCount > 1 ? $"{botCount} bots  {metres} m" : metres + " m";
+            }
+        }
+
+        Canvas canvasOf; Canvas Canvas => canvasOf != null ? canvasOf : (canvasOf = GetComponent<Canvas>());
+
         void UpdateMarker()
         {
             var cam = Cam != null ? Cam : Camera.main;
@@ -433,11 +479,11 @@ namespace ShearSize.UI
             if (Player != null && (Player.Feet - Basket.Position).magnitude < 6f) show = false;
             marker.gameObject.SetActive(show);
             if (!show) return;
-            var scale = Mathf.Max(0.01f, (transform as RectTransform).localScale.x);
+            var scale = Mathf.Max(0.01f, Canvas.scaleFactor);
             var to = Basket.Position + Vector3.up * 2.2f - cam.transform.position;
             float bearing = Mathf.DeltaAngle(cam.transform.eulerAngles.y, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
             bool off = PlaceMarker(cam.transform.InverseTransformDirection(to), bearing, Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad),
-                new Vector2(Screen.width, Screen.height), 64f * scale, out var p, out var way);
+                Canvas.pixelRect.size, 64f * scale, out var p, out var way);
             markerArrow.gameObject.SetActive(off);
             if (off)
             {
@@ -548,21 +594,21 @@ namespace ShearSize.UI
             if (sp.z < 0) return;
             var t = Style.Text("Popup", popups, 24, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, new Vector2(200, 32), Style.Gold);
             t.text = "+" + Format(amount);
-            var scale = (transform as RectTransform).localScale.x;
+            var scale = Canvas.scaleFactor;
             t.rectTransform.anchoredPosition = new Vector2(sp.x, sp.y) / Mathf.Max(0.01f, scale);
             t.gameObject.AddComponent<Rise>();
             if (coinPop != null) coinPop.Play();
         }
 
         /// <summary>Wool picked up at the cut: a big gold "+N" that punches in, rises and fades; bigger on a run of snips.</summary>
-        public void WoolPopup(Vector3 world, double wool, Camera cam, bool big = false)
+        public void WoolPopup(Vector3 world, double wool, Camera cam, bool big = false, int size = 40)
         {
             if (cam == null || wool < 1) return;
             var sp = cam.WorldToScreenPoint(world);
             if (sp.z < 0) return;
-            var t = Style.Text("WoolPopup", popups, big ? 52 : 40, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, new Vector2(280, 64), Style.Gold);
+            var t = Style.Text("WoolPopup", popups, big ? 52 : size, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, new Vector2(280, 64), Style.Gold);
             t.text = "+" + Format(System.Math.Floor(wool));
-            var scale = (transform as RectTransform).localScale.x;
+            var scale = Canvas.scaleFactor;
             t.rectTransform.anchoredPosition = new Vector2(sp.x, sp.y) / Mathf.Max(0.01f, scale);
             t.gameObject.AddComponent<Rise>().Punch = 1.55f;
         }

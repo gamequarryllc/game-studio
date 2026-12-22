@@ -86,7 +86,10 @@ Shader "ShearSize/Wool"
             s.orig = HOrig(uv);
             float skin = HSkin(uv);
             s.wool = max(s.cur - skin, 0);
-            s.fresh = smoothstep(0.008, 0.02, s.orig - s.cur);
+            float gone = s.orig - s.cur;
+            s.fresh = smoothstep(0.008, 0.02, gone);
+            // Where the wool was thin to begin with, all of it gone is a cut too (it stayed as dark specks).
+            s.fresh = max(s.fresh, step(0.0012, gone) * smoothstep(0.5, 0.95, gone / max(s.orig - skin - 0.004, 0.0015)));
             // Beside a cut the uncut locks lose their neighbours' support and puff up into a lip.
             // From far off a stripe is narrower than it looks, so it takes in the wool beside it.
             float away = smoothstep(10.0, 28.0, distance(float3(xz.x, s.cur, xz.y), _WorldSpaceCameraPos));

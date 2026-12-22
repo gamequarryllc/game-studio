@@ -386,12 +386,13 @@ namespace ShearSize.UI
             return new Item
             {
                 Id = id, Icon = id, Name = u.Name,
-                Desc = () => id == "contract" && s.Level(id) < GameState.ContractNames.Length
+                Desc = () => id == "baabot" && s.Level(id) > 0 ? "Yours cut " + Hud.Format(s.BotWoolPerSecond) + " wool a second"
+                    : id == "contract" && s.Level(id) < GameState.ContractNames.Length
                     ? "Sell to a " + GameState.ContractNames[s.Level(id)].ToLowerInvariant() + ": x1.5"
                     : UpgradeDesc.TryGetValue(id, out var d) ? d : "",
                 LevelText = () => s.Maxed(u) ? "MAX" : "LV " + s.Level(id) + " / " + u.Max,
                 Cost = () => s.Maxed(u) ? -1 : s.NextCost(u),
-                Level = () => s.Level(id),
+                Level = () => id == "baabot" ? (int)Math.Min(1e9, s.BotWoolPerSecond * 10) : s.Level(id), // the text changes with this
                 Locked = () => !s.Unlocked(u),
                 LockText = () => UnlockText.TryGetValue(u.Unlock, out var t) ? t : "Locked",
                 Buy = () => s.TryBuyUpgrade(id),

@@ -103,7 +103,7 @@ namespace ShearSize.Wool
             lock (pool) if (pool.Count < PoolMax) pool.Push(live);
         }
 
-        /// <summary>Fills in how much was cut from each cell. True when all of it is down to the stubble.</summary>
+        /// <summary>Fills in how much was cut from each cell. True when all of it is down to the stubble, or barer.</summary>
         internal static bool CutOf(ushort[] live, ushort[] cut, int stubble)
         {
             bool shorn = true;
@@ -111,7 +111,7 @@ namespace ShearSize.Wool
             {
                 int now = live[k], before = live[CutPack.Cells + k];
                 cut[k] = (ushort)Math.Max(0, before - now);
-                shorn &= now == Math.Min(before, live[CutPack.Cells * 2 + k] + stubble);
+                shorn &= now <= Math.Min(before, live[CutPack.Cells * 2 + k] + stubble);
             }
             return shorn;
         }
