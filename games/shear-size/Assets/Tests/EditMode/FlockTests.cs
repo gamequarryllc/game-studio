@@ -10,7 +10,7 @@ namespace ShearSize.Tests
         Transform root;
 
         [SetUp] public void Before() { Solids.Reset(); root = new GameObject("test").transform; }
-        [TearDown] public void After() { Object.DestroyImmediate(root.gameObject); Solids.Reset(); }
+        [TearDown] public void After() { foreach (var m in root.GetComponentsInChildren<MeshFilter>()) if (m.GetComponentInParent<Flock>() == null && m.name != "Cube") Object.DestroyImmediate(m.sharedMesh); Object.DestroyImmediate(root.gameObject); Solids.Reset(); }
 
         [Test]
         public void TheEweAndHerSkeletonBelongTogether()
@@ -24,8 +24,9 @@ namespace ShearSize.Tests
         }
 
         /// <summary>The farm with all that stands on it, as WorldBuilder makes it, and the press and the lorry.</summary>
-        static void Farm()
+        void Farm()
         {
+            Scenery.Build(root); // walls, bridge and rocks make themselves solid
             foreach (var n in WorldBuilder.SolidModels)
             {
                 var mesh = MeshBytes.Load("Models/" + n);
