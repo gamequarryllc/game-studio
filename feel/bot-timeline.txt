@@ -1,44 +1,45 @@
 00:00.0  start
-00:08.2  Whetstone 1
-00:08.2  first dump
-00:25.4  Stitching 1
-00:56.4  Kitchen scissors
-01:06.1  Whetstone 2
-01:31.9  Sack
-01:44.2  Golden tuft (+40)
-01:44.2  Stitching 2
-01:47.4  Whetstone 3
-02:19.8  Stitching 3
-02:38.5  Baler
-02:42.5  Whetstone 4
-03:14.5  Lanolin wash 1
-03:30.5  Stitching 4
-03:54.5  Hand shears
-04:02.5  Boots 1
-04:10.5  Boots 2
-04:26.5  Lanolin wash 2
-04:41.3  Lost bell (+150)
-04:42.5  Whetstone 5
-05:06.5  Stitching 5
-05:22.5  Lanolin wash 3
-05:46.5  Lanolin wash 4
-06:02.5  Backpack
-07:06.5  Whetstone 6
-07:14.5  Boots 3
-07:54.5  Stitching 6
-08:10.5  Baler press 1
-08:42.5  Lanolin wash 5
-08:58.5  Bigger truck 1
-09:38.5  Whetstone 7
-10:26.5  Lanolin wash 6
-10:42.4  Stitching 7
-11:38.4  Clippers
-12:02.4  Boots 4
-12:26.4  Baler press 2
-12:42.4  Lanolin wash 7
-longest wait between buys: 64 s
-coins earned 11748 (894 a minute on average)
-time seeking and cutting 660 s, walking back 60 s, shorn per cutting second 5.08
-snips 1261, wool per snip 1.94 vs nominal 3.48 (56%), cutting time with wool in reach 64%
-clippers: 908 wool in 37 s cutting (24.6/s vs spec 25.5/s)
-coins 2892, shorn 3350, woolly 99.939%
+00:08.0  Whetstone 1
+00:08.0  first dump
+00:23.8  Stitching 1
+00:52.2  Kitchen scissors
+01:00.8  Whetstone 2
+01:25.0  Sack
+01:37.9  Golden tuft (+40)
+01:37.9  Stitching 2
+01:39.1  Whetstone 3
+02:08.7  Stitching 3
+02:27.8  Baler
+02:31.8  Whetstone 4
+02:55.8  Lanolin wash 1
+03:11.8  Stitching 4
+03:43.8  Hand shears
+03:43.8  Boots 1
+03:59.8  Boots 2
+04:07.8  Lanolin wash 2
+04:19.0  Lost bell (+150)
+04:23.8  Whetstone 5
+04:39.8  Stitching 5
+04:55.8  Lanolin wash 3
+05:19.8  Lanolin wash 4
+05:35.8  Backpack
+06:23.8  Whetstone 6
+06:39.8  Boots 3
+06:55.8  Stitching 6
+07:11.8  Baler press 1
+07:43.8  Lanolin wash 5
+07:59.8  Bigger truck 1
+08:23.7  Whetstone 7
+08:55.7  Lanolin wash 6
+09:11.7  Stitching 7
+09:51.7  Clippers
+10:15.7  Boots 4
+10:39.7  Baler press 2
+10:55.7  Lanolin wash 7
+11:11.7  Bigger truck 2
+longest wait between buys: 48 s
+coins earned 12471 (1098 a minute on average)
+time seeking and cutting 562 s, walking back 54 s, shorn per cutting second 6.33
+snips 1338, wool per snip 1.83 vs nominal 3.47 (53%), cutting time with wool in reach 79%
+clippers: 1102 wool in 44 s cutting (25.1/s vs spec 25.5/s)
+coins 3175, shorn 3556, woolly 99.935%
