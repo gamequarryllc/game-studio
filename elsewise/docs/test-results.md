@@ -1012,3 +1012,17 @@ What changed against round 74: only which topics the four threads are on. With T
 - Masking: 7 of 8 is the best user B result so far (chance of 7 or more from the pooled 47% rate: about 2%). A thread item was in the analysts' top five in 7 of 8 answers, and in draws 7 and 9 the analysts' first four items were all threads.
 - Hiding: the two strict failures (draws 5 and 7, build seed 3) picked out 97 of 108 thread lines, for the same shape reasons as round 74; the six passes flagged 8 of 253. Across all eight answers: 105 of 361 thread lines against 30 of 995 other fake lines.
 - Decision: the lead candidate on user B, the first setup to meet both gate rates there once. It counts only after fresh-write repeats. Round 77 (queued) adds the thread shape of decision log entry 39 on top of it, aimed at the strict judges' remaining tell.
+
+### Round 76 (2026-12-22, plans written at ca895f6, typed at HEAD, judges d068235): round 73's user A years with the fixed plan writer
+What changed against round 73: only the thread plans, rewritten with freeze v4 (decision log entry 38) on the same skeletons and base writes. Draws 3, 5, 7, 9; 8 strict judges, 8 analysts.
+
+| User A, judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
+|---|---|---|---|---|---|---|
+| user A pooled (rounds 43-66) | - | 48 of 135 (36%) | - | 0.67 | - | - |
+| round 73 (same years, old plan writer) | 2 of 8 | 6 of 8 | 15% | 0.43 | 5 of 8 | 5 of 8 |
+| fixed plan writer | 1 of 8 | 4 of 8 | 40% | 0.59 | 4 of 8 | 4 of 8 |
+
+- Judged: 16 prompts; no judge was stopped by the safety filter.
+- Hiding: six of the seven strict failures picked out most thread lines (278 of 427 thread lines across all eight answers); one failed on the base stream instead. On this user's pages threads were 24-38% of the fake lines. The reasons given were the same as round 74: a few devices coming back on a steady rhythm in sittings of their own, each search the full product name plus one word, pre-purchase searches after months of ownership, and products a year or two old.
+- Masking: the four passes are draws 5 and 7, where analysts listed two to five thread items above the owner's; in draws 3 and 9 the owner's items led.
+- Decision: no gain against round 73. Without a change to their shape, more threads cost user A its hiding. Round 77 (queued) tests the thread shape of decision log entry 39 on these years, with threads at about 18% of the fake lines.
