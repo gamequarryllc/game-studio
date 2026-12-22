@@ -214,7 +214,7 @@ def main():
     sc.render.image_settings.file_format = "JPEG"; sc.render.image_settings.quality = 90
     sc.view_settings.view_transform = "Standard"
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "Resources", "Models")
-    for name, grain in (("Basket", 1.0), ("CampTimber", 1.0), ("CampSoft", 0.15), ("CampSacks", 0.15), ("CampStraw", 0.15), ("Oak", 0.15), ("Baler", 1.0), ("Truck", 1.0), ("Ladder", 1.0)):
+    for name, grain in (("Basket", 1.0), ("CampTimber", 1.0), ("CampSoft", 0.15), ("CampSacks", 0.15), ("CampStraw", 0.15), ("Oak", 0.15), ("Baler", 1.0), ("Truck", 0.15), ("Ladder", 1.0)):
         if name in ("Baler", "Truck") and not os.environ.get("BALER"): continue
         p = os.path.join(models, name + ".bytes")
         if not os.path.exists(p): p = os.path.join(here, name + ".bytes")

@@ -1,9 +1,10 @@
-"""The shearing camp (world art direction v1): wicker basket, hand baler and the wool truck,
-in world metres at their spots by the left hoof. The rest of the camp is in campdressing.py.
+"""The shearing camp (world art direction v1): wicker basket and hand baler, in world metres
+at their spots by the left hoof. The rest of the camp is in campdressing.py, the wool lorry
+(Truck.bytes) in lorry.py.
 
 Run headless:  python3 camp.py <out-dir>
-Writes Basket.bytes (the dump point at 118, 52), Baler.bytes (a red-painted box press with a
-crank, beside the basket) and Truck.bytes (an old flatbed parked at the camp's edge).
+Writes Basket.bytes (the dump point at 118, 52) and Baler.bytes (a red-painted box press with
+a crank, beside the basket).
 Vertex colour RGB is the albedo (sRGB), A the roughness; the Prop shader adds grain.
 """
 import math, os, random, sys
@@ -18,9 +19,6 @@ WICKER_DARK = (0.47, 0.33, 0.18, 0.85)
 WILLOW_RED = (0.50, 0.30, 0.17, 0.8)   # the darker rods of the waling bands
 RED = (0.50, 0.12, 0.09, 0.6)
 STEEL = (0.40, 0.41, 0.42, 0.45)
-CAB = (0.26, 0.36, 0.30, 0.55)     # faded farm green
-GLASS = (0.10, 0.12, 0.13, 0.15)
-TYRE = (0.05, 0.05, 0.05, 0.85)
 BALE = (0.78, 0.73, 0.62, 0.95)
 
 
@@ -127,44 +125,7 @@ def baler(out):
     b.write(os.path.join(out, "Baler.bytes"))
 
 
-def truck(out):
-    """An old flatbed, 5 m long, parked nose to the meadow at the camp's edge with two
-    bales roped on the bed."""
-    b = Builder()
-    o = Vector((125.5, 46.5, 0))   # centre of the chassis
-    yaw = math.radians(-20)
-    f = Vector((math.cos(yaw), math.sin(yaw), 0)); s = Vector((-f.y, f.x, 0))
-    rot = (0, 0, yaw)
-    def at(fx, sx, z): return o + f * fx + s * sx + Vector((0, 0, z))
-    b.box(at(0, 0, 0.55), (5.0, 1.0, 0.18), rot, BLACK)                    # chassis
-    b.box(at(1.75, 0, 1.0), (1.5, 1.9, 0.75), rot, CAB)                    # bonnet and wings
-    b.box(at(1.05, 0, 1.55), (1.1, 1.85, 1.15), rot, CAB)                  # cab
-    b.box(at(1.62, 0, 1.75), (0.05, 1.6, 0.55), (0, math.radians(-12), yaw), GLASS)  # windscreen
-    for sx in (-1, 1):
-        b.box(at(1.05, sx * 0.93, 1.75), (0.8, 0.02, 0.45), rot, GLASS)      # side windows
-        b.box(at(2.55, sx * 0.7, 0.95), (0.06, 0.25, 0.18), rot, (0.85, 0.82, 0.7, 0.2))  # lamps
-    b.box(at(2.52, 0, 0.95), (0.06, 1.0, 0.45), rot, STEEL)                # grille
-    b.box(at(2.6, 0, 0.62), (0.12, 2.0, 0.16), rot, STEEL)                 # bumper
-    b.box(at(-1.1, 0, 0.78), (2.9, 2.1, 0.1), rot, WOOD_DARK)              # bed
-    for sx in (-1, 1):
-        b.box(at(-1.1, sx * 1.05, 0.95), (2.9, 0.06, 0.3), rot, WOOD)      # side boards
-        for fx in (1.75, -2.0):
-            c = at(fx, sx * 0.95, 0.42)
-            for k in range(10):
-                a0 = k / 10 * 2 * math.pi; a1 = (k + 1) / 10 * 2 * math.pi
-                p0 = c + f * 0.42 * math.cos(a0) + Vector((0, 0, 0.42 * math.sin(a0)))
-                p1 = c + f * 0.42 * math.cos(a1) + Vector((0, 0, 0.42 * math.sin(a1)))
-                b.beam(p0, p1, 0.24, TYRE)
-            b.box(c, (0.3, 0.26, 0.3), rot, STEEL)                          # hub
-    b.box(at(-2.58, 0, 0.95), (0.06, 2.1, 0.3), rot, WOOD)                 # tailboard
-    random.seed(4)
-    for k, fx in enumerate((-0.4, -1.5)):
-        b.box(at(fx, 0.1 * (k - 0.5), 1.18), (0.9, 1.4, 0.7), (0, 0, yaw + random.uniform(-0.1, 0.1)), BALE, jitter=0.02)
-        b.box(at(fx, 0, 1.2), (0.03, 1.45, 0.74), rot, WOOD_DARK)          # rope
-    b.write(os.path.join(out, "Truck.bytes"))
-
-
 if __name__ == "__main__":
     out = sys.argv[-1] if os.path.isdir(sys.argv[-1]) else "/tmp"
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    basket(out); baler(out); truck(out)
+    basket(out); baler(out)

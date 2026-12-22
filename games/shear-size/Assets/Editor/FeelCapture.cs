@@ -290,7 +290,7 @@ namespace ShearSize.EditorTools
             {
                 var part = new GameObject(n); part.transform.SetParent(camp.transform, false);
                 part.AddComponent<MeshFilter>().sharedMesh = ShearSize.World.MeshBytes.Load("Models/" + n);
-                part.AddComponent<MeshRenderer>().sharedMaterial = Resources.Load<Material>("Materials/Prop");
+                part.AddComponent<MeshRenderer>().sharedMaterial = Resources.Load<Material>(n == "Truck" ? "Materials/Lorry" : "Materials/Prop");
             }
             Shot(world, rt, dir, "02b-hoof", new Vector3(120.6f, 1.65f, 49.6f), new Vector3(115.4f, 1.9f, 45.6f));
             Shot(world, rt, dir, "15-camp", new Vector3(114.5f, 2.0f, 56.5f), new Vector3(121.5f, 0.6f, 49.5f));
@@ -300,7 +300,7 @@ namespace ShearSize.EditorTools
             Shot(world, rt, dir, "15d-awning", new Vector3(124.6f, 1.65f, 50.4f), new Vector3(127.2f, 0.7f, 53.9f));
             // The wool lorry from the front, the back and a wheel; the press from both sides.
             Shot(world, rt, dir, "15e-lorry", new Vector3(131.4f, 1.65f, 48.0f), new Vector3(126.4f, 1.0f, 46.2f));
-            Shot(world, rt, dir, "15f-lorry-back", new Vector3(121.2f, 1.65f, 51.2f), new Vector3(125.2f, 0.9f, 46.8f));
+            Shot(world, rt, dir, "15f-lorry-back", new Vector3(120.0f, 1.65f, 47.0f), new Vector3(124.6f, 0.95f, 47.0f));
             Shot(world, rt, dir, "15g-lorry-wheel", new Vector3(128.6f, 1.3f, 48.6f), new Vector3(127.4f, 0.6f, 46.6f));
             Shot(world, rt, dir, "15h-press", new Vector3(121.3f, 1.65f, 53.4f), new Vector3(119.25f, 0.9f, 51.2f));
             Shot(world, rt, dir, "15i-press-back", new Vector3(117.6f, 1.65f, 49.4f), new Vector3(119.25f, 0.9f, 51.2f));
