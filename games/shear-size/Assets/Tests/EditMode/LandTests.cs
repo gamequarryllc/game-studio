@@ -14,6 +14,8 @@ namespace ShearSize.Tests
         [OneTimeSetUp]
         public void Build()
         {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Land.Height(0f, 0f); double land = clock.Elapsed.TotalMilliseconds;
             Solids.Reset();
             foreach (var n in WorldBuilder.SolidModels)
             {
@@ -23,6 +25,7 @@ namespace ShearSize.Tests
                 Solids.Add(mesh, Matrix4x4.identity);
                 if (n == "Hoof") Solids.AddWhole(mesh);
             }
+            Debug.Log($"[land] heights {land:F0} ms, solid things {clock.Elapsed.TotalMilliseconds - land:F0} ms with loading");
             Solids.Add(MeshBytes.Load("Models/Baler"), Matrix4x4.identity, Solids.Layer.Baler);
             Solids.Add(MeshBytes.Load("Models/Truck"), Matrix4x4.identity, Solids.Layer.Baler);
         }
