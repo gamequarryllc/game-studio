@@ -211,7 +211,52 @@ def test_chromium_launch_opens_the_idle_page():
     from elsewise_app.browsers import by_id
 
     assert by_id("chrome").launch_args(["abc"]) == ["chrome-extension://abc/ui/idle.html"]
+    assert by_id("chrome").launch_args(["abc"], "Profile 2") == ["--profile-directory=Profile 2", "chrome-extension://abc/ui/idle.html"]
     assert by_id("firefox").launch_args(["abc"]) == []
+    assert by_id("firefox").launch_args(["abc"], "Profile 2") == []
+
+
+def test_launch_names_the_profile_elsewise_runs_in(tmp_path):
+    """Chromium opens the profile used last unless told; on a shared
+    computer that can be one without Elsewise, so pick the profile that
+    holds the extension's storage, newest first."""
+    import os
+    from elsewise_app.browsers import by_id, extension_profile
+
+    ext = "inhpdbgokceeaaenpdiniajljjngibef"
+    assert extension_profile(tmp_path, [ext]) is None  # nothing installed: open as before
+    assert extension_profile(tmp_path / "missing", [ext]) is None
+    for name in ("Default", "Profile 1", "Guest Profile"):
+        (tmp_path / name / "Local Extension Settings").mkdir(parents=True)
+    (tmp_path / "Default" / "Local Extension Settings" / "some-other-extension").mkdir()
+    assert extension_profile(tmp_path, [ext]) is None
+    store = tmp_path / "Profile 1" / "Local Extension Settings" / ext
+    store.mkdir()
+    (store / "000003.log").write_text("x")
+    assert extension_profile(tmp_path, [ext]) == "Profile 1"
+    # installed in two profiles: the one written most recently wins
+    other = tmp_path / "Default" / "Local Extension Settings" / ext
+    other.mkdir()
+    (other / "000005.log").write_text("x")
+    for d in (store, store / "000003.log"):
+        os.utime(d, (1_000, 1_000))
+    assert extension_profile(tmp_path, [ext]) == "Default"
+    (tmp_path / "Guest Profile" / "Local Extension Settings" / ext).mkdir()  # never the guest profile
+    assert extension_profile(tmp_path, [ext]) == "Default"
+
+
+def test_user_data_dirs(monkeypatch):
+    import elsewise_app.browsers as br
+
+    monkeypatch.setattr(br, "platform", lambda: "linux")
+    monkeypatch.setenv("XDG_CONFIG_HOME", "/x/cfg")
+    assert br.by_id("chrome").user_data_dir() == br.Path("/x/cfg/google-chrome")
+    assert br.by_id("chrome").user_data_dir(flatpak=True) == br.HOME / ".var/app/com.google.Chrome/config/google-chrome"
+    assert br.by_id("brave").user_data_dir(flatpak=True) == br.HOME / ".var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser"
+    assert br.by_id("firefox").user_data_dir() is None
+    monkeypatch.setattr(br, "platform", lambda: "windows")
+    monkeypatch.setenv("LOCALAPPDATA", "C:/Users/u/AppData/Local")
+    assert br.by_id("edge").user_data_dir() == br.Path("C:/Users/u/AppData/Local") / "Microsoft\\Edge\\User Data"
 
 
 def test_cli_status_and_pause(capsys):
