@@ -17,7 +17,7 @@ import head as H
 PALE = Vector((0.73, 0.64, 0.545)); TAN = Vector((0.58, 0.47, 0.375)); GROOVE = Vector((0.27, 0.19, 0.135))
 ROOT = Vector((0.45, 0.375, 0.31)); TIP = Vector((0.34, 0.27, 0.20))
 RINGS, STEPS, SEGS = 88, 540, 17
-TURN = 1.02                  # turns of the coil
+TURN = 0.73                  # turns of the coil
 
 
 def smooth(a, b, x):
@@ -26,10 +26,10 @@ def smooth(a, b, x):
 
 
 def centre_line(side, t):
-    """Up out of the poll, back, down behind the ear, forward under the cheek, and out at the tip."""
+    """Up out of the poll, back, down behind the ear, and forward to a tip beside the cheek."""
     th = math.radians(38) + t * TURN * 2 * math.pi
     r = 9.3 - 3.3 * t
-    out = 6.4 + 8.8 * smooth(0.0, 0.26, t) + 0.8 * t + 3.6 * smooth(0.60, 1.0, t)
+    out = 6.4 + 8.8 * smooth(0.0, 0.26, t) - 0.6 * t + 1.6 * smooth(0.80, 1.0, t)
     c = H.at(-2.0 + 1.6 * t, 0.0, 12.4)
     return c + (H.U * math.cos(th) * 1.05 + H.UP * math.sin(th)) * r + H.S * side * out
 

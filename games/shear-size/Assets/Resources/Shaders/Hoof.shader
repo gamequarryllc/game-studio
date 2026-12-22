@@ -78,11 +78,11 @@ Shader "ShearSize/Hoof"
                 float lines = lerp(0.5, line1, close);
                 float3 albedo = lerp(_HornColor.rgb, _StreakColor.rgb, smoothstep(0.25, 0.85, band) * 0.6);
                 albedo *= lerp(0.88, 1.12, lines);
-                // Shallow growth rings, parallel to the coronet, and a paler waxy rim right under the hair.
+                // Shallow growth rings, parallel to the coronet, and a dark rim right under the hair.
                 float ringAt = s.z * 38.0 + 1.6 * FleeceNoise3(p * 0.8);
                 float ring = 0.5 + 0.5 * sin(ringAt);
-                albedo *= lerp(0.90, 1.05, ring);
-                albedo = lerp(albedo, _StreakColor.rgb * 1.25, smoothstep(0.80, 0.98, s.z) * 0.55);
+                albedo *= lerp(0.93, 1.04, ring);
+                albedo = lerp(albedo, float3(0.011, 0.010, 0.010), smoothstep(0.62, 0.97, s.z + (lines - 0.5) * 0.22) * 0.85); // stained dark where the hair begins
                 float smooth = _Smoothness * lerp(0.92, 1.05, lines);
                 // A few hairline chips along the worn edge.
                 float crack = (1.0 - smoothstep(0.0, 0.03, abs(FleeceNoise3(float3(s.x * 1.5, s.z * 0.8, s.y * 1.5) + 31.0) - 0.5))) * (1.0 - smoothstep(0.05, 0.3, s.z));
@@ -107,7 +107,8 @@ Shader "ShearSize/Hoof"
                 float3 hq = float3(p.x * 5.0 + p.y * 5.0, (p.y - p.x) * 1.1, p.z * 9.0);
                 hq += (FleeceNoise3(p * 1.3) - 0.5) * 2.0;
                 float strand = lerp(0.5, FleeceNoise3(hq) * 0.55 + FleeceNoise3(hq * float3(2.3, 1.7, 2.3) + 5.0) * 0.45, close);
-                float3 hairCol = lerp(float3(0.010, 0.0078, 0.0066), float3(0.062, 0.043, 0.030), smoothstep(0.25, 1.0, strand * 0.6 + (i.color.a - 0.5) * 0.8 + 0.18));
+                float3 hairCol = lerp(float3(0.0060, 0.0056, 0.0056), float3(0.026, 0.021, 0.018), smoothstep(0.25, 1.0, strand * 0.6 + (i.color.a - 0.5) * 0.8 + 0.18));
+                hairCol = lerp(float3(0.27, 0.24, 0.195) * lerp(0.4, 1.15, strand), hairCol, sqrt(saturate(i.color.r))); // into the leg's wool
                 albedo = lerp(albedo, hairCol, hair);
                 smooth *= 1.0 - 0.75 * hair;
                 // The band of horn under the hanging locks is shaded.
@@ -124,9 +125,9 @@ Shader "ShearSize/Hoof"
                 float d = dot(n, H) * dot(n, H) * (a2 - 1.0) + 1.0;
                 float ggx = a2 / (3.14159 * d * d + 1e-4);
                 float fres = 0.04 + 0.96 * pow(1.0 - saturate(dot(n, V)), 5.0);
-                float3 spec = ggx * 0.04 * L.color * ndl * L.shadowAttenuation * lerp(0.38, 0.05, hair);
+                float3 spec = ggx * 0.04 * L.color * ndl * L.shadowAttenuation * lerp(0.16, 0.03, hair);
                 float3 envRaw = GlossyEnvironmentReflection(reflect(-V, n), 1.0 - smooth, occlusion);
-                float3 env = dot(envRaw, float3(0.3, 0.59, 0.11)) * float3(0.9, 0.86, 0.8) * fres * 0.9 * (1.0 - hair); // neutral, no blue sheen
+                float3 env = dot(envRaw, float3(0.3, 0.59, 0.11)) * float3(0.9, 0.86, 0.8) * fres * 0.55 * (1.0 - hair); // neutral, no blue sheen
                 float3 ambient = SampleSH(n);
                 float3 col = albedo * (L.color * L.shadowAttenuation * ndl + ambient) * occlusion + spec + env;
                 col = Haze(col, i.positionWS);

@@ -100,8 +100,8 @@ def fence(out):
 
 def ladder(out):
     b = Builder()
-    # Foot in the wool ring on the camp side, top resting on the hoof's outer wall 2.4 m up.
-    foot = Vector((115.6, 48.55, 0.0)); top = Vector((115.0, 47.10, 2.45))
+    # Foot in the wool ring on the camp side, top resting on the side of the pastern 2.2 m up.
+    foot = Vector((114.90, 48.15, 0.0)); top = Vector((114.25, 46.62, 2.25))
     side = Vector((0.222, -0.092, 0))
     for s in (-1, 1):
         b.beam(foot + side * s, top + side * s, 0.06)
