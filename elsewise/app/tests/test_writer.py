@@ -476,6 +476,19 @@ class WriterTest(unittest.TestCase):
         srv.next_task(("thread", "thread 1: Smartphones"))
         self.assertEqual(writer.write_thread_plan(srv, visits, terse)[2]["planned"], 5)
 
+    def test_pin_takes_the_models_own_quantization(self) -> None:
+        # Round 72 diagnostic: the 9B at Q3_K_M pins its Q3_K_M file; every other model keeps Q4_K_M.
+        tree = [{"path": f"Qwen3.5-9B-{q}.gguf", "lfs": {"oid": q.lower(), "size": 1}} for q in ("Q3_K_M", "Q4_K_M")]
+
+        def get(url):
+            if "api.github.com" in url:
+                return [] if "per_page" in url else {}
+            return {"sha": "abc"} if url.endswith("GGUF") else tree
+
+        with mock.patch.object(writer, "_get_json", side_effect=get), mock.patch.object(writer, "writer_dir", return_value=Path(self.tmp.name)):
+            m = writer.pin(models=["qwen3.5-9b", "qwen3.5-9b-q3"])
+        self.assertEqual((m["models"]["qwen3.5-9b"]["sha256"], m["models"]["qwen3.5-9b-q3"]["sha256"]), ("q4_k_m", "q3_k_m"))
+
     def test_parse_drops_page_slugs_but_keeps_model_names(self) -> None:
         text = json.dumps(["irs-2026-schedule-1", "sony str-ds9s-vs-jbl-bar-71", "esp-wroom-32-v2", "rpi-pico-usb-c", "therm-a-rest neoair", "rx-a7a"])
         self.assertEqual(writer.parse(text, 6, []), ["therm-a-rest neoair", "rx-a7a"])  # one and two hyphens stay

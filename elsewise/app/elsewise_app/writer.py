@@ -65,6 +65,9 @@ MODELS = {
     "qwen3.5-4b": {"repos": ["Qwen/Qwen3.5-4B-GGUF", "ggml-org/Qwen3.5-4B-GGUF", "unsloth/Qwen3.5-4B-GGUF"], "license": "Apache-2.0"},
     # Size diagnostic only (about 5.7 GB): does a bigger model of the same family pass?
     "qwen3.5-9b": {"repos": ["Qwen/Qwen3.5-9B-GGUF", "ggml-org/Qwen3.5-9B-GGUF", "unsloth/Qwen3.5-9B-GGUF"], "license": "Apache-2.0"},
+    # Round 72 diagnostic: the same 9B at a smaller quantization (Q3_K_M, about 4.5 GB), for thread plans only.
+    "qwen3.5-9b-q3": {"repos": ["Qwen/Qwen3.5-9B-GGUF", "ggml-org/Qwen3.5-9B-GGUF", "unsloth/Qwen3.5-9B-GGUF"], "license": "Apache-2.0",
+                      "quant": r"(?i)q3_k_m\.gguf$"},
     # Another family at about 2 GB: Mistral models are often stronger on Western brand and place names.
     "ministral3-3b": {"repos": ["mistralai/Ministral-3-3B-Instruct-2512-GGUF", "unsloth/Ministral-3-3B-Instruct-2512-GGUF",
                                 "ggml-org/Ministral-3-3B-Instruct-2512-GGUF"], "license": "Apache-2.0",
@@ -1769,7 +1772,8 @@ def pin(tag: str = "latest", models: Optional[List[str]] = None) -> Dict[str, An
                 tree = _get_json(f"https://huggingface.co/api/models/{repo}/tree/{info['sha']}")
             except (urllib.error.URLError, KeyError, ValueError):
                 continue
-            files = [f for f in tree if QUANT.search(f.get("path", "")) and f.get("lfs")]
+            quant = re.compile(MODELS[name]["quant"]) if MODELS[name].get("quant") else QUANT
+            files = [f for f in tree if quant.search(f.get("path", "")) and f.get("lfs")]
             if files:
                 f = files[0]
                 out_models[name] = {"repo": repo, "revision": info["sha"], "file": f["path"], "license": MODELS[name]["license"],
