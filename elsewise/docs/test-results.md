@@ -1028,7 +1028,7 @@ What changed against round 73: only the thread plans, rewritten with freeze v4 (
 - Decision: no gain against round 73. Without a change to their shape, more threads cost user A its hiding. Round 77 (queued) tests the thread shape of decision log entry 39 on these years, with threads at about 18% of the fake lines.
 
 ### Round 77 (2026-12-22, plans written at 544285f, typed at HEAD, judges d068235): thread shape, both users
-What changed: the thread shape of decision log entry 39 (60% of thread visits searched right after an ordinary sitting, which stays whole; bursty return gaps; first threads starting 30-50 days apart) and plan writer freeze v5. User B also keeps round 75's thread topics per tier; user A's years are round 73's and 76's (topics per tier change nothing there). Base sittings and their writes are the same as rounds 73-76. Draws 3, 5, 7, 9; per user 8 strict judges and 8 analysts.
+What changed: the thread shape of decision log entry 39 (60% of thread visits searched right after an ordinary sitting, which stays whole; bursty return gaps; first threads starting 30-50 days apart) and plan writer freeze v5. User B also keeps round 75's thread topics per tier; user A's years are round 73's and 76's, and they are byte-identical with topics per tier on or off (re-checked at 05cc3a8: none of user A's thread topic pools mix tiers), so both users ran one setup. Base sittings and their writes are the same as rounds 73-76. Draws 3, 5, 7, 9; per user 8 strict judges and 8 analysts.
 
 | Judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
 |---|---|---|---|---|---|---|
