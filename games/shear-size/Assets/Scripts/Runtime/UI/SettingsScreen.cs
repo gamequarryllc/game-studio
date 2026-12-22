@@ -48,7 +48,7 @@ namespace ShearSize.UI
             // 369 points are left between the top and the home bar of a notched iPhone.
             var panel = Style.Rect("Panel", hud.SafeFrame(root), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(420, 360));
             Style.PanelOn(panel, Style.PanelDeep).raycastTarget = true;
-            var title = Style.Text("Title", panel, 26, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(300, 32));
+            var title = Style.Text("Title", panel, 26, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(300, Style.MinTap));
             title.text = "PAUSED";
             // Tapping the title toggles the frame-rate readout, for testing on a phone.
             title.raycastTarget = true;

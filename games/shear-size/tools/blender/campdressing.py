@@ -30,9 +30,9 @@ CANVAS = (0.80, 0.75, 0.61, 0.92)
 CANVAS_DIRT = (0.52, 0.47, 0.35, 0.95)
 ROPE = (0.64, 0.55, 0.37, 0.95)
 STRAW = (0.68, 0.585, 0.37, 0.95)      # baled straw
-LITTER = (0.60, 0.525, 0.34, 0.96)      # straw lying out: golden-grey, darker than the grass tips
-LITTER_DARK = (0.40, 0.35, 0.24, 0.97)
-LITTER_PALE = (0.70, 0.62, 0.41, 0.95)
+LITTER = (0.78, 0.68, 0.43, 0.96)      # straw lying out: golden-grey, darker than the grass tips
+LITTER_DARK = (0.54, 0.46, 0.29, 0.97)
+LITTER_PALE = (0.88, 0.79, 0.54, 0.95)
 HAY = (0.58, 0.55, 0.34, 0.97)
 HESSIAN = (0.50, 0.43, 0.31, 0.98)
 HESSIAN_DIRT = (0.29, 0.245, 0.175, 0.98)
@@ -617,7 +617,7 @@ def straw(K):
     rnd = K.rng
     verts, nrm, cols, tris = [], [], [], []
     def strand(x, y, yaw, ln, up=0.0):
-        w = rnd.uniform(0.007, 0.012) * 0.5
+        w = rnd.uniform(0.010, 0.017) * 0.5
         d = Vector((math.cos(yaw), math.sin(yaw), 0)); s = Vector((-d.y, d.x, 0))
         curved = ln > 0.26 and rnd.random() < 0.5
         bend = rnd.uniform(-0.11, 0.11) * ln if curved else 0.0
@@ -658,7 +658,7 @@ def straw(K):
             tris.append((base, base + 2, base + 1))
     hoof_walk = (Vector((118.0, 52.0, 0)), Vector((116.5, 48.6, 0)))
     n = 0
-    while n < 300:   # round the basket, thickest a pace or two out
+    while n < 430:   # round the basket, thickest a pace or two out
         a, r = rnd.uniform(0, 2 * math.pi), 0.6 + 2.9 * rnd.random() ** 1.25
         if r < 0.66: continue
         clump(118.0 + r * math.cos(a), 52.0 + r * math.sin(a)); n += 1

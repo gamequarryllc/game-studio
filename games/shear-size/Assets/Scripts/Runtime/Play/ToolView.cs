@@ -72,6 +72,7 @@ namespace ShearSize.Play
                 }
                 else holder.localPosition = Quaternion.Inverse(v.pivot.localRotation) * Hand[i];
                 if (i < HandTools) holder.localPosition += Quaternion.Inverse(v.pivot.localRotation) * HandLift;
+                if (HandTurn[i] != 0f) holder.localRotation = Quaternion.Inverse(v.pivot.localRotation) * Quaternion.Euler(0f, 0f, HandTurn[i]) * v.pivot.localRotation;
                 b.localPosition = BPart[i];
                 a.SetParent(holder, false); b.SetParent(holder, false);
                 if (Models[i] == "Combine") HeaderRide.Attach(holder, b, part => Load(part, mat));
@@ -116,9 +117,11 @@ namespace ShearSize.Play
 
         static readonly string[] Models = { "Nail", "Kitchen", "Shears", "Clippers", "Trimmer", "Mower", "RideOn", "Combine" };
         // Critique v1, P7: a hand tool shows whole and takes about 20-25% of the screen height.
-        static readonly float[] Display = { 1.1f, 0.8f, 0.56f, 0.65f, 0.5f, 1f, 1f, 1f };
+        static readonly float[] Display = { 0.84f, 0.76f, 0.56f, 0.65f, 0.5f, 1f, 1f, 1f };
         // Critique v4, 6: hand tools sit up and in from the corner so the glove clears the tool chip and bag bar.
         static readonly Vector3 HandLift = new Vector3(-0.028f, 0.022f, 0f);
+        // Degrees about the line of sight: the scissors' wrist comes up from the bottom edge, between the bag bar and the tool chip.
+        static readonly float[] HandTurn = { -48f, -16f, 0f, 0f, 0f, 0f, 0f, 0f };
         // Where a scissor-type tool's pivot sits relative to Rest, in camera space.
         static readonly Vector3[] Hand = { new Vector3(0f, 0.005f, 0f), Vector3.zero, new Vector3(0.03f, -0.015f, 0f), Vector3.zero, Vector3.zero,
             Vector3.zero, Vector3.zero, Vector3.zero };
