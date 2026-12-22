@@ -297,6 +297,7 @@ namespace ShearSize.EditorTools
         /// </summary>
         static void FrameTimes(WorldBuilder world, RenderTexture rt, StringBuilder log, GameObject life, string view, Vector3 eye, Vector3 at)
         {
+            if (Only != null) return;
             var cam = world.Camera;
             var half = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 2 };
             var names = new[] { "High", "Medium", "High without Life" };
@@ -331,8 +332,12 @@ namespace ShearSize.EditorTools
             }
         }
 
+        /// <summary>-only 02,17: just the shots whose names start so, and no timing, for a quick look.</summary>
+        static readonly string[] Only = ProjectSetup.Arg("-only")?.Split(',');
+
         static void Shot(WorldBuilder world, RenderTexture rt, string dir, string name, Vector3 eye, Vector3 target, int quality = 88)
         {
+            if (Only != null && !(name != null && System.Array.Exists(Only, o => name.StartsWith(o)))) return;
             var cam = world.Camera;
             cam.transform.position = eye;
             cam.transform.LookAt(target);

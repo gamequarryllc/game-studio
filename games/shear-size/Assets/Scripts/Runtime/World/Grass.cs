@@ -5,16 +5,17 @@ using UnityEngine.Rendering;
 namespace ShearSize.World
 {
     /// <summary>
-    /// Meadow grass round the camera (art direction v1, section 2): clumps of three crossed
-    /// blade cards, 25 per m² close by thinning to 4 per m² out to 40 m, never under the sheep,
+    /// Meadow grass round the camera (art direction v1, section 2; critique v3, 3): tufts of three
+    /// cards fanning out from the root and bending over, 21 per m² close by thinning to 4 per m² out to 40 m, never under the sheep,
     /// thinned on the trodden mud. Each 4 m tile is one mesh, so tiles off screen cost nothing;
     /// a tile's clumps are in a hashed order, so drawing fewer of them thins it evenly.
     /// </summary>
     public sealed class Grass : MonoBehaviour
     {
         const float TileSize = 4f, FullR = 6f, ThinR = 18f, FarR = 40f;
-        const float NearDensity = 25f, FarDensity = 4f;
+        const float NearDensity = 21f, FarDensity = 4f;
         const int NearClumps = (int)(NearDensity * TileSize * TileSize), FarClumps = (int)(FarDensity * TileSize * TileSize);
+        const int Cards = 3, Verts = Cards * 6, Corners = Cards * 12;
         const int BuildsPerFrame = 5;
 
         /// <summary>Share of the clumps to draw (Quality).</summary>
@@ -32,8 +33,8 @@ namespace ShearSize.World
         readonly Stack<Tile> spare = new Stack<Tile>();
         readonly List<Vector2Int> gone = new List<Vector2Int>();
         readonly List<(float dist, Vector2Int at)> wanted = new List<(float, Vector2Int)>();
-        readonly List<Vector3> pos = new List<Vector3>(NearClumps * 12);
-        readonly List<Vector4> uvs = new List<Vector4>(NearClumps * 12);
+        readonly List<Vector3> pos = new List<Vector3>(NearClumps * Verts);
+        readonly List<Vector4> uvs = new List<Vector4>(NearClumps * Verts);
         static ushort[] indices;
         Vector2 lastAt = new Vector2(float.MaxValue, 0f);
         float lastDensity;
@@ -102,7 +103,7 @@ namespace ShearSize.World
             if (draw == t.Drawn) return;
             t.Drawn = draw;
             t.Go.SetActive(draw > 0);
-            t.Mesh.SetSubMesh(0, new SubMeshDescriptor(0, draw * 18) { vertexCount = draw * 12, bounds = t.Mesh.bounds },
+            t.Mesh.SetSubMesh(0, new SubMeshDescriptor(0, draw * Corners) { vertexCount = draw * Verts, bounds = t.Mesh.bounds },
                 MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontNotifyMeshUsers);
         }
 
@@ -116,9 +117,11 @@ namespace ShearSize.World
             }
             pos.Clear(); uvs.Clear();
             uint seed = ((uint)(key.x * 73856093) ^ (uint)(key.y * 19349663)) | 1u;
+            float ox = Rand(ref seed), oz = Rand(ref seed);
             for (int k = 0; k < tries; k++)
             {
-                float lx = Rand(ref seed) * TileSize, lz = Rand(ref seed) * TileSize;
+                // Evenly spread at any count (the R2 sequence), then knocked about so no line shows.
+                float lx = (1f + ox + k * 0.7548777f + (Rand(ref seed) - 0.5f) * 0.075f) % 1f * TileSize, lz = (1f + oz + k * 0.5698403f + (Rand(ref seed) - 0.5f) * 0.075f) % 1f * TileSize;
                 float x = key.x * TileSize + lx, z = key.y * TileSize + lz;
                 float yaw = Rand(ref seed) * Mathf.PI * 2f, hRand = Rand(ref seed), wRand = Rand(ref seed);
                 if (SheepShape.Skin(x, z) > 0.02f) continue;                // no grass under the sheep
@@ -126,26 +129,31 @@ namespace ShearSize.World
                 if (toHoof < SheepShape.HoofRadius + 0.2f || SheepShape.RegionAt(x, z) != SheepShape.Region.None) continue; // nor under wool or hoof
                 float mud = Mud(x, z);
                 if (mud > 0.5f && wRand < mud) continue;                     // trodden ground
-                float h = Mathf.Lerp(0.12f, 0.35f, hRand * hRand);
+                float h = Mathf.Lerp(0.15f, 0.36f, hRand * hRand);
                 // Taller tufts where the mower and the sheep can't reach: by the hoof.
                 if (toHoof < 6f) h *= 1.4f;
-                float half = (0.35f + 0.2f * wRand) * 0.5f;
-                for (int q = 0; q < 3; q++)
+                float half = (0.30f + 0.18f * wRand) * 0.5f;
+                for (int q = 0; q < Cards; q++)
                 {
-                    float a = q * Mathf.PI / 3f - yaw;
-                    float dx = Mathf.Cos(a) * half, dz = Mathf.Sin(a) * half;
-                    pos.Add(new Vector3(lx - dx, 0f, lz - dz)); uvs.Add(new Vector4(0f, 0f, lx, lz));
-                    pos.Add(new Vector3(lx + dx, 0f, lz + dz)); uvs.Add(new Vector4(1f, 0f, lx, lz));
-                    pos.Add(new Vector3(lx + dx, h, lz + dz)); uvs.Add(new Vector4(1f, 1f, lx, lz));
-                    pos.Add(new Vector3(lx - dx, h, lz - dz)); uvs.Add(new Vector4(0f, 1f, lx, lz));
+                    // Round the root like the sides of a triangle, each leaning out by its own amount.
+                    float a = q * Mathf.PI * 2f / Cards - yaw + (Rand(ref seed) - 0.5f) * 0.7f, tall = h * (0.8f + 0.4f * Rand(ref seed));
+                    float ux = Mathf.Cos(a), uz = Mathf.Sin(a), nx = -uz, nz = ux; // along the card, and outward
+                    float lean = tall * (0.25f + 0.55f * Rand(ref seed));
+                    for (int e = 0; e < 3; e++)
+                    {
+                        float v = e * 0.5f, off = 0.03f + lean * v * v, y = tall * v * (1f - 0.12f * v);
+                        float cx = lx + nx * off, cz = lz + nz * off;
+                        pos.Add(new Vector3(cx - ux * half, y, cz - uz * half)); uvs.Add(new Vector4(q * 2f, v, lx, lz));
+                        pos.Add(new Vector3(cx + ux * half, y, cz + uz * half)); uvs.Add(new Vector4(q * 2f + 1f, v, lx, lz));
+                    }
                 }
             }
-            t.Tried = tries; t.Clumps = pos.Count / 12; t.Drawn = -1;
+            t.Tried = tries; t.Clumps = pos.Count / Verts; t.Drawn = -1;
             t.Mesh.Clear();
             t.Mesh.SetVertices(pos);
             t.Mesh.SetUVs(0, uvs);
-            t.Mesh.SetIndices(Indices(), 0, t.Clumps * 18, MeshTopology.Triangles, 0, false);
-            t.Mesh.bounds = new Bounds(new Vector3(TileSize * 0.5f, 0.3f, TileSize * 0.5f), new Vector3(TileSize + 0.8f, 0.8f, TileSize + 0.8f));
+            t.Mesh.SetIndices(Indices(), 0, t.Clumps * Corners, MeshTopology.Triangles, 0, false);
+            t.Mesh.bounds = new Bounds(new Vector3(TileSize * 0.5f, 0.5f, TileSize * 0.5f), new Vector3(TileSize + 1.4f, 1.2f, TileSize + 1.4f));
             return t;
         }
 
@@ -162,17 +170,17 @@ namespace ShearSize.World
             return t;
         }
 
-        /// <summary>Two triangles for each card: the same list for every tile.</summary>
+        /// <summary>Four triangles for each card: the same list for every tile.</summary>
         static ushort[] Indices()
         {
             if (indices != null) return indices;
-            indices = new ushort[NearClumps * 18];
-            for (int q = 0; q < NearClumps * 3; q++)
-            {
-                int b = q * 4, i = q * 6;
-                indices[i] = (ushort)b; indices[i + 1] = (ushort)(b + 2); indices[i + 2] = (ushort)(b + 1);
-                indices[i + 3] = (ushort)b; indices[i + 4] = (ushort)(b + 3); indices[i + 5] = (ushort)(b + 2);
-            }
+            indices = new ushort[NearClumps * Corners];
+            for (int q = 0, i = 0; q < NearClumps * Cards; q++)
+                for (int e = 0; e < 2; e++)
+                {
+                    int b = q * 6 + e * 2;
+                    foreach (int c in new[] { 0, 2, 1, 1, 2, 3 }) indices[i++] = (ushort)(b + c);
+                }
             return indices;
         }
 
