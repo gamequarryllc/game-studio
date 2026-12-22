@@ -1,6 +1,7 @@
-// The meadow: CC0 grass and mud textures in world space, sampled twice at different
-// scales and rotations so the tiling never shows, a 20 m macro tint, mud round the
-// basket, and a baked ground mask (_GroundMask) that darkens and flattens the grass
+// The meadow: CC0 grass and mud textures in world space. The grass is shifted by a random
+// amount from patch to patch and its detail fades to an average with distance, so the
+// tiling never shows; clover, flowers and dry grass drift through it; beyond the farm the
+// land is parted into fields by hedges. Mud round the basket, and a baked ground mask (_GroundMask) that darkens and flattens the grass
 // where the sheep lies on it and shades the meadow under its bulk.
 Shader "ShearSize/Meadow"
 {
@@ -59,6 +60,45 @@ Shader "ShearSize/Meadow"
             };
 
             #include "FleeceNoise.hlsl"
+            #include "Pasture.hlsl"
+
+            float2 Hash2(float2 p)
+            {
+                float3 q = frac(p.xyx * float3(0.1031, 0.1030, 0.0973));
+                q += dot(q, q.yzx + 33.33);
+                return frac((q.xx + q.yz) * q.zy);
+            }
+
+            // Texture bombing with two looks: a slow noise picks which random shift of the
+            // texture each patch uses, and neighbours blend into each other.
+            void Shifts(float2 xz, float2 uv, out float2 uvA, out float2 uvB, out float w)
+            {
+                float k = FleeceNoise3(float3(xz * 0.16, 7)) * 12.0;
+                float id = floor(k);
+                uvA = uv + Hash2(float2(id, 3.7)); uvB = uv + Hash2(float2(id + 1.0, 3.7));
+                w = smoothstep(0.25, 0.75, k - id);
+            }
+
+            // Fields about 170 m across: rgb the crop's tint, a the hedge between two fields.
+            float4 Fields(float2 xz, float dist)
+            {
+                xz += (float2(FleeceNoise3(float3(xz * 0.012, 2)), FleeceNoise3(float3(xz * 0.012, 9))) - 0.5) * 60.0;
+                float2 q = xz / 170.0, c = floor(q);
+                float f1 = 9.0, f2 = 9.0; float2 best = 0;
+                for (int y = -1; y <= 1; y++)
+                for (int x = -1; x <= 1; x++)
+                {
+                    float2 g = c + float2(x, y);
+                    float d = length(q - g - 0.15 - 0.7 * Hash2(g));
+                    if (d < f1) { f2 = f1; f1 = d; best = g; } else if (d < f2) f2 = d;
+                }
+                float2 h = Hash2(best + 17.0);
+                float3 tint = lerp(float3(0.80, 0.90, 0.85), float3(1.30, 1.12, 1.0), h.x);
+                tint = lerp(tint, float3(1.75, 1.25, 1.4), step(0.86, h.y));      // hay, cut and drying
+                float edge = (f2 - f1) * 85.0;                                     // metres to the border
+                float px = max(dist * 0.0016, 0.01);                               // about one pixel
+                return float4(tint, (1.0 - smoothstep(3.0, 4.5 + px * 2.0, edge)) * saturate(4.0 / px));
+            }
 
             Varyings vert(Attributes v)
             {
@@ -76,9 +116,11 @@ Shader "ShearSize/Meadow"
             {
                 float3 p = i.positionWS;
                 float2 uv1 = p.xz / _Tile;
-                float2 uv2 = float2(p.x * 0.8 - p.z * 0.6, p.x * 0.6 + p.z * 0.8) / (_Tile * 2.7) + 0.31;
+                float2 uvA, uvB; float w;
+                Shifts(p.xz, uv1, uvA, uvB, w);
+                float2 dx = ddx(uv1), dy = ddy(uv1);
+                float dist = distance(p, _WorldSpaceCameraPos);
                 float macro = FleeceNoise3(float3(p.xz * 0.05, 0)) * 0.6 + FleeceNoise3(float3(p.xz * 0.013, 3)) * 0.4;
-                float blend12 = smoothstep(0.3, 0.7, FleeceNoise3(float3(p.xz * 0.11, 7)));
 
                 float2 m = (p.xz - _GroundMaskRect.xy) * _GroundMaskRect.zw;
                 float4 mask = (all(m > 0) && all(m < 1)) ? SAMPLE_TEXTURE2D(_GroundMask, sampler_GroundMask, m) : float4(1, 0, 0, 0);
@@ -89,9 +131,13 @@ Shader "ShearSize/Meadow"
                 float3 grass, mud, nG, nM;
                 if (_HasTextures > 0.5)
                 {
-                    grass = lerp(SAMPLE_TEXTURE2D(_GrassDiff, sampler_GrassDiff, uv1).rgb, SAMPLE_TEXTURE2D(_GrassDiff, sampler_GrassDiff, uv2).rgb, blend12);
-                    mud = lerp(SAMPLE_TEXTURE2D(_MudDiff, sampler_MudDiff, uv1 * 1.3).rgb, SAMPLE_TEXTURE2D(_MudDiff, sampler_MudDiff, uv2 * 1.3).rgb, blend12);
-                    nG = normalize(lerp(Unpack(SAMPLE_TEXTURE2D(_GrassNor, sampler_GrassNor, uv1)), Unpack(SAMPLE_TEXTURE2D(_GrassNor, sampler_GrassNor, uv2)), blend12));
+                    grass = lerp(SAMPLE_TEXTURE2D_GRAD(_GrassDiff, sampler_GrassDiff, uvA, dx, dy).rgb, SAMPLE_TEXTURE2D_GRAD(_GrassDiff, sampler_GrassDiff, uvB, dx, dy).rgb, w);
+                    // Far off, the texture's own light and dark blots would line up in rows: use its average.
+                    float flat = smoothstep(15.0, 90.0, dist) * 0.92;
+                    grass = lerp(grass, SAMPLE_TEXTURE2D_LOD(_GrassDiff, sampler_GrassDiff, float2(0.5, 0.5), 10).rgb, flat);
+                    mud = lerp(SAMPLE_TEXTURE2D(_MudDiff, sampler_MudDiff, uv1 * 1.3).rgb, SAMPLE_TEXTURE2D(_MudDiff, sampler_MudDiff, uv1 * 0.47 + 0.31).rgb, 0.4);
+                    nG = normalize(lerp(Unpack(SAMPLE_TEXTURE2D_GRAD(_GrassNor, sampler_GrassNor, uvA, dx, dy)), Unpack(SAMPLE_TEXTURE2D_GRAD(_GrassNor, sampler_GrassNor, uvB, dx, dy)), w));
+                    nG = normalize(lerp(nG, float3(0, 0, 1), flat));
                     nM = Unpack(SAMPLE_TEXTURE2D(_MudNor, sampler_MudNor, uv1 * 1.3));
                 }
                 else
@@ -102,7 +148,23 @@ Shader "ShearSize/Meadow"
                 // so the 40 m edge of the instanced grass disappears.
                 float lum = dot(grass, float3(0.3, 0.59, 0.11));
                 grass = lerp(grass, lum * float3(0.26, 0.50, 0.09), 0.9); // about sRGB (70, 96, 40) under the grass
-                grass *= _GrassTint.rgb * lerp(0.82, 1.12, macro);
+                grass *= _GrassTint.rgb * lerp(0.72, 1.25, macro);
+                // Mid-scale mottling stands in for the tufts the average took away.
+                grass *= lerp(0.86, 1.14, FleeceNoise3(float3(p.xz * 0.45, 13)) * 0.5 + FleeceNoise3(float3(p.xz * 0.17, 19)) * 0.5);
+                float4 grows = PastureMix(p.xz) * (1.0 - 0.75 * smoothstep(120.0, 400.0, dist)); // far off, fields take over
+                grass = PastureTint(grass, grows);
+                // From here the flowers are only a haze of colour over the grass.
+                float haze = smoothstep(20.0, 45.0, dist) * shade;
+                grass = lerp(grass, float3(0.42, 0.36, 0.03), grows.y * 0.05 * haze);
+                grass = lerp(grass, float3(0.40, 0.42, 0.34), grows.z * 0.03 * haze);
+                // Fields and hedges beyond the farm.
+                float away = smoothstep(230.0, 330.0, length(p.xz - float2(40.0, 0.0)));
+                if (away > 0.0)
+                {
+                    float4 field = Fields(p.xz, dist);
+                    grass *= lerp(float3(1, 1, 1), field.rgb, away);
+                    grass = lerp(grass, float3(0.020, 0.042, 0.012), field.a * away * 0.85);
+                }
                 grass = lerp(grass, grass * float3(0.78, 0.8, 0.62), trample * 0.7);
                 float mudN = saturate(mudMask + (FleeceNoise3(float3(p.xz * 0.9, 1)) - 0.5) * 0.8 * mudMask);
                 float3 albedo = lerp(grass, mud, smoothstep(0.3, 0.7, mudN));

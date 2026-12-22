@@ -43,9 +43,11 @@ Shader "ShearSize/Grass"
                 float2 uv : TEXCOORD1;
                 float3 tint : TEXCOORD2;
                 float fogFactor : TEXCOORD3;
+                float4 grows : TEXCOORD4;
             };
 
             #include "FleeceNoise.hlsl"
+            #include "Pasture.hlsl"
 
             float Hash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
 
@@ -65,6 +67,7 @@ Shader "ShearSize/Grass"
                 o.uv = v.uv;
                 float r = Hash(root.xz);
                 o.tint = float3(r, Hash(root.zx + 3.1), 0);
+                o.grows = PastureMix(root.xz);
                 o.fogFactor = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
@@ -82,6 +85,14 @@ Shader "ShearSize/Grass"
                 float width = 0.14 * pow(saturate(1.0 - y), 0.45);
                 float d = abs(local - lean * y * y);
                 float alpha = saturate((width - d) / max(fwidth(d), 1e-4) + 0.5) * step(y, 1.0);
+                // In a flower patch some blades carry a flower at the tip: buttercup, daisy or clover.
+                float pick = Hash(float2(id + 21.0, i.tint.x * 23.0 + i.tint.y * 5.0));
+                float3 petal = pick < 0.5 ? float3(0.75, 0.52, 0.02) : pick < 0.8 ? float3(0.72, 0.72, 0.64) : float3(0.42, 0.20, 0.34);
+                float odds = pick < 0.5 ? i.grows.y : pick < 0.8 ? i.grows.z : i.grows.x;
+                float has = step(frac(pick * 57.0), odds * 0.16) * step(0.35, i.tint.y);
+                float2 away = float2((local - lean * 0.85) * 1.0, (y - 0.90) * 2.4);
+                float bloom = has * step(dot(away, away), 0.035) * step(y, 0.985);
+                alpha = max(alpha, bloom);
                 // Thin out with distance so the edge of the grass field never shows (28-40 m).
                 float camDist = distance(i.positionWS, _WorldSpaceCameraPos);
                 float keep = saturate((40.0 - camDist) / 12.0);
@@ -92,9 +103,12 @@ Shader "ShearSize/Grass"
                 float bladeR = Hash(float2(id + 9.0, i.tint.x * 7.0 + i.tint.y));
                 tip = lerp(tip, _Dry.rgb, step(0.93, bladeR) * 0.7);                  // the odd dead blade
                 float3 albedo = lerp(_Root.rgb, tip, smoothstep(0.0, 0.9, y)) * lerp(0.85, 1.15, i.tint.y) * lerp(0.75, 1.2, bladeR);
+                albedo = PastureTint(albedo, i.grows);
                 // Midrib: blades fold along their centre, so one half catches more light.
                 float side = (local - lean * y * y) / max(width, 1e-3);
                 albedo *= lerp(0.78, 1.08, saturate(side * 0.5 + 0.5));
+
+                albedo = lerp(albedo, petal, bloom);
 
                 float2 m = (i.positionWS.xz - _GroundMaskRect.xy) * _GroundMaskRect.zw;
                 float shade = (all(m > 0) && all(m < 1)) ? SAMPLE_TEXTURE2D(_GroundMask, sampler_GroundMask, m).r : 1.0;

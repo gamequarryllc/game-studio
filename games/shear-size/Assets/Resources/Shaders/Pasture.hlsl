@@ -1,0 +1,22 @@
+#ifndef SHEAR_PASTURE_INCLUDED
+#define SHEAR_PASTURE_INCLUDED
+// What grows where in the meadow. Shared by the ground (Meadow.shader) and the grass
+// cards (Grass.shader), so the 40 m edge of the cards does not show. Needs FleeceNoise.hlsl.
+
+// x clover (cool, darker green), y buttercups, z daisies, w dry seed heads; 0 to 1.
+float4 PastureMix(float2 xz)
+{
+    float a = FleeceNoise3(float3(xz * 0.09, 11.0)) * 0.65 + FleeceNoise3(float3(xz * 0.31, 5.0)) * 0.35;
+    float b = FleeceNoise3(float3(xz * 0.055, 23.0)) * 0.6 + FleeceNoise3(float3(xz * 0.23, 29.0)) * 0.4;
+    float c = FleeceNoise3(float3(xz * 0.035, 41.0)) * 0.6 + FleeceNoise3(float3(xz * 0.17, 47.0)) * 0.4;
+    return float4(smoothstep(0.45, 0.75, a), smoothstep(0.50, 0.78, b), smoothstep(0.50, 0.78, 1.0 - a), smoothstep(0.45, 0.78, c));
+}
+
+// Tints a green by what grows there.
+float3 PastureTint(float3 green, float4 mix)
+{
+    green *= lerp(float3(1, 1, 1), float3(0.74, 0.90, 1.0), mix.x * 0.7);
+    green *= lerp(float3(1, 1, 1), float3(1.35, 1.10, 0.95), mix.w * 0.6);
+    return green;
+}
+#endif
