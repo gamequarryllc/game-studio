@@ -1,17 +1,17 @@
 graphics: Metal Apple Paravirtual device
-wool in the fine window at start: 497363
-wool on the whole sheep: 5479260 (GameState.TotalWool 5475200)
-frame time, busy view, High, 1560x720: median 13.8 ms, best 12.4, worst 94.8 (Apple Paravirtual device)
-frame time, busy view, Medium, 1560x720: median 12.3 ms, best 10.8, worst 25.2 (Apple Paravirtual device)
-frame time, busy view, High without Life, 1560x720: median 13.9 ms, best 12.4, worst 25.1 (Apple Paravirtual device)
-frame time, flock view, High, 1560x720: median 9.9 ms, best 9.5, worst 11.6 (Apple Paravirtual device)
-frame time, flock view, Medium, 1560x720: median 8.4 ms, best 8.1, worst 21.7 (Apple Paravirtual device)
-frame time, flock view, High without Life, 1560x720: median 9.8 ms, best 9.2, worst 29.4 (Apple Paravirtual device)
-after 1 nail snips: removed 0.40 wool, depth left 0.372 m
-after 4 nail snips: removed 1.60 wool, depth left 0.239 m
-after 8 nail snips: removed 3.20 wool, depth left 0.086 m
-clippers stripe 10 m: removed 174.1 wool
+wool in the fine window at start: 1186
+wool on the whole sheep: 5474149 (GameState.TotalWool 5475200)
+frame time, busy view, High, 1560x720: median 18.0 ms, best 14.6, worst 24.6 (Apple Paravirtual device)
+frame time, busy view, Medium, 1560x720: median 17.4 ms, best 12.3, worst 27.9 (Apple Paravirtual device)
+frame time, busy view, High without Life, 1560x720: median 18.0 ms, best 13.5, worst 27.9 (Apple Paravirtual device)
+frame time, flock view, High, 1560x720: median 15.5 ms, best 11.8, worst 28.0 (Apple Paravirtual device)
+frame time, flock view, Medium, 1560x720: median 14.1 ms, best 11.6, worst 17.5 (Apple Paravirtual device)
+frame time, flock view, High without Life, 1560x720: median 14.5 ms, best 11.3, worst 23.6 (Apple Paravirtual device)
+after 1 nail snips: removed 0.40 wool, depth left 0.293 m
+after 4 nail snips: removed 1.60 wool, depth left 0.160 m
+after 8 nail snips: removed 3.19 wool, depth left 0.007 m
+clippers stripe 10 m: removed 188.1 wool
 dog: lowest point 0.084 m, lowest paw 0.084 m
 dog: lowest point 0.002 m, lowest paw 0.002 m
 dog: lowest point -0.054 m, lowest paw -0.019 m
-fleece globals tip (0.30, 0.32, 0.33, 1.00) deep (0.21, 0.21, 0.20, 1.00)
+fleece globals tip (0.48, 0.44, 0.35, 1.00) deep (0.32, 0.27, 0.20, 1.00)
