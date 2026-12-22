@@ -227,8 +227,13 @@ namespace ShearSize.UI
 
         RectTransform Panel(string name, Vector2 size)
         {
-            var r = Hud.Rect(name, hud.SafeFrame(hud.transform), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, size);
+            // Each modal sits on its own full-screen dim, which also hides the HUD under it (critique v4, 4).
+            var dim = Style.Stretch(name + "Dim", hud.transform);
+            var dimImg = dim.gameObject.AddComponent<Image>(); dimImg.color = new Color(0, 0, 0, 0.85f); dimImg.raycastTarget = true;
+            modals.Add(dim);
+            var r = Hud.Rect(name, hud.SafeFrame(dim), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, size);
             Style.PanelOn(r, Style.PanelDeep).raycastTarget = true;
+            dim.gameObject.SetActive(false);
             return r;
         }
 
@@ -243,7 +248,11 @@ namespace ShearSize.UI
         static Image Img(string name, RectTransform parent, Vector2 anchor, Vector2 pos, Vector2 size, Color c) =>
             Hud.Img(name, parent, anchor, pos, size, Hud.Square(), c);
 
-        static void Open(RectTransform r) { r.gameObject.SetActive(true); r.parent.SetAsLastSibling(); }
-        static void Close(RectTransform r) => r.gameObject.SetActive(false);
+        readonly System.Collections.Generic.List<RectTransform> modals = new System.Collections.Generic.List<RectTransform>();
+        /// <summary>True while an offer card, sheet or the catalogue is up (the HUD hides under it).</summary>
+        public bool ModalOpen { get { foreach (var m in modals) if (m.gameObject.activeSelf) return true; return false; } }
+        static Transform DimOf(RectTransform r) => r.parent != null && r.parent.parent != null ? r.parent.parent : r.parent;
+        static void Open(RectTransform r) { r.gameObject.SetActive(true); var d = DimOf(r); d.gameObject.SetActive(true); d.SetAsLastSibling(); }
+        static void Close(RectTransform r) { r.gameObject.SetActive(false); DimOf(r).gameObject.SetActive(false); }
     }
 }

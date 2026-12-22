@@ -67,6 +67,9 @@ namespace ShearSize.UI
             return hits.Count > 0;
         }
         bool everSnipped;
+        Monetization monetization;
+        /// <summary>Screenshots only: where the player stands when there is no PlayerController.</summary>
+        public Vector3? FeetOverride;
 
         public static Hud Create(GameState state, Cutter cutter, Camera captureCamera = null)
         {
@@ -204,6 +207,7 @@ namespace ShearSize.UI
             popups = Style.Stretch("Popups", transform);
             Shop = ShopScreen.Create(this);
             Settings = SettingsScreen.Create(this);
+            FpsMeter.Create(this);
         }
 
         void Update() => Refresh();
@@ -340,7 +344,8 @@ namespace ShearSize.UI
             reticleShade.color = new Color(0, 0, 0, reticle.color.a * 0.5f);
 
             // A full-screen shop or pause hides the play HUD under it, so nothing ghosts through the dim.
-            bool menu = (Shop != null && Shop.IsOpen) || (Settings != null && Settings.IsOpen);
+            if (monetization == null) monetization = GetComponent<Monetization>();
+            bool menu = (Shop != null && Shop.IsOpen) || (Settings != null && Settings.IsOpen) || (monetization != null && monetization.ModalOpen);
             if (safe.gameObject.activeSelf == menu) safe.gameObject.SetActive(!menu);
             reticle.enabled = reticleShade.enabled = !menu;
 
@@ -374,7 +379,7 @@ namespace ShearSize.UI
                 shornFill.fillAmount = Mathf.Clamp01((float)(wholePct / 100.0));
                 return;
             }
-            var feet = Player != null ? Player.Feet : Cutter.Target;
+            var feet = Player != null ? Player.Feet : FeetOverride ?? Cutter.Target;
             var part = Parts.UpdateFocus(Cutter.HasTarget, Cutter.Target, feet, dt);
             bool done = Parts.IsDone(part);
             float progress = Parts.Progress(part);
@@ -400,10 +405,11 @@ namespace ShearSize.UI
         void UpdateStick(float dt)
         {
             var scale = Mathf.Max(0.01f, (transform as RectTransform).localScale.x);
-            bool show = Input != null && !Input.Scripted;
-            stick.gameObject.SetActive(show && Application.isPlaying && !Shop.IsOpen && !Settings.IsOpen);
-            if (!show || Input == null) return;
-            if (Input.StickActive)
+            // In play the stick shows for touch input; in an editor capture the resting ghost shows too.
+            bool show = Application.isPlaying ? Input != null && !Input.Scripted : Cam != null;
+            stick.gameObject.SetActive(show && !Shop.IsOpen && !Settings.IsOpen && (monetization == null || !monetization.ModalOpen));
+            if (!show) return;
+            if (Input != null && Input.StickActive)
             {
                 stick.anchoredPosition = Input.StickOrigin / scale;
                 stickKnob.anchoredPosition = Input.StickOffsetPt * (56f / PlayerInput.StickRadiusPt);
@@ -411,10 +417,12 @@ namespace ShearSize.UI
             }
             else
             {
-                var safeMin = new Vector2(safe.anchorMin.x * Screen.width, safe.anchorMin.y * Screen.height) / scale;
+                // The canvas rect is in reference points, so this works at any capture size.
+                var full = (transform as RectTransform).rect.size;
+                var safeMin = new Vector2(safe.anchorMin.x * full.x, safe.anchorMin.y * full.y);
                 stick.anchoredPosition = safeMin + new Vector2(120, 100);
                 stickKnob.anchoredPosition = Vector2.zero;
-                stickRing.color = new Color(1, 1, 1, State.PlaySeconds < 120 ? 0.22f : 0.12f);
+                stickRing.color = new Color(1, 1, 1, State.PlaySeconds < 120 ? 0.32f : 0.18f);
             }
         }
 
