@@ -38,8 +38,8 @@ namespace ShearSize.EditorTools
         {
             PlayerSettings.companyName = "Game Quarry";
             PlayerSettings.productName = "Shear Size";
-            PlayerSettings.bundleVersion = Arg("-appVersion") ?? "0.1.0";
-            PlayerSettings.iOS.buildNumber = Arg("-buildNumber") ?? "1";
+            PlayerSettings.bundleVersion = Arg("-appVersion") ?? (PlayerSettings.bundleVersion == "" ? "1.0.0" : PlayerSettings.bundleVersion);
+            PlayerSettings.iOS.buildNumber = Arg("-buildNumber") ?? (PlayerSettings.iOS.buildNumber == "" ? "1" : PlayerSettings.iOS.buildNumber);
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, BundleId);
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetGraphicsAPIs(BuildTarget.iOS, new[] { GraphicsDeviceType.Metal });

@@ -230,7 +230,8 @@ jobs:
           set +e
           "$UNITY" -batchmode -nographics -quit -buildTarget iOS -projectPath "$PROJECT" \
             -executeMethod ShearSize.EditorTools.IOSBuild.Build \
-            -outputPath "$RUNNER_TEMP/xcode" -logFile "$log"
+            -outputPath "$RUNNER_TEMP/xcode" -logFile "$log" \
+            -appVersion "${{ inputs.version || '1.0.0' }}" -buildNumber "${{ github.run_number }}"
           code=$?
           set -e
           grep -E '\[setup\]|\[build\]|error CS|Exception' "$log" | head -60 || true
