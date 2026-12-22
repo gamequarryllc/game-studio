@@ -444,10 +444,53 @@ namespace ShearSize.UI
                 markerArrow.rectTransform.anchoredPosition = way * 28f;
                 markerArrow.rectTransform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(way.y, way.x) * Mathf.Rad2Deg);
             }
-            marker.anchoredPosition = p / scale;
+            marker.anchoredPosition = ClearOf(p / scale, MarkerHalf, Buttons(), (transform as RectTransform).rect.size);
             float dist = Player != null ? (Player.Feet - Basket.Position).magnitude : 0f;
             int metres = Mathf.RoundToInt(dist);
             if (metres != distanceShown) { distanceShown = metres; markerText.text = metres + " m"; }
+        }
+
+        const float MarkerHalf = 38f; // disc, arrow and distance
+        readonly System.Collections.Generic.List<Rect> buttons = new System.Collections.Generic.List<Rect>();
+        static readonly Vector3[] corners = new Vector3[4];
+
+        /// <summary>The panels and buttons on screen now, in points from the bottom left.</summary>
+        System.Collections.Generic.List<Rect> Buttons()
+        {
+            buttons.Clear();
+            var all = transform as RectTransform;
+            void Take(RectTransform r)
+            {
+                if (r == null || !r.gameObject.activeSelf) return;
+                r.GetWorldCorners(corners);
+                Vector2 lo = (Vector2)all.InverseTransformPoint(corners[0]) - all.rect.min, hi = (Vector2)all.InverseTransformPoint(corners[2]) - all.rect.min;
+                if (hi.x - lo.x < all.rect.width * 0.6f && hi.y - lo.y < all.rect.height * 0.6f && hi.x > lo.x) buttons.Add(UnityEngine.Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y));
+            }
+            for (int i = 0; i < safe.childCount; i++) Take(safe.GetChild(i) as RectTransform);
+            Take(stick);
+            return buttons;
+        }
+
+        /// <summary>The spot nearest to `at` where a square of this half size covers none of the rects and stays on the screen.</summary>
+        public static Vector2 ClearOf(Vector2 at, float half, System.Collections.Generic.IList<Rect> rects, Vector2 screen)
+        {
+            bool Free(Vector2 p)
+            {
+                if (p.x < half - 0.1f || p.y < half - 0.1f || p.x > screen.x - half + 0.1f || p.y > screen.y - half + 0.1f) return false;
+                foreach (var r in rects) if (p.x > r.xMin - half + 0.1f && p.x < r.xMax + half - 0.1f && p.y > r.yMin - half + 0.1f && p.y < r.yMax + half - 0.1f) return false;
+                return true;
+            }
+            if (Free(at)) return at;
+            // The nearest free spot has each of its coordinates its own or at the edge of something.
+            var xs = new System.Collections.Generic.List<float> { at.x, half, screen.x - half }; var ys = new System.Collections.Generic.List<float> { at.y, half, screen.y - half };
+            foreach (var r in rects) { xs.Add(r.xMin - half); xs.Add(r.xMax + half); ys.Add(r.yMin - half); ys.Add(r.yMax + half); }
+            var best = at; float d = float.MaxValue;
+            foreach (float x in xs) foreach (float y in ys)
+            {
+                var p = new Vector2(x, y); float far = (p - at).sqrMagnitude;
+                if (far < d && Free(p)) { d = far; best = p; }
+            }
+            return best;
         }
 
         /// <summary>

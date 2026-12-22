@@ -192,6 +192,7 @@ Shader "ShearSize/Wool"
 
                 if (any(i.positionWS.xz < _WoolWindow.xy - 0.01) || any(i.positionWS.xz > _WoolWindow.zw + 0.01)) discard;
                 // Cells that never had wool are meadow: the ground plane shows there.
+                FadeByEye(i.positionWS, i.positionCS.xy);
                 float skinH = HSkin(InsideUV(i.positionWS.xz));
                 if (orig - skinH < 0.003) discard;
 

@@ -22,6 +22,10 @@ float3 FleeceGlow(float3 col, float3 p, float left, float3 n, float3 V)
     return lerp(col, col * float3(1.02, 0.56, 0.16) + float3(0.30, 0.13, 0.015) * (0.6 + edge * edge), k * 0.85);
 }
 
+// Wool this close to the eye fades out in a fine dither, so the inside of the fleece never fills the
+// view. The player is kept out of it (PlayerController); this is for whatever slips through.
+void FadeByEye(float3 p, float2 pixel) { clip(distance(p, _WorldSpaceCameraPos) - lerp(0.35, 0.60, InterleavedGradientNoise(pixel, 0))); }
+
 #define FLEECE_TILE 0.64 // metres of wool in one tile of locks, close up
 
 struct FleeceDetail

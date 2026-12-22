@@ -120,6 +120,50 @@ namespace ShearSize.Tests
             finally { left.Dispose(); }
         }
 
+        /// <summary>
+        /// Baa-bots shear most of a part while the player is elsewhere, by the coarse map. What they have
+        /// shorn, and the rest once the part is done, must still be bare when the player walks up to it.
+        /// </summary>
+        [Test]
+        public void NothingStandsAgainWhereTheBotsHaveShorn()
+        {
+            using var f = new WoolField(WorldBuilder.PatchOrigin);
+            var at = new Vector2(10f, 20f); // the back, far from the camp
+            Assert.IsFalse(f.Contains(at.x, at.y));
+            for (int pass = 0; pass < 14; pass++)
+                for (float z = at.y - 4f; z <= at.y + 4f; z += 0.45f)
+                    f.StripeAnywhere(new Vector2(at.x - 4f, z), new Vector2(at.x + 4f, z), 1f, 0.5f);
+            f.Follow(new Vector3(at.x, 0f, at.y), immediate: true);
+            float worst = 0f;
+            for (float z = -3f; z <= 3f; z += 0.1f) for (float x = -3f; x <= 3f; x += 0.1f) worst = Mathf.Max(worst, f.WoolDepth(at.x + x, at.y + z));
+            Assert.Less(worst, 0.03f, "the bots' ground");
+        }
+
+        [Test]
+        public void ADonePartIsBareToTheTouch()
+        {
+            using var f = new WoolField(WorldBuilder.PatchOrigin);
+            var cells = CellsOf(P.LowerBack);
+            var s = new GameState(); var parts = new PartTracker(f.Shorn, s);
+            var left = new Leftovers(f, s, parts, () => WorldBuilder.StartFeet);
+            try
+            {
+                // Uneven work from afar: the map comes close to full here and there, but not everywhere.
+                var at = Mid(cells[cells.Count / 2]);
+                for (int pass = 0; pass < 10; pass++)
+                    for (float z = at.y - 5f; z <= at.y + 5f; z += 0.7f) f.StripeAnywhere(new Vector2(at.x - 5f, z), new Vector2(at.x + 5f, z), 0.8f, 0.5f);
+                left.Shed(P.LowerBack);
+                for (int i = 0; i < 60; i++) left.Step(1f / 30f);
+                Assert.IsFalse(left.Dropping);
+                f.Follow(new Vector3(at.x, 0f, at.y), immediate: true);
+                float worst = 0f;
+                for (float z = -4f; z <= 4f; z += 0.1f) for (float x = -4f; x <= 4f; x += 0.1f)
+                    if (BodyParts.PartAt(at.x + x, at.y + z) == P.LowerBack) worst = Mathf.Max(worst, f.WoolDepth(at.x + x, at.y + z));
+                Assert.Less(worst, 0.03f);
+            }
+            finally { left.Dispose(); }
+        }
+
         [Test]
         public void AnOlderSaveShedsItsScrapsQuietly()
         {

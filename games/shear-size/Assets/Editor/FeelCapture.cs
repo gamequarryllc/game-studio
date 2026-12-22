@@ -181,6 +181,18 @@ namespace ShearSize.EditorTools
                 world.Field.StripeAnywhere(new Vector2(20f, 40f + k * 0.55f), new Vector2(34f, 41f + k * 0.55f), 0.6f, 0.3f);
             Shot(world, rt, dir, "08c-flank-cut-40m", new Vector3(34f, 12f, 86f), new Vector3(27f, 18f, 42f));
             // The whole patch from a little height.
+            // Standing up on the uncut fleece, as in play: on the upper back, and beside the neck and the horn.
+            // SHOTS_BEFORE=1 puts the eyes where they were when you waded in the wool.
+            foreach (var (name, x, z, tx, ty, tz) in new[] { ("25a-on-the-back", 34f, 6f, 62f, 24f, 2f), ("25b-by-the-horn", 84f, 12f, 101f, 17f, 13f), ("25c-against-the-flank", 30f, 51f, 38f, 10f, 40f) })
+            {
+                world.Field.Follow(new Vector3(x, 0f, z), immediate: true);
+                float skinY = world.Field.SkinHeight(x, z), wool25 = world.Field.WoolDepth(x, z), stand = 1.65f + ShearSize.World.Land.Height(x, z);
+                bool before = System.Environment.GetEnvironmentVariable("SHOTS_BEFORE") == "1";
+                var on = new Vector3(x, skinY + (before ? 0.35f * wool25 : wool25 - 0.05f) + stand, z);
+                log.AppendLine($"{name}: skin {skinY:F1} wool {wool25:F1} eye {on.y:F1}");
+                Shot(world, rt, dir, name, on, new Vector3(tx, ty, tz));
+            }
+            world.Field.Follow(new Vector3(101f, 0f, 45f), immediate: true);
             Shot(world, rt, dir, "09-overview", new Vector3(128f, 9f, 64f), new Vector3(104f, 2f, 45f));
 
             // The nail scissors in view, stooped over fresh wool.
@@ -213,8 +225,7 @@ namespace ShearSize.EditorTools
             foreach (var (name, x, z, tx, tz) in new[] { ("10f2-combine-back", 40f, 12f, 25f, 16f), ("10f3-combine-flank", 30f, 33f, 45f, 36f) })
             {
                 world.Field.Follow(new Vector3(x, 0f, z), immediate: true);
-                var on = new Vector3(x, world.Field.SkinHeight(x, z) + 0.35f * world.Field.WoolDepth(x, z) + 1.65f, z);
-                on.y = Mathf.Max(on.y, world.Field.SurfaceHeight(x, z) + 0.75f);
+                var on = new Vector3(x, world.Field.SurfaceHeight(x, z) - ShearSize.Play.PlayerController.SinkIn + 1.65f, z);
                 var to = new Vector3(tx, on.y - 5f, tz);
                 cam.transform.position = on; cam.transform.LookAt(to);
                 tool.PlaceVehicle();

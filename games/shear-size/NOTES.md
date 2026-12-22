@@ -88,6 +88,9 @@ first-person, realistic hands-on incremental for newer iPhones.
   (`ShearAudio.mm` then keeps ours quiet) and the silent switch works.
 - The field of view is a setting (`PlayerController.BaseFov`, 50 to 70, usually 55). Whatever is held in
   the hands is scaled by `PlayerController.HandScale` to look the same at any of them; vehicles are not.
+- The wool is solid (`Play/PlayerController.cs`): feet stand on `Surface` (skin + the wool left - 5 cm), evened out over a
+  stride. More than 55 cm up is a wall that you slide along; push on and you climb it, so no pit can hold you.
+  `FadeByEye` in `Fleece.hlsl` dithers away wool within 0.35-0.6 m of the eye as a safety net.
 - Saves: `Play/SaveGame.cs`, binary with a version number; the fleece in it is packed tile by
   tile (`Wool/CutPack.cs`) on another thread. Bump the version and keep
   reading older versions when the state changes.

@@ -522,7 +522,9 @@ namespace ShearSize.Wool
                         dirtied = key; storeDirty.Add(key);
                         if (lent.Remove(key)) store[key] = arr = (ushort[])arr.Clone(); // a save may still be reading the old one
                     }
-                    arr[idx] = (ushort)(prior + add);
+                    // The spot's wool is all gone: to the stubble, or its small lumps, which the 0.5 m map
+                    // doesn't know, would stand there again (up to half a metre) when the player comes by.
+                    arr[idx] = prior + add >= have ? ToStubble : (ushort)(prior + add);
                     if (prior < CutShows && prior + add >= CutShows)
                     {
                         int bk = n * MapW + m;
@@ -599,10 +601,12 @@ namespace ShearSize.Wool
                         RefreshMap(gi0, gj0, gi0 + MapSub - 1, gj0 + MapSub - 1);
                     }
                 }
-                else if (map[mk] < 255)
+                else
                 {
+                    // Also where the map says bare: it rounds, and it doesn't know the small lumps.
                     long key = Key(tile);
-                    if (store.TryGetValue(key, out var arr) && arr == null) { map[mk] = bare[mk] = 255; mapDirty = true; continue; }
+                    bool was = store.TryGetValue(key, out var arr);
+                    if (was && arr == null) { map[mk] = bare[mk] = 255; mapDirty = true; if (got != null) got[c - from] = 0; continue; }
                     if (arr == null) store[key] = arr = new ushort[Tile * Tile];
                     else if (lent.Remove(key)) store[key] = arr = (ushort[])arr.Clone(); // a save may still be reading the old one
                     int i0 = gi0 - tile.x * Tile, j0 = gj0 - tile.y * Tile;

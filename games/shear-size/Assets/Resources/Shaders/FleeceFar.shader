@@ -68,6 +68,7 @@ Shader "ShearSize/FleeceFar"
             {
                 float3 p = i.positionWS;
                 if (InWindow(p)) discard;
+                FadeByEye(p, i.positionCS.xy);
                 float3 n0 = normalize(i.normalWS), n = n0;
                 float dist = distance(p, _WorldSpaceCameraPos);
                 float3 w = FleeceWeights(n0);
