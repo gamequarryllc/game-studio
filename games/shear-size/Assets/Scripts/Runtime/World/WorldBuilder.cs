@@ -317,6 +317,9 @@ namespace ShearSize.World
                 bool under = here > 0.05f;
                 float shade = Mathf.Min(lit * 0.75f + 0.25f, 1f - 0.45f * near);
                 float trample = under ? 1f : Mathf.Clamp01(near * 2.5f);
+                float chin = HeadGround.Distance(x, z, out _); // the head rests on the grass but is no part of the skin
+                shade = Mathf.Min(shade, HeadGround.Shade(chin));
+                trample = Mathf.Max(trample, Mathf.Clamp01(1f - (chin - 0.5f) / 2.5f));
                 float mud = Mud(x, z);
                 px[j * W + i] = new Color32((byte)(shade * 255), (byte)(trample * 255), (byte)(mud * 255), 255);
             }
@@ -549,6 +552,11 @@ namespace ShearSize.World
             go.transform.SetParent(transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             go.AddComponent<MeshRenderer>().sharedMaterial = Resources.Load<Material>("Materials/Face");
+            Shader.SetGlobalTexture("_FaceHair", Resources.Load<Texture2D>("Textures/FaceHair")); // facehair.py
+            Shader.SetGlobalTexture("_FaceFuzz", Resources.Load<Texture2D>("Textures/FaceFuzz"));
+            var fuzz = Model("HeadFuzz", "HeadFuzz"); // hair and lock tips along the outline
+            if (fuzz != null) fuzz.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            HeadGround.Tufts(transform);
         }
 
         /// <summary>A world-metre mesh from tools/blender, with the prop material unless told otherwise.</summary>

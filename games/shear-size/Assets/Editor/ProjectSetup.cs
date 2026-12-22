@@ -176,6 +176,9 @@ namespace ShearSize.EditorTools
             tree.SetVector("_Leaf", new Vector4(0.013f, 0.024f, 0.010f, 1f)); // the oak, a dark olive; linear values
             tree.SetVector("_LeafLight", new Vector4(0.044f, 0.063f, 0.021f, 1f));
             ShaderMaterial("Face", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Face.shader"));
+            ShaderMaterial("HeadFuzz", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/HeadFuzz.shader"));
+            ShaderMaterial("ChinGrass", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/ChinGrass.shader"));
+            FleeceTexture("FaceHair", TextureWrapMode.Repeat); FleeceTexture("FaceFuzz", TextureWrapMode.Clamp);
             LitMaterial(lit, "Wicker", new Color(0.54f, 0.42f, 0.24f), 0.15f);
             LitMaterial(lit, "Wood", new Color(0.42f, 0.35f, 0.27f), 0.1f);
             var tuft = ShaderMaterial("Tuft", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Tuft.shader"));
