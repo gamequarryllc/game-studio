@@ -4,15 +4,16 @@ using UnityEngine;
 namespace ShearSize.Play
 {
     /// <summary>
-    /// Every sound in the prototype is synthesised at start-up (feel spec 4), so
-    /// there are no audio files to license. Three variants each, ±4% pitch.
+    /// Every effect is synthesised at start-up (feel spec 4), three variants each, ±4% pitch. The
+    /// music, the breeze and the birds are ours too, rendered beforehand by tools/audio: see Music.cs.
     /// </summary>
     public sealed class SoundKit : MonoBehaviour
     {
         const int Rate = 44100;
         readonly Dictionary<string, AudioClip[]> clips = new Dictionary<string, AudioClip[]>();
         readonly List<AudioSource> pool = new List<AudioSource>();
-        AudioSource bed, snore, motor;
+        AudioSource snore, motor;
+        Music music;
         float motorHold;
         float streak, sinceSnip = 9f;
         System.Random rng = new System.Random(5);
@@ -36,8 +37,7 @@ namespace ShearSize.Play
             clips["shing"] = Variants(v => Snip(0.35f, 2500f, 9000f, 1.0f, v));
             clips["whistle"] = Variants(v => Whistle(v));
             for (int i = 0; i < 8; i++) { var s = gameObject.AddComponent<AudioSource>(); s.playOnAwake = false; pool.Add(s); }
-            bed = gameObject.AddComponent<AudioSource>();
-            bed.clip = Wind(); bed.loop = true; bed.volume = 0.35f; bed.Play();
+            music = gameObject.AddComponent<Music>();
             snore = gameObject.AddComponent<AudioSource>();
             snore.clip = Snore(); snore.loop = true; snore.volume = 0.6f; snore.Play();
             ShearSize.World.Breathing.Snore = snore;
@@ -83,7 +83,9 @@ namespace ShearSize.Play
         }
 
         /// <summary>Keeps the clippers' motor sound up while wool is coming off.</summary>
-        public void Buzz() { motorHold = 0.25f; }
+        public void Buzz() { motorHold = 0.25f; music?.Cutting(); }
+
+        public const float SnipLevel = 0.8f;
 
         public void PlaySnip(int toolIndex)
         {
@@ -92,7 +94,8 @@ namespace ShearSize.Play
             float p = 1f + streak; // pitch climbs 2% per snip in a streak, up to 24%
             streak = Mathf.Min(0.24f, streak + 0.02f);
             sinceSnip = 0f;
-            Play(key, p, 0.8f);
+            music?.Cutting();
+            Play(key, p, SnipLevel);
         }
 
         public void PlayPuff() => Play("pff", 1f, 0.25f);
@@ -193,23 +196,6 @@ namespace ShearSize.Play
                 d[i] = (hum * 0.18f + chatter * 0.5f);
             }
             return Make("motor", Crossfade(d, Rate / 8));
-        }
-
-        /// <summary>Wind in the grass: slow-swelling low-passed noise, 12 s loop with matched ends.</summary>
-        AudioClip Wind()
-        {
-            int n = 12 * Rate;
-            var d = new float[n];
-            float lp = 0f, lp2 = 0f, a = Alpha(380f), a2 = Alpha(1800f);
-            for (int i = 0; i < n; i++)
-            {
-                float t = i / (float)Rate;
-                float x = Noise();
-                lp += a * (x - lp); lp2 += a2 * (x - lp2);
-                float swell = 0.55f + 0.3f * Mathf.Sin(2f * Mathf.PI * t / 12f) + 0.15f * Mathf.Sin(2f * Mathf.PI * t / 4f);
-                d[i] = (lp * 1.4f + (lp2 - lp) * 0.12f) * swell;
-            }
-            return Make("wind", Crossfade(d, Rate / 2));
         }
 
         /// <summary>The sheep's breath, one cycle of Breathing.Seconds: a sub-bass in-and-out with a rattle on the in-breath.</summary>

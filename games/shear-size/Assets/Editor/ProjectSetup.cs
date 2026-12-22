@@ -75,6 +75,8 @@ namespace ShearSize.EditorTools
             PlayerSettings.iOS.hideHomeButton = true;
             PlayerSettings.iOS.requiresFullScreen = true;
             PlayerSettings.SplashScreen.show = false;
+            // The player's own music or podcast keeps playing, and the silent switch silences the game.
+            PlayerSettings.muteOtherAudioSources = false;
             // App icon (tools/blender/icon.py): one 1024 px image, no alpha; Xcode gets every size from it.
             const string IconPath = "Assets/Art/AppIcon.png";
             if (AssetImporter.GetAtPath(IconPath) is TextureImporter iconImporter)
