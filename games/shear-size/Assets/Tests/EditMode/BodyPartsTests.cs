@@ -1,6 +1,7 @@
 using System.IO;
 using NUnit.Framework;
 using ShearSize.Economy;
+using ShearSize.Wool;
 using ShearSize.World;
 using P = ShearSize.World.BodyParts.Part;
 
@@ -52,6 +53,46 @@ namespace ShearSize.Tests
             }
             Assert.AreEqual(GameState.TotalWool, sum, GameState.TotalWool * 0.1, "the parts hold about the whole fleece");
             Assert.Less(BodyParts.WoolUnits(P.LeftHoof), BodyParts.WoolUnits(P.LeftForeleg), "the hoof is the first, quickest goal");
+        }
+
+        /// <summary>
+        /// The baked table against the sheep's shape, cell by cell, and the shares it gives for a ragged
+        /// cut (bands of different width and a sheared half) against exact live counting.
+        /// </summary>
+        [Test]
+        public void TheBakedTableMatchesTheSheep()
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var table = BodyParts.ReadTable();
+            double loadMs = clock.Elapsed.TotalMilliseconds;
+            Assert.IsNotNull(table, "run ShearSize.EditorTools.BodyPartsBake.Run");
+            clock.Restart();
+            int cells = BodyParts.Cells, off = 0;
+            var live = new ushort[cells];
+            for (int k = 0; k < cells; k++) live[k] = BodyParts.Pack(k);
+            double liveMs = clock.Elapsed.TotalMilliseconds;
+            double[] total = new double[BodyParts.Count], baked = new double[BodyParts.Count];
+            double[,] cut = new double[3, BodyParts.Count], bakedCut = new double[3, BodyParts.Count];
+            for (int k = 0; k < cells; k++)
+            {
+                var a = BodyParts.Unpack(live[k]); var b = BodyParts.Unpack(table[k]);
+                if (System.Math.Abs(a.depth - b.depth) > 0.01f || a.part != b.part) off++;
+                float x = WoolField.MapMin.x + (k % WoolField.MapW + 0.5f) * WoolField.MapCell, z = WoolField.MapMin.y + (k / WoolField.MapW + 0.5f) * WoolField.MapCell;
+                double w = SheepShape.OriginalWool(x, z); int p = (int)BodyParts.PartAt(x, z);
+                total[p] += w; baked[(int)b.part] += b.depth;
+                for (int c = 0; c < 3; c++)
+                {
+                    bool shorn = c == 0 ? (x + z) % 3f > 1f : c == 1 ? z % 14f > 5f : x > 20f;
+                    if (shorn) { cut[c, p] += w; bakedCut[c, (int)b.part] += b.depth; }
+                }
+            }
+            double worst = 0;
+            for (int p = 1; p < BodyParts.Count; p++)
+            for (int c = 0; c < 3; c++)
+                worst = System.Math.Max(worst, 100 * System.Math.Abs(cut[c, p] / total[p] - bakedCut[c, p] / baked[p]));
+            TestContext.WriteLine($"load and check {loadMs:F1} ms, live {liveMs:F0} ms, {off} cells differ, shares within {worst:F4} points");
+            Assert.LessOrEqual(off, cells / 1000, "run ShearSize.EditorTools.BodyPartsBake.Run");
+            Assert.Less(worst, 0.5);
         }
 
         [Test]

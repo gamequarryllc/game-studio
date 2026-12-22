@@ -113,37 +113,87 @@ namespace ShearSize.World
         public static double TotalM3(Part p) => totals[(int)p];
         public static double WoolUnits(Part p) => totals[(int)p] / WoolField.WoolUnitM3;
 
+        // Counting it live takes seconds (the fleece's lumps are costly to work out), so the counts are
+        // baked into Models/BodyParts.bytes by Editor/BodyPartsBake.cs: one ushort per map cell, the
+        // part in the top 5 bits, the wool depth in the other 11. A spot check on loading catches a
+        // table from before a change of the sheep's shape; then it is counted live, over many frames.
+        const float DepthStep = 9f / 2047f; // metres: 4.4 mm
+        public const int Cells = WoolField.MapW * WoolField.MapH;
+        static bool triedFile;
+
+        /// <summary>True when the counts came from the baked table.</summary>
+        public static bool Baked { get; private set; }
+
+        static float CellX(int k) => WoolField.MapMin.x + (k % WoolField.MapW + 0.5f) * WoolField.MapCell;
+        static float CellZ(int k) => WoolField.MapMin.y + (k / WoolField.MapW + 0.5f) * WoolField.MapCell;
+
+        /// <summary>A map cell worked out from the sheep's shape, as the table stores it; 0 without wool.</summary>
+        public static ushort Pack(int k)
+        {
+            float w = SheepShape.OriginalWool(CellX(k), CellZ(k));
+            int depth = Mathf.Clamp(Mathf.RoundToInt(w / DepthStep), 0, 2047);
+            return depth == 0 ? (ushort)0 : (ushort)((int)PartAt(CellX(k), CellZ(k)) << 11 | depth);
+        }
+
+        public static (Part part, float depth) Unpack(ushort cell) => ((Part)(cell >> 11), (cell & 2047) * DepthStep);
+
+        /// <summary>The baked table, or null if it is missing or no longer fits the sheep.</summary>
+        public static ushort[] ReadTable()
+        {
+            var asset = Resources.Load<TextAsset>("Models/BodyParts");
+            if (asset == null) return null;
+            var b = asset.bytes;
+            if (b.Length != Cells * 2) return null;
+            var table = new ushort[Cells];
+            Buffer.BlockCopy(b, 0, table, 0, b.Length);
+            int wrong = 0;
+            for (int i = 0; i < 96; i++)
+            {
+                int k = (int)((i * 7919L + 1234L) * 131L % Cells);
+                var have = Unpack(table[k]); var want = Unpack(Pack(k));
+                if (Mathf.Abs(have.depth - want.depth) > 0.03f || (have.part != want.part && want.depth > 0.03f)) wrong++;
+            }
+            return wrong <= 3 ? table : null; // a cell on a border may round the other way on another processor
+        }
+
+        static void Add(int k, ushort cell)
+        {
+            var (part, depth) = Unpack(cell);
+            if (part == Part.None || depth <= 0f) return;
+            float m3 = depth * CellArea;
+            cellX[cells] = CellX(k); cellZ[cells] = CellZ(k); cellW[cells] = m3; cellPart[cells] = (byte)part;
+            totals[(int)part] += m3;
+            cells++;
+        }
+
         /// <summary>
-        /// Counts the original wool for up to `budgetMs` (at least 256 cells); true when done.
-        /// Only cells of the shorn map are counted, so a part reaching past the map would
-        /// count just its covered share (none does: the map spans x -96..128, z -68..68).
+        /// Readies the counts: at once from the baked table, or else live for up to `budgetMs`
+        /// (at least 256 cells) a call; true when done. Only cells of the shorn map are counted
+        /// (no part reaches past it: the map spans x -96..128, z -68..68).
         /// </summary>
         public static bool Build(float budgetMs)
         {
             if (Ready) return true;
-            int n = WoolField.MapW * WoolField.MapH;
-            if (cellX == null) { cellX = new float[n]; cellZ = new float[n]; cellW = new float[n]; cellPart = new byte[n]; }
+            if (cellX == null) { cellX = new float[Cells]; cellZ = new float[Cells]; cellW = new float[Cells]; cellPart = new byte[Cells]; }
+            if (!triedFile)
+            {
+                triedFile = true;
+                var table = ReadTable();
+                if (table != null)
+                {
+                    for (int k = 0; k < Cells; k++) if (table[k] != 0) Add(k, table[k]);
+                    return Baked = Ready = true;
+                }
+                UnityEngine.Debug.LogWarning("Shear Size: Models/BodyParts does not fit the sheep; run BodyPartsBake. Counting live.");
+            }
             watch.Restart();
-            while (buildCursor < n)
+            while (buildCursor < Cells)
             {
                 int k = buildCursor++;
-                float x = WoolField.MapMin.x + (k % WoolField.MapW + 0.5f) * WoolField.MapCell;
-                float z = WoolField.MapMin.y + (k / WoolField.MapW + 0.5f) * WoolField.MapCell;
-                float w = SheepShape.OriginalWool(x, z);
-                if (w > 0.001f)
-                {
-                    var p = PartAt(x, z);
-                    if (p != Part.None)
-                    {
-                        cellX[cells] = x; cellZ[cells] = z; cellW[cells] = w * CellArea; cellPart[cells] = (byte)p;
-                        totals[(int)p] += w * CellArea;
-                        cells++;
-                    }
-                }
+                Add(k, Pack(k));
                 if ((buildCursor & 255) == 0 && watch.Elapsed.TotalMilliseconds >= budgetMs) return false;
             }
-            Ready = true;
-            return true;
+            return Ready = true;
         }
 
         public static void BuildAll() => Build(float.PositiveInfinity);
@@ -187,6 +237,7 @@ namespace ShearSize.World
         {
             this.shornAt = shornAt;
             this.state = state;
+            BodyParts.Build(0f); // while the game is loading, not in the first frame of play
         }
 
         public float Fraction(BodyParts.Part p) => fractions[(int)p];

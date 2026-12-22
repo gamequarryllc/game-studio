@@ -49,6 +49,30 @@ namespace ShearSize.Tests
             Object.DestroyImmediate(root);
         }
 
+        // Feet stand on the knit: never under a vertex of the shell, and never above the fleece on nothing.
+        [Test]
+        public void TheKnitSurfaceIsTheTopOfTheSweater()
+        {
+            var mesh = Sweater(out var root);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var knit = new KnitSurface(mesh);
+            TestContext.WriteLine($"knit surface built in {clock.Elapsed.TotalMilliseconds:F1} ms");
+            var v = mesh.vertices; var c = mesh.colors32;
+            float highest = 0f;
+            for (int i = 0; i < v.Length; i++)
+            {
+                if (c[i].b > 127) continue; // the welts are tubes: they have an underside
+                Assert.GreaterOrEqual(knit.Height(v[i].x, v[i].z), v[i].y - 0.02f, $"({v[i].x}, {v[i].z})");
+                highest = Mathf.Max(highest, v[i].y);
+            }
+            for (float x = -90f; x < 120f; x += 3.3f)
+            for (float z = -60f; z < 60f; z += 3.3f)
+                Assert.LessOrEqual(knit.Height(x, z), highest + 1f);
+            Assert.AreEqual(-1f, knit.Height(118f, 52f), "no knit over the camp");
+            Assert.AreEqual(-1f, knit.Height(500f, 0f));
+            Object.DestroyImmediate(root);
+        }
+
         [Test]
         public void TheOrbitStaysLowAndOutsideTheFactory()
         {

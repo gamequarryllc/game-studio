@@ -10,12 +10,13 @@ namespace ShearSize.Play
     /// Baa-bots (economy spec 4, helpers; the spec's "Roombaa"): robot shearers that
     /// drive across the fleece in straight lines, turning at bare skin and at the edge
     /// of their patch, leaving pink stripes. A blower sends their wool to the baler's
-    /// pile as they cut. They work round the player: each one's patch re-centres on
-    /// the player when the player has moved far away. Model: tools/blender/bots.py.
+    /// pile as they cut. They work round the player: when the player has moved far
+    /// away, or a bot has cut nothing for a few seconds, it hops to wool near them. Model: tools/blender/bots.py.
     /// </summary>
     public sealed class BaaBots : MonoBehaviour
     {
         public const float PatchRadius = 14f;
+        const float Feeler = 0.6f; // looks this far ahead
 
         public GameState State;
         public WoolField Field;
@@ -25,7 +26,9 @@ namespace ShearSize.Play
         {
             public Transform Root;
             public Vector2 Pos, Dir, Home;
-            public float Turning, Stuck;
+            public Vector2 Anchor;          // where the player was when this patch was chosen
+            public float Turning, Idle;     // Idle: seconds since it last cut wool
+            public bool Retried, Placed;    // Placed: the model has caught up with a hop
             public System.Random Rng;
         }
 
@@ -44,19 +47,22 @@ namespace ShearSize.Play
         }
 
         public int Count => bots.Count;
+        /// <summary>Bots that have cut wool in the last few seconds.</summary>
+        public int Working => bots.FindAll(b => b.Idle >= 0f && b.Idle < HopAfter).Count;
         public float Width => 0.8f + 0.1f * State.Level("botblades");
         public float Bite => 0.15f + 0.05f * State.Level("botblades");
         public float Rate => 5f * Mathf.Pow(1.3f, State.Level("botblades")) * State.GoldenCutMultiplier; // GameState.BotWoolPerSecond per bot
         /// <summary>Driving speed so a bot shears its rate through a full bite: about 0.4-0.6 m/s.</summary>
         public float Speed => Mathf.Clamp(Rate * WoolField.WoolUnitM3 / (Width * Bite), 0.3f, 0.9f);
 
+        const float TryAnotherWay = 2f, HopAfter = 3.5f; // seconds without cutting
+        float Enough => Mathf.Min(Bite * 0.5f, 0.15f);   // wool worth driving to, metres deep
+
         void Spawn()
         {
-            var p = new Vector2(Player.Feet.x, Player.Feet.z);
-            var bot = new Bot { Rng = new System.Random(bots.Count * 7919 + 17), Home = p };
+            var bot = new Bot { Rng = new System.Random(bots.Count * 7919 + 17) };
             float a = (float)bot.Rng.NextDouble() * Mathf.PI * 2f;
             bot.Dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
-            bot.Pos = FindWool(bot, p) ?? p;
             var go = new GameObject("BaaBot" + (bots.Count + 1));
             go.transform.SetParent(transform, false);
             if (mesh != null && material != null)
@@ -65,35 +71,96 @@ namespace ShearSize.Play
                 go.AddComponent<MeshRenderer>().sharedMaterial = material;
             }
             bot.Root = go.transform;
+            bot.Pos = bot.Home = new Vector2(Player.Feet.x, Player.Feet.z);
+            Settle(bot, bot.Pos);
             bots.Add(bot);
         }
 
-        /// <summary>The nearest woolly spot to `around` inside the bot's patch, or null.</summary>
-        Vector2? FindWool(Bot bot, Vector2 around)
+        /// <summary>
+        /// Puts the bot on wool near the player and makes that its patch: somewhere within a patch of
+        /// them, or else (at the camp, on a bare flank) the nearest wool there is. False if there is none.
+        /// </summary>
+        bool Settle(Bot bot, Vector2 player)
         {
-            for (int tries = 0; tries < 24; tries++)
+            bot.Anchor = player; bot.Idle = 0f; bot.Turning = 0f; bot.Retried = false;
+            for (int tries = 0; tries < 48; tries++)
             {
-                float r = PatchRadius * Mathf.Sqrt((float)bot.Rng.NextDouble());
-                float a = (float)bot.Rng.NextDouble() * Mathf.PI * 2f;
-                var p = bot.Home + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
-                if (Field.WoolDepthAnywhere(p.x, p.y) > Bite * 0.5f) return p;
+                float r = (PatchRadius - 1f) * Mathf.Sqrt((float)bot.Rng.NextDouble());
+                if (Land(bot, player + OnCircle(bot, r), player)) return true;
             }
-            return null;
+            // Outward in rings, each 15% wider, over the whole sheep.
+            for (float r = PatchRadius; r < 260f; r *= 1.15f)
+            {
+                float from = (float)bot.Rng.NextDouble() * Mathf.PI * 2f;
+                for (int i = 0; i < 48; i++)
+                {
+                    float a = from + i * Mathf.PI / 24f;
+                    var p = player + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
+                    if (Land(bot, p, p)) return true;
+                }
+            }
+            bot.Idle = -10f; // bare all round: look again in a while
+            return false;
+        }
+
+        static Vector2 OnCircle(Bot bot, float r)
+        {
+            float a = (float)bot.Rng.NextDouble() * Mathf.PI * 2f;
+            return new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
+        }
+
+        /// <summary>Moves the bot to p with its patch round home, if there is wool there and wool to drive into.</summary>
+        bool Land(Bot bot, Vector2 p, Vector2 home)
+        {
+            if (Field.WoolDepthAnywhere(p.x, p.y) < Enough || !Heading(bot, p, home, out var dir)) return false;
+            bot.Pos = p; bot.Home = home; bot.Dir = dir; bot.Placed = false;
+            return true;
+        }
+
+        /// <summary>The way with the longest run of wool from p inside the patch, of eight.</summary>
+        bool Heading(Bot bot, Vector2 p, Vector2 home, out Vector2 dir)
+        {
+            int best = 0; dir = bot.Dir;
+            float from = (float)bot.Rng.NextDouble() * Mathf.PI * 2f;
+            for (int k = 0; k < 8 && best < 4; k++)
+            {
+                float a = from + k * Mathf.PI / 4f;
+                var d = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+                int run = 0;
+                while (run < 4)
+                {
+                    var q = p + d * (Feeler * (run + 1));
+                    if ((q - home).sqrMagnitude > PatchRadius * PatchRadius || Field.WoolDepthAnywhere(q.x, q.y) < Enough) break;
+                    run++;
+                }
+                if (run > best) { best = run; dir = d; }
+            }
+            return best > 0;
         }
 
         void Update()
         {
             if (State == null || Field == null) return;
+            // As many as are owned, both ways: a new sheep (New Game+) takes them back.
             int want = State.Level("baabot");
             while (bots.Count < want) Spawn();
+            while (bots.Count > want) { Destroy(bots[bots.Count - 1].Root.gameObject); bots.RemoveAt(bots.Count - 1); }
             float dt = Time.deltaTime;
             var player = new Vector2(Player.Feet.x, Player.Feet.z);
             foreach (var b in bots)
             {
-                // Follow the player's work: a new patch once they are well away from it.
-                if ((player - b.Home).sqrMagnitude > (PatchRadius * 2f) * (PatchRadius * 2f)) b.Home = player;
+                // Follow the player's work: a new patch once they are well away from where it was chosen.
+                if ((player - b.Anchor).sqrMagnitude > (PatchRadius * 2f) * (PatchRadius * 2f)) Settle(b, player);
 
-                var ahead = b.Pos + b.Dir * 0.6f;
+                b.Idle += dt; // turning counts too; only cutting resets it
+                if (b.Idle > HopAfter) Settle(b, player);
+                else if (b.Idle > TryAnotherWay && !b.Retried)
+                {
+                    b.Retried = true;
+                    if (Heading(b, b.Pos, b.Home, out var way)) { b.Dir = way; b.Turning = 0f; }
+                }
+
+                var ahead = b.Pos + b.Dir * Feeler;
                 bool outOfPatch = (ahead - b.Home).sqrMagnitude > PatchRadius * PatchRadius;
                 bool bare = Field.WoolDepthAnywhere(ahead.x, ahead.y) < 0.02f;
                 if (b.Turning > 0f)
@@ -102,29 +169,19 @@ namespace ShearSize.Play
                     b.Dir = Rotate(b.Dir, 120f * dt * Mathf.Deg2Rad);
                 }
                 else if (outOfPatch || bare)
-                {
-                    b.Stuck += dt;
                     b.Turning = 0.6f + (float)b.Rng.NextDouble() * 1.2f;
-                    if (b.Stuck > 6f)
-                    {
-                        // Nothing left round here: hop to the nearest wool in the patch.
-                        var next = FindWool(b, player);
-                        if (next.HasValue) b.Pos = next.Value;
-                        b.Stuck = 0f;
-                    }
-                }
                 else
                 {
-                    b.Stuck = 0f;
                     var from = b.Pos;
                     b.Pos += b.Dir * Speed * dt;
                     double got = Field.StripeAnywhere(from, b.Pos, Width, Bite);
-                    if (got > 0) { State.Shorn += got; Deliver(got); }
+                    if (got > 0) { State.Shorn += got; Deliver(got); b.Idle = 0f; b.Retried = false; }
                 }
                 float ground = SheepShape.Skin(b.Pos.x, b.Pos.y) + Field.WoolDepthAnywhere(b.Pos.x, b.Pos.y);
                 ground += Breathing.Lift(b.Pos.x, ground, b.Pos.y); // rides on the breathing flank
                 var pos = new Vector3(b.Pos.x, ground, b.Pos.y);
-                b.Root.position = Vector3.Lerp(b.Root.position, pos, b.Root.position == Vector3.zero ? 1f : Mathf.Clamp01(dt * 10f));
+                b.Root.position = Vector3.Lerp(b.Root.position, pos, b.Placed ? Mathf.Clamp01(dt * 10f) : 1f);
+                b.Placed = true;
                 // Lie along the slope.
                 var n = SurfaceNormal(b.Pos);
                 var fwd = Vector3.ProjectOnPlane(new Vector3(b.Dir.x, 0f, b.Dir.y), n).normalized;

@@ -12,7 +12,9 @@ namespace ShearSize.Play
     /// The ending (economy spec 8): when the last sweater piece is knitted the camera leaves
     /// the player for a slow, low orbit in the evening light, the giant sweater comes down over
     /// the sheep in a puff of loose wool, and a card offers "It grew back" (New Game+).
-    /// Tap to skip the camera move. The sweater: tools/blender/sweater.py and Sweater.shader.
+    /// Tap to skip the camera move. The card comes back on the next launch if it was never
+    /// answered; after "keep looking" a button beside the shorn bar opens it again at any time,
+    /// so a new sheep is never out of reach. The sweater: tools/blender/sweater.py and Sweater.shader.
     /// </summary>
     public sealed class Ending : MonoBehaviour
     {
@@ -34,7 +36,9 @@ namespace ShearSize.Play
 
         Transform sweater;
         ParticleSystem motes;
-        RectTransform card;
+        GameObject card;
+        UnityEngine.UI.Button again;
+        KnitSurface knit;
         float t, fromFov, lift;
         Vector3 fromEye; Quaternion fromRot;
         Color sunWas;
@@ -63,11 +67,18 @@ namespace ShearSize.Play
             return e;
         }
 
-        public void Begin()
+        public bool CardUp => card != null;
+        /// <summary>The "next sheep" button is there to tap.</summary>
+        public bool Offered => again != null && again.gameObject.activeSelf;
+
+        /// <summary>Plays the ending; with toCard it cuts straight to the card. Nothing is marked as seen before the card is up.</summary>
+        public void Begin(bool toCard = false)
         {
             if (Playing) return;
-            Playing = true; t = 0f; cardShown = false; landed = false;
-            Game.State.MarkEnded();
+            Playing = true; t = toCard ? CardAt : 0f; cardShown = false; landed = toCard;
+            if (Game.Hud.Shop.IsOpen) Game.Hud.Shop.Close();
+            if (Game.Hud.Settings.IsOpen) Game.Hud.Settings.Close(); // also unpauses
+            Game.Chutes.enabled = false; // no ride may start under the camera
             var cam = Game.World.Camera;
             fromEye = cam.transform.position; fromRot = cam.transform.rotation; fromFov = cam.fieldOfView;
             if (Game.World.Sun != null) { sunWas = Game.World.Sun.color; warmed = true; }
@@ -76,7 +87,7 @@ namespace ShearSize.Play
             Game.Tool.gameObject.SetActive(false);
             Game.Hud.gameObject.SetActive(false);
             sweater.gameObject.SetActive(true);
-            sweater.position = Vector3.up * DropFrom;
+            sweater.position = Vector3.up * (toCard ? 0f : DropFrom);
             if (motes != null) { motes.gameObject.SetActive(true); motes.Play(); }
 
             // The camera rises on its way out by as much as it takes to clear the sheep.
@@ -92,8 +103,23 @@ namespace ShearSize.Play
             lift = Mathf.Min(lift, 90f);
         }
 
+        /// <summary>The way back to the card after "keep looking".</summary>
+        void ShowButton()
+        {
+            var s = Game.State;
+            bool show = !Playing && s.SweaterDone && s.EndingSeen && !s.EndingUnanswered;
+            if (again == null)
+            {
+                if (!show) return;
+                // Right of the part bar, clear of the offer tag below it; it hides with the rest of the HUD in menus.
+                again = Style.Button("NextSheep", Game.Hud.Safe, new Vector2(0, 1), new Vector2(16 + 180 + 10 + 60, -60 - 19), new Vector2(120, 38), "NEXT SHEEP", Style.Go, () => Game.OfferNextSheep(), 15);
+            }
+            if (again.gameObject.activeSelf != show) again.gameObject.SetActive(show);
+        }
+
         void Update()
         {
+            ShowButton();
             if (!Playing) return;
             t += Time.deltaTime;
             if (!cardShown && t > 0.5f && t < CardAt && (Pointer.current?.press.wasPressedThisFrame ?? false))
@@ -128,10 +154,11 @@ namespace ShearSize.Play
         void ShowCard()
         {
             var hud = Game.Hud;
-            if (card != null) Destroy(card.gameObject);
+            Close();
+            Game.State.MarkEndingShown();
             var canvas = hud.GetComponentInParent<Canvas>();
             // The HUD is hidden; the card goes on its own canvas so it shows on its own.
-            var go = new GameObject("EndingCard");
+            var go = card = new GameObject("EndingCard");
             var c = go.AddComponent<Canvas>();
             c.renderMode = canvas != null ? canvas.renderMode : RenderMode.ScreenSpaceOverlay;
             if (canvas != null) { c.worldCamera = canvas.worldCamera; c.planeDistance = canvas.planeDistance; }
@@ -140,16 +167,16 @@ namespace ShearSize.Play
             scaler.referenceResolution = new Vector2(844, 390);
             scaler.matchWidthOrHeight = 1f;
             go.AddComponent<GraphicRaycaster>();
-            card = Hud.Rect("Card", (RectTransform)go.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 86), new Vector2(400, 128));
-            card.gameObject.AddComponent<Image>().color = new Color(0.07f, 0.065f, 0.06f, 0.86f);
+            var panel = Hud.Rect("Card", (RectTransform)go.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 86), new Vector2(400, 128));
+            panel.gameObject.AddComponent<Image>().color = new Color(0.07f, 0.065f, 0.06f, 0.86f);
             var s = Game.State;
-            var title = Hud.Txt("Title", card, hud.labels, 22, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -22), new Vector2(380, 30));
+            var title = Hud.Txt("Title", panel, hud.labels, 22, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -22), new Vector2(380, 30));
             title.text = s.Runs == 0 ? "SHE'S WARM" : $"SHEEP {s.Runs + 1}: WARM";
             int m = s.PlaySeconds / 60;
-            var body = Hud.Txt("Stats", card, hud.numbers, 14, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -62), new Vector2(380, 40));
+            var body = Hud.Txt("Stats", panel, hud.numbers, 14, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -62), new Vector2(380, 40));
             body.text = $"Sheared in {m / 60}h {m % 60:00}m    {Hud.Format((float)s.Shorn)} wool shorn\nNext sheep: wool worth x{2.0 * (1.0 + 0.25 * s.Runs):0.##}";
-            Btn(card, "IT GREW BACK", new Vector2(-88, 0), Hud.Raddle, () => { Close(go); Game.NewGamePlus(); }, 190, 32);
-            Btn(card, "KEEP LOOKING", new Vector2(104, 0), new Color(1, 1, 1, 0.12f), () => { Close(go); Finish(); }, 170, 32);
+            Btn(panel, "IT GREW BACK", new Vector2(-88, 0), Hud.Raddle, () => Game.NewGamePlus(), 190, 32);
+            Btn(panel, "KEEP LOOKING", new Vector2(104, 0), new Color(1, 1, 1, 0.12f), KeepLooking, 170, 32);
         }
 
         void Btn(RectTransform parent, string label, Vector2 pos, Color color, Action click, float w = 190, float h = 34)
@@ -162,11 +189,19 @@ namespace ShearSize.Play
             txt.text = label;
         }
 
-        void Close(GameObject go) { Destroy(go); card = null; }
+        void Close() { if (card != null) Destroy(card); card = null; }
+
+        /// <summary>The card's second button: the ending is answered, the new sheep can wait.</summary>
+        public void KeepLooking()
+        {
+            Game.State.MarkEnded();
+            Finish();
+        }
 
         /// <summary>Back to play where you stood; the sweater stays on.</summary>
         public void Finish()
         {
+            Close();
             if (Playing)
             {
                 Game.World.Camera.fieldOfView = fromFov;
@@ -175,6 +210,8 @@ namespace ShearSize.Play
             warmed = false;
             if (motes != null && motes.gameObject.activeSelf) motes.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             Playing = false;
+            Wear();
+            Game.Chutes.enabled = true;
             Game.Player.enabled = true;
             Game.Cutter.enabled = true;
             Game.Tool.gameObject.SetActive(true);
@@ -184,12 +221,26 @@ namespace ShearSize.Play
         /// <summary>New Game+: the sweater comes off with the regrown wool.</summary>
         public void TakeOff()
         {
-            Finish();
             sweater.gameObject.SetActive(false);
+            Finish();
         }
 
-        /// <summary>For screenshots: the sweater sitting on the sheep.</summary>
-        public void ShowSweater() { sweater.gameObject.SetActive(true); sweater.position = Vector3.zero; }
+        /// <summary>The sweater sitting on the sheep: after a load, and for screenshots.</summary>
+        public void ShowSweater() { sweater.gameObject.SetActive(true); sweater.position = Vector3.zero; Wear(); }
+
+        /// <summary>
+        /// While she wears it, everyone walks on top of the knit; without it, on the fleece again.
+        /// The player is set down on whichever it is, not left to climb out from under the shell.
+        /// </summary>
+        void Wear()
+        {
+            if (Game == null || Game.Player == null) return;
+            var player = Game.Player;
+            bool on = sweater.gameObject.activeSelf;
+            if (on && knit == null && sweater.TryGetComponent<MeshFilter>(out var filter)) knit = new KnitSurface(filter.sharedMesh);
+            player.Cover = on ? knit : null;
+            player.Place(player.Feet, player.Yaw, player.Pitch);
+        }
 
         // --- the sweater ------------------------------------------------------------------
 
