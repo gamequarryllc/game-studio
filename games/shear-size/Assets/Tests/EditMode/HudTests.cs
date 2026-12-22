@@ -182,6 +182,53 @@ namespace ShearSize.Tests
         }
 
         [Test]
+        public void MusicHasItsOwnSwitchUnderSoundAndItIsRemembered()
+        {
+            var keys = new[] { "set.sound", "set.music" };
+            var before = Array.ConvertAll(keys, k => PlayerPrefs.GetInt(k, 1));
+            var hadMusic = Music.On; float volume = AudioListener.volume;
+            foreach (var k in keys) PlayerPrefs.DeleteKey(k);
+            try
+            {
+                using var p = new Phone(2556, 1179, 393f, 59f, 21f);
+                SettingsScreen.Apply(null);
+                p.Hud.Settings.Open(); p.Settle();
+                var panel = p.Hud.transform.Find("Settings/SafeFrame/Panel");
+                Button sound = panel.Find("SOUNDToggle").GetComponent<Button>(), music = panel.Find("MUSICToggle").GetComponent<Button>();
+                string Says(Button b) => b.transform.Find("Label").GetComponent<Text>().text;
+                Rect a = p.On((RectTransform)sound.transform), m = p.On((RectTransform)music.transform);
+                Assert.AreEqual(a.center.x, m.center.x, 0.5f); Assert.Less(m.yMax, a.yMin, "the row below");
+                Assert.AreEqual("ON", Says(music), "on until switched off"); Assert.IsTrue(Music.On);
+
+                music.onClick.Invoke();
+                Assert.IsFalse(Music.On); Assert.AreEqual("OFF", Says(music));
+                Assert.AreEqual(0, PlayerPrefs.GetInt("set.music", 1)); Assert.AreEqual(1f, AudioListener.volume, "the snips still sound");
+                Music.On = true; SettingsScreen.Apply(null);
+                Assert.IsFalse(Music.On, "still off at the next start");
+
+                music.onClick.Invoke(); sound.onClick.Invoke();
+                Assert.IsTrue(Music.On); Assert.AreEqual(0f, AudioListener.volume, "SOUND off silences everything");
+            }
+            finally
+            {
+                for (int i = 0; i < keys.Length; i++) PlayerPrefs.SetInt(keys[i], before[i]);
+                Music.On = hadMusic; AudioListener.volume = volume;
+            }
+        }
+
+        [Test]
+        public void NoTwoSwitchesInTheSettingsShareATap()
+        {
+            using var p = new Phone(1334, 750, 375f, 0f, 0f);
+            p.Hud.Settings.Open(); p.Settle();
+            var taps = p.Hud.transform.Find("Settings/SafeFrame/Panel").GetComponentsInChildren<Button>();
+            Rect Tap(Button b) { var hit = b.transform.Find("Hit"); return p.On((RectTransform)(hit != null ? hit : b.transform)); }
+            for (int i = 0; i < taps.Length; i++)
+                for (int j = i + 1; j < taps.Length; j++)
+                    Assert.IsFalse(Tap(taps[i]).Overlaps(Tap(taps[j])), $"{taps[i].name} and {taps[j].name}");
+        }
+
+        [Test]
         public void ATapBesideTheShopClosesIt()
         {
             using var p = new Phone(1334, 750, 375f, 0f, 0f);
