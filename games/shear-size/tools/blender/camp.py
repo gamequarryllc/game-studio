@@ -1,9 +1,9 @@
-"""The shearing camp (world art direction v1): wicker basket, hand baler and the wool truck,
-in world metres at their spots by the left hoof. The rest of the camp is in campdressing.py.
+"""The shearing camp (world art direction v1): wicker basket and the wool truck,
+in world metres at their spots by the left hoof. The press is in
+press.py, the rest of the camp in campdressing.py.
 
 Run headless:  python3 camp.py <out-dir>
-Writes Basket.bytes (the dump point at 118, 52), Baler.bytes (a red-painted box press with a
-crank, beside the basket) and Truck.bytes (an old flatbed parked at the camp's edge).
+Writes Basket.bytes (the dump point at 118, 52) and Truck.bytes (an old flatbed parked at the camp's edge).
 Vertex colour RGB is the albedo (sRGB), A the roughness; the Prop shader adds grain.
 """
 import math, os, random, sys
@@ -16,7 +16,6 @@ from campkit import Kit, tint
 WICKER = (0.70, 0.54, 0.31, 0.8)       # buff willow
 WICKER_DARK = (0.47, 0.33, 0.18, 0.85)
 WILLOW_RED = (0.50, 0.30, 0.17, 0.8)   # the darker rods of the waling bands
-RED = (0.50, 0.12, 0.09, 0.6)
 STEEL = (0.40, 0.41, 0.42, 0.45)
 CAB = (0.26, 0.36, 0.30, 0.55)     # faded farm green
 GLASS = (0.10, 0.12, 0.13, 0.15)
@@ -98,35 +97,6 @@ def basket(out):
     k.write(os.path.join(out, "Basket.bytes"))
 
 
-def baler(out):
-    """A hand box press: a slatted wooden box on a red steel frame, a ratchet bar and a
-    crank on top, a part-pressed bale showing through the slats."""
-    b = Builder()
-    o = Vector((119.25, 51.2, 0))
-    w, d, h = 0.9, 0.7, 1.05
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            b.box(o + Vector((sx * w / 2, sz * d / 2, (h + 0.35) / 2)), (0.07, 0.07, h + 0.35), colour=RED)
-    for z in (0.12, h):
-        for sz in (-1, 1):
-            b.box(o + Vector((0, sz * d / 2, z)), (w + 0.07, 0.06, 0.07), colour=RED)
-        for sx in (-1, 1):
-            b.box(o + Vector((sx * w / 2, 0, z)), (0.06, d + 0.07, 0.07), colour=RED)
-    for k in range(7):  # slats
-        z = 0.2 + k * 0.12
-        for sz in (-1, 1):
-            b.box(o + Vector((0, sz * (d / 2 + 0.01), z)), (w - 0.06, 0.025, 0.08), colour=WOOD if k % 2 else WOOD_DARK, jitter=0.004)
-        for sx in (-1, 1):
-            b.box(o + Vector((sx * (w / 2 + 0.01), 0, z)), (0.025, d - 0.06, 0.08), colour=WOOD if k % 2 else WOOD_DARK, jitter=0.004)
-    b.box(o + Vector((0, 0, 0.45)), (w - 0.1, d - 0.1, 0.55), colour=BALE, jitter=0.01)  # the bale inside
-    b.box(o + Vector((0, 0, h + 0.05)), (w - 0.08, d - 0.08, 0.05), colour=STEEL)        # platen
-    b.box(o + Vector((0, 0, h + 0.33)), (w + 0.12, 0.1, 0.08), colour=RED)               # crossbar
-    b.box(o + Vector((0, 0, h + 0.2)), (0.05, 0.05, 0.3), colour=STEEL)                  # screw
-    b.beam(o + Vector((0, 0, h + 0.42)), o + Vector((0.32, 0.0, h + 0.42)), 0.035, STEEL)  # crank arm
-    b.beam(o + Vector((0.32, 0, h + 0.42)), o + Vector((0.32, 0, h + 0.56)), 0.04, WOOD_DARK)  # handle
-    b.write(os.path.join(out, "Baler.bytes"))
-
-
 def truck(out):
     """An old flatbed, 5 m long, parked nose to the meadow at the camp's edge with two
     bales roped on the bed."""
@@ -167,4 +137,4 @@ def truck(out):
 if __name__ == "__main__":
     out = sys.argv[-1] if os.path.isdir(sys.argv[-1]) else "/tmp"
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    basket(out); baler(out); truck(out)
+    basket(out); truck(out)
