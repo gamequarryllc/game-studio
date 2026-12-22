@@ -25,15 +25,15 @@ namespace ShearSize.Play
 
         sealed class Dog
         {
-            public Transform Root, Body;
-            public Transform[] Legs = new Transform[4];
+            public Transform Root;
+            public DogRig Rig;
             public Job Job;
-            public float Load, Phase, Speed;
+            public float Load, Phase, Speed, Rest, Age;
             public Vector3 Home;
         }
 
         readonly List<Dog> dogs = new List<Dog>();
-        Mesh bodyMesh, legMesh;
+        DogRig.Shape shape;
         Material material;
 
         public static Dogs Create(Transform parent)
@@ -41,17 +41,10 @@ namespace ShearSize.Play
             var go = new GameObject("Dogs");
             go.transform.SetParent(parent, false);
             var d = go.AddComponent<Dogs>();
-            d.bodyMesh = World.MeshBytes.Load("Models/DogBody");
-            d.legMesh = World.MeshBytes.Load("Models/DogLeg");
-            d.material = Resources.Load<Material>("Materials/Plastic") ?? Resources.Load<Material>("Materials/Prop");
+            d.shape = DogRig.Shape.Load();
+            d.material = Resources.Load<Material>("Materials/Coat");
             return d;
         }
-
-        static readonly Vector3[] LegAt =
-        {
-            new Vector3(0.08f, 0.42f, 0.21f), new Vector3(-0.08f, 0.42f, 0.21f),
-            new Vector3(0.08f, 0.42f, -0.25f), new Vector3(-0.08f, 0.42f, -0.25f),
-        };
 
         Dog Spawn(int index)
         {
@@ -61,23 +54,10 @@ namespace ShearSize.Play
             dog.Home = Basket.Position + new Vector3(1.6f + 0.9f * index, 0f, 1.4f);
             dog.Root.position = dog.Home;
             dog.Root.rotation = Quaternion.LookRotation(new Vector3(-1f, 0f, -0.6f));
-            dog.Body = Part("Body", bodyMesh, dog.Root, Vector3.zero);
-            for (int i = 0; i < 4; i++) dog.Legs[i] = Part("Leg" + i, legMesh, dog.Body, LegAt[i]);
+            if (shape != null) dog.Rig = new DogRig(shape, dog.Root, material);
+            dog.Rest = 1f; dog.Age = index * 2.7f;
             dogs.Add(dog);
             return dog;
-        }
-
-        Transform Part(string name, Mesh mesh, Transform parent, Vector3 at)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = at;
-            if (mesh != null && material != null)
-            {
-                go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                go.AddComponent<MeshRenderer>().sharedMaterial = material;
-            }
-            return go.transform;
         }
 
         void Update()
@@ -133,35 +113,75 @@ namespace ShearSize.Play
             }
         }
 
-        /// <summary>A rotary gallop: legs swing in pairs, the body pitches and bobs; lying down at home.</summary>
+        // Lying like a sphinx: elbows down, forearms flat ahead, hind legs folded under, tail along the grass.
+        const float LieDrop = -0.222f;
+        static readonly float[] LieFore = { 14f, -79f, -62f }, LieHind = { -30f, 34f, -77f };
+        readonly float[] pose = new float[DogRig.Bones];
+
+        /// <summary>
+        /// A gallop: the hind legs drive together, then the fore legs reach, while the back folds and
+        /// stretches between them. Slower, it is a trot with diagonal pairs. At home the dog lies down.
+        /// </summary>
         void Animate(Dog d, float dt)
         {
-            float run = Mathf.Clamp01(d.Speed / RunSpeed);
-            d.Phase += dt * Mathf.Lerp(2.2f, 3.4f, run) * 2f * Mathf.PI * (d.Speed > 0.1f ? 1f : 0f);
+            if (d.Rig == null) return;
+            float run = Mathf.Clamp01(d.Speed / RunSpeed), go = Mathf.Clamp01(d.Speed / 1.5f), gallop = Mathf.SmoothStep(0f, 1f, (run - 0.35f) / 0.35f);
+            d.Age += dt;
+            d.Phase += dt * Mathf.Lerp(2.0f, 3.2f, run) * 2f * Mathf.PI * (d.Speed > 0.1f ? 1f : 0f);
             bool resting = d.Job == Job.Home && d.Speed < 0.1f;
-            float swing = d.Speed > 0.1f ? Mathf.Lerp(25f, 55f, run) : 0f;
-            float[] offset = { 0f, 0.35f, 0.55f, 0.85f };
-            for (int i = 0; i < 4; i++)
+            d.Rest = Mathf.MoveTowards(d.Rest, resting ? 1f : 0f, dt * (resting ? 1.6f : 5f));
+            float lie = Mathf.SmoothStep(0f, 1f, d.Rest);
+            float breath = Mathf.Sin(d.Age * 5.5f), stretch = Mathf.Sin(d.Phase) * gallop;
+
+            pose[DogRig.Hips] = 9f * stretch;
+            pose[DogRig.Chest] = -7f * stretch;
+            pose[DogRig.Neck] = Mathf.Lerp(0f, 20f, run) - 5f * stretch;
+            pose[DogRig.Head] = Mathf.Lerp(0f, 4f, run) + 2f * stretch;
+            pose[DogRig.Tail] = Mathf.Lerp(0f, 38f, run) + 6f * stretch;
+            pose[DogRig.TailEnd] = Mathf.Lerp(0f, 58f, run) + 12f * Mathf.Sin(d.Phase - 1f) * go;
+            for (int side = 0; side < 2; side++)
             {
-                float a = resting ? (i < 2 ? -68f : 67f) : swing * Mathf.Sin(d.Phase + offset[i] * 2f * Mathf.PI);
-                d.Legs[i].localRotation = Quaternion.Euler(a, 0f, 0f);
+                int o = side * DogRig.OtherSide;
+                // Where each leg is in its stride: pairs a little apart in the gallop, diagonal in the trot.
+                float fore = d.Phase + Mathf.Lerp(side * Mathf.PI, side * 0.55f, gallop);
+                float hind = d.Phase + Mathf.Lerp((1 - side) * Mathf.PI, Mathf.PI * 0.85f + side * 0.45f, gallop);
+                Stride(fore, go, gallop, out float swing, out float lift);
+                pose[DogRig.Fore + o] = swing * 0.85f; pose[DogRig.Fore + 1 + o] = swing + lift * 62f; pose[DogRig.Fore + 2 + o] = swing + lift * 105f;
+                Stride(hind, go, gallop, out swing, out lift);
+                pose[DogRig.Hind + o] = swing * 0.9f - lift * 22f; pose[DogRig.Hind + 1 + o] = swing + lift * 34f; pose[DogRig.Hind + 2 + o] = swing * 0.9f + lift * 12f;
             }
-            float bob = d.Speed > 0.1f ? Mathf.Abs(Mathf.Sin(d.Phase)) * 0.06f * run : 0f;
-            float pitch = d.Speed > 0.1f ? Mathf.Sin(d.Phase) * 6f * run : 0f;
-            d.Body.localPosition = new Vector3(0f, resting ? -0.20f : bob, 0f);
-            d.Body.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            if (lie > 0f)
+            {
+                for (int i = 0; i < pose.Length; i++)
+                {
+                    int leg = i < DogRig.Fore ? i : DogRig.Fore + (i - DogRig.Fore) % DogRig.OtherSide;
+                    float to = leg >= DogRig.Hind ? LieHind[leg - DogRig.Hind] : leg >= DogRig.Fore ? LieFore[leg - DogRig.Fore]
+                        : leg == DogRig.Tail ? 32f : leg == DogRig.TailEnd ? 62f : leg == DogRig.Head ? 3f + 0.8f * breath : leg == DogRig.Neck ? 4f + 0.8f * breath : 0f;
+                    pose[i] = Mathf.Lerp(pose[i], to, lie);
+                }
+            }
+            // Resting dogs look about now and then; working dogs look where they are going.
+            float look = lie * 34f * Mathf.Sin(d.Age * 0.31f) * Mathf.SmoothStep(0f, 1f, Mathf.Sin(d.Age * 0.83f) + 0.4f);
+            float bob = (Mathf.Abs(Mathf.Sin(d.Phase + 0.6f)) * 0.045f * gallop - 0.012f) * go;
+            d.Rig.Pose(pose, new Vector3(0f, Mathf.Lerp(bob, LieDrop, lie), 0f), look);
+        }
+
+        /// <summary>One leg's swing, and how far it is folded up while it comes forward.</summary>
+        static void Stride(float phase, float go, float gallop, out float swing, out float lift)
+        {
+            swing = Mathf.Sin(phase) * Mathf.Lerp(24f, 44f, gallop) * go - 4f * gallop;
+            lift = Mathf.Max(0f, -Mathf.Cos(phase)) * Mathf.Lerp(0.55f, 1f, gallop) * go;
         }
 
         /// <summary>A dog for screenshots (FeelCapture): standing, mid-stride if running, or lying down at home.</summary>
-        public static GameObject Display(Transform parent, Vector3 at, Quaternion facing, bool running, bool lying = false)
+        public static GameObject Display(Transform parent, Vector3 at, Quaternion facing, bool running, bool lying = false, float phase = 1.1f)
         {
             var d = Create(parent);
             var dog = new Dog { Root = new GameObject("Sheepdog").transform };
             dog.Root.SetParent(d.transform, false);
             dog.Root.position = at; dog.Root.rotation = facing;
-            dog.Body = d.Part("Body", d.bodyMesh, dog.Root, Vector3.zero);
-            for (int i = 0; i < 4; i++) dog.Legs[i] = d.Part("Leg" + i, d.legMesh, dog.Body, LegAt[i]);
-            dog.Speed = running ? RunSpeed : 0f; dog.Phase = 1.1f; dog.Job = lying ? Job.Home : running ? Job.Out : Job.Back;
+            if (d.shape != null) dog.Rig = new DogRig(d.shape, dog.Root, d.material);
+            dog.Speed = running ? RunSpeed : 0f; dog.Phase = phase; dog.Job = lying ? Job.Home : running ? Job.Out : Job.Back; dog.Rest = lying ? 1f : 0f;
             d.Animate(dog, 0f);
             d.enabled = false;
             return d.gameObject;

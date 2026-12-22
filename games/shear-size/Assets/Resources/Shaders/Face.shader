@@ -113,7 +113,7 @@ Shader "ShearSize/Face"
 
                 // Near black, warming to brown round the muzzle, on the brow and along the cheekbone.
                 float warm = saturate(muzzle * 0.65 + brow * 0.75 + cheek * 0.5 + ear * 0.35) * lerp(0.35, 1.25, FleeceNoise3(p * 0.31 + 6.0));
-                float3 hair = lerp(float3(0.0058, 0.0051, 0.0048), float3(0.0125, 0.0093, 0.0074), saturate(warm));
+                float3 hair = lerp(float3(0.0042, 0.0042, 0.0046), float3(0.0074, 0.0063, 0.0059), saturate(warm));
                 // The breed's face is short, tightly curled wool: soft clumps with dark partings.
                 float3 curlA, curlB;
                 float curl = FleeceBillow(p + bend * 0.25, 0.85, curlA) * 0.6 + FleeceBillow(p + 7.0, 0.36, curlB) * 0.4;
@@ -156,7 +156,7 @@ Shader "ShearSize/Face"
                 float ndl = dot(n, L.direction);
                 float wrapped = saturate((ndl + 0.3) / 1.3);
                 float3 light = L.color * L.shadowAttenuation;
-                float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92) * (1.0 + 0.6 * fill);
+                float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92) * (1.0 + 0.15 * fill);
                 float3 col = albedo * (light * wrapped + ambient) * occlusion;
                 float3 H = normalize(L.direction + V);
                 // Hair sheen: a soft band across the strands (Kajiya-Kay), broken up by them.
@@ -165,10 +165,10 @@ Shader "ShearSize/Face"
                 float th = dot(T, H);
                 float sheen = pow(saturate(1.0 - th * th), 9.0) * smoothstep(-0.1, 0.7, dot(n0, L.direction)) * lerp(0.4, 1.4, strand);
                 float hairy = black * (1.0 - nose) * (1.0 - 0.6 * lid) * (1.0 - w) * occlusion;
-                col += sheen * light * float3(0.0068, 0.0054, 0.0043) * hairy;
+                col += sheen * light * float3(0.0034, 0.0036, 0.0040) * hairy;
                 // And a soft rim that catches the sky.
                 float fres = pow(1.0 - saturate(dot(n, V)), 4.0);
-                col += fres * ambient * 0.05 * (hairy + 0.1);
+                col += fres * ambient * 0.03 * (hairy + 0.1);
                 // The nose is wet, the lids only a little: a tight highlight, and the sky in it.
                 float wet = max(nose, lid * 0.25) * saturate(1.0 - cav * 1.6);
                 if (wet > 0.0)

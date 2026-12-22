@@ -215,11 +215,7 @@ def silo():
 
 
 def sheepdog():
-    load("DogBody", prop_colour)
-    sys.path.insert(0, HERE)
-    from dog import LEG_AT          # the same hip offsets as Dogs.cs
-    for o in LEG_AT:
-        load("DogLeg", prop_colour, offset=o)
+    load("Dog", prop_colour)
 
 
 ICONS = {

@@ -188,15 +188,27 @@ namespace ShearSize.EditorTools
             foreach (var pose in poses)
             {
                 float low = float.MaxValue, feet = float.MaxValue;
-                foreach (var r in pose.GetComponentsInChildren<MeshFilter>())
-                    foreach (var v in r.sharedMesh.vertices)
+                foreach (var r in pose.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    var baked = new Mesh(); r.BakeMesh(baked, true);
+                    var weights = r.sharedMesh.boneWeights; var skin = baked.vertices;
+                    for (int v = 0; v < skin.Length; v++)
                     {
-                        float y = r.transform.TransformPoint(v).y;
-                        low = Mathf.Min(low, y); if (r.name.StartsWith("Leg")) feet = Mathf.Min(feet, y);
+                        float y = r.transform.TransformPoint(skin[v]).y;
+                        low = Mathf.Min(low, y); if (weights[v].boneIndex0 >= ShearSize.Play.DogRig.Fore) feet = Mathf.Min(feet, y);
                     }
+                    Object.DestroyImmediate(baked);
+                }
                 log.AppendLine($"dog: lowest point {low:F3} m, lowest paw {feet:F3} m");
             }
             Shot(world, rt, dir, "12b-dog-poses", new Vector3(118.4f, 0.95f, 55.9f), new Vector3(118.4f, 0.28f, 53.4f));
+            Shot(world, rt, dir, "12c-dog-close", new Vector3(118.75f, 0.72f, 54.75f), new Vector3(118.35f, 0.42f, 53.4f));
+            foreach (var pose in poses) Object.DestroyImmediate(pose);
+            // The gallop, frame by frame.
+            poses.Clear();
+            for (int k = 0; k < 6; k++)
+                poses.Add(ShearSize.Play.Dogs.Display(world.transform, new Vector3(121.3f - k * 1.2f, 0f, 53.4f), Quaternion.LookRotation(new Vector3(1f, 0f, 0f)), true, false, k * Mathf.PI / 3f));
+            Shot(world, rt, dir, "12d-dog-gallop", new Vector3(118.3f, 0.9f, 57.4f), new Vector3(118.3f, 0.3f, 53.4f));
             foreach (var pose in poses) Object.DestroyImmediate(pose);
 
             // The factory ring and a chute, as if bought, seen from the shoulder.

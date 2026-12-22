@@ -156,11 +156,14 @@ def bones(p, d):
     # Masseter: the flat round cheek muscle below and behind the eye.
     d = smin(d, ellipsoid(m, (10.5, 8.6, 5.6), (6.2, 2.9, 5.6)), 2.0)
     # Lower jaw: a bar from the angle of the jaw to the chin, resting on the grass.
-    jaw = [(8.0, 8.3, 2.2), (17.0, 7.0, 1.4), (26.0, 4.2, 1.3), (33.0, 2.6, 1.5), (36.7, 1.2, 1.9)]
-    d = smin(d, tube(m, jaw, [2.7, 2.3, 1.9, 1.6, 1.45]), 1.6)
+    jaw = [(8.0, 9.2, 2.6), (17.0, 8.0, 2.0), (26.0, 5.0, 1.8), (33.0, 2.9, 1.7), (36.7, 1.2, 1.9)]
+    d = smin(d, tube(m, jaw, [2.6, 2.2, 1.7, 1.5, 1.45]), 1.5)
     # Cheekbone: the facial crest runs from under the eye toward the nose.
-    crest = [(13.0, 10.0, 9.6), (17.5, 9.2, 9.2), (22.0, 7.0, 8.8), (26.0, 5.6, 8.6)]
-    d = smin(d, tube(m, crest, [1.5, 1.7, 1.35, 0.8]), 1.3)
+    # Hollows above and below it, so that the planes of the face read from across the meadow.
+    def hollow(c, r): return np.exp(-(((m[:, [0, 2]] - np.array(c)) / np.array(r)) ** 2).sum(-1))
+    d = d + 1.25 * hollow((20.5, 5.3), (7.0, 2.1)) + 1.05 * hollow((22.5, 12.6), (5.0, 2.2)) + 0.5 * hollow((30.5, 6.8), (4.0, 2.0))
+    crest = [(11.0, 9.9, 9.0), (17.5, 8.9, 8.9), (23.0, 6.7, 9.0), (28.5, 4.8, 9.2)]
+    d = smin(d, tube(m, crest, [1.9, 2.1, 1.7, 1.0]), 1.7)
     # Orbit: a bony ring round the eye, tilted to look a little forward and up.
     u, v, o = eye_frame(m)
     ring = np.sqrt((np.sqrt((u / 3.3) ** 2 + (v / 2.8) ** 2) - 1.0) ** 2 * 9.0

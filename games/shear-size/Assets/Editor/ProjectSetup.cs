@@ -160,13 +160,14 @@ namespace ShearSize.EditorTools
             fleece.SetColor("_CutColor", new Color(0.83f, 0.87f, 0.915f));
             ShaderMaterial("FleeceFringe", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/FleeceFringe.shader"));
             var hoof = ShaderMaterial("Hoof", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Hoof.shader"));
-            hoof.SetColor("_HornColor", new Color(0.060f, 0.056f, 0.053f).gamma); // linear values
-            hoof.SetColor("_StreakColor", new Color(0.165f, 0.148f, 0.125f).gamma);
+            hoof.SetColor("_HornColor", new Color(0.027f, 0.026f, 0.027f).gamma); // linear values
+            hoof.SetColor("_StreakColor", new Color(0.070f, 0.065f, 0.060f).gamma);
             hoof.SetColor("_MudColor", new Color(0.080f, 0.057f, 0.035f).gamma);
-            hoof.SetFloat("_Smoothness", 0.62f);
+            hoof.SetFloat("_Smoothness", 0.50f);
             ShaderMaterial("Grass", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Grass.shader")).enableInstancing = true;
             ShaderMaterial("Prop", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Prop.shader"));
-            // Same shader without the wood grain: the Baa-bots' plastic and the dogs' coats.
+            ShaderMaterial("Coat", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Coat.shader"));
+            // Same shader without the wood grain: the Baa-bots' plastic.
             ShaderMaterial("Plastic", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Prop.shader")).SetFloat("_Grain", 0.15f);
             ShaderMaterial("Ewe", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Ewe.shader"));
             ShaderMaterial("Tool", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Tool.shader"));

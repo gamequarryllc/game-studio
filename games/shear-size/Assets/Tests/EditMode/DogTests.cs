@@ -1,0 +1,36 @@
+using NUnit.Framework;
+using ShearSize.Play;
+using UnityEngine;
+
+namespace ShearSize.Tests
+{
+    public class DogTests
+    {
+        [Test]
+        public void TheDogAndItsSkeletonBelongTogether()
+        {
+            var s = DogRig.Shape.Load();
+            Assert.IsNotNull(s, "Dog.bytes and DogRig.bytes must come from the same build");
+            Assert.AreEqual(DogRig.Bones, s.Parent.Length);
+            Assert.Less(s.Mesh.triangles.Length / 3, 27000, "up to four dogs must stay light enough for a phone");
+            for (int i = 0; i < s.Parent.Length; i++) Assert.Less(s.Parent[i], i, "a parent comes before its child");
+            foreach (var w in s.Mesh.boneWeights) Assert.AreEqual(1f, w.weight0 + w.weight1 + w.weight2 + w.weight3, 0.01f);
+        }
+
+        // Standing or lying, a dog rests on the ground: not sunk into it and not floating.
+        [Test]
+        public void ItsPawsMeetTheGround([Values(false, true)] bool lying)
+        {
+            var root = new GameObject("test").transform;
+            var dog = Dogs.Display(root, Vector3.zero, Quaternion.identity, false, lying);
+            var r = dog.GetComponentInChildren<SkinnedMeshRenderer>();
+            Assert.IsNotNull(r);
+            var baked = new Mesh(); r.BakeMesh(baked, true);
+            float low = float.MaxValue, high = float.MinValue;
+            foreach (var v in baked.vertices) { float y = r.transform.TransformPoint(v).y; low = Mathf.Min(low, y); high = Mathf.Max(high, y); }
+            Object.DestroyImmediate(baked); Object.DestroyImmediate(root.gameObject);
+            Assert.That(low, Is.InRange(-0.075f, 0.02f));
+            Assert.That(high, lying ? Is.InRange(0.40f, 0.62f) : Is.InRange(0.68f, 0.85f));
+        }
+    }
+}
