@@ -1,12 +1,12 @@
 graphics: Metal Apple Paravirtual device
 wool in the fine window at start: 1186
 wool on the whole sheep: 5461228 (GameState.TotalWool 5464500)
-frame time, busy view, High, 1560x720: median 17.6 ms, best 14.1, worst 211.7 (Apple Paravirtual device)
-frame time, busy view, Medium, 1560x720: median 15.5 ms, best 12.6, worst 27.2 (Apple Paravirtual device)
-frame time, busy view, High without Life, 1560x720: median 18.7 ms, best 13.9, worst 28.5 (Apple Paravirtual device)
-frame time, flock view, High, 1560x720: median 15.9 ms, best 12.5, worst 27.5 (Apple Paravirtual device)
-frame time, flock view, Medium, 1560x720: median 16.7 ms, best 11.6, worst 23.5 (Apple Paravirtual device)
-frame time, flock view, High without Life, 1560x720: median 14.9 ms, best 12.0, worst 21.0 (Apple Paravirtual device)
+frame time, busy view, High, 1560x720: median 17.8 ms, best 14.5, worst 30.4 (Apple Paravirtual device)
+frame time, busy view, Medium, 1560x720: median 17.6 ms, best 13.5, worst 23.5 (Apple Paravirtual device)
+frame time, busy view, High without Life, 1560x720: median 18.7 ms, best 13.9, worst 30.0 (Apple Paravirtual device)
+frame time, flock view, High, 1560x720: median 17.1 ms, best 12.1, worst 21.4 (Apple Paravirtual device)
+frame time, flock view, Medium, 1560x720: median 13.7 ms, best 11.5, worst 20.9 (Apple Paravirtual device)
+frame time, flock view, High without Life, 1560x720: median 14.7 ms, best 12.5, worst 19.0 (Apple Paravirtual device)
 after 1 nail snips: removed 0.40 wool, depth left 0.293 m
 after 4 nail snips: removed 1.60 wool, depth left 0.160 m
 after 8 nail snips: removed 3.19 wool, depth left 0.007 m
@@ -17,8 +17,8 @@ clippers stripe 10 m: removed 280.1 wool
 dog: lowest point 0.084 m, lowest paw 0.084 m
 dog: lowest point 0.002 m, lowest paw 0.002 m
 dog: lowest point -0.054 m, lowest paw -0.019 m
-scenery: 1624 ms, 691114 near and 183094 far triangles in all; placing 110, bending 351, meshes 546, solids 617 ms
-scenery in view, start: 49 draws, 78555 triangles
+scenery: 462 ms, 691114 near and 183094 far triangles in all; placing 116, bending 146, meshes 134, solids 66 ms
+scenery in view, start: 51 draws, 79708 triangles
 scenery in view, east: 19 draws, 83488 triangles
 scenery in view, north-west: 22 draws, 121331 triangles
 scenery in view, south-west: 12 draws, 81002 triangles
