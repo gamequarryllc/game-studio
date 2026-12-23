@@ -81,10 +81,12 @@ Shader "ShearSize/FleeceFar"
                 float2 shorn = ShornAt(Tattered(p));
                 EndAtGrass(p, p.y, 0.5 * (0.99 - shorn.r));
                 float fresh = 0.0, wall = 0.0, bare = 0.0, cut = 0.0, torn = 0.0;
-                [branch] if (max(shorn.g, max(ShornAt(p + float3(1.5, 0, 1.5)).g, ShornAt(p - float3(1.5, 0, 1.5)).g)) > 0.0)
+                float2 about = float2(ShornAt(p + float3(1.5, 0, 1.5)).g, ShornAt(p - float3(1.5, 0, 1.5)).g);
+                [branch] if (max(shorn.g, max(about.x, about.y)) > 0.0)
                 {
                     float3 q = p + (float3(FleeceNoise3(p * 0.9), 0.5, FleeceNoise3(p * 0.9 + 17.0)) - 0.5) * 1.1;
                     cut = max(ShornAt(q).g, max(ShornAt(q + float3(0.5, 0, 0.5)).g, ShornAt(q - float3(0.5, 0, 0.5)).g)); // a stripe is thin from here
+                    cut = lerp(cut, shorn.g, smoothstep(0.55, 0.95, 0.5 * (about.x + about.y))); // but so is a strip that was missed: with bare ground either side it is the wool that stands
                     torn = (FleeceNoise3(p * 2.6 + 5.0) - 0.5) * 0.6;
                     wall = saturate(cut - ShornAt(q + float3(sun.x, 0, sun.z) * 1.6).g); // the uncut wool shades the floor
                     // The wool left, by the map: its steps are 1/255 of the fleece, which is up to 5 m deep.
