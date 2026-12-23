@@ -14,7 +14,7 @@ Local axes: x along the front, y toward the front (world +z), origin (119.25, 51
 basket is at local (-1.25, 0.8), so the gear is on the far side, +x, and nothing passes
 x = -0.6. Blender axes: (X, Y, Z) = world (x, z, up).
 """
-import math, os, sys
+import math, os, struct, sys
 from mathutils import Matrix, Vector, noise
 from mathutils.bvhtree import BVHTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -38,6 +38,8 @@ GRASS = (0.25, 0.30, 0.11, 0.95)
 
 CX = -0.10                              # the boxes' centre, a little toward the basket
 UPPER = 0.72                            # the crosshead stands this much over the old one: the ram hangs under it
+DOOR = (0.335, 0.357, 0.843)             # the lower box's door: half its width, foot and top, between the battens
+HINGE = (CX + 0.340, 0.327)             # its pins (x, y): on the side away from the lorries
 PIT = 0.34                              # the wool is trodden down this deep where the ram comes down
 LOW = (0.37, 0.315, 0.20, 1.00)         # half width, half depth, foot, top
 UP = (0.355, 0.30, 1.055, 1.63)
@@ -484,9 +486,17 @@ def box_walls(k, box, count, bands, foot, rim, seed):
         cuts = [-F.half] + [-F.half + 2 * F.half * q / n + k.rng.uniform(-0.012, 0.012) for q in range(1, n)] + [F.half]
         spans = [(a + 0.0022, b - 0.0022) for a, b in zip(cuts, cuts[1:])]
         for q, (a, b) in enumerate(spans):
+            if name == "front" and foot:                       # sawn through: the frame's foot and head, and the door between them
+                seed_ = seed + q * 7.3 + len(name) * 3.1; tone_ = k.rng.uniform(-0.002, 0.003); w, d0, d1 = DOOR
+                board(k, F, a, b, z0 + k.rng.uniform(-0.004, 0.004), d0 - 0.004, seed_, bands, tone_, True, False, 2)
+                board(k, F, a, b, d1 + 0.004, z1, seed_, bands, tone_, True, False, 2)
+                if q == 0: board(k, F, a, -w - 0.002, d0 - 0.004, d1 + 0.004, seed_, bands, tone_, True, False, 4)
+                if q == n - 1: board(k, F, w + 0.002, b, d0 - 0.004, d1 + 0.004, seed_, bands, tone_, True, False, 4)
+                t0 = len(k.T); board(k, F, max(a, -w), min(b, w), d0, d1, seed_, bands, tone_, True, False, 6); k.door |= set(range(t0, len(k.T)))
+                continue
             board(k, F, a, b, z0 + k.rng.uniform(-0.004, 0.004), z1 + (k.rng.uniform(-0.012, 0.006) if rim else 0.0), seed + q * 7.3 + len(name) * 3.1, bands, k.rng.uniform(-0.002, 0.003), foot, rim, 5 if name == "right" else 8)
         dark = tint(TIMBER_DARK, 0.3)
-        k.add([F.at(-F.half + 0.02, z0, -0.021), F.at(F.half - 0.02, z0, -0.021), F.at(F.half - 0.02, z1 - 0.03, -0.021), F.at(-F.half + 0.02, z1 - 0.03, -0.021)], [(0, 1, 2, 3)], dark, False)
+        if not (name == "front" and foot): k.add([F.at(-F.half + 0.02, z0, -0.021), F.at(F.half - 0.02, z0, -0.021), F.at(F.half - 0.02, z1 - 0.03, -0.021), F.at(-F.half + 0.02, z1 - 0.03, -0.021)], [(0, 1, 2, 3)], dark, False)
         out[name] = (F, spans, cuts)
     return out
 
@@ -499,12 +509,25 @@ def press():
     # Sills on the grass, cross bearers and the floor of the lower box.
     for y in (-0.30, 0.30): timber(k, (-0.55, y, 0.052), (0.665, y, 0.052), 0.105, 0.115, 0.25, ns=2, nl=5, bevel=0.012, foot=1.0)
     for x in (-0.43, 0.23): timber(k, (x, -0.375, 0.150), (x, 0.375, 0.150), 0.10, 0.085, 0.4, nl=5, bevel=0.011)
-    walls0 = len(k.T)
+    walls0 = len(k.T); k.door = set()
     lows = box_walls(k, LOW, 5, lowb, True, False, 3.0)
     ups = box_walls(k, UP, 5, upb, False, True, 41.0)
     hw, hd = LOW[0] - 0.012, LOW[1] - 0.012; dark = tint(TIMBER_DARK, 0.35)
     k.add([Vector((CX + x, y, 0.203)) for x, y in ((-hw, -hd), (-hw, hd), (hw, hd), (hw, -hd))], [(0, 1, 2, 3)], dark, False)
     k.add([Vector((CX + x, y, 0.992)) for x, y in ((-hw, -hd), (hw, -hd), (hw, hd), (-hw, hd))], [(0, 1, 2, 3)], dark, False)
+    # What the open door shows: the box's inside, dark with grease, and the door's own back and edges.
+    ix, iy, z0, z1 = LOW[0] - 0.022, LOW[1] - 0.022, 0.212, 0.985
+    def inner(a, b):
+        nl = 4; P = [Vector(a).lerp(Vector(b), i / 3) + Vector((0, 0, z0 + (z1 - z0) * j / nl)) for j in range(nl + 1) for i in range(4)]
+        k.add(P, [(j * 4 + i, j * 4 + i + 1, j * 4 + i + 5, j * 4 + i + 4) for j in range(nl) for i in range(3)], [grain(mix(TIMBER_DARK, WOOL_GREASE, 0.35), p.z, p.x + p.y, 5.0, 0.4) for p in P], False)
+    inner((CX - ix, iy, 0), (CX - ix, -iy, 0)); inner((CX - ix, -iy, 0), (CX + ix, -iy, 0)); inner((CX + ix, -iy, 0), (CX + ix, iy, 0))
+    k.add([Vector((CX + x, y, z0)) for x, y in ((-ix, -iy), (ix, -iy), (ix, iy), (-ix, iy))], [(0, 1, 2, 3)], mix(TIMBER_DARK, WOOL_GREASE, 0.5), False)
+    F = lows["front"][0]; w, d0, d1 = DOOR; t0 = len(k.T); us = [-w + 2 * w * q / 4 for q in range(5)]
+    for u0, u1 in zip(us, us[1:]):
+        c = tint(mix(TIMBER_DARK, TIMBER, 0.6), k.rng.uniform(0.75, 1.15)); k.add([F.at(u1, d0, -0.021), F.at(u0, d0, -0.021), F.at(u0, d1, -0.021), F.at(u1, d1, -0.021)], [(0, 1, 2, 3)], [c, tint(c, 0.9), tint(c, 1.1), c], False)
+    for z, up in ((d0, -1), (d1, 1)):
+        P = [F.at(-w, z, 0.0), F.at(w, z, 0.0), F.at(w, z, -0.021), F.at(-w, z, -0.021)]; k.add(P if up > 0 else P[::-1], [(0, 1, 2, 3)], tint(TIMBER, 0.7), False)
+    k.door |= set(range(t0, len(k.T)))
     k.walls = (walls0, len(k.T))                              # seen through the gaps: never culled
     # The joint: the upper box sits in a rebated collar bound with flat iron.
     for name in ("front", "left", "back", "right"):
@@ -541,7 +564,7 @@ def press():
         strap(k, F, [(u * (F.half - 0.018), z) for z in (0.37, 0.5, 0.66, 0.83)], 0.034, 0.004, 0.002, 0.5)
 
     # The door of the lower box: two strap hinges, a hasp and an iron pin on its chain.
-    F = lows["front"][0]
+    F = lows["front"][0]; frame = len(k.T)
     for z in (0.445, 0.765):
         strap(k, F, [(-0.335, z), (-0.25, z), (-0.12, z + 0.002), (0.02, z), (0.05, z), (0.075, z)], [0.05, 0.046, 0.036, 0.026, 0.044, 0.012], 0.007, 0.003, 0.5)
         rod(k, [F.at(-0.340, z - 0.04, 0.012), F.at(-0.340, z + 0.04, 0.012)], 0.013, 0.45, 6)
@@ -560,6 +583,7 @@ def press():
         z = 0.52 - 0.013 * q + rnd.uniform(-0.01, 0.01)
         lock(k, F.at(e, z, 0.0), F.N * 0.35 + Vector((0, 0, -1)) + F.U * rnd.uniform(-0.45, 0.3), rnd.uniform(0.07, 0.15), rnd.uniform(0.012, 0.02), F.N)
 
+    k.door |= set(range(frame, len(k.T))); frame = len(k.T)
     # Posts at the sides, bolted to sill and boxes, and the crosshead they carry.
     for x, s in ((-0.522, -1), (0.322, 1)):
         timber(k, (x, POST_Y, 0.0), (x, POST_Y, 1.945 + UPPER), 0.078, 0.088, 0.66, ns=2, nl=6, bevel=0.010)
@@ -590,6 +614,9 @@ def press():
         for name, m in (("front", 1.0), ("left", 1.2), ("back", 1.0), ("right", 0.4)):
             chips(k, walls[name][0], walls[name][1], z0, z1, int(n * m), bands, 0.002)
 
+    # Chips and rust streaks that lie on the door go with it.
+    y = LOW[1]
+    k.door |= {i for i, t in enumerate(k.T) if i >= k.walls[1] and all(abs(k.P[v][0] - CX) < DOOR[0] and DOOR[1] - 0.004 < k.P[v][2] < DOOR[2] + 0.010 and y < k.P[v][1] < y + 0.0065 for v in t)}
     fleece(k)
     pack(k, ups["left"][0], -0.285, 0.085, UP[3] + 0.012, 0.66, 0.048, 1.7)
     gear(k)
@@ -611,11 +638,11 @@ def press():
     return k
 
 
-def hidden(k, keep, reach=0.045):
+def hidden(k, keep, reach=0.045, also=()):
     """Drops the triangles nobody can see: battens' backs, buried ends, undersides on the
     grass. A triangle goes when every way out from it is blocked within a hand's breadth."""
     pts = [Vector(p) for p in k.P]
-    tree = BVHTree.FromPolygons(pts, k.T); left = []
+    tree = BVHTree.FromPolygons(pts, k.T); left = []; door = set()
     for i, tri in enumerate(k.T):
         a, b, c = (pts[v] for v in tri)
         n = (b - a).cross(c - a)
@@ -630,11 +657,29 @@ def hidden(k, keep, reach=0.045):
                 d = u * (r * math.cos(t)) + w * (r * math.sin(t)) + n * z
                 if tree.ray_cast(o, d, reach)[0] is None: return True
             return False
-        if keep[0] <= i < keep[1] or any(open_at(m.lerp(v, 0.8)) for v in (a, b, c)) or open_at(m): left.append(tri)
+        if keep[0] <= i < keep[1] or i in also or any(open_at(m.lerp(v, 0.8)) for v in (a, b, c)) or open_at(m):
+            if i in also: door.add(len(left))
+            left.append(tri)
     used = sorted({v for t in left for v in t}); at = {v: i for i, v in enumerate(used)}
     k.P, k.N, k.C = ([l[v] for v in used] for l in (k.P, k.N, k.C))
     print(f"[press] {len(k.T) - len(left)} hidden triangles dropped")
     k.T = [tuple(at[v] for v in t) for t in left]
+    return door
+
+
+def hang(k, door):
+    """Puts the door's triangles and points last, so that the game can swing them; how many points that is."""
+    on = sorted({v for i in door for v in k.T[i]}); body = [t for i, t in enumerate(k.T) if i not in door]; off = sorted({v for t in body for v in t})
+    a = {v: i for i, v in enumerate(off)}; b = {v: len(off) + i for i, v in enumerate(on)}
+    k.T = [tuple(a[v] for v in t) for t in body] + [tuple(b[v] for v in k.T[i]) for i in sorted(door)]
+    k.P, k.N, k.C = ([l[v] for v in off + on] for l in (k.P, k.N, k.C))
+    return len(on)
+
+
+def write_door(path, points, hinge):
+    """After the mesh: how many of its last points are the door, and the hinge pin's place (MeshBytes.Door reads it)."""
+    with open(path, "ab") as f: f.write(struct.pack("<iff", points, *hinge))
+    print(f"[door] {os.path.basename(path)}: {points} points, hinge at {hinge}")
 
 
 def occlude(k, rays=28, reach=0.22, depth=0.62):
@@ -673,9 +718,9 @@ def build(out):
     if os.environ.get("COUNT"): print("[press]", tally.most_common())
     lo = [min(p[a] for p in k.P) for a in range(3)]; hi = [max(p[a] for p in k.P) for a in range(3)]
     occlude(k)
-    hidden(k, k.walls)
+    points = hang(k, hidden(k, k.walls, also=k.door))
     k.P = [(p[0] + 119.25, p[1] + 51.2, p[2]) for p in k.P]
-    k.write(os.path.join(out, "Baler.bytes"), "press")
+    k.write(os.path.join(out, "Baler.bytes"), "press"); write_door(os.path.join(out, "Baler.bytes"), points, (HINGE[0] + 119.25, HINGE[1] + 51.2))
     print("[press] local bounds", [round(v, 3) for v in lo], [round(v, 3) for v in hi])
 
 

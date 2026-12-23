@@ -227,6 +227,17 @@ namespace ShearSize.Play
             Hold(p, dt, -10f);
         }
 
+        /// <summary>Walks up to a door and has it open with his left hand: the handle in the world, and how far open it is (0 to 1). He lets go as it swings past him.</summary>
+        public void Pull(Vector3 handle, float open, float dt)
+        {
+            var r = Own(0).At; var l = Own(1).At; var at = Root.InverseTransformPoint(handle);
+            float has = Mathf.SmoothStep(0f, 1f, open / 0.12f) * (1f - Mathf.SmoothStep(0f, 1f, (open - 0.45f) / 0.35f)), lean = Mathf.Lerp(16f, 38f, Mathf.Max(has, open));
+            var p = new HandRig.Pose { Shift = new Vector3(0f, -0.02f - 0.0035f * lean, -0.003f * lean), Hip = new Vector3(lean * 0.45f, 0f, 0f), Waist = new Vector3(lean * 0.35f, 0f, 0f), Ribs = new Vector3(lean * 0.2f, 14f * has, 0f) };
+            p.GripR = new Vector3(0.27f, 0.80f, 0.16f + 0.4f * l.z); p.GripL = Vector3.Lerp(new Vector3(-0.24f, 0.80f, 0.30f + 0.3f * r.z), at, has);
+            p.BarR = new Vector3(-0.35f, 0.1f, 1f); p.BarL = Vector3.Slerp(new Vector3(0.35f, 0.1f, 1f), Vector3.up, has);
+            lookYaw = Mathf.Lerp(lookYaw, 0f, 1f - Mathf.Exp(-8f * dt)); p.Look = new Vector3(4f, lookYaw, 0f); Hold(p, dt);
+        }
+
         /// <summary>What there is to look at when he waits, as bearings: the lorry, and the press.</summary>
         public float ToLorry, ToPress;
 

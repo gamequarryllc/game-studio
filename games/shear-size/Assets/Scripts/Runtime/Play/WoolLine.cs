@@ -152,6 +152,7 @@ namespace ShearSize.Play
         }
 
         int look; float landing = 1f, shut; Build lorryNow; Transform inHopper;
+        SwingDoor door; float open; bool pulls; // the press's door and how far open it is; he has hold of its handle
         /// <summary>Something covers the camp (the shop): a new baler waits until the player can see it come.</summary>
         public System.Func<bool> Hidden;
 
@@ -160,9 +161,9 @@ namespace ShearSize.Play
         /// <summary>Puts up the press of this look, in the place of the last one.</summary>
         void SetPress(int which)
         {
-            look = which;
+            look = which; door?.Turn(0f); open = 0f; pulls = false; // the next one is made from the model as it stands
             foreach (Transform t in press) { t.gameObject.SetActive(false); Destroy(t.gameObject); }
-            string name = which == 1 ? "Baler" : "Baler" + which;
+            string name = which == 1 ? "Baler" : "Baler" + which; door = SwingDoor.Of(Model(name), "Models/" + name);
             var body = Part("BalerBody", Model(name), prop, press); ramRope = null; inHopper = null;
             ram = Part("PressRam", Model(which == 1 ? "PressRam" : name + "Ram"), prop, press);
             if (which == 1)
@@ -259,7 +260,7 @@ namespace ShearSize.Play
             lorries.Clear(); dock.Clear(); moving.Clear(); spare.Clear(); slung.Clear(); slats.Clear(); riding.Clear(); tossed.Clear();
             foreach (var t in new[] { press, belt, crane, rollway, dockT }) if (t != null) Destroy(t.gameObject);
             foreach (var t in GetComponentsInChildren<Transform>()) if (t != transform && t.parent == transform && t != heap && (t.name == "Bale" || t.name == "Tossed")) Destroy(t.gameObject);
-            press = belt = crane = rollway = dockT = jib = null; held = null; job = Job.Wait; forkful = 0f; shovelling = false; thrown = -1f;
+            press = belt = crane = rollway = dockT = jib = null; held = null; job = Job.Wait; pulls = false; forkful = 0f; shovelling = false; thrown = -1f;
             if (forker != null) forker.Shown = loader.Shown = false; built = false; press0 = -1; made = 0f; lift = Lift.Rest;
             if (smoke != null) { Destroy(smoke.gameObject); Destroy(coins.gameObject); smoke = coins = null; }
             Solids.Clear(Solids.Layer.Baler);
@@ -306,12 +307,14 @@ namespace ShearSize.Play
                 made--;
                 if (dock.Count >= DockMax) continue; // it shows full: more would only be a taller wall
                 var b = NewBale(); if (hand) { InThePress(b); continue; }
-                b.T.SetPositionAndRotation(press.TransformPoint(look == 3 ? new Vector3(-0.30f + Nearer, 0.32f, 0f) : new Vector3(0f, 0.24f, 0.25f)), press.rotation);
-                Settle(b, dock.Count, 1.0f, look == 3 ? 0 : 2); // the hydraulic one's door is at the dock
+                b.T.SetPositionAndRotation(press.TransformPoint(look == 3 ? new Vector3(-0.30f + Nearer, 0.32f, 0f) : new Vector3(0f, 0.30f, 0.07f)), press.rotation);
+                if (look != 3) b.T.localScale = new Vector3(0.85f, 0.95f, Squeezed);
+                Settle(b, dock.Count, 1.0f, look == 3 ? 0 : 2); if (look != 3) b.Age = -OpensIn * 0.8f; // the hydraulic one's door is at the dock, and stands open
             }
             for (int i = moving.Count - 1; i >= 0; i--) if (Move(moving[i], dt)) moving.RemoveAt(i);
             Lorries(dt);
             if (crane != null) RunCrane(dt); else { Loader(dt); foreach (var l in lorries) Shove(l); }
+            Door(dt);
         }
 
         void ShowHeap(float dt)
@@ -364,6 +367,17 @@ namespace ShearSize.Play
             press.localScale = new Vector3(1f + 0.012f * shake, 1f - 0.02f * shake, 1f + 0.012f * shake);
             if (hit) Sound?.PlayThump(Near(press.position));
         }
+
+        /// <summary>The loader pulls it open for each bale, or the ram's next bale pushes it; when the bale is out it falls shut.</summary>
+        void Door(float dt)
+        {
+            if (door == null) return;
+            bool wide = pulls || job == Job.Haul && Vector2.Dot(end - WoolYard.Press, WoolYard.Travel) < 0.45f;
+            if (crane != null) { wide = false; foreach (var b in moving) wide |= b.Way == 2 && b.Age < 0.42f * b.Takes; }
+            open = Mathf.MoveTowards(open, wide ? 1f : 0f, dt / (wide ? OpensIn : 0.55f));
+            door.Turn(108f * (wide ? Mathf.SmoothStep(0f, 1f, open) : open * open * (3f - 2f * open)));
+        }
+        const float OpensIn = 0.36f;
 
         static readonly Vector2 BeltFrom = new Vector2(0.15f, 0.42f), BeltTo = new Vector2(2.62f, 2.02f);
 
@@ -430,11 +444,11 @@ namespace ShearSize.Play
             {
                 // Lengthwise out of the door as the ram pushes, then round on the rollers.
                 float o = Mathf.Clamp01(t / 0.35f), e = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.30f) / 0.70f));
-                var q = WoolYard.Rollway(e); if (t < 0.35f) q.y = Mathf.Lerp(0.25f, q.y, Mathf.Sqrt(o));
+                var q = WoolYard.Rollway(e); if (t < 0.35f) q.y = Mathf.Lerp(0.07f, q.y, Mathf.Sqrt(o));
                 var on = b.In.InverseTransformPoint(press.TransformPoint(new Vector3(q.x, 0f, q.y))); on.y = 0f;
-                float end = Mathf.SmoothStep(0f, 1f, (e - 0.6f) / 0.4f), up = Mathf.Lerp(0.215f, 0.17f, e);
+                float end = Mathf.SmoothStep(0f, 1f, (e - 0.6f) / 0.4f), up = Mathf.Lerp(0.30f, 0.17f, Mathf.Clamp01(e * 4f));
                 b.T.localPosition = Vector3.Lerp(on, new Vector3(b.To.x, 0f, b.To.z), end) + Vector3.up * (Mathf.Lerp(up, b.To.y, end) + (b.To.y > 0.3f ? 0.35f * Mathf.Sin(e * Mathf.PI) : 0f));
-                b.T.localRotation = Quaternion.Slerp(b.Turn, b.ToTurn, Mathf.SmoothStep(0f, 1f, e * 1.15f)); b.T.localScale = new Vector3(1f, 1f, Mathf.Lerp(0.4f, 1f, o));
+                b.T.localRotation = Quaternion.Slerp(b.Turn, b.ToTurn, Mathf.SmoothStep(0f, 1f, e * 1.15f)); b.T.localScale = new Vector3(Mathf.Lerp(0.85f, 1f, e * 4f), Mathf.Lerp(0.95f, 1f, e * 4f), Mathf.Lerp(Squeezed, 1f, o));
             }
             else
             {
@@ -732,13 +746,19 @@ namespace ShearSize.Play
         Job job; float jobAge; Bale held; Lorry onto; Vector3 heldFrom; Quaternion heldTurn; Vector2 end; float raised;
         static readonly float ReadyFaces = Farmhand.Bearing(WoolYard.Fore), IdleFaces = 20f, ToDoor = Farmhand.Bearing(-WoolYard.Travel);
         const float LiftTakes = 0.38f, TossTakes = 0.48f, LetsGo = 0.34f, InTheAir = 0.42f, Trot = 2.0f, Hauling = 1.7f, Ears = 0.34f;
-        const float BaleLong = 1.32f, Squeezed = 0.40f, Sill = 0.24f; // a bale, how much of that it is while still in the press, and how high it lies there; he has it by the ears, that far up its end
+        const float BaleLong = 1.32f, Squeezed = 0.40f, Sill = 0.36f; // a bale, how much of that it is while still in the press, and how high it lies there, on the sill of the door; he has it by the ears, that far up its end
 
         /// <summary>Pressed, and not to be seen until he hauls it out.</summary>
         void InThePress(Bale b)
         {
             b.Spot = 0; dock.Add(b); b.T.SetParent(transform, true); b.In = transform;
-            b.T.SetPositionAndRotation(On(WoolYard.Press + WoolYard.Travel * 0.08f, Sill), WoolYard.PressTurn * Quaternion.Euler(0f, 180f, 0f)); b.T.localScale = new Vector3(0.85f, 0.9f, Squeezed);
+            b.T.SetPositionAndRotation(On(WoolYard.Press + WoolYard.Travel * 0.03f, Sill), WoolYard.PressTurn * Quaternion.Euler(0f, 180f, 0f)); b.T.localScale = new Vector3(0.84f, 0.70f, Squeezed);
+        }
+
+        /// <summary>The door's handle, in the press's own axes: it goes round with the door.</summary>
+        Vector3 Handle()
+        {
+            var way = Quaternion.Euler(0f, door.Angle, 0f) * new Vector3(-0.49f, 0f, 0.05f); return new Vector3(0.34f + way.x, 0.62f, 0.327f + way.z);
         }
 
         void Take(Job next) { job = next; jobAge = 0f; }
@@ -759,12 +779,13 @@ namespace ShearSize.Play
                     loader.Free(dt, IdleFaces, job == Job.Wait);
                     break;
                 case Job.Fetch:
-                    if (loader.Go(WoolYard.Door, ToDoor, Trot, dt))
+                    pulls |= (WoolYard.Door - loader.At).magnitude < 0.5f; bool atDoor = loader.Go(WoolYard.Door, ToDoor, Trot, dt);
+                    if (atDoor && (open > 0.8f || door == null))
                     {
-                        held = dock[0]; dock.RemoveAt(0); end = WoolYard.Press - WoolYard.Travel * (BaleLong * Squeezed * 0.5f - 0.08f); raised = 0f;
+                        held = dock[0]; dock.RemoveAt(0); end = WoolYard.Press - WoolYard.Travel * (BaleLong * Squeezed * 0.5f - 0.03f); raised = 0f; pulls = false;
                         loader.Ease(0.22f); Take(Job.Haul); goto case Job.Haul;
                     }
-                    loader.Free(dt, ToDoor, false);
+                    if (pulls && door != null) loader.Pull(press.TransformPoint(Handle()), open, dt); else loader.Free(dt, ToDoor, false);
                     break;
                 case Job.Haul:
                 {
@@ -829,12 +850,13 @@ namespace ShearSize.Play
         /// <summary>The bale follows his hands by its near end; the far end stays in the press until it is all out, then drags after.</summary>
         void Tow(float dt)
         {
-            float a = loader.Heading * Mathf.Deg2Rad; var on = new Vector2(Mathf.Sin(a), Mathf.Cos(a)); float reach = Mathf.Lerp(0.45f, 0.36f, jobAge / 0.7f);
+            float a = loader.Heading * Mathf.Deg2Rad; var on = new Vector2(Mathf.Sin(a), Mathf.Cos(a)); float reach = Mathf.Lerp(0.655f, 0.36f, jobAge / 0.7f);
             var hands = loader.At + on * reach; var d = hands - end; float far = d.magnitude; d /= Mathf.Max(0.01f, far);
             if (far > BaleLong) { end = hands - d * BaleLong; far = BaleLong; }
             float grown = Mathf.InverseLerp(Squeezed, 1f, far / BaleLong); raised = Mathf.MoveTowards(raised, grown, dt * 3f);
-            Vector3 near = On(hands, Mathf.Lerp(Sill, 0.38f, raised)), back = On(end, Mathf.Lerp(Sill, 0.03f, Mathf.InverseLerp(0.6f, 1f, raised)));
-            held.T.SetPositionAndRotation((near + back) * 0.5f, Quaternion.LookRotation(back - near, Vector3.up)); held.T.localScale = new Vector3(Mathf.Lerp(0.85f, 1f, grown), Mathf.Lerp(0.9f, 1f, grown), far / BaleLong);
+            float free = Mathf.InverseLerp(0.0f, 0.30f, Vector2.Dot(end - WoolYard.Press, WoolYard.Travel)); // through the door it is no bigger than the door
+            Vector3 near = On(hands, Mathf.Lerp(Sill, 0.38f, raised)), back = On(end, Mathf.Lerp(Sill, 0.03f, free));
+            held.T.SetPositionAndRotation((near + back) * 0.5f, Quaternion.LookRotation(back - near, Vector3.up)); held.T.localScale = new Vector3(Mathf.Lerp(0.84f, 1f, free), Mathf.Lerp(0.70f, 1f, free), far / BaleLong);
             loader.Carry(loader.Root.InverseTransformPoint(near) + new Vector3(0f, Ears, Farmhand.HalfBale), Mathf.Lerp(46f, 34f, jobAge / 0.7f), dt);
         }
 
@@ -1058,6 +1080,8 @@ namespace ShearSize.Play
         /// <summary>The model of the lorry being loaded, "" for none; and which press stands here (PressLook).</summary>
         public string LorryHere => Loading?.Of.Body ?? "";
         public int PressHere => look;
+        /// <summary>Degrees the press's door stands open.</summary>
+        public float DoorOpen => door?.Angle ?? 0f;
         public bool HasBelt => belt != null;
         public bool HasCrane => crane != null;
         public IEnumerable<(Vector2 tail, Vector2 nose, int bales, bool leaving)> Where() { foreach (var l in lorries) yield return (l.Tail, l.Solid.B, l.Load.Count, l.Leaving); }
