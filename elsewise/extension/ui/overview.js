@@ -158,7 +158,27 @@ export function attention({ state, measurement, readers, now = Date.now() }) {
     const until = state.backoff?.[recent.engine];
     out.push({ tone: 'info', id: 'captcha', title: `${name} showed a bot check`, text: `Elsewise stopped right away and never tries to solve one. ${until && until > now ? `It leaves ${name} alone until ${new Date(until).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.` : 'It rested that engine for a day.'} Nothing for you to do. If ${name} asks you to prove you're not a robot too, just answer it as usual.`, at: recent.at });
   }
+  const gap = offGap({ state, now });
+  if (gap) out.push({ tone: 'info', id: 'gap', title: `Nothing ran for ${gap} days`, text: "The computer or browser was probably off, or Elsewise was paused. Missed sessions are skipped on purpose, never made up in a burst, because a sudden pile of searches looks fake. It carries on with the rest of today's plan. Nothing for you to do." });
   return out;
+}
+
+/**
+ * Whole days with no sessions before today, when that's 2 or more (a gap
+ * the user may wonder about), else 0. Only counts gaps after a day that ran.
+ */
+export function offGap({ state, now = Date.now() }) {
+  const DAY = 86400000;
+  const day = (t) => { const d = new Date(t); d.setHours(12, 0, 0, 0); return d.getTime(); };
+  const today = day(now);
+  let last = 0;
+  for (const [date, d] of Object.entries(state.daily || {})) {
+    const t = day(new Date(`${date}T12:00:00`).getTime());
+    if (d?.sessions && t < today && t > last) last = t;
+  }
+  if (!last) return 0;
+  const missed = Math.round((today - last) / DAY) - 1;
+  return missed >= 2 ? missed : 0;
 }
 
 /** Next morning at `hour` local time (for "Pause until tomorrow"). */

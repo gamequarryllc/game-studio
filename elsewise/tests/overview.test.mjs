@@ -131,3 +131,16 @@ test('badge shows for sign-in needs, and for a lost app only if it was ever conn
   assert.deepEqual(badgeItems(attention({ state: live, measurement: signedOut, readers, now }), live).map((a) => a.id), ['signin-google']);
   assert.deepEqual(badgeItems(attention({ state: live, measurement: fine, readers, now }), live), []);
 });
+
+import { offGap } from '../extension/ui/overview.js';
+
+test('off gap: counts whole missed days after a day that ran, 2 or more only', () => {
+  const now = new Date('2026-12-23T15:00:00').getTime();
+  assert.equal(offGap({ state: { daily: {} }, now }), 0);
+  assert.equal(offGap({ state: { daily: { '2026-12-22': { sessions: 3 } } }, now }), 0);
+  assert.equal(offGap({ state: { daily: { '2026-12-21': { sessions: 3 } } }, now }), 0);
+  assert.equal(offGap({ state: { daily: { '2026-12-19': { sessions: 2 }, '2026-12-23': { sessions: 1 } } }, now }), 3);
+  assert.equal(offGap({ state: { daily: { '2026-12-19': { sessions: 2 }, '2026-12-21': { sessions: 0 } } }, now }), 3);
+  const att = attention({ state: { conditions: { native: true, at: now }, daily: { '2026-12-18': { sessions: 2 } } }, measurement: {}, readers: [], now });
+  assert.equal(att.find((a) => a.id === 'gap')?.title, 'Nothing ran for 4 days');
+});
