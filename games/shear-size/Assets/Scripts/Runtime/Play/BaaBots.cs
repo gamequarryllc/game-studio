@@ -44,6 +44,7 @@ namespace ShearSize.Play
             public bool Retried, Placed;    // Placed: the model has caught up with a hop
             public float Fresh;             // seconds left of its first minute, close in front of the player
             public bool Seeks, Unplaced;    // Seeks: wants a place before the player's eyes; Unplaced: bought, and has none yet
+            public float Raise;             // sits this much higher, or the wool round its rim would stand up through it
             public float Hidden;            // how much of its landing place was covered when it was chosen
             public float Aim;               // coming down: seconds until it looks at its landing place again
             public float Wait, Up, Speed;   // coming down: seconds until it does, metres over the wool, metres a second
@@ -116,6 +117,7 @@ namespace ShearSize.Play
 
         static readonly Vector2[] Finer = { new Vector2(-0.032f, 0f), new Vector2(0.032f, 0f), new Vector2(0f, 0.033f), new Vector2(0f, -0.033f), new Vector2(-0.032f, 0.033f), new Vector2(0.032f, 0.033f), new Vector2(-0.032f, -0.033f), new Vector2(0.032f, -0.033f) };
         static float Middle(Vector2 v) => new Vector2((v.x - 0.47f) * 2.2f, v.y - 0.5f).magnitude;
+        const float TooNear = 2.6f; // metres from the eye
         const int Patience = 40, NewPatience = 14;
         readonly List<(float off, Vector2 at, Vector2 from)> spots = new List<(float, Vector2, Vector2)>(256);
         Bot seeker; int ray, way, ways, frames; float wayFrom; bool cutting, knowsBlades, anyhow, seen, refined; int finer = 99; Vector2 sight, closeTo; Vector2 blades, place, course; Stage stage;
@@ -174,10 +176,12 @@ namespace ShearSize.Play
                     return;
                 }
                 if (!met || !Fit(bot, p) || BehindVehicle(p)) return;
-                float far = along, hidden = Covered(p), off = Middle(sight) + hidden * 8f;
+                float far = along, hidden = Covered(p), off = Middle(sight) + hidden * (far < TooNear ? 6.5f : 8f);
                 off += far < 4f ? (4f - far) * 0.25f : Mathf.Max(0f, far - 6f) * 0.03f;
+                if (State.Tool < 5) off += Mathf.Max(0f, TooNear - far) * 3f; // on a steep wall rather to the side, a little of it behind something, than filling the picture
+                off += Mathf.Max(0f, 0.27f / far - Mathf.Min(sight.x, 1f - sight.x)) * 40f; // all of it within the picture's sides
                 float swathe = Economy.ToolCatalog.All[Mathf.Clamp(State.Tool, 0, Economy.ToolCatalog.All.Length - 1)].WidthMeters * 0.5f + 0.6f;
-                if (cutting) off += (State.Tool >= 5 ? 0.35f : 1.6f) * Mathf.Clamp01(1.3f - (p - blades).magnitude / (swathe + 0.4f)); // the player would shear it away: the further from the blades the better
+                if (cutting) off += (State.Tool >= 5 ? 0.35f : 3.2f) * Mathf.Clamp01(1.3f - (p - blades).magnitude / (swathe + 0.4f)); // the player would shear it away: the further from the blades the better
                 spots.Add((off, p, hidden > 0f ? sight : default));
                 return;
             }
@@ -256,7 +260,7 @@ namespace ShearSize.Play
             }
         }
 
-        void Put(Bot b) { Cut(b); b.Pos = b.Home = place; b.Dir = course; b.Placed = false; b.Turning = 0f; b.Retried = false; }
+        void Put(Bot b) { Cut(b); b.Pos = b.Home = place; b.Dir = course; b.Placed = false; b.Turning = 0f; b.Retried = false; b.Raise = Rise(place); }
 
         /// <summary>Wool to work on, no other bot there, and nothing solid: not in a horn, the head or a hoof.</summary>
         bool Fit(Bot bot, Vector2 p) => Wool(p) >= Enough && !Taken(bot, p) && !Solids.Blocked(p, 0.6f);
@@ -339,25 +343,65 @@ namespace ShearSize.Play
             return true;
         }
 
+        static readonly float[] Sides = { 0f, 1.5f, -1.5f, 3f, -3f, 5f, -5f };
+        readonly float[] paths = new float[8 * 7]; bool masked;
+        /// <summary>A new one is on its way down where, close to a steep wall, no way is clear of the HUD's panels: they had better fade.</summary>
+        public bool BehindPanels { get { if (masked) foreach (var b in bots) if (b.Falling && !b.Bounced && !b.Unplaced) return true; return false; } }
+
         /// <summary>
         /// It comes in from further off and falls toward the player, so it is in the picture nearly all the way
-        /// down. Where the sheep rises too steeply behind the landing place it falls straight.
+        /// down, and by the way on which the panels and the hand hide least of it. Where the sheep rises too
+        /// steeply behind the landing place it falls straight.
         /// </summary>
         Vector2 ComingFrom(Vector2 land)
         {
             var cam = Player.Camera; if (cam == null) return default;
-            var eye = cam.transform.position; var away = (land - new Vector2(eye.x, eye.z)).normalized;
-            var best = Vector2.zero; float top = Sight(land.x, land.y);
-            for (float far = 2f; far <= 14f; far += 2f)
+            var eye = cam.transform.position; var away = (land - new Vector2(eye.x, eye.z)).normalized; var right = cam.transform.right * 0.5f;
+            float top = Sight(land.x, land.y);
+            Vector2 From(int k) => away * (2f * (k / Sides.Length)) + new Vector2(away.y, -away.x) * Sides[k % Sides.Length];
+            for (int k = 0; k < paths.Length; k++)
             {
-                var from = away * far; bool clear = true;
-                for (float h = 1f; h > 0.05f && clear; h -= 0.1f) { var q = land + from * h; clear = top + DropFrom * h > Sight(q.x, q.y) + 0.5f; }
-                var start = new Vector3(land.x + from.x, top + DropFrom, land.y + from.y);
-                if (!clear || !Clear(eye, start)) break;
-                best = from;
-                if (cam.WorldToViewportPoint(start).y < 0.86f) break;
+                var from = From(k); float hidden = 0f;
+                for (int i = 1; i <= 6; i++)
+                {
+                    float h = i / 6f; var p = new Vector3(land.x + from.x * h, top + DropFrom * h + 0.2f, land.y + from.y * h);
+                    hidden += (Cover.Over(p) ? 1f : 0f) + (Cover.Over(p - right) ? 0.5f : 0f) + (Cover.Over(p + right) ? 0.5f : 0f);
+                }
+                paths[k] = hidden + Mathf.Abs(Sides[k % Sides.Length]) * 0.04f - 0.05f * (k / Sides.Length);
             }
-            return best;
+            for (int tries = 0; tries < 16; tries++)
+            {
+                int best = 0; for (int k = 1; k < paths.Length; k++) if (paths[k] < paths[best]) best = k;
+                masked = paths[best] >= 3f; paths[best] = float.MaxValue;
+                var from = From(best); bool clear = true;
+                for (float h = 1f; h > 0.05f && clear; h -= 0.1f) { var q = land + from * h; clear = top + DropFrom * h > Sight(q.x, q.y) + Mathf.Min(0.5f, DropFrom * h * 0.4f); }
+                for (float h = 1f; h > 0.3f && clear; h -= 0.3f) { var p = new Vector3(land.x + from.x * h, top + DropFrom * h, land.y + from.y * h); clear = Clear(eye, p) && !PastHead(eye, p); }
+                if (clear) return from;
+            }
+            return default;
+        }
+
+        /// <summary>Set once: the boxes round her head and her horns, which hide what is behind them.</summary>
+        public Bounds[] Heads = System.Array.Empty<Bounds>();
+
+        /// <summary>The line of sight goes through the head or a horn.</summary>
+        bool PastHead(Vector3 eye, Vector3 at)
+        {
+            foreach (var box in Heads)
+                for (int i = 1; i < 24; i++) { var q = Vector3.Lerp(eye, at, i / 24f); if (box.Contains(q) && Solids.Filled(q.x, q.z)) return true; }
+            return false;
+        }
+
+        /// <summary>How far the wool round a bot's rim stands over the slope it lies on.</summary>
+        float Rise(Vector2 p)
+        {
+            var n = SurfaceNormal(p); float top = Top(p), most = 0f;
+            for (int k = 0; k < 8; k++)
+            {
+                float a = k * Mathf.PI / 4f; var d = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 0.5f;
+                most = Mathf.Max(most, Top(p + d) - top + (n.x * d.x + n.z * d.y) / Mathf.Max(0.2f, n.y));
+            }
+            return Mathf.Min(most * n.y, 0.4f);
         }
 
         /// <summary>To its next patch. If the player can see that, it comes down in a small hop there, not out of nowhere.</summary>
@@ -381,6 +425,7 @@ namespace ShearSize.Play
         {
             long start = Clock();
             b.Seeks |= Wool(b.Pos) < Enough || Covered(b.Pos) >= b.Hidden + 0.15f;
+            b.Raise = Rise(b.Pos);
             Sighting += Clock() - start;
         }
 
@@ -397,11 +442,11 @@ namespace ShearSize.Play
             if (b.Up <= 0f)
             {
                 b.Up = 0f;
-                if (!b.Bounced) { b.Bounced = true; var at = new Vector3(b.Pos.x, Top(b.Pos), b.Pos.y); Puff(at); Landed?.Invoke(at); }
+                if (!b.Bounced) { b.Bounced = true; var at = new Vector3(b.Pos.x, Top(b.Pos), b.Pos.y); Puff(at, Mathf.Clamp((at - Player.Feet).magnitude / 6f, 1f, 3f)); Landed?.Invoke(at); }
                 b.Speed *= -0.3f;
                 if (b.Speed < 0.9f) { b.Falling = false; b.Idle = 0f; }
             }
-            float top = Top(b.Pos), h = b.Up / DropFrom;
+            float top = Top(b.Pos) + b.Raise, h = b.Up / DropFrom;
             var spot = b.Pos + (b.Bounced ? default : b.From) * h;
             // In the air it leans back to show its deck and lamp, not its belly, and levels out as it lands.
             var eye = Player.Camera != null ? Player.Camera.transform.position : Player.Feet;
@@ -444,13 +489,13 @@ namespace ShearSize.Play
             position = at, velocity = v, startSize = size, startLifetime = life, rotation3D = new Vector3(Random.value, Random.value, Random.value) * 360f,
         }, 1);
 
-        void Puff(Vector3 at)
+        void Puff(Vector3 at, float big = 1f)
         {
             if (spray == null) return;
             for (int i = 0; i < 34; i++)
             {
                 float a = i * Mathf.PI * 2f / 34f + Random.value * 0.3f;
-                Throw(at + new Vector3(Mathf.Cos(a), 0.1f, Mathf.Sin(a)) * 0.5f, new Vector3(Mathf.Cos(a) * (1.2f + 1.6f * Random.value), 1.4f + 2f * Random.value, Mathf.Sin(a) * (1.2f + 1.6f * Random.value)), 0.14f + 0.16f * Random.value, 0.9f + 0.6f * Random.value);
+                Throw(at + new Vector3(Mathf.Cos(a), 0.1f, Mathf.Sin(a)) * 0.5f, new Vector3(Mathf.Cos(a) * (1.2f + 1.6f * Random.value), 1.4f + 2f * Random.value, Mathf.Sin(a) * (1.2f + 1.6f * Random.value)) * Mathf.Sqrt(big), (0.14f + 0.16f * Random.value) * big, 0.9f + 0.6f * Random.value);
             }
         }
 
@@ -532,6 +577,17 @@ namespace ShearSize.Play
             while (stage < Stage.Found) Step(seeker);
             seeker = null;
             return stage == Stage.Found;
+        }
+
+        /// <summary>A new one that came down some way off, in its first seconds there: worth pointing to even in plain view.</summary>
+        public bool Arrived(out Vector3 at)
+        {
+            foreach (var b in bots)
+            {
+                at = b.Root.position;
+                if (b.Fresh > FreshFor - 4f && !b.Unplaced && (!b.Falling || b.Bounced) && b.Root.gameObject.activeSelf && (at - Player.Feet).sqrMagnitude > 64f) return true;
+            }
+            at = default; return false;
         }
 
         /// <summary>For the pointer at the screen's edge or over the spot: the nearest bot, unless one can be seen already.</summary>
@@ -730,6 +786,7 @@ namespace ShearSize.Play
                 var aside = GivesWay(b) * dt;
                 if (aside != Vector2.zero && !Solids.Blocked(b.Pos + aside, 0.6f)) { b.Pos += aside; if (b.Turning <= 0f) b.Uncut += aside.magnitude; } // and shears what it slides over
                 float ground = SheepShape.Skin(b.Pos.x, b.Pos.y) + Field.WoolDepthAnywhere(b.Pos.x, b.Pos.y);
+                b.Raise = Mathf.Max(0f, b.Raise - 0.15f * dt); ground += b.Raise; // eats its way down into it
                 ground += Breathing.Lift(b.Pos.x, ground, b.Pos.y); // rides on the breathing flank
                 var pos = new Vector3(b.Pos.x, ground, b.Pos.y);
                 b.Root.position = Vector3.Lerp(b.Root.position, pos, b.Placed ? Mathf.Clamp01(dt * 10f) : 1f);

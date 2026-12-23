@@ -53,7 +53,8 @@ Shader "ShearSize/Bot"
                 o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 // The lamp never gets smaller than a few pixels, so it can be found from across the sheep.
-                if (v.color.a < 0.02) o.positionWS += normalize(o.normalWS) * 0.003 * distance(o.positionWS, _WorldSpaceCameraPos);
+                // Close by it is a good deal smaller, or on a steep wall, where the antenna leans at the player, it is a ball in their face.
+                if (v.color.a < 0.02) { float far = distance(o.positionWS, _WorldSpaceCameraPos); o.positionWS += normalize(o.normalWS) * (0.003 * far - 0.034 * (1.0 - smoothstep(1.5, 5.0, far))); }
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.positionOS = v.positionOS.xyz;
                 o.color = v.color;
@@ -68,7 +69,7 @@ Shader "ShearSize/Bot"
                 if (a < 0.02)
                 {
                     float blink = smoothstep(0.35, 0.8, sin(_Time.y * 5.2));
-                    return half4(base * lerp(0.7, 7.0, blink), 1);
+                    return half4(base * lerp(0.7, lerp(2.0, 7.0, smoothstep(1.5, 6.0, distance(i.positionWS, _WorldSpaceCameraPos))), blink), 1);
                 }
                 if (a < 0.1) return half4(base * (0.5 + 1.5 * saturate(dot(normalize(i.normalWS), normalize(_WorldSpaceCameraPos - i.positionWS)))), 1);
 

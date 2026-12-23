@@ -129,13 +129,14 @@ namespace ShearSize.Tests
                     yield return Buy(x, z, yaw, pitch, tool);
                     int landed = 0; var beep = game.Bots.Landed; Vector3 spot = default; float wool = 0f;
                     game.Bots.Landed = p => { landed++; beep(p); spot = p; wool = world.Field.WoolDepthAnywhere(p.x, p.z); };
-                    int took = 0; bool fell = false, marked = false, look = tool == 3 && wide; float shows = -1f, covered = 1f;
+                    int took = 0; bool fell = false, marked = false, look = tool == 3 && wide; float shows = -1f, covered = 1f; int inAir = 0, inOpen = 0;
                     // A second on; longer if it is hidden or has driven off by then: the marker comes a second and a half later.
                     bool Gone() { var b = Bot(); if (b == null) return false; var a = world.Camera.WorldToViewportPoint(b.position); return a.z < 0f || a.x < 0f || a.x > 1f || a.y < 0f || a.y > 1f; }
                     for (int i = 0, after = 0; i < 400 && (after < 30 || !marked && after < 90 && (shows < 0.85f || Gone())); i++, after += landed)
                     {
                         yield return null;
                         if (landed == 1 && covered == 1f) { covered = PanelShare(spot); shows = Shows(); if (!look) Picture($"land-{name}"); else Picture($"landing-{at}-3-landed"); }
+                        if (landed == 0 && Bot() is Transform air && world.Camera.WorldToViewportPoint(air.position) is var up && up.z > 0f && up.x > 0f && up.x < 1f && up.y > 0f && up.y < 1f) { inAir++; if (PanelShare(air.position) < 0.3f) inOpen++; }
                         marked |= landed > 0 && marker.activeSelf; if (landed == 0) took = i;
                         if (!look) continue;
                         if (i == 8) Picture($"landing-{at}-1-bought");
@@ -144,7 +145,7 @@ namespace ShearSize.Tests
                     }
                     game.Bots.Landed = beep;
                     bool seen = Look("then", out var line); var v = world.Camera.WorldToViewportPoint(spot + Vector3.up * 0.2f);
-                    Debug.Log($"[sight] {name}: landed after {took} frames at {v.x:F2}, {v.y:F2} of the picture, {v.z:F1} m off, on {wool * 100f:F0} cm of wool, {(shows < 0f ? "not looked at" : $"{shows * 100f:F0}% of it clear of the hand and the panels")}, {covered * 100f:F0}% behind panels{(marked ? ", marker on" : "")}. {line}");
+                    Debug.Log($"[sight] {name}: landed after {took} frames at {v.x:F2}, {v.y:F2} of the picture, {v.z:F1} m off, on {wool * 100f:F0} cm of wool, {(shows < 0f ? "not looked at" : $"{shows * 100f:F0}% of it clear of the hand and the panels")}, {covered * 100f:F0}% behind panels, {inOpen} of {inAir} frames of its fall clear of them{(marked ? ", marker on" : "")}. {line}");
                     all++; if (shows < 0f ? covered < 0.05f : shows >= 0.8f) open++;
                     if (landed != 1) wrong.Add($"{name}: {landed} landings");
                     if (took > 60) wrong.Add($"{name}: {took} frames before it is down"); // two seconds
