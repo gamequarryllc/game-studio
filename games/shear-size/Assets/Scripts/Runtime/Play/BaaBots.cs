@@ -350,6 +350,7 @@ namespace ShearSize.Play
         bool Heading(Bot bot, Vector2 p, Vector2 home, out Vector2 dir)
         {
             int best = 0; dir = bot.Dir;
+            bool seen = bot.Fresh > 0f && Shows(p, 0f, out _, 0.35f); // a new one stays in the picture, if there is wool in it
             float from = (float)bot.Rng.NextDouble() * Mathf.PI * 2f;
             for (int k = 0; k < 8 && best < 4; k++)
             {
@@ -359,7 +360,7 @@ namespace ShearSize.Play
                 while (run < 4)
                 {
                     var q = p + d * (Feeler * (run + 1));
-                    if ((q - home).sqrMagnitude > bot.Radius * bot.Radius || Wool(q) < Enough || bot.Fresh > 0f && run < 2 && !Shows(q, 0.04f, out _, 0.35f)) break;
+                    if ((q - home).sqrMagnitude > bot.Radius * bot.Radius || Wool(q) < Enough || seen && run < 2 && !Shows(q, 0.04f, out _, 0.35f)) break;
                     run++;
                 }
                 if (run > best) { best = run; dir = d; }
