@@ -216,7 +216,7 @@ float3 FleeceLit(float3 albedo, float3 n, float3 V, float3 lightDir, float3 ligh
 // the far body alike. Textures: tools/blender/shornskin.py; the form is baked by WorldBuilder.
 TEXTURE2D(_ShornSkin); SAMPLER(sampler_ShornSkin);    // RG slope, B how much the stubble hides, A tone
 TEXTURE2D(_ShornBroad); SAMPLER(sampler_ShornBroad);  // RG slope, B how pink, A which way the stubble lies
-TEXTURE2D(_ShornForm);                                // RG slope of the form, B open to the light, A the broad tracks
+TEXTURE2D(_ShornForm);                                // RG slope of the form, B open to the light, A how it is dappled
 float4 _ShornFormRect; // x0, z0, 1/width, 1/depth
 #define SHORN_TILE 0.7
 #define SHORN_BROAD 11.0
@@ -241,15 +241,22 @@ Shorn ShornSkin(float3 p, float3 dx, float3 dy, float3 w, float3 n, float3 V, fl
     }
     float4 form = SAMPLE_TEXTURE2D_LOD(_ShornForm, sampler_LinearClamp, (p.xz - _ShornFormRect.xy) * _ShornFormRect.zw, 0);
     FleeceDetail hair; hair.slope = 0.0; hair.height = SHORN_COVER; hair.tone = 0.0;
-    float fine = 1.0 - smoothstep(5.0, 13.0, dist); // further off its rows are a weave, like canvas
+    float fine = 1.0 - smoothstep(7.0, 14.0, dist); // further off its rows are a weave, like canvas
     [branch] if (fine > 0.0)
     {
-        hair = FleecePlanes(TEXTURE2D_ARGS(_ShornSkin, sampler_ShornSkin), q, dx, dy, w, SHORN_TILE, 5.0);
+        // Swelling with distance, as the locks do, so it is still stubble from 8 m and never a grain of sand.
+        float grown = smoothstep(2.5, 4.5, dist);
+        [branch] if (grown < 1.0) hair = FleecePlanes(TEXTURE2D_ARGS(_ShornSkin, sampler_ShornSkin), q, dx, dy, w, SHORN_TILE, 5.0);
+        [branch] if (grown > 0.0)
+        {
+            FleeceDetail big = FleecePlanes(TEXTURE2D_ARGS(_ShornSkin, sampler_ShornSkin), q + 0.31, dx, dy, w, SHORN_TILE * 2.1, 5.0);
+            hair.slope = lerp(hair.slope, big.slope, grown); hair.height = lerp(hair.height, big.height, grown); hair.tone = lerp(hair.tone, big.tone, grown);
+        }
         hair.height = lerp(SHORN_COVER, hair.height, fine);
     }
     Shorn s;
     s.stubble = hair.height;
-    float pink = saturate(far.height);
+    float dapple = form.a * 2.0 - 1.0, pink = saturate(far.height + 0.34 * dapple);
     float3 skin = lerp(SHORN_PINK, SHORN_FLUSH, pink * pink);
     // From afar she has to read as an animal: the bones and muscles stand out more, and more of the pink shows through.
     float afar = smoothstep(12.0, 45.0, dist), up = 0.90 + (form.b - 0.90) * lerp(1.0, 1.45, afar);
@@ -258,9 +265,10 @@ Shorn ShornSkin(float3 p, float3 dx, float3 dy, float3 w, float3 n, float3 V, fl
     s.albedo *= lerp(float3(0.84, 0.70, 0.71), 1.0, smoothstep(0.20, 0.88, up));
     // The relief is of heights over the ground, so on a steep side it leans the skin less, though the ribs still show there.
     float2 lean = (form.rg - 0.5) * SHORN_STEEP * lerp(n.y, 1.0, 0.45 * afar) * lerp(1.0, 1.6, afar);
-    s.slope = far.slope * 0.85 + hair.slope * 0.45 * fine + float3(lean.x, 0.0, lean.y);
+    s.slope = far.slope * 0.85 + hair.slope * 0.60 * fine + float3(lean.x, 0.0, lean.y);
     float turned = 0.6 + 0.4 * abs(V.x + L.x); // stubble lying toward you is darker than stubble lying away
-    s.open = lerp(1.0, lerp(0.80, 1.08, hair.height), fine) * (0.30 + 0.78 * max(up, 0.0)) * (1.0 + turned * (0.125 * far.tone + 0.075 * combed * (form.a * 2.0 - 1.0)));
+    s.albedo *= 1.0 + min(dapple, 0.0) * float3(0.10, 0.085, 0.07); // where it is not flushed it is greyer
+    s.open = lerp(1.0, lerp(0.80, 1.08, hair.height), fine) * (0.30 + 0.78 * max(up, 0.0)) * (1.0 + turned * 0.15 * far.tone);
     return s;
 }
 

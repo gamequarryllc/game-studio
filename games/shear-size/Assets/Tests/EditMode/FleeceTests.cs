@@ -60,7 +60,7 @@ namespace ShearSize.Tests
             {
                 if (SheepShape.Skin(x, z) <= 0.1f) continue;
                 float here = SkinForm.Relief(x, z), dx = SkinForm.Relief(x + 0.5f, z) - SkinForm.Relief(x - 0.5f, z), dz = SkinForm.Relief(x, z + 0.5f) - SkinForm.Relief(x, z - 0.5f);
-                Assert.Less(Mathf.Abs(here), 4f, $"at {x}, {z}"); Assert.LessOrEqual(Mathf.Abs(SkinForm.Track(x, z)), 1f);
+                Assert.Less(Mathf.Abs(here), 4f, $"at {x}, {z}"); Assert.LessOrEqual(Mathf.Abs(SkinForm.Mottle(x, z)), 1f); Assert.Less(Mathf.Abs(SkinForm.Fine(x, z)), 0.6f, $"at {x}, {z}");
                 all++; float slope = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)); if (slope > SkinForm.Steepest) steep++;
                 if (Mathf.Abs(z) < 4f && Mathf.Abs(x) < 40f) back = Mathf.Max(back, slope);
                 if (Mathf.Abs(z - 32f) < 6f && x > 0f && x < 30f) flank = Mathf.Max(flank, slope);
