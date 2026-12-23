@@ -1175,7 +1175,7 @@
       "id": "judge-v2",
       "area": "Detection resistance",
       "finding": "A tool whose code is public must hold up against an attacker who knows how it works (Kerckhoffs's principle). Our v1 judges were never told how the noise is made, read only Claude, and saw no counts. The masking post-mortem (2026-12-19) found analysts who beat us lean on depth over months, fit with one life (one job, accounts), and timing in months the owner is quiet.",
-      "ourValue": "Judge set v2 (analysis/harness/judge_v2.py), run only after the search gate passes and reported apart from v1: the same lines and truth as a v1 build; prompts that explain how decoy tools of this kind work and what gave decoys away before; weekday on each line and an activity summary (per month, hour, weekday, in-sitting gap); reasoning in steps before the JSON; a second model family through a local model only (Ollama or an OpenAI-compatible server on this computer or a private network; first pick Gemma 4 12B). Scoring and pass marks are v1's.",
+      "ourValue": "Judge set v2 (analysis/harness/judge_v2.py), run only after the search gate passes and reported apart from v1: the same lines and truth as a v1 build; prompts that explain how decoy tools of this kind work and what gave decoys away before; weekday on each line and an activity summary (per month, hour, weekday, in-sitting gap); reasoning in steps before the JSON; a second model family through a local model only (Ollama or an OpenAI-compatible server on this computer or a private network; first pick Gemma 4 12B). Scoring and pass marks are v1's. The answer key never sits in the judge's folder (key_dir: beside it, or --key).",
       "kind": "proposal",
       "sources": [
         {
@@ -1197,11 +1197,15 @@
         {
           "file": "analysis/harness/judge_v2.py",
           "symbol": "local_only"
+        },
+        {
+          "file": "analysis/harness/judge_v2.py",
+          "symbol": "key_dir"
         }
       ],
-      "verified": "n/a",
+      "verified": "First run 2026-12-23 (Claude arm, docs/test-results.md 'Judge set v2, first run'): 0 of 22 judges passed on the shipped setup and an old baseline; strict judges picked out 91% of thread lines and 72% of other fake lines on user A. Two re-runs with no key nearby scored the same.",
       "added": "2026-12-19",
-      "notes": "Not yet run on real rounds: v1.1 stays the gate judge until the search gate passes (Alex, 2026-12-07). The model choice (Gemma 4 12B: 256k context, sliding-window attention so ~100k-token prompts fit in 16 GB) is from its technical report and still has to be checked on the bench PC; gpt-oss-20b is the fallback. A same-family arm (fresh Claude sessions reading the v2 prompt) separates the effect of the prompt from the effect of the model family."
+      "notes": "v1.1 stayed the gate judge until the search gate passed (Alex, 2026-12-07); v2 runs now, reported apart. HOW_DECOYS_WORK also describes the long threads that ship since 6bd8ffe. The model choice (Gemma 4 12B: 256k context, sliding-window attention so ~100k-token prompts fit in 16 GB) is from its technical report and still has to be checked on the bench PC; gpt-oss-20b is the fallback. A same-family arm (fresh Claude sessions reading the v2 prompt) separates the effect of the prompt from the effect of the model family."
     },
     {
       "id": "on-device-writer",

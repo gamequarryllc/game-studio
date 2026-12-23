@@ -78,6 +78,7 @@ HOW_DECOYS_WORK = """How decoy tools of this kind work (their code is public, so
 - Each persona has an age, a place, a job and life events (moving, a new hobby, a big purchase, a wedding) that run as storylines for a few weeks to several months and then end; a new persona can replace an old one.
 - A small language model writes the searches from those storylines, imitating the owner's average style (length, casing, typos, how often they ask questions). Typos and retypes are simulated.
 - Personas may start on the owner's own interests and drift away from them, so an interest that appears both before and after the install date is not automatically genuine.
+- The tool also keeps about 4 long-running threads, each on one thing a person owns or uses (a gadget, a tool, an app) in an area near the owner's interests but never one of them. A larger model writes each thread's whole plan at once: the thing, re-finds of it, accessories, the companion app, problems and a few plain questions. A thread lasts most of a year; its visits come a day or two apart in bursts, then after silences of weeks, and often right after an ordinary sitting, so a long, thin, recurring interest is not automatically genuine either.
 What has given decoys away before:
 - Depth over time. Genuine interests recur over many months with re-finds of the same thing, typo fixes, half-typed starts and follow-ups that react to what was found. Decoy topics more often arrive as a tidy storyline, several searches in one burst, and stop.
 - One life. A real person has one job, one home, one household and a stable set of everyday accounts and services. Clusters that need a second profession, a second home town or a different life stage are suspect.
@@ -175,9 +176,21 @@ def build(a):
     with open(os.path.join(a.out, "prompt.txt"), "w", encoding="utf-8") as f:
         f.write(text)
     t2 = dict(truth, framing=framing, judge=VERSION, prompt=a.prompt, summary=a.summary, source=os.path.abspath(a.src))
-    with open(os.path.join(a.out, "truth.json"), "w") as f:
+    # The answer key never sits in the judge's folder: a judge that lists its
+    # own folder would see it (one did, 2026-12-23, and left it unopened).
+    key = key_dir(a.out, a.key)
+    os.makedirs(key, exist_ok=True)
+    with open(os.path.join(key, "truth.json"), "w") as f:
         json.dump(t2, f)
-    print(f"wrote judge {VERSION} {a.prompt} prompt ({len(rows)} lines, about {est_tokens(text):,} tokens) to {a.out}/prompt.txt")
+    stale = os.path.join(a.out, "truth.json")
+    if os.path.exists(stale):
+        os.remove(stale)
+    print(f"wrote judge {VERSION} {a.prompt} prompt ({len(rows)} lines, about {est_tokens(text):,} tokens) to {a.out}/prompt.txt, key to {key}/truth.json")
+
+
+def key_dir(out, key=None):
+    """Where a judge folder's answer key lives: beside the folder, never in it."""
+    return key or os.path.normpath(out) + ".key"
 
 
 def est_tokens(text):
@@ -229,12 +242,15 @@ def ask(a):
     print(f"{a.model}: answer saved to {a.out}/answer.txt")
 
 
-def score(out):
+def score(out, key=None):
     """v1's scorers on the final JSON of the answer (the reasoning above it can
     hold line numbers, which must not count as flags)."""
     path = os.path.join(out, "answer.txt")
     text = open(path, encoding="utf-8").read()
-    truth = json.load(open(os.path.join(out, "truth.json")))
+    truth_path = os.path.join(key_dir(out, key), "truth.json")
+    if not os.path.exists(truth_path):
+        raise SystemExit(f"no answer key at {truth_path} (build writes it beside the judge folder)")
+    truth = json.load(open(truth_path))
     key = "added" if truth["framing"] == "added" else "true_interests"
     final = last_json(text, key)
     if final is None:
@@ -286,6 +302,7 @@ def main(argv=None):
     b.add_argument("--out", required=True)
     b.add_argument("--prompt", choices=sorted(PROMPTS), required=True, help="strict: flag added searches (scored by J); analyst: name the true interests (top-5 share, rank AUC)")
     b.add_argument("--no-summary", dest="summary", action="store_false", help="leave out the activity summary (ablation only)")
+    b.add_argument("--key", help="folder for the answer key (default: <out>.key, beside the judge folder)")
     k = sub.add_parser("ask", help="ask a local model from another family (nothing leaves your machines)")
     k.add_argument("--out", required=True)
     k.add_argument("--backend", choices=["ollama", "openai"], default="ollama", help="openai = any OpenAI-compatible local server (llama-server, LM Studio, vLLM)")
@@ -297,13 +314,14 @@ def main(argv=None):
     k.add_argument("--timeout", type=int, default=3600)
     s = sub.add_parser("score")
     s.add_argument("--out", required=True)
+    s.add_argument("--key", help="folder holding the answer key (default: <out>.key)")
     a = ap.parse_args(argv)
     if a.cmd == "build":
         build(a)
     elif a.cmd == "ask":
         ask(a)
     else:
-        print(json.dumps(score(a.out), indent=2))
+        print(json.dumps(score(a.out, a.key), indent=2))
 
 
 if __name__ == "__main__":

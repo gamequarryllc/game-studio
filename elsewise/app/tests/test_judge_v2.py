@@ -36,7 +36,9 @@ def test_v2_keeps_v1_lines_and_truth(tmp_path):
     src = v1_folder(tmp_path, "added")
     out = tmp_path / "v2"
     v2.main(["build", "--from", str(src), "--out", str(out), "--prompt", "strict"])
-    t1, t2 = json.loads((src / "truth.json").read_text()), json.loads((out / "truth.json").read_text())
+    # The answer key sits beside the judge folder, never in it.
+    assert sorted(f.name for f in out.iterdir()) == ["prompt.txt"]
+    t1, t2 = json.loads((src / "truth.json").read_text()), json.loads((tmp_path / "v2.key" / "truth.json").read_text())
     assert t2["noise_lines"] == t1["noise_lines"] and t2["n_lines"] == t1["n_lines"]
     assert t2["judge"] == "v2" and t2["framing"] == "added"
     p1 = [l.split("  ", 1)[1] for l in (src / "prompt.txt").read_text().splitlines() if v2.LINE.match(l)]
@@ -84,6 +86,17 @@ def test_no_answer_is_recorded_not_guessed(tmp_path):
     v2.main(["build", "--from", str(src), "--out", str(out), "--prompt", "strict"])
     (out / "answer.txt").write_text("I can't help with that. Lines 3, 4, 5.")
     assert v2.score(str(out))["gate"] == "NO ANSWER"
+
+
+def test_key_folder_option_and_missing_key(tmp_path):
+    src = v1_folder(tmp_path, "added")
+    out, key = tmp_path / "v2", tmp_path / "keys" / "k1"
+    v2.main(["build", "--from", str(src), "--out", str(out), "--prompt", "strict", "--key", str(key)])
+    assert (key / "truth.json").exists() and not (out / "truth.json").exists()
+    (out / "answer.txt").write_text(json.dumps({"added": [1]}))
+    assert v2.score(str(out), str(key))["judge"] == "v2"
+    with pytest.raises(SystemExit, match="no answer key"):
+        v2.score(str(out))
 
 
 def test_endpoints_must_be_local():

@@ -1154,3 +1154,29 @@ What changed: nothing in the setup. As round 84, for user B: base sittings writt
 - Sensitivity check 6 of 8, label check 7 of 8; a thread item was in the analysts' top five in 8 of 8 answers.
 - Judged: 16 prompts; no judge was stopped by the safety filter.
 - Decision: user B holds on all-new writes. Freeze v6 over both repeats: user A hides 12 of 16 and masks 13 of 16, user B hides 16 of 16 and masks 12 of 16; both users together hide 28 of 32 (88%) and mask 25 of 32 (78%), against the gate's three in four and 55%. Each user passed on two independent write sets with fresh judges, so the setup ships exactly as judged (why.md 42). User A's hiding sits right at the line (6 of 8 in each repeat), so it is the number to watch.
+
+### Judge set v2, first run (2026-12-23, Claude arm only, judges at this commit): the shipped setup and an old baseline against an informed analyst
+What changed: no Elsewise code. The same mixed histories as rounds 84 and 85 (the shipped setup, 6bd8ffe) and round 54's baseline (no threads), re-judged with judge set v2 (analysis/harness/judge_v2.py). Those judges are told how decoy tools of this kind work, including the long threads that ship now. They also get the weekday of every line and an activity summary (searches per month, per hour, per weekday). v2 results are reported here and never mixed with v1. The second-family arm (a local model on another machine) did not run.
+
+| v2 judges | Judges | Pass | Strict mean J | Analyst core | Analyst AUC |
+|---|---|---|---|---|---|
+| shipped setup, user A (round 84, all draws) | 16 | 0 | 0.70 | 75% | 0.61 |
+| shipped setup, user B (round 85, draw 3) | 4 | 0 | 0.66 | 90% | 0.77 |
+| old baseline, user A (round 54, draw 3) | 2 | 0 | 0.69 | 60% | 0.60 |
+
+- Strict judges picked out 221 of 243 thread lines (91%) and 794 of 1,108 other fake lines (72%) on user A, and all 74 thread lines on user B's draw. v1 strict judges picked out 45 of 263 and 27 of 289 thread lines on the same histories.
+- Owner lines wrongly flagged: 0-19% per judge. The judges are precise, not just suspicious.
+- What they key on, from their reasoning and checked against the lines:
+  - Fake volume stays steady through months in which the owner barely searches, so those months read as all fake.
+  - Fake searches fall at night far more often than the owner's.
+  - Threads become easy to spot once the judge knows their shape (re-finds, accessories, app, problems).
+  - Personas add up to "a second life": another job, a wedding, a house hunt, a new dog.
+  - Fake lines carry model numbers more often than the owner's.
+- Check for a leak: until this run, the v2 builder wrote the answer key into the judge's folder. One judge listed its folder and saw the key's file name (it did not open it). Every key now lives outside the judge folders, the builder writes it beside the folder (--key), and scoring reads it from there. Two judges re-run with no key anywhere near them scored the same (J 0.87 against 0.91; core 80% against 100%).
+- Judged: 24 prompts (22 scored and 2 re-runs). No judge was stopped by the safety filter. The other 42 built v2 prompts (user B draws 5-9 and the two baselines) were not run: every judge so far failed, so they would not change the decision.
+- Decision: the shipped setup stays, since it is no worse than the baseline against v2 and better against v1. Hiding from an analyst who already suspects Elsewise is the next target. Planned, one switch at a time and judged with v2:
+  - The daily budget follows the owner's recent activity, so quiet months stay quiet.
+  - Fake hours follow the owner's search hours more closely.
+  - Personas fit one life.
+  - Fewer model codes.
+  - Volume can never be fully hidden, because added searches always add volume.
