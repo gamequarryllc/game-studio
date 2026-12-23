@@ -63,7 +63,7 @@ namespace ShearSize.UI
             title.text = "PAUSED";
             Style.Button("Close", panel, new Vector2(1, 1), new Vector2(-50, -32), new Vector2(44, 44), "X", new Color(1, 1, 1, 0.12f), Close, 20);
 
-            const float L = 28, R = 346, Top = -76, Line = 46;
+            const float L = 28, R = 346, Top = -78, Line = 46;
             sound = Row(panel, "SOUND", L, Top, () => { SoundOn = !SoundOn; Refresh(); });
             music = Row(panel, "MUSIC", L, Top - Line, () => { MusicOn = !MusicOn; Refresh(); });
             haptics = Row(panel, "HAPTICS", L, Top - 2 * Line, () => { HapticsOn = !HapticsOn; Refresh(); });
