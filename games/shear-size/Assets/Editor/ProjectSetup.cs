@@ -190,6 +190,8 @@ namespace ShearSize.EditorTools
             ShaderMaterial("HeadFuzz", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/HeadFuzz.shader"));
             ShaderMaterial("ChinGrass", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/ChinGrass.shader"));
             FleeceTexture("FaceHair", TextureWrapMode.Repeat); FleeceTexture("FaceFuzz", TextureWrapMode.Clamp);
+            FleeceTexture("HornGrain", TextureWrapMode.Repeat);
+            ShaderMaterial("Horn", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Horn.shader")).SetTexture("_Grain", AssetDatabase.LoadAssetAtPath<Texture2D>(ResDir + "/Textures/HornGrain.png"));
             // Walls, rocks and timber on the land, and everything there that has leaves (World/Scenery.cs).
             ShaderMaterial("Scenery", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Scenery.shader"));
             ShaderMaterial("Leaves", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Leaves.shader")).SetTexture("_Sheet", CutOutSheet("Leaves", true));

@@ -32,6 +32,18 @@ namespace ShearSize.World
             var mesh = new Mesh { name = resource, indexFormat = nv > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
             mesh.vertices = pos; mesh.normals = nrm; mesh.colors32 = col;
             mesh.SetTriangles(idx, 0);
+            o += ni * 4;
+            if (o < b.Length)
+            {
+                // Some models (horns.py) carry on with a texture coordinate and a direction along the surface per vertex.
+                var uv = new Vector2[nv]; var along = new Vector4[nv];
+                for (int i = 0; i < nv; i++, o += 20)
+                {
+                    uv[i] = new Vector2(BitConverter.ToSingle(b, o), BitConverter.ToSingle(b, o + 4));
+                    along[i] = new Vector4(BitConverter.ToSingle(b, o + 8), BitConverter.ToSingle(b, o + 12), BitConverter.ToSingle(b, o + 16), 1f);
+                }
+                mesh.uv = uv; mesh.tangents = along;
+            }
             mesh.RecalculateBounds();
             return mesh;
         }
