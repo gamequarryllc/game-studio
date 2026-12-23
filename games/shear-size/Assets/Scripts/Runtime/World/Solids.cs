@@ -16,6 +16,9 @@ namespace ShearSize.World
         /// <summary>Who marked a square, so a building that goes takes only its own marks away.</summary>
         public enum Layer : byte { Fixed = 1, Baler = 2, Carding = 4, Spinning = 8, Loom = 16, Knitting = 32 }
 
+        /// <summary>Filled squares count as discs, so a slanting fence is not a staircase.</summary>
+        const float Disc = Cell * 0.62f;
+
         static byte[] filled;
 
         /// <summary>A sheep of the flock: a capsule from A to B. Its owner moves it.</summary>
@@ -131,6 +134,45 @@ namespace ShearSize.World
             }
         }
 
+        /// <summary>
+        /// Closes the hollows inside what is marked here (a horn is a pipe, and only its wall is marked): wherever
+        /// a walker of this radius could stand but could not have walked in from outside becomes solid. The number of squares closed.
+        /// </summary>
+        public static int CloseHollows(Bounds box, float radius)
+        {
+            if (filled == null) return 0;
+            const int margin = 5;
+            int i0 = Mathf.Max(0, Mathf.FloorToInt((box.min.x - X0) / Cell) - margin), i1 = Mathf.Min(W - 1, Mathf.FloorToInt((box.max.x - X0) / Cell) + margin);
+            int j0 = Mathf.Max(0, Mathf.FloorToInt((box.min.z - Z0) / Cell) - margin), j1 = Mathf.Min(D - 1, Mathf.FloorToInt((box.max.z - Z0) / Cell) + margin);
+            int w = i1 - i0 + 1, d = j1 - j0 + 1;
+            if (w < 3 || d < 3) return 0;
+            // 0: room to stand, 1: too near something, 2: reached from outside.
+            var state = new byte[w * d]; float need = (radius + Disc) / Cell; int reach = Mathf.CeilToInt(need);
+            for (int j = j0; j <= j1; j++)
+            for (int i = i0; i <= i1; i++)
+            {
+                if (filled[j * W + i] == 0) continue;
+                for (int dj = -reach; dj <= reach; dj++)
+                for (int di = -reach; di <= reach; di++)
+                {
+                    int a = i + di - i0, b = j + dj - j0;
+                    if (a >= 0 && b >= 0 && a < w && b < d && di * di + dj * dj < need * need) state[b * w + a] = 1;
+                }
+            }
+            var open = new Stack<int>();
+            void Reach(int k) { if (state[k] == 0) { state[k] = 2; open.Push(k); } }
+            for (int a = 0; a < w; a++) { Reach(a); Reach((d - 1) * w + a); }
+            for (int b = 0; b < d; b++) { Reach(b * w); Reach(b * w + w - 1); }
+            while (open.Count > 0)
+            {
+                int k = open.Pop(), a = k % w, b = k / w;
+                if (a > 0) Reach(k - 1); if (a < w - 1) Reach(k + 1); if (b > 0) Reach(k - w); if (b < d - 1) Reach(k + w);
+            }
+            int closed = 0;
+            for (int k = 0; k < state.Length; k++) if (state[k] == 0) { filled[(k / w + j0) * W + k % w + i0] |= (byte)Layer.Fixed; closed++; }
+            return closed;
+        }
+
         static float Turn(Vector2 a, Vector2 b, Vector2 c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 
         public static void Add(GameObject go, Layer layer = Layer.Fixed)
@@ -199,9 +241,7 @@ namespace ShearSize.World
         static Vector2 FromSquares(Vector2 p, float radius)
         {
             if (filled == null) return p;
-            // Filled squares count as discs, so a slanting fence is not a staircase.
-            const float disc = Cell * 0.62f;
-            float need = radius + disc, best = need * need; Vector2 near = default; bool hit = false;
+            float need = radius + Disc, best = need * need; Vector2 near = default; bool hit = false;
             int i0 = Mathf.FloorToInt((p.x - need - X0) / Cell), i1 = Mathf.FloorToInt((p.x + need - X0) / Cell);
             int j0 = Mathf.FloorToInt((p.y - need - Z0) / Cell), j1 = Mathf.FloorToInt((p.y + need - Z0) / Cell);
             if (i0 < 0 || j0 < 0 || i1 >= W || j1 >= D) return p;

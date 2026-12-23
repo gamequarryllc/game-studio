@@ -122,6 +122,8 @@ namespace ShearSize.Play
             var d = now - was; float into = Vector2.Dot(d, up);
             if (into <= 0f) return was;
             var slid = was + d - up * into;
+            // Along the wool, but not into the fence or horn beside it: once inside its wall you would be put out on the far side.
+            slid = Solids.Move(was, slid, Radius);
             return TooHigh(slid) <= here ? slid : was;
         }
 
