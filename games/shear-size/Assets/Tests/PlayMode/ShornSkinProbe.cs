@@ -57,6 +57,42 @@ namespace ShearSize.Tests
             log.Add($"{name}: flicker {sum / n:F2} of 255, frame {times[times.Count / 2]:F1} ms, best {times[0]:F1}");
         }
 
+        /// <summary>A fresh cut must read at once: passes of the clippers and of the hedge trimmer in deep fleece, from standing height and from 10 to 20 m.</summary>
+        [UnityTest, Explicit, Timeout(900000)]
+        public IEnumerator FreshCutsInPictures()
+        {
+            dir = System.Environment.GetEnvironmentVariable("SHOTS_DIR");
+            if (string.IsNullOrEmpty(dir) || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("needs a screen and SHOTS_DIR");
+            LogAssert.ignoreFailingMessages = true; Time.captureDeltaTime = 1f / 30f;
+            world = WorldBuilder.Build(); rt = new RenderTexture(W, H, 24) { antiAliasing = 4 };
+            var field = world.Field; float On(float x, float z) => SheepShape.Skin(x, z) + SheepShape.OriginalWool(x, z);
+            void Cut(string tool, float ax, float az, float bx, float bz)
+            {
+                var t = System.Array.Find(ToolCatalog.All, d => d.Id == tool); int n = Mathf.CeilToInt(Vector2.Distance(new Vector2(ax, az), new Vector2(bx, bz)));
+                for (int i = 0; i < n; i++) field.StripeAnywhere(Vector2.Lerp(new Vector2(ax, az), new Vector2(bx, bz), i / (float)n), Vector2.Lerp(new Vector2(ax, az), new Vector2(bx, bz), (i + 1f) / n), t.WidthMeters, t.BiteMeters);
+            }
+            foreach (float s in new[] { 1f, -1f }) // the flank toward the evening sun, and the one away from it
+            {
+                Cut("hedge_trimmer", 4f, 26f * s, 24f, 30f * s); Cut("hedge_trimmer", 8f, 34f * s, 22f, 36f * s); Cut("clippers", 10f, 22f * s, 22f, 24f * s);
+                Cut("clippers", 13f, 19.5f * s, 21f, 21f * s);
+            }
+            field.Pump();
+            foreach (float s in new[] { 1f, -1f })
+            {
+                string side = s > 0f ? "left" : "right";
+                foreach (bool under in new[] { false, true })
+                {
+                    shade = under; string end = side + (under ? "-shade" : "");
+                    yield return Shot("f-near-" + end, new Vector3(24.5f, On(24.5f, 27f * s) + 1.65f, 27f * s), new Vector3(18f, On(18f, 27.5f * s) - 0.6f, 27.5f * s));
+                    yield return Shot("f-10m-" + end, new Vector3(25f, On(25f, 21f * s) + 1.65f, 21f * s), new Vector3(15f, On(15f, 27f * s), 27f * s));
+                    yield return Shot("f-20m-" + end, new Vector3(34f, On(34f, 22f * s) + 1.65f, 22f * s), new Vector3(15f, On(15f, 27f * s), 27f * s));
+                    yield return Shot("f-grass-" + end, new Vector3(20f, 1.65f + Land.Height(20f, 74f * s), 74f * s), new Vector3(15f, 20f, 30f * s));
+                }
+            }
+            shade = false; File.WriteAllLines(Path.Combine(dir, "cuts.txt"), log);
+            world.Camera.targetTexture = null; rt.Release(); Object.Destroy(rt); Object.Destroy(world.gameObject); Time.captureDeltaTime = 0f;
+        }
+
         [UnityTest, Explicit, Timeout(900000)]
         public IEnumerator ShornSkinInPictures()
         {
@@ -108,6 +144,11 @@ namespace ShearSize.Tests
             yield return Shot("e-hoof-from-above", new Vector3(126f, 13f, 62f), new Vector3(106f, 2f, 42f));
             yield return Shot("e-hoof-from-the-grass", new Vector3(121f, 1.65f, 54f), new Vector3(114f, 0.5f, 46f));
             yield return Shot("e-whole", new Vector3(122f, 22f, 88f), new Vector3(60f, 8f, 20f));
+            shade = true; yield return Shot("e-whole-shade", new Vector3(122f, 22f, 88f), new Vector3(60f, 8f, 20f)); shade = false;
+            yield return Shot("e-ribs", new Vector3(30f, 5f, 96f), new Vector3(14f, 17f, 30f), true);
+            yield return Shot("e-hip", new Vector3(-20f, 7f, 104f), new Vector3(-50f, 14f, 30f));
+            yield return Shot("e-shoulder", new Vector3(82f, 8f, 84f), new Vector3(60f, 14f, 26f));
+            yield return Shot("e-spine", new Vector3(30f, On(30f, 3f) + 1.65f, 3f), new Vector3(-20f, On(-20f, 0f), 0f));
             File.WriteAllLines(Path.Combine(dir, "skin.txt"), log); Debug.Log("[skin] " + string.Join("\n[skin] ", log));
             world.Camera.targetTexture = null; rt.Release(); Object.Destroy(rt); Object.Destroy(world.gameObject); Time.captureDeltaTime = 0f;
         }

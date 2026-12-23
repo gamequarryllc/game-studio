@@ -173,7 +173,7 @@ float3 FleeceColor(float4 slow, float tone)
 // still leaves the shade alone, all of it under the bloom. The wool settles at a warm cream, the skin at a paler, pinker one.
 float3 FleeceCream(float3 col, float fresh, float bare)
 {
-    float3 tint = lerp(float3(1.0, 0.92, 0.78), float3(1.0, 0.88, 0.80), bare), x = col * 0.90 / tint;
+    float3 tint = lerp(float3(1.0, 0.92, 0.78), float3(1.0, 0.91, 0.85), bare), x = col * lerp(0.90, 0.80, bare) / tint;
     return lerp(col, x / (1.0 + 0.50 * x) * tint, fresh);
 }
 // The evening sun is yellow; on wool this white it would look like sand, so it is taken half way back to white.
@@ -195,23 +195,27 @@ float3 FleeceLit(float3 albedo, float3 n, float3 V, float3 lightDir, float3 ligh
     return col + albedo * light * float3(1.08, 0.96, 0.78) * (rim * 0.34 + back * 0.4) * lerp(0.5, 1.0, open);
 }
 
-// Shorn to the skin: short pale stubble lying the way the comb went, pink skin between the hairs, and over metres
-// soft folds, the tracks of the comb (each lies the other way and takes the light differently), blotches and a few
-// veins. Used by the fine grid and the far body alike. Textures: tools/blender/shornskin.py.
+// Shorn to the skin: short pale stubble lying the way the comb went, pale skin between the hairs, over metres soft
+// folds and the tracks of the comb (each lies the other way and takes the light differently), and over the whole sheep
+// the form of what lies under the skin: bones, muscles, tendons and folds (World/SkinForm.cs). Used by the fine grid and
+// the far body alike. Textures: tools/blender/shornskin.py; the form is baked by WorldBuilder.
 TEXTURE2D(_ShornSkin); SAMPLER(sampler_ShornSkin);    // RG slope, B how much the stubble hides, A tone
 TEXTURE2D(_ShornBroad); SAMPLER(sampler_ShornBroad);  // RG slope, B how pink, A which way the stubble lies
+TEXTURE2D(_ShornForm);                                // RG slope of the form, B open to the light, A the broad tracks
 #define SHORN_TILE 0.7
 #define SHORN_BROAD 11.0
 #define SHORN_COVER 0.72                              // the mean of the stubble's B: what is left of it from afar
-#define SHORN_HAIR float3(0.95, 0.93, 0.90)
-#define SHORN_PINK float3(0.92, 0.68, 0.62)
-#define SHORN_FLUSH float3(0.86, 0.50, 0.45)
+#define SHORN_HAIR float3(0.89, 0.86, 0.82)
+#define SHORN_PINK float3(0.90, 0.72, 0.66)
+#define SHORN_FLUSH float3(0.84, 0.60, 0.54)
+#define SHORN_STEEP 3.2                               // twice SkinForm.Steepest
 struct Shorn { float3 albedo; float3 slope; float open; float stubble; };
 
-Shorn ShornSkin(float3 p, float3 dx, float3 dy, float3 w, float3 V, float3 L, float dist, float4 slow)
+Shorn ShornSkin(float3 p, float3 dx, float3 dy, float3 w, float3 n, float3 V, float3 L, float dist, float4 slow)
 {
     float3 q = p + slow.xyz * 0.22; // the tracks bend a little, and no two tiles are alike
     FleeceDetail far = FleecePlanes(TEXTURE2D_ARGS(_ShornBroad, sampler_ShornBroad), q, dx, dy, w, SHORN_BROAD, 1.0);
+    float4 form = SAMPLE_TEXTURE2D_LOD(_ShornForm, sampler_LinearClamp, (p.xz - _FleeceShadeRect.xy) * _FleeceShadeRect.zw, 0);
     FleeceDetail hair; hair.slope = 0.0; hair.height = SHORN_COVER; hair.tone = 0.0;
     float fine = 1.0 - smoothstep(16.0, 30.0, dist);
     [branch] if (fine > 0.0)
@@ -224,16 +228,24 @@ Shorn ShornSkin(float3 p, float3 dx, float3 dy, float3 w, float3 V, float3 L, fl
     float pink = saturate(far.height);
     float3 skin = lerp(SHORN_PINK, SHORN_FLUSH, pink * pink);
     s.albedo = lerp(skin, SHORN_HAIR, saturate(hair.height * (1.26 - 0.98 * pink))) * (1.0 + 0.30 * hair.tone * fine);
-    s.slope = far.slope + hair.slope * 0.45 * fine;
-    s.open = lerp(1.0, lerp(0.80, 1.08, hair.height), fine) * (1.0 + 0.055 * far.tone * (V.x + L.x));
+    // In a fold the light has been through skin more than once: it goes warm before it goes dark.
+    s.albedo *= lerp(float3(0.94, 0.82, 0.77), 1.0, smoothstep(0.25, 0.90, form.b));
+    // The relief is of heights over the ground, so on a steep side it leans the skin less.
+    float2 lean = (form.rg - 0.5) * SHORN_STEEP * n.y;
+    s.slope = far.slope * 0.85 + hair.slope * 0.45 * fine + float3(lean.x, 0.0, lean.y);
+    float turned = 0.6 + 0.4 * abs(V.x + L.x); // stubble lying toward you is darker than stubble lying away
+    s.open = lerp(1.0, lerp(0.80, 1.08, hair.height), fine) * (0.30 + 0.78 * form.b) * (1.0 + turned * (0.125 * far.tone + 0.075 * (form.a * 2.0 - 1.0)));
     return s;
 }
 
-// The light on cut wool and bare skin: it bounces about inside a cut, warm off the wool, not blue off the sky.
-float3 ShornAmbient(float3 ambient, float3 sun, float fresh, float bare)
+// The light on cut wool and bare skin: in the sun it bounces about inside a cut, warm off the wool; in the shade
+// there is only the sky, and that is blue. `sun` is what gets there, after the shadows and the clouds; `full` before.
+float3 ShornAmbient(float3 ambient, float3 sun, float3 full, float fresh, float bare)
 {
-    float3 warm = dot(ambient, float3(0.3, 0.59, 0.11)) * lerp(float3(1.44, 1.29, 1.10), float3(1.43, 1.27, 1.12), bare) + sun * 0.16;
-    return lerp(ambient, warm, fresh);
+    float lit = saturate(sun.g / max(full.g, 0.001)), sky = dot(ambient, float3(0.3, 0.59, 0.11));
+    float3 warm = sky * lerp(float3(1.44, 1.29, 1.10), float3(1.20, 1.10, 1.00), bare) + sun * 0.16;
+    float3 cool = sky * lerp(float3(1.12, 1.16, 1.20), float3(0.90, 0.95, 1.06), bare);
+    return lerp(ambient, lerp(cool, warm, lit), fresh);
 }
 // How far down to the skin a cut is, by the wool left in metres. What stands on it is clean fleece.
 float ShornBare(float wool) { return 1.0 - smoothstep(0.03, 0.11, wool); }

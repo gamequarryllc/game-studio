@@ -103,7 +103,7 @@ def broad(N=512, metres=11.0, tracks=20):
     blotch = 0.60 * noise(N, 4, 4) + 0.35 * noise(N, 11, 9) + 0.15 * noise(N, 30, 30)
     line = noise(N, 6, 4.5) + 0.10 * noise(N, 22, 22)
     veins = np.exp(-(line / 0.085) ** 2) * np.clip(noise(N, 2.4, 2.4) - 0.35, 0, 1)
-    pink = 0.44 + 0.20 * blotch + 0.38 * soften(veins, 1.0) - 0.30 * ridge - 0.045 * teeth
+    pink = 0.40 + 0.075 * blotch + 0.08 * soften(veins, 1.0) - 0.26 * ridge - 0.10 * teeth
     print("broad: pink mean %.3f, slope rms %.3f %.3f" % (pink.mean(), su.std(), sv.std()))
     return byte(0.5 + su, 0.5 + sv, pink, 0.5 + 0.5 * lean)
 

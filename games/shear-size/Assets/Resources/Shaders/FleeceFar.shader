@@ -106,7 +106,7 @@ Shader "ShearSize/FleeceFar"
                     float3 cutCol = _FleeceCutG.rgb * (1.0 + tone * 0.4), g = 0.0; float lit = lerp(0.86, 1.06, saturate(open));
                     [branch] if (bare > 0.0)
                     {
-                        Shorn skin = ShornSkin(p, dx, dy, FleeceWeights(ns), V, sun, dist, i.slow);
+                        Shorn skin = ShornSkin(p, dx, dy, FleeceWeights(ns), ns, V, sun, dist, i.slow);
                         cutCol = lerp(cutCol, skin.albedo, bare); g = skin.slope * bare; lit = lerp(lit, skin.open, bare);
                     }
                     g -= ns * dot(g, ns);
@@ -128,7 +128,7 @@ Shader "ShearSize/FleeceFar"
                 L.color = ShornSun(L.color, fresh, bare);
                 L.shadowAttenuation *= CloudShadow(p);
                 float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
-                ambient = ShornAmbient(ambient, L.color, fresh, bare);
+                ambient = ShornAmbient(ambient, L.color * L.shadowAttenuation, L.color, fresh, bare);
                 float3 col = FleeceCream(FleeceLit(albedo, n, V, L.direction, L.color * L.shadowAttenuation, ambient, open), fresh, bare);
                 col = Haze(col, i.positionWS);
                 col = FleeceGlow(col, p, smoothstep(0.12, 0.45, 1.0 - shorn.r), n, V);

@@ -222,7 +222,7 @@ Shader "ShearSize/Wool"
                 // Down to the skin there is only stubble on pink skin.
                 Shorn skin = (Shorn)0; float bare = ShornBare(wool);
                 [branch] if (fresh > 0.0 && bare < 1.0) stub = FleeceSample(p + 0.21, dx, dy, w, 0.19);
-                [branch] if (fresh > 0.0 && bare > 0.0) skin = ShornSkin(p, dx, dy, w, V, sun, dist, i.slow);
+                [branch] if (fresh > 0.0 && bare > 0.0) skin = ShornSkin(p, dx, dy, w, n0, V, sun, dist, i.slow);
                 float height = lerp(locks.height, lerp(0.45 + 0.55 * stub.height, skin.stubble, bare), fresh);
 
                 if (_ShellIndex > 0.5)
@@ -281,7 +281,7 @@ Shader "ShearSize/Wool"
                 L.color = ShornSun(L.color, fresh * (1.0 - hair), bare);
                 float3 light = L.color * L.shadowAttenuation * CloudShadow(p);
                 float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
-                ambient = ShornAmbient(ambient, L.color, fresh * (1.0 - hair), bare);
+                ambient = ShornAmbient(ambient, light, L.color, fresh * (1.0 - hair), bare);
                 float3 col = FleeceCream(FleeceLit(albedo, n, V, L.direction, light, ambient, open), fresh, bare);
 
                 col = Haze(col, i.positionWS);
