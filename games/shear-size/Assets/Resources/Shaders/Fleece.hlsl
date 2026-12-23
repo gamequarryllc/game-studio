@@ -62,9 +62,11 @@ float HairAmong(float3 p, float to, float band, float most, float dist)
     const float3 lie = float3(0.93, -0.355, -0.097);
     float3 q = p - float3(111, 2, 45); q -= lie * dot(q, lie) * 0.92;
     float fine = 1.0 - smoothstep(3.5, 9.0, dist), coarse = smoothstep(9.0, 20.0, dist); // only what a pixel can hold
-    float hairs = lerp(FleeceNoise3(q * 34.0), FleeceNoise3(q * (dist < 9.0 ? 85.0 : 12.0)), max(0.65 * fine, coarse));
-    float one = smoothstep(-0.16, 0.16, (share - 0.5) * 0.9 - (hairs - 0.5) * 1.25) * smoothstep(0.03, 0.16, share) * lerp(0.75, 1.0, frac(hairs * 7.0));
-    return lerp(share, one, 1.0 - smoothstep(22.0, 50.0, dist));
+    float hairs = lerp(FleeceNoise3(q * 34.0), FleeceNoise3(q * (dist < 9.0 ? 85.0 : 24.0)), max(0.65 * fine, 0.6 * coarse));
+    // The further off, the more hairs a pixel holds: then they thin out softly, in wisps, and no spot of them has an edge.
+    float soft = lerp(0.16, 0.55, smoothstep(6.0, 20.0, dist));
+    float one = smoothstep(-soft, soft, (share - 0.5) * lerp(0.9, 1.5, coarse) - (hairs - 0.5) * 1.25) * smoothstep(0.03, 0.16, share) * lerp(1.0, lerp(0.75, 1.0, frac(hairs * 7.0)), 1.0 - coarse);
+    return lerp(share, one, 1.0 - smoothstep(16.0, 45.0, dist));
 }
 #define HOOF_HAIR float3(0.0110, 0.0100, 0.0105)
 
