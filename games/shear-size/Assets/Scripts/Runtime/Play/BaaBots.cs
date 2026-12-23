@@ -718,7 +718,7 @@ namespace ShearSize.Play
                     if (b.Idle < 0.9f) Spray(b, dt); // the slowest take 0.7 s from cut to cut
                 }
                 var aside = GivesWay(b) * dt;
-                if (aside != Vector2.zero && !Solids.Blocked(b.Pos + aside, 0.6f)) b.Pos += aside;
+                if (aside != Vector2.zero && !Solids.Blocked(b.Pos + aside, 0.6f)) { b.Pos += aside; if (b.Turning <= 0f) b.Uncut += aside.magnitude; } // and shears what it slides over
                 float ground = SheepShape.Skin(b.Pos.x, b.Pos.y) + Field.WoolDepthAnywhere(b.Pos.x, b.Pos.y);
                 ground += Breathing.Lift(b.Pos.x, ground, b.Pos.y); // rides on the breathing flank
                 var pos = new Vector3(b.Pos.x, ground, b.Pos.y);
