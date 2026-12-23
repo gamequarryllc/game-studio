@@ -142,11 +142,44 @@ namespace ShearSize.Tests
             while (game.State.TruckTimer > 0.2f) { game.State.Pile += wool * Time.deltaTime; yield return null; }
             foreach (var v in Views) if (v.name != "camp") { Look(v.eye, v.at); yield return null; Look(v.eye, v.at); Shoot($"{name}-{v.name}"); }
             // One full cycle from the grass by the lane, half a second apart.
-            for (int k = 0; k < 17; k++)
+            // With CLIP set, two of them at fifteen pictures a second, for a film.
+            bool film = !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("CLIP"));
+            for (int k = 0; k < (film ? 240 : 17); k++)
             {
-                Look(Views[0].eye, Views[0].at); Shoot($"{name}-cycle-{k:00}");
-                for (int f = 0; f < 15; f++) { game.State.Pile += wool * Time.deltaTime; Look(Views[0].eye, Views[0].at); yield return null; }
+                Look(Views[0].eye, Views[0].at); Shoot($"{name}-cycle-{k:000}");
+                for (int f = 0; f < (film ? 2 : 15); f++) { game.State.Pile += wool * Time.deltaTime; Look(Views[0].eye, Views[0].at); yield return null; }
             }
+        }
+
+        /// <summary>What the whole of it costs to draw, at its fullest, from beside the lane and from the first view. Only comparable on one machine.</summary>
+        [UnityTest, Explicit, Timeout(300000)]
+        public IEnumerator TheCampsCost()
+        {
+            if (!Pictures) Assert.Ignore("needs a screen and SHOTS_DIR");
+            var (_, press, truck, wool) = Stages[4]; Set(press, truck);
+            for (float t = 0f; t < 30f; t += Time.deltaTime) { game.State.Pile += wool * Time.deltaTime; yield return null; }
+            var line = game.Basket.Line.gameObject; var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false); var watch = new System.Diagnostics.Stopwatch();
+            for (int v = 0; v < 2; v++)
+            {
+                var times = new[] { new List<double>(), new List<double>() };
+                for (int turn = 0; turn < 24; turn++)
+                {
+                    int with = turn % 2; Look(Views[v].eye, Views[v].at);
+                    foreach (var q in line.GetComponentsInChildren<Renderer>(true)) q.forceRenderingOff = with == 0;
+                    for (int k = 0; k < 9; k++)
+                    {
+                        watch.Restart(); world.Camera.Render();
+                        var was = RenderTexture.active; RenderTexture.active = rt; pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); RenderTexture.active = was; // waits for the GPU
+                        if (k >= 3 && turn >= 4) times[with].Add(watch.Elapsed.TotalMilliseconds);
+                    }
+                }
+                foreach (var t in times) t.Sort();
+                Debug.Log($"[camp] cost, {Views[v].name}, {W}x{H}: without {times[0][times[0].Count / 2]:F1} ms, with {times[1][times[1].Count / 2]:F1} ms; {line.GetComponentsInChildren<Renderer>().Length} parts");
+                foreach (var q in line.GetComponentsInChildren<Renderer>(true)) q.forceRenderingOff = false;
+            }
+            Object.Destroy(pixel);
+            watch.Restart(); for (int i = 0; i < 2000; i++) game.Basket.Line.Step(0, 0f);
+            Debug.Log($"[camp] {watch.Elapsed.TotalMilliseconds / 2000.0:F3} ms a frame to run it");
         }
 
         void Look(Vector3 eye, Vector3 at)
