@@ -64,7 +64,7 @@ namespace ShearSize.Play
 
         public void Place(Vector3 feet, float yaw, float pitch)
         {
-            var free = Solids.Free(new Vector2(feet.x, feet.z), Radius);
+            var free = Solids.Free(new Vector2(feet.x, feet.z), Radius, p => GroundHeight(p.x, p.y));
             Feet = new Vector3(free.x, feet.y, free.y); Yaw = yaw; Pitch = pitch;
             feetY = GroundHeight(Feet.x, Feet.z);
             Feet.y = feetY;
@@ -123,7 +123,7 @@ namespace ShearSize.Play
             if (into <= 0f) return was;
             var slid = was + d - up * into;
             // Along the wool, but not into the fence or horn beside it: once inside its wall you would be put out on the far side.
-            slid = Solids.Move(was, slid, Radius);
+            slid = Solids.Move(was, slid, Radius, null, Standing);
             return TooHigh(slid) <= here ? slid : was;
         }
 
@@ -136,6 +136,10 @@ namespace ShearSize.Play
                 return Land.Height(x, z) + Field.SkinHeight(x, z) + Mathf.Max(0f, Field.WoolDepth(x, z) - SinkIn);
             return Land.Height(x, z) + SheepShape.Skin(x, z) + Mathf.Max(0f, WoolUnderfoot(x, z) - SinkIn);
         }
+
+        /// <summary>For Solids: up on the wool it is the crown and the horns that are at the height of your head.</summary>
+        System.Func<Vector2, float> Standing => standing ??= p => Mathf.Max(feetY, FleeceGround(p.x, p.y));
+        System.Func<Vector2, float> standing;
 
         public float WoolUnderfoot(float x, float z) =>
             Field != null ? Field.WoolDepthAnywhere(x, z) : SheepShape.OriginalWool(x, z);
@@ -169,7 +173,7 @@ namespace ShearSize.Play
             float accel = wish.sqrMagnitude > velocity.sqrMagnitude ? 1f / 0.15f : 1f / 0.1f;
             velocity = Vector3.MoveTowards(velocity, wish, speed * accel * dt);
             var was = new Vector2(Feet.x, Feet.z);
-            var now = Solids.Move(was, was + new Vector2(velocity.x, velocity.z) * dt, Radius);
+            var now = Solids.Move(was, was + new Vector2(velocity.x, velocity.z) * dt, Radius, null, Standing);
             now = AgainstWool(was, now, out float climb);
             Feet.x = now.x; Feet.z = now.y;
             // Pressed against something, you are as slow as you look: no head bob and no sprint on the spot.

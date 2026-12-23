@@ -450,6 +450,25 @@ def keep_weight(p):
     w += 0.3 * np.clip(1.0 - np.linalg.norm(m - np.array((38.0, 2.5, 5.5)), axis=1) / 7.0, 0, 1) * 1.7
     return np.clip(w, 0.0, 1.0)
 
+def round_off_by_horns(me):
+    """The decimated mesh keeps a lock as a peak or two. Seen from an arm's length, where one can stand by the horns,
+    those are bare spikes against the horn, so the wool within 5 m of them is smoothed until it is round."""
+    import horns
+    from mathutils.kdtree import KDTree
+    pts = np.concatenate([horns.horn(side)[0] for side in (1, -1)]); kd = KDTree(len(pts))
+    for i, p in enumerate(pts): kd.insert(p, i)
+    kd.balance()
+    co = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
+    e = np.empty(len(me.edges) * 2, dtype=np.int64); me.edges.foreach_get("vertices", e); e = e.reshape(-1, 2)
+    near = np.array([kd.find(p)[2] for p in co])
+    w = sstep(5.0, 2.5, near) * colours(np.stack([(co - _O) @ _U, (co - _O) @ _L, (co - _O) @ _UP], axis=1))[:, 1]
+    count = np.maximum(np.bincount(e.ravel(), minlength=len(co)), 1)
+    for k in range(10):
+        mean = np.zeros_like(co)
+        for a, b in ((0, 1), (1, 0)): np.add.at(mean, e[:, a], co[e[:, b]])
+        co += (mean / count[:, None] - co) * (w * (0.55 if k % 2 == 0 else -0.50))[:, None]    # there and nearly back, so it does not shrink
+    me.vertices.foreach_set("co", co.ravel()); me.update()
+
 def main(out, voxel=0.2):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     lid = plan_grooves()
@@ -472,6 +491,8 @@ def main(out, voxel=0.2):
     dec.ratio = (TRIS - lashes - 60) / (len(quads) * 2)
     dec.vertex_group = "keep"; dec.invert_vertex_group = True; dec.vertex_group_factor = 2.5
     bpy.ops.object.modifier_apply(modifier=dec.name)
+
+    round_off_by_horns(head.data)
 
     # Lashes: 46 tapering dark cards along each closed lid, fanning out over the cheek.
     import bmesh as _bm
@@ -541,7 +562,7 @@ def fuzz(out, co, nrm, rgba, tris):
     cards = []       # position, direction, length, kind
     a, b, c = (co[tris[:, k]] for k in range(3))
     area = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
-    def scatter(n, weight):
+    def scatter(n, weight, rng=rng):
         """n even-ish points over the surface, as (position, normal, colour)."""
         w = area * weight(rgba[tris].mean(1), co[tris].mean(1)); cum = np.cumsum(w)
         at = np.searchsorted(cum, (np.arange(n) + rng.random(n)) / n * cum[-1]).clip(0, len(w) - 1)
@@ -576,6 +597,22 @@ def fuzz(out, co, nrm, rgba, tris):
             d = ear.w[j] * side * (1.0 - 0.75 * t ** 6) + ear.n[j] * spray + ear.t[j] * (0.45 + 0.9 * t ** 3)
             d = d @ np.stack([_U, _L, _UP]); d /= np.linalg.norm(d)
             cards.append((to_world(at_edge[None])[0], d, 0.42 + 0.30 * rng.random(), EAR))
+    # Up close those tips are as wide as a door, so a second, much finer set takes their place (HeadFuzz.shader knows
+    # it by its length). Most of them stand where one can: at the back of the head and round the horns.
+    fine = np.random.default_rng(41)
+    p, n, k = scatter(1500, lambda m, q: (m[:, 1] > 0.6) * (local(q)[:, 0] > -9.0) * (q[:, 2] > 6.0) * np.where(local(q)[:, 0] < 4.0, 4.0, 1.0), fine)
+    cards += [(p[i], n[i], 0.10 + 0.07 * fine.random(), WOOL) for i in range(len(p))]
+    # A collar of locks where each horn comes out of the wool, lying along it: no hard line between the two.
+    import horns
+    for side in (1, -1):
+        skin, out_n, _, _, way, _ = horns.horn(side); m = horns.SEGS + 1; skin, out_n, way = (x.reshape(-1, m, 3) for x in (skin, out_n, way))
+        for i in range(170):
+            j = i / 170.0 * horns.SEGS; f = j % 1.0; j = int(j)
+            line = skin[:200, j] * (1 - f) + skin[:200, j + 1] * f; q = line - _O
+            clear = np.nonzero(flesh(np.stack([q @ _U, q @ _L, q @ _UP], axis=1)) > 0.05)[0]
+            if not len(clear) or line[clear[0], 2] < 6.0: continue
+            r = clear[0]; d = way[r, j] * 0.75 + out_n[r, j] * (0.16 + 0.5 * fine.random() ** 2) + np.cross(way[r, j], out_n[r, j]) * fine.uniform(-0.45, 0.45)
+            d /= np.linalg.norm(d); cards.append((line[r] - d * 0.22 + out_n[r, j] * 0.03, d, 0.45 + 0.45 * fine.random(), LAP))
     order = rng.permutation(len(cards)); pos, dirs, cols, quads = [], [], [], []
     for i in order:
         at, d, long, kind = cards[i]; r = float(rng.random()); v = len(pos)

@@ -24,7 +24,13 @@ first-person, realistic hands-on incremental for newer iPhones.
   because it imported rotated.
 - The sheep's head: `head.py` writes the head and `HeadFuzz.bytes` (hair and lock tips along the
   outline) and prints the outline on the grass that `World/HeadGround.cs` holds; `horns.py` the
-  horns; `facehair.py` the two hair textures. Rebuild and copy all of them together.
+  horns and `HornGrain.png` for `Horn.shader`; `facehair.py` the two hair textures. Rebuild and copy all of them together:
+  `head.py` first (it rounds the wool off beside the horns and lays a collar of locks round their roots, asking `horns.py`
+  for their shape), then `horns.py` (it reads `Head.bytes` for how much sky each point sees).
+- On uncut wool you stand up to 4 m over the skin, so `Solids` marks the head and the horns above head height too, and
+  only the player's own steps ask for that (`feet`). Without it the eye got inside the near horn's curl and saw the
+  shells from behind: torn holes with the meadow in them. `LandTests.YourEyesAreNeverInsideTheHeadOrAHorn` guards it.
+  Pictures of the horns, woolly, half shorn and shorn: `FeelCapture -only 26`.
 - The factory ring is `buildings.py` (four mill buildings) and `yard.py` (one yard mesh
   per plot, `Yard<Model>.bytes`, shown by `Play/Factory.cs` with its building), both on
   `millkit.py`. `factory_render.py <out-dir>` renders them with Cycles for checking.
