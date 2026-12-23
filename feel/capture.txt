@@ -1,17 +1,28 @@
 graphics: Metal Apple Paravirtual device
 wool in the fine window at start: 1186
-wool on the whole sheep: 5474149 (GameState.TotalWool 5475200)
-frame time, busy view, High, 1560x720: median 14.1 ms, best 11.9, worst 21.0 (Apple Paravirtual device)
-frame time, busy view, Medium, 1560x720: median 12.6 ms, best 10.5, worst 19.0 (Apple Paravirtual device)
-frame time, busy view, High without Life, 1560x720: median 13.7 ms, best 11.2, worst 18.7 (Apple Paravirtual device)
-frame time, flock view, High, 1560x720: median 15.6 ms, best 11.7, worst 22.9 (Apple Paravirtual device)
-frame time, flock view, Medium, 1560x720: median 13.8 ms, best 11.6, worst 17.2 (Apple Paravirtual device)
-frame time, flock view, High without Life, 1560x720: median 14.0 ms, best 11.5, worst 23.5 (Apple Paravirtual device)
+wool on the whole sheep: 5461228 (GameState.TotalWool 5464500)
+frame time, busy view, High, 1560x720: median 12.9 ms, best 10.6, worst 17.9 (Apple Paravirtual device)
+frame time, busy view, Medium, 1560x720: median 12.7 ms, best 9.4, worst 16.9 (Apple Paravirtual device)
+frame time, busy view, High without Life, 1560x720: median 14.0 ms, best 10.8, worst 17.3 (Apple Paravirtual device)
+frame time, flock view, High, 1560x720: median 13.0 ms, best 11.9, worst 20.9 (Apple Paravirtual device)
+frame time, flock view, Medium, 1560x720: median 12.7 ms, best 11.4, worst 30.4 (Apple Paravirtual device)
+frame time, flock view, High without Life, 1560x720: median 12.0 ms, best 10.7, worst 17.1 (Apple Paravirtual device)
 after 1 nail snips: removed 0.40 wool, depth left 0.293 m
 after 4 nail snips: removed 1.60 wool, depth left 0.160 m
 after 8 nail snips: removed 3.19 wool, depth left 0.007 m
 clippers stripe 10 m: removed 188.1 wool
+25a-on-the-back: skin 33.9 wool 5.1 eye 40.6
+25b-by-the-horn: skin 11.1 wool 2.4 eye 15.1
+25c-against-the-flank: skin 6.9 wool 2.9 eye 11.4
 dog: lowest point 0.084 m, lowest paw 0.084 m
 dog: lowest point 0.002 m, lowest paw 0.002 m
 dog: lowest point -0.054 m, lowest paw -0.019 m
+scenery: 684 ms, 691114 near and 183094 far triangles in all; placing 127, bending 348, meshes 111, solids 98 ms
+scenery in view, start: 49 draws, 78555 triangles
+scenery in view, east: 19 draws, 83488 triangles
+scenery in view, north-west: 22 draws, 121331 triangles
+scenery in view, south-west: 12 draws, 81002 triangles
+scenery in view, from above: 98 draws, 152514 triangles
 fleece globals tip (0.48, 0.44, 0.35, 1.00) deep (0.32, 0.27, 0.20, 1.00)
+foreleg for the glow: 95.2 % shorn, glow 1.00
+it shed 964 wool in 220 locks for 964 coins
