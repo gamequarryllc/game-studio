@@ -257,7 +257,8 @@ namespace ShearSize.Tests
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("needs a screen");
             const int w = 852, h = 393;
             var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
-            Color32[] Shot() { var cam = world.Camera; var t = cam.targetTexture; cam.targetTexture = small; cam.Render(); cam.targetTexture = t; var was = RenderTexture.active; RenderTexture.active = small; tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); RenderTexture.active = was; return tex.GetPixels32(); }
+            // Without the HUD: it comes down behind a panel now and then, and that is no darkness of its own.
+            Color32[] Shot() { var cam = world.Camera; var t = cam.targetTexture; game.Hud.GetComponent<Canvas>().enabled = false; cam.targetTexture = small; cam.Render(); cam.targetTexture = t; game.Hud.GetComponent<Canvas>().enabled = true; var was = RenderTexture.active; RenderTexture.active = small; tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); RenderTexture.active = was; return tex.GetPixels32(); }
             int looked = 0; var dark = new List<string>();
             foreach (var (name, x, z, yaw, pitch) in Spots)
             {
@@ -278,7 +279,7 @@ namespace ShearSize.Tests
                         n++; sum += (a.r * 3 + a.g * 6 + a.b) / 10; if (a.b > a.r + 25 && a.b > 60) blue++;
                     }
                     if (n < 150) continue; // out of the picture still
-                    looked++; string line = $"{name} frame {i}: {n} pixels, brightness {sum / n} of 255, {100 * blue / n}% clearly blue";
+                    looked++; string line = $"{name} frame {i}: {n} pixels, brightness {sum / n} of 255, {100 * blue / n}% clearly blue, its middle at {mid.x:F2}, {mid.y:F2}, {mid.z:F1} m off";
                     Debug.Log("[lit] " + line); if (sum / n < 45 || whole && n > 500 && blue * 5 < n) dark.Add(line); // fewer: flying wool hides most of it
                 }
                 game.Bots.Landed = beep;
