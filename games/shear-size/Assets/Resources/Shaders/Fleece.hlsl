@@ -15,21 +15,24 @@ float4 _FleeceShadeRect; // x0, z0, 1/width, 1/depth
 // 0.5 m cells. R: how strongly the part glows, G: the halo, already blurred.
 TEXTURE2D(_WoolGlow); SAMPLER(sampler_WoolGlow);
 float4 _WoolGlowRect; // x0, z0, 1/width, 1/depth
-float3 FleeceGlow(float3 col, float3 p, float left, float3 n, float3 V)
+float2 WoolGlowAt(float3 p) { return SAMPLE_TEXTURE2D_LOD(_WoolGlow, sampler_WoolGlow, (p.xz - _WoolGlowRect.xy) * _WoolGlowRect.zw, 0).rg; }
+// `grain`: 0 in the partings between the locks, 1 on their tips. The light comes from inside the wool: it is amber down there and
+// gold on the tips, so a tuft of a few pixels is still wool and not a patch of paint.
+float3 FleeceGlow(float3 col, float3 p, float left, float3 n, float3 V, float2 g, float grain)
 {
-    float2 g = SAMPLE_TEXTURE2D_LOD(_WoolGlow, sampler_WoolGlow, (p.xz - _WoolGlowRect.xy) * _WoolGlowRect.zw, 0).rg;
+    [branch] if (g.r + g.g <= 0.0) return col;
     float dist = distance(p, _WorldSpaceCameraPos), away = smoothstep(7.0, 40.0, dist), edge = 1.0 - saturate(dot(n, V));
-    float halo = g.g * g.g * (3.0 - 2.0 * g.g), on = g.r * left, breath = 0.84 + 0.16 * sin(_Time.y * 2.2);
+    float halo = g.g * g.g * (3.0 - 2.0 * g.g), on = g.r * left, breath = 0.84 + 0.16 * sin(_Time.y * 2.2), tip = smoothstep(0.15, 0.85, grain);
     // Close by the wool keeps its colour, texture and shading under a thin warmth like lamplight. The outline is what shines: the
     // strip where the wool runs out, the edges of the locks, and the skin round the foot, wider where a tuft is only a few pixels.
-    float seam = g.r * 4.0 * left * (1.0 - left), round = halo * lerp(0.65 * halo, 0.85, smoothstep(5.0, 14.0, dist)) * (1.0 - on);
-    float3 warm = col * lerp(1.0, float3(1.06, 0.77, 0.40), 0.85 * on * breath) * lerp(1.0, float3(1.03, 0.76, 0.50), round * breath);
-    float shine = saturate(seam + 0.45 * on * edge * edge) * breath;
-    warm = lerp(warm, col * float3(1.0, 0.52, 0.12) + float3(0.20, 0.075, 0.005), 0.60 * shine);
+    float seam = g.r * 4.0 * left * (1.0 - left), round = halo * lerp(0.65 * halo, 0.50, smoothstep(5.0, 14.0, dist)) * (1.0 - on);
+    float3 warm = col * lerp(1.0, float3(1.06, 0.77, 0.40) * lerp(0.80, 1.12, tip), 0.85 * on * breath) * lerp(1.0, float3(1.03, 0.80, 0.60), round * breath);
+    float shine = saturate(seam + 0.45 * on * edge * edge) * breath * lerp(0.45, 1.0, tip);
+    warm = lerp(warm, col * float3(1.0, 0.56, 0.17) + float3(0.20, 0.080, 0.008) * tip, 0.60 * shine);
     // From afar what is left is a patch of colour, with its halo.
-    float k = (1.0 - (1.0 - on) * (1.0 - halo * 0.80)) * breath;
-    float3 gold = col * float3(0.98, 0.40, 0.03) + float3(0.24, 0.09, 0.006) * (0.9 + edge * edge);
-    return lerp(warm, lerp(col, gold, k * 0.95), away);
+    float3 gold = col * lerp(float3(0.80, 0.27, 0.02), float3(1.12, 0.56, 0.10), tip) + float3(0.24, 0.10, 0.008) * (0.9 + edge * edge) * lerp(0.35, 1.25, tip);
+    float3 lamp = col * lerp(1.0, float3(1.04, 0.72, 0.46), halo * 0.75 * breath); // on the skin only a warm light, not paint
+    return lerp(warm, lerp(lamp, gold, on * breath * 0.95), away);
 }
 
 // Wool this close to the eye fades out in a fine dither, so the inside of the fleece never fills the

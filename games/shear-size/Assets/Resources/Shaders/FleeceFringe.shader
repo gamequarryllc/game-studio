@@ -77,7 +77,7 @@ Shader "ShearSize/FleeceFringe"
                 float3 ambient = FleeceAmbient(n);
                 float open = lerp(0.72, 1.05, i.uv.z) * FleeceShade(p);
                 float3 col = FleeceLit(FleeceColor(i.slow, (t.r - 0.5) * 0.35), n, V, L.direction, light, ambient, open);
-                return half4(FleeceGlow(Haze(col, i.positionWS), p, 1.0, n, V), 1);
+                return half4(FleeceGlow(Haze(col, i.positionWS), p, 1.0, n, V, WoolGlowAt(p), saturate(i.uv.z * 0.55 + (t.r - 0.5) * 1.6 + 0.2)), 1);
             }
             ENDHLSL
         }

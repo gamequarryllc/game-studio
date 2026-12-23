@@ -325,7 +325,15 @@ Shader "ShearSize/Wool"
                 float3 col = FleeceCream(FleeceLit(albedo, n, V, L.direction, light, ambient, open), fresh, bare);
 
                 col = Haze(col, i.positionWS);
-                col = FleeceGlow(col, p, smoothstep(0.012, 0.05, wool), n, V);
+                float2 glow = WoolGlowAt(p); float left = smoothstep(0.012, 0.05, wool), grain = height;
+                // The last thin crumbs are clipped too short to show their fibre from a few steps off: when they glow, they show the locks of wool.
+                [branch] if (glow.r > 0.0 && left > 0.0 && fresh > 0.0 && dist > 3.0)
+                {
+                    float crumb = fresh * smoothstep(3.0, 8.0, dist);
+                    grain = lerp(height, FleeceSample(p, dx, dy, w, 0.9).height, crumb);
+                    col *= lerp(1.0, lerp(0.50, 1.10, smoothstep(0.15, 0.80, grain)), crumb * glow.r * left);
+                }
+                col = FleeceGlow(col, p, left, n, V, glow, grain);
                 if (_WoolDebug > 0.5)
                 {
                     if (_WoolDebug < 1.5) col = albedo;
