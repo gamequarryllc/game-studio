@@ -44,17 +44,19 @@ namespace ShearSize.Tests
         }
 
         [Test]
-        public void TheBasketMarkerKeepsOffTheButtons()
+        public void TheNearestClearSpotIsClearAndLeftAloneWhenItAlreadyIs()
         {
-            var screen = new Vector2(844f, 390f);
-            var rects = new[] { new Rect(740f, 12f, 88f, 72f), new Rect(302f, 12f, 240f, 34f), new Rect(764f, 312f, 64f, 64f), new Rect(618f, 242f, 210f, 60f), new Rect(94f, 54f, 112f, 112f), new Rect(16f, 336f, 160f, 40f) };
-            for (float x = 40f; x <= 804f; x += 12f) for (float y = 40f; y <= 350f; y += 10f)
+            var within = new Rect(47f, 21f, 750f, 369f); var body = new Rect(-38f, -47f, 76f, 85f);
+            var rects = new[] { new Rect(693f, 33f, 88f, 72f), new Rect(302f, 33f, 240f, 34f), new Rect(717f, 312f, 64f, 64f), new Rect(571f, 242f, 210f, 60f), new Rect(111f, 65f, 112f, 112f), new Rect(63f, 336f, 160f, 40f) };
+            for (float x = 0f; x <= 844f; x += 12f) for (float y = 0f; y <= 390f; y += 10f)
             {
-                var at = ShearSize.UI.Hud.ClearOf(new Vector2(x, y), 38f, rects, screen);
-                foreach (var r in rects) Assert.IsFalse(new Rect(at.x - 37f, at.y - 37f, 74f, 74f).Overlaps(r), $"({x}, {y}) went to {at}, on {r}");
-                Assert.That(at.x, Is.InRange(37.8f, 806.2f)); Assert.That(at.y, Is.InRange(37.8f, 352.2f));
+                Assert.IsTrue(Hud.ClearOf(new Vector2(x, y), body, rects, within, out var at));
+                var b = new Rect(at.x + body.x + 0.2f, at.y + body.y + 0.2f, body.width - 0.4f, body.height - 0.4f);
+                foreach (var r in rects) Assert.IsFalse(b.Overlaps(r), $"({x}, {y}) went to {at}, on {r}");
+                Assert.IsTrue(within.Contains(b.min) && within.Contains(b.max), $"({x}, {y}) went to {at}, off the safe area");
             }
-            Assert.AreEqual(new Vector2(420f, 200f), ShearSize.UI.Hud.ClearOf(new Vector2(420f, 200f), 38f, rects, screen), "left alone where it is clear");
+            Assert.IsTrue(Hud.ClearOf(new Vector2(420f, 200f), body, rects, within, out var same)); Assert.AreEqual(new Vector2(420f, 200f), same);
+            Assert.IsFalse(Hud.ClearOf(new Vector2(420f, 200f), new Rect(-400f, -20f, 800f, 40f), rects, within, out _), "wider than the screen");
         }
 
         [Test]
@@ -121,6 +123,7 @@ namespace ShearSize.Tests
         sealed class Phone : IDisposable
         {
             public readonly Hud Hud; public readonly Monetization Money; public readonly Rect Safe; public readonly float Pt;
+            public readonly Cutter Cutter; public Camera Cam => cam.GetComponent<Camera>();
             public readonly GameState State = new GameState { Coins = 987_654, Shorn = 2_700_000, Carry = 1, Baler = true };
             readonly GameObject cam = new GameObject("PhoneCamera"), cut = new GameObject("PhoneCutter");
             readonly RenderTexture screen;
@@ -131,7 +134,7 @@ namespace ShearSize.Tests
                 Hud.SafeOverride = new Rect(side / wide, home / pt, 1f - 2f * side / wide, 1f - home / pt);
                 screen = new RenderTexture(w, h, 0);
                 var c = cam.AddComponent<Camera>(); c.targetTexture = screen; c.enabled = false;
-                var cutter = cut.AddComponent<Cutter>(); cutter.CarryCap = 25;
+                var cutter = Cutter = cut.AddComponent<Cutter>(); cutter.CarryCap = 25;
                 Hud = Hud.Create(State, cutter, c);
                 Money = Monetization.Create(Hud, State, new Offers { Played = 1000 });
                 Settle();
@@ -302,14 +305,121 @@ namespace ShearSize.Tests
         }
 
         [Test]
-        public void TheBannerCoversNothing([Values(1334, 2556)] int w)
+        public void TheBannerCoversNothing([Values] Model phone)
         {
-            using var p = w == 1334 ? new Phone(1334, 750, 375f, 0f, 0f) : new Phone(2556, 1179, 393f, 59f, 21f);
+            using var p = Of(phone);
             p.Hud.Banner("HER SWEATER IS READY. NOW SHEAR HER BARE!"); p.Settle();
             var safe = p.Hud.transform.Find("Safe"); var banner = p.On((RectTransform)safe.Find("Banner"));
             Assert.Greater(banner.width, 0f);
             foreach (var n in new[] { "CoinPill", "Shorn", "SettingsButton", "ShopButton", "GoalCard" })
                 Assert.IsFalse(banner.Overlaps(p.On((RectTransform)safe.Find(n))), n);
+        }
+
+        /// <summary>The owner's iPhone 14 first, then the smallest screen we run on and the one with the widest inset.</summary>
+        public enum Model { IPhone14, SE, IPhone15Pro }
+        static Phone Of(Model m) => m == Model.IPhone14 ? new Phone(2532, 1170, 390f, 47f, 21f) : m == Model.SE ? new Phone(1334, 750, 375f, 0f, 0f) : new Phone(2556, 1179, 393f, 59f, 21f);
+
+        static readonly string[] Fixed = { "CoinPill", "Shorn", "ShopButton", "SettingsButton", "GoalCard", "Bag", "ToolChip", "Prompt", "Banner", "OfferTag" };
+
+        /// <summary>Everything that floats is inside the safe area, off every panel, button and the stick, and off everything else that floats.</summary>
+        static int CheckFloating(Phone p, string when)
+        {
+            var root = p.Hud.transform; var still = new System.Collections.Generic.List<(string name, Rect at)>(); var loose = new System.Collections.Generic.List<(string name, Rect at)>();
+            foreach (var n in Fixed) { var t = root.Find("Safe/" + n); Assert.IsTrue(t.gameObject.activeSelf, n + " is not up"); still.Add((n, p.On((RectTransform)t))); }
+            var ring = (RectTransform)root.Find("Stick"); Assert.IsTrue(ring.gameObject.activeSelf); still.Add(("Stick", p.On(ring))); still.Add(("Knob", p.On((RectTransform)ring.Find("Knob"))));
+            foreach (var n in new[] { "BasketMarker", "BotMarker" })
+            {
+                var m = root.Find(n); if (!m.gameObject.activeSelf) continue;
+                Vector2 lo = Vector2.one * 1e6f, hi = -lo; var c = new Vector3[4];
+                foreach (var g in m.GetComponentsInChildren<Graphic>())
+                {
+                    g.rectTransform.GetWorldCorners(c);
+                    foreach (var w in c) { Vector2 q = root.InverseTransformPoint(w); lo = Vector2.Min(lo, q); hi = Vector2.Max(hi, q); }
+                }
+                loose.Add((n, Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y)));
+            }
+            foreach (Transform t in root.Find("Popups")) { var text = t.GetComponent<Text>(); Assert.Greater(text.color.a, 0f, when + ": no room for " + text.text); loose.Add((text.text, p.On((RectTransform)t))); }
+            for (int i = 0; i < loose.Count; i++)
+            {
+                var a = loose[i]; var r = new Rect(a.at.x + 0.3f, a.at.y + 0.3f, a.at.width - 0.6f, a.at.height - 0.6f);
+                Assert.IsTrue(p.Safe.Contains(r.min) && p.Safe.Contains(r.max), $"{when}: {a.name} at {a.at} leaves {p.Safe}");
+                foreach (var s in still) Assert.IsFalse(r.Overlaps(s.at), $"{when}: {a.name} at {a.at} is on {s.name} at {s.at}");
+                for (int j = i + 1; j < loose.Count; j++) Assert.IsFalse(r.Overlaps(loose[j].at), $"{when}: {a.name} at {a.at} is on {loose[j].name} at {loose[j].at}");
+            }
+            return loose.Count;
+        }
+
+        /// <summary>The fullest HUD there is: the bag full far from the basket, a robot out of sight, a banner, a hint and an offer.</summary>
+        static void Crowd(Phone p)
+        {
+            p.State.Coins = 5e9; p.Cutter.Carry = p.Cutter.CarryCap; p.Hud.Pointing = true;
+            p.Hud.Tell("A bigger lorry has come for the wool"); p.Hud.Banner("LEFT FORELEG SHORN!"); p.Settle();
+        }
+
+        /// <summary>On the owner's phone the basket's marker stood under the stick, and the robots' against the tool.</summary>
+        [Test]
+        public void NoMarkerIsEverOnAButtonAPanelOrTheStick([Values] Model phone)
+        {
+            using var p = Of(phone);
+            Crowd(p);
+            var input = p.Cutter.gameObject.AddComponent<PlayerInput>();
+            void Set(string f, object v) => typeof(PlayerInput).GetField(f, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(input, v);
+            var cam = p.Cam.transform; float scale = p.Hud.GetComponent<Canvas>().scaleFactor;
+            foreach (var thumb in new[] { default, new Vector2(70f, 60f), new Vector2(150f, 90f), new Vector2(240f, 200f) })
+            {
+                p.Hud.Input = thumb == default ? null : input;
+                if (thumb != default) { Set("stickFinger", 0); Set("stickOrigin", thumb * scale); }
+                for (int yaw = 0; yaw < 360; yaw += 15) foreach (float pitch in new[] { -30f, 0f, 35f })
+                {
+                    cam.SetPositionAndRotation(new Vector3(100f, 8f, 20f), Quaternion.Euler(pitch, yaw, 0f)); p.Hud.FeetOverride = cam.position;
+                    p.Hud.BotOverride = cam.position + Quaternion.Euler(0f, yaw * 3f + 40f, 0f) * Vector3.forward * 34f;
+                    p.Hud.Refresh();
+                    Assert.AreEqual(2, CheckFloating(p, $"yaw {yaw} pitch {pitch} thumb {thumb}"));
+                }
+            }
+        }
+
+        /// <summary>On the owner's phone "+38,569" stood across the MARKET DAY tag.</summary>
+        [Test]
+        public void NoNumberIsEverOnAPanelAMarkerOrAnotherNumber([Values] Model phone)
+        {
+            using var p = Of(phone);
+            Crowd(p);
+            var cam = p.Cam; cam.transform.SetPositionAndRotation(new Vector3(100f, 8f, 20f), Quaternion.Euler(10f, 60f, 0f)); p.Hud.FeetOverride = cam.transform.position;
+            p.Hud.BotOverride = cam.transform.position - cam.transform.forward * 30f;
+            Vector3 At(float x, float y) => cam.ViewportToWorldPoint(new Vector3(x, y, 12f));
+            for (float x = 0.04f; x < 1f; x += 0.115f) for (float y = 0.04f; y < 1f; y += 0.115f)
+            {
+                p.Hud.Popup(At(x, y), 38_569, cam);
+                p.Hud.WoolPopup(At(0.5f, 0.5f), 1_234, cam, true);
+                p.Hud.BotPopup(At(x, 0.5f), 96, cam);
+                for (int i = 0; i < 9; i++)
+                {
+                    p.Hud.StepPopups(0.06f);
+                    Assert.AreEqual(5, CheckFloating(p, $"sale at {x:F2}, {y:F2}, step {i}"));
+                }
+                p.Hud.StepPopups(1f);
+                Assert.AreEqual(0, p.Hud.transform.Find("Popups").childCount, "gone again");
+            }
+        }
+
+        [Test]
+        public void TheWoolBeingCutIsOneNumberThatCountsUp()
+        {
+            using var p = Of(Model.IPhone14);
+            var cam = p.Cam; var popups = p.Hud.transform.Find("Popups"); Vector3 at = cam.ViewportToWorldPoint(new Vector3(0.5f, 0.5f, 5f)), there = cam.ViewportToWorldPoint(new Vector3(0.56f, 0.45f, 5f));
+            string Says() { Assert.AreEqual(1, popups.childCount); return popups.GetChild(0).GetComponent<Text>().text; }
+            for (int i = 1; i <= 6; i++) // twice a second, as Game sends them
+            {
+                p.Hud.WoolPopup(i % 2 == 0 ? at : there, 100.4, cam, i == 3);
+                Assert.AreEqual("+" + Hud.Format(System.Math.Floor(100.4 * i + 1e-6)), Says());
+                for (int k = 0; k < 9; k++) p.Hud.StepPopups(0.05f);
+            }
+            p.Hud.StepPopups(0.5f); Assert.AreEqual(0, popups.childCount, "gone once the cutting stops");
+            p.Hud.WoolPopup(at, 7, cam); Assert.AreEqual("+7", Says(), "and counted afresh");
+            // Two sales on one spot are one sum; at another spot it is a number of its own.
+            p.Hud.StepPopups(1f); p.Hud.Popup(at, 40, cam); p.Hud.Popup(there, 2, cam); Assert.AreEqual("+42", Says());
+            p.Hud.Popup(cam.ViewportToWorldPoint(new Vector3(0.8f, 0.5f, 5f)), 3, cam); Assert.AreEqual(2, popups.childCount);
         }
 
         [Test]

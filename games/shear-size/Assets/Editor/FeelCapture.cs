@@ -153,9 +153,6 @@ namespace ShearSize.EditorTools
                     hud.Parts = new ShearSize.World.PartTracker(world.Field.Shorn, hud.State); hud.Parts.Sweep(); hud.FeetOverride = new Vector3(eyeS.x, 0f, eyeS.z);
                     cam.targetTexture = rt; hud.Refresh(); Canvas.ForceUpdateCanvases();
                     hud.WoolPopup(hitAt + Vector3.up * 0.45f, tenth ? 9 : 1, cam, tenth);
-                    // The popup places itself for the overlay canvas used in play; here the canvas hangs on the camera.
-                    foreach (var t in hud.GetComponentsInChildren<UnityEngine.UI.Text>())
-                        if (t.name == "WoolPopup") t.rectTransform.anchoredPosition = cam.WorldToScreenPoint(hitAt + Vector3.up * 0.45f) / hud.GetComponent<Canvas>().scaleFactor;
                     int frame = 0;
                     foreach (var (until, name) in tenth ? new[] { (15, "05c-tenth-snip") } : new[] { (5, "05b-mid-snip-1"), (14, "05b-mid-snip"), (28, "05b-mid-snip-3") })
                     {
@@ -498,6 +495,21 @@ namespace ShearSize.EditorTools
                 foreach (ShearSize.UI.ShopScreen.Tab tab in System.Enum.GetValues(typeof(ShearSize.UI.ShopScreen.Tab))) { hud.Shop.Open(tab); MenuShot("b-shop-" + tab.ToString().ToLowerInvariant()); }
                 hud.Shop.Close();
                 hud.Settings.Open(); Time.timeScale = 1f; MenuShot("c-settings"); hud.Settings.Close();
+                // What floats over it: a sale beside the offer's tag, the wool count, and both markers, with the thumb's stick at rest.
+                {
+                    hud.Pointing = true; var look = Quaternion.LookRotation(dat - deye); hud.BotOverride = deye + look * new Vector3(30f, -9f, 4f);
+                    var feet = hud.FeetOverride; hud.FeetOverride = new Vector3(60f, 0f, 20f); // far enough off for the basket to be pointed out
+                    cam.transform.position = deye; cam.transform.LookAt(dat); hud.Refresh(); Canvas.ForceUpdateCanvases();
+                    Vector3 On(float x, float y) => cam.ViewportToWorldPoint(new Vector3(x, y, 6f));
+                    hud.Popup(On(0.16f, 0.62f), 38_569, cam); hud.BotPopup(On(0.62f, 0.55f), 96, cam);
+                    for (int i = 0; i < 4; i++) hud.WoolPopup(On(0.5f, 0.5f), 308, cam);
+                    hud.StepPopups(0.3f); MenuShot("g-floating");
+                    hud.Banner("LEFT FORELEG SHORN!"); hud.GetType().GetField("bannerAge", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(hud, 0.6f);
+                    hud.Tell("A bigger lorry has come for the wool"); hud.Popup(On(0.55f, 0.93f), 1_200, cam); hud.StepPopups(0.2f); MenuShot("g2-floating-banner");
+                    hud.GetType().GetField("bannerAge", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(hud, 1.99f); hud.transform.Find("Safe/Banner").gameObject.SetActive(false); hud.GetType().GetField("tellFor", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(hud, 0f);
+                    hud.StepPopups(2f); hud.Pointing = false; hud.BotOverride = null; hud.FeetOverride = feet;
+                    hud.transform.Find("BasketMarker").gameObject.SetActive(false);
+                }
                 void Hide(string card) { foreach (var t in hud.GetComponentsInChildren<Transform>()) if (t.name == card) t.gameObject.SetActive(false); }
                 money.SendMessage("OpenCard"); MenuShot("d-offer"); Hide("OfferCard");
                 money.OpenCatalogue(); MenuShot("e-catalogue"); Hide("Catalogue");
