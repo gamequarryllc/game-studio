@@ -3,75 +3,59 @@ behind the rump (x -150..-120, z 40..80), their tops about two thirds of the way
 sleeping sheep, and a hedgerow oak by the camp at (148, 30), where a lone larch stood until
 critique v3 (a conifer alone in an English pasture looked planted by a toymaker).
 
-Run headless:  python3 trees.py <out-dir>   -> Trees.bytes, Oak.bytes (world metres)
-Spruces: each branch is a drooping quad whose needles are cut out by the Tree shader.
-Vertex colour: R, G = the quad's UV (0-1), B = part (0 bark, 1 foliage), A = random.
-The oak uses the same shader: B = 0.8 a spray of leaves, 0.65 the crown's dark heart, A = light.
+Run headless:  blender --background --python trees.py -- <out-dir>   -> Trees.bytes, Oak.bytes (world metres)
+Drawn by Tree.shader. Vertex colour, spruces: R, G = the place on Trees.png (treesheet.py), A = how much
+light gets there, B = part: 0 bark, 0.92 the dark heart, 0.94 to 1 a bough and its own tint.
+The oak: B = 0.8 a spray of leaves (R, G its corners), 0.65 the crown's dark heart, A = light.
 """
-import math, os, random, sys
-import bpy, bmesh
-from mathutils import Vector, Matrix
+import math, os, sys
+from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import meshbytes
-from campkit import Kit, tint, mix
+from campkit import Kit
+from treesheet import uv
 
-class Tree:
-    def __init__(self):
-        self.bm = bmesh.new()
-        self.col = self.bm.verts.layers.float_color.new("Col")
+# x, z and height, all just outside the wall by the knoll.
+SPRUCES = [(-132.06, 52.10, 22.3), (-139.69, 72.27, 25.6), (-149.58, 74.79, 24.8), (-127.69, 78.27, 22.9), (-131.15, 52.91, 19.4),
+           (-132.00, 43.56, 23.5), (-142.25, 46.90, 23.0), (-129.30, 45.29, 25.5), (-130.53, 79.35, 25.2)]
+CLEAR = 1.95    # metres: sheep browse the skirts to this height, and what hangs lower would stop a walker (Solids)
 
-    def trunk(self, base, height, r0, segs=8):
-        res = bmesh.ops.create_cone(self.bm, cap_ends=False, segments=segs, radius1=r0, radius2=r0 * 0.15, depth=height,
-                                    matrix=Matrix.Translation(Vector(base) + Vector((0, 0, height / 2))))
-        for v in res["verts"]:
-            v[self.col] = ((math.atan2(v.co.y - base[1], v.co.x - base[0]) / (2 * math.pi)) % 1.0, (v.co.z - base[2]) / height, 0.0, random.random())
 
-    def branch(self, root, direction, length, width, droop):
-        d = Vector(direction).normalized()
-        side = d.cross(Vector((0, 0, 1))).normalized()
-        tip = root + d * length + Vector((0, 0, -droop))
-        mid = root + d * (length * 0.5) + Vector((0, 0, -droop * 0.3))
-        r = random.random()
-        # Two quads (root to mid, mid to tip) so the branch bends down.
-        pts = [(root, 0.0, 0.25), (mid, 0.5, 1.0), (tip, 1.0, 0.55)]
-        verts = []
-        for p, u, w in pts:
-            for s in (-1, 1):
-                v = self.bm.verts.new(p + side * s * width * 0.5 * w + Vector((0, 0, 0.15 * w)))
-                v[self.col] = (u, 0.5 + 0.5 * s, 1.0, r)
-                verts.append(v)
-        for k in range(2):
-            a, b, c, e = verts[2 * k], verts[2 * k + 1], verts[2 * k + 3], verts[2 * k + 2]
-            self.bm.faces.new((a, b, c, e))
-
-def spruce(t, base, height):
-    t.trunk(base, height, height * 0.016)
-    base = Vector(base)
-    z = height * 0.12
-    while z < height * 0.97:
-        f = (z / height)
-        reach = height * 0.24 * (1.0 - f) ** 0.95 + 0.4
-        n = max(5, int(9 * (1.0 - f) + 4))
-        off = random.uniform(0, 2 * math.pi)
-        for k in range(n):
-            a = off + 2 * math.pi * k / n + random.uniform(-0.2, 0.2)
-            d = Vector((math.cos(a), math.sin(a), 0.05))
-            t.branch(base + Vector((0, 0, z)), d, reach * random.uniform(0.85, 1.1), reach * 0.55 + 0.3, reach * 0.35)
-        z += height * random.uniform(0.045, 0.06)
-
-def larch(t, base, height):
-    t.trunk(base, height, height * 0.02)
-    base = Vector(base)
-    z = height * 0.2
-    while z < height * 0.96:
-        f = z / height
-        reach = height * 0.2 * (1.0 - f) ** 0.8 + 0.5
-        n = 5
-        for k in range(n):
-            a = random.uniform(0, 2 * math.pi)
-            d = Vector((math.cos(a), math.sin(a), 0.2))
-            t.branch(base + Vector((0, 0, z)), d, reach, reach * 0.5 + 0.4, reach * 0.18)
-        z += height * random.uniform(0.06, 0.09)
+def spruce(k, at, height):
+    """A Norway spruce: a tapering stem, a dark heart that no sky shows through, and tiers of boughs that
+    sag from the stem and lift at the tip. Each bough is a flat spray folded along its twig like a low roof,
+    with a comb of hanging twigs under it."""
+    k.place(at[0], at[1]); rnd = k.rng; R = height * rnd.uniform(0.175, 0.205); lean = Vector((rnd.uniform(-.25, .25), rnd.uniform(-.25, .25), 0))
+    axis = lambda z: lean * (z / height) ** 2 + Vector((0, 0, z))
+    k.tube([axis(z) for z in (-0.4, 0.5, height * 0.5, height)], [height * 0.019, height * 0.0145, height * 0.009, 0.015], 7, lambda i, j: (0.5, 0.5, 0.0, rnd.random()), caps=False)
+    def reach(f): return R * (1.0 - f) ** 0.82 + 0.22
+    rings, sides = 6, 7; verts, nrm, cols, tris = [], [], [], []
+    for i in range(rings):
+        f = 0.15 + 0.80 * i / (rings - 1); r = reach(f) * (0.33 if i else 0.08)
+        for j in range(sides): a = 2 * math.pi * (j + 0.5 * i) / sides; d = Vector((math.cos(a), math.sin(a), 0)); verts.append(axis(f * height) + d * r); nrm.append(d + Vector((0, 0, 0.3))); cols.append((0.5, 0.5, 0.92, 0.12))
+    for i in range(rings - 1):
+        for j in range(sides): a, b = i * sides + j, i * sides + (j + 1) % sides; tris += [(a, b, a + sides), (b, b + sides, a + sides)]
+    k.raw(verts, tris, nrm, cols)
+    # Boughs wind up the stem, each at a height of its own: in even tiers the tree looks like a pagoda.
+    n = 165
+    for q in range(n):
+        f = 0.135 + 0.845 * (q / (n - 1)) ** 0.80; z = height * f; a = q * 2.39996 + rnd.uniform(-.35, .35)
+        d = Vector((math.cos(a), math.sin(a), 0)); side = Vector((-d.y, d.x, 0)); ln = reach(f) * rnd.uniform(0.76, 1.16); root = axis(z); shade = 0.945 + 0.05 * rnd.random(); half = ln * 0.34 + 0.08
+        sag = 0.62 * (1 - f) ** 0.8 - 0.45 * f * f * f         # old boughs hang, young ones at the top reach up
+        sag = min(sag, max(0.0, z - CLEAR - 0.35) / (0.86 * ln))
+        line = lambda u: root + d * ln * u * (1 - 0.10 * u) + Vector((0, 0, ln * sag * (-1.5 * u + 0.65 * u * u)))
+        def put(rows, cell, lift):
+            verts, nrm, cols, tris = [], [], [], []; w = len(rows[0])
+            for i, row in enumerate(rows):
+                for j, (p, u, v) in enumerate(row):
+                    p = Vector(p); p.z = max(p.z, CLEAR); verts.append(p); x, y = uv(cell, u, v)
+                    nrm.append(d * 0.75 + side * (v - 0.5) * (0.7 if cell == "bough" else 0) + Vector((0, 0, lift))); cols.append((x, y, shade, min(1.0, (0.16 + 0.84 * u) * (1.0 if cell == "bough" else 0.55 + 0.35 * v))))
+            for i in range(len(rows) - 1):
+                for j in range(w - 1): c = i * w + j; tris += [(c, c + w, c + 1), (c + 1, c + w, c + w + 1)]
+            k.raw(verts, tris, nrm, cols)
+        put([[(line(u) + side * s * half + Vector((0, 0, -abs(s) * half * 0.62)), u, 0.5 + 0.5 * s) for s in (-1, 0, 1)] for u in (0.0, 0.5, 1.0)], "bough", 0.55)
+        if f < 0.93:
+            fall = ln * 0.50 + 0.15
+            put([[(line(u) + side * 0.06 * ln + Vector((0, 0, (v - 0.93) * fall)), u, v) for v in (0.0, 1.0)] for u in (0.05, 0.55, 1.0)], "curtain", 0.15)
 
 
 def oak(out, at=(148.0, 30.0)):
@@ -142,16 +126,7 @@ def oak(out, at=(148.0, 30.0)):
 
 if __name__ == "__main__":
     out = sys.argv[-1] if os.path.isdir(sys.argv[-1]) else "/tmp"
-    random.seed(3)
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    larch(Tree(), (148.0, 30.0, 0.0), 18.0)   # not written: it only keeps the spruces' random numbers as they were
-    t = Tree()
-    for k in range(9):
-        spruce(t, (random.uniform(-150, -120), random.uniform(40, 80), 0.0), random.uniform(20, 26))
-    me = bpy.data.meshes.new("t"); t.bm.to_mesh(me)
-    ob = bpy.data.objects.new("t", me); bpy.context.collection.objects.link(ob)
-    attr = me.color_attributes["Col"]
-    pos = {(round(v.co.x, 4), round(v.co.y, 4), round(v.co.z, 4)): tuple(attr.data[v.index].color) for v in me.vertices}
-    nv, nt = meshbytes.write(ob, os.path.join(out, "Trees.bytes"), lambda p, n: pos.get((round(p.x, 4), round(p.y, 4), round(p.z, 4)), (0, 0, 0, 0)))
-    print(f"[trees] {nv} verts, {nt} tris")
+    k = Kit(seed=3)
+    for x, z, high in SPRUCES: spruce(k, (x, z), high)
+    k.write(os.path.join(out, "Trees.bytes"), "trees")
     oak(out)

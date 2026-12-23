@@ -44,6 +44,11 @@ first-person, realistic hands-on incremental for newer iPhones.
   `scenery.py` (`Scenery.bytes`, many models in one file; `~` is the far version, `+` the
   leaves), its leaf pictures `leaves.py` (`Leaves.png`). `World/Scenery.cs` lays it along
   `Land.Edges` at start-up. `scenery.py` reads the picture places from `leaves.py`: rebuild both.
+- The spruces by the knoll are `trees.py` (boughs cut from `Trees.png`), the woods on the far fells
+  `World/FarTrees.cs`: one card per tree, turned to the eye by `FarTree.shader`, all in one mesh. Both use
+  `treesheet.py` (`Trees.png`), which holds normals, shade and cut-out but no colour, so that the sun lights
+  the cards; the greens are in `FarTrees.cs` and `ProjectSetup.cs`. Its `CELLS` are read by `trees.py` and
+  repeated in `FarTrees.cs`.
 - The wool's way through the camp is `Play/WoolLine.cs`, the places and roads are `World/WoolYard.cs`
   and the machines `woolline.py` (belt, ram, crane, plank, dock). It is a show and nothing else:
   `GameState.Tick` presses and pays every 8 s whether or not a bale is ready, and the show makes the
