@@ -43,6 +43,18 @@ namespace ShearSize.Tests
             Assert.AreEqual(one / 4f, Dogs.Apart(90f, 4), 0.001f);
         }
 
+        // It stood right before you, under the bag's bar.
+        [Test]
+        public void ItStandsWithYouWhereYouSeeIt()
+        {
+            Assert.IsTrue(Dogs.OutOfTheWay(-Dogs.ToYourLeft)); Assert.IsFalse(Dogs.OutOfTheWay(0f)); Assert.IsFalse(Dogs.OutOfTheWay(40f), "behind the tool");
+            Assert.IsTrue(Dogs.OutOfTheWay(170f), "from behind it gives you no detour");
+            // Its back shows above the bottom edge of the narrowest view the settings allow, 50 degrees high.
+            float ahead = Dogs.Beside * Mathf.Cos(Dogs.ToYourLeft * Mathf.Deg2Rad); Assert.Less(Mathf.Atan2(PlayerController.EyeHeight - 0.75f, ahead) * Mathf.Rad2Deg, 25f);
+            // What it saves by stopping short of you, it stands longer: no more wool in a minute than before.
+            float saved = 2f * (Dogs.Beside - Dogs.TakeRange) / Dogs.RunSpeed; Assert.That(Dogs.TakeSeconds - 0.35f, Is.InRange(saved - 0.25f, saved + 0.05f));
+        }
+
         // Every dog surges and eases in its own time, but over a while carries exactly what the economy says.
         [Test]
         public void EveryDogAveragesTheUsualSpeed([Values(0, 1, 2, 3)] int index)
