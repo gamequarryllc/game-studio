@@ -210,10 +210,16 @@ namespace ShearSize.UI
             Style.PanelOn(prompt, Style.PanelDeep);
             promptText = Style.Text("Text", prompt, 16, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 1), new Vector2(320, 24));
 
-            // Unlock banner, top centre.
-            banner = Style.Rect("Banner", safe, new Vector2(0.5f, 1), new Vector2(0, -14 - 32), new Vector2(420, 64));
+            // Unlock banner, along the top between the progress panel and the pause button.
+            banner = Style.Rect("Banner", safe, new Vector2(0.5f, 1), Vector2.zero, Vector2.zero);
+            banner.anchorMin = tl; banner.anchorMax = tr;
+            banner.offsetMin = new Vector2(16 + 200 + 10, -14 - 56); banner.offsetMax = new Vector2(-16 - 64 - 10 - 44 - 10, -14);
             Style.PanelOn(banner, Style.PanelDeep);
-            bannerText = Style.Text("Text", banner, 22, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 1), new Vector2(400, 30), Style.Gold);
+            bannerText = Style.Text("Text", banner, 22, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, Style.Gold);
+            bannerText.rectTransform.anchorMin = Vector2.zero; bannerText.rectTransform.anchorMax = Vector2.one;
+            bannerText.rectTransform.offsetMin = new Vector2(10, 4); bannerText.rectTransform.offsetMax = new Vector2(-10, -4);
+            bannerText.resizeTextForBestFit = true; bannerText.resizeTextMinSize = 14; bannerText.resizeTextMaxSize = 22; // a long one takes two lines
+            bannerText.verticalOverflow = VerticalWrapMode.Truncate;
             bannerParts = banner.GetComponentsInChildren<Graphic>();
             banner.gameObject.SetActive(false);
 
@@ -371,7 +377,7 @@ namespace ShearSize.UI
             {
                 bannerAge += dt;
                 float a = Mathf.Clamp01(bannerAge / 0.15f) * Mathf.Clamp01((1.8f - bannerAge) / 0.3f);
-                banner.localScale = Vector3.one * (1f + 0.12f * Mathf.Clamp01(1f - bannerAge / 0.2f));
+                banner.localScale = Vector3.one * (1f + 0.05f * Mathf.Clamp01(1f - bannerAge / 0.2f));
                 foreach (var gfx in bannerParts) { var c = gfx.color; c.a = a * (gfx == bannerText ? 1f : gfx.name == "Edge" ? 0.22f : 0.94f); gfx.color = c; }
                 if (bannerAge >= 2f) banner.gameObject.SetActive(false);
             }

@@ -14,6 +14,7 @@ Vertex colour, by the byte in B (Hoof.shader unpacks it per vertex, so nothing h
   B 255      hairy skin: R way round the digit / ROUND, G cleft, A metres up from the coronet / UP
   B 100-107  hair card (110-117 one that laps over the horn): bit 0 the side of the card, bits 1-2 thirds of the way root to tip;
              R a second random number, G cleft, A the card's random number
+  (B 120-129 are the locks of wool that World/HoofWool.cs adds. It finds the skin by B 255, NU + 1 rows a claw.)
 """
 import math, os, random, sys
 import bpy, bmesh

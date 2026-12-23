@@ -168,23 +168,25 @@ namespace ShearSize.UI
             var c = new Card { Item = it };
             c.Root = Style.Rect("Card " + it.Id, grid, new Vector2(0, 1), Vector2.zero, new Vector2(200, 92));
             c.Bg = Style.PanelOn(c.Root, new Color(1, 1, 1, 0.07f));
-            c.Icon = Style.IconImage("Icon", c.Root, new Vector2(0, 1), new Vector2(34, -40), 60, it.Icon);
-            c.Letter = Style.Text("Letter", c.Root, 26, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(34, -40), new Vector2(56, 56), Style.Muted);
+            c.Icon = Style.IconImage("Icon", c.Root, new Vector2(0, 1), new Vector2(36, -37), 62, it.Icon);
+            c.Letter = Style.Text("Letter", c.Root, 26, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(36, -37), new Vector2(56, 56), Style.Muted);
             c.Letter.text = c.Icon.texture == null ? it.Name.Substring(0, 1) : "";
-            c.Name = Style.Text("Name", c.Root, 16, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(68 + 62, -16), new Vector2(124, 20));
-            FillRight(c.Name, 68);
+            c.Name = Style.Text("Name", c.Root, 17, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(72 + 62, -16), new Vector2(124, 22));
+            FillRight(c.Name, 72);
             c.Name.text = it.Name.ToUpperInvariant();
             // Long names ("Sweater: collar and cuffs") shrink to one line: wrapped, they covered the level.
-            c.Name.resizeTextForBestFit = true; c.Name.resizeTextMinSize = 9; c.Name.resizeTextMaxSize = 16; c.Name.verticalOverflow = VerticalWrapMode.Truncate;
-            c.Level = Style.Text("Level", c.Root, 12, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(68 + 62, -34), new Vector2(124, 16), Style.Gold);
-            c.Desc = Style.Text("Desc", c.Root, 12, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(66 + 64, -49), new Vector2(128, 15), Style.Muted, false);
-            FillRight(c.Desc, 66);
-            c.Desc.horizontalOverflow = HorizontalWrapMode.Wrap; c.Desc.resizeTextForBestFit = true; c.Desc.resizeTextMinSize = 8; c.Desc.resizeTextMaxSize = 12; c.Desc.verticalOverflow = VerticalWrapMode.Truncate;
+            c.Name.resizeTextForBestFit = true; c.Name.resizeTextMinSize = 9; c.Name.resizeTextMaxSize = 17; c.Name.verticalOverflow = VerticalWrapMode.Truncate;
+            // The level goes under the picture, which leaves two lines of readable size for what the thing does.
+            c.Level = Style.Text("Level", c.Root, 13, TextAnchor.MiddleCenter, new Vector2(0, 0), new Vector2(36, 13), new Vector2(66, 18), Style.Gold);
+            c.Level.resizeTextForBestFit = true; c.Level.resizeTextMinSize = 9; c.Level.resizeTextMaxSize = 13; c.Level.verticalOverflow = VerticalWrapMode.Truncate;
+            c.Desc = Style.Text("Desc", c.Root, 14, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(72 + 64, -43), new Vector2(128, 34), Style.Cream, false);
+            FillRight(c.Desc, 72);
+            c.Desc.horizontalOverflow = HorizontalWrapMode.Wrap; c.Desc.resizeTextForBestFit = true; c.Desc.resizeTextMinSize = 10; c.Desc.resizeTextMaxSize = 14; c.Desc.verticalOverflow = VerticalWrapMode.Truncate;
             c.Btn = Style.Button("Price", c.Root, new Vector2(1, 0), new Vector2(-8 - 40, 5 + 14), new Vector2(80, 28), "", Style.Go, () => TryBuy(c), 15);
             c.BtnImg = c.Btn.GetComponent<Image>();
             Style.Image("Coin", c.Btn.transform, new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(16, 16), Style.Coin, Color.white).raycastTarget = false;
             c.Price = Style.Text("Label", c.Btn.transform, 16, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(8, 1), new Vector2(60, 22));
-            c.Lock = Style.Image("Lock", c.Root, new Vector2(0, 1), new Vector2(34 + 20, -40 - 20), new Vector2(22, 22), Style.Padlock, Style.Cream);
+            c.Lock = Style.Image("Lock", c.Root, new Vector2(0, 1), new Vector2(36 + 20, -37 - 18), new Vector2(22, 22), Style.Padlock, Style.Cream);
             c.Lock.raycastTarget = false;
             c.Pop = c.Root.gameObject.AddComponent<Style.Pop>(); c.Pop.Peak = 1.06f;
             return c;

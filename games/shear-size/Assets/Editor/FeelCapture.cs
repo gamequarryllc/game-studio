@@ -42,6 +42,9 @@ namespace ShearSize.EditorTools
         {
             var dir = ProjectSetup.Arg("-shotsPath") ?? "Shots";
             Directory.CreateDirectory(dir);
+            // -shotsSize 2556x1179: an iPhone 15 Pro's own pixels.
+            var size = ProjectSetup.Arg("-shotsSize")?.Split('x');
+            if (size != null) { W = int.Parse(size[0]); H = int.Parse(size[1]); }
             ProjectSetup.Run();
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var world = WorldBuilder.Build();
@@ -392,6 +395,11 @@ namespace ShearSize.EditorTools
             }
             var press_ = WoolYard.PressPlace; Stand_("Baler", "Prop", press_.GetColumn(3), press_.rotation);
             var lorryAt = WoolYard.Tail[0] + WoolYard.Fore * 2.52f; Stand_("LorrySmall", "Lorry", new Vector3(lorryAt.x, 0f, lorryAt.y), WoolYard.Facing(WoolYard.Fore));
+            for (int k = 0; k < 4; k++) // the wheels are parts of their own (WoolLine.Come)
+            {
+                var of = ShearSize.Play.WoolLine.Small; bool front = k < 2; float side = k % 2 == 0 ? 1f : -1f; var facing = WoolYard.Facing(WoolYard.Fore);
+                Stand_(front ? "LorryWheelF" : "LorryWheelR", "Lorry", new Vector3(lorryAt.x, 0f, lorryAt.y) + facing * new Vector3(front ? of.Front : of.Rear, 0.432f, (front ? 0.875f : 0.805f) * side), facing * Quaternion.Euler(0f, side > 0f ? 0f : 180f, 0f));
+            }
             Shot(world, rt, dir, "02b-hoof", new Vector3(120.6f, 1.65f, 49.6f), new Vector3(115.4f, 1.9f, 45.6f));
             Shot(world, rt, dir, "15-camp", new Vector3(114.5f, 2.0f, 56.5f), new Vector3(121.5f, 0.6f, 49.5f));
             // The props an arm's length or two away: the sack's weave and the post, then the sign.
@@ -435,6 +443,13 @@ namespace ShearSize.EditorTools
                     Shot(world, hrt, dir, n, heye, hat, 92);
                 }
                 HudShot("11-hud");
+                // Later on: a fifth of the sheep is shorn, and the banner says so.
+                double few = state.Shorn; state.Shorn = 0.2005 * ShearSize.Economy.GameState.TotalWool; hud.Refresh();
+                hud.Banner("20% OF THE SHEEP SHORN!");
+                typeof(ShearSize.UI.Hud).GetField("bannerAge", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(hud, 0.6f);
+                HudShot("11f-milestone");
+                typeof(ShearSize.UI.Hud).GetField("bannerAge", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(hud, 1.9f);
+                state.Shorn = few; hud.Refresh();
                 hud.Shop.Open(ShearSize.UI.ShopScreen.Tab.Tools); HudShot("11b-shop-tools");
                 hud.Shop.Open(ShearSize.UI.ShopScreen.Tab.Upgrades); HudShot("11c-shop-upgrades");
                 hud.Shop.Open(ShearSize.UI.ShopScreen.Tab.Factory); HudShot("11d-shop-factory");

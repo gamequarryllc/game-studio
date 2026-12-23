@@ -44,6 +44,11 @@ first-person, realistic hands-on incremental for newer iPhones.
   `scenery.py` (`Scenery.bytes`, many models in one file; `~` is the far version, `+` the
   leaves), its leaf pictures `leaves.py` (`Leaves.png`). `World/Scenery.cs` lays it along
   `Land.Edges` at start-up. `scenery.py` reads the picture places from `leaves.py`: rebuild both.
+- The spruces by the knoll are `trees.py` (boughs cut from `Trees.png`), the woods on the far fells
+  `World/FarTrees.cs`: one card per tree, turned to the eye by `FarTree.shader`, all in one mesh. Both use
+  `treesheet.py` (`Trees.png`), which holds normals, shade and cut-out but no colour, so that the sun lights
+  the cards; the greens are in `FarTrees.cs` and `ProjectSetup.cs`. Its `CELLS` are read by `trees.py` and
+  repeated in `FarTrees.cs`.
 - The wool's way through the camp is `Play/WoolLine.cs`, the places and roads are `World/WoolYard.cs`
   and the machines `woolline.py` (belt, ram, crane, plank, dock). It is a show and nothing else:
   `GameState.Tick` presses and pays every 8 s whether or not a bale is ready, and the show makes the
@@ -58,6 +63,11 @@ first-person, realistic hands-on incremental for newer iPhones.
   the cab's glass. The meshes and the weathering are in the lorry's own axes (x forward, z left),
   so it can drive; `lorry.py` prints where axles, bales, lamps and exhaust are. Wheels and bales
   set `_Lift`, the height of their origin above the ground, in a MaterialPropertyBlock.
+- Where the hoof's hair turns into wool is `World/HoofWool.cs`: at start-up it finds where the hoof and the wool cross
+  (shorn and unshorn), gives the shaders the distance to that line (`_HoofHair`, and TEXCOORD0 of the hoof) and hangs
+  locks of wool over it in the hoof's own mesh, which shrink away as the wool they grow in is cut (`_WoolShornMap`).
+  `HairAmong` in `Fleece.hlsl` is the hair on the shorn side. It counts on the skin's rows and columns in `hoof.py`.
+  By name, `HoofHairProbe` takes the pictures: four states of the leg from eight places.
 - She is asleep, not dead: `World/Doze.cs` works out lips, chin, cheeks, lids and ears, `Doze.hlsl` moves
   the vertices (included by `Face.shader`, its shadow and `HeadFuzz.shader`). Only the picture moves, never
   `Solids`, so keep the movements small. The snore is `tools/audio/snore.py` (`Audio/snore.ogg`, nine

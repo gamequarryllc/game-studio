@@ -110,6 +110,28 @@ namespace ShearSize.Tests
         }
 
         [Test]
+        public void TheFarWoodsAreCheapAndRooted()
+        {
+            var centre = new Vector2(40f, 0f); var woods = FarTrees.Build(root.transform, centre);
+            Assert.AreEqual(1, woods.GetComponentsInChildren<Renderer>().Length, "one draw for all of them");
+            var mesh = woods.GetComponent<MeshFilter>().sharedMesh; var foot = mesh.vertices; var uv = new List<Vector4>(); mesh.GetUVs(0, uv);
+            Assert.That(mesh.GetIndexCount(0) / 3, Is.InRange(2000, 9000), "triangles");
+            TestContext.WriteLine($"{foot.Length / 4} far trees, {mesh.GetIndexCount(0) / 3} triangles");
+            var kinds = new HashSet<int>();
+            for (int k = 0; k < foot.Length; k += 4)
+            {
+                float into = Land.Height(foot[k].x, foot[k].z) - foot[k].y, half = -uv[k].x, high = uv[k + 2].y;
+                Assert.That(into, Is.InRange(0.1f, 0.25f * high), $"the tree at {foot[k]} hangs in the air or is buried");
+                Assert.That(Vector2.Distance(new Vector2(foot[k].x, foot[k].z), centre), Is.InRange(FarTrees.Nearest, FarTrees.Furthest));
+                Assert.That(half, Is.InRange(1.5f, 15f)); Assert.That(high, Is.InRange(3f, 25f)); // of the card: a spruce fills less than half of its own
+                // All four corners in one cell of the picture sheet, in its lower half: the upper is the spruces' boughs.
+                int cell = Mathf.FloorToInt(uv[k].z * 4f) + 4 * Mathf.FloorToInt(uv[k].w * 4f); kinds.Add(cell); Assert.Less(cell, 8);
+                for (int e = 1; e < 4; e++) Assert.AreEqual(cell, Mathf.FloorToInt(uv[k + e].z * 4f) + 4 * Mathf.FloorToInt(uv[k + e].w * 4f));
+            }
+            Assert.AreEqual(8, kinds.Count, "every kind of tree grows somewhere");
+        }
+
+        [Test]
         public void RocksAndTrunksStopAWalker()
         {
             Assert.IsTrue(Solids.Filled(-116f, 60f) || Solids.Blocked(new Vector2(-112.2f, 60f), 0.4f), "the tor");

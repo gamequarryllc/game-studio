@@ -14,7 +14,7 @@ namespace ShearSize.Tests
     public class WoolLineProbe
     {
         WorldBuilder world; Game game; string path; RenderTexture rt;
-        const int W = 1800, H = 830;
+        const int W = 2556, H = 1179; // an iPhone 15 Pro's
         static string Dir => System.Environment.GetEnvironmentVariable("SHOTS_DIR");
         static bool Pictures => !string.IsNullOrEmpty(Dir) && SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
 

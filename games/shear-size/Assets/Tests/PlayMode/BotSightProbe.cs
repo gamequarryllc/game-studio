@@ -52,7 +52,7 @@ namespace ShearSize.Tests
             yield return null;
         }
 
-        const int W = 1800, H = 830;
+        const int W = 2556, H = 1179;
 
         Transform Bot() => GameObject.Find("BaaBot1")?.transform;
 
@@ -96,7 +96,7 @@ namespace ShearSize.Tests
             {
                 yield return Buy(x, z, yaw, pitch);
                 int landed = 0; var beep = game.Bots.Landed; game.Bots.Landed = p => { landed++; beep(p); };
-                for (int i = 0; i < 60; i++) yield return null;
+                for (int i = 0; i < 60; i++) { yield return null; if (i == 8 || i == 16 || i == 24 || i == 40) Picture($"landing-{name}-{i:00}"); }
                 game.Bots.Landed = beep;
                 bool seen = Look("2 s", out var line); Debug.Log($"[sight] {name} {line}");
                 Assert.IsTrue(seen, name + " " + line); Assert.AreEqual(1, landed, name + ": one landing");
