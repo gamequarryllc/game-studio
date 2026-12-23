@@ -295,6 +295,18 @@ namespace ShearSize.Play
             return view.z > 0f && view.x > x && view.x < 1f - x && view.y > y && view.y < 1f - y && Clear(cam.transform.position, at);
         }
 
+        // Another one in the way, and this step would bring it nearer: they turn aside instead of driving through each other.
+        bool Meets(Bot bot, Vector2 ahead)
+        {
+            foreach (var o in bots)
+            {
+                if (o == bot || o.Falling || !o.Root.gameObject.activeSelf) continue;
+                float then = (o.Pos - ahead).sqrMagnitude;
+                if (then < 1.7f && then < (o.Pos - bot.Pos).sqrMagnitude) return true;
+            }
+            return false;
+        }
+
         bool Taken(Bot bot, Vector2 p) { foreach (var o in bots) if (o != bot && (o.Pos - p).sqrMagnitude < 1.7f) return true; return false; }
 
         /// <summary>The wool's top as the bots drive on it.</summary>
@@ -680,7 +692,7 @@ namespace ShearSize.Play
                 bool outOfPatch = (ahead - b.Home).sqrMagnitude > b.Radius * b.Radius;
                 // In its first minute it also turns back at the edge of the player's view, and before it goes behind the hand.
                 if (!outOfPatch && b.Fresh > 0f && b.Turning <= 0f && Shows(b.Pos, 0f, out _, 0.35f)) outOfPatch = !Shows(ahead, 0.04f, out _, 0.35f) || GoesBehind(b.Pos, ahead);
-                bool bare = Wool(ahead) < 0.02f;
+                bool bare = Wool(ahead) < 0.02f || Meets(b, ahead);
                 if (b.Turning > 0f)
                 {
                     b.Turning -= dt;

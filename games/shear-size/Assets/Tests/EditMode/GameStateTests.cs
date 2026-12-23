@@ -220,6 +220,9 @@ namespace ShearSize.Tests
             Assert.AreEqual(5, s.SiloMinutes);
             // 2 bots x 10 wool/s x 40% = 8 wool/s, for at most 5 minutes at 2.75 coins a wool.
             Assert.AreEqual(8 * 120 * 2.75, s.AwayCoins(120), 1e-6);
+            s.BoostMultiplier = 4; // a Market day with the licence held: the first is not for time away, the second is for good
+            Assert.AreEqual(2 * 8 * 120 * 2.75, s.AwayCoins(120, licence: true), 1e-6);
+            s.BoostMultiplier = 1;
             Assert.AreEqual(8 * 300 * 2.75, s.AwayCoins(36000), 1e-6);
             s.Levels["silo"] = 6;
             Assert.AreEqual(15, s.SiloMinutes);

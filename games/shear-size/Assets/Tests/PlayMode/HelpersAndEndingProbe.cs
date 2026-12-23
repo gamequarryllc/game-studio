@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using ShearSize.Economy;
@@ -92,6 +93,24 @@ namespace ShearSize.Tests
             yield return ShearsAgain("40 m away");
             game.Player.Place(new Vector3(118f, 0f, 110f), 0f, 0f);
             yield return ShearsAgain("far out on the meadow");
+        }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator BotsDoNotDriveThroughEachOther()
+        {
+            var s = game.State; s.Baler = true; s.Tool = 3; s.Levels["baabot"] = 12;
+            game.Player.Place(new Vector3(60f, 0f, 20f), 0f, 0f);
+            yield return Run(12f);
+            int frames = 0, near = 0; float least = 99f; double before = s.Shorn; float from = Time.time;
+            while (Time.time - from < 60f)
+            {
+                yield return null; frames++; bool met = false;
+                var at = game.Bots.transform.Cast<Transform>().Where(t => t.gameObject.activeSelf && t.GetComponentInChildren<MeshFilter>() != null).Select(t => t.position).ToList();
+                for (int i = 0; i < at.Count; i++) for (int j = 0; j < i; j++) { float d = Vector3.Distance(at[i], at[j]); least = Mathf.Min(least, d); met |= d < 0.9f; }
+                if (met) near++;
+            }
+            Debug.Log($"[probe] twelve bots for a minute: nearest {least:F2} m, {near} of {frames} frames with two inside each other, {s.Shorn - before:F0} wool");
+            Assert.Less(near, frames * 0.01f, "two bots in one place");
         }
 
         [UnityTest, Timeout(120000)]

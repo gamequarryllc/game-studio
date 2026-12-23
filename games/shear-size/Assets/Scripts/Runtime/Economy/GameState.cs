@@ -105,8 +105,8 @@ namespace ShearSize.Economy
         public double BotWoolPerSecond => Level("baabot") * BotWool * Math.Pow(BladesStep, Level("botblades")) * GoldenCutMultiplier;
         /// <summary>Robots keep working at 40% while you are away, for up to the silo's minutes.</summary>
         public double AwayWool(double seconds) => BotWoolPerSecond * 0.4 * Math.Min(Math.Max(0, seconds), SiloMinutes * 60.0);
-        /// <summary>Priced without the Market day and licence boost, as it always was on a cold start.</summary>
-        public double AwayCoins(double seconds) => Math.Floor(AwayWool(seconds) * ValuePerWool / BoostMultiplier);
+        /// <summary>Priced without a Market day, which is for the time it runs in; the licence's double is for good, so it counts here too.</summary>
+        public double AwayCoins(double seconds, bool licence = false) => Math.Floor(AwayWool(seconds) * ValuePerWool / BoostMultiplier * (licence ? 2.0 : 1.0));
         /// <summary>When the run was last saved, in seconds since 2026 (UTC); kept as a level like the rest.</summary>
         public int SavedAt { get => Level("savedAt"); set => Levels["savedAt"] = value; }
         public static int Clock(DateTime utc) => (int)Math.Min(int.MaxValue, Math.Max(0, (utc - new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds));
