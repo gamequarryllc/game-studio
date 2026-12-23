@@ -267,13 +267,13 @@ Shorn ShornSkin(float3 p, float3 dx, float3 dy, float3 w, float3 n, float3 V, fl
     // From afar she has to read as an animal: the bones and muscles stand out more, and more of the pink shows through.
     float afar = smoothstep(12.0, 45.0, dist), up = 0.90 + (form.b - 0.90) * lerp(1.0, 1.45, afar);
     s.albedo = lerp(skin, SHORN_HAIR, saturate((hair.height - 0.08 - 0.16 * afar) * (1.26 - 0.98 * pink))) * (1.0 + 0.30 * hair.tone * fine);
+    s.albedo *= 1.0 + min(dapple, 0.0) * float3(0.10, 0.085, 0.07); // where it is not flushed it is greyer
     // In a fold the light has been through skin more than once: it goes warm before it goes dark.
     s.albedo *= lerp(float3(0.84, 0.70, 0.71), 1.0, smoothstep(0.20, 0.88, up));
     // The relief is of heights over the ground, so on a steep side it leans the skin less, though the ribs still show there.
     float2 lean = (form.rg - 0.5) * SHORN_STEEP * lerp(n.y, 1.0, 0.45 * afar) * lerp(1.0, 1.6, afar);
     s.slope = far.slope * 0.85 + hair.slope * 0.60 * fine + float3(lean.x, 0.0, lean.y);
     float turned = 0.6 + 0.4 * abs(V.x + L.x); // stubble lying toward you is darker than stubble lying away
-    s.albedo *= 1.0 + min(dapple, 0.0) * float3(0.10, 0.085, 0.07); // where it is not flushed it is greyer
     s.open = lerp(1.0, lerp(0.80, 1.08, hair.height), fine) * (0.30 + 0.78 * max(up, 0.0)) * (1.0 + turned * 0.15 * far.tone);
     return s;
 }
