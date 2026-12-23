@@ -162,7 +162,7 @@ namespace ShearSize.Tests
                     }
                     if (n < 150) continue; // out of the picture still
                     looked++; string line = $"{name} frame {i}: {n} pixels, brightness {sum / n} of 255, {100 * blue / n}% clearly blue";
-                    Debug.Log("[lit] " + line); if (sum / n < 45 || whole && blue * 5 < n) dark.Add(line);
+                    Debug.Log("[lit] " + line); if (sum / n < 45 || whole && n > 500 && blue * 5 < n) dark.Add(line); // fewer: flying wool hides most of it
                 }
                 game.Bots.Landed = beep;
             }
