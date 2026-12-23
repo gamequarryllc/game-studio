@@ -217,6 +217,7 @@ float3 FleeceLit(float3 albedo, float3 n, float3 V, float3 lightDir, float3 ligh
 TEXTURE2D(_ShornSkin); SAMPLER(sampler_ShornSkin);    // RG slope, B how much the stubble hides, A tone
 TEXTURE2D(_ShornBroad); SAMPLER(sampler_ShornBroad);  // RG slope, B how pink, A which way the stubble lies
 TEXTURE2D(_ShornForm);                                // RG slope of the form, B open to the light, A the broad tracks
+float4 _ShornFormRect; // x0, z0, 1/width, 1/depth
 #define SHORN_TILE 0.7
 #define SHORN_BROAD 11.0
 #define SHORN_COVER 0.80                              // the mean of the stubble's B: what is left of it from afar
@@ -227,7 +228,6 @@ TEXTURE2D(_ShornForm);                                // RG slope of the form, B
 #define SHORN_STEEP 3.2                               // twice SkinForm.Steepest
 struct Shorn { float3 albedo; float3 slope; float open; float stubble; };
 
-float4 _ShornFormRect; // x0, z0, 1/width, 1/depth
 Shorn ShornSkin(float3 p, float3 dx, float3 dy, float3 w, float3 n, float3 V, float3 L, float dist, float4 slow)
 {
     float3 q = p + slow.xyz * 0.22; // the tracks bend a little, and no two tiles are alike
