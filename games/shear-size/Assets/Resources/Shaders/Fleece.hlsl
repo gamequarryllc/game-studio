@@ -19,7 +19,7 @@ float4 _WoolGlowRect; // x0, z0, 1/width, 1/depth
 float3 FleeceGlow(float3 col, float3 p, float left, float3 n, float3 V)
 {
     float2 g = SAMPLE_TEXTURE2D_LOD(_WoolGlow, sampler_WoolGlow, (p.xz - _WoolGlowRect.xy) * _WoolGlowRect.zw, 0).rg;
-    float away = smoothstep(12.0, 60.0, distance(p, _WorldSpaceCameraPos)), edge = 1.0 - saturate(dot(n, V));
+    float away = smoothstep(6.0, 45.0, distance(p, _WorldSpaceCameraPos)), edge = 1.0 - saturate(dot(n, V));
     float halo = g.g * g.g * (3.0 - 2.0 * g.g);
     halo *= lerp(0.42 * halo, 0.80, away);
     float k = (1.0 - (1.0 - g.r * left) * (1.0 - halo)) * (0.84 + 0.16 * sin(_Time.y * 2.2));
