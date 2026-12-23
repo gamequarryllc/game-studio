@@ -1,5 +1,5 @@
 """The shearing camp (world art direction v1): the wicker basket, in world metres at its spot
-by the left hoof. The press (Baler.bytes) is in press.py, the wool lorry (Truck.bytes) in
+by the left hoof. The press (Baler.bytes) is in press.py, the wool lorries in
 lorry.py, the rest of the camp in campdressing.py.
 
 Run headless:  python3 camp.py <out-dir>

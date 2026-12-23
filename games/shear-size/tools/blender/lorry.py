@@ -1,23 +1,27 @@
-"""The wool lorry parked at the shearing camp: a worn British flatbed of about 1950 with three
-hessian wool bales roped on the bed. Our own design, built here from curves and numbers.
+"""The wool lorries: a worn British flatbed of about 1950 in faded green, and the bigger,
+better kept blue one that replaces it, with a longer bed. Our own design, built here from
+curves and numbers.
 
-Run headless:  python3 lorry.py <out-dir>      writes Truck.bytes
-               python3 lorry.py --empty <out-dir>   TruckEmpty.bytes: the same lorry, nothing on its bed, near side let down
-               python3 lorry.py --big <out-dir>     TruckBig.bytes: the six-wheeler, a longer bed on two rear axles, empty
-The empty ones are for loading: SLOTS and BIG_SLOTS say where WoolBale.bytes (journey.py) goes on
-each bed. TruckBig keeps its cab at AT so that Lorry.shader needs no second set of numbers; stand
-the object BIG_SHIFT metres forward and its tail is where the short lorry's was.
-About 12,500 triangles: points are spent where a panel bends or an outline shows (the cab's
-corners, the wings, the tyres) and saved on what is flat or hidden.
-Local axes: x forward, y to the lorry's left, z up, in metres; the wheels stand on z = 0.
-AT and YAW place it in the world (Lorry.shader has the same numbers, for the weathering
-and for what is seen through the cab's glass: change them together).
+Run headless:  python3 lorry.py <out-dir>      (or under Blender: --python lorry.py -- <out-dir>)
+Writes, for the game to put together:
+  LorrySmall, LorryLong              cab, front, chassis and bed, without wheels or load
+  LorrySmallStakes, LorryLongStakes  the stake sides that go on top of them
+  LorryWheelF, LorryWheelR           a front wheel and the rear pair, of the left side, the origin
+                                     in the middle of the axle's end and the axle along y; the
+                                     right side is the same mesh turned 180 degrees about z
+  Bale                               one wool bale, its origin in the middle of its underside
+and prints where everything goes. Points are spent where a panel bends or an outline shows
+(the cab's corners, the wings, the tyres) and saved on what is flat or hidden.
+Local axes: x forward, y to the lorry's left, z up, in metres; the wheels stand on z = 0. The
+meshes stay in these axes: the game places them, and Lorry.shader weathers them in object
+space (what is seen through the cab's glass is written there in the same numbers).
 
 Vertex colour RGB is the sRGB albedo. A says what the surface is and how it is worn:
 (class * 32 + wear * 31) / 255, class one of the constants below. wear is 0.5 inside a
 panel, up to 1 on an edge that gets rubbed and down to 0 in a seam that holds water; on
 glass it is the dust round the rim, on timber which way the grain runs (0 along the lorry,
-0.5 across it, 1 upright). The length of the normal is the baked ambient occlusion.
+0.5 across it, 1 upright). The length of the normal is the baked ambient occlusion; on the
+wheels 2 is added to it, which tells the shader that the part rolls.
 """
 import math, os, sys
 import bpy
@@ -29,10 +33,10 @@ import meshbytes
 from campkit import Kit, clamp, mix, tint
 from tools import smooth as spline, fillet
 
-AT, YAW = (125.5, 46.5), math.radians(-20)
 PAINT, IRON, CHROME, RUBBER, GLASS, TIMBER, CLOTH, LEAF = range(8)      # LEAF: plain, for stalks and the plate's letters
 
 GREEN = (0.285, 0.345, 0.215)
+BLUE = (0.150, 0.255, 0.365)            # its green stays over the shader's test for black, its red under the one for cream
 BLACK = (0.090, 0.091, 0.094)
 CREAM = (0.62, 0.56, 0.42)
 STEEL = (0.20, 0.185, 0.17)
@@ -42,11 +46,22 @@ DARK = (0.03, 0.03, 0.03)
 PANE = (0.05, 0.06, 0.06)
 LENS = (0.66, 0.66, 0.60)
 OAK = (0.40, 0.335, 0.255)
+ASH = (0.47, 0.40, 0.30)
 HESSIAN = (0.455, 0.405, 0.32)
 ROPE = (0.43, 0.38, 0.295)
 
 
+# Which lorry is being built: its paint and trim, how much of the wear it shows, and its length.
+COAT, TRIM, KEPT, REAR, X0, LONG = GREEN, GREEN, 1.0, -1.45, -2.52, False
+
+
+def choose(long):
+    global COAT, TRIM, KEPT, REAR, X0, LONG
+    COAT, TRIM, KEPT, REAR, X0, LONG = (BLUE, CREAM, 0.6, -2.62, -4.07, True) if long else (GREEN, GREEN, 1.0, -1.45, -2.52, False)
+
+
 def C(rgb, cls=PAINT, wear=0.5):
+    if cls == PAINT: wear = 0.5 + (wear - 0.5) * KEPT
     return (rgb[0], rgb[1], rgb[2], (cls * 32 + clamp(wear) * 31 + 0.3) / 255)
 
 
@@ -185,11 +200,12 @@ class Body(Kit):
                 fs.append(f[::-1] if flip else f)
         self.add(vs, fs, cs, smooth)
 
-    def skin(self, fn, outline, holes=(), grid=0.1, rgb=GREEN, cls=PAINT, depth=0.007, roll=0.007, keep=None, rim=0.03, wear=(0.0, 1.0, 0.5), hole_depth=0.018, tone=None):
+    def skin(self, fn, outline, holes=(), grid=0.1, rgb=None, cls=PAINT, depth=0.007, roll=0.007, keep=None, rim=0.03, wear=(0.0, 1.0, 0.5), hole_depth=0.018, tone=None, crisp=True):
         """A pressed panel: the part of the surface fn(u, v) inside outline (counter-clockwise,
         metres) with holes cut in it. Its edges roll in by depth, so that two panels that
-        share an edge leave a seam. keep(u, v) marks edges that run on into the next panel."""
-        e = 1e-3
+        share an edge leave a seam. keep(u, v) marks edges that run on into the next panel.
+        Without crisp the roll takes no points of its own."""
+        e = 1e-3; rgb = rgb or COAT
         def frame(u, v):
             p = Vector(fn(u, v)); a = Vector(fn(u + e, v)) - Vector(fn(u - e, v)); b = Vector(fn(u, v + e)) - Vector(fn(u, v - e))
             return p, a.cross(b).normalized()
@@ -213,6 +229,7 @@ class Body(Kit):
                     put(a, wear[2]); ids1.append(None); continue
                 out = (Vector(fn(*a)) - Vector(fn(*b))).normalized()
                 put(a, wear[0], hole_depth if hole else depth, out)
+                if not crisp: ids1.append(None); continue
                 ids1.append(len(pts)); put(b, wear[1])
                 if rim > roll and inside(c, outline) and all(away(c, l) > rim * 0.8 for l, _ in loops): put(c, wear[2])
             for ring in (ids0, ids1): links += [(ring[i - 1], ring[i]) for i in range(len(ring)) if ring[i] is not None and ring[i - 1] is not None]
@@ -298,10 +315,10 @@ def cab_parts(b):
             b.tube([Vector(cab(*p)) - Vector((0, 0.022, 0)) for p in q], 0.020, 3, C(DARK, RUBBER, 0.2), True, False)
         # The waist moulding, the gutter over the door, the hinges and the handle.
         us = [0.80, 0.90, 1.007, 1.37, 1.737, 1.85]
-        b.tube([Vector(cab(u, 1.405)) for u in us], 0.010, 3, C(GREEN, PAINT, 0.78), True, spin=math.pi / 2)
-        b.tube([Vector(cab(u, EAVE)) * 1.0 + Vector((0, 0.008, -0.004)) for u in (0.88, 1.007, 1.37, 1.737, 1.78)], 0.014, 3, C(GREEN, PAINT, 0.72), True, spin=math.pi / 2)
+        b.tube([Vector(cab(u, 1.405)) for u in us], 0.010, 3, C(TRIM, PAINT, 0.78), True, spin=math.pi / 2)
+        b.tube([Vector(cab(u, EAVE)) * 1.0 + Vector((0, 0.008, -0.004)) for u in (0.88, 1.007, 1.37, 1.737, 1.78)], 0.014, 3, C(COAT, PAINT, 0.72), True, spin=math.pi / 2)
         for z in (0.88, 1.30):
-            p = Vector(cab(DOOR[0], z)); b.box(p + Vector((0.0, 0.004, 0)), (0.034, 0.022, 0.075), colour=C(GREEN, PAINT, 0.7))
+            p = Vector(cab(DOOR[0], z)); b.box(p + Vector((0.0, 0.004, 0)), (0.034, 0.022, 0.075), colour=C(COAT, PAINT, 0.7))
         h = Vector(cab(1.655, 1.335))
         m = Matrix.Rotation(-math.pi / 2, 4, "X")
         b.lathe([(0.026, 0), (0.024, 0.006), (0.011, 0.01), (0.011, 0.034), (0, 0.036)], h, 6, C(BRIGHT, CHROME, 0.5), True, m)
@@ -329,8 +346,8 @@ def cab_parts(b):
         full = half + [Vector((p.x, -p.y, p.z)) for p in half[-2:0:-1]]
         return [Vector((CAB_X + (p.x - CAB_X) * s, p.y * s, EAVE + dz)) for p in full]
     rows = [ring(d, z) for d, z in turn] + [ring(0.155, 0.132 + 0.05 * (1 - s * s), s) for s in (0.62, 0.27, 0.0)]
-    b.grid(rows, lambda i, j: C(GREEN, PAINT, (0.8, 0.6, 0.6, 0.55)[j] if j < 4 else 0.5), closed=True)
-    b.bbox((0.965, 0, 1.655), (0.022, 0.034, 0.40), C(GREEN, PAINT, 0.7), 0.008, Matrix.Rotation(-0.29, 3, "Y"))   # the split of the windscreen
+    b.grid(rows, lambda i, j: C(COAT, PAINT, (0.8, 0.6, 0.6, 0.55)[j] if j < 4 else 0.5), closed=True)
+    b.bbox((0.965, 0, 1.655), (0.022, 0.034, 0.40), C(COAT, PAINT, 0.7), 0.008, Matrix.Rotation(-0.29, 3, "Y"))   # the split of the windscreen
 
 
 # ---- bonnet, grille and wings ----------------------------------------------------------------
@@ -377,24 +394,24 @@ def front(b):
                     x = (1.18, 1.22, 1.68, 1.72)[i]; p = Vector(bonnet(x, q + t)); f = 0.0 if i in (0, 3) else 1.0
                     row.append(p + Vector((0.30, 1, 0)).normalized() * o * f)
                 rows.append(row)
-            b.grid(rows, lambda i, j: C(GREEN if j < 3 else DARK, PAINT, (0.5, 0.6, 0.85, 0.2)[j]))
+            b.grid(rows, lambda i, j: C(COAT if j < 3 else DARK, PAINT, (0.5, 0.6, 0.85, 0.2)[j]))
         p = Vector(bonnet(1.95, 0.80)); b.box(p + Vector((0, 0.01, 0)), (0.022, 0.022, 0.06), colour=C(BLACK, PAINT, 0.75))
         lamp(b); wing(b)
     b.both(side)
-    b.tube([Vector(bonnet(lerp(1.02, NOSE, k / 3), 0)) + Vector((0, 0, 0.001)) for k in range(4)], 0.009, 3, C(GREEN, PAINT, 0.7), spin=math.pi / 2)   # hinge
+    b.tube([Vector(bonnet(lerp(1.02, NOSE, k / 3), 0)) + Vector((0, 0, 0.001)) for k in range(4)], 0.009, 3, C(COAT, PAINT, 0.7), spin=math.pi / 2)   # hinge
     # The radiator shell.
     bow = lambda y, k: -0.085 * (y / 0.3) ** 2 * k
     rows = []
     for x, d, k in ((2.20, -0.006, 0), (2.33, -0.006, 0.4), (2.405, 0.0, 0.9), (2.436, 0.018, 1), (2.426, 0.040, 1), (2.375, 0.044, 1)):
         rows.append([Vector((x + bow(y, k), y, z)) for y, z in shell(d, k)])
-    b.grid(rows, lambda i, j: C(GREEN, PAINT, (0.3, 0.5, 0.55, 0.8, 0.4, 0.2)[j]), closed=True, flip=True)
+    b.grid(rows, lambda i, j: C(COAT, PAINT, (0.3, 0.5, 0.55, 0.8, 0.4, 0.2)[j]), closed=True, flip=True)
     back = [[Vector((2.365 + bow(y, 1), y, z)) for y in (-0.262, -0.13, 0, 0.13, 0.262)] for z in (0.60, 1.29)]
     b.grid(back, C(DARK, IRON, 0.2))
     for k in range(11):                                                 # upright slats, every other one bright
         y = lerp(-0.235, 0.235, k / 10); bright = k % 2 == 0; a = abs(y)
         top = 1.268 if a < 0.162 else 1.17 + math.sqrt(max(0.0, 0.1 ** 2 - (a - 0.162) ** 2))
         x = 2.404 + (0.010 if bright else 0) + bow(y, 1)
-        b.tube([(x, y, 0.615), (x, y, top)], 0.012 if bright else 0.010, 4, C(BRIGHT, CHROME, 0.35) if bright else C(GREEN, PAINT, 0.7), True, caps=False, flat=0.8, up=(0, 1, 0), spin=math.pi / 4)
+        b.tube([(x, y, 0.615), (x, y, top)], 0.012 if bright else 0.010, 4, C(BRIGHT, CHROME, 0.35) if bright else C(COAT, PAINT, 0.7), True, caps=False, flat=0.8, up=(0, 1, 0), spin=math.pi / 4)
     strip = [(2.440, 0, 1.285), (2.40, 0, 1.325), (2.33, 0, 1.334), (2.24, 0, 1.338)]
     b.tube(strip, 0.008, 4, C(BRIGHT, CHROME, 0.55), True, flat=3.0, up=(0, 1, 0), spin=math.pi / 4)
     b.lathe([(0.024, 0), (0.026, 0.012), (0.017, 0.024), (0, 0.038)], (2.31, 0, 1.33), 8, C(BRIGHT, CHROME, 0.5))   # radiator cap
@@ -423,13 +440,13 @@ LETTERS = {   # strokes in a cell 1 high
 WIDE = {"W": 0.98, "U": 0.80, "L": 0.66, "1": 0.26, " ": 0.34}
 
 
-def write_on(b, text, at, size, col, right, up, on=None, thick=0.15):
+def write_on(b, text, at, size, col, right, up, on=None, thick=0.15, pieces=2):
     """Flat strokes from at (lower left) along right and up; on(p) lays them on a surface."""
     x = 0.0; out = right.cross(up).normalized()
     for ch in text:
         for (x0, y0), (x1, y1) in LETTERS[ch]:
             a, c = Vector((x + x0, y0)), Vector((x + x1, y1)); d = (c - a).normalized(); a -= d * thick * 0.3; c += d * thick * 0.3
-            n = Vector((-d.y, d.x)) * thick / 2; m = 2 if on else 1
+            n = Vector((-d.y, d.x)) * thick / 2; m = pieces if on else 1
             for k in range(m):
                 e, f = a.lerp(c, k / m), a.lerp(c, (k + 1) / m)
                 q = [at + right * p.x * size + up * p.y * size for p in (e + n, e - n, f - n, f + n)]
@@ -491,80 +508,78 @@ def wing(b):
 
 # ---- wheels ----------------------------------------------------------------------------------
 R, WY, AXLE, SEG = 0.445, 0.19, 0.432, 16
+FRONT, FRONT_Y, REAR_Y, PAIR = 1.70, 0.875, 0.805, 0.11      # the axles' places; the rear pair stands PAIR either side of REAR_Y
 
 
-def wheel(b, x, y, dish, full=True, turn=0.0):
-    """dish: how far the disc sits out from (or, minus, inside) the middle of the tyre."""
-    c = Vector((x, y, AXLE)); w = WY / 2
+def wheel(b, y, dish, full=True):
+    """Round the y axis, at y along it. dish: how far the disc sits out from (or, minus, inside)
+    the middle of the tyre. It rolls, so it is as round as its points allow: the give of the
+    tyre is only that AXLE is less than R, and the ground hides the difference."""
+    c = Vector((0, y, 0)); w = WY / 2
     def put(r, o, a):
-        """Radius, distance outwards, angle; flat where it stands on the ground, and bulging."""
-        z = r * math.sin(a); low = max(0.0, -(z + AXLE - 0.006)); z += low
-        sag = step(-0.25, -0.43, r * math.sin(a)) * step(0.27, 0.36, r)
-        return c + Vector((r * math.cos(a), o * (1 + 0.13 * sag), z))
+        """Radius, distance outwards, angle."""
+        return c + Vector((r * math.cos(a), o, r * math.sin(a)))
     def turned(prof, segs, col, wear=None):
-        rows = [[put(r, o, turn + 2 * math.pi * k / segs) for k in range(segs)] for r, o in prof]
+        rows = [[put(r, o, 2 * math.pi * k / segs) for k in range(segs)] for r, o in prof]
         b.grid(rows, lambda i, j: C(col, RUBBER, wear[j] if wear else 0.5), closed=True)
     if not full:
-        turned([(0.26, w * 0.7), (0.40, w), (R, w * 0.8), (R, -w * 0.8), (0.26, -w * 0.7)], 9, TYRE)
+        turned([(R, w * 0.8), (R, -w * 0.66), (0.38, -w), (0.255, -w * 0.7)], 10, TYRE, [0.6, 0.7, 0.4, 0.2])
+        back(b, c, w)
         return
-    turned([(0.262, w * 0.70), (0.342, w * 1.07), (0.405, w * 1.0)], SEG, TYRE, [0.3, 0.8, 0.3])
-    turned([(R - 0.003, -w * 0.70), (0.40, -w * 1.0), (0.262, -w * 0.7)], SEG, TYRE)
+    turned([(0.262, w * 0.70), (0.342, w * 1.07), (0.416, w * 0.93)], SEG, TYRE, [0.3, 0.8, 0.3])
+    if dish > 0:                                                       # the pair's outer wheel has the inner one behind it
+        turned([(R - 0.019, -w * 0.63), (0.385, -w * 1.0), (0.255, -w * 0.7)], SEG, TYRE)
+        back(b, c, w)
+    else: turned([(R - 0.019, -w * 0.63), (0.36, -w * 1.0)], SEG, TYRE)
     # The tread, and shoulder blocks on the side that shows (four points to a block).
-    turned([(R - 0.019, w * 0.63), (R, w * 0.46), (R, -w * 0.46), (R - 0.019, -w * 0.63)], SEG, TYRE, [0.1, 0.8, 0.8, 0.1])
+    turned([(R + 0.003, w * 0.67), (R + 0.003, -w * 0.46), (R - 0.019, -w * 0.63)], SEG, TYRE, [0.4, 0.8, 0.1])
     rows = []
     for row, (r, o, deep) in enumerate(((0.408, w * 1.0, 0.004), (R - 0.001, w * 0.62, 0.016))):
         pts = []
         for k in range(SEG):
             for q, up in ((0.0, 1), (0.58, 1), (0.68, 0), (0.92, 0)):
-                a = turn + 2 * math.pi * (k + q + 0.12 * row) / SEG
+                a = 2 * math.pi * (k + q + 0.12 * row) / SEG
                 pts.append(put(r - (0 if up else deep), o - (0 if up else deep * 0.6), a))
         rows.append(pts)
     b.grid(rows, lambda i, j: C(TYRE, RUBBER, 0.8 if i % 4 < 2 else 0.05), closed=True)
     # The rim, then the pressed disc with its hand holes, the hub and the nuts.
-    m = Matrix.Translation(c) @ Matrix.Rotation(-math.pi / 2, 4, "X") @ Matrix.Rotation(turn, 4, "Z")
-    b.lathe([(0.274, w * 0.80), (0.279, w * 0.94), (0.254, w * 0.72), (0.238, dish - 0.01)], (0, 0, 0), SEG,
-            lambda k, j: C(CREAM, PAINT, (0.2, 0.9, 0.5, 0.1)[k]), True, m)
+    m = Matrix.Translation(c) @ Matrix.Rotation(-math.pi / 2, 4, "X")
+    b.lathe([(0.281, w * 0.86), (0.254, w * 0.72), (0.238, dish - 0.01)], (0, 0, 0), SEG,
+            lambda k, j: C(CREAM, PAINT, (0.9, 0.5, 0.1)[k]), True, m)
     def disc(px, py):
         r = math.hypot(px, py)
         o = dish + 0.045 * step(0.235, 0.15, r) - 0.018 * step(0.135, 0.115, r)
         return m @ Vector((px, py, o))
     circ = [(0.238 * math.cos(2 * math.pi * k / SEG), 0.238 * math.sin(2 * math.pi * k / SEG)) for k in range(SEG)]
     holes = []
+    corners = 6 if dish > 0 else 5
     for k in range(6):
         a = 2 * math.pi * k / 6; e, t = Vector((math.cos(a), math.sin(a))), Vector((-math.sin(a), math.cos(a)))
-        holes.append([tuple(e * (0.196 + 0.021 * math.cos(q)) + t * 0.040 * math.sin(q)) for q in [2 * math.pi * i / 6 for i in range(6)]])
-    b.skin(disc, circ, holes, 0.2, CREAM, hole_depth=0.012, roll=0.006, rim=0.0, depth=0.0, wear=(0.15, 0.66, 0.5))
-    b.lathe([(0.25, dish - 0.035), (0, dish - 0.035)], (0, 0, 0), 10, C(DARK, IRON, 0.2), False, m)     # the drum, in the dark behind the holes
+        holes.append([tuple(e * (0.196 + 0.021 * math.cos(q)) + t * 0.040 * math.sin(q)) for q in [2 * math.pi * i / corners for i in range(corners)]])
+    b.skin(disc, circ, holes, 0.2, CREAM, hole_depth=0.012, roll=0.006, rim=0.0, depth=0.0, wear=(0.15, 0.66, 0.5), keep=lambda x, y: math.hypot(x, y) > 0.23)
+    b.lathe([(0.25, dish - 0.035), (0, dish - 0.035)], (0, 0, 0), 8, C(DARK, IRON, 0.2), False, m)     # the drum, in the dark behind the holes
     o = dish + 0.027; proud = 0.055 if dish > 0 else 0.10
-    b.lathe([(0.074, o - 0.002), (0.062, o + 0.018), (0.046, o + proud), (0, o + proud + 0.004)], (0, 0, 0), 8, C(STEEL, IRON, 0.65), True, m)
+    b.lathe([(0.074, o - 0.002), (0.062, o + 0.018), (0.046, o + proud), (0, o + proud + 0.004)], (0, 0, 0), corners + 1, C(STEEL, IRON, 0.65), True, m)
     for k in range(6):
         a = 2 * math.pi * (k + 0.5) / 6
-        b.bolt(m @ Vector((0.098 * math.cos(a), 0.098 * math.sin(a), o - 0.001)), (0, 1, 0), 0.0145, 0.022, sides=5)
+        b.bolt(m @ Vector((0.098 * math.cos(a), 0.098 * math.sin(a), o - 0.001)), (0, 1, 0), 0.0150, 0.022, sides=4)
+
+
+def back(b, c, w):
+    """The wheel from behind: the rim and the brake drum."""
+    m = Matrix.Translation(c) @ Matrix.Rotation(math.pi / 2, 4, "X")
+    b.lathe([(0.275, w * 0.7), (0.20, w * 0.42), (0, w * 0.55)], (0, 0, 0), 8, lambda k, j: C(STEEL, IRON, (0.6, 0.2, 0.5)[k]), True, m)
 
 
 # ---- chassis -----------------------------------------------------------------------------------
-FRONT, REAR = 1.70, -1.45
-# What changes with the length of the lorry: the chassis rail (middle, length), the rear axles, the
-# cross-members, the mud flap's two faces, the bed's cross bearers, its iron edge (middle, length)
-# and the rope hooks. LONG is the six-wheeler; main() swaps it in together with X0.
-SHORT = dict(rail=(-0.10, 4.75), rears=(REAR,), cross=(-2.35, -0.75, 0.15), flap=(-2.00, -1.995), bearers=(-0.22, -0.95, -1.88, -2.46),
-             edge=(-1.32, 2.40), hooks=(-0.45, -1.32, -2.05))
-LONG = dict(rail=(-0.84, 6.23), rears=(-1.92, -3.02), cross=(-3.85, -2.47, -1.30, -0.75, 0.15), flap=(-3.57, -3.565), bearers=(-0.22, -0.95, -1.70, -2.47, -3.25, -3.94),
-            edge=(-2.06, 3.88), hooks=(-0.45, -1.20, -1.95, -2.70, -3.50))
-BUILD = SHORT
-DROP = False                                               # the near (left) side let down, for loading from the stage
-BIG_X0 = -4.00
-BIG_SHIFT = 1.48                                           # -2.52 - BIG_X0
-SLOTS = ((-0.58, 0.03, 1.03, 0.03), (-1.34, -0.05, 1.03, -0.05), (-2.08, 0.06, 1.03, 0.06))      # bales: x, y, z of the base, yaw
-BIG_SLOTS = tuple((-0.58 - 0.75 * i, (0.03, -0.05, 0.06, -0.03, 0.04)[i], 1.03, (0.03, -0.05, 0.06, -0.02, 0.04)[i]) for i in range(5)) + \
-            tuple((-0.96 - 0.75 * i, (-0.04, 0.05, -0.02, 0.03)[i], 1.03 + 0.715, (-0.04, 0.03, 0.05, -0.03)[i]) for i in range(4))
+def EXHAUST(): return (X0 + 0.02, -0.36, 0.42)
 
 
 def chassis(b):
     iron = C(STEEL, IRON, 0.5)
     def side(s):
-        b.box((BUILD["rail"][0], 0.40, 0.655), (BUILD["rail"][1], 0.065, 0.15), colour=C(BLACK, IRON, 0.5))
-        for x, half, z in ((FRONT, 0.42, 0.50),) + tuple((r, 0.52, 0.53) for r in BUILD["rears"]):          # leaf springs
+        b.box(((X0 + 0.045 + 2.275) / 2, 0.40, 0.655), (2.275 - X0 - 0.045, 0.065, 0.15), colour=C(BLACK, IRON, 0.5))
+        for x, half, z in ((FRONT, 0.42, 0.50), (REAR, 0.52, 0.53)):          # leaf springs
             for k in range(1):
                 L = half; n = 2
                 pts = [Vector((x + L * (2 * i / n - 1), 0.52, z - 0.022 * k + 0.085 * ((2 * i / n - 1) * L / half) ** 2)) for i in range(n + 1)]
@@ -573,81 +588,120 @@ def chassis(b):
         b.bbox((0.40, 0.885, 0.505), (0.98, 0.27, 0.022), C(BLACK, IRON, 0.7), 0.006)    # running board
         for k in range(5): b.tube([(-0.07, 0.795 + k * 0.045, 0.516), (0.87, 0.795 + k * 0.045, 0.516)], 0.013, 3, C(STEEL, IRON, 0.9), False, False, spin=math.pi / 2)
         for x in (0.05, 0.75): b.beam((x, 0.42, 0.58), (x, 0.95, 0.485), 0.04, 0.02, iron)
-        wheel(b, FRONT, 0.875, 0.028, turn=0.2 + s)
-        for i, r in enumerate(BUILD["rears"]):
-            wheel(b, r, 0.915, -0.045, turn=0.7 * s + 1.9 * i)
-            wheel(b, r, 0.695, 0, False)
-            guard(b, r)
-        f0, f1 = BUILD["flap"]
+        guard(b)
         # A flap of old belting behind the rear wheel.
-        b.grid([[Vector((f0 - 0.03 * j - 0.01 * math.sin(i * 2 + j), y, 0.64 - 0.095 * j - 0.02 * (j == 3) * (i in (0, 3)) * -1)) for i, y in enumerate((0.99, 0.88, 0.77, 0.66))] for j in range(4)], C(TYRE, RUBBER, 0.6), flip=True)
-        b.grid([[Vector((f1 - 0.03 * j - 0.01 * math.sin(i * 2 + j), y, 0.64 - 0.095 * j - 0.02 * (j == 3) * (i in (0, 3)) * -1)) for i, y in enumerate((0.99, 0.88, 0.77, 0.66))] for j in range(4)], C(TYRE, RUBBER, 0.6))
+        b.grid([[Vector((REAR - 0.55 - 0.03 * j - 0.01 * math.sin(i * 2 + j), y, 0.64 - 0.095 * j - 0.02 * (j == 3) * (i in (0, 3)) * -1)) for i, y in enumerate((0.99, 0.88, 0.77, 0.66))] for j in range(4)], C(TYRE, RUBBER, 0.6), flip=True)
+        b.grid([[Vector((REAR - 0.534 - 0.03 * j - 0.01 * math.sin(i * 2 + j), y, 0.64 - 0.095 * j - 0.02 * (j == 3) * (i in (0, 3)) * -1)) for i, y in enumerate((0.99, 0.88, 0.77, 0.66))] for j in range(4)], C(TYRE, RUBBER, 0.6))
     b.both(side)
     ax = [C(STEEL, IRON, 0.4)] * 2
-    b.tube([(FRONT, -0.8, 0.43), (FRONT, 0.8, 0.43)], 0.04, 5, iron, caps=False)
-    last = None
-    for r in BUILD["rears"]:
-        b.tube([(r, -0.85, 0.43), (r, 0.85, 0.43)], 0.055, 6, iron, caps=False)
-        b.blob((r, 0, 0.43), (0.17, 0.15, 0.17), iron, sides=8, rings=5)
-        b.tube([(r, 0, 0.45), (1.2, 0, 0.60)] if last is None else [(r, 0, 0.47), (last, 0, 0.47)], 0.035, 5, iron, caps=False)
-        last = r
+    b.tube([(FRONT, -0.8, 0.43), (FRONT, 0.8, 0.43)], 0.04, 5, iron, caps=False); b.tube([(REAR, -0.85, 0.43), (REAR, 0.85, 0.43)], 0.055, 6, iron, caps=False)
+    b.blob((REAR, 0, 0.43), (0.17, 0.15, 0.17), iron, sides=8, rings=5)
+    b.tube([(REAR, 0, 0.45), (1.2, 0, 0.60)], 0.035, 5, iron, caps=False)
     b.box((1.45, 0, 0.62), (1.1, 0.42, 0.34), colour=C(DARK, IRON, 0.4))                 # engine and sump
-    for x in BUILD["cross"]: b.box((x, 0, 0.655), (0.06, 0.78, 0.11), colour=iron)
+    for x in (X0 + 0.17, REAR + 0.70, 0.15) + ((-0.85,) if LONG else ()): b.box((x, 0, 0.655), (0.06, 0.78, 0.11), colour=iron)
     # The petrol tank on the left with its straps and cap, the battery box on the right.
     b.bbox((-0.47, 0.72, 0.60), (0.66, 0.38, 0.27), C(BLACK, PAINT, 0.55), 0.035)
     for x in (-0.67, -0.27): b.box((x, 0.72, 0.60), (0.035, 0.392, 0.282), colour=iron)
     b.lathe([(0.034, 0), (0.036, 0.022), (0, 0.027)], (-0.40, 0.82, 0.733), 6, C(BRIGHT, CHROME, 0.4))
     b.bbox((-0.40, -0.72, 0.60), (0.44, 0.36, 0.26), C(BLACK, PAINT, 0.6), 0.012)
-    b.tube([(1.2, -0.25, 0.42), (0.0, -0.3, 0.40), (-2.3, -0.33, 0.45), (-2.5, -0.36, 0.42)], 0.024, 5, C((0.24, 0.13, 0.08), IRON, 0.1))   # exhaust
+    b.tube([(1.2, -0.25, 0.42), (0.0, -0.3, 0.40), (X0 + 0.22, -0.33, 0.45), EXHAUST()], 0.024, 5, C((0.24, 0.13, 0.08), IRON, 0.1))
+    if LONG:                                     # a tool locker each side, in the longer gap before the rear wheels
+        for y in (-0.76, 0.76):
+            b.bbox((-1.43, y, 0.62), (0.84, 0.34, 0.32), C(BLACK, PAINT, 0.6), 0.012)
+            b.box((-1.43, y + math.copysign(0.172, y), 0.64), (0.74, 0.012, 0.22), colour=C(BLACK, PAINT, 0.8))
+            b.box((-1.43, y + math.copysign(0.182, y), 0.72), (0.06, 0.012, 0.05), colour=C(BRIGHT, CHROME, 0.4))
+            for x in (-1.75, -1.11): b.box((x, y * 0.98, 0.80), (0.04, 0.28, 0.06), colour=iron)
 
 
-def guard(b, x):
+def guard(b):
     n = 12; A = [math.radians(lerp(-4, 196, k / n)) for k in range(n + 1)]; r = 0.505
     Y = [(0.50, 0.0), (0.97, -0.002), (1.02, -0.020), (1.03, -0.045)]
-    at = lambda a, y, d: Vector((x + (r + d) * math.cos(a), y, AXLE + (r + d) * math.sin(a)))
+    at = lambda a, y, d: Vector((REAR + (r + d) * math.cos(a), y, AXLE + (r + d) * math.sin(a)))
     b.grid([[at(a, y, d) for y, d in Y] for a in A], lambda i, j: C(BLACK, PAINT, (0.4, 0.55, 0.65, 0.95)[i]))
     b.grid([[at(a, y, d - 0.008) for y, d in (Y[0], Y[1], Y[3])] for a in A], C(BLACK, IRON, 0.3), flip=True)
 
 
 # ---- the bed and its load ------------------------------------------------------------------------
-FLOOR, X0, X1, HALF = 1.03, -2.52, -0.13, 1.035
+FLOOR, X1, HALF = 1.03, -0.13, 1.035
+PITCH, BALE = 0.75, (0.70, 1.30, 0.68)                   # bale to bale along the bed; a bale's size
+
+
+HOOKS, HOOKS_LONG, MID = (-0.45, -1.32, -2.05), (-0.45, -1.20, -1.95, -2.75, -3.55), -2.13
+STAKE_Y, THICK = HALF + 0.056, 0.044
+
+
+def stake_x():
+    """Where the sockets for the stakes are, clear of hooks, straps and corner irons."""
+    return (-0.27, -1.31, -2.24, -3.00, -3.915) if LONG else (-0.27, -1.21, -2.375)
+
+
+def socket(b, at, size):
+    """A forged pocket on the edge of the bed, open (dark) on top when no stake stands in it."""
+    x, y, z = at; hx, hy, hz = (v / 2 for v in size); iron = C(STEEL, IRON, 0.75); d = C(DARK, IRON, 0.1); t = 0.009
+    b.box(at, size, colour=iron)
+    b.add([(x - hx + t, y - hy + t, z + hz + 0.001), (x + hx - t, y - hy + t, z + hz + 0.001), (x + hx - t, y + hy - t, z + hz + 0.001), (x - hx + t, y + hy - t, z + hz + 0.001)], [(0, 1, 2, 3)], d)
+
+
+def stakes(b):
+    """The stake sides: ash stakes in the sockets with slatted rails, in front and on both sides."""
+    top = 1.62 if LONG else 1.02; rails = (0.50, 0.86, 1.20, 1.52) if LONG else (0.47, 0.70, 0.92); rng = b.rng
+    def wood(a, c, w, h, way): b.board(a, c, w, h, tint((*ASH, 1), rng.uniform(0.86, 1.12))[:3], way, nl=1)
+    b.M = Matrix.Identity(4)
+    for s in (-1, 1):
+        for x in stake_x():
+            wood((x, s * STAKE_Y, FLOOR - 0.07), (x, s * STAKE_Y, FLOOR + top + rng.uniform(-0.01, 0.015)), THICK, 0.066, 1.0)
+        for z in rails:
+            y = s * (STAKE_Y - THICK / 2 - 0.0115)
+            wood((X1 - 0.05 + rng.uniform(-0.012, 0.012), y, FLOOR + z), (X0 + 0.01 + rng.uniform(-0.012, 0.012), y, FLOOR + z + rng.uniform(-0.006, 0.006)), 0.022, 0.115, 0.0)
+        x = X1 + 0.004
+        wood((x, s * 0.36, FLOOR - 0.07), (x, s * 0.36, FLOOR + top), 0.066, THICK, 1.0)
+    for z in [z for z in rails if z > 0.9]:
+        wood((X1 - 0.031, -HALF + 0.03, FLOOR + z), (X1 - 0.031, HALF - 0.03, FLOOR + z), 0.022, 0.115, 0.5)
+    for s in (-1, 1):                              # a coach bolt through every crossing
+        for x in stake_x():
+            for z in rails if not LONG else (): b.bolt((x, s * (STAKE_Y + THICK / 2 - 0.001), FLOOR + z), (0, s, 0), 0.014, 0.008)
 
 
 def bed(b):
     iron = C(BLACK, IRON, 0.7); rng = b.rng
     for y in (-0.40, 0.40): b.board((X1 - 0.02, y, 0.79), (X0 + 0.05, y, 0.79), 0.075, 0.12, tint((*OAK, 1), 0.7)[:3], 0.0, nl=1)
-    for x in BUILD["bearers"]: b.board((x, -1.0, 0.915), (x, 1.0, 0.915), 0.07, 0.13, tint((*OAK, 1), 0.8)[:3], 0.5, nl=1)
+    for x in (-0.22, -0.95) + ((-1.73, -2.05) if LONG else ()) + (REAR - 0.43 - 0.17 * LONG, X0 + 0.06): b.board((x, -1.0, 0.915), (x, 1.0, 0.915), 0.07, 0.13, tint((*OAK, 1), 0.8)[:3], 0.5, nl=1)
     n = 7; w = 2 * HALF / n
     for k in range(n):
         y = -HALF + w * (k + 0.5); e = rng.uniform(-0.012, 0.012)
         b.board((X1 + e, y, FLOOR - 0.02), (X0 + e, y, FLOOR - 0.02 + rng.uniform(-0.002, 0.003)), w - rng.uniform(0.006, 0.013), 0.036, tint((*OAK, 1), rng.uniform(0.85, 1.12))[:3], 0.0, nl=1)
     HGT, m = 0.118, 3
-    def boards(a, c, out, way, seed, hang=False):
+    def boards(a, c, out, way, seed):
         """A drop side of three boards from a to c (its foot), with straps, hinges and bolts."""
         a, c, out = Vector(a), Vector(c), Vector(out); d = (c - a).normalized(); L = (c - a).length
         for k in range(m):
             z = FLOOR + 0.012 + HGT * (k + 0.5); j = rng.uniform(-0.004, 0.004)
-            if hang: z = FLOOR - 0.062 - HGT * (k + 0.5); j += 0.034
             col = tint((*OAK, 1), rng.uniform(0.82, 1.18))[:3]
-            b.board(a + Vector((0, 0, z)) + out * j, c + Vector((0, 0, z)) + out * j, 0.030, HGT - rng.uniform(0.006, 0.012), col, way, ns=1, nl=3 if L > 3.0 else 2 if L > 2.2 else 1, bow=rng.uniform(-0.006, 0.006))
-        ns = 6 if L > 3.0 else 4 if L > 2.2 else 3
+            b.board(a + Vector((0, 0, z)) + out * j, c + Vector((0, 0, z)) + out * j, 0.030, HGT - rng.uniform(0.006, 0.012), col, way, ns=1, nl=2 if L > 2.2 else 1, bow=rng.uniform(-0.006, 0.006))
+        ns = 4 if L > 2.2 else 3
         for k in range(ns):
-            p = a + d * L * ((k + 0.5) / ns if ns == 3 else (0.09, 0.36, 0.64, 0.91)[k] if ns == 4 else (0.05, 0.23, 0.41, 0.59, 0.77, 0.95)[k]); r = Matrix((d, out, d.cross(out))).transposed()
-            b.box(p + out * (0.054 if hang else 0.020) + Vector((0, 0, FLOOR - 0.225 if hang else FLOOR + 0.135)), (0.046, 0.009, 0.40), r, iron)
+            p = a + d * L * ((k + 0.5) / ns if ns == 3 else (0.09, 0.36, 0.64, 0.91)[k]); r = Matrix((d, out, d.cross(out))).transposed()
+            b.box(p + out * 0.020 + Vector((0, 0, FLOOR + 0.135)), (0.046, 0.009, 0.40), r, iron)
             q = p + out * 0.030 + Vector((0, 0, FLOOR - 0.045))
             b.tube([q - d * 0.045, q + d * 0.045], 0.014, 4, iron)
-    boards((X1 - 0.06, HALF, 0), (X0 + 0.02, HALF, 0), (0, 1, 0), 0.0, 1, DROP)
-    boards((X0 + 0.02, -HALF, 0), (X1 - 0.06, -HALF, 0), (0, -1, 0), 0.0, 2)
+    ends = [X1 - 0.06, X0 + 0.02]
+    if LONG: ends[1:1] = [MID + 0.03, MID - 0.03]                 # two shorter sides, with a post between
+    for k in range(0, len(ends), 2):
+        boards((ends[k], HALF, 0), (ends[k + 1], HALF, 0), (0, 1, 0), 0.0, 1)
+        boards((ends[k + 1], -HALF, 0), (ends[k], -HALF, 0), (0, -1, 0), 0.0, 2)
     boards((X0, HALF - 0.01, 0), (X0, -HALF + 0.01, 0), (-1, 0, 0), 0.5, 3)
     def side(s):
-        b.box((BUILD["edge"][0], HALF + 0.004, FLOOR - 0.045), (BUILD["edge"][1], 0.012, 0.065), colour=iron)       # the iron edge of the bed
+        b.box(((X0 + X1) / 2 + 0.005, HALF + 0.004, FLOOR - 0.045), (X1 - X0 + 0.01, 0.012, 0.065), colour=iron)       # the iron edge of the bed
         # Corner irons and the pin on its chain that holds the tailboard.
-        if not (DROP and s > 0): b.box((X0 + 0.055, HALF + 0.022, FLOOR + 0.17), (0.075, 0.010, 0.38), colour=iron)
+        b.box((X0 + 0.055, HALF + 0.022, FLOOR + 0.17), (0.075, 0.010, 0.38), colour=iron)
         b.box((X0 - 0.022, HALF - 0.035, FLOOR + 0.17), (0.010, 0.075, 0.38), colour=iron)
         b.tube([(X0 - 0.03, HALF + 0.035, FLOOR + 0.28), (X0 + 0.09, HALF + 0.035, FLOOR + 0.28)], 0.010, 4, iron)
         b.tube([(X0 + 0.09, HALF + 0.035, FLOOR + 0.28), (X0 + 0.11, HALF + 0.036, FLOOR + 0.16), (X0 + 0.055, HALF + 0.03, FLOOR + 0.10)], 0.005, 3, iron, caps=False)
-        for x in BUILD["hooks"]:                                              # rope hooks
+        for x in HOOKS_LONG if LONG else HOOKS:                                    # rope hooks
             b.tube(fillet([(x, HALF + 0.01, FLOOR - 0.05), (x, HALF + 0.045, FLOOR - 0.06), (x, HALF + 0.045, FLOOR - 0.015)], 0.02, 1), 0.007, 3, iron)
+        for x in stake_x(): socket(b, (x, STAKE_Y, FLOOR - 0.045), (0.088, 0.066, 0.085))
+        socket(b, (X1 + 0.004, 0.36, FLOOR - 0.045), (0.066, 0.088, 0.085))
+        if LONG: b.box((MID, HALF + 0.004, FLOOR + 0.17), (0.055, 0.045, 0.40), colour=iron)
         b.box((X1, 0.62, 1.36), (0.05, 0.06, 0.92), colour=iron)                      # headboard posts
         b.box((X0 - 0.02, 0.80, 0.80), (0.03, 0.09, 0.11), colour=iron)               # tail lamp
         b.lathe([(0.033, 0), (0.030, 0.012), (0, 0.018)], (X0 - 0.036, 0.80, 0.80), 6, C((0.45, 0.05, 0.03), GLASS, 0.4), True, Matrix.Rotation(-math.pi / 2, 4, "Y"))
@@ -658,11 +712,10 @@ def bed(b):
     plate(b, Vector((X0 - 0.03, -0.42, 0.80)), -1)
 
 
-def bale(b, at, half, yaw, seed):
+def bale(b, seed=1.0):
     """A wool bale: a sack packed until it is nearly square, swelling between its lashings,
-    with a sewn flap at each end."""
-    m = Matrix.Translation(at) @ Matrix.Rotation(yaw, 4, "Z")
-    vs, idx, fs = [], {}, []; tie = 0.30 / half[1]
+    with a sewn flap at each end. Closed underneath too, for it hangs from a crane."""
+    half = [v / 2 for v in BALE]; vs, idx, fs = [], {}, []; tie = 0.30 / half[1]
     def pt(c):
         k = tuple(round(x, 5) for x in c)
         if k in idx: return idx[k]
@@ -672,120 +725,130 @@ def bale(b, at, half, yaw, seed):
         for y0 in (-0.30, 0.30): lump -= 0.034 * math.exp(-((p.y - y0) / 0.035) ** 2)       # the lashings bite
         swell = 0.04 * (1 - min(1, abs(p.y / half[1]) ** 3))
         p += u * (lump + swell)
-        if p.z < -half[2] * 0.95: p.z = -half[2] * 0.95
-        idx[k] = len(vs); vs.append(m @ p); return idx[k]
-    g = [-1, -0.74, -0.3, 0.3, 0.74, 1]; G = (g, [-1, -0.8, -tie, 0, tie, 0.8, 1], g)       # a line of points under each lashing
+        idx[k] = len(vs); vs.append(p); return idx[k]
+    g = [-1, -0.74, 0, 0.74, 1]; G = (g, [-1, -0.8, -tie, 0, tie, 0.8, 1], g)       # a line of points under each lashing
     for a in range(3):
         e, f = (a + 1) % 3, (a + 2) % 3
         for s in (-1, 1):
-            if a == 2 and s < 0: continue
             for i in range(len(G[e]) - 1):
                 for j in range(len(G[f]) - 1):
                     q = []
                     for di, dj in ((0, 0), (1, 0), (1, 1), (0, 1)):
                         c = [0, 0, 0]; c[a] = s; c[e] = G[e][i + di]; c[f] = G[f][j + dj]; q.append(pt(c))
                     fs.append(tuple(q) if s > 0 else tuple(q[::-1]))
+    # Drawn to its size, then pressed flat where it stands and less so where the next one lies.
+    lo = [min(v[i] for v in vs) for i in range(3)]; hi = [max(v[i] for v in vs) for i in range(3)]
+    for v in vs:
+        for i in range(3): v[i] = (v[i] - (lo[i] + hi[i]) / 2) * (BALE[i] + (0.05 if i == 2 else 0)) / (hi[i] - lo[i])
+        v.z = max(v.z, -half[2]); v.z = min(v.z, half[2] - 0.004 + 0.15 * (v.z - half[2])) if v.z > half[2] - 0.004 else v.z
+        v.z += half[2]
+    mid = Vector((0, 0, half[2]))
     cs = [C(tint((*HESSIAN, 1), 1.0 + 0.22 * noise.noise(v * 4.0 + Vector((seed, 5, 1))) + 0.1 * noise.noise(v * 14.0))[:3], CLOTH, 0.5) for v in vs]
     b.add(vs, fs, cs, True)
     tree = BVHTree.FromPolygons(vs, fs)
     def on(p, d, lift):
         h = tree.ray_cast(p - d * 2.0, d)
-        return (h[0] + h[1] * lift) if h[0] else None
-    for y0 in (-0.30, 0.30):                                                            # lashings
-        pts = []
-        for k in range(9):
-            a = math.radians(lerp(-38, 218, k / 8)); e = Vector((math.cos(a), 0, math.sin(a)))
-            p = on(m @ Vector((0, y0, 0)), -(m.to_3x3() @ e), 0.002)
-            if p: pts.append(p)
-        b.tube(pts, 0.011, 3, C(tint((*ROPE, 1), 0.62)[:3], CLOTH, 0.0), spin=math.pi / 2)
-    for s in (-1, 1):                                                                   # the sewn seam of the end flap
-        pts = []
-        for k in range(6):
-            q = m @ Vector((half[0] * lerp(-0.80, 0.80, k / 5), 0, 0.035 + 0.014 * math.sin(k * 2.9 + seed)))
-            p = on(q, -(m.to_3x3() @ Vector((0, s, 0))), 0.003)
-            if p: pts.append(p)
-        b.tube(pts, [0.007 + 0.004 * (k % 2) for k in range(len(pts))], 3, C(tint((*HESSIAN, 1), 0.72)[:3], CLOTH, 0.1))
-    # WUL stencilled on the left end.
-    right, up = m.to_3x3() @ Vector((-1, 0, 0)), Vector((0, 0, 1)); out = m.to_3x3() @ Vector((0, 1, 0))
-    write_on(b, "WUL", m @ Vector((0.155, 0, 0.085)), 0.135, C((0.13, 0.115, 0.10), CLOTH, 0.5), right, up, lambda p: on(p, -out, 0.008) or p + out * half[1], thick=0.17)
-    return tree
-
-
-def load(b):
-    z = FLOOR
-    trees = [bale(b, Vector((-0.58, 0.03, z + 0.345)), (0.355, 0.66, 0.365), 0.03, 1.0),
-             bale(b, Vector((-1.34, -0.05, z + 0.325)), (0.360, 0.64, 0.345), -0.05, 7.0),
-             bale(b, Vector((-2.08, 0.06, z + 0.335)), (0.345, 0.65, 0.355), 0.06, 13.0)]
-    def over(x):
-        """A rope thrown over the load from hook to hook, taut between what it touches."""
-        pts = [Vector((x, HALF + 0.047, FLOOR - 0.05)), Vector((x, HALF + 0.040, FLOOR + 0.375)), Vector((x, HALF - 0.01, FLOOR + 0.385))]
-        top = []
-        for k in range(15):
-            y = lerp(0.75, -0.75, k / 14); hs = [t.ray_cast(Vector((x, y, 3)), Vector((0, 0, -1)))[0] for t in trees]; hs = [h.z for h in hs if h]
-            if hs: top.append(Vector((x, y, max(hs) + 0.010)))
-        p = pts + top + [Vector((q.x, -q.y, q.z)) for q in pts[::-1]]
-        mid = len(p) // 2; hull = []                                               # upper hull, y falling
-        for q in p[2:-2]:
-            while len(hull) >= 2 and (hull[-1].y - hull[-2].y) * (q.z - hull[-2].z) - (hull[-1].z - hull[-2].z) * (q.y - hull[-2].y) <= 0: hull.pop()
-            hull.append(q)
-        path = p[:2] + hull + p[-2:]
-        b.tube(path, 0.014, 3, C(ROPE, CLOTH, 0.0), True, twist=0.5)
-    for x in (-0.45, -1.32, -2.05): over(x)
-    # A loose end coiled over the side.
-    q = Vector((-2.05, HALF + 0.055, FLOOR - 0.03))
-    b.tube(spline([q, q + Vector((0.03, 0.02, -0.10)), q + Vector((-0.02, 0.015, -0.19))], 2), 0.011, 3, C(ROPE, CLOTH, 0.0), True)
+        return (h[0] + h[1] * lift) if h[0] else p
+    def cord(rows, col, closed):
+        """A ridge laid on the cloth: two faces to a length, and nothing where it cannot be seen."""
+        vv = [p for r in rows for p in r]; n = len(rows); ff = []
+        for i in range(n if closed else n - 1):
+            k = (i + 1) % n
+            for j in (0, 1): ff.append((i * 3 + j, i * 3 + j + 1, k * 3 + j + 1, k * 3 + j))
+        t = (vv[ff[0][1]] - vv[ff[0][0]]).cross(vv[ff[0][3]] - vv[ff[0][0]])
+        if t.dot(vv[ff[0][0]] - mid) < 0: ff = [f[::-1] for f in ff]
+        b.add(vv, ff, col, True)
+    for t in (-tie, tie):                                                               # lashings, from point to point of the cloth
+        rows = []
+        for x, z in [(-1, v) for v in g[:-1]] + [(v, 1) for v in g[:-1]] + [(1, v) for v in g[:0:-1]] + [(v, -1) for v in g[:0:-1] if v]:
+            p = vs[idx[tuple(round(v, 5) for v in (x, t, z))]]; e = Vector((p.x, 0, p.z - half[2])).normalized()
+            rows.append([on(p + Vector((0, dy, 0)), -e, up) for dy, up in ((-0.014, 0.0), (0, 0.014), (0.014, 0.0))])
+        cord(rows, C(tint((*ROPE, 1), 0.62)[:3], CLOTH, 0.0), True)
+    for s in (-1, 1):                                                                   # the sewn seam of the end flap, and WUL stencilled over it
+        rows = []; face = Vector((0, -s, 0))
+        for x in (-0.74, 0, 0.74):
+            q = vs[idx[(round(x, 5), s, 0)]]
+            rows.append([on(q + Vector((0, 0, dz)), face, up) for dz, up in ((-0.010, 0.0), (0, 0.010), (0.010, 0.0))])
+        cord(rows, C(tint((*HESSIAN, 1), 0.72)[:3], CLOTH, 0.1), False)
+        write_on(b, "WUL", mid + Vector((s * 0.155, 0, 0.055)), 0.135, C((0.13, 0.115, 0.10), CLOTH, 0.5), Vector((-s, 0, 0)), Vector((0, 0, 1)), lambda p: on(p, face, 0.006), thick=0.17, pieces=1)
 
 
 def grass(b):
     """Stalks and hay caught in the ironwork."""
     rng = b.rng
-    spots = [((2.55, 0.80, 0.49), 0.12, 9), ((2.55, -0.55, 0.49), 0.14, 8), ((0.60, 0.99, 0.525), 0.25, 9), ((0.1, 0.95, 0.525), 0.12, 6), ((-0.45, 0.88, 0.47), 0.25, 8),
-             ((REAR + 0.05, 0.62, 0.45), 0.12, 8), ((-2.02, 0.95, 0.40), 0.06, 7), ((FRONT + 0.06, 0.55, 0.46), 0.10, 7), ((-1.7, HALF + 0.02, FLOOR + 0.02), 0.25, 8), ((X0 - 0.02, 0.2, FLOOR + 0.01), 0.5, 10)]
+    spots = [((2.535, 0.80, 0.49), (0.01, 0.12), 9), ((2.555, -0.55, 0.49), (0.01, 0.14), 8), ((0.60, 0.99, 0.525), 0.25, 9), ((0.1, 0.95, 0.525), 0.12, 6), ((-0.45, 0.88, 0.47), 0.25, 8),
+             ((REAR + 0.05, 0.62, 0.45), 0.12, 8), ((REAR - 0.57, 0.95, 0.40), 0.06, 7), ((FRONT + 0.06, 0.55, 0.46), 0.10, 7), ((-1.7, HALF + 0.02, FLOOR + 0.02), 0.25, 8), ((X0 - 0.02, 0.2, FLOOR + 0.01), (0.005, 0.5), 10)]
     spots = [(at, spread, (n + 1) // 2) for at, spread, n in spots]
     for at, spread, n in spots:
         for _ in range(n):
-            p = Vector(at) + Vector((rng.uniform(-spread, spread), rng.uniform(-0.03, 0.03), rng.uniform(-0.01, 0.01)))
+            sx, sy = spread if isinstance(spread, tuple) else (spread, 0.03)          # along the edge that caught it
+            p = Vector(at) + Vector((rng.uniform(-sx, sx), rng.uniform(-sy, sy), rng.uniform(-0.01, 0.01)))
             d = Vector((rng.uniform(-1, 1), rng.uniform(-0.2, 1), rng.uniform(-1.6, 0.2))).normalized() * rng.uniform(0.07, 0.17)
             s = d.cross(Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), 0.3))).normalized() * 0.0035
             col = C(rng.choice([(0.52, 0.45, 0.25), (0.42, 0.42, 0.20), (0.30, 0.36, 0.14)]), LEAF, 0.5); e = p + d + Vector((0, 0, -0.03))
             b.add([p - s, p + s, e], [(0, 1, 2)], col); b.add([p + s, p - s, e], [(0, 1, 2)], col)
 
 
-def shade(b, rays=40, reach=1.1):
-    """Bakes how much sky each point sees into the length of its normal."""
-    tree = BVHTree.FromPolygons([Vector(p) for p in b.P], b.T); dirs = []
+def shade(b, others=(), poses=(Matrix.Identity(4),), ground=True, rays=40, reach=1.1):
+    """Bakes how much sky each point sees into the length of its normal, among the triangles of
+    others and as a mean over the places it can be in (the turns of a wheel)."""
+    dirs = []; sums = [0.0] * len(b.P)
     for k in range(rays):
         z = 1 - (k + 0.5) / rays; a = k * 2.399963; r = math.sqrt(1 - z * z); dirs.append(Vector((r * math.cos(a), r * math.sin(a), z)))
-    done = {}
-    for i, (p, n) in enumerate(zip(b.P, b.N)):
-        cls = int(b.C[i][3] * 255) // 32
-        if cls == GLASS: continue
-        key = (round(p[0], 3), round(p[1], 3), round(p[2], 3), round(n[0], 1), round(n[1], 1), round(n[2], 1))
-        if key not in done:
-            n = Vector(n); q = Vector((0, 0, 1)).rotation_difference(n); o = Vector(p) + n * 0.004; lit = tot = 0.0
-            for d in dirs:
-                w = d.z; e = q @ d; tot += w; h = tree.ray_cast(o, e, reach)
-                if h[0] is None:
-                    if e.z < 0 and o.z / -e.z < reach: lit += w * 0.35 * min(1, o.z / -e.z / reach + 0.3)   # the grass throws a little back
-                    else: lit += w
-                elif h[3] < 0.007: lit += w * 0.6                 # a lip or lap lying on the panel, not a shade over it
-                else: lit += w * 0.25 * (h[3] / reach) ** 1.5
-            done[key] = clamp(lit / tot, 0.08, 1.0)
-        b.N[i] = tuple(Vector(n) * done[key])
+    for pose in poses:
+        P = [pose @ Vector(p) for p in b.P]; turn = pose.to_3x3(); V = list(P); T = list(b.T)
+        for pts, tris in others:
+            k = len(V); V += [Vector(p) for p in pts]; T += [tuple(i + k for i in t) for t in tris]
+        tree = BVHTree.FromPolygons(V, T); done = {}
+        for i, (p, n) in enumerate(zip(P, b.N)):
+            if int(b.C[i][3] * 255) // 32 == GLASS: sums[i] += 1.0; continue
+            n = turn @ Vector(n)
+            key = (round(p[0], 3), round(p[1], 3), round(p[2], 3), round(n[0], 1), round(n[1], 1), round(n[2], 1))
+            if key not in done:
+                q = Vector((0, 0, 1)).rotation_difference(n); o = Vector(p) + n * 0.004; lit = tot = 0.0
+                for d in dirs:
+                    w = d.z; e = q @ d; tot += w; h = tree.ray_cast(o, e, reach)
+                    if h[0] is None:
+                        if ground and e.z < 0 and o.z / -e.z < reach: lit += w * 0.35 * min(1, max(0, o.z) / -e.z / reach + 0.3)   # the grass throws a little back
+                        else: lit += w
+                    elif h[3] < 0.007: lit += w * 0.6                 # a lip or lap lying on the panel, not a shade over it
+                    else: lit += w * 0.25 * (h[3] / reach) ** 1.5
+                done[key] = clamp(lit / tot, 0.08, 1.0)
+            sums[i] += done[key]
+    for i, n in enumerate(b.N): b.N[i] = tuple(Vector(n) * (sums[i] / len(poses)))
 
 
 def main():
-    global BUILD, X0, DROP
     out = sys.argv[-1] if os.path.isdir(sys.argv[-1]) else "/tmp"
-    big, empty = "--big" in sys.argv, "--empty" in sys.argv
-    if big: BUILD, X0 = LONG, BIG_X0
-    DROP = empty
-    b = Body(7).place(AT[0], AT[1], 0, YAW); last = 0
-    for name, fn in (("cab", cab_parts), ("front", front), ("chassis", chassis), ("bed", bed), ("load", load), ("grass", grass)):
-        if name == "load" and (big or empty): continue
-        fn(b); print(f"[lorry] {name}: {len(b.T) - last} tris"); last = len(b.T)
-    shade(b)
-    b.write(os.path.join(out, "TruckBig.bytes" if big else "TruckEmpty.bytes" if empty else "Truck.bytes"), "lorry")
+    write = lambda b, name: b.write(os.path.join(out, name + ".bytes"), "lorry")
+    choose(False)
+    F, B = Body(11), Body(12)
+    wheel(F, 0, 0.028); wheel(B, PAIR, -0.045); wheel(B, -PAIR, 0, False)
+    def fitted(w, x, y, side):
+        m = Matrix.Translation((x, side * y, AXLE)) @ Matrix.Rotation(0 if side > 0 else math.pi, 4, "Z")
+        return [m @ Vector(p) for p in w.P], w.T
+    for long in (False, True):
+        choose(long); b = Body(7); last = 0; name = "LorryLong" if long else "LorrySmall"
+        for part, fn in (("cab", cab_parts), ("front", front), ("chassis", chassis), ("bed", bed), ("grass", grass)):
+            fn(b); print(f"[lorry] {name} {part}: {len(b.T) - last} tris"); last = len(b.T)
+        s = Body(21); stakes(s)
+        body = (list(b.P), list(b.T))
+        shade(s, [body]); write(s, name + "Stakes")
+        shade(b, [fitted(w, x, y, side) for w, x, y in ((F, FRONT, FRONT_Y), (B, REAR, REAR_Y)) for side in (1, -1)]); write(b, name)
+        n = 3 + 2 * long
+        print(f"[lorry] {name}: front axle ({FRONT}, +-{FRONT_Y}, {AXLE}), rear axle ({REAR}, +-{REAR_Y}, {AXLE}), tyre radius {R} (rolling {AXLE}); "
+              f"bed floor {FLOOR}, inside x {X0 + 0.015:.3f} to {X1 - 0.055:.3f}, half width {HALF - 0.015:.3f} inside, {STAKE_Y + THICK / 2:.3f} over the stakes; "
+              f"exhaust {tuple(round(v, 3) for v in EXHAUST())}, headlamps (2.44, +-0.465, 1.045), tail lamps ({X0 - 0.054:.3f}, +-0.80, 0.80); "
+              f"bales at x {[round(-0.56 - PITCH * k, 2) for k in range(n)]}, bounds {[(round(min(p[i] for p in b.P), 2), round(max(p[i] for p in b.P), 2)) for i in range(3)]}")
+        if not long:
+            for w, x, y, nm in ((F, FRONT, FRONT_Y, "LorryWheelF"), (B, REAR, REAR_Y, "LorryWheelR")):
+                at = Matrix.Translation((x, y, AXLE))
+                shade(w, [body], [at @ Matrix.Rotation(math.radians(a), 4, "Y") for a in range(0, 360, 45)])
+                w.N = [tuple(Vector(n) * (1 + 2 / Vector(n).length)) for n in w.N]           # the mark of what rolls
+                write(w, nm)
+    b = Body(31); bale(b)
+    shade(b, poses=[Matrix.Translation((0, 0, 1.0))]); write(b, "Bale")
+    print("[lorry] Bale bounds", [(round(min(p[i] for p in b.P), 3), round(max(p[i] for p in b.P), 3)) for i in range(3)])
 
 
 if __name__ == "__main__":

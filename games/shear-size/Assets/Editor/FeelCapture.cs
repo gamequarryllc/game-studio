@@ -384,12 +384,14 @@ namespace ShearSize.EditorTools
 
             // The camp once the baler is built: basket, box press and the wool truck.
             var camp = new GameObject("Camp");
-            foreach (var n in new[] { "Baler", "Truck" })
+            void Stand_(string n, string material, Vector3 at, Quaternion turn)
             {
-                var part = new GameObject(n); part.transform.SetParent(camp.transform, false);
+                var part = new GameObject(n); part.transform.SetParent(camp.transform, false); part.transform.SetPositionAndRotation(at, turn);
                 part.AddComponent<MeshFilter>().sharedMesh = ShearSize.World.MeshBytes.Load("Models/" + n);
-                part.AddComponent<MeshRenderer>().sharedMaterial = Resources.Load<Material>(n == "Truck" ? "Materials/Lorry" : "Materials/Prop");
+                part.AddComponent<MeshRenderer>().sharedMaterial = Resources.Load<Material>("Materials/" + material);
             }
+            var press_ = WoolYard.PressPlace; Stand_("Baler", "Prop", press_.GetColumn(3), press_.rotation);
+            var lorryAt = WoolYard.Tail[0] + WoolYard.Fore * 2.52f; Stand_("LorrySmall", "Lorry", new Vector3(lorryAt.x, 0f, lorryAt.y), WoolYard.Facing(WoolYard.Fore));
             Shot(world, rt, dir, "02b-hoof", new Vector3(120.6f, 1.65f, 49.6f), new Vector3(115.4f, 1.9f, 45.6f));
             Shot(world, rt, dir, "15-camp", new Vector3(114.5f, 2.0f, 56.5f), new Vector3(121.5f, 0.6f, 49.5f));
             // The props an arm's length or two away: the sack's weave and the post, then the sign.
@@ -397,11 +399,12 @@ namespace ShearSize.EditorTools
             Shot(world, rt, dir, "15c-sign", new Vector3(120.4f, 1.65f, 52.6f), new Vector3(121f, 1.2f, 49.9f));
             Shot(world, rt, dir, "15d-awning", new Vector3(124.6f, 1.65f, 50.4f), new Vector3(127.2f, 0.7f, 53.9f));
             // The wool lorry from the front, the back and a wheel; the press from both sides.
-            Shot(world, rt, dir, "15e-lorry", new Vector3(131.4f, 1.65f, 48.0f), new Vector3(126.4f, 1.0f, 46.2f));
-            Shot(world, rt, dir, "15f-lorry-back", new Vector3(120.0f, 1.65f, 47.0f), new Vector3(124.6f, 0.95f, 47.0f));
-            Shot(world, rt, dir, "15g-lorry-wheel", new Vector3(128.6f, 1.3f, 48.6f), new Vector3(127.4f, 0.6f, 46.6f));
-            Shot(world, rt, dir, "15h-press", new Vector3(121.3f, 1.65f, 53.4f), new Vector3(119.25f, 0.9f, 51.2f));
-            Shot(world, rt, dir, "15i-press-back", new Vector3(117.6f, 1.65f, 49.4f), new Vector3(119.25f, 0.9f, 51.2f));
+            Vector3 L(float x, float y, float z) { var p = lorryAt + WoolYard.Fore * x + WoolYard.Left * z; return new Vector3(p.x, y, p.y); }
+            Vector3 P(float x, float y, float z) { var p = WoolYard.Press + WoolYard.Travel * x + WoolYard.Out * z; return new Vector3(p.x, y, p.y); }
+            Shot(world, rt, dir, "15e-lorry", L(5.2f, 1.65f, 3.2f), L(0.9f, 1.0f, 0f));
+            Shot(world, rt, dir, "15f-lorry-back", L(-5.5f, 1.65f, 1.8f), L(-0.9f, 0.95f, 0f));
+            Shot(world, rt, dir, "15h-press", P(-2.0f, 1.65f, 2.2f), P(0f, 0.9f, 0f));
+            Shot(world, rt, dir, "15i-press-back", P(-1.6f, 1.65f, -1.8f), P(0f, 0.9f, 0f));
             Object.DestroyImmediate(camp);
 
             // The HUD at iPhone 15 Pro resolution (2556 x 1179) inside its safe area

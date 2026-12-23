@@ -108,6 +108,7 @@ namespace ShearSize.Play
             SettingsScreen.Apply(g.Input);
             PlayerInput.OverUi = p => g.Hud != null && g.Hud.OverUi(p);
             g.Basket.Popup = (p, coins) => g.Hud.Popup(p, coins, world.Camera);
+            g.Basket.Line.Hint = g.Hud.Tell;
             g.Hud.Bought = () => { g.Sound.PlayShing(); Haptics.Play(Haptics.Purchase); };
             g.Cutter.Snipped += (p, wool, layer) =>
             {
@@ -153,6 +154,7 @@ namespace ShearSize.Play
             Offers.SeedIncome(State.SavedIncome);
             State.LandInTransit();
             Bots?.Quietly();
+            Basket?.Clear();
             World.Field.Follow(feet, immediate: true);
             World.Field.ImportCut(cut);
             Player.Place(feet, yaw, pitch);

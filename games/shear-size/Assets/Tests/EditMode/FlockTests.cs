@@ -34,7 +34,7 @@ namespace ShearSize.Tests
                 Solids.Add(mesh, Matrix4x4.identity);
                 if (n == "Hoof") Solids.AddWhole(mesh);
             }
-            foreach (var n in new[] { "Baler", "Truck" }) Solids.Add(MeshBytes.Load("Models/" + n), Matrix4x4.identity, Solids.Layer.Baler);
+            Solids.Add(MeshBytes.Load("Models/Baler"), WoolYard.PressPlace, Solids.Layer.Baler);
         }
 
         /// <summary>How far a circle at p is from her capsule; below 0 they overlap.</summary>

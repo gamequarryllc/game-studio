@@ -489,6 +489,7 @@ namespace ShearSize.World
             models = Read(); if (models.Count == 0) return;
             squares = new Dictionary<(int, int), Square>(); outer = new Dictionary<(int, int), Square>(); fields = new Dictionary<(int, int), Heap>(); bumps = new Heap(); rng = new System.Random(19); taken.Clear(); Placed.Clear();
             Edges(); Bridge(); Rocks(); Trees(); Bushes(); Water(); Fields(); Scars();
+            foreach (var (kind, line) in Land.Edges) if (kind == Land.Edge.Gate) LaneGate.Hang(parent, line);
             long placed = watch.ElapsedMilliseconds;
             var every = new List<Square>(squares.Values); every.AddRange(outer.Values);
             System.Threading.Tasks.Parallel.ForEach(every, s => s.Fill());

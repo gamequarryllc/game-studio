@@ -44,16 +44,20 @@ first-person, realistic hands-on incremental for newer iPhones.
   `scenery.py` (`Scenery.bytes`, many models in one file; `~` is the far version, `+` the
   leaves), its leaf pictures `leaves.py` (`Leaves.png`). `World/Scenery.cs` lays it along
   `Land.Edges` at start-up. `scenery.py` reads the picture places from `leaves.py`: rebuild both.
-- The wool lorry is `lorry.py` (`Truck.bytes`) with `Lorry.shader`. Vertex alpha is what the
+- The wool's way through the camp is `Play/WoolLine.cs`, the places and roads are `World/WoolYard.cs`
+  and the machines `woolline.py` (belt, ram, crane, plank, dock). It is a show and nothing else:
+  `GameState.Tick` presses and pays every 8 s whether or not a bale is ready, and the show makes the
+  lorry carry what was paid for. 8 s is too short for one lorry to go and come back, so there are
+  two bays and up to three lorries on the farm. By level: press 1 the belt, press 3 the crane; truck 1
+  stake sides, 4 the long lorry, 8 a third layer of bales. `WoolLineProbe` checks each stage: a lorry
+  is there for every payout, none touch, nothing stands on their road and the coins are the same.
+- The wool lorries are `lorry.py` (`LorrySmall`, `LorryLong`, their `...Stakes`, `LorryWheelF`,
+  `LorryWheelR` and `Bale`) with `Lorry.shader`. Vertex alpha is what the
   surface is (paint, iron, chrome, rubber, glass, timber, hessian) and how worn, the normal's
   length is baked occlusion, and the shader adds chips, rust, dust, mud and what shows through
-  the cab's glass. Its place and turn are written in both files: change them together.
-- The wool journey's machinery (belt elevator, hand crane, tied bale, loading stage: `journey.py`; the
-  empty lorry and the six-wheeler: `lorry.py --empty` and `--big`) is modelled but not wired in yet.
-  Unlike the rest of the camp each part is in its own axes with its pivot at the origin:
-  `tools/blender/CAMP_JOURNEY.md` lists parts, pivots, sizes and how they move, and
-  `journey_render.py` puts them together. The lorry cannot drive off until `Lorry.shader` stops
-  reading the world position.
+  the cab's glass. The meshes and the weathering are in the lorry's own axes (x forward, z left),
+  so it can drive; `lorry.py` prints where axles, bales, lamps and exhaust are. Wheels and bales
+  set `_Lift`, the height of their origin above the ground, in a MaterialPropertyBlock.
 - She is asleep, not dead: `World/Doze.cs` works out lips, chin, cheeks, lids and ears, `Doze.hlsl` moves
   the vertices (included by `Face.shader`, its shadow and `HeadFuzz.shader`). Only the picture moves, never
   `Solids`, so keep the movements small. The snore is `tools/audio/snore.py` (`Audio/snore.ogg`, nine

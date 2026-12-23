@@ -17,8 +17,9 @@ namespace ShearSize.Tests
         {
             foreach (var f in root.GetComponentsInChildren<MeshFilter>())
             {
-                if (f.name != "Solid" && f.name != "Leaves") continue;
+                if (f.name != "Solid" && f.name != "Leaves" && f.name != "LaneGate") continue;
                 var v = f.sharedMesh.vertices; var t = f.sharedMesh.triangles;
+                if (f.name == "LaneGate") for (int i = 0; i < v.Length; i++) v[i] = f.transform.TransformPoint(v[i]);
                 for (int i = 0; i < t.Length; i += 3)
                 {
                     Vector3 a = v[t[i]], b = v[t[i + 1]], c = v[t[i + 2]];

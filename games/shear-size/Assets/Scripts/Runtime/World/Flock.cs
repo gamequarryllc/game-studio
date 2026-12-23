@@ -18,7 +18,7 @@ namespace ShearSize.World
         // pasture under the larch, in the field over the fence (z = 74), and on the open pasture beyond the giant's back.
         static readonly Vector4[] Groups =
         {
-            new Vector4(126f, 36f, 4.5f, 4f), new Vector4(161f, 15f, 6f, 4f), new Vector4(150f, 97f, 6.5f, 4f), new Vector4(30f, -86f, 5.5f, 3f),
+            new Vector4(148f, 34f, 4.5f, 4f), new Vector4(161f, 15f, 6f, 4f), new Vector4(150f, 97f, 6.5f, 4f), new Vector4(30f, -86f, 5.5f, 3f),
         };
         const float Roam = 4f, Leash = 15f;                       // how far a group's middle drifts, and how far a ewe is ever chased from home
         const float WalkSpeed = 0.88f, StepSpeed = 0.42f, FleeSpeed = 1.15f, TrotSpeed = 1.95f;
@@ -168,6 +168,7 @@ namespace ShearSize.World
         {
             if ((p - e.Group.Home).sqrMagnitude > Leash * Leash || (p - Camp).sqrMagnitude < CampRadius * CampRadius) return false;
             if (Wet(p) || SheepShape.OriginalWool(p.x, p.y) > 0f || HeadGround.Distance(p.x, p.y, out _) < 1f) return false;
+            if (Land.FromLane(p.x, p.y) < 2.6f) return false; // the lorries
             return Land.Inside(p.x, p.y, out float edge, out _) && edge > 1.4f && !Solids.Blocked(p, 0.55f, e.Mover);
         }
 

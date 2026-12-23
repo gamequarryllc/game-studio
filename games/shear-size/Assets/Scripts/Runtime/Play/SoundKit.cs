@@ -38,6 +38,9 @@ namespace ShearSize.Play
             clips["baa"] = Variants(v => Baa(v));
             clips["whistle"] = Variants(v => Whistle(v));
             clips["beep"] = Variants(v => Beep(v));
+            clips["honk"] = Variants(v => Honk(v));
+            clips["thump"] = Variants(v => Thump(v));
+            clips["pull"] = Variants(v => Pull(v));
             for (int i = 0; i < 8; i++) { var s = gameObject.AddComponent<AudioSource>(); s.playOnAwake = false; pool.Add(s); }
             music = gameObject.AddComponent<Music>();
             snore = gameObject.AddComponent<AudioSource>();
@@ -85,6 +88,52 @@ namespace ShearSize.Play
 
         /// <summary>A Baa-bot says hello: three quick notes going up.</summary>
         public void PlayBeep() => Play("beep", 1f, 0.45f);
+
+        /// <summary>The wool lorry's two-tone horn, its engine as it pulls away, and the press coming down. `volume` falls with distance.</summary>
+        public void PlayHonk(float volume) { if (volume > 0.02f) Play("honk", 1f, volume); }
+        public void PlayPull(float volume) { if (volume > 0.02f) Play("pull", 1f, volume); }
+        public void PlayThump(float volume) { if (volume > 0.03f) Play("thump", 1f, 0.55f * volume); }
+
+        /// <summary>"Parp-parp": a bulb-less old trumpet horn, two reeds a third apart.</summary>
+        AudioClip Honk(int variant)
+        {
+            const float len = 0.62f; int n = (int)(len * Rate); var d = new float[n]; float a = 0f, b = 0f, lp = 0f, k = Alpha(2600f), f = 311f * (1f + 0.015f * variant);
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate, lt = t < 0.24f ? t : t - 0.27f, hold = t < 0.24f ? 0.2f : 0.33f;
+                float env = lt < 0f ? 0f : Mathf.Clamp01(lt / 0.018f) * Mathf.Clamp01((hold - lt) / 0.05f), bend = 1f - 0.05f * Mathf.Exp(-Mathf.Max(0f, lt) / 0.02f);
+                a = (a + f * bend / Rate) % 1f; b = (b + f * 1.26f * bend / Rate) % 1f;
+                float reed = (a < 0.3f ? 1f : -0.43f) + 0.8f * (b < 0.3f ? 1f : -0.43f);
+                lp += k * (reed - lp); d[i] = lp * env * 0.24f;
+            }
+            return Make("honk" + variant, d);
+        }
+
+        /// <summary>A heavy block landing on packed wool: a low knock and a creak of boards.</summary>
+        AudioClip Thump(int variant)
+        {
+            const float len = 0.32f; int n = (int)(len * Rate); var d = new float[n]; float ph = 0f, lp = 0f, k = Alpha(420f);
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate; ph += 2f * Mathf.PI * (58f + 6f * variant + 70f * Mathf.Exp(-t / 0.02f)) / Rate; lp += k * (Noise() - lp);
+                d[i] = (Mathf.Sin(ph) * Mathf.Exp(-t / 0.07f) * 0.8f + lp * 1.6f * Mathf.Exp(-t / 0.045f)) * Mathf.Clamp01(t / 0.002f) * Mathf.Clamp01((len - t) / 0.05f);
+            }
+            return Make("thump" + variant, d);
+        }
+
+        /// <summary>An old four-cylinder pulling away: it revs up, drops as the gear changes, and is gone.</summary>
+        AudioClip Pull(int variant)
+        {
+            const float len = 3.2f; int n = (int)(len * Rate); var d = new float[n]; float ph = 0f, lp = 0f, k = Alpha(700f);
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate, f = t < 1.3f ? Mathf.Lerp(24f, 58f, t / 1.3f) : Mathf.Lerp(38f, 66f, (t - 1.3f) / 1.9f);
+                ph = (ph + f * (1f + 0.03f * variant) / Rate) % 1f;
+                float stroke = Mathf.Exp(-ph * 5f) * Mathf.Sin(ph * 2f * Mathf.PI * 2f); lp += k * (stroke * 1.6f + Noise() * 0.5f * Mathf.Exp(-ph * 4f) - lp);
+                d[i] = lp * 0.75f * Mathf.Clamp01(t / 0.08f) * Mathf.Pow(Mathf.Clamp01((len - t) / 2f), 1.3f);
+            }
+            return Make("pull" + variant, d);
+        }
 
         AudioClip Beep(int variant)
         {

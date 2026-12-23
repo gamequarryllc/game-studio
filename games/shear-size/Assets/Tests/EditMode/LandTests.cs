@@ -28,8 +28,7 @@ namespace ShearSize.Tests
                 if (n == "Hoof") Solids.AddWhole(mesh);
             }
             Debug.Log($"[land] heights {land:F0} ms, solid things {spent:F0} ms ({each} ), {clock.Elapsed.TotalMilliseconds - land:F0} ms with loading");
-            Solids.Add(MeshBytes.Load("Models/Baler"), Matrix4x4.identity, Solids.Layer.Baler);
-            Solids.Add(MeshBytes.Load("Models/Truck"), Matrix4x4.identity, Solids.Layer.Baler);
+            Solids.Add(MeshBytes.Load("Models/Baler"), WoolYard.PressPlace, Solids.Layer.Baler);
         }
 
         [OneTimeTearDown] public void Clear() => Solids.Reset();
@@ -59,10 +58,13 @@ namespace ShearSize.Tests
         {
             Assert.Less(Walk(new Vector2(110f, 78f), new Vector2(110f, 70f)).y, 90f);
             Assert.Greater(Walk(new Vector2(110f, 78f), new Vector2(110f, 70f), 3f).y, 74.2f, "the field fence");
-            var lorry = Walk(new Vector2(134f, 46.5f), new Vector2(118f, 46.5f), 0.9f);
-            Assert.Greater(lorry.x, 127f, "the lorry");
-            var press = Walk(new Vector2(119.3f, 48.5f), new Vector2(119.3f, 53f), 0.4f);
-            Assert.Less(press.y, 51f, "the wool press");
+            var by = WoolYard.Press; // from both sides
+            Assert.Less(Walk(by - WoolYard.Out * 2f, by + WoolYard.Out * 2f, 0.4f).x, by.x, "the wool press");
+            var lorry = new Solids.Mover { A = WoolYard.Tail[0], B = WoolYard.Tail[0] + WoolYard.Fore * 4f, Radius = 1.12f };
+            Solids.Movers.Add(lorry);
+            var stop = Walk(WoolYard.Tail[0] + WoolYard.Fore * 2f + WoolYard.Left * 4f, WoolYard.Tail[0] + WoolYard.Fore * 2f - WoolYard.Left * 1.5f, 0.9f);
+            Solids.Movers.Remove(lorry);
+            Assert.Greater(Vector2.Dot(stop - WoolYard.Tail[0], WoolYard.Left), 1.1f, "a wool lorry");
             // Across the muzzle from both sides: never inside the head.
             for (int k = 0; k < 24; k++)
             {
