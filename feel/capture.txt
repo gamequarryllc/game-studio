@@ -1,4 +1,4 @@
-game commit 6ab09d8a. 01-25 were rendered at 73756904, the same game code apart from the FRAME RATE readout's place.
+game commit 8bc1e68b, every picture.
 graphics: OpenGLCore Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2)
 wool in the fine window at start: 1186
 wool on the whole sheep: 5461228 (GameState.TotalWool 5464500)
@@ -12,7 +12,7 @@ clippers stripe 10 m: removed 280.1 wool
 dog: lowest point 0.084 m, lowest paw 0.084 m
 dog: lowest point 0.002 m, lowest paw 0.002 m
 dog: lowest point -0.054 m, lowest paw -0.019 m
-scenery: 1015 ms, 691114 near and 183094 far triangles in all; placing 166, bending 547, meshes 236, solids 66 ms
+scenery: 960 ms, 691114 near and 183094 far triangles in all; placing 290, bending 176, meshes 292, solids 202 ms
 scenery in view, start: 51 draws, 79708 triangles
 scenery in view, east: 19 draws, 83488 triangles
 scenery in view, north-west: 22 draws, 121331 triangles
@@ -21,8 +21,6 @@ scenery in view, from above: 98 draws, 152514 triangles
 fleece globals tip (0.48, 0.44, 0.35, 1.00) deep (0.32, 0.27, 0.20, 1.00)
 foreleg for the glow: 95.2 % shorn, glow 1.00
 it shed 964 wool in 220 locks for 964 coins
-
-== part two (20-25)
 graphics: OpenGLCore Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2)
 wool in the fine window at start: 1186
 wool on the whole sheep: 5461228 (GameState.TotalWool 5464500)
@@ -36,7 +34,7 @@ clippers stripe 10 m: removed 280.1 wool
 dog: lowest point 0.084 m, lowest paw 0.084 m
 dog: lowest point 0.002 m, lowest paw 0.002 m
 dog: lowest point -0.054 m, lowest paw -0.019 m
-scenery: 2807 ms, 691114 near and 183094 far triangles in all; placing 829, bending 726, meshes 855, solids 397 ms
+scenery: 1252 ms, 691114 near and 183094 far triangles in all; placing 254, bending 272, meshes 494, solids 232 ms
 scenery in view, start: 51 draws, 79708 triangles
 scenery in view, east: 19 draws, 83488 triangles
 scenery in view, north-west: 22 draws, 121331 triangles
