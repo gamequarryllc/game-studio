@@ -17,6 +17,7 @@ namespace ShearSize.Play
     {
         public const float GlowFrom = 0.88f, GlowFull = 0.94f; // shorn share of the part's wool
         public const float WaveSeconds = 1.1f, TuftRadius = 0.8f;
+        const int HaloCells = 3; // how far the glow falls round what is left, in cells of the map (1.5 m)
         const float TuftCut = 0.25f; // share of the last tuft that may be left when it counts as cut
 
         readonly WoolField field;
@@ -225,11 +226,13 @@ namespace ShearSize.Play
 
         public void Glow()
         {
+            if (BodyParts.Ready) ReadTable();
             var of = new float[BodyParts.Count]; bool any = state.LastTuft >= 0;
             for (int p = 1; p < BodyParts.Count; p++) any |= (of[p] = GlowOf((BodyParts.Part)p)) > 0f;
             if (!any && !glowing) return;
             glowing = any;
             Array.Clear(glow, 0, glow.Length);
+            int m0 = WoolField.MapW, m1 = -1, n0 = WoolField.MapH, n1 = -1; // the cells with wool left
             if (any)
                 for (int i = 0; i < BodyParts.CellCount; i++)
                 {
@@ -237,19 +240,37 @@ namespace ShearSize.Play
                     float g = state.LastTuft >= 0 ? (Middle(k) - Middle(state.LastTuft)).magnitude < TuftRadius + 0.3f ? 1f : 0f : of[BodyParts.cellPart[i]];
                     if (g <= 0f) continue;
                     glow[2 * k] = (byte)(255f * g);
-                    // Light from wool that still stands falls a metre round it.
+                    // Light from wool that still stands falls round it.
                     float left = original[k] / (WoolField.MapCell * WoolField.MapCell) * (1f - field.ShornCell(k));
                     if (left < 0.03f) continue;
                     int m = k % WoolField.MapW, n = k / WoolField.MapW; g *= Mathf.Clamp01(left / 0.12f);
-                    for (int b = Mathf.Max(0, n - 2); b <= Mathf.Min(WoolField.MapH - 1, n + 2); b++)
-                    for (int a = Mathf.Max(0, m - 2); a <= Mathf.Min(WoolField.MapW - 1, m + 2); a++)
+                    m0 = Mathf.Min(m0, m); m1 = Mathf.Max(m1, m); n0 = Mathf.Min(n0, n); n1 = Mathf.Max(n1, n);
+                    for (int b = Mathf.Max(0, n - HaloCells); b <= Mathf.Min(WoolField.MapH - 1, n + HaloCells); b++)
+                    for (int a = Mathf.Max(0, m - HaloCells); a <= Mathf.Min(WoolField.MapW - 1, m + HaloCells); a++)
                     {
-                        float near = 1f - Mathf.Sqrt((a - m) * (a - m) + (b - n) * (b - n)) / 2.6f;
+                        float near = 1.15f - Mathf.Sqrt((a - m) * (a - m) + (b - n) * (b - n)) / (HaloCells + 0.3f);
                         int h = 2 * (b * WoolField.MapW + a) + 1;
-                        if (near > 0f) glow[h] = (byte)Mathf.Max(glow[h], 255f * g * near);
+                        if (near > 0f) glow[h] = (byte)Mathf.Max(glow[h], 255f * g * Mathf.Min(near, 1f));
                     }
                 }
+            // The cones of single cells meet in creases, which showed as blocks: round them off.
+            if (m1 >= m0)
+                for (int pass = 0; pass < 2; pass++) { Soften(m0, m1, n0, n1, 1); Soften(m0, m1, n0, n1, WoolField.MapW); }
             Upload();
+        }
+
+        /// <summary>1-2-1 along rows (step 1) or columns (step MapW) of the halo, over the cells given and as far round them as it reaches.</summary>
+        void Soften(int m0, int m1, int n0, int n1, int step)
+        {
+            const int r = HaloCells + 2;
+            m0 = Mathf.Max(1, m0 - r); m1 = Mathf.Min(WoolField.MapW - 2, m1 + r); n0 = Mathf.Max(1, n0 - r); n1 = Mathf.Min(WoolField.MapH - 2, n1 + r);
+            bool rows = step == 1;
+            for (int o = rows ? n0 : m0; o <= (rows ? n1 : m1); o++)
+            {
+                int from = rows ? m0 : n0, to = rows ? m1 : n1, at = 2 * (rows ? o * WoolField.MapW + from : from * WoolField.MapW + o) + 1;
+                int before = glow[at - 2 * step];
+                for (int i = from; i <= to; i++, at += 2 * step) { int here = glow[at]; glow[at] = (byte)((before + 2 * here + glow[at + 2 * step] + 2) >> 2); before = here; }
+            }
         }
 
         void Upload()

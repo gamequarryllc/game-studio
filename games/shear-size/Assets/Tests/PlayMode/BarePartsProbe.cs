@@ -24,7 +24,7 @@ namespace ShearSize.Tests
         {
             Time.captureDeltaTime = 1f / 30f;
             LogAssert.ignoreFailingMessages = true;
-            path = Path.Combine(Application.temporaryCachePath, "bare-parts.save");
+            path = Path.Combine(Application.temporaryCachePath, "bare-parts-" + System.Diagnostics.Process.GetCurrentProcess().Id + ".save");
             File.Delete(path);
             world = WorldBuilder.Build();
             game = Game.Start(world);

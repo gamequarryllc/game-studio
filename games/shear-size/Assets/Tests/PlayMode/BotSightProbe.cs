@@ -23,7 +23,7 @@ namespace ShearSize.Tests
         {
             Time.captureDeltaTime = 1f / 30f;
             LogAssert.ignoreFailingMessages = true;
-            path = Path.Combine(Application.temporaryCachePath, "bot-sight.save");
+            path = Path.Combine(Application.temporaryCachePath, "bot-sight-" + System.Diagnostics.Process.GetCurrentProcess().Id + ".save");
             File.Delete(path);
             world = WorldBuilder.Build();
             game = Game.Start(world);
@@ -92,15 +92,82 @@ namespace ShearSize.Tests
         [UnityTest, Timeout(180000)]
         public IEnumerator ANewBotLandsBeforeYourEyes()
         {
+            var wrong = new List<string>();
             foreach (var (name, x, z, yaw, pitch) in Spots)
             {
                 yield return Buy(x, z, yaw, pitch);
-                int landed = 0; var beep = game.Bots.Landed; game.Bots.Landed = p => { landed++; beep(p); };
-                for (int i = 0; i < 60; i++) { yield return null; if (i == 8 || i == 16 || i == 24 || i == 40) Picture($"landing-{name}-{i:00}"); }
+                int landed = 0, falling = 0, watched = 0; var beep = game.Bots.Landed; string where = "never landed"; bool middle = false;
+                game.Bots.Landed = p => { landed++; beep(p); middle = InTheMiddle(p, out where); };
+                for (int i = 0; i < 60; i++)
+                {
+                    yield return null;
+                    if (landed == 0 && Bot() is Transform b) { falling++; var v = world.Camera.WorldToViewportPoint(b.position); if (v.z > 0f && v.x > 0f && v.x < 1f && v.y > 0f && v.y < 1f) watched++; }
+                    if (i == 8 || i == 16 || i == 24 || i == 40) Picture($"landing-{name}-{i:00}");
+                }
                 game.Bots.Landed = beep;
-                bool seen = Look("2 s", out var line); Debug.Log($"[sight] {name} {line}");
-                Assert.IsTrue(seen, name + " " + line); Assert.AreEqual(1, landed, name + ": one landing");
+                bool seen = Look("2 s", out var line); Debug.Log($"[sight] {name} {line}; landed {where}; in the picture for {watched} of {falling} frames of the fall");
+                if (!seen) wrong.Add(name + " " + line); if (!middle) wrong.Add(name + ": not in the middle of the view: " + where); if (landed != 1) wrong.Add($"{name}: {landed} landings");
+                Close("landing-" + name + "-close");
             }
+            Assert.IsEmpty(wrong, string.Join("; ", wrong));
+        }
+
+        /// <summary>A picture of the bot from up close, wherever it is.</summary>
+        void Close(string name)
+        {
+            var cam = world.Camera; var bot = Bot(); if (rt == null || bot == null) return;
+            var pos = cam.transform.position; var rot = cam.transform.rotation;
+            game.Hud.GetComponent<Canvas>().enabled = false;
+            cam.transform.position = bot.TransformPoint(-0.95f, 0.85f, 1.25f); cam.transform.LookAt(bot.TransformPoint(0.12f, 0.08f, 0f), bot.up); Picture(name);
+            game.Hud.GetComponent<Canvas>().enabled = true;
+            cam.transform.SetPositionAndRotation(pos, rot);
+        }
+
+        /// <summary>The whole body in the middle of the picture: not under the panels above, the bag's bar below or the hand at the lower right.</summary>
+        bool InTheMiddle(Vector3 at, out string where)
+        {
+            var cam = world.Camera; cam.aspect = (float)W / H;
+            var v = cam.WorldToViewportPoint(at + Vector3.up * 0.2f);
+            float half = 0.55f / (2f * v.z * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * cam.aspect);
+            where = $"at {v.x:F2}, {v.y:F2} of the picture, {v.z:F1} m off";
+            return v.z > 1f && v.x > 0.25f && v.x + half < 0.76f && v.y > 0.22f && v.y < 0.7f && !(v.x + half > 0.52f && v.y < 0.32f);
+        }
+
+        /// <summary>In the air it is never a black shape: its own picture, with and without it, all the way down. Needs a screen.</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator ItIsLitAllTheWayDown()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("needs a screen");
+            const int w = 852, h = 393;
+            var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            Color32[] Shot() { var cam = world.Camera; var t = cam.targetTexture; cam.targetTexture = small; cam.Render(); cam.targetTexture = t; var was = RenderTexture.active; RenderTexture.active = small; tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); RenderTexture.active = was; return tex.GetPixels32(); }
+            int looked = 0; var dark = new List<string>();
+            foreach (var (name, x, z, yaw, pitch) in Spots)
+            {
+                yield return Buy(x, z, yaw, pitch);
+                bool down = false; var beep = game.Bots.Landed; game.Bots.Landed = p => { down = true; beep(p); };
+                for (int i = 0; i < 60 && !down; i++)
+                {
+                    yield return null;
+                    var bot = Bot(); if (bot == null || i % 4 != 0) continue;
+                    var body = bot.GetComponent<MeshRenderer>(); body.shadowCastingMode = ShadowCastingMode.Off; // its shadow on the wool is not it
+                    var with = Shot(); body.forceRenderingOff = true; var without = Shot(); body.forceRenderingOff = false;
+                    var mid = world.Camera.WorldToViewportPoint(bot.TransformPoint(0f, 0.2f, 0f)); bool whole = mid.y > 0.05f && mid.y < 0.95f && mid.x > 0.05f && mid.x < 0.95f; // not just its rubber rim
+                    long sum = 0, blue = 0; int n = 0;
+                    for (int k = 0; k < with.Length; k++)
+                    {
+                        Color32 a = with[k], b = without[k];
+                        if (Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 40) continue;
+                        n++; sum += (a.r * 3 + a.g * 6 + a.b) / 10; if (a.b > a.r + 25 && a.b > 60) blue++;
+                    }
+                    if (n < 150) continue; // out of the picture still
+                    looked++; string line = $"{name} frame {i}: {n} pixels, brightness {sum / n} of 255, {100 * blue / n}% clearly blue";
+                    Debug.Log("[lit] " + line); if (sum / n < 45 || whole && n > 500 && blue * 5 < n) dark.Add(line); // fewer: flying wool hides most of it
+                }
+                game.Bots.Landed = beep;
+            }
+            small.Release(); Object.Destroy(small); Object.Destroy(tex);
+            Assert.Greater(looked, 20, "seen on its way down"); Assert.IsEmpty(dark, string.Join("; ", dark));
         }
 
         [UnityTest, Explicit, Timeout(300000)]
@@ -176,8 +243,7 @@ namespace ShearSize.Tests
                 // And looking straight at it from here: is it drawn, and does anything hide it?
                 var bot = Bot(); var cam = world.Camera; var rot = cam.transform.rotation; cam.transform.LookAt(bot.position + Vector3.up * 0.2f); Picture(name + "-turned");
                 Look("turned to it", out line); Debug.Log($"[sight] {name} {line}");
-                var pos = cam.transform.position; cam.transform.position = bot.position + new Vector3(2.2f, 1.5f, 1.2f); cam.transform.LookAt(bot.position); Picture(name + "-close");
-                cam.transform.SetPositionAndRotation(pos, rot);
+                cam.transform.rotation = rot; Close(name + "-close");
             }
             Debug.Log($"[sight] {all} spots: seen at once from {atOnce}, within 20 s from {later}");
             Assert.Greater(all, 0);

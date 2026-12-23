@@ -11,6 +11,7 @@ Shader "ShearSize/Lorry"
         _Wear ("How worn the paint is", Range(0, 1)) = 1
         _Mud ("How muddy", Range(0, 1)) = 1
         _Lift ("Height of the origin above the ground (wheels, bales)", Float) = 0
+        _Cab ("How far the cab stands from the lorries' own (the semi)", Vector) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -21,7 +22,7 @@ Shader "ShearSize/Lorry"
         CBUFFER_START(UnityPerMaterial)
             float _Wear;
             float _Mud;
-            float _Lift;
+            float _Lift; float4 _Cab;
         CBUFFER_END
         ENDHLSL
 
@@ -159,7 +160,7 @@ Shader "ShearSize/Lorry"
                     coat = 1.0 - fade * lerp(0.7, 0.45, black);
                     // Edges rub through here and there, never all the way round; stray chips.
                     float where = smoothstep(0.42, 0.72, FleeceNoise3(l * 4.1 + 71.0));
-                    float calm = max(up * 0.75, smoothstep(1.84, 1.92, l.z));                     // the roof only fades
+                    float calm = max(up * 0.75, smoothstep(1.84, 1.92, l.z - _Cab.z));                     // the roof only fades
                     float rub = edge * (0.10 + 0.62 * where) + ragged * 0.75 * (1.0 - 0.5 * calm);
                     float chip = (mid - 0.76) * 3.0 + (fine - 0.5) * 0.7 + (broad - 0.62) * 1.4 + 0.22 - 0.30 * calm;
                     rub = max(rub, chip) * _Wear;
@@ -205,7 +206,7 @@ Shader "ShearSize/Lorry"
                     float lens = smoothstep(0.10, 0.25, base.r);
                     dustable = 0.0; rough = 0.12; mirror = 1.0;
                     float smear = 0.05 + 0.10 * smoothstep(0.45, 0.8, hand * 0.6 + runs * 0.4);
-                    float foot = 1.0 - smoothstep(1.47, 1.66, l.z);
+                    float foot = 1.0 - smoothstep(1.47, 1.66, l.z - _Cab.z);
                     float film = saturate(w * (0.10 + 0.75 * foot) * smoothstep(0.15, 0.75, hand * 0.5 + mid * 0.5) + smear * 0.7);
                     if (lens > 0.5)
                     {
@@ -219,10 +220,10 @@ Shader "ShearSize/Lorry"
                     else
                     {
                         // The wipers have kept an arc clear.
-                        float arc = length(float2(abs(l.y) - 0.285, l.z - 1.885));
+                        float arc = length(float2(abs(l.y) - 0.285, l.z - _Cab.z - 1.885));
                         float swept = step(0.5, nl.x) * smoothstep(0.42, 0.405, arc) * smoothstep(0.07, 0.09, arc);
                         film = saturate(film + step(0.5, nl.x) * (1.0 - swept) * (0.08 + 0.18 * hand)) * lerp(1.0, 0.35, swept);
-                        glow = near > 0.0 || dist < 30.0 ? Interior(l, -ToLocal(TransformWorldToObjectDir(V)), -V) : float3(0.02, 0.022, 0.022);
+                        glow = near > 0.0 || dist < 30.0 ? Interior(l - _Cab.xyz, -ToLocal(TransformWorldToObjectDir(V)), -V) : float3(0.02, 0.022, 0.022);
                     }
                     base = Dust * 1.1;
                     glow *= 1.0 - film;

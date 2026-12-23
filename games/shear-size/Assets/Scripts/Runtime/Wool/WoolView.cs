@@ -37,6 +37,7 @@ namespace ShearSize.Wool
 
         public void Init(WoolField field, Shader shader)
         {
+            KnowTheTops();
             this.field = field;
             foreach (var ring in new[] { all, near, mid })
             {
@@ -143,6 +144,22 @@ namespace ShearSize.Wool
         // The fleece's height at its highest in each metre of the sheep, 0 where no wool grew; looked up as needed.
         const int TopX = -110, TopZ = -80, TopW = 250, TopD = 160;
         static readonly float[] tops = new float[TopW * TopD]; // 0 not known yet, -1 bare
+
+        /// <summary>
+        /// Looks them all up beside the game, so walking onto new wool never waits for it. Sheep that has been
+        /// asked about before is only read; two threads on one metre write the same number.
+        /// </summary>
+        static void KnowTheTops()
+        {
+            if (known) return;
+            known = true;
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                for (int j = 0; j < TopD; j++) for (int i = 0; i < TopW; i++) Top(TopX + i, TopZ + j);
+            });
+        }
+
+        static bool known;
 
         /// <summary>A height no wool in this metre of the sheep reaches; 0 where none grew.</summary>
         public static float Top(int x, int z)

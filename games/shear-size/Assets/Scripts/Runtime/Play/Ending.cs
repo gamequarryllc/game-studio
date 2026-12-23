@@ -156,7 +156,7 @@ namespace ShearSize.Play
             if (d >= 1f && !landed)
             {
                 landed = true;
-                Game.Sound.PlayPuff(); Haptics.Play(Haptics.Purchase);
+                Game.Sound.PlayPuff(); Haptics.Moment();
                 if (motes != null) motes.Emit(140);
             }
             if (t >= CardAt && !cardShown) { cardShown = true; Game.Sound.PlayShing(); ShowCard(); }
@@ -171,7 +171,7 @@ namespace ShearSize.Play
             var hud = Game.Hud;
             Close();
             Game.State.MarkEndingShown();
-            var canvas = hud.GetComponentInParent<Canvas>();
+            var canvas = hud.GetComponent<Canvas>(); // GetComponentInParent finds nothing on a hidden HUD
             // The HUD is hidden; the card goes on its own canvas so it shows on its own.
             var go = card = new GameObject("EndingCard");
             var c = go.AddComponent<Canvas>();
@@ -182,27 +182,21 @@ namespace ShearSize.Play
             scaler.referenceResolution = new Vector2(844, 390);
             scaler.matchWidthOrHeight = 1f;
             go.AddComponent<GraphicRaycaster>();
-            var panel = Hud.Rect("Card", (RectTransform)go.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 86), new Vector2(400, 128));
-            panel.gameObject.AddComponent<Image>().color = new Color(0.07f, 0.065f, 0.06f, 0.86f);
+            var panel = Hud.Rect("Card", (RectTransform)go.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 92), new Vector2(420, 138));
+            Style.PanelOn(panel, Style.PanelDeep);
             var s = Game.State;
-            var title = Hud.Txt("Title", panel, hud.labels, 22, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -22), new Vector2(380, 30));
+            var title = Hud.Txt("Title", panel, hud.labels, 26, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -26), new Vector2(400, 34));
+            title.color = Style.Gold;
             title.text = s.Runs == 0 ? "SHE'S WARM" : $"SHEEP {s.Runs + 1}: WARM";
             int m = s.PlaySeconds / 60;
-            var body = Hud.Txt("Stats", panel, hud.numbers, 14, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -62), new Vector2(380, 40));
+            var body = Hud.Txt("Stats", panel, hud.numbers, 15, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -66), new Vector2(400, 42));
             body.text = $"Sheared in {m / 60}h {m % 60:00}m    {Hud.Format((float)s.Shorn)} wool shorn\nNext sheep: wool worth x{2.0 * (1.0 + 0.25 * s.Runs):0.##}";
-            Btn(panel, "IT GREW BACK", new Vector2(-88, 0), Hud.Raddle, () => Game.NewGamePlus(), 190, 32);
-            Btn(panel, "KEEP LOOKING", new Vector2(104, 0), new Color(1, 1, 1, 0.12f), KeepLooking, 170, 32);
+            Btn(panel, "IT GREW BACK", new Vector2(-88, 0), Style.Go, () => Game.NewGamePlus(), 190, 40);
+            Btn(panel, "KEEP LOOKING", new Vector2(104, 0), new Color(1, 1, 1, 0.12f), KeepLooking, 170, 40);
         }
 
-        void Btn(RectTransform parent, string label, Vector2 pos, Color color, Action click, float w = 190, float h = 34)
-        {
-            var r = Hud.Rect("Button", parent, new Vector2(0.5f, 0), new Vector2(0.5f, 0), pos + new Vector2(0, h * 0.5f + 8), new Vector2(w, h));
-            var img = r.gameObject.AddComponent<Image>(); img.color = color;
-            var b = r.gameObject.AddComponent<Button>(); b.targetGraphic = img;
-            b.onClick.AddListener(() => click());
-            var txt = Hud.Txt("Label", r, Game.Hud.labels, 14, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(w, 20));
-            txt.text = label;
-        }
+        void Btn(RectTransform parent, string label, Vector2 pos, Color color, Action click, float w, float h) =>
+            Style.Button("Button", parent, new Vector2(0.5f, 0), pos + new Vector2(0, h * 0.5f + 10), new Vector2(w, h), label, color, click, 15);
 
         void Close() { if (card != null) Destroy(card); card = null; }
 

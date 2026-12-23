@@ -278,5 +278,24 @@ namespace ShearSize.Tests
             }
             finally { left.Dispose(); }
         }
+
+        [Test]
+        public void TheGlowIsSoftAtItsEdges()
+        {
+            using var f = LegWithIsland(0.5f); f.Pump(); var s = new GameState(); var part = BodyParts.PartAt(100f, 45f);
+            var parts = new PartTracker((x, z) => BodyParts.PartAt(x, z) == part ? 0.955f : 0f, s); var left = new Leftovers(f, s, parts, () => WorldBuilder.StartFeet);
+            try
+            {
+                parts.Sweep(); left.Glow();
+                var px = ((Texture2D)Shader.GetGlobalTexture("_WoolGlow")).GetPixelData<byte>(0);
+                int Halo(int m, int n) => px[2 * (n * WoolField.MapW + m) + 1];
+                int m0 = Mathf.FloorToInt((100f - WoolField.MapMin.x) / WoolField.MapCell), n0 = Mathf.FloorToInt((45f - WoolField.MapMin.y) / WoolField.MapCell);
+                Assert.Greater(Halo(m0, n0), 200, "full on the island"); int step = 0;
+                for (int n = n0 - 6; n <= n0 + 6; n++) for (int m = m0 - 6; m <= m0 + 6; m++)
+                    step = Mathf.Max(step, Mathf.Max(Mathf.Abs(Halo(m, n) - Halo(m + 1, n)), Mathf.Abs(Halo(m, n) - Halo(m, n + 1))));
+                Assert.Less(step, 90, "no cell stands out from the next");
+            }
+            finally { left.Dispose(); }
+        }
     }
 }

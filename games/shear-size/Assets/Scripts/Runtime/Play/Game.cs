@@ -67,7 +67,7 @@ namespace ShearSize.Play
             g.Hud = Hud.Create(g.State, g.Cutter);
             g.Hud.Input = g.Input; g.Hud.Player = g.Player; g.Hud.Cam = world.Camera; g.Hud.Bots = g.Bots;
             g.Bots.Hidden = () => g.Hud.Shop.IsOpen || g.Hud.Settings.IsOpen || g.Ending.Playing;
-            g.Bots.Landed = p => { g.Sound.PlayBeep(); g.Sound.PlayPuff(); Haptics.Play(Haptics.Purchase); };
+            g.Bots.Landed = p => { g.Sound.PlayBeep(); g.Sound.PlayPuff(); Haptics.Moment(); };
             g.Bots.Brought = (p, wool) => g.Hud.WoolPopup(p, wool, world.Camera, size: 26);
             // Per-part progress for the shorn bar; a finished part gets a banner and a small bonus.
             g.Parts = new PartTracker(world.Field.Shorn, g.State);
@@ -77,7 +77,7 @@ namespace ShearSize.Play
                 g.Hud.Banner(BodyParts.Name(part) + " SHORN!");
                 if (coins > 0) g.Hud.Popup(g.Player.Feet + g.Player.transform.forward + Vector3.up * 1.4f, coins, world.Camera);
                 g.Sound.PlayShing();
-                Haptics.Play(Haptics.Purchase);
+                Haptics.Moment();
                 Debug.Log($"[part] {BodyParts.Name(part)} shorn +{coins}");
             };
             g.Leftovers = new Leftovers(world.Field, g.State, g.Parts, () => g.Player.Feet);
@@ -103,13 +103,13 @@ namespace ShearSize.Play
                 if (aloud && coins > 0) g.Hud.Popup(g.Player.Feet + g.Player.transform.forward + Vector3.up * 1.1f, coins, world.Camera);
                 Debug.Log($"[part] {BodyParts.Name(part)} shed its last {wool:F0} wool, +{coins}");
             };
-            g.Leftovers.OneTuftLeft += p => { flung = 0; g.Hud.Banner("ONE LAST TUFT!"); g.Sound.PlayBaa(); };
-            g.Leftovers.AllShorn += () => g.Hud.Banner("THE WHOLE SHEEP IS SHORN!");
+            g.Leftovers.OneTuftLeft += p => { flung = 0; g.Hud.Banner("ONE LAST TUFT!"); g.Sound.PlayBaa(); Haptics.Moment(); };
+            g.Leftovers.AllShorn += () => { g.Hud.Banner("THE WHOLE SHEEP IS SHORN!"); Haptics.Moment(); };
             SettingsScreen.Apply(g.Input);
             PlayerInput.OverUi = p => g.Hud != null && g.Hud.OverUi(p);
             g.Basket.Popup = (p, coins) => g.Hud.Popup(p, coins, world.Camera);
-            g.Basket.Line.Hint = g.Hud.Tell;
-            g.Hud.Bought = () => { g.Sound.PlayShing(); Haptics.Play(Haptics.Purchase); };
+            g.Basket.Line.Hint = g.Hud.Tell; g.Basket.Line.Hidden = () => g.Hud.Shop.IsOpen || g.Hud.Settings.IsOpen;
+            g.Hud.Bought = () => { g.Sound.PlayShing(); Haptics.Moment(); };
             g.Cutter.Snipped += (p, wool, layer) =>
             {
                 g.State.Shorn += wool;
@@ -121,7 +121,7 @@ namespace ShearSize.Play
                 g.woolPopupBig |= big;
                 g.woolPopup += wool; g.woolPopupAt = p;
                 g.Sound.PlaySnip(g.Cutter.ToolIndex);
-                Haptics.Play(big ? Haptics.BigSnip : Haptics.SnipFor(g.Cutter.ToolIndex));
+                Haptics.Cut(!snip, snip ? 1f / Mathf.Max(0.1f, Cutter.SnipsPerSecond(g.Cutter.Tool) * g.Cutter.SnipRateBonus) : 0.12f);
             };
             g.Offers = new Offers();
             g.State.Paid += v => g.Offers.Earned += v;
@@ -129,7 +129,7 @@ namespace ShearSize.Play
             g.Shop.Granted = coins =>
             {
                 g.Sound.PlayShing();
-                Haptics.Play(Haptics.Purchase);
+                Haptics.Moment();
                 if (coins > 0) g.Hud.Popup(g.Player.Feet + g.Player.transform.forward + Vector3.up * 1.4f, coins, world.Camera);
             };
             g.State.Found += (name, coins) =>
@@ -137,12 +137,13 @@ namespace ShearSize.Play
                 if (name.StartsWith("Golden")) g.Offers.GoldenFind(coins);
                 g.Hud.Popup(g.lastSnip + Vector3.up * 0.4f, coins, world.Camera);
                 g.Sound.PlayShing();
-                Haptics.Play(Haptics.Purchase);
+                Haptics.Moment();
                 Debug.Log($"[find] {name} +{coins}");
             };
             world.Camera.gameObject.AddComponent<AudioListener>();
 
             g.Player.Place(WorldBuilder.StartFeet, WorldBuilder.StartYaw, WorldBuilder.StartPitch);
+            g.Parts.Sweep(); // or the progress panel stands half empty for the first second
             return g;
         }
 
@@ -164,7 +165,7 @@ namespace ShearSize.Play
             Cutter.Carry = Mathf.Clamp(carry, 0f, state.CarryCapacity);
             Cutter.ToolIndex = state.Tool;
             Leftovers?.Reset();
-            Parts?.Prime(); // parts an older save already finished are marked without banners
+            Parts?.Prime(); Parts?.Sweep(); // parts an older save already finished are marked without banners; the panel is right from the first frame
         }
 
         Vector3 lastSnip, woolPopupAt;
@@ -248,7 +249,7 @@ namespace ShearSize.Play
             Player.Place(WorldBuilder.StartFeet, WorldBuilder.StartYaw, WorldBuilder.StartPitch);
             World.Field.Follow(Player.Feet, immediate: true);
             Leftovers?.Reset();
-            Parts?.Prime();
+            Parts?.Prime(); Parts?.Sweep();
         }
 
         public const float LastTuftPause = 3.5f;

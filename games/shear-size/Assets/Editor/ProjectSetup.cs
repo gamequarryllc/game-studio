@@ -155,7 +155,7 @@ namespace ShearSize.EditorTools
             var lit = Shader.Find("Universal Render Pipeline/Lit");
             MeadowMaterial();
             var fleece = ShaderMaterial("Fleece", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/FleeceFar.shader"));
-            FleeceTexture("FleeceLocks", TextureWrapMode.Repeat); FleeceTexture("FleeceFringe", TextureWrapMode.Clamp);
+            FleeceTexture("FleeceLocks", TextureWrapMode.Repeat); FleeceTexture("ShornSkin", TextureWrapMode.Repeat); FleeceTexture("ShornBroad", TextureWrapMode.Repeat); FleeceTexture("FleeceFringe", TextureWrapMode.Clamp);
             // Uncut wool is weathered; a cut must stand out from it at 30 m.
             fleece.SetColor("_TipColor", new Color(0.725f, 0.695f, 0.63f));
             fleece.SetColor("_DeepColor", new Color(0.60f, 0.555f, 0.48f)); // the dingy patches
@@ -170,10 +170,11 @@ namespace ShearSize.EditorTools
             ShaderMaterial("Water", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Water.shader"));
             ShaderMaterial("Prop", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Prop.shader"));
             ShaderMaterial("Coat", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Coat.shader"));
+            ShaderMaterial("Bot", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Bot.shader"));
             ShaderMaterial("Farmhand", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Farmhand.shader"));
-            // Same shader without the wood grain: the Baa-bots' plastic.
+            // Same shader as the props with little of the wood grain: canvas, enamel, coins.
             var plastic = ShaderMaterial("Plastic", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Prop.shader"));
-            plastic.SetFloat("_Grain", 0.15f); plastic.SetFloat("_Lamp", 1f);
+            plastic.SetFloat("_Grain", 0.15f); plastic.SetFloat("_Lamp", 0f);
             ShaderMaterial("Ewe", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Ewe.shader"));
             ShaderMaterial("Tool", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Tool.shader"));
             ShaderMaterial("Lorry", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Lorry.shader"));
