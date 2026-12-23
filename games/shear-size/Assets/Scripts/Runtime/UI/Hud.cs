@@ -34,8 +34,8 @@ namespace ShearSize.UI
         public SettingsScreen Settings { get; private set; }
 
         RectTransform safe, popups, stick, stickKnob, marker, prompt, goalCard, bagPanel, banner;
-        Text coins, shornText, shornPct, wholeText, bagText, goalName, goalCost, goalAction, toolName, promptText, markerText, bannerText, badgeText;
-        Image shornFill, bagFill, goalFill, goalBg, reticle, reticleShade, badge, markerArrow;
+        Text coins, shornText, shornPct, wholeText, wholeLabel, bagText, goalName, goalCost, goalAction, toolName, promptText, markerText, bannerText, badgeText;
+        Image shornFill, wholeFill, bagFill, goalFill, goalBg, reticle, reticleShade, badge, markerArrow;
         RawImage goalIcon, toolIcon;
         Style.Pop coinPop, bagShake;
         Style.Pulse shopPulse, goalPulse;
@@ -114,16 +114,20 @@ namespace ShearSize.UI
             coins = Style.Text("Coins", coinPill, 26, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(44 + 56, 1), new Vector2(112, 34), Style.Cream);
             coinPop = coinPill.gameObject.AddComponent<Style.Pop>();
 
-            // The part being worked on ("LEFT FORELEG 34%") with its own fill, the whole sheep small under it.
-            var shorn = Style.Rect("Shorn", safe, tl, new Vector2(16 + 90, -60 - 19), new Vector2(180, 38));
+            // The part being worked on ("LEFT FORELEG 34%") with its own fill, the whole sheep with its own under it.
+            var shorn = Style.Rect("Shorn", safe, tl, new Vector2(16 + 100, -60 - 28), new Vector2(200, 56));
             Style.PanelOn(shorn, Style.PanelFill, false);
             shornText = Style.Text("Label", shorn, 13, TextAnchor.MiddleLeft, tl, new Vector2(10 + 60, -11), new Vector2(120, 18), Style.Cream);
             shornText.horizontalOverflow = HorizontalWrapMode.Overflow;
             shornPct = Style.Text("Percent", shorn, 14, TextAnchor.MiddleRight, tr, new Vector2(-10 - 25, -11), new Vector2(50, 18), Style.Gold);
-            Style.Image("Track", shorn, new Vector2(0.5f, 1), new Vector2(0, -23), new Vector2(162, 4), Style.Square, new Color(1, 1, 1, 0.18f));
-            shornFill = Style.Image("Fill", shorn, new Vector2(0.5f, 1), new Vector2(0, -23), new Vector2(162, 4), Style.Square, Style.Gold);
+            Style.Image("Track", shorn, new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(182, 6), Style.Square, new Color(1, 1, 1, 0.18f));
+            shornFill = Style.Image("Fill", shorn, new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(182, 6), Style.Square, Style.Gold);
             shornFill.type = Image.Type.Filled; shornFill.fillMethod = Image.FillMethod.Horizontal;
-            wholeText = Style.Text("Whole", shorn, 10, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(10 + 80, 7), new Vector2(160, 12), Style.Muted, false);
+            wholeLabel = Style.Text("WholeLabel", shorn, 12, TextAnchor.MiddleLeft, tl, new Vector2(10 + 60, -37), new Vector2(120, 16), Style.Cream);
+            wholeText = Style.Text("Whole", shorn, 13, TextAnchor.MiddleRight, tr, new Vector2(-10 - 30, -37), new Vector2(60, 16), Style.Gold);
+            wholeTrack = Style.Image("WholeTrack", shorn, new Vector2(0.5f, 1), new Vector2(0, -49), new Vector2(182, 6), Style.Square, new Color(1, 1, 1, 0.18f)).gameObject;
+            wholeFill = Style.Image("WholeFill", shorn, new Vector2(0.5f, 1), new Vector2(0, -49), new Vector2(182, 6), Style.Square, Style.Go);
+            wholeFill.type = Image.Type.Filled; wholeFill.fillMethod = Image.FillMethod.Horizontal;
 
             // Top right: shop button with its badge, settings beside it.
             var shopBtn = Style.Button("ShopButton", safe, tr, new Vector2(-16 - 32, -14 - 32), new Vector2(64, 64), null, Style.PanelFill, () => Shop.Open());
@@ -379,12 +383,13 @@ namespace ShearSize.UI
         /// </summary>
         void RefreshShorn(float dt)
         {
+            wholeTrack.SetActive(Parts != null && Parts.Ready); wholeFill.enabled = wholeTrack.activeSelf;
             double wholePct = 100.0 - State.WoollyPercent;
             int wholeKey = (int)System.Math.Floor(wholePct * 100.0);
             bool parts = Parts != null && Parts.Ready;
             if (!parts)
             {
-                if (shownPart != 0) { shownPart = 0; shornText.text = "WHOLE SHEEP"; wholeText.text = ""; shownPctKey = shownWholeKey = -1; shornFill.color = Style.Gold; }
+                if (shownPart != 0) { shownPart = 0; shornText.text = "WHOLE SHEEP"; wholeText.text = wholeLabel.text = ""; shownPctKey = shownWholeKey = -1; shornFill.color = Style.Gold; }
                 if (wholeKey != shownPctKey) { shownPctKey = wholeKey; shornPct.text = WholePct(wholePct); }
                 shornFill.fillAmount = Mathf.Clamp01((float)(wholePct / 100.0));
                 return;
@@ -407,8 +412,17 @@ namespace ShearSize.UI
                 shornFill.color = done ? Style.Go : Style.Gold;
             }
             shornFill.fillAmount = progress;
-            if (wholeKey != shownWholeKey) { shownWholeKey = wholeKey; wholeText.text = "WHOLE SHEEP " + WholePct(wholePct); }
+            if (wholeKey != shownWholeKey) { shownWholeKey = wholeKey; wholeLabel.text = "WHOLE SHEEP"; wholeText.text = WholePct(wholePct); }
+            wholeFill.fillAmount = Mathf.Clamp01((float)(wholePct / 100.0));
+            int step = Milestone(wholePct);
+            if (reached >= 0 && step > reached && step < 100 && !(bannerAge < 1.8f)) { reached = step; Banner(step + "% OF THE SHEEP SHORN!"); if (coinPop != null) coinPop.Play(); }
+            else if (reached < 0 || step < reached) reached = step; // after a load, or a new sheep
         }
+
+        int reached = -1; GameObject wholeTrack;
+
+        /// <summary>The last whole-sheep milestone passed: 1, 2, 3, 5, and every 5% from there.</summary>
+        public static int Milestone(double pct) => pct >= 5 ? (int)(pct / 5) * 5 : pct >= 3 ? 3 : pct >= 2 ? 2 : pct >= 1 ? 1 : 0;
 
         /// <summary>"1477/2040", and "14.7K/20.4K" once the numbers are long.</summary>
         public static string BagCount(int carry, int cap) => cap < 10_000 ? carry + "/" + cap : Short(carry) + "/" + Short(cap);

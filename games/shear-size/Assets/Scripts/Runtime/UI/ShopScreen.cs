@@ -318,7 +318,7 @@ namespace ShearSize.UI
                         yield return new Item
                         {
                             Id = d.Id, Icon = "tool" + k, Name = d.Name,
-                            Desc = () => d.Kind == CutKind.Stripe ? $"Cuts {d.WidthMeters:0.#} m stripes, holds {d.Hopper:N0} more" : $"Snips {d.WidthMeters * 100:0} cm at a time",
+                            Desc = () => d.Kind == CutKind.Stripe ? $"{d.WidthMeters:0.#} m stripes, +{d.Hopper:N0} bag" : $"Snips {d.WidthMeters * 100:0} cm at a time",
                             LevelText = () => s.Tool >= k ? (s.Tool == k ? "IN HAND" : "OWNED") : "",
                             Cost = () => s.Tool >= k ? -1 : d.Cost,
                             Level = () => s.Tool == k ? 2 : s.Tool > k ? 1 : 0,

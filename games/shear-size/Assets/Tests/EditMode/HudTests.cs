@@ -87,6 +87,14 @@ namespace ShearSize.Tests
         }
 
         [Test]
+        public void MilestonesComeEarlyAndThenEveryFivePercent()
+        {
+            var seen = new System.Collections.Generic.List<int>();
+            for (double p = 0; p < 100; p += 0.1) { int m = Hud.Milestone(p); if (seen.Count == 0 || seen[seen.Count - 1] != m) seen.Add(m); }
+            CollectionAssert.AreEqual(new[] { 0, 1, 2, 3, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95 }, seen);
+        }
+
+        [Test]
         public void TheBagsCountStaysShort()
         {
             Assert.AreEqual("1477/2040", Hud.BagCount(1477, 2040)); // on the owner's phone the last 0 fell off onto a second line
