@@ -209,7 +209,7 @@ TEXTURE2D(_ShornBroad); SAMPLER(sampler_ShornBroad);  // RG slope, B how pink, A
 TEXTURE2D(_ShornForm);                                // RG slope of the form, B open to the light, A the broad tracks
 #define SHORN_TILE 0.7
 #define SHORN_BROAD 11.0
-#define SHORN_COVER 0.72                              // the mean of the stubble's B: what is left of it from afar
+#define SHORN_COVER 0.80                              // the mean of the stubble's B: what is left of it from afar
 #define SHORN_FLUSHED 0.37                            // the mean of the broad texture's B
 #define SHORN_HAIR float3(0.93, 0.90, 0.86)
 #define SHORN_PINK float3(0.90, 0.72, 0.66)
@@ -217,6 +217,7 @@ TEXTURE2D(_ShornForm);                                // RG slope of the form, B
 #define SHORN_STEEP 3.2                               // twice SkinForm.Steepest
 struct Shorn { float3 albedo; float3 slope; float open; float stubble; };
 
+float4 _ShornFormRect; // x0, z0, 1/width, 1/depth
 Shorn ShornSkin(float3 p, float3 dx, float3 dy, float3 w, float3 n, float3 V, float3 L, float dist, float4 slow)
 {
     float3 q = p + slow.xyz * 0.22; // the tracks bend a little, and no two tiles are alike
@@ -228,9 +229,9 @@ Shorn ShornSkin(float3 p, float3 dx, float3 dy, float3 w, float3 n, float3 V, fl
         far = FleecePlanes(TEXTURE2D_ARGS(_ShornBroad, sampler_ShornBroad), q, dx, dy, w, SHORN_BROAD, 1.0);
         far.slope *= combed; far.height = lerp(SHORN_FLUSHED, far.height, combed); far.tone *= combed;
     }
-    float4 form = SAMPLE_TEXTURE2D_LOD(_ShornForm, sampler_LinearClamp, (p.xz - _FleeceShadeRect.xy) * _FleeceShadeRect.zw, 0);
+    float4 form = SAMPLE_TEXTURE2D_LOD(_ShornForm, sampler_LinearClamp, (p.xz - _ShornFormRect.xy) * _ShornFormRect.zw, 0);
     FleeceDetail hair; hair.slope = 0.0; hair.height = SHORN_COVER; hair.tone = 0.0;
-    float fine = 1.0 - smoothstep(16.0, 30.0, dist);
+    float fine = 1.0 - smoothstep(5.0, 13.0, dist); // further off its rows are a weave, like canvas
     [branch] if (fine > 0.0)
     {
         hair = FleecePlanes(TEXTURE2D_ARGS(_ShornSkin, sampler_ShornSkin), q, dx, dy, w, SHORN_TILE, 5.0);
@@ -240,14 +241,16 @@ Shorn ShornSkin(float3 p, float3 dx, float3 dy, float3 w, float3 n, float3 V, fl
     s.stubble = hair.height;
     float pink = saturate(far.height);
     float3 skin = lerp(SHORN_PINK, SHORN_FLUSH, pink * pink);
-    s.albedo = lerp(skin, SHORN_HAIR, saturate(hair.height * (1.26 - 0.98 * pink))) * (1.0 + 0.30 * hair.tone * fine);
+    // From afar she has to read as an animal: the bones and muscles stand out more, and more of the pink shows through.
+    float afar = smoothstep(12.0, 45.0, dist), up = 0.90 + (form.b - 0.90) * lerp(1.0, 1.45, afar);
+    s.albedo = lerp(skin, SHORN_HAIR, saturate((hair.height - 0.08 - 0.16 * afar) * (1.26 - 0.98 * pink))) * (1.0 + 0.30 * hair.tone * fine);
     // In a fold the light has been through skin more than once: it goes warm before it goes dark.
-    s.albedo *= lerp(float3(0.97, 0.87, 0.82), 1.0, smoothstep(0.25, 0.90, form.b));
-    // The relief is of heights over the ground, so on a steep side it leans the skin less.
-    float2 lean = (form.rg - 0.5) * SHORN_STEEP * n.y;
+    s.albedo *= lerp(float3(0.84, 0.70, 0.71), 1.0, smoothstep(0.20, 0.88, up));
+    // The relief is of heights over the ground, so on a steep side it leans the skin less, though the ribs still show there.
+    float2 lean = (form.rg - 0.5) * SHORN_STEEP * lerp(n.y, 1.0, 0.45 * afar) * lerp(1.0, 1.6, afar);
     s.slope = far.slope * 0.85 + hair.slope * 0.45 * fine + float3(lean.x, 0.0, lean.y);
     float turned = 0.6 + 0.4 * abs(V.x + L.x); // stubble lying toward you is darker than stubble lying away
-    s.open = lerp(1.0, lerp(0.80, 1.08, hair.height), fine) * (0.30 + 0.78 * form.b) * (1.0 + turned * (0.125 * far.tone + 0.075 * combed * (form.a * 2.0 - 1.0)));
+    s.open = lerp(1.0, lerp(0.80, 1.08, hair.height), fine) * (0.30 + 0.78 * max(up, 0.0)) * (1.0 + turned * (0.125 * far.tone + 0.075 * combed * (form.a * 2.0 - 1.0)));
     return s;
 }
 
