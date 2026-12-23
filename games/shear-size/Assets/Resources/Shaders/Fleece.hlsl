@@ -165,11 +165,11 @@ float FleeceSurface(float3 p, float3 dx, float3 dy, inout float3 n, float dist, 
     FleeceDetail tufts = FleeceSample(q + 0.13, dx * 1.6, dy * 1.6, w, 3.1);
     float near = 1.0 - smoothstep(24.0, 60.0, dist), away = smoothstep(1.3, 3.6, dist) * near;
     float mid = 1.0 - 0.6 * smoothstep(60.0, 220.0, dist);
-    float3 g = locks.slope * lerp(0.42, 0.62, away) * near + tufts.slope * lerp(0.58, 0.24, away) * mid; // big swirls alone look like stucco
+    float3 g = locks.slope * lerp(0.26, 0.32, away) * near + tufts.slope * lerp(0.58, 0.24, away) * mid; // big swirls alone look like stucco
     g -= n * dot(g, n);
     n = normalize(n - g);
-    float open = lerp(1.0, lerp(0.68, 1.06, smoothstep(0.10, 0.80, locks.height)), near * 0.9);
-    open *= lerp(1.0, lerp(0.62, 1.16, smoothstep(0.15, 0.75, locks.height)), away); // dark partings, bright tips
+    float open = lerp(1.0, lerp(0.79, 1.05, smoothstep(0.10, 0.80, locks.height)), near * 0.9);
+    open *= lerp(1.0, lerp(0.84, 1.07, smoothstep(0.15, 0.75, locks.height)), away); // dark partings, bright tips: any harder and it is pebbledash
     open *= lerp(lerp(0.74, 0.86, away), 1.10, smoothstep(0.15, 0.80, tufts.height));
     tone = locks.tone * 0.16 * near + tufts.tone * 0.10 * mid;
     return open;
