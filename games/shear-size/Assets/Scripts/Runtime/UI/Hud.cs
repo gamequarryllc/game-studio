@@ -230,6 +230,7 @@ namespace ShearSize.UI
         }
 
         void Update() => Refresh();
+        void LateUpdate() => Float(Time.unscaledDeltaTime); // once every panel is where this frame has it
 
         /// <summary>A banner for a new tool, carry or building: "CLIPPERS UNLOCKED".</summary>
         public void Banner(string text)
@@ -370,7 +371,6 @@ namespace ShearSize.UI
             reticle.enabled = reticleShade.enabled = !menu;
 
             UpdateStick(dt);
-            UpdateMarker(); UpdateBotMarker();
             UpdatePrompt(dt);
 
             if (bannerAge < 2f)
@@ -381,6 +381,39 @@ namespace ShearSize.UI
                 foreach (var gfx in bannerParts) { var c = gfx.color; c.a = a * (gfx == bannerText ? 1f : gfx.name == "Edge" ? 0.22f : 0.94f); gfx.color = c; }
                 if (bannerAge >= 2f) banner.gameObject.SetActive(false);
             }
+            if (!Application.isPlaying) Float(0f);
+        }
+
+        // --- what floats over the picture -------------------------------------------------------
+
+        /// <summary>Points kept free round every panel, button and the stick (they breathe by a few points, and the shop's badge sticks out).</summary>
+        public const float Gap = 8f;
+        /// <summary>Still pictures and tests: the markers show as in play.</summary>
+        public bool Pointing;
+        /// <summary>Still pictures and tests: where the nearest lost Baa-bot is, without any bots.</summary>
+        public Vector3? BotOverride;
+        readonly System.Collections.Generic.List<Rect> taken = new System.Collections.Generic.List<Rect>();
+        Rect safeArea; int reserved; // the first so many of `taken` are the HUD's own; markers and popups follow
+
+        /// <summary>
+        /// The one rule for markers and "+N" popups: each goes to the spot nearest to where it belongs
+        /// that is inside the safe area and clear of all panels, buttons, the stick, and whatever was placed before it.
+        /// </summary>
+        void Float(float dt)
+        {
+            Reserve(); reserved = taken.Count;
+            UpdateMarker(); UpdateBotMarker();
+            MovePopups(dt);
+        }
+
+        Vector3 Feet => Player != null ? Player.Feet : FeetOverride ?? Cutter.Target;
+
+        /// <summary>Puts a marker or popup down and keeps the next ones off it. False if there is no room for it.</summary>
+        bool PutDown(Vector2 want, Rect body, out Vector2 at)
+        {
+            if (!ClearOf(want, body, taken, safeArea, out at)) return false;
+            taken.Add(new UnityEngine.Rect(at + body.position, body.size));
+            return true;
         }
 
         /// <summary>
@@ -471,6 +504,7 @@ namespace ShearSize.UI
             bool lost = Application.isPlaying && cam != null && Player != null && Bots != null && !Shop.IsOpen && Bots.Lost(out at);
             botsLost = lost ? botsLost + Time.deltaTime : 0f;
             bool show = botsLost > 1.5f;
+            if (BotOverride.HasValue && cam != null) { show = true; at = BotOverride.Value; }
             if (botMarker.gameObject.activeSelf != show) botMarker.gameObject.SetActive(show);
             if (!show) return;
             var scale = Mathf.Max(0.01f, Canvas.scaleFactor);
@@ -485,13 +519,11 @@ namespace ShearSize.UI
                 botArrow.rectTransform.anchoredPosition = way * 23f;
                 botArrow.rectTransform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(way.y, way.x) * Mathf.Rad2Deg);
             }
-            var taken = Buttons();
-            if (marker.gameObject.activeSelf) taken.Add(new UnityEngine.Rect(marker.anchoredPosition - Vector2.one * MarkerHalf, Vector2.one * MarkerHalf * 2f));
-            botMarker.anchoredPosition = ClearOf(p / scale, 44f, taken, (transform as RectTransform).rect.size);
-            int metres = Mathf.RoundToInt((Player.Feet - at).magnitude);
-            if (metres != botMetres || Bots.Count != botCount)
+            PutDown(p / scale, BotBody, out var spot); botMarker.anchoredPosition = spot;
+            int metres = Mathf.RoundToInt((Feet - at).magnitude), count = Bots != null ? Bots.Count : 1;
+            if (metres != botMetres || count != botCount)
             {
-                botMetres = metres; botCount = Bots.Count;
+                botMetres = metres; botCount = count;
                 botText.text = botCount > 1 ? $"{botCount} bots  {metres} m" : metres + " m";
             }
         }
@@ -501,8 +533,8 @@ namespace ShearSize.UI
         void UpdateMarker()
         {
             var cam = Cam != null ? Cam : Camera.main;
-            bool show = Application.isPlaying && cam != null && Cutter.CarryCap > 0 && Cutter.Carry / Cutter.CarryCap >= 0.8f && !State.Baler || (Application.isPlaying && cam != null && Cutter.Full);
-            if (Player != null && (Player.Feet - Basket.Position).magnitude < 6f) show = false;
+            bool show = (Application.isPlaying || Pointing) && cam != null && (Cutter.Full || (Cutter.CarryCap > 0 && Cutter.Carry / Cutter.CarryCap >= 0.8f && !State.Baler));
+            if ((Player != null || Pointing) && (Feet - Basket.Position).magnitude < 6f) show = false;
             marker.gameObject.SetActive(show);
             if (!show) return;
             var scale = Mathf.Max(0.01f, Canvas.scaleFactor);
@@ -516,62 +548,78 @@ namespace ShearSize.UI
                 markerArrow.rectTransform.anchoredPosition = way * 28f;
                 markerArrow.rectTransform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(way.y, way.x) * Mathf.Rad2Deg);
             }
-            marker.anchoredPosition = ClearOf(p / scale, MarkerHalf, Buttons(), (transform as RectTransform).rect.size);
-            float dist = Player != null ? (Player.Feet - Basket.Position).magnitude : 0f;
+            PutDown(p / scale, MarkerBody, out var spot); marker.anchoredPosition = spot;
+            float dist = Player != null || Pointing ? (Feet - Basket.Position).magnitude : 0f;
             int metres = Mathf.RoundToInt(dist);
             if (metres != distanceShown) { distanceShown = metres; markerText.text = metres + " m"; }
         }
 
-        const float MarkerHalf = 38f; // disc, arrow and distance
-        readonly System.Collections.Generic.List<Rect> buttons = new System.Collections.Generic.List<Rect>();
+        // Disc, arrow and the distance under it, round the marker's middle.
+        static readonly Rect MarkerBody = new Rect(-38f, -47f, 76f, 85f), BotBody = new Rect(-46f, -43f, 92f, 73f);
         static readonly Vector3[] corners = new Vector3[4];
 
-        /// <summary>The panels and buttons on screen now, in points from the bottom left.</summary>
-        System.Collections.Generic.List<Rect> Buttons(bool withStick = true)
+        /// <summary>What nothing may float over now: the panels and buttons on screen and the stick, in points from the bottom left.</summary>
+        void Reserve()
         {
-            buttons.Clear();
+            taken.Clear();
             var all = transform as RectTransform;
-            void Take(RectTransform r)
+            Rect On(RectTransform r)
             {
-                if (r == null || !r.gameObject.activeSelf) return;
                 r.GetWorldCorners(corners);
-                Vector2 lo = (Vector2)all.InverseTransformPoint(corners[0]) - all.rect.min, hi = (Vector2)all.InverseTransformPoint(corners[2]) - all.rect.min;
-                if (hi.x - lo.x < all.rect.width * 0.6f && hi.y - lo.y < all.rect.height * 0.6f && hi.x > lo.x) buttons.Add(UnityEngine.Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y));
+                return UnityEngine.Rect.MinMaxRect(all.InverseTransformPoint(corners[0]).x - all.rect.xMin, all.InverseTransformPoint(corners[0]).y - all.rect.yMin,
+                    all.InverseTransformPoint(corners[2]).x - all.rect.xMin, all.InverseTransformPoint(corners[2]).y - all.rect.yMin);
             }
-            for (int i = 0; i < safe.childCount; i++) Take(safe.GetChild(i) as RectTransform);
-            if (withStick) Take(stick);
-            return buttons;
+            void Take(Rect r) => taken.Add(UnityEngine.Rect.MinMaxRect(r.xMin - Gap, r.yMin - Gap, r.xMax + Gap, r.yMax + Gap));
+            safeArea = On(safe);
+            for (int i = 0; i < safe.childCount; i++)
+            {
+                var t = safe.GetChild(i) as RectTransform;
+                if (t == null || !t.gameObject.activeSelf) continue;
+                var r = On(t); float pulse = Mathf.Max(0.01f, t.localScale.x); // a pulsing button would push things to and fro
+                Vector2 mid = r.center, size = r.size / pulse;
+                if (size.x > 0f && size.x < all.rect.width * 0.6f && size.y < all.rect.height * 0.6f) Take(new UnityEngine.Rect(mid - size * 0.5f, size));
+            }
+            if (!stick.gameObject.activeSelf) return;
+            float reach = Input != null && Input.StickActive ? 56f + 24f : 56f; // the knob goes past the ring under a thumb
+            Take(new UnityEngine.Rect(stick.anchoredPosition - Vector2.one * reach, Vector2.one * reach * 2f));
         }
 
-        /// <summary>The same without the stick, in parts of the picture (0 to 1): what the panels cover.</summary>
-        public void AddPanels(System.Collections.Generic.List<Rect> into)
+        /// <summary>What Reserve found this frame, in parts of the picture (0 to 1): a new Baa-bot is not put behind it either.</summary>
+        public void Reserved(System.Collections.Generic.List<Rect> into)
         {
             var size = (transform as RectTransform).rect.size; if (size.x <= 0f || size.y <= 0f) return;
-            foreach (var r in Buttons(false)) into.Add(new Rect(r.x / size.x, r.y / size.y, r.width / size.x, r.height / size.y));
+            for (int i = 0; i < reserved && i < taken.Count; i++) { var r = taken[i]; into.Add(new Rect(r.x / size.x, r.y / size.y, r.width / size.x, r.height / size.y)); }
         }
 
         static readonly System.Collections.Generic.List<float> xs = new System.Collections.Generic.List<float>(), ys = new System.Collections.Generic.List<float>(); // every frame, so no garbage
 
-        /// <summary>The spot nearest to `at` where a square of this half size covers none of the rects and stays on the screen.</summary>
-        public static Vector2 ClearOf(Vector2 at, float half, System.Collections.Generic.IList<Rect> rects, Vector2 screen)
+        /// <summary>
+        /// The spot nearest to `at` where `body` (a rect round the spot) covers none of the rects and stays within the
+        /// area. False, and `at` itself, if there is no such spot.
+        /// </summary>
+        public static bool ClearOf(Vector2 at, Rect body, System.Collections.Generic.IList<Rect> rects, Rect within, out Vector2 spot)
         {
+            const float Touch = 0.1f;
             bool Free(Vector2 p)
             {
-                if (p.x < half - 0.1f || p.y < half - 0.1f || p.x > screen.x - half + 0.1f || p.y > screen.y - half + 0.1f) return false;
-                for (int i = 0; i < rects.Count; i++) { var r = rects[i]; if (p.x > r.xMin - half + 0.1f && p.x < r.xMax + half - 0.1f && p.y > r.yMin - half + 0.1f && p.y < r.yMax + half - 0.1f) return false; }
+                float l = p.x + body.xMin, r = p.x + body.xMax, b = p.y + body.yMin, t = p.y + body.yMax;
+                if (l < within.xMin - Touch || b < within.yMin - Touch || r > within.xMax + Touch || t > within.yMax + Touch) return false;
+                for (int i = 0; i < rects.Count; i++) { var o = rects[i]; if (r > o.xMin + Touch && l < o.xMax - Touch && t > o.yMin + Touch && b < o.yMax - Touch) return false; }
                 return true;
             }
-            if (Free(at)) return at;
+            spot = at;
+            if (Free(at)) return true;
             // The nearest free spot has each of its coordinates its own or at the edge of something.
-            xs.Clear(); xs.Add(at.x); xs.Add(half); xs.Add(screen.x - half); ys.Clear(); ys.Add(at.y); ys.Add(half); ys.Add(screen.y - half);
-            for (int i = 0; i < rects.Count; i++) { var r = rects[i]; xs.Add(r.xMin - half); xs.Add(r.xMax + half); ys.Add(r.yMin - half); ys.Add(r.yMax + half); }
-            var best = at; float d = float.MaxValue;
-            foreach (float x in xs) foreach (float y in ys)
+            xs.Clear(); xs.Add(at.x); xs.Add(within.xMin - body.xMin); xs.Add(within.xMax - body.xMax);
+            ys.Clear(); ys.Add(at.y); ys.Add(within.yMin - body.yMin); ys.Add(within.yMax - body.yMax);
+            for (int i = 0; i < rects.Count; i++) { var r = rects[i]; xs.Add(r.xMin - body.xMax); xs.Add(r.xMax - body.xMin); ys.Add(r.yMin - body.yMax); ys.Add(r.yMax - body.yMin); }
+            float d = float.MaxValue;
+            for (int i = 0; i < xs.Count; i++) for (int j = 0; j < ys.Count; j++)
             {
-                var p = new Vector2(x, y); float far = (p - at).sqrMagnitude;
-                if (far < d && Free(p)) { d = far; best = p; }
+                var p = new Vector2(xs[i], ys[j]); float far = (p - at).sqrMagnitude;
+                if (far < d && Free(p)) { d = far; spot = p; }
             }
-            return best;
+            return d < float.MaxValue;
         }
 
         /// <summary>
@@ -627,53 +675,93 @@ namespace ShearSize.UI
             if (text != null) promptText.text = text;
         }
 
+        enum Kind { Coins, Cut, Bots }
+        const float SameSpot = 90f; // points
+
         /// <summary>A world-space "+5" that pops and rises 48 pt over 0.8 s.</summary>
         public void Popup(Vector3 world, double amount, Camera cam)
         {
-            if (cam == null || amount <= 0) return;
-            var sp = cam.WorldToScreenPoint(world);
-            if (sp.z < 0) return;
-            var t = Style.Text("Popup", popups, 24, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, new Vector2(200, 32), Style.Gold);
-            t.text = "+" + Format(amount);
-            var scale = Canvas.scaleFactor;
-            t.rectTransform.anchoredPosition = new Vector2(sp.x, sp.y) / Mathf.Max(0.01f, scale);
-            t.gameObject.AddComponent<Rise>();
-            if (coinPop != null) coinPop.Play();
+            if (amount > 0 && Pop(Kind.Coins, world, amount, cam, 24, 1.25f) && coinPop != null) coinPop.Play();
         }
 
-        /// <summary>Wool picked up at the cut: a big gold "+N" that punches in, rises and fades; bigger on a run of snips.</summary>
-        public void WoolPopup(Vector3 world, double wool, Camera cam, bool big = false, int size = 40)
+        /// <summary>
+        /// Wool picked up at the cut: a big gold "+N" that punches in, rises and fades; bigger on a run of
+        /// snips. As long as the cutting goes on it is one number that counts up.
+        /// </summary>
+        public void WoolPopup(Vector3 world, double wool, Camera cam, bool big = false) { if (wool >= 1) Pop(Kind.Cut, world, wool, cam, big ? 52 : 40, 1.55f); }
+
+        /// <summary>The same, small, for what a Baa-bot brought in.</summary>
+        public void BotPopup(Vector3 world, double wool, Camera cam) { if (wool >= 1) Pop(Kind.Bots, world, wool, cam, 26, 1.55f); }
+
+        readonly System.Collections.Generic.List<Rise> rising = new System.Collections.Generic.List<Rise>();
+
+        bool Pop(Kind kind, Vector3 world, double amount, Camera cam, int size, float punch)
         {
-            if (cam == null || wool < 1) return;
+            if (cam == null) return false;
             var sp = cam.WorldToScreenPoint(world);
-            if (sp.z < 0) return;
-            var t = Style.Text("WoolPopup", popups, big ? 52 : size, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, new Vector2(280, 64), Style.Gold);
-            t.text = "+" + Format(System.Math.Floor(wool));
-            var scale = Canvas.scaleFactor;
-            t.rectTransform.anchoredPosition = new Vector2(sp.x, sp.y) / Mathf.Max(0.01f, scale);
-            t.gameObject.AddComponent<Rise>().Punch = 1.55f;
+            var at = new Vector2(sp.x, sp.y) / Mathf.Max(0.01f, Canvas.scaleFactor);
+            bool seen = sp.z >= 0f && new UnityEngine.Rect(Vector2.zero, ((RectTransform)transform).rect.size).Contains(at);
+            // One of the same kind still up here takes it in: two numbers on one spot can't be read.
+            foreach (var up in rising)
+                if (up.Kind == kind && (kind == Kind.Cut || seen && (at - up.Want).sqrMagnitude < SameSpot * SameSpot)) { up.Add(amount, size, seen ? at : up.Want); return true; }
+            if (!seen) return false;
+            var t = Style.Text(kind == Kind.Coins ? "Popup" : "WoolPopup", popups, size, TextAnchor.MiddleCenter, Vector2.zero, at, Vector2.zero, Style.Gold);
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            var r = t.gameObject.AddComponent<Rise>();
+            r.Kind = kind; r.Punch = punch; r.Text = t; r.Spot = at;
+            r.Add(amount, size, at);
+            rising.Add(r);
+            return true;
         }
 
-        /// <summary>Moves the popups on by dt (the feel capture steps them by hand).</summary>
-        public void StepPopups(float dt)
+        /// <summary>Outside play mode: moves the popups on by hand.</summary>
+        public void StepPopups(float dt) => Float(dt);
+
+        void MovePopups(float dt)
         {
-            foreach (var p in popups.GetComponentsInChildren<Rise>()) p.Step(dt);
+            for (int i = 0; i < rising.Count; i++)
+            {
+                var p = rising[i];
+                if (!p.Step(dt)) { rising.RemoveAt(i--); if (Application.isPlaying) Destroy(p.gameObject); else DestroyImmediate(p.gameObject); continue; }
+                // It stays where it is while that is free, so a number that counts up doesn't dance about.
+                var want = (p.Want - p.Spot).sqrMagnitude < SameSpot * SameSpot && ClearOf(p.Spot, p.Body(p.Punch), taken, safeArea, out var still) && still == p.Spot ? p.Spot : p.Want;
+                bool room = PutDown(want, p.Body(p.Punch), out var spot);
+                // A crowded screen: without the punch, and then without the climb either.
+                if (!room) { p.Punch = 1f; room = PutDown(want, p.Body(1f), out spot); }
+                if (!room) { p.Climb = 0f; room = PutDown(want, p.Body(1f), out spot); }
+                p.Spot = spot; p.Show(room);
+            }
         }
 
         sealed class Rise : MonoBehaviour
         {
-            public float Punch = 1.25f;
-            float age; Text text; Vector2 start;
-            void Update() => Step(Time.unscaledDeltaTime);
-            public void Step(float dt)
+            const float Fades = 0.55f, Gone = 0.9f;
+            public Kind Kind; public float Punch, Climb = 48f; public Text Text;
+            public Vector2 Want, Spot; // where it belongs, and the nearest spot with room; it rises from there
+            float age, climbed, from = 0.5f; double sum; Vector2 size;
+
+            /// <summary>Counts more in: the number grows, punches again and stays up as long.</summary>
+            public void Add(double amount, int font, Vector2 at)
             {
-                if (text == null) { text = GetComponent<Text>(); start = ((RectTransform)transform).anchoredPosition; }
-                age += dt;
-                float k = Mathf.Clamp01(age / 0.8f);
-                ((RectTransform)transform).anchoredPosition = start + Vector2.up * 48f * (1f - (1f - k) * (1f - k));
-                transform.localScale = Vector3.one * (age < 0.08f ? Mathf.Lerp(0.5f, Punch, age / 0.08f) : Mathf.Lerp(Punch, 1f, Mathf.Clamp01((age - 0.08f) / 0.16f)));
-                var c = text.color; c.a = 1f - Mathf.Clamp01((age - 0.55f) / 0.35f); text.color = c;
-                if (age > 0.9f && Application.isPlaying) Destroy(gameObject);
+                if (sum > 0) from = 1f; // it is there already
+                sum += amount; age = 0f; Want = at;
+                Text.fontSize = font; Text.text = "+" + Format(System.Math.Floor(sum));
+                size = new Vector2(Mathf.Ceil(Text.preferredWidth) + 4f, Mathf.Ceil(font * 1.1f));
+                ((RectTransform)transform).sizeDelta = size;
+            }
+
+            /// <summary>All the room it takes from here to the top of its climb, round its spot.</summary>
+            public Rect Body(float scale) => new UnityEngine.Rect(-size.x * scale * 0.5f, -size.y * scale * 0.5f, size.x * scale, size.y * scale + Climb);
+
+            /// <summary>False once it has faded.</summary>
+            public bool Step(float dt) { age += dt; climbed = Mathf.Min(climbed + dt, 0.8f); return age <= Gone; }
+
+            public void Show(bool room)
+            {
+                float k = climbed / 0.8f;
+                ((RectTransform)transform).anchoredPosition = Spot + Vector2.up * Climb * (1f - (1f - k) * (1f - k));
+                transform.localScale = Vector3.one * (age < 0.08f ? Mathf.Lerp(Mathf.Min(from, Punch), Punch, age / 0.08f) : Mathf.Lerp(Punch, 1f, Mathf.Clamp01((age - 0.08f) / 0.16f)));
+                var c = Text.color; c.a = room ? 1f - Mathf.Clamp01((age - Fades) / 0.35f) : 0f; Text.color = c;
             }
         }
 

@@ -129,6 +129,39 @@ namespace ShearSize.Play
         }
 
         /// <summary>
+        /// What a dog brings home: a wad of fleece across its mouth (+X is its left and right, +Z ahead), hanging down on both
+        /// sides, with loose locks at the ends. About 40 cm wide, its middle where the teeth hold it. Far lighter than FluffMesh.
+        /// </summary>
+        public static Mesh MouthfulMesh(int seed)
+        {
+            var lumps = new Mesh[3]; for (int i = 0; i < lumps.Length; i++) lumps[i] = LumpMesh(seed * 11 + i);
+            var r = new System.Random(seed); float R() => (float)r.NextDouble() * 2f - 1f;
+            var parts = new List<CombineInstance>();
+            void Put(float x, float y, float z, float size, Vector3 shape, float lean) => parts.Add(new CombineInstance
+            {
+                mesh = lumps[r.Next(lumps.Length)],
+                transform = Matrix4x4.TRS(new Vector3(x + 0.012f * R(), y + 0.010f * R(), z + 0.012f * R()), Quaternion.Euler(25f * R(), 180f * R(), lean + 18f * R()), shape * size),
+            });
+            for (int k = -3; k <= 3; k++)
+            {
+                // Along the wad: thick beside the jaw, drooping toward the ends.
+                float x = k * 0.052f, away = Mathf.Abs(k) / 3f, droop = -0.085f * away * away;
+                Put(x, 0.012f + droop, 0.010f, 0.155f, Vector3.one, 0f);
+                Put(x * 1.05f, -0.055f + droop, 0.020f + 0.02f * R(), 0.150f - 0.02f * away, Vector3.one, 0f);
+            }
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Put(side * 0.150f, -0.150f, 0.015f, 0.120f, new Vector3(0.75f, 1.5f, 0.75f), side * 14f);
+                Put(side * 0.095f, -0.135f, 0.030f, 0.115f, new Vector3(0.75f, 1.4f, 0.75f), side * -8f);
+                Put(side * 0.175f, -0.205f, 0.005f, 0.070f, new Vector3(0.6f, 1.7f, 0.6f), side * 20f);
+            }
+            var m = new Mesh { name = "Mouthful", hideFlags = HideFlags.DontSave };
+            m.CombineMeshes(parts.ToArray(), true, true); m.RecalculateBounds();
+            foreach (var l in lumps) { if (Application.isPlaying) Destroy(l); else DestroyImmediate(l); }
+            return m;
+        }
+
+        /// <summary>
         /// A heap of shorn wool, about 1 unit across: many small lumps, each wearing the fleece's own
         /// locks, piled round a middle one. A single lump looked like a smeared ball up close.
         /// </summary>

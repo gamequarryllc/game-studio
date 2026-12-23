@@ -228,5 +228,88 @@ namespace ShearSize.Tests
             using var b = new Rig(path);
             Assert.AreEqual(0f, b.Cut(Spot), 1e-5f); Assert.AreEqual(0f, b.Cut(Back), 1e-5f);
         }
+
+        // --- a run begun on an older version -----------------------------------------------------
+
+        // What a person had bought by 2.1% shorn, on the version of 22 December (tool rates 2 to 7 times lower) and on this one: the same but for the robot's blades.
+        static readonly (string id, int level)[] AtTheTrimmer =
+        {
+            ("whetstone", 13), ("stitching", 13), ("boots", 8), ("lanolin", 17), ("press", 7), ("truck", 7), ("contract", 2), ("sheepdog", 2), ("saddlebags", 4),
+            ("baabot", 1), ("botblades", 1), ("b:chute1", 1), ("b:carding", 1),
+        };
+        const double ShornThen = 0.0212 * GameState.TotalWool;
+
+        /// <summary>Byte for byte as that version wrote it (version 4) or the one before (3, gzipped), with the numbers it kept besides.</summary>
+        void WriteOld(int version)
+        {
+            using var f = File.Create(path);
+            using var z = version == 3 ? new System.IO.Compression.GZipStream(f, System.IO.Compression.CompressionMode.Compress) : (Stream)new BufferedStream(f);
+            using var w = new BinaryWriter(z);
+            w.Write(0x5A534853); w.Write(version);
+            w.Write(212_232.0); w.Write(ShornThen); w.Write(4); w.Write(3); w.Write(true); // coins, shorn, trimmer, wheelbarrow, baler
+            w.Write(0.0); w.Write(40.0); w.Write(3f); w.Write(true); w.Write(3);           // pile, pressed, lorry's clock, backlog, finds
+            var kept = new[] { ("playtime", 5_280), ("income", 6_900), ("savedAt", GameState.Clock(DateTime.UtcNow)), ("dogload", 90) };
+            w.Write(AtTheTrimmer.Length + kept.Length);
+            foreach (var (id, l) in AtTheTrimmer) { w.Write(id); w.Write(l); }
+            foreach (var (id, l) in kept) { w.Write(id); w.Write(l); }
+            w.Write(5_280f); w.Write(0f); w.Write(0f); w.Write(1); w.Write(0); w.Write(2026356); w.Write(false); w.Write(1e6); // the offers
+            w.Write(45f); w.Write(3f); w.Write(50f); w.Write(200f); w.Write(-10f); w.Write(300f);                                // where the player stood, and the bag
+            using var field = new WoolField(WorldBuilder.PatchOrigin);
+            field.StripeAnywhere(new Vector2(60f, 20f), new Vector2(50f, 20f), 1.6f, 0.5f); // the old trimmer's stripe
+            var cut = field.ExportCut(); w.Write(cut.Length); w.Write(cut);
+        }
+
+        /// <summary>
+        /// Wool off the sheep in 30 seconds: the tool in hand cutting all the time along her back, by the Cutter's
+        /// sum (rate x time, never deeper than a bite, no faster than the wool lets you walk), and the robots.
+        /// </summary>
+        static double HalfAMinute(GameState s, int tool, WoolField field)
+        {
+            var t = ToolCatalog.All[tool]; const float dt = 1f / 30f; double hand = 0; var at = new Vector2(40f, 0f);
+            float volume = t.RatePerSecond * s.CutRateMultiplier * WoolField.WoolUnitM3;
+            for (int i = 0; i < 900; i++)
+            {
+                var to = at + Vector2.left * Mathf.Min(PlayerController.WalkSpeed, volume / (t.WidthMeters * t.BiteMeters)) * dt;
+                float area = t.WidthMeters * (to - at).magnitude; // StripeAnywhere's ends are flat
+                hand += field.StripeAnywhere(at, to, t.WidthMeters, Mathf.Min(t.BiteMeters, volume * dt / area)); at = to;
+            }
+            return hand + 30.0 * s.BotWoolPerSecond;
+        }
+
+        /// <summary>The owner's worry at 2.12% with the hedge trimmer: does a run from an older version still go at the old pace?</summary>
+        [Test]
+        public void ARunBegunOnAnOlderVersionGoesAtThisOnesPace([Values(3, 4)] int version)
+        {
+            WriteOld(version);
+            using var old = new Rig(path);
+            var a = old.Game.State;
+            Assert.AreEqual(ShornThen, a.Shorn, 1.0); Assert.AreEqual(4, a.Tool); Assert.Greater(old.Cut(new Vector2(55f, 20f)), 0.1f, "her old stripe is there");
+
+            // The same things bought in a new game here.
+            var b = new GameState { Coins = 1e12, Shorn = ShornThen, Backlog = true };
+            Assert.IsTrue(b.TryBuyBaler());
+            for (int i = 0; i < 4; i++) Assert.IsTrue(b.TryBuyNextTool());
+            for (int i = 0; i < 3; i++) Assert.IsTrue(b.TryBuyNextCarry());
+            foreach (var (id, l) in AtTheTrimmer) for (int i = 0; i < l; i++) Assert.IsTrue(id.StartsWith("b:") ? b.TryBuild(id.Substring(2)) : b.TryBuyUpgrade(id), id);
+
+            Assert.AreEqual(b.CutRateMultiplier, a.CutRateMultiplier); Assert.AreEqual(b.CarryCapacity, a.CarryCapacity); Assert.AreEqual(b.CarryCapacity, old.Game.Cutter.CarryCap, "in the hand at once");
+            Assert.AreEqual(b.Tool, old.Game.Cutter.ToolIndex); Assert.AreEqual(b.WalkMultiplier, a.WalkMultiplier);
+            Assert.AreEqual(b.BotWoolPerSecond, a.BotWoolPerSecond); Assert.AreEqual(b.Dogs, a.Dogs); Assert.AreEqual(b.DogLoad, a.DogLoad);
+            Assert.AreEqual(b.ValuePerWool, a.ValuePerWool); Assert.AreEqual(b.PressRate, a.PressRate); Assert.AreEqual(b.TruckLoad, a.TruckLoad);
+            foreach (var u in GameState.Upgrades) { Assert.AreEqual(b.NextCost(u), a.NextCost(u), u.Id); Assert.AreEqual(b.Unlocked(u), a.Unlocked(u), u.Id); }
+            Assert.AreEqual(b.MainGoal(), a.MainGoal());
+            var go = new GameObject("Bots");
+            try
+            {
+                var bots = go.AddComponent<BaaBots>(); bots.State = a; var (rate, speed, width, bite) = (bots.Rate, bots.Speed, bots.Width, bots.Bite);
+                bots.State = b; Assert.AreEqual((bots.Rate, bots.Speed, bots.Width, bots.Bite), (rate, speed, width, bite), "each robot");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(go); }
+
+            using var fresh = new WoolField(WorldBuilder.PatchOrigin);
+            double was = HalfAMinute(a, old.Game.Cutter.ToolIndex, old.Field), now = HalfAMinute(b, b.Tool, fresh);
+            Debug.Log($"[pace] v{version} save: {was:F0} wool in 30 s ({100 * was / GameState.TotalWool:F3}% of her), a new game with the same things {now:F0}; rated {ToolCatalog.All[4].RatePerSecond * b.CutRateMultiplier:F0} + {b.BotWoolPerSecond:F0} a second");
+            Assert.Greater(now, 30 * 300, "far over the old trimmer's 74 a second"); Assert.AreEqual(now, was, now * 0.001);
+        }
     }
 }

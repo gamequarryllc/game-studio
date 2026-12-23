@@ -61,6 +61,31 @@ namespace ShearSize.Tests
             }
         }
 
+        /// <summary>A dog by you: it comes, takes its mouthful and turns for the basket. And the bundle from close by.</summary>
+        [UnityTest, Explicit, Timeout(600000)]
+        public IEnumerator TheDogsCarryWool()
+        {
+            var s = game.State; s.Baler = true; s.Tool = 4; s.Carry = 2; s.Levels["sheepdog"] = 2; s.Shorn = 200_000;
+            game.Player.Place(new Vector3(104f, 0f, 64f), 118f, 14f);
+            int n = 0, after = 0;
+            for (int f = 0; f < 900 && n < 14; f++)
+            {
+                game.Cutter.Carry = Mathf.Max(game.Cutter.Carry, 900f); yield return null;
+                if (after > 0 ? after++ % 4 == 0 : game.Dogs.Carrying > 0) { after = Mathf.Max(after, 1); Picture($"28b-dog-takes-{n++:00}"); }
+            }
+            Assert.Greater(n, 0, "no dog took any");
+            game.Hud.gameObject.SetActive(false); game.Tool.gameObject.SetActive(false); game.Player.enabled = false;
+            var at = new Vector3(112f, 0f, 66f); at.y = Land.Height(at.x, at.z);
+            foreach (var (name, running, share, phase) in new[] { ("run", true, 1f, 1.1f), ("run2", true, 1f, 2.7f), ("stand", false, 0.1f, 1.1f) })
+            {
+                var dog = Dogs.Display(world.transform, at, Quaternion.Euler(0f, 60f, 0f), running, false, phase, 1, share);
+                world.Camera.fieldOfView = 40f;
+                foreach (var (side, off) in new[] { ("side", new Vector3(1.4f, 0.65f, -1.3f)), ("front", new Vector3(1.8f, 0.7f, 0.7f)) })
+                { world.Camera.transform.position = at + off; world.Camera.transform.LookAt(at + new Vector3(0.25f, 0.45f, 0.1f)); yield return null; Picture($"28c-mouthful-{name}-{side}"); }
+                Object.Destroy(dog); yield return null;
+            }
+        }
+
         [UnityTest, Explicit, Timeout(600000)]
         public IEnumerator TheEnding()
         {

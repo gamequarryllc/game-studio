@@ -36,6 +36,7 @@ namespace ShearSize.Play
             public int Index;
             public float Stuck, Waited, Pause, Wag;
             public Vector3 Home;
+            public Transform Wool; public float Grip, Full = 1f; // the wool in its mouth, how far it has it, and how big a bundle
         }
 
         // No two dogs alike (critique v4: six identical dogs in single file). Each has its size, coat, side of
@@ -61,7 +62,8 @@ namespace ShearSize.Play
         Vector3 lastFeet;
         float playerSpeed;
         DogRig.Shape shape;
-        Material material;
+        Material material, wool;
+        Mesh mouthful;
 
         public static Dogs Create(Transform parent)
         {
@@ -70,6 +72,8 @@ namespace ShearSize.Play
             var d = go.AddComponent<Dogs>();
             d.shape = DogRig.Shape.Load();
             d.material = Resources.Load<Material>("Materials/Coat");
+            d.wool = Resources.Load<Material>("Materials/Tuft");
+            d.mouthful = Tufts.MouthfulMesh(8);
             return d;
         }
 
@@ -94,9 +98,14 @@ namespace ShearSize.Play
             if (shape == null) return;
             dog.Root.localScale = Vector3.one * Size(dog.Index);
             dog.Rig = new DogRig(shape, dog.Root, material);
+            var block = new MaterialPropertyBlock();
+            var go = new GameObject("Mouthful"); dog.Wool = go.transform; dog.Rig.Hold(dog.Wool);
+            go.AddComponent<MeshFilter>().sharedMesh = mouthful; var seen = go.AddComponent<MeshRenderer>(); seen.sharedMaterial = wool;
+            block.SetFloat("_Detail", 0.7f); block.SetColor("_BaseColor", new Color(0.88f, 0.87f, 0.83f)); seen.SetPropertyBlock(block);
+            go.SetActive(false);
             float brown = Browns[dog.Index % Browns.Length];
             if (brown <= 0f) return;
-            var block = new MaterialPropertyBlock();
+            block.Clear();
             block.SetFloat(BrownId, brown);
             dog.Rig.Renderer.SetPropertyBlock(block);
         }
@@ -214,7 +223,7 @@ namespace ShearSize.Play
                 {
                     float take = Mathf.Min(State.DogLoad, Cutter.Carry);
                     Cutter.Carry -= take;
-                    d.Load = take;
+                    d.Load = take; d.Full = Bundle(take / State.DogLoad);
                     d.Job = Job.Back; d.Waited = 0f; d.Pause = TakeSeconds; d.Wag = 1.1f;
                     NoteLoads();
                     Sound?.PlayPuff(); Sound?.PlayBark();
@@ -229,6 +238,23 @@ namespace ShearSize.Play
                 }
                 Animate(d, dt);
             }
+        }
+
+        void OnDestroy() { if (mouthful != null) { if (Application.isPlaying) Destroy(mouthful); else DestroyImmediate(mouthful); } }
+
+        /// <summary>How big a bundle this share of a full load makes: even a few locks are seen.</summary>
+        public static float Bundle(float share) => Mathf.Lerp(0.50f, 0.78f, Mathf.Pow(Mathf.Clamp01(share), 0.5f));
+
+        /// <summary>The wool swings a little behind the head: up as the dog drops, and from side to side.</summary>
+        void Swing(Dog d, float run, float dt)
+        {
+            bool has = d.Load > 0f;
+            d.Grip = Mathf.MoveTowards(d.Grip, has ? 1f : 0f, dt * (has ? 6f : 9f));
+            if (d.Wool.gameObject.activeSelf != d.Grip > 0f) d.Wool.gameObject.SetActive(d.Grip > 0f);
+            if (d.Grip <= 0f) return;
+            d.Wool.localScale = Vector3.one * (d.Full * Mathf.SmoothStep(0.2f, 1f, d.Grip));
+            float go = Mathf.Clamp01(d.Speed / 1.5f);
+            d.Wool.localRotation = Quaternion.Euler(16f * run + 11f * go * Mathf.Sin(d.Phase - 0.9f), 0f, 6f * go * Mathf.Sin(d.Phase * 0.5f + d.Index) + 9f * Mathf.Clamp01(d.Wag / 0.3f) * Mathf.Sin(d.Age * 24f - 0.6f));
         }
 
         // Lying like a sphinx: elbows down, forearms flat ahead, hind legs folded under, tail along the grass.
@@ -284,6 +310,7 @@ namespace ShearSize.Play
             // Resting dogs look about now and then; working dogs look where they are going.
             float look = lie * 34f * Mathf.Sin(d.Age * 0.31f) * Mathf.SmoothStep(0f, 1f, Mathf.Sin(d.Age * 0.83f) + 0.4f);
             float bob = (Mathf.Abs(Mathf.Sin(d.Phase + 0.6f)) * 0.045f * gallop - 0.012f) * go;
+            Swing(d, run, dt);
             d.Rig.Pose(pose, new Vector3(d.Aside / Size(d.Index), Mathf.Lerp(bob, LieDrop, lie), 0f), look, wag * 38f * Mathf.Sin(d.Age * 24f));
         }
 
@@ -297,7 +324,7 @@ namespace ShearSize.Play
         }
 
         /// <summary>A dog for screenshots (FeelCapture): standing, mid-stride if running, or lying down at home.</summary>
-        public static GameObject Display(Transform parent, Vector3 at, Quaternion facing, bool running, bool lying = false, float phase = 1.1f, int index = 0)
+        public static GameObject Display(Transform parent, Vector3 at, Quaternion facing, bool running, bool lying = false, float phase = 1.1f, int index = 0, float carrying = 0f)
         {
             var d = Create(parent);
             var dog = new Dog { Root = new GameObject("Sheepdog").transform, Index = index };
@@ -305,12 +332,15 @@ namespace ShearSize.Play
             dog.Root.position = at; dog.Root.rotation = facing;
             d.Dress(dog);
             dog.Speed = running ? RunSpeed * Pace(index, phase) : 0f; dog.Phase = phase; dog.Job = lying ? Job.Home : running ? Job.Out : Job.Back; dog.Rest = lying ? 1f : 0f;
+            if (carrying > 0f) { dog.Load = carrying; dog.Full = Bundle(carrying); dog.Grip = 1f; dog.Job = Job.Back; }
             d.Animate(dog, 0f);
             d.enabled = false;
             return d.gameObject;
         }
 
         public int Count => dogs.Count;
+        /// <summary>How many have wool in their mouths, seen.</summary>
+        public int Carrying => dogs.FindAll(d => d.Wool != null && d.Wool.gameObject.activeSelf).Count;
         public int Busy => dogs.FindAll(d => d.Job != Job.Home).Count;
     }
 }

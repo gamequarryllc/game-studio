@@ -64,7 +64,9 @@ first-person, realistic hands-on incremental for newer iPhones.
   own way there. `Play/Farmhand.cs` is how a man moves (a boot that is down stays put until its next step), `WoolLine.Forking`
   and `WoolLine.Loader` what he does. One forkful is two strokes of the ram, so change `RunPress` and `ForkTime` together.
   A lorry leaves every 8 s and the second bay is a road's width too far to carry to, so before the crane all lorries queue for
-  one (`WoolYard.ByHand`) and take 3 or 4 bales (`RoomByHand`); with the belt the forker rests, with the crane the loader is gone.
+  one (`WoolYard.ByHand`) and take 2 bales (`RoomByHand`); with the belt the forker rests, with the crane the loader is gone.
+  Until the crane no wool or bale may move unless a man moves it (`TheFarmhandsKeepTheirFeetAndTheirGrip` checks): a bale stays
+  in the press until the loader hauls it out, loose wool sold is not shown on the lorry, and the dock and rollers come with the crane.
 - Vibration (`Haptics.cs`): three hours of play must not be three hours of buzzing. `HapticBudget` lets one light
   tick through as cutting starts, none while it goes on, a few per dump, and a firm tap for moments (`Haptics.Moment`).
   Never call the native plugin from anywhere else.
@@ -140,8 +142,8 @@ first-person, realistic hands-on incremental for newer iPhones.
   bought by then are knitted for free (`GameState.FinishSweater`), since there is no wool left to pay for them. An older save
   that saw the ending early sees it again when she is bare.
 - Baa-bots must be easy to see (`Play/BaaBots.cs`, model `tools/blender/bots.py`, look `Bot.shader`): a new one drops in once the
-  shop is closed, onto wool in the open part of the picture (`Ahead`: `ViewCover` draws whatever hangs on the camera and the HUD's
-  panels on a coarse grid, so a new tool or panel needs no numbers here); if little is open, the least covered spot and the marker. It is
+  shop is closed, onto wool in the open part of the picture (`Seek`, 0.15 ms of each frame until it has one: `ViewCover` marks whatever hangs on the camera and the HUD's
+  panels, `Hud.Reserved`, on a coarse grid, so a new tool or panel needs no numbers here); if little is open, the least covered spot and the marker. It is
   coming from further off so that it is seen falling, leaning back to show its deck. It aims again on the way if the player shears the
   spot. It stays there for its first minute; later patches are picked inside the view if there is wool.
   Vertex alpha says what a part is (lamp, status light, rubber, steel, paint) and how near an edge, where the paint chips (`KINDS`).
@@ -161,5 +163,11 @@ first-person, realistic hands-on incremental for newer iPhones.
 - Saves: `Play/SaveGame.cs`, binary with a version number; the fleece in it is packed tile by
   tile (`Wool/CutPack.cs`) on another thread. Bump the version and keep
   reading older versions when the state changes.
+- What floats over the picture (basket and robot markers, "+N" numbers) is placed by one rule, `Hud.Float`: the nearest spot inside
+  the safe area that is clear of every active child of `Safe`, the stick, and whatever was placed before it. A new panel under `Safe`
+  is kept clear by itself. Numbers of one kind on one spot add up instead of piling up. `HudTests` checks it on an iPhone 14 (the
+  owner's), the small SE and a 15 Pro.
 - Mock ads and purchases: `UI/Monetization.cs` behind `IAds` / `IStore`; offer
   rules in `Economy/Offers.cs` (opt-in only, daily caps, nothing before 3 minutes).
+  The offer's tag is up for 20 s, then rests until the first sale four minutes on (`Offers.Tag`); what is on offer, its caps and
+  what it gives are `Offers.Current` and `Grant`.

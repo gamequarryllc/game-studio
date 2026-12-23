@@ -4,112 +4,140 @@ using UnityEngine;
 namespace ShearSize.Play
 {
     /// <summary>
-    /// What stands between the player and the world: the tool, the hand and the armful of wool as they are
-    /// drawn (whatever hangs on the camera), and the panels of the HUD, on a coarse grid over the picture.
-    /// Anything that must be seen (a new Baa-bot) asks here for room. Drawn anew only when asked to.
+    /// What stands between the player and the world: the tool, the hand and the armful of wool (whatever hangs on
+    /// the camera) and the panels of the HUD, on a coarse grid over the picture. Anything that must be seen (a new
+    /// Baa-bot) asks here for room. The models are looked over once, at the start: each part leaves a few hundred
+    /// dots, evenly spread as the eye sees them. The grid is marked from those, only when what is held has
+    /// changed or (a vehicle swings with the wool under it) is a little old, and never for longer than allowed in one frame.
     /// </summary>
     public sealed class ViewCover
     {
         const int W = 72, H = 40;
-        readonly bool[] taken = new bool[W * H];
-        readonly List<MeshFilter> filters = new List<MeshFilter>();
-        readonly List<SkinnedMeshRenderer> skins = new List<SkinnedMeshRenderer>(); readonly List<Rect> panels = new List<Rect>();
-        readonly Vector3[] clip = new Vector3[4]; readonly Vector2[] flat = new Vector2[4];
-        int tool = -1; float aspect, drawn;
+        const float Apart = 0.04f, Round = 0.022f; // a dot every 2.3 degrees or so, each as wide
+        const int FirstVehicle = 5;
 
-        /// <summary>
-        /// Whether the grid still holds. A hand tool stays where it is in the picture; a vehicle does not nod with the view
-        /// and its header follows the wool, so that grid is good for a moment only.
-        /// </summary>
-        public bool Fits(Camera cam, int withTool) => tool == withTool && Mathf.Abs(aspect - cam.aspect) < 0.01f && (withTool < 5 || Time.time - drawn < 1f);
+        sealed class Part { public Transform At; public GameObject Object; public Vector4[] Dots; } // xyz, radius: its own space
+        readonly List<Part> parts = new List<Part>();
+        bool[] held = new bool[W * H], next = new bool[W * H]; readonly bool[] panels = new bool[W * H];
+        readonly List<Rect> rects = new List<Rect>();
+        ToolView view; Transform armful;
 
-        public void Draw(Camera cam, int withTool, System.Action<List<Rect>> addPanels)
+        // The look of the camera now.
+        Matrix4x4 toView; Vector3 eye; float sx, sy;
+        // What the grid shows, and the one being marked.
+        int tool = -1, marking = -1, part, dot; float wide, high, load, since = -99f, newWide, newHigh, newLoad;
+
+        public int Dots { get { int n = 0; foreach (var p in parts) n += p.Dots.Length; return n; } }
+        int Held => view != null ? view.Held : 0;
+        float Load => armful != null && armful.gameObject.activeInHierarchy ? Mathf.Round(armful.lossyScale.x * 50f) : 0f;
+
+        /// <summary>Looks over all the tools, once. The armful is a ball that grows.</summary>
+        public void Learn(Camera cam, ToolView tools, CarryView carry)
         {
-            tool = withTool; aspect = cam.aspect; drawn = Time.time;
-            System.Array.Clear(taken, 0, taken.Length);
-            cam.GetComponentsInChildren(false, filters);
-            foreach (var f in filters) if (f.TryGetComponent<MeshRenderer>(out var r) && r.enabled) Project(cam, f.sharedMesh, f.transform.localToWorldMatrix);
-            cam.GetComponentsInChildren(false, skins);
-            foreach (var s in skins) if (s.enabled) Project(cam, s.sharedMesh, s.transform.localToWorldMatrix);
-            panels.Clear(); addPanels?.Invoke(panels);
-            foreach (var p in panels)
-                for (int j = Mathf.Max(0, Mathf.FloorToInt(p.yMin * H)); j < Mathf.Min(H, Mathf.CeilToInt(p.yMax * H)); j++)
-                    for (int i = Mathf.Max(0, Mathf.FloorToInt(p.xMin * W)); i < Mathf.Min(W, Mathf.CeilToInt(p.xMax * W)); i++) taken[j * W + i] = true;
+            view = tools; parts.Clear();
+            var seen = new HashSet<Vector3Int>(); var dots = new List<Vector4>();
+            foreach (var r in cam.GetComponentsInChildren<Renderer>(true))
+            {
+                var mesh = r is SkinnedMeshRenderer s ? s.sharedMesh : r.TryGetComponent<MeshFilter>(out var f) ? f.sharedMesh : null;
+                if (mesh == null || !mesh.isReadable) continue;
+                dots.Clear();
+                if (carry != null && r.transform.IsChildOf(carry.transform))
+                {
+                    armful = r.transform; var b = mesh.bounds;
+                    dots.Add(new Vector4(b.center.x, b.center.y, b.center.z, (b.extents.x + b.extents.y + b.extents.z) / 3f));
+                }
+                else
+                {
+                    // Per part: a wheel must not take the dots of the header behind it, which swings.
+                    seen.Clear(); var toEye = tools.FromEye(r.transform); float size = toEye.lossyScale.x;
+                    var points = mesh.vertices; var corners = mesh.triangles; var from = new Vector3[points.Length];
+                    for (int i = 0; i < points.Length; i++) from[i] = toEye.MultiplyPoint3x4(points[i]);
+                    for (int t = 0; t < corners.Length; t += 3)
+                    {
+                        Vector3 a = from[corners[t]], b = from[corners[t + 1]], c = from[corners[t + 2]];
+                        float near = Mathf.Max(0.05f, Mathf.Min(a.magnitude, Mathf.Min(b.magnitude, c.magnitude)));
+                        int n = Mathf.Clamp(Mathf.CeilToInt(Mathf.Max((a - b).magnitude, Mathf.Max((b - c).magnitude, (c - a).magnitude)) / (near * Apart * 0.5f)), 1, 80);
+                        for (int i = 0; i <= n; i++)
+                            for (int j = 0; j <= n - i; j++)
+                            {
+                                float u = (float)i / n, v = (float)j / n; var p = a + (b - a) * u + (c - a) * v; float far = Mathf.Max(0.05f, p.magnitude);
+                                if (!seen.Add(Vector3Int.RoundToInt(p / (far * Apart)))) continue;
+                                var o = points[corners[t]] + (points[corners[t + 1]] - points[corners[t]]) * u + (points[corners[t + 2]] - points[corners[t]]) * v;
+                                dots.Add(new Vector4(o.x, o.y, o.z, far * Round / Mathf.Max(1e-4f, size)));
+                            }
+                    }
+                }
+                parts.Add(new Part { At = r.transform, Object = r.gameObject, Dots = dots.ToArray() });
+            }
+        }
+
+        /// <summary>From where the player looks now. Before anything is asked in a frame.</summary>
+        public void Look(Camera cam)
+        {
+            toView = cam.worldToCameraMatrix; eye = cam.transform.position;
+            float tan = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad); sy = 0.5f / tan; sx = sy / cam.aspect;
+        }
+
+        /// <summary>Whether the grid shows what is held now. A hand tool keeps its place in the picture; a vehicle's grid ages.</summary>
+        public bool Fits(float age) => tool == Held && wide == sx && high == sy && load == Load && (tool < FirstVehicle || Time.time - since <= age);
+        public bool Vehicle => Held >= FirstVehicle;
+
+        /// <summary>Goes on marking until the clock says `until`. True once there is a grid for what is held, no older than that.</summary>
+        public bool Keep(float age, long until, System.Func<long> clock, System.Action<List<Rect>> addPanels)
+        {
+            if (marking < 0 && Fits(age)) return true;
+            if (marking != Held || newWide != sx || newHigh != sy)
+            {
+                marking = Held; newWide = sx; newHigh = sy; newLoad = Load; part = dot = 0;
+                System.Array.Clear(next, 0, next.Length);
+                System.Array.Clear(panels, 0, panels.Length); rects.Clear(); addPanels?.Invoke(rects);
+                for (int i = 0; i < rects.Count; i++) { var r = rects[i]; Block(panels, r.xMin * W, r.yMin * H, r.xMax * W, r.yMax * H); }
+            }
+            for (; part < parts.Count; part++, dot = 0)
+            {
+                var p = parts[part]; if (!p.Object.activeInHierarchy) continue;
+                var m = toView * p.At.localToWorldMatrix; float size = p.At.lossyScale.x, kx = sx * W, ky = sy * H; var dots = p.Dots;
+                while (dot < dots.Length)
+                {
+                    for (int end = Mathf.Min(dots.Length, dot + 32); dot < end; dot++)
+                    {
+                        var d = dots[dot]; float z = -(m.m20 * d.x + m.m21 * d.y + m.m22 * d.z + m.m23); if (z < 0.02f) continue;
+                        float x = (m.m00 * d.x + m.m01 * d.y + m.m02 * d.z + m.m03) * kx / z + W * 0.5f, y = (m.m10 * d.x + m.m11 * d.y + m.m12 * d.z + m.m13) * ky / z + H * 0.5f;
+                        float rx = d.w * size * kx / z, ry = d.w * size * ky / z;
+                        if (x + rx > 0f && y + ry > 0f && x - rx < W && y - ry < H) Block(next, x - rx, y - ry, x + rx, y + ry);
+                    }
+                    if (clock() > until) return tool == Held && wide == sx && high == sy && Time.time - since <= age + 0.5f; // the last one will do meanwhile
+                }
+            }
+            (held, next) = (next, held); tool = marking; wide = newWide; high = newHigh; load = newLoad; since = Time.time; marking = -1;
+            return true;
+        }
+
+        static void Block(bool[] grid, float x0, float y0, float x1, float y1)
+        {
+            int i0 = x0 < 0f ? 0 : (int)x0, j0 = y0 < 0f ? 0 : (int)y0, i1 = x1 >= W ? W - 1 : (int)x1, j1 = y1 >= H ? H - 1 : (int)y1;
+            for (int j = j0; j <= j1; j++) for (int i = i0, k = j * W + i0; i <= i1; i++, k++) grid[k] = true;
         }
 
         /// <summary>Is this spot of the picture (0 to 1 both ways) covered, or outside it?</summary>
-        public bool At(Vector2 v) => !(v.x >= 0f && v.y >= 0f && v.x < 1f && v.y < 1f) || taken[(int)(v.y * H) * W + (int)(v.x * W)];
-
-        /// <summary>A model's corners and triangles, read out once: they are asked for again and again while a bot falls.</summary>
-        sealed class Shape { public Vector3[] Points, Seen; public Vector2[] Flat; public int[] Corners; }
-        readonly Dictionary<Mesh, Shape> shapes = new Dictionary<Mesh, Shape>();
-
-        void Project(Camera cam, Mesh mesh, Matrix4x4 place)
+        public bool At(float x, float y)
         {
-            if (mesh == null || !mesh.isReadable) return;
-            if (!shapes.TryGetValue(mesh, out var m))
-            {
-                m = new Shape { Points = mesh.vertices, Corners = mesh.triangles };
-                m.Seen = new Vector3[m.Points.Length]; m.Flat = new Vector2[m.Points.Length]; shapes[mesh] = m;
-            }
-            var to = cam.worldToCameraMatrix * place; float tan = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad), near = cam.nearClipPlane;
-            float sx = 0.5f * W / (tan * cam.aspect), sy = 0.5f * H / tan;
-            var points = m.Points; var seen = m.Seen; var dots = m.Flat; var corners = m.Corners;
-            for (int i = 0; i < points.Length; i++)
-            {
-                var p = points[i];
-                float x = to.m00 * p.x + to.m01 * p.y + to.m02 * p.z + to.m03, y = to.m10 * p.x + to.m11 * p.y + to.m12 * p.z + to.m13, z = -(to.m20 * p.x + to.m21 * p.y + to.m22 * p.z + to.m23);
-                seen[i].x = x; seen[i].y = y; seen[i].z = z;
-                if (z < near) continue;
-                x = x * sx / z + W * 0.5f; y = y * sy / z + H * 0.5f; dots[i].x = x; dots[i].y = y;
-                if (x >= 0f && y >= 0f && x < W && y < H) taken[(int)y * W + (int)x] = true;
-            }
-            for (int t = 0; t < corners.Length; t += 3)
-            {
-                int ia = corners[t], ib = corners[t + 1], ic = corners[t + 2];
-                bool a = seen[ia].z >= near, b = seen[ib].z >= near, c = seen[ic].z >= near;
-                if (a && b && c)
-                {
-                    // Most are smaller than a square, and their corners are marked already.
-                    float ax = dots[ia].x, ay = dots[ia].y, bx = dots[ib].x, by = dots[ib].y, cx = dots[ic].x, cy = dots[ic].y;
-                    if (Near(ax, bx) && Near(ax, cx) && Near(bx, cx) && Near(ay, by) && Near(ay, cy) && Near(by, cy)) continue;
-                    Fill(dots[ia], dots[ib], dots[ic]);
-                }
-                else if (a || b || c)
-                {
-                    // What is behind the eye is cut off at the near plane: up to four corners are left.
-                    int n = 0;
-                    for (int k = 0; k < 3; k++)
-                    {
-                        var u = seen[corners[t + k]]; var v = seen[corners[t + (k + 1) % 3]];
-                        if (u.z >= near) clip[n++] = u;
-                        if (u.z >= near != v.z >= near) clip[n++] = Vector3.Lerp(u, v, (near - u.z) / (v.z - u.z));
-                    }
-                    for (int k = 0; k < n; k++) flat[k] = new Vector2(clip[k].x * sx / clip[k].z + W * 0.5f, clip[k].y * sy / clip[k].z + H * 0.5f);
-                    for (int k = 2; k < n; k++) Fill(flat[0], flat[k - 1], flat[k]);
-                }
-            }
+            if (!(x >= 0f && y >= 0f && x < 1f && y < 1f)) return true;
+            int k = (int)(y * H) * W + (int)(x * W); return held[k] || panels[k];
         }
 
-        static bool Near(float a, float b) => a - b < 0.7f && b - a < 0.7f;
-
-        /// <summary>Marks the squares whose middle the triangle covers, and those its corners are in.</summary>
-        void Fill(Vector2 a, Vector2 b, Vector2 c)
+        /// <summary>Is this spot in the world covered, or outside the picture?</summary>
+        public bool Over(Vector3 p)
         {
-            Mark(a); Mark(b); Mark(c);
-            int x0 = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(a.x, Mathf.Min(b.x, c.x)))), x1 = Mathf.Min(W - 1, Mathf.FloorToInt(Mathf.Max(a.x, Mathf.Max(b.x, c.x))));
-            int y0 = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(a.y, Mathf.Min(b.y, c.y)))), y1 = Mathf.Min(H - 1, Mathf.FloorToInt(Mathf.Max(a.y, Mathf.Max(b.y, c.y))));
-            if (x0 == x1 && y0 == y1) return;
-            for (int j = y0; j <= y1; j++)
-                for (int i = x0; i <= x1; i++)
-                {
-                    var p = new Vector2(i + 0.5f, j + 0.5f);
-                    float u = Side(a, b, p), v = Side(b, c, p), w = Side(c, a, p);
-                    if (u >= 0f && v >= 0f && w >= 0f || u <= 0f && v <= 0f && w <= 0f) taken[j * W + i] = true;
-                }
+            float z = -(toView.m20 * p.x + toView.m21 * p.y + toView.m22 * p.z + toView.m23);
+            return z <= 0f || At((toView.m00 * p.x + toView.m01 * p.y + toView.m02 * p.z + toView.m03) * sx / z + 0.5f, (toView.m10 * p.x + toView.m11 * p.y + toView.m12 * p.z + toView.m13) * sy / z + 0.5f);
         }
 
-        static float Side(Vector2 a, Vector2 b, Vector2 p) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
-        void Mark(Vector2 p) { if (p.x >= 0f && p.y >= 0f && p.x < W && p.y < H) taken[(int)p.y * W + (int)p.x] = true; }
+        /// <summary>The line of sight through a spot of the picture.</summary>
+        public Ray Through(Vector2 v)
+        {
+            var d = new Vector3((v.x - 0.5f) / sx, (v.y - 0.5f) / sy, -1f);
+            return new Ray(eye, new Vector3(toView.m00 * d.x + toView.m10 * d.y + toView.m20 * d.z, toView.m01 * d.x + toView.m11 * d.y + toView.m21 * d.z, toView.m02 * d.x + toView.m12 * d.y + toView.m22 * d.z));
+        }
     }
 }

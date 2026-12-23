@@ -142,6 +142,7 @@ namespace ShearSize.Wool
         /// </summary>
         public void Follow(Vector3 p, bool immediate = false)
         {
+            about = new Vector2(p.x, p.z);
             float cx = Origin.x + Size * 0.5f, cz = Origin.y + Size * 0.5f;
             if (!immediate && Mathf.Abs(p.x - cx) < 5f && Mathf.Abs(p.z - cz) < 5f) return;
             var want = Snap(new Vector2(p.x, p.z) - Vector2.one * (Size * 0.5f));
@@ -191,6 +192,9 @@ namespace ShearSize.Wool
         // Working out a tile's heights is slow (a visible hitch each, on the main thread), and needs
         // nothing but SheepShape: other threads do it, a few tiles ahead, and Pump puts them in place.
         const int Ahead = 3;
+        /// <summary>Wool this near the player is never left for later, however busy the machine: feet must not stand where it will be.</summary>
+        const float NeverLate = 6f;
+        Vector2 about;
         readonly Dictionary<long, Task<ushort[]>> shaping = new Dictionary<long, Task<ushort[]>>();
         readonly List<long> stale = new List<long>();
         static readonly ConcurrentBag<ushort[]> spareHeights = new ConcurrentBag<ushort[]>();
@@ -228,11 +232,27 @@ namespace ShearSize.Wool
                         LoadTile(t, work.Status == TaskStatus.RanToCompletion ? work.Result : Shape(t));
                         if (watch.Elapsed.TotalMilliseconds >= budgetMs) break;
                     }
+                    while (Late())
+                    {
+                        var t = pending.Dequeue();
+                        LoadTile(t, shaping.Remove(Key(t), out var work) && work.Status != TaskStatus.WaitingToRun && work.Status != TaskStatus.Faulted ? work.Result : Shape(t));
+                    }
                 }
                 if (pending.Count == 0) { Ready = new Rect(Origin, Vector2.one * Size); BindWindow(); }
             }
             // The far fleece reads it: fifteen times a second is enough there.
             if (mapDirty && (++mapWait >= 4 || all)) { UploadMap(); mapDirty = false; mapWait = 0; }
+        }
+
+        /// <summary>Is a tile within a few steps of the player still waiting?</summary>
+        bool Late()
+        {
+            foreach (var t in pending)
+            {
+                float dx = Mathf.Max(t.x * TileMeters - about.x, about.x - (t.x + 1) * TileMeters, 0f), dz = Mathf.Max(t.y * TileMeters - about.y, about.y - (t.y + 1) * TileMeters, 0f);
+                if (dx * dx + dz * dz < NeverLate * NeverLate) return true;
+            }
+            return false;
         }
 
         /// <summary>A tile's heights, skin first and then the uncut fleece. Safe on any thread.</summary>
