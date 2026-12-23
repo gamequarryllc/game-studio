@@ -235,9 +235,13 @@ namespace ShearSize.UI
         /// <summary>The tool in hand came with a loaded game or a new sheep: it was not unlocked just now, so no banner.</summary>
         public void ToolTaken() => lastTool = -1;
 
+        readonly System.Collections.Generic.Queue<string> next = new System.Collections.Generic.Queue<string>();
+
         /// <summary>A banner for a new tool, carry or building: "CLIPPERS UNLOCKED".</summary>
         public void Banner(string text)
         {
+            // One at a time: the next waits until this one has been read.
+            if (bannerAge < 1.8f && bannerText.text != text) { if (!next.Contains(text) && next.Count < 3) next.Enqueue(text); return; }
             bannerText.text = text;
             bannerAge = 0f;
             banner.gameObject.SetActive(true);
@@ -382,7 +386,7 @@ namespace ShearSize.UI
                 float a = Mathf.Clamp01(bannerAge / 0.15f) * Mathf.Clamp01((1.8f - bannerAge) / 0.3f);
                 banner.localScale = Vector3.one * (1f + 0.05f * Mathf.Clamp01(1f - bannerAge / 0.2f));
                 foreach (var gfx in bannerParts) { var c = gfx.color; c.a = a * (gfx == bannerText ? 1f : gfx.name == "Edge" ? 0.22f : 0.94f); gfx.color = c; }
-                if (bannerAge >= 2f) banner.gameObject.SetActive(false);
+                if (bannerAge >= 2f) { banner.gameObject.SetActive(false); if (next.Count > 0) Banner(next.Dequeue()); }
             }
             if (!Application.isPlaying) Float(0f);
         }
@@ -664,7 +668,8 @@ namespace ShearSize.UI
         void UpdatePrompt(float dt)
         {
             string text = null;
-            tellFor -= dt;
+            bool quiet = bannerAge < 2f; // a hint waits until the banner has gone
+            if (!quiet) tellFor -= dt;
             if (tellFor > 0f) text = told;
             if (Application.isPlaying && State.Runs == 0 && Input != null && !Input.Scripted)
             {
@@ -674,7 +679,7 @@ namespace ShearSize.UI
                 else if (walked < 1.5f && State.Shorn <= 0 && State.PlaySeconds < 300) text = "Drag on the left to walk. Drag on the right to look";
                 else if (!everSnipped && State.PlaySeconds < 300) text = "Walk up to the wool and aim at it to snip";
             }
-            prompt.gameObject.SetActive(text != null && !Shop.IsOpen);
+            prompt.gameObject.SetActive(text != null && !quiet && !Shop.IsOpen);
             if (text != null) promptText.text = text;
         }
 
@@ -704,10 +709,18 @@ namespace ShearSize.UI
             var sp = cam.WorldToScreenPoint(world);
             var at = new Vector2(sp.x, sp.y) / Mathf.Max(0.01f, Canvas.scaleFactor);
             bool seen = sp.z >= 0f && new UnityEngine.Rect(Vector2.zero, ((RectTransform)transform).rect.size).Contains(at);
-            // One of the same kind still up here takes it in: two numbers on one spot can't be read.
+            // Two numbers at a time at most: the wool and the coins. One of the same kind still up takes it in, where it
+            // stands if the new one belongs elsewhere.
             foreach (var up in rising)
-                if (up.Kind == kind && (kind == Kind.Cut || seen && (at - up.Want).sqrMagnitude < SameSpot * SameSpot)) { up.Add(amount, size, seen ? at : up.Want); return true; }
-            if (!seen) return false;
+            {
+                if (up.Kind != kind || !seen && kind != Kind.Cut) continue;
+                bool here = seen && (kind == Kind.Cut || (at - up.Want).sqrMagnitude < SameSpot * SameSpot);
+                if (!here && kind == Kind.Bots) return false;
+                up.Add(amount, size, here ? at : up.Want);
+                return true;
+            }
+            if (!seen || kind == Kind.Bots && rising.Count > 0) return false; // a robot's is the least of them
+            for (int i = rising.Count - 1; i >= 0; i--) if (rising[i].Kind == Kind.Bots) { Drop(rising[i]); rising.RemoveAt(i); }
             var t = Style.Text(kind == Kind.Coins ? "Popup" : "WoolPopup", popups, size, TextAnchor.MiddleCenter, Vector2.zero, at, Vector2.zero, Style.Gold);
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
             var r = t.gameObject.AddComponent<Rise>();
@@ -720,12 +733,14 @@ namespace ShearSize.UI
         /// <summary>Outside play mode: moves the popups on by hand.</summary>
         public void StepPopups(float dt) => Float(dt);
 
+        static void Drop(Rise p) { if (Application.isPlaying) Destroy(p.gameObject); else DestroyImmediate(p.gameObject); }
+
         void MovePopups(float dt)
         {
             for (int i = 0; i < rising.Count; i++)
             {
                 var p = rising[i];
-                if (!p.Step(dt)) { rising.RemoveAt(i--); if (Application.isPlaying) Destroy(p.gameObject); else DestroyImmediate(p.gameObject); continue; }
+                if (!p.Step(dt)) { rising.RemoveAt(i--); Drop(p); continue; }
                 // It stays where it is while that is free, so a number that counts up doesn't dance about.
                 var want = (p.Want - p.Spot).sqrMagnitude < SameSpot * SameSpot && ClearOf(p.Spot, p.Body(p.Punch), taken, safeArea, out var still) && still == p.Spot ? p.Spot : p.Want;
                 bool room = PutDown(want, p.Body(p.Punch), out var spot);

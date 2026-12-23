@@ -351,18 +351,19 @@ namespace ShearSize.Tests
         }
 
         /// <summary>The fullest HUD there is: the bag full far from the basket, a robot out of sight, a banner, a hint and an offer.</summary>
-        static void Crowd(Phone p)
+        static void Crowd(Phone p, bool banner)
         {
             p.State.Coins = 5e9; p.Cutter.Carry = p.Cutter.CarryCap; p.Hud.Pointing = true;
-            p.Hud.Tell("A bigger lorry has come for the wool"); p.Hud.Banner("LEFT FORELEG SHORN!"); p.Settle();
+            p.Hud.Tell("A bigger lorry has come for the wool"); if (banner) p.Hud.Banner("LEFT FORELEG SHORN!"); p.Settle();
+            Assert.AreEqual(!banner, p.Hud.transform.Find("Safe/Prompt").gameObject.activeSelf, "a hint waits for the banner");
         }
 
         /// <summary>On the owner's phone the basket's marker stood under the stick, and the robots' against the tool.</summary>
         [Test]
-        public void NoMarkerIsEverOnAButtonAPanelOrTheStick([Values] Model phone)
+        public void NoMarkerIsEverOnAButtonAPanelOrTheStick([Values] Model phone, [Values] bool banner)
         {
             using var p = Of(phone);
-            Crowd(p);
+            Crowd(p, banner);
             var input = p.Cutter.gameObject.AddComponent<PlayerInput>();
             void Set(string f, object v) => typeof(PlayerInput).GetField(f, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(input, v);
             var cam = p.Cam.transform; float scale = p.Hud.GetComponent<Canvas>().scaleFactor;
@@ -382,10 +383,10 @@ namespace ShearSize.Tests
 
         /// <summary>On the owner's phone "+38,569" stood across the MARKET DAY tag.</summary>
         [Test]
-        public void NoNumberIsEverOnAPanelAMarkerOrAnotherNumber([Values] Model phone)
+        public void NoNumberIsEverOnAPanelAMarkerOrAnotherNumber([Values] Model phone, [Values] bool banner)
         {
             using var p = Of(phone);
-            Crowd(p);
+            Crowd(p, banner);
             var cam = p.Cam; cam.transform.SetPositionAndRotation(new Vector3(100f, 8f, 20f), Quaternion.Euler(10f, 60f, 0f)); p.Hud.FeetOverride = cam.transform.position;
             p.Hud.BotOverride = cam.transform.position - cam.transform.forward * 30f;
             Vector3 At(float x, float y) => cam.ViewportToWorldPoint(new Vector3(x, y, 12f));
@@ -397,7 +398,7 @@ namespace ShearSize.Tests
                 for (int i = 0; i < 9; i++)
                 {
                     p.Hud.StepPopups(0.06f);
-                    Assert.AreEqual(5, CheckFloating(p, $"sale at {x:F2}, {y:F2}, step {i}"));
+                    Assert.AreEqual(4, CheckFloating(p, $"sale at {x:F2}, {y:F2}, step {i}"));
                 }
                 p.Hud.StepPopups(1f);
                 Assert.AreEqual(0, p.Hud.transform.Find("Popups").childCount, "gone again");
@@ -418,9 +419,12 @@ namespace ShearSize.Tests
             }
             p.Hud.StepPopups(0.5f); Assert.AreEqual(0, popups.childCount, "gone once the cutting stops");
             p.Hud.WoolPopup(at, 7, cam); Assert.AreEqual("+7", Says(), "and counted afresh");
-            // Two sales on one spot are one sum; at another spot it is a number of its own.
+            // Two sales are one sum, wherever they are; a robot's number never comes on top of another.
             p.Hud.StepPopups(1f); p.Hud.Popup(at, 40, cam); p.Hud.Popup(there, 2, cam); Assert.AreEqual("+42", Says());
-            p.Hud.Popup(cam.ViewportToWorldPoint(new Vector3(0.8f, 0.5f, 5f)), 3, cam); Assert.AreEqual(2, popups.childCount);
+            p.Hud.Popup(cam.ViewportToWorldPoint(new Vector3(0.8f, 0.5f, 5f)), 3, cam); Assert.AreEqual("+45", Says());
+            p.Hud.BotPopup(at, 9, cam); Assert.AreEqual("+45", Says());
+            p.Hud.WoolPopup(at, 8, cam); Assert.AreEqual(2, popups.childCount);
+            p.Hud.StepPopups(1f); p.Hud.BotPopup(at, 9, cam); Assert.AreEqual("+9", Says()); p.Hud.Popup(there, 5, cam); Assert.AreEqual("+5", Says());
         }
 
         [Test]
