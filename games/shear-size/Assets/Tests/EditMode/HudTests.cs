@@ -44,6 +44,22 @@ namespace ShearSize.Tests
         }
 
         [Test]
+        public void APointerSlidesAlongTheEdgeAndNeverInTowardTheMiddle()
+        {
+            var within = new Rect(47f, 21f, 750f, 369f); var body = new Rect(-46f, -43f, 92f, 73f);
+            var ring = Rect.MinMaxRect(within.xMin - body.xMin, within.yMin - body.yMin, within.xMax - body.xMax, within.yMax - body.yMax);
+            var rects = new[] { new Rect(693f, 33f, 88f, 72f), new Rect(302f, 33f, 240f, 34f), new Rect(717f, 312f, 64f, 64f), new Rect(571f, 242f, 210f, 60f), new Rect(111f, 65f, 112f, 112f), new Rect(63f, 290f, 200f, 86f) };
+            for (float x = 0f; x <= 844f; x += 12f) for (float y = 0f; y <= 390f; y += 10f)
+            {
+                Assert.IsTrue(Hud.AlongRing(new Vector2(x, y), body, rects, within, ring, out var at));
+                float edge = Mathf.Min(Mathf.Min(at.x - ring.xMin, ring.xMax - at.x), Mathf.Min(at.y - ring.yMin, ring.yMax - at.y));
+                Assert.AreEqual(0f, edge, 0.1f, $"({x}, {y}) went to {at}, off the ring");
+                var b = new Rect(at.x + body.x + 0.2f, at.y + body.y + 0.2f, body.width - 0.4f, body.height - 0.4f);
+                foreach (var r in rects) Assert.IsFalse(b.Overlaps(r), $"({x}, {y}) went to {at}, on {r}");
+            }
+        }
+
+        [Test]
         public void TheNearestClearSpotIsClearAndLeftAloneWhenItAlreadyIs()
         {
             var within = new Rect(47f, 21f, 750f, 369f); var body = new Rect(-38f, -47f, 76f, 85f);

@@ -118,7 +118,7 @@ namespace ShearSize.Tests
         [UnityTest, Timeout(1200000)]
         public IEnumerator ANewBotLandsBeforeYourEyes()
         {
-            var wrong = new List<string>(); int all = 0, open = 0;
+            var wrong = new List<string>(); int all = 0, open = 0, beside = 0, walled = 0, middle = 0;
             var marker = game.Hud.transform.Find("BotMarker").gameObject;
             foreach (var (hand, tool, wide) in Hands)
             {
@@ -127,16 +127,17 @@ namespace ShearSize.Tests
                 {
                     string name = $"{at}-{hand}-{(wide ? "19" : "16")}";
                     yield return Buy(x, z, yaw, pitch, tool);
+                    float wall = NoseToWool();
                     int landed = 0; var beep = game.Bots.Landed; Vector3 spot = default; float wool = 0f;
                     game.Bots.Landed = p => { landed++; beep(p); spot = p; wool = world.Field.WoolDepthAnywhere(p.x, p.z); };
-                    int took = 0; bool fell = false, marked = false, look = tool == 3 && wide; float shows = -1f, covered = 1f; int inAir = 0, inOpen = 0;
+                    int took = 0; bool fell = false, marked = false, look = tool == 3 && wide; float shows = -1f, covered = 1f; int inAir = 0, inOpen = 0; float enters = -1f;
                     // A second on; longer if it is hidden or has driven off by then: the marker comes a second and a half later.
                     bool Gone() { var b = Bot(); if (b == null) return false; var a = world.Camera.WorldToViewportPoint(b.position); return a.z < 0f || a.x < 0f || a.x > 1f || a.y < 0f || a.y > 1f; }
                     for (int i = 0, after = 0; i < 400 && (after < 30 || !marked && after < 90 && (shows < 0.85f || Gone())); i++, after += landed)
                     {
                         yield return null;
                         if (landed == 1 && covered == 1f) { covered = PanelShare(spot); shows = Shows(); if (!look) Picture($"land-{name}"); else Picture($"landing-{at}-3-landed"); }
-                        if (landed == 0 && Bot() is Transform air && world.Camera.WorldToViewportPoint(air.position) is var up && up.z > 0f && up.x > 0f && up.x < 1f && up.y > 0f && up.y < 1f) { inAir++; if (PanelShare(air.position) < 0.3f) inOpen++; }
+                        if (landed == 0 && Bot() is Transform air && world.Camera.WorldToViewportPoint(air.position) is var up && up.z > 0f && up.x > 0f && up.x < 1f && up.y > 0f && up.y < 1f) { if (inAir++ == 0) enters = up.x; if (PanelShare(air.position) < 0.3f) inOpen++; }
                         marked |= landed > 0 && marker.activeSelf; if (landed == 0) took = i;
                         if (!look) continue;
                         if (i == 8) Picture($"landing-{at}-1-bought");
@@ -146,7 +147,13 @@ namespace ShearSize.Tests
                     game.Bots.Landed = beep;
                     bool seen = Look("then", out var line); var v = world.Camera.WorldToViewportPoint(spot + Vector3.up * 0.2f);
                     Debug.Log($"[sight] {name}: landed after {took} frames at {v.x:F2}, {v.y:F2} of the picture, {v.z:F1} m off, on {wool * 100f:F0} cm of wool, {(shows < 0f ? "not looked at" : $"{shows * 100f:F0}% of it clear of the hand and the panels")}, {covered * 100f:F0}% behind panels, {inOpen} of {inAir} frames of its fall clear of them{(marked ? ", marker on" : "")}. {line}");
-                    all++; if (shows < 0f ? covered < 0.05f : shows >= 0.8f) open++;
+                    // Close to a steep wall it goes down just outside the picture, seen on its way; with the wall right before the eye
+                    // there is nowhere to see it fall either. The pointer is on at once.
+                    bool outside = v.z <= 0f || v.x < 0.03f || v.x > 0.97f || v.y < 0.03f || v.y > 0.97f; float off = (spot - world.Camera.transform.position).magnitude;
+                    all++; if (outside) { if (marked && inAir >= 5) beside++; else if (marked && wall >= 0.85f) walled++; } else if (shows < 0f ? covered < 0.05f : shows >= 0.8f) open++;
+                    if (enters >= 0.28f && enters <= 0.72f) middle++;
+                    Debug.Log($"[sight] {name}: comes in at {enters:F2}, {inAir} frames in the picture{(outside ? $", lands outside it, {wall * 100f:F0}% of the picture nearer than 2.9 m" : "")}");
+                    if (off < (Mathf.Abs(v.x - 0.5f) > 0.2f ? 2.7f : 3.8f)) wrong.Add($"{name}: {off:F1} m from the eye");
                     if (landed != 1) wrong.Add($"{name}: {landed} landings");
                     if (took > 60) wrong.Add($"{name}: {took} frames before it is down"); // two seconds
                     if (wool < 0.05f) wrong.Add($"{name}: on {wool * 100f:F0} cm of wool");
@@ -156,9 +163,9 @@ namespace ShearSize.Tests
                 }
             }
             Shape(true);
-            Debug.Log($"[sight] {open} of {all} in the open");
+            Debug.Log($"[sight] {open} of {all} in the open, {beside} just outside the picture, {walled} with the wall right before the eye and the pointer on, {middle} came in through the middle");
             Assert.IsEmpty(wrong, string.Join("; ", wrong));
-            Assert.GreaterOrEqual(open, all * 90 / 100, "in the open part of the picture"); // the big ones close by are 80 to 84% clear
+            Assert.GreaterOrEqual(open + beside + walled, all * 90 / 100, "in the open part of the picture"); // the big ones close by are 80 to 84% clear
         }
 
         [System.Runtime.InteropServices.DllImport("libc")] static extern int clock_gettime(int which, out Since t);
@@ -199,6 +206,22 @@ namespace ShearSize.Tests
             ms.Sort();
             Debug.Log($"[sight] cost with the combine, {ms.Count} frames: mean {ms.Average():F3} ms, 99 of 100 under {ms[ms.Count * 99 / 100]:F3} ms, worst {ms[ms.Count - 1]:F3} ms; {game.Bots.Cover.Dots} dots in all");
             Assert.Less(ms.Average(), 0.3, "ms a frame"); // the worst is in the log: on a busy machine it is somebody else's
+        }
+
+        /// <summary>How much of the picture is wool nearer than a bot may land.</summary>
+        float NoseToWool()
+        {
+            int near = 0, all = 0;
+            for (int i = 0; i < 13; i++) for (int j = 0; j < 12; j++)
+            {
+                var line = world.Camera.ViewportPointToRay(new Vector3(0.11f + 0.064f * i, 0.13f + 0.066f * j, 0f)); all++;
+                for (float d = 0.5f; d < 2.9f; d += 0.1f)
+                {
+                    var p = line.GetPoint(d);
+                    if (p.y < Land.Height(p.x, p.z) + SheepShape.Skin(p.x, p.z) + world.Field.WoolDepthAnywhere(p.x, p.z)) { near++; break; }
+                }
+            }
+            return (float)near / all;
         }
 
         readonly List<Rect> panels = new List<Rect>();
