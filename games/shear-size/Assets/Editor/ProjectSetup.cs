@@ -171,7 +171,8 @@ namespace ShearSize.EditorTools
             ShaderMaterial("Prop", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Prop.shader"));
             ShaderMaterial("Coat", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Coat.shader"));
             // Same shader without the wood grain: the Baa-bots' plastic.
-            ShaderMaterial("Plastic", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Prop.shader")).SetFloat("_Grain", 0.15f);
+            var plastic = ShaderMaterial("Plastic", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Prop.shader"));
+            plastic.SetFloat("_Grain", 0.15f); plastic.SetFloat("_Lamp", 1f);
             ShaderMaterial("Ewe", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Ewe.shader"));
             ShaderMaterial("Tool", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Tool.shader"));
             ShaderMaterial("Lorry", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Lorry.shader"));

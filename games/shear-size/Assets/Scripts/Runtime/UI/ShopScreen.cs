@@ -263,7 +263,7 @@ namespace ShearSize.UI
             { "lanolin", "+10% wool value" }, { "press", "Baler presses 60% faster" }, { "truck", "Truck carries 60% more" },
             { "contract", "Wool sells for x1.5" }, { "sheepdog", "Runs your wool to the basket" },
             { "saddlebags", "Dogs carry 40% more" }, { "baabot", "A robot that mows stripes for you" },
-            { "botblades", "Baa-bots cut 30% faster" }, { "silo", "Bots keep earning while you're away" },
+            { "botblades", "Baa-bots cut 40% faster" }, { "silo", "Bots keep earning while you're away" },
         };
 
         static readonly Dictionary<string, string> UnlockText = new Dictionary<string, string>
@@ -365,7 +365,7 @@ namespace ShearSize.UI
                         {
                             Id = d.Id, Icon = BuildingIcon(d.Id), Name = d.Name,
                             Desc = () => d.Id.StartsWith("chute") ? "Slides wool down to the basket"
-                                : d.Id.StartsWith("sweater") ? "Knit a piece of her sweater"
+                                : d.Id.StartsWith("sweater") ? d.Id == "sweater_collar" ? "She wears it once she's bare" : "Knit a piece of her sweater"
                                 : $"Wool sells for x{d.ValueMultiplier:0.#}",
                             LevelText = () => s.Level(owned) > 0 ? "BUILT" : "",
                             Cost = () => s.Level(owned) > 0 ? -1 : d.Cost,
@@ -386,12 +386,13 @@ namespace ShearSize.UI
             return new Item
             {
                 Id = id, Icon = id, Name = u.Name,
-                Desc = () => id == "contract" && s.Level(id) < GameState.ContractNames.Length
+                Desc = () => id == "baabot" && s.Level(id) > 0 ? "Yours cut " + Hud.Format(s.BotWoolPerSecond) + " wool a second"
+                    : id == "contract" && s.Level(id) < GameState.ContractNames.Length
                     ? "Sell to a " + GameState.ContractNames[s.Level(id)].ToLowerInvariant() + ": x1.5"
                     : UpgradeDesc.TryGetValue(id, out var d) ? d : "",
                 LevelText = () => s.Maxed(u) ? "MAX" : "LV " + s.Level(id) + " / " + u.Max,
                 Cost = () => s.Maxed(u) ? -1 : s.NextCost(u),
-                Level = () => s.Level(id),
+                Level = () => id == "baabot" ? (int)Math.Min(1e9, s.BotWoolPerSecond * 10) : s.Level(id), // the text changes with this
                 Locked = () => !s.Unlocked(u),
                 LockText = () => UnlockText.TryGetValue(u.Unlock, out var t) ? t : "Locked",
                 Buy = () => s.TryBuyUpgrade(id),

@@ -9,9 +9,10 @@ namespace ShearSize.Play
     /// <summary>
     /// Baa-bots (economy spec 4, helpers; the spec's "Roombaa"): robot shearers that
     /// drive across the fleece in straight lines, turning at bare skin and at the edge
-    /// of their patch, leaving pink stripes. A blower sends their wool to the baler's
-    /// pile as they cut. They work round the player: when the player has moved far
-    /// away, or a bot has cut nothing for a few seconds, it hops to wool near them. Model: tools/blender/bots.py.
+    /// of their patch, leaving bare stripes. A blower throws their wool out behind and sends it
+    /// to the baler's pile. They work round the player, in front of them for choice: when the player has
+    /// moved far away, or a bot has cut nothing for a few seconds, it hops to wool near them. A new one
+    /// drops in right before the player's eyes and stays there for its first minute. Model: tools/blender/bots.py.
     /// </summary>
     public sealed class BaaBots : MonoBehaviour
     {
@@ -23,6 +24,12 @@ namespace ShearSize.Play
         public PlayerController Player;
         /// <summary>Wool they leave alone (the last tuft of all).</summary>
         public System.Func<Vector2, bool> Leave;
+        /// <summary>A menu covers the view: a bot that has been bought waits for it to close, to be seen coming.</summary>
+        public System.Func<bool> Hidden;
+        /// <summary>A new bot hits the wool, at this spot.</summary>
+        public System.Action<Vector3> Landed;
+        /// <summary>Now and then: the wool one bot in view has brought in since the last time, and where it is.</summary>
+        public System.Action<Vector3, double> Brought;
 
         sealed class Bot
         {
@@ -31,6 +38,12 @@ namespace ShearSize.Play
             public Vector2 Anchor;          // where the player was when this patch was chosen
             public float Turning, Idle;     // Idle: seconds since it last cut wool
             public bool Retried, Placed;    // Placed: the model has caught up with a hop
+            public float Fresh;             // seconds left of its first minute, close in front of the player
+            public float Wait, Up, Speed;   // coming down: seconds until it does, metres over the wool, metres a second
+            public bool Falling, Bounced;
+            public double Haul;             // wool since its last "+N"
+            public float Spray;
+            public float Radius => Fresh > 0f ? 7f : PatchRadius;
             public System.Random Rng;
         }
 
@@ -45,6 +58,7 @@ namespace ShearSize.Play
             var b = go.AddComponent<BaaBots>();
             b.mesh = MeshBytes.Load("Models/BaaBot");
             b.material = Resources.Load<Material>("Materials/Plastic") ?? Resources.Load<Material>("Materials/Prop");
+            b.BuildSpray();
             return b;
         }
 
@@ -53,16 +67,212 @@ namespace ShearSize.Play
         public int Working => bots.FindAll(b => b.Idle >= 0f && b.Idle < HopAfter).Count;
         public float Width => 0.8f + 0.1f * State.Level("botblades");
         public float Bite => 0.15f + 0.05f * State.Level("botblades");
-        public float Rate => 5f * Mathf.Pow(1.3f, State.Level("botblades")) * State.GoldenCutMultiplier; // GameState.BotWoolPerSecond per bot
-        /// <summary>Driving speed so a bot shears its rate through a full bite: about 0.4-0.6 m/s.</summary>
-        public float Speed => Mathf.Clamp(Rate * WoolField.WoolUnitM3 / (Width * Bite), 0.3f, 0.9f);
+        public float Rate => 5f * Mathf.Pow((float)GameState.BladesStep, State.Level("botblades")) * State.GoldenCutMultiplier; // GameState.BotWoolPerSecond per bot
+        /// <summary>Driving speed so a bot shears its rate through a full bite: 0.4 m/s to begin with, 1.2 with the best blades.</summary>
+        public float Speed => Mathf.Clamp(Rate * WoolField.WoolUnitM3 / (Width * Bite), 0.3f, 1.4f);
 
         const float TryAnotherWay = 2f, HopAfter = 3.5f; // seconds without cutting
         float Enough => Mathf.Min(Bite * 0.5f, 0.15f);   // wool worth driving to, metres deep
 
-        void Spawn()
+        // ---- coming in -------------------------------------------------------------------
+
+        const float FreshFor = 60f, DropFrom = 5f, DropPull = 16f;
+        bool silent = true;
+
+        /// <summary>The next bots are ones already owned (a load): they are simply there.</summary>
+        public void Quietly() => silent = true;
+
+        /// <summary>
+        /// The spot for a new bot: wool a few metres before the player, clear in the middle of the view,
+        /// or else the nearest there is further that way. False if they are looking at none.
+        /// </summary>
+        bool Ahead(Bot bot, Vector2 player)
         {
-            var bot = new Bot { Rng = new System.Random(bots.Count * 7919 + 17) };
+            var cam = Player.Camera; if (cam == null) return false;
+            float yaw = Player.Yaw * Mathf.Deg2Rad;
+            // Of the near ones the best placed in the picture: on a steep side straight ahead may be over the top of it.
+            // On a steep one there may be room only near the picture's edge: still better than far away.
+            return Among(bot, player, yaw, 0f, NearEnough, 0.12f, 1f) || Among(bot, player, yaw, 0f, NearEnough, 0.05f, 0.35f) || Among(bot, player, yaw, NearEnough, 99f, 0.12f, 1f);
+        }
+
+        bool Among(Bot bot, Vector2 player, float yaw, float from, float to, float margin, float room)
+        {
+            spots.Clear();
+            foreach (float r in Steps)
+            {
+                if (r <= from || r > to) continue;
+                foreach (float side in Sides)
+                {
+                    float a = yaw + side * Mathf.Deg2Rad;
+                    var p = player + new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * r;
+                    if (Wool(p) < Enough || Taken(bot, p) || !Shows(p, margin, out var v, room)) continue;
+                    spots.Add((new Vector2((v.x - 0.44f) * 1.6f, v.y - 0.5f).magnitude + Mathf.Abs(v.z - 4f) * 0.08f, p));
+                }
+            }
+            spots.Sort((x, y) => x.off.CompareTo(y.off));
+            foreach (var (_, p) in spots) if (Land(bot, p, p)) return true;
+            return false;
+        }
+
+        readonly List<(float off, Vector2 at)> spots = new List<(float, Vector2)>();
+        const float NearEnough = 5.8f;
+
+        /// <summary>A bot there would be in the picture, this far from its edges, with no wool in the way.</summary>
+        bool Shows(Vector2 p, float margin, out Vector3 view, float room = 1f)
+        {
+            view = default;
+            var cam = Player.Camera; if (cam == null) return false;
+            var at = new Vector3(p.x, Top(p) + 0.3f, p.y);
+            view = cam.WorldToViewportPoint(at);
+            // More room round it the nearer it is: it is over a metre wide.
+            float x = margin + room * 0.25f / Mathf.Max(1f, view.z), y = margin + room * 0.4f / Mathf.Max(1f, view.z);
+            return view.z > 0f && view.x > x && view.x < 1f - x && view.y > y && view.y < 1f - y && Clear(cam.transform.position, at);
+        }
+
+        static readonly float[] Steps = { 1.9f, 2.4f, 2.9f, 3.4f, 4f, 4.6f, 5.2f, 5.8f, 7f, 8.5f, 10f, 12f, 15f, 19f, 24f, 30f, 38f };
+        static readonly float[] Sides = { 0f, -7f, 7f, -14f, 14f, -21f, 21f, -28f, 28f };
+
+        bool Taken(Bot bot, Vector2 p) { foreach (var o in bots) if (o != bot && (o.Pos - p).sqrMagnitude < 1.7f) return true; return false; }
+
+        /// <summary>The wool's top as the bots drive on it.</summary>
+        float Top(Vector2 p) => SheepShape.Skin(p.x, p.y) + Field.WoolDepthAnywhere(p.x, p.y);
+
+        bool Clear(Vector3 eye, Vector3 at)
+        {
+            for (int i = 1; i < 14; i++) { var q = Vector3.Lerp(eye, at, i / 14f); if (q.y < Top(new Vector2(q.x, q.z))) return false; }
+            return true;
+        }
+
+        /// <summary>To its next patch. If the player can see that, it comes down in a small hop there, not out of nowhere.</summary>
+        void Hop(Bot b, Vector2 player)
+        {
+            if (!Settle(b, player) || !Shows(b.Pos, 0f, out var v) || v.z > 40f) return;
+            b.Falling = b.Bounced = true; b.Wait = b.Speed = 0f; b.Up = 1.6f;
+        }
+
+        /// <summary>One more frame of a new bot's way down. True while it is still in the air.</summary>
+        bool Drop(Bot b, float dt)
+        {
+            if (!b.Falling) return false;
+            b.Wait -= dt;
+            if (b.Root.gameObject.activeSelf != b.Wait <= 0f) b.Root.gameObject.SetActive(b.Wait <= 0f);
+            if (b.Wait > 0f) return true;
+            b.Speed -= DropPull * dt; b.Up += b.Speed * dt;
+            if (b.Up <= 0f)
+            {
+                b.Up = 0f;
+                if (!b.Bounced) { b.Bounced = true; var at = new Vector3(b.Pos.x, Top(b.Pos), b.Pos.y); Puff(at); Landed?.Invoke(at); }
+                b.Speed *= -0.3f;
+                if (b.Speed < 0.9f) { b.Falling = false; b.Idle = 0f; }
+            }
+            float top = Top(b.Pos);
+            var n = SurfaceNormal(b.Pos);
+            var fwd = Vector3.ProjectOnPlane(new Vector3(b.Dir.x, 0f, b.Dir.y), n).normalized;
+            b.Root.SetPositionAndRotation(new Vector3(b.Pos.x, top + Breathing.Lift(b.Pos.x, top, b.Pos.y) + b.Up, b.Pos.y), Quaternion.Slerp(Quaternion.LookRotation(fwd, n), Quaternion.LookRotation(new Vector3(b.Dir.x, 0f, b.Dir.y)), b.Up / 2f));
+            b.Placed = true;
+            return b.Falling;
+        }
+
+        // ---- the wool flying off ---------------------------------------------------------
+
+        ParticleSystem spray;
+        Mesh sprayMesh; Material sprayMaterial;
+        const float SprayNear = 22f, SprayFar = 70f;
+
+        /// <summary>One particle system for all of them: small locks of wool, thrown out of the spout.</summary>
+        void BuildSpray()
+        {
+            var tuft = Resources.Load<Material>("Materials/Tuft"); if (tuft == null) return;
+            var go = new GameObject("BaaBotSpray"); go.SetActive(false); go.transform.SetParent(transform.parent, false);
+            spray = go.AddComponent<ParticleSystem>();
+            var main = spray.main; main.playOnAwake = false; main.loop = false; main.maxParticles = 260; main.gravityModifier = 0.55f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World; main.startRotation3D = true;
+            var emission = spray.emission; emission.enabled = false; var shape = spray.shape; shape.enabled = false;
+            var size = spray.sizeOverLifetime; size.enabled = true; size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.5f), new Keyframe(0.15f, 1f), new Keyframe(0.7f, 0.9f), new Keyframe(1f, 0f)));
+            var turn = spray.rotationOverLifetime; turn.enabled = true; turn.separateAxes = true; turn.x = new ParticleSystem.MinMaxCurve(-5f, 5f); turn.y = new ParticleSystem.MinMaxCurve(-5f, 5f); turn.z = new ParticleSystem.MinMaxCurve(-5f, 5f);
+            var r = go.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Mesh; r.mesh = sprayMesh = Tufts.LockMesh(31);
+            sprayMaterial = new Material(tuft) { hideFlags = HideFlags.DontSave }; sprayMaterial.SetColor("_BaseColor", new Color(0.96f, 0.95f, 0.91f));
+            r.sharedMaterial = sprayMaterial; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            go.SetActive(true);
+        }
+
+        void OnDestroy() { if (sprayMesh != null) Destroy(sprayMesh); if (sprayMaterial != null) Destroy(sprayMaterial); }
+
+        void Throw(Vector3 at, Vector3 v, float size, float life) => spray.Emit(new ParticleSystem.EmitParams
+        {
+            position = at, velocity = v, startSize = size, startLifetime = life, rotation3D = new Vector3(Random.value, Random.value, Random.value) * 360f,
+        }, 1);
+
+        void Puff(Vector3 at)
+        {
+            if (spray == null) return;
+            for (int i = 0; i < 34; i++)
+            {
+                float a = i * Mathf.PI * 2f / 34f + Random.value * 0.3f;
+                Throw(at + new Vector3(Mathf.Cos(a), 0.1f, Mathf.Sin(a)) * 0.5f, new Vector3(Mathf.Cos(a) * (1.2f + 1.6f * Random.value), 1.4f + 2f * Random.value, Mathf.Sin(a) * (1.2f + 1.6f * Random.value)), 0.14f + 0.16f * Random.value, 0.9f + 0.6f * Random.value);
+            }
+        }
+
+        void Spray(Bot b, float dt)
+        {
+            if (spray == null) return;
+            float far = (b.Root.position - Player.Feet).magnitude;
+            if (far > SprayFar) return;
+            b.Spray += dt * (far < SprayNear ? 13f : 5f);
+            for (; b.Spray >= 1f; b.Spray -= 1f)
+            {
+                var back = -b.Root.forward; var up = Vector3.up;
+                Throw(b.Root.position + b.Root.up * 0.38f + back * 0.56f, back * (1.3f + 0.9f * Random.value) + up * (1.9f + 0.9f * Random.value) + Random.insideUnitSphere * 0.5f,
+                    (far < SprayNear ? 0.08f : 0.18f) + 0.09f * Random.value, 0.8f + 0.5f * Random.value);
+            }
+        }
+
+        // ---- being found -----------------------------------------------------------------
+
+        float broughtClock; int broughtNext;
+
+        /// <summary>One "+N" every two seconds, from the bots in view in turn.</summary>
+        void Tell(float dt)
+        {
+            broughtClock += dt;
+            if (broughtClock < 2f || Brought == null || bots.Count == 0) return;
+            for (int i = 0; i < bots.Count; i++)
+            {
+                var b = bots[(broughtNext + i) % bots.Count];
+                if (b.Falling || b.Haul < 1.0 || !b.Root.gameObject.activeSelf || !InView(b.Root.position, 26f)) continue;
+                Brought(b.Root.position + Vector3.up * 0.9f, b.Haul);
+                b.Haul = 0; broughtNext = (broughtNext + i + 1) % bots.Count; broughtClock = 0f;
+                return;
+            }
+        }
+
+        bool InView(Vector3 at, float within)
+        {
+            var cam = Player.Camera; if (cam == null) return false;
+            var v = cam.WorldToViewportPoint(at + Vector3.up * 0.3f);
+            if (v.z <= 0f || v.z > within || v.x < 0.02f || v.x > 0.98f || v.y < 0.02f || v.y > 0.98f) return false;
+            // The lamp shows over the wool before the body does.
+            return Clear(cam.transform.position, at + Vector3.up * 1.2f);
+        }
+
+        /// <summary>For the pointer at the screen's edge: the nearest bot, unless one can be seen already.</summary>
+        public bool Lost(out Vector3 nearest)
+        {
+            nearest = default; float best = float.MaxValue;
+            foreach (var b in bots)
+            {
+                if (!b.Root.gameObject.activeSelf) continue;
+                if (InView(b.Root.position, 45f)) return false;
+                float d = (b.Root.position - Player.Feet).sqrMagnitude;
+                if (d < best) { best = d; nearest = b.Root.position; }
+            }
+            return best < float.MaxValue;
+        }
+
+        void Spawn(int rank)
+        {
+            // With a fixed seed the first bot always went the same way, 12 m toward the tail's far side: behind most players.
+            var bot = new Bot { Rng = new System.Random(unchecked(bots.Count * 7919 + 17 + (int)State.Shorn * 48271 + (int)(Player.Feet.x * 10f) * 7907 + (int)(Player.Feet.z * 10f) * 104729)) };
             float a = (float)bot.Rng.NextDouble() * Mathf.PI * 2f;
             bot.Dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
             var go = new GameObject("BaaBot" + (bots.Count + 1));
@@ -74,7 +284,14 @@ namespace ShearSize.Play
             }
             bot.Root = go.transform;
             bot.Pos = bot.Home = new Vector2(Player.Feet.x, Player.Feet.z);
-            Settle(bot, bot.Pos);
+            if (silent) Settle(bot, bot.Pos);
+            else
+            {
+                bot.Fresh = FreshFor; bot.Anchor = bot.Pos;
+                bot.Falling = true; bot.Up = DropFrom; bot.Wait = 0.15f + 0.3f * rank;
+                if (!Ahead(bot, bot.Pos)) Settle(bot, bot.Pos);
+                bot.Root.gameObject.SetActive(false);
+            }
             bots.Add(bot);
         }
 
@@ -85,10 +302,15 @@ namespace ShearSize.Play
         bool Settle(Bot bot, Vector2 player)
         {
             bot.Anchor = player; bot.Idle = 0f; bot.Turning = 0f; bot.Retried = false;
-            for (int tries = 0; tries < 48; tries++)
+            if (bot.Fresh > 0f && Ahead(bot, player)) return true;
+            // Before the player's eyes if there is wool there, else anywhere round them.
+            float yaw = Player.Yaw * Mathf.Deg2Rad;
+            for (int tries = 0; tries < 72; tries++)
             {
-                float r = (PatchRadius - 1f) * Mathf.Sqrt((float)bot.Rng.NextDouble());
-                if (Land(bot, player + OnCircle(bot, r), player)) return true;
+                float r = (PatchRadius - 1f) * Mathf.Sqrt((float)bot.Rng.NextDouble()), a = yaw + ((float)bot.Rng.NextDouble() - 0.5f) * ViewCone * Mathf.Deg2Rad;
+                bool ahead = tries < 24;
+                if (ahead && r < 3f) continue;
+                if (Land(bot, player + (ahead ? new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * r : OnCircle(bot, r)), player)) return true;
             }
             // Outward in rings, each 15% wider, over the whole sheep.
             for (float r = PatchRadius; r < 260f; r *= 1.15f)
@@ -104,6 +326,8 @@ namespace ShearSize.Play
             bot.Idle = -10f; // bare all round: look again in a while
             return false;
         }
+
+        const float ViewCone = 70f; // degrees, about what the screen shows
 
         static Vector2 OnCircle(Bot bot, float r)
         {
@@ -126,6 +350,7 @@ namespace ShearSize.Play
         bool Heading(Bot bot, Vector2 p, Vector2 home, out Vector2 dir)
         {
             int best = 0; dir = bot.Dir;
+            bool seen = bot.Fresh > 0f && Shows(p, 0f, out _, 0.35f); // a new one stays in the picture, if there is wool in it
             float from = (float)bot.Rng.NextDouble() * Mathf.PI * 2f;
             for (int k = 0; k < 8 && best < 4; k++)
             {
@@ -135,7 +360,7 @@ namespace ShearSize.Play
                 while (run < 4)
                 {
                     var q = p + d * (Feeler * (run + 1));
-                    if ((q - home).sqrMagnitude > PatchRadius * PatchRadius || Wool(q) < Enough) break;
+                    if ((q - home).sqrMagnitude > bot.Radius * bot.Radius || Wool(q) < Enough || seen && run < 2 && !Shows(q, 0.04f, out _, 0.35f)) break;
                     run++;
                 }
                 if (run > best) { best = run; dir = d; }
@@ -148,12 +373,19 @@ namespace ShearSize.Play
             if (State == null || Field == null) return;
             // As many as are owned, both ways: a new sheep (New Game+) takes them back.
             int want = State.Level("baabot");
-            while (bots.Count < want) Spawn();
+            if (bots.Count < want && (silent || Hidden == null || !Hidden()))
+            {
+                for (int rank = 0; bots.Count < want; rank++) Spawn(rank);
+            }
+            silent = false;
             while (bots.Count > want) { Destroy(bots[bots.Count - 1].Root.gameObject); bots.RemoveAt(bots.Count - 1); }
             float dt = Time.deltaTime;
             var player = new Vector2(Player.Feet.x, Player.Feet.z);
+            Tell(dt);
             foreach (var b in bots)
             {
+                if (Drop(b, dt)) continue;
+                b.Fresh -= dt;
                 // Caught under the finished sweater: off to wool it leaves bare, or out of sight until it comes off.
                 bool covered = Player.UnderKnit(b.Pos.x, b.Pos.y);
                 if (covered)
@@ -165,10 +397,13 @@ namespace ShearSize.Play
                 if (covered) continue;
 
                 // Follow the player's work: a new patch once they are well away from where it was chosen.
-                if ((player - b.Anchor).sqrMagnitude > (PatchRadius * 2f) * (PatchRadius * 2f)) Settle(b, player);
+                float leash = b.Fresh > 0f ? 12f : PatchRadius * 2f;
+                if ((player - b.Anchor).sqrMagnitude > leash * leash) Hop(b, player);
+
+                if (b.Falling) continue;
 
                 b.Idle += dt; // turning counts too; only cutting resets it
-                if (b.Idle > HopAfter) Settle(b, player);
+                if (b.Idle > HopAfter) { Hop(b, player); if (b.Falling) continue; }
                 else if (b.Idle > TryAnotherWay && !b.Retried)
                 {
                     b.Retried = true;
@@ -176,7 +411,9 @@ namespace ShearSize.Play
                 }
 
                 var ahead = b.Pos + b.Dir * Feeler;
-                bool outOfPatch = (ahead - b.Home).sqrMagnitude > PatchRadius * PatchRadius;
+                bool outOfPatch = (ahead - b.Home).sqrMagnitude > b.Radius * b.Radius;
+                // In its first minute it also turns back at the edge of the player's view.
+                if (!outOfPatch && b.Fresh > 0f && b.Turning <= 0f && Shows(b.Pos, 0f, out _, 0.35f)) outOfPatch = !Shows(ahead, 0.04f, out _, 0.35f);
                 bool bare = Wool(ahead) < 0.02f;
                 if (b.Turning > 0f)
                 {
@@ -190,7 +427,7 @@ namespace ShearSize.Play
                     var from = b.Pos;
                     b.Pos += b.Dir * Speed * dt;
                     double got = Field.StripeAnywhere(from, b.Pos, Width, Bite);
-                    if (got > 0) { State.Shorn += got; Deliver(got); b.Idle = 0f; b.Retried = false; }
+                    if (got > 0) { State.Shorn += got; Deliver(got); b.Idle = 0f; b.Retried = false; b.Haul += got; Spray(b, dt); }
                 }
                 float ground = SheepShape.Skin(b.Pos.x, b.Pos.y) + Field.WoolDepthAnywhere(b.Pos.x, b.Pos.y);
                 ground += Breathing.Lift(b.Pos.x, ground, b.Pos.y); // rides on the breathing flank

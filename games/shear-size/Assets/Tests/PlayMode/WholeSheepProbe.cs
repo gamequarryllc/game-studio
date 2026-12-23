@@ -19,14 +19,45 @@ namespace ShearSize.Tests
         const float Longest = 8f * 3600f;
 
         [UnityTest, Explicit, Timeout(14400000)]
-        public IEnumerator BareFirstThenTheSweater() => Play("bare-first", true);
+        public IEnumerator FromTheFirstSnipToTheSweater() => Play("whole");
 
-        [UnityTest, Explicit, Timeout(14400000)]
-        public IEnumerator SweaterFirstThenKeepLooking() => Play("sweater-first", false);
+        /// <summary>
+        /// How fast the late game shears, without the hours before it: the combine and twelve bots on a full
+        /// fleece for two and a half minutes. $LATE lists what to try: combine rate, width, bite, bot blades level; next one after a ';'.
+        /// </summary>
+        [UnityTest, Explicit, Timeout(3600000)]
+        public IEnumerator TheLateGamesRate()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            var list = System.Environment.GetEnvironmentVariable("LATE") ?? "480,6,1,10";
+            const float Span = 150f; var was = ToolCatalog.All[7];
+            foreach (var one in list.Split(';'))
+            {
+                var v = System.Array.ConvertAll(one.Split(','), x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture));
+                ToolCatalog.All[7] = new ToolDef(was.Id, was.Name, was.Cost, was.Kind, v[1], v[2], v[0], was.Hopper);
+                Time.captureDeltaTime = 1f / 30f;
+                var world = WorldBuilder.Build(); var game = Game.Start(world); var s = game.State; Haptics.Enabled = false;
+                s.Baler = true; s.Tool = 7; s.Carry = 3; s.Coins = 0;
+                foreach (var (id, l) in new[] { ("whetstone", 25), ("stitching", 15), ("boots", 10), ("press", 16), ("truck", 16), ("sheepdog", 4), ("saddlebags", 10), ("baabot", 11), ("botblades", (int)v[3]) }) s.Levels[id] = l;
+                foreach (var b in GameState.Buildings) s.Levels["b:" + b.Id] = 1;
+                var bot = game.gameObject.AddComponent<AutoPlayer>(); bot.Game = game; bot.WholeSheep = true;
+                double hand = 0; game.Cutter.Snipped += (p, w, l) => hand += w; int cutting = 0, full = 0, frames = 0, working = 0; double speed = 0;
+                game.Player.Place(new Vector3(20f, 0f, 20f), 90f, 0f);
+                for (; bot.Clock < Span; frames++)
+                {
+                    var from = game.Player.Feet; yield return null;
+                    if (game.Cutter.Cutting) { cutting++; speed += (game.Player.Feet - from).magnitude * 30f; }
+                    if (game.Cutter.Full) full++; working += game.Bots.Working;
+                }
+                Debug.Log($"[late] {one}: {s.Shorn / Span:F0} wool/s, by hand {hand / Span:F0} of {v[0] * s.CutRateMultiplier:F0}, bots {(s.Shorn - hand) / Span:F0} of {s.BotWoolPerSecond:F0} ({working / (float)frames:F1} at work); cutting {100 * cutting / frames}% at {speed / Mathf.Max(1, cutting):F1} m/s, bag full {100 * full / frames}%");
+                Object.Destroy(game.Hud.gameObject); Object.Destroy(game.gameObject); Object.Destroy(world.gameObject); yield return null; yield return null;
+            }
+            ToolCatalog.All[7] = was; Time.captureDeltaTime = 0f;
+        }
 
         static string At(float t) => $"{(int)t / 3600}:{(int)t / 60 % 60:00}:{(int)t % 60:00}";
 
-        IEnumerator Play(string name, bool bareFirst)
+        IEnumerator Play(string name)
         {
             Time.captureDeltaTime = 1f / 30f;
             LogAssert.ignoreFailingMessages = true; // counted below instead
@@ -45,7 +76,7 @@ namespace ShearSize.Tests
             var s = game.State;
             Haptics.Enabled = false;
             var bot = game.gameObject.AddComponent<AutoPlayer>();
-            bot.Game = game; bot.WholeSheep = true; bot.HoldLastPiece = bareFirst;
+            bot.Game = game; bot.WholeSheep = true;
             float tuftAt = -1f, bareAt = -1f, cardAt = -1f; Vector3 tuft = default;
             game.Parts.Completed += (part, c) => Say($"{At(bot.Clock)} {BodyParts.Name(part)} shorn");
             game.Leftovers.OneTuftLeft += p => { tuftAt = bot.Clock; tuft = p; Say($"{At(bot.Clock)} one last tuft at {p}, player {(p - game.Player.Feet).magnitude:F0} m away, {s.LastTuftWool / 100.0:F1} wool"); };
@@ -58,17 +89,12 @@ namespace ShearSize.Tests
                 yield return null;
                 float now = Time.realtimeSinceStartup; worst = Mathf.Max(worst, now - frame); frame = now;
                 for (; marks < bot.Milestones.Count; marks++) Say($"{At(bot.Milestones[marks].at)} bought {bot.Milestones[marks].what}");
-                if (bareAt >= 0f && bareFirst) bot.HoldLastPiece = false;
                 if (game.Ending.CardUp)
                 {
                     cardAt = bot.Clock;
                     Say($"{At(bot.Clock)} the ending's card is up; {s.WoollyPercent:F1}% woolly, play time {s.PlaySeconds} s");
-                    if (bareFirst) break;
-                    game.Ending.KeepLooking();
-                    yield return null;
-                    Say($"kept looking: player rides {game.Player.Riding}, on the knit {game.Player.Cover != null}");
+                    break;
                 }
-                if (!bareFirst && (bareAt >= 0f || (cardAt >= 0f && bot.Clock > cardAt + 3600f))) break;
                 // Two minutes with next to nothing cut by the player's own tool: say where.
                 if (cut > shornThen + 5.0 || game.Ending.Playing) { shornThen = cut; moved = bot.Clock; }
                 if (bot.Clock - moved > 120f && bareAt < 0f)
@@ -86,9 +112,9 @@ namespace ShearSize.Tests
                     worst = 0f;
                 }
             }
-            Say($"END {At(bot.Clock)}: tuft at {At(tuftAt)}, bare at {At(bareAt)}, card at {At(cardAt)}, could finish at {At(bot.CouldFinishAt)}; woolly {s.WoollyPercent:F2}%, stuck {stuck}, errors {errors} {firstError}");
+            Say($"END {At(bot.Clock)}: tuft at {At(tuftAt)}, bare at {At(bareAt)}, card at {At(cardAt)}; woolly {s.WoollyPercent:F2}%, stuck {stuck}, errors {errors} {firstError}");
             Say(bot.Report());
-            if (bareFirst && cardAt >= 0f)
+            if (cardAt >= 0f)
             {
                 game.NewGamePlus();
                 for (int i = 0; i < 60; i++) yield return null;

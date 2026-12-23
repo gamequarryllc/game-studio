@@ -47,14 +47,7 @@ Shader "ShearSize/Face"
 
             TEXTURE2D(_FaceHair); SAMPLER(sampler_FaceHair); // RG slope, B height, A tone
 
-            float4 _Breath; // y: nostril flare, 0 to 1 (Breathing.cs)
-
-            // The skull's own frame, as in head.py: x poll to muzzle, y to the sheep's left, z up.
-            static const float3 HEAD_O = float3(98.0, -0.6, 2.0);
-            static const float3 HEAD_U = float3(0.95358, 0.0, 0.30113);
-            static const float3 HEAD_L = float3(-0.29655, -0.17365, 0.93909);
-            static const float3 HEAD_UP = float3(-0.05229, 0.98481, 0.16559);
-            float3 ToHead(float3 p) { p -= HEAD_O; return float3(dot(p, HEAD_U), dot(p, HEAD_L), dot(p, HEAD_UP)); }
+            #include "Doze.hlsl"
 
             // The coat as a flat sheet: x metres toward the nose, y metres round the skull from its
             // ridge. Hair lies along lines of equal y: back from the nose, a little down the cheek, and
@@ -83,16 +76,13 @@ Shader "ShearSize/Face"
             {
                 Varyings o;
                 o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
-                // Nostrils flare: the wing outside the slit swings out and up.
-                float3 l = ToHead(o.positionWS);
-                float3 d = (float3(l.x, abs(l.y), l.z) - float3(37.6, 2.9, 7.0)) / float3(2.6, 1.7, 1.7);
-                float open = _Breath.y * 0.60 * (1.0 - smoothstep(0.2, 1.0, length(d)));
-                o.positionWS += (HEAD_L * sign(l.y) * 0.85 + HEAD_UP * 0.5) * open;
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                float3 still = o.positionWS; // the coat's wander belongs to the skin, so it moves along
+                DozeMove(o.positionWS, o.normalWS, v.color.a);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.color = v.color;
-                o.slow = FleeceSlow(o.positionWS);
-                float3 q = o.positionWS;
+                o.slow = FleeceSlow(still);
+                float3 q = still;
                 o.bend = float3((float2(FleeceNoise3(q * 0.21), FleeceNoise3(q * 0.22 + 20.0)) - 0.5) * float2(0.9, 2.0), FleeceNoise3(q * 0.31 + 6.0));
                 return o;
             }
@@ -285,12 +275,14 @@ Shader "ShearSize/Face"
             #pragma vertex vertShadow
             #pragma fragment fragShadow
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+            #include "Doze.hlsl"
             float3 _LightDirection;
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 color : COLOR; };
             float4 vertShadow(Attributes v) : SV_POSITION
             {
                 float3 wp = TransformObjectToWorld(v.positionOS.xyz);
                 float3 wn = TransformObjectToWorldNormal(v.normalOS);
+                DozeMove(wp, wn, v.color.a);
                 float4 cs = TransformWorldToHClip(ApplyShadowBias(wp, wn, _LightDirection));
                 #if UNITY_REVERSED_Z
                     cs.z = min(cs.z, UNITY_NEAR_CLIP_VALUE);

@@ -197,6 +197,41 @@ namespace ShearSize.World
             return Ready = true;
         }
 
+        static System.Collections.Generic.List<int>[] rims;
+
+        /// <summary>
+        /// Every cell of the shorn map that a part's wool reaches: its own, and the rim round them, whose
+        /// middles are bare ground but where a corner still has wool. Spikes stood there on finished parts.
+        /// </summary>
+        public static System.Collections.Generic.IReadOnlyList<int> Ground(Part part)
+        {
+            if (rims != null) return rims[(int)part];
+            if (!Ready) throw new InvalidOperationException("the wool is not counted yet");
+            var owner = new byte[Cells]; var all = new System.Collections.Generic.List<int>();
+            var lists = new System.Collections.Generic.List<int>[Count];
+            for (int p = 0; p < Count; p++) lists[p] = new System.Collections.Generic.List<int>();
+            for (int i = 0; i < cells; i++) { owner[cellMap[i]] = cellPart[i]; all.Add(cellMap[i]); }
+            int from = 0;
+            for (int ring = 0; ring < 2; ring++)
+            {
+                int to = all.Count;
+                for (int i = from; i < to; i++)
+                {
+                    int m = all[i] % WoolField.MapW, n = all[i] / WoolField.MapW;
+                    for (int b = Math.Max(0, n - 1); b <= Math.Min(WoolField.MapH - 1, n + 1); b++)
+                    for (int a = Math.Max(0, m - 1); a <= Math.Min(WoolField.MapW - 1, m + 1); a++)
+                    {
+                        int k = b * WoolField.MapW + a;
+                        if (owner[k] == 0) { owner[k] = owner[all[i]]; all.Add(k); }
+                    }
+                }
+                from = to;
+            }
+            foreach (int k in all) lists[owner[k]].Add(k);
+            rims = lists;
+            return rims[(int)part];
+        }
+
         public static void BuildAll() => Build(float.PositiveInfinity);
     }
 

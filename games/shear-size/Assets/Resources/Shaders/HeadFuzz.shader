@@ -29,6 +29,8 @@ Shader "ShearSize/HeadFuzz"
             TEXTURE2D(_FleeceFringe); SAMPLER(sampler_FleeceFringe);
             TEXTURE2D(_FaceFuzz); SAMPLER(sampler_FaceFuzz);
 
+            #include "Doze.hlsl"
+
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 color : COLOR; };
             struct Varyings
             {
@@ -45,6 +47,7 @@ Shader "ShearSize/HeadFuzz"
                 Varyings o = (Varyings)0;
                 float3 root = TransformObjectToWorld(v.positionOS.xyz), n = normalize(v.normalOS);
                 float corner = floor(v.color.r * 3.0 + 0.5), kind = floor(v.color.a * 3.0 + 0.5), r = v.color.g, tall = v.color.b * 1.6;
+                if (kind < 1.5) DozeMove(root, n, kind); // the wool on her head lies still
                 float x = fmod(corner, 2.0) * 2.0 - 1.0, y = floor(corner * 0.5);
                 float3 toCam = _WorldSpaceCameraPos - root;
                 float dist = length(toCam), facing = abs(dot(n, toCam)) / dist;

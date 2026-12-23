@@ -61,6 +61,8 @@ namespace ShearSize.Wool
         readonly byte[] bare = new byte[MapW * MapH];   // share of the spot's ground that has been cut
         readonly byte[] mapPixels = new byte[MapW * MapH * 2];
         static readonly int CutShows = Mathf.RoundToInt(0.015f / MaxHeight * 65535f);
+        // Spots of the map on finished parts of the sheep: no stubble there, nothing. Not saved: the game marks them again.
+        readonly bool[] done = new bool[MapW * MapH];
         bool mapDirty;
 
         readonly Texture2D curTex, origTex, skinTex, scratch, mapTex;
@@ -251,9 +253,46 @@ namespace ShearSize.Wool
                     cur[k] = !wasCut ? orig[k] : AfterCut(k, saved, j * Tile + i);
                 }
             }
-            if (wasCut) store.Remove(Key(t));
+            if (BareDone(t)) wasCut = true;
+            store.Remove(Key(t));
             slotTile[s] = t; slotReady[s] = true; slotCut[s] = wasCut; slotDirty[s] = storeDirty.Remove(Key(t));
             UploadTile(t, origTex, orig); UploadTile(t, skinTex, skin); UploadTile(t, curTex, cur);
+        }
+
+        /// <summary>Down to the skin wherever the loaded tile lies on a finished part. True if it does anywhere.</summary>
+        bool BareDone(Vector2Int t)
+        {
+            const int perTile = Tile / MapSub;
+            int m0 = Mathf.RoundToInt((t.x * TileMeters - MapMin.x) / MapCell), n0 = Mathf.RoundToInt((t.y * TileMeters - MapMin.y) / MapCell);
+            bool any = false;
+            for (int n = 0; n < perTile; n++)
+            for (int m = 0; m < perTile; m++)
+            {
+                if (m0 + m < 0 || n0 + n < 0 || m0 + m >= MapW || n0 + n >= MapH || !done[(n0 + n) * MapW + m0 + m]) continue;
+                any = true;
+                int at = Index(t.x * Tile + m * MapSub, t.y * Tile + n * MapSub);
+                for (int j = 0; j < MapSub; j++) NativeArray<ushort>.Copy(skin, at + j * Res, cur, at + j * Res, MapSub);
+            }
+            return any;
+        }
+
+        /// <summary>These cells of the 0.5 m map are on finished parts: bare to the skin, and so they stay however often they are loaded again.</summary>
+        public void MarkBare(IReadOnlyList<int> cells)
+        {
+            touched.Clear();
+            foreach (int mk in cells)
+            {
+                done[mk] = true; map[mk] = bare[mk] = 255; mapDirty = true;
+                int gi = Mathf.RoundToInt((MapMin.x + mk % MapW * MapCell) / Cell), gj = Mathf.RoundToInt((MapMin.y + mk / MapW * MapCell) / Cell);
+                if (Resident(gi, gj)) touched.Add(new Vector2Int(TileOf(gi), TileOf(gj)));
+            }
+            foreach (var t in touched)
+            {
+                BareDone(t);
+                int s = SlotOf(t.x, t.y);
+                slotCut[s] = slotDirty[s] = true;
+                UploadTile(t, curTex, cur);
+            }
         }
 
         /// <summary>The height left in cell k of the grid with a stored cut (null: shorn to the stubble).</summary>
@@ -569,13 +608,13 @@ namespace ShearSize.Wool
         readonly HashSet<Vector2Int> touched = new HashSet<Vector2Int>();
 
         /// <summary>
-        /// Takes some cells of the 0.5 m map down to the stubble, loaded or not. `woolM3` is each
+        /// Takes some cells of the 0.5 m map down to the stubble, loaded or not, or with `toSkin` leaves not
+        /// even that, for good (see MarkBare). `woolM3` is each
         /// one's original wool, for those that are not loaded. Returns the wool taken from each in `got`
         /// (wool units) and in all.
         /// </summary>
-        public double Clear(IReadOnlyList<int> cells, int from, int to, Func<int, float> woolM3, double[] got = null)
+        public double Clear(IReadOnlyList<int> cells, int from, int to, Func<int, float> woolM3, double[] got = null, bool toSkin = false)
         {
-            const int perTile = Tile / MapSub;
             double all = 0;
             touched.Clear();
             for (int c = from; c < to; c++)
@@ -584,6 +623,7 @@ namespace ShearSize.Wool
                 int gi0 = Mathf.RoundToInt((MapMin.x + m * MapCell) / Cell), gj0 = Mathf.RoundToInt((MapMin.y + n * MapCell) / Cell);
                 var tile = new Vector2Int(TileOf(gi0), TileOf(gj0));
                 double took = 0;
+                if (toSkin) done[mk] = true;
                 if (Resident(gi0, gj0))
                 {
                     long steps = 0;
@@ -591,16 +631,17 @@ namespace ShearSize.Wool
                     for (int i = gi0; i < gi0 + MapSub; i++)
                     {
                         int k = Index(i, j), floor = skin[k] + StubbleSteps;
-                        if (cur[k] <= floor) continue;
-                        steps += cur[k] - floor; cur[k] = (ushort)floor;
+                        if (cur[k] > floor) { steps += cur[k] - floor; cur[k] = (ushort)floor; }
+                        if (toSkin) cur[k] = skin[k];
                     }
-                    if (steps > 0)
+                    if (steps > 0 || toSkin)
                     {
                         took = steps * (MaxHeight / 65535.0) * Cell * Cell / WoolUnitM3;
                         touched.Add(tile);
                         RefreshMap(gi0, gj0, gi0 + MapSub - 1, gj0 + MapSub - 1);
                     }
                 }
+                else if (toSkin && woolM3(mk) <= 0f) { map[mk] = bare[mk] = 255; mapDirty = true; } // the rim: a few hairs, gone when it is loaded
                 else
                 {
                     // Also where the map says bare: it rounds, and it doesn't know the small lumps.
@@ -717,6 +758,7 @@ namespace ShearSize.Wool
             for (int n = Math.Max(0, n0); n <= Math.Min(MapH - 1, n1); n++)
             for (int m = Math.Max(0, m0); m <= Math.Min(MapW - 1, m1); m++)
             {
+                if (done[n * MapW + m]) { map[n * MapW + m] = bare[n * MapW + m] = 255; mapDirty = true; continue; }
                 int gi0 = Mathf.RoundToInt((MapMin.x + m * MapCell) / Cell), gj0 = Mathf.RoundToInt((MapMin.y + n * MapCell) / Cell);
                 long had = 0, left = 0; int cutCells = 0;
                 for (int j = gj0; j < gj0 + MapSub; j++)
@@ -870,6 +912,7 @@ namespace ShearSize.Wool
                 foreach (var kv in store) BareFromStore(new Vector2Int((int)(kv.Key >> 32), (int)(uint)kv.Key), kv.Value);
             }
             this.store.Clear(); storeDirty.Clear(); lent.Clear();
+            Array.Clear(done, 0, done.Length); // whoever loads this knows which parts are finished
             foreach (var kv in store) this.store.Add(kv.Key, kv.Value);
             pack = packs; // a save still running keeps the old one
             // Put the cut into the loaded window: current = original minus cut, no reshaping needed.

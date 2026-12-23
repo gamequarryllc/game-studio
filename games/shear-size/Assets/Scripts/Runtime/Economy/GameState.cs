@@ -79,6 +79,8 @@ namespace ShearSize.Economy
         public bool Owns(string id) => Level("b:" + id) > 0;
         public bool CanBuild(BuildingDef b) => !Owns(b.Id) && (b.Requires == null || Owns(b.Requires)) && Baler;
         public bool SweaterDone => Owns("sweater_collar");
+        /// <summary>She is bare: whatever is still missing of the sweater gets knitted from her own wool, so nobody is left without wool or an ending.</summary>
+        public void FinishSweater() { foreach (var b in Buildings) if (b.Id.StartsWith("sweater_", StringComparison.Ordinal)) Levels["b:" + b.Id] = 1; }
 
         // --- the ending and New Game+ (economy spec 8) ------------------------------
         // Kept as levels too, so the save format does not change.
@@ -96,7 +98,9 @@ namespace ShearSize.Economy
         static readonly int[] SiloSteps = { 5, 6, 8, 10, 11, 13, 15 };
         /// <summary>Minutes of robot output the silo holds while you are away (none without a bot).</summary>
         public int SiloMinutes => Level("baabot") == 0 ? 0 : SiloSteps[Math.Min(Level("silo"), SiloSteps.Length - 1)];
-        public double BotWoolPerSecond => Level("baabot") * 5.0 * Math.Pow(1.3, Level("botblades")) * GoldenCutMultiplier;
+        /// <summary>Each level of blades: +40% (30% until the late game was sped up).</summary>
+        public const double BladesStep = 1.4;
+        public double BotWoolPerSecond => Level("baabot") * 5.0 * Math.Pow(BladesStep, Level("botblades")) * GoldenCutMultiplier;
         /// <summary>Robots keep working at 40% while you are away, for up to the silo's minutes.</summary>
         public double AwayWool(double seconds) => BotWoolPerSecond * 0.4 * Math.Min(Math.Max(0, seconds), SiloMinutes * 60.0);
         /// <summary>Priced without the Market day and licence boost, as it always was on a cold start.</summary>
@@ -133,6 +137,8 @@ namespace ShearSize.Economy
 
         public void MarkEndingShown() => Levels["ended"] = 2;
         public void MarkEnded() => Levels["ended"] = 1;
+        /// <summary>A save from when buying the last sweater piece was the ending: on a woolly sheep the ending is still to come.</summary>
+        public void ForgetEarlyEnding() { if (!AllShorn) Levels.Remove("ended"); }
         /// <summary>Time away whose haul has not been collected yet, in seconds; saved, so a card killed unread comes back.</summary>
         public int AwayPending { get => Level("away"); set { if (value > 0) Levels["away"] = value; else Levels.Remove("away"); } }
 

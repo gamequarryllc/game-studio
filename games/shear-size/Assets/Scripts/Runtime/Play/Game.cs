@@ -65,7 +65,10 @@ namespace ShearSize.Play
             Life.Create(world, g.Factory.transform); // grazing flock, rooks, chimney smoke, cloud shadows, wool motes
             g.Ending = Ending.Create(g);
             g.Hud = Hud.Create(g.State, g.Cutter);
-            g.Hud.Input = g.Input; g.Hud.Player = g.Player; g.Hud.Cam = world.Camera;
+            g.Hud.Input = g.Input; g.Hud.Player = g.Player; g.Hud.Cam = world.Camera; g.Hud.Bots = g.Bots;
+            g.Bots.Hidden = () => g.Hud.Shop.IsOpen || g.Hud.Settings.IsOpen || g.Ending.Playing;
+            g.Bots.Landed = p => { g.Sound.PlayBeep(); g.Sound.PlayPuff(); Haptics.Play(Haptics.Purchase); };
+            g.Bots.Brought = (p, wool) => g.Hud.WoolPopup(p, wool, world.Camera, size: 26);
             // Per-part progress for the shorn bar; a finished part gets a banner and a small bonus.
             g.Parts = new PartTracker(world.Field.Shorn, g.State);
             g.Hud.Parts = g.Parts;
@@ -149,9 +152,11 @@ namespace ShearSize.Play
             if (offers != null) Offers.CopyFrom(offers);
             Offers.SeedIncome(State.SavedIncome);
             State.LandInTransit();
+            Bots?.Quietly();
             World.Field.Follow(feet, immediate: true);
             World.Field.ImportCut(cut);
             Player.Place(feet, yaw, pitch);
+            State.ForgetEarlyEnding(); sweaterKnown = State.SweaterDone;
             if (State.EndingSeen) Ending.ShowSweater(); // and stands the player on it
             Cutter.CarryCap = state.CarryCapacity;
             Cutter.Carry = Mathf.Clamp(carry, 0f, state.CarryCapacity);
@@ -244,6 +249,10 @@ namespace ShearSize.Play
             Parts?.Prime();
         }
 
+        public const float LastTuftPause = 3.5f;
+        float bareFor;
+        bool sweaterKnown;
+
         void OnDestroy() => Leftovers?.Dispose();
 
         void Update()
@@ -254,7 +263,19 @@ namespace ShearSize.Play
             if (Ending.Playing) { Offers.Tick(0f, State, today, menuOpen: true); return; }
             playClock += Time.deltaTime;
             if (playClock >= 1f) { State.AddPlayTime((int)playClock); playClock -= (int)playClock; }
-            if (State.SweaterDone && (!State.EndingSeen || State.EndingUnanswered) && !Player.Riding) { Ending.Begin(toCard: State.EndingUnanswered); return; }
+            if (State.SweaterDone != sweaterKnown)
+            {
+                sweaterKnown = State.SweaterDone;
+                if (sweaterKnown && !State.AllShorn) Hud.Banner("HER SWEATER IS READY. NOW SHEAR HER BARE!");
+            }
+            // The last tuft is off: a moment for the puff and the bleat, then the sweater comes down.
+            bareFor = State.AllShorn ? bareFor + Time.deltaTime : 0f;
+            if (State.AllShorn && (!State.EndingSeen || State.EndingUnanswered) && (bareFor > LastTuftPause || State.EndingUnanswered) && !Player.Riding)
+            {
+                State.FinishSweater(); sweaterKnown = true;
+                Ending.Begin(toCard: State.EndingUnanswered);
+                return;
+            }
             Offers.Tick(Time.deltaTime, State, today, Hud.Shop.IsOpen || Hud.Settings.IsOpen || Shop.SheetOpen);
             OfferAwayHaul();
             // The economy drives the tool, the carry and the walk.

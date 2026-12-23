@@ -164,6 +164,55 @@ namespace ShearSize.Tests
             finally { left.Dispose(); }
         }
 
+        /// <summary>The deepest wool on a part's own ground, hair by hair, and how many spots of it were loaded.</summary>
+        static (float deep, int seen) Deepest(WoolField f, P part)
+        {
+            float worst = 0f; int seen = 0;
+            foreach (int k in BodyParts.Ground(part))
+            for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++)
+            {
+                float x = Mid(k).x + (i - 3.5f) / 16f, z = Mid(k).y + (j - 3.5f) / 16f;
+                if (!f.Contains(x, z)) continue;
+                bool own = true; // not the seam to a neighbour, who still has its wool
+                for (int d = 0; d < 9; d++) { var q = BodyParts.PartAt(x + (d % 3 - 1) * 0.55f, z + (d / 3 - 1) * 0.55f); own &= q == part || q == P.None; }
+                if (!own) continue;
+                seen++; worst = Mathf.Max(worst, f.WoolDepth(x, z));
+            }
+            return (worst, seen);
+        }
+
+        /// <summary>Not a speck, no stubble, no spike on its rim: here, when the player walks up to it, and in the save.</summary>
+        [TestCase(P.LeftHoof)]
+        [TestCase(P.RightKnee)]
+        [TestCase(P.LeftBelly)]
+        public void AFinishedPartIsBareToTheSkin(P part)
+        {
+            using var f = new WoolField(WorldBuilder.PatchOrigin); using var g = new WoolField(WorldBuilder.PatchOrigin);
+            var s = new GameState(); var parts = new PartTracker(f.Shorn, s); var left = new Leftovers(f, s, parts, () => WorldBuilder.StartFeet);
+            Leftovers again = null;
+            try
+            {
+                var cells = CellsOf(part); var at = Mid(cells[cells.Count / 2]); var there = new Vector3(at.x, 0f, at.y);
+                parts.Sweep(); AllBut(f, cells, 60); Play(parts, left, 120);
+                Assert.IsTrue(s.PartCleared(BodyParts.Bit(part)));
+                f.Follow(there, immediate: true);
+                var (deep, seen) = Deepest(f, part);
+                Assert.Greater(seen, 1000); Assert.AreEqual(0f, deep, 1e-4f, "bare");
+
+                // Closed and opened again, also a save from when stubble and spikes were left.
+                foreach (var cut in new[] { f.ExportCut(), null })
+                {
+                    if (cut != null) g.ImportCut(cut); else { g.Regrow(); AllBut(g, cells, 60); Assert.Greater(Deepest(g, part).deep, 0.003f); }
+                    again?.Dispose();
+                    again = new Leftovers(g, s, new PartTracker(g.Shorn, s), () => WorldBuilder.StartFeet);
+                    again.Step(1f / 30f); g.Follow(there, immediate: true);
+                    Assert.AreEqual(0f, Deepest(g, part).deep, 1e-4f, cut != null ? "after a load" : "an older save");
+                }
+                g.Regrow(); Assert.Greater(Deepest(g, part).deep, 0.05f, "the next sheep has it all again");
+            }
+            finally { left.Dispose(); again?.Dispose(); }
+        }
+
         [Test]
         public void AnOlderSaveShedsItsScrapsQuietly()
         {

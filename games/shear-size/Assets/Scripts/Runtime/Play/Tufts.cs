@@ -22,7 +22,7 @@ namespace ShearSize.Play
         sealed class Tuft
         {
             public Transform T; public MeshFilter F; public Renderer R; public Vector3 V, Axis; public float Age, Size, Spin, Delay;
-            public bool ToBundle, Past, Settled; public float SettledAt;
+            public bool ToBundle, Past, Settled, Flung; public float SettledAt;
         }
 
         readonly List<Tuft> all = new List<Tuft>();
@@ -175,7 +175,7 @@ namespace ShearSize.Play
                 t.Axis = Random.onUnitSphere;
                 t.Spin = 200f + 500f * (float)rng.NextDouble();
                 t.ToBundle = !t.Past && rng.NextDouble() < 0.82;
-                t.Settled = false;
+                t.Settled = t.Flung = false;
                 t.F.sharedMesh = locks[rng.Next(locks.Length)];
                 t.T.position = at + Vector3.up * 0.03f + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.09f * u;
                 t.T.rotation = Random.rotationUniform;
@@ -195,7 +195,7 @@ namespace ShearSize.Play
             float a = (float)rng.NextDouble() * Mathf.PI * 2f, u = (float)rng.NextDouble();
             t.V = new Vector3(Mathf.Cos(a) * (0.4f + 1.4f * u), 2.2f + 2.4f * (float)rng.NextDouble(), Mathf.Sin(a) * (0.4f + 1.4f * u));
             t.Age = 0f; t.Delay = 0f; t.Size = size; t.Axis = Random.onUnitSphere; t.Spin = 120f + 260f * (float)rng.NextDouble();
-            t.ToBundle = t.Past = t.Settled = false;
+            t.ToBundle = t.Past = t.Settled = false; t.Flung = true;
             t.F.sharedMesh = locks[rng.Next(locks.Length)];
             t.T.position = at; t.T.rotation = Random.rotationUniform; t.T.localScale = Vector3.one * size;
             block.SetColor("_BaseColor", LayerColors[2] * (0.92f + 0.12f * (float)rng.NextDouble()));
@@ -231,9 +231,10 @@ namespace ShearSize.Play
                 t.Age += dt;
                 if (t.Settled)
                 {
-                    if (t.Age - t.SettledAt > 8f)
+                    float lie = t.Flung ? 2f : 8f; // a finished part is soon clean of what it shed
+                    if (t.Age - t.SettledAt > lie)
                     {
-                        float k = 1f - (t.Age - t.SettledAt - 8f) / 1f;
+                        float k = 1f - (t.Age - t.SettledAt - lie) / 1f;
                         if (k <= 0f) { Release(t); continue; }
                         t.T.localScale = Vector3.one * t.Size * k;
                     }

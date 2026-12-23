@@ -106,6 +106,19 @@ namespace ShearSize.Tests
         }
 
         [Test]
+        public void TheEndingWaitsForTheLastTuft()
+        {
+            // An older save: the sweater bought and the ending seen on a woolly sheep.
+            var s = new GameState { Baler = true }; s.FinishSweater(); s.MarkEnded();
+            s.ForgetEarlyEnding();
+            Assert.IsTrue(s.SweaterDone); Assert.IsFalse(s.EndingSeen, "still to come");
+            s.MarkAllShorn(); s.MarkEnded(); s.ForgetEarlyEnding();
+            Assert.IsTrue(s.EndingSeen, "once she is bare it stays seen");
+            var poor = new GameState { Baler = true }; poor.MarkAllShorn(); poor.FinishSweater();
+            Assert.IsTrue(poor.SweaterDone, "no wool left to pay for it: it is knitted all the same");
+        }
+
+        [Test]
         public void ItGrewBackKeepsTheBalerSackAndOneDogAndDoublesValue()
         {
             var s = new GameState { Coins = 10_000_000_000, Baler = true, Tool = 7, Carry = 3 };
