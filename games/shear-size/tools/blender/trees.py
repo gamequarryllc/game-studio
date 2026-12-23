@@ -1,5 +1,5 @@
 """Trees for scale (world art direction v1, section 2): a copse of nine 20-26 m spruces
-behind the rump (x -150..-120, z 40..80), their tops about two thirds of the way up the
+beyond the rump (x -163..-127, z 72..102), their tops about two thirds of the way up the
 sleeping sheep, and a hedgerow oak by the camp at (148, 30), where a lone larch stood until
 critique v3 (a conifer alone in an English pasture looked planted by a toymaker).
 
@@ -14,9 +14,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from campkit import Kit
 from treesheet import uv
 
-# x, z and height, all just outside the wall by the knoll.
-SPRUCES = [(-132.06, 52.10, 22.3), (-139.69, 72.27, 25.6), (-149.58, 74.79, 24.8), (-127.69, 78.27, 22.9), (-131.15, 52.91, 19.4),
-           (-132.00, 43.56, 23.5), (-142.25, 46.90, 23.0), (-129.30, 45.29, 25.5), (-130.53, 79.35, 25.2)]
+# x, z and height, all outside the wall north of the knoll: further south the evening sun lays their shadows on
+# the sheep, and from the camp they stand against her rump.
+SPRUCES = [(-150.40, 86.20, 22.3), (-139.69, 72.27, 25.6), (-149.58, 74.79, 24.8), (-127.69, 78.27, 22.9), (-157.30, 91.60, 19.4),
+           (-148.20, 94.90, 23.5), (-156.10, 101.30, 23.0), (-162.80, 83.70, 25.5), (-130.53, 79.35, 25.2)]
 CLEAR = 1.95    # metres: sheep browse the skirts to this height, and what hangs lower would stop a walker (Solids)
 
 
