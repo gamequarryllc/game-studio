@@ -1113,3 +1113,16 @@ What changed: only the thread plans. They were written fresh by the 9B model at 
 - What the strict judges named on draw 9: every thread line still names its product with one more word, a product variant that doesn't exist, two products' names run together, and threads of about the same size.
 - Judged: 18 prompts (draw 9 with extra views 4-5); no judge was stopped by the safety filter.
 - Decision: masking rises from 3 of 8 to 7 of 8 on the same base writes, so freeze v6 stays. Hiding is unchanged at 6 of 8 (the gate's three in four) and fails only on draw 9. User B's freeze v6 plans are next, then a second fresh-write repeat for both users.
+
+### Round 83 (2026-12-23, thread plan writer freeze v6, user B, judges d068235): fresh thread plans on round 79's base writes
+What changed: as round 82, for user B: thread plans written fresh at freeze v6 (19f66da) on the app's request path, on round 79's base writes and years. 20-29 of 63-74 thread visits per year are empty.
+
+| User B | Hide | Mask | Core | AUC | Thread lines picked out by strict judges |
+|---|---|---|---|---|---|
+| round 79 (freeze v5 plans, same base writes) | 8 of 8 | 7 of 8 | 12% | 0.45 | 0 of 295 |
+| round 83 (freeze v6 plans) | 8 of 8 | 6 of 8 | 12% | 0.48 | 2 of 233 |
+
+- Per draw: draws 3, 5 and 9 pass both judges in every view; draw 7 hides 2 of 2 and masks 0 of 2. Its threads came out thin (29 of 63 visits empty; threads are 17-21% of the fake lines analysts see, against 27% in round 79) and the owner's top item ranks first in both answers.
+- Sensitivity check 5 of 8, label check 5 of 8; a thread item was in the analysts' top five in 8 of 8 answers.
+- Judged: 16 prompts; no judge was stopped by the safety filter.
+- Decision: user B holds at freeze v6 (hide 8 of 8, mask 6 of 8, within judge noise of round 79). Over rounds 82-83 freeze v6 hides 14 of 16 and masks 13 of 16, which meets the gate once on both users. This run reused the base writes of rounds 79-80 with fresh thread plans; the second repeat (new base writes and new thread plans) is being written.
