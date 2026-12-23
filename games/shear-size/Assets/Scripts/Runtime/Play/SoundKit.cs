@@ -41,6 +41,7 @@ namespace ShearSize.Play
             clips["beep"] = Variants(v => Beep(v));
             clips["honk"] = Variants(v => Honk(v));
             clips["thump"] = Variants(v => Thump(v));
+            clips["clank"] = Variants(v => Clank(v));
             clips["pull"] = Variants(v => Pull(v));
             for (int i = 0; i < 8; i++) { var s = gameObject.AddComponent<AudioSource>(); s.playOnAwake = false; pool.Add(s); }
             music = gameObject.AddComponent<Music>();
@@ -119,6 +120,22 @@ namespace ShearSize.Play
         public void PlayHonk(float volume) { if (volume > 0.02f) Play("honk", 1f, volume); }
         public void PlayPull(float volume) { if (volume > 0.02f) Play("pull", 1f, volume); }
         public void PlayThump(float volume) { if (volume > 0.03f) Play("thump", 1f, 0.55f * volume); }
+
+        public void PlayClank(float volume) { if (volume > 0.03f) Play("clank", 1f, 0.6f * volume); }
+
+        /// <summary>A heavy steel frame set down: a few partials that don't agree, over a dull knock.</summary>
+        AudioClip Clank(int variant)
+        {
+            const float len = 0.9f; int n = (int)(len * Rate); var d = new float[n];
+            float[] f = { 212f, 347f, 563f, 911f, 1487f, 2310f }, fade = { 0.30f, 0.24f, 0.20f, 0.13f, 0.08f, 0.05f };
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate, x = Noise() * 0.5f * Mathf.Exp(-t / 0.012f);
+                for (int k = 0; k < f.Length; k++) x += Mathf.Sin(2f * Mathf.PI * f[k] * (1f + 0.02f * variant) * t) * Mathf.Exp(-t / fade[k]) * (0.30f - 0.03f * k);
+                d[i] = x * 0.7f * Mathf.Clamp01(t / 0.001f) * Mathf.Clamp01((len - t) / 0.08f);
+            }
+            return Make("clank" + variant, d);
+        }
 
         /// <summary>"Parp-parp": a bulb-less old trumpet horn, two reeds a third apart.</summary>
         AudioClip Honk(int variant)

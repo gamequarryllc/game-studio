@@ -108,7 +108,7 @@ namespace ShearSize.Play
             SettingsScreen.Apply(g.Input);
             PlayerInput.OverUi = p => g.Hud != null && g.Hud.OverUi(p);
             g.Basket.Popup = (p, coins) => g.Hud.Popup(p, coins, world.Camera);
-            g.Basket.Line.Hint = g.Hud.Tell;
+            g.Basket.Line.Hint = g.Hud.Tell; g.Basket.Line.Hidden = () => g.Hud.Shop.IsOpen || g.Hud.Settings.IsOpen;
             g.Hud.Bought = () => { g.Sound.PlayShing(); Haptics.Moment(); };
             g.Cutter.Snipped += (p, wool, layer) =>
             {
