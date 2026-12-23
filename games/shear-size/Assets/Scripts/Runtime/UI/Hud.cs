@@ -380,6 +380,13 @@ namespace ShearSize.UI
             UpdateStick(dt);
             UpdatePrompt(dt);
 
+            StepBanner(dt);
+            if (!Application.isPlaying) Float(0f);
+        }
+
+        /// <summary>Outside play mode: moves the banner on by hand.</summary>
+        public void StepBanner(float dt)
+        {
             if (bannerAge < 2f)
             {
                 bannerAge += dt;
@@ -388,7 +395,6 @@ namespace ShearSize.UI
                 foreach (var gfx in bannerParts) { var c = gfx.color; c.a = a * (gfx == bannerText ? 1f : gfx.name == "Edge" ? 0.22f : 0.94f); gfx.color = c; }
                 if (bannerAge >= 2f) { banner.gameObject.SetActive(false); if (next.Count > 0) Banner(next.Dequeue()); }
             }
-            if (!Application.isPlaying) Float(0f);
         }
 
         // --- what floats over the picture -------------------------------------------------------

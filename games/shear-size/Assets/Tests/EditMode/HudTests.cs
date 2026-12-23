@@ -326,7 +326,8 @@ namespace ShearSize.Tests
         static int CheckFloating(Phone p, string when)
         {
             var root = p.Hud.transform; var still = new System.Collections.Generic.List<(string name, Rect at)>(); var loose = new System.Collections.Generic.List<(string name, Rect at)>();
-            foreach (var n in Fixed) { var t = root.Find("Safe/" + n); Assert.IsTrue(t.gameObject.activeSelf, n + " is not up"); still.Add((n, p.On((RectTransform)t))); }
+            Assert.AreNotEqual(root.Find("Safe/Prompt").gameObject.activeSelf, root.Find("Safe/Banner").gameObject.activeSelf, "a hint or a banner, not both");
+            foreach (var n in Fixed) { var t = root.Find("Safe/" + n); if (!t.gameObject.activeSelf && (n == "Prompt" || n == "Banner")) continue; Assert.IsTrue(t.gameObject.activeSelf, n + " is not up"); still.Add((n, p.On((RectTransform)t))); }
             var ring = (RectTransform)root.Find("Stick"); Assert.IsTrue(ring.gameObject.activeSelf); still.Add(("Stick", p.On(ring))); still.Add(("Knob", p.On((RectTransform)ring.Find("Knob"))));
             foreach (var n in new[] { "BasketMarker", "BotMarker" })
             {
@@ -403,6 +404,16 @@ namespace ShearSize.Tests
                 p.Hud.StepPopups(1f);
                 Assert.AreEqual(0, p.Hud.transform.Find("Popups").childCount, "gone again");
             }
+        }
+
+        [Test]
+        public void BannersComeOneAfterAnother()
+        {
+            using var p = Of(Model.IPhone14);
+            var banner = p.Hud.transform.Find("Safe/Banner"); var text = banner.Find("Text").GetComponent<Text>();
+            p.Hud.Banner("ONE"); p.Hud.Banner("TWO"); p.Hud.Banner("TWO"); p.Hud.Banner("ONE"); Assert.AreEqual("ONE", text.text, "read first");
+            p.Hud.StepBanner(2f); Assert.IsTrue(banner.gameObject.activeSelf); Assert.AreEqual("TWO", text.text);
+            p.Hud.StepBanner(2f); Assert.IsFalse(banner.gameObject.activeSelf, "each is said once");
         }
 
         [Test]
