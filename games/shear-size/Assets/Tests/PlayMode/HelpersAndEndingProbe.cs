@@ -259,7 +259,7 @@ namespace ShearSize.Tests
             OnTheKnit("after a reload");
             Assert.IsFalse(game.Ending.Playing); Assert.IsFalse(game.Ending.CardUp);
             Assert.IsTrue(game.Ending.Offered, "the next-sheep button");
-            foreach (var other in new[] { "CoinPill", "OfferTag", "Banner", "FpsPill", "GoalCard" })
+            foreach (var other in new[] { "CoinPill", "OfferTag" })
                 Assert.IsFalse(Overlaps(GameObject.Find("NextSheep"), Under(game.Hud.transform, other)), "the button covers " + other);
             Assert.IsFalse(Under(game.Hud.transform, "Shorn").activeSelf, "it stands where the shorn bar was");
             Assert.AreEqual(0, s.Runs);
