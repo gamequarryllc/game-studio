@@ -67,5 +67,24 @@ namespace ShearSize.Tests
             Assert.That(low, Is.InRange(-0.075f, 0.02f));
             Assert.That(high, lying ? Is.InRange(0.40f, 0.62f) : Is.InRange(0.68f, 0.85f));
         }
+
+        // What it fetches is seen: a bundle at its mouth, off the grass, that leaves its eyes free.
+        [Test]
+        public void TheWoolHangsFromItsMouth([Values(0.05f, 1f)] float share, [Values(false, true)] bool running)
+        {
+            var root = new GameObject("test").transform;
+            var dog = Dogs.Display(root, Vector3.zero, Quaternion.identity, running, false, 1.1f, 0, share);
+            MeshRenderer wool = null; foreach (var r in dog.GetComponentsInChildren<MeshRenderer>()) wool = r;
+            Assert.IsNotNull(wool); var b = wool.bounds; Object.DestroyImmediate(root.gameObject);
+            Assert.That(b.center.z, Is.InRange(0.38f, 0.62f)); Assert.Greater(b.min.y, 0.15f); Assert.Less(b.max.y, 0.70f);
+            Assert.That(b.size.x, Is.InRange(0.18f, 0.46f));
+        }
+
+        [Test]
+        public void ItCarriesNothingOnTheWayOut()
+        {
+            var root = new GameObject("test").transform; var dog = Dogs.Display(root, Vector3.zero, Quaternion.identity, true);
+            Assert.AreEqual(0, dog.GetComponentsInChildren<MeshRenderer>().Length); Object.DestroyImmediate(root.gameObject);
+        }
     }
 }

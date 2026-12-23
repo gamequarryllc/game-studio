@@ -77,6 +77,13 @@ namespace ShearSize.Play
             Renderer.localBounds = new Bounds(new Vector3(0f, -0.05f, 0.05f), new Vector3(0.6f, 1.3f, 1.7f));
         }
 
+        /// <summary>Hangs a thing from its teeth: it goes where the head goes.</summary>
+        public void Hold(Transform t)
+        {
+            t.SetParent(bones[Head], false);
+            t.localPosition = shape.Tip[Head] - shape.Pivot[Head] + new Vector3(0f, -0.050f, -0.030f);
+        }
+
         /// <summary>Bends the dog: an angle for each bone, how far the body has moved, how much the head looks aside, and the tail.</summary>
         public void Pose(float[] angle, Vector3 shift, float look = 0f, float wag = 0f)
         {
