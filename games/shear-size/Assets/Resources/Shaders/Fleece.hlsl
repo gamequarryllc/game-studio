@@ -189,6 +189,14 @@ float3 ShornSun(float3 sun, float fresh, float bare)
     return lerp(sun, dot(sun, float3(0.3, 0.59, 0.11)) * float3(1.08, 0.98, 0.91), fresh * lerp(0.25, 0.45, bare));
 }
 
+// What the shade puts on wool. The sky is blue and the meadow green, and taken as they come they paint a grey wash on one side of
+// every lock and an olive one on the other: inside a fleece the light has been from fibre to fibre, and is mostly the wool's own warm grey.
+float3 FleeceAmbient(float3 n)
+{
+    float3 a = SampleSH(n);
+    return lerp(dot(a, float3(0.3, 0.59, 0.11)) * float3(1.14, 1.06, 0.94), a, 0.30);
+}
+
 // Light in wool: it wraps round, glows at the edge that faces the sun, and shines
 // through when the sun is behind it. `open` darkens hollows, sun and sky alike.
 float3 FleeceLit(float3 albedo, float3 n, float3 V, float3 lightDir, float3 light, float3 ambient, float open)

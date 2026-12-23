@@ -77,7 +77,7 @@ Shader "ShearSize/HeadFuzz"
             half4 frag(Varyings i) : SV_Target
             {
                 float3 p = i.positionWS, n = normalize(i.normalWS), V = normalize(GetWorldSpaceViewDir(p));
-                float3 sunDir = _MainLightPosition.xyz, ambient = SampleSH(n) * float3(1.04, 1.0, 0.92) + _MainLightColor.rgb * float3(0.060, 0.046, 0.030), col;
+                float3 sunDir = _MainLightPosition.xyz, ambient = FleeceAmbient(n) + _MainLightColor.rgb * float3(0.060, 0.046, 0.030), col;
                 // Hairs get shorter toward the sides of a card, so none of them ends square.
                 float2 uv = float2(i.uv.x, i.uv.y / (1.02 - 0.80 * i.uv.w * i.uv.w));
                 float2 dx = ddx(uv), dy = ddy(uv);

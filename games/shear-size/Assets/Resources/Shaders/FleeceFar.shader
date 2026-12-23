@@ -127,7 +127,7 @@ Shader "ShearSize/FleeceFar"
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
                 L.color = ShornSun(L.color, fresh, bare);
                 L.shadowAttenuation *= CloudShadow(p);
-                float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
+                float3 ambient = FleeceAmbient(n);
                 ambient = ShornAmbient(ambient, L.color * L.shadowAttenuation, L.color, fresh, bare);
                 float3 col = FleeceCream(FleeceLit(albedo, n, V, L.direction, L.color * L.shadowAttenuation, ambient, open), fresh, bare);
                 col = Haze(col, i.positionWS);
