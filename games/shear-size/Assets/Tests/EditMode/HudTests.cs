@@ -429,6 +429,19 @@ namespace ShearSize.Tests
         }
 
         [Test]
+        public void TheFrameRateHasItsOwnPlaceOnEveryPhone([Values] Model phone)
+        {
+            using var p = Of(phone);
+            var safe = p.Hud.transform.Find("Safe"); var pill = (RectTransform)safe.Find("FpsPill"); var at = p.On(pill);
+            Assert.IsTrue(p.Safe.Contains(at.min) && p.Safe.Contains(at.max), $"{at} in {p.Safe}");
+            foreach (var n in Fixed) Assert.IsFalse(at.Overlaps(p.On((RectTransform)safe.Find(n))), "on " + n);
+            var text = pill.Find("Fps").GetComponent<Text>(); pill.gameObject.SetActive(true);
+            text.text = FpsMeter.Line(1000f / 120f, 1234f, 0) + "\nMEDIUM -3  SCALE 0.72  WOOL 12  GPU 16.7 MS"; StringAssert.EndsWith("CAP OFF", FpsMeter.Line(16f, 20f, -1)); StringAssert.EndsWith("CAP 60", FpsMeter.Line(16f, 20f, 60));
+            var room = text.rectTransform.rect; var fit = text.GetGenerationSettings(new Vector2(9999f, 9999f)); float scale = text.pixelsPerUnit;
+            Assert.LessOrEqual(text.cachedTextGeneratorForLayout.GetPreferredWidth(text.text, fit) / scale, room.width, "the longest line fits"); Assert.LessOrEqual(text.preferredHeight, room.height, "in two lines");
+        }
+
+        [Test]
         public void BannersComeOneAfterAnother()
         {
             using var p = Of(Model.IPhone14);
