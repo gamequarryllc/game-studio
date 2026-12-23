@@ -62,6 +62,24 @@ namespace ShearSize.Tests
         }
 
         [Test]
+        public void InTheShopMarketDayFollowsTheOffersOwnLimitsOnly()
+        {
+            var o = new Offers(); var s = new GameState();
+            Play(o, s, 200); Assert.AreEqual(Offers.Shelf.Hidden, o.MarketDay(s), "no baler yet");
+            s.Baler = true; Assert.AreEqual(Offers.Shelf.Ready, o.MarketDay(s));
+            Assert.AreEqual(Offers.Shelf.Hidden, new Offers { Played = 100 }.MarketDay(s), "no offers at all in the first minutes");
+            o.Decline(Offers.Kind.MarketDay);
+            Assert.AreEqual(Offers.Kind.None, o.Current(s)); Assert.AreEqual(Offers.Shelf.Ready, o.MarketDay(s), "a no to the tag is not a no to the shop");
+            o.Grant(Offers.Kind.MarketDay, s, tagAgain: false); Play(o, s, 1);
+            Assert.AreEqual(Offers.Kind.None, o.Tag(s), "taken in the shop, no tag comes up for it");
+            Assert.AreEqual(Offers.Shelf.Ready, o.MarketDay(s)); o.Grant(Offers.Kind.MarketDay, s, false); o.Grant(Offers.Kind.MarketDay, s, false);
+            Assert.AreEqual(Offers.Shelf.Stacked, o.MarketDay(s)); int wait = (int)System.Math.Ceiling(o.MarketDayWait);
+            Play(o, s, wait - 1); Assert.AreEqual(Offers.Shelf.Stacked, o.MarketDay(s)); Play(o, s, 2); Assert.AreEqual(Offers.Shelf.Ready, o.MarketDay(s), "when it said");
+            o.Grant(Offers.Kind.MarketDay, s, false); Assert.AreEqual(Offers.Shelf.Tomorrow, o.MarketDay(s), "four a day");
+            o.Tick(1f, s, 2); Assert.AreNotEqual(Offers.Shelf.Tomorrow, o.MarketDay(s), "a new day");
+        }
+
+        [Test]
         public void MarketDayDoublesWoolValueAndStacksToFifteenMinutes()
         {
             var o = new Offers(); var s = new GameState { Baler = true };

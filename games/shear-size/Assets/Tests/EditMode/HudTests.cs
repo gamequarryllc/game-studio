@@ -434,6 +434,46 @@ namespace ShearSize.Tests
             Play(200); Assert.IsFalse(tag.activeSelf);
         }
 
+        /// <summary>An ad that is watched to the end at once.</summary>
+        sealed class QuickAd : IAds { public int Shown; public void ShowRewarded(string placement, Action<bool> done) { Shown++; done(true); } }
+
+        [Test]
+        public void MarketDayHasAQuietPlaceInTheShop([Values] Model phone)
+        {
+            using var p = Of(phone);
+            var ad = new QuickAd(); p.Money.Ads = ad;
+            int badge = ShopScreen.AffordableCount(p.State);
+            p.Hud.Shop.Open(ShopScreen.Tab.Upgrades); p.Settle();
+            var view = p.Hud.transform.Find("Shop/SafeFrame/Panel/View"); var row = view.Find("Content/Boosts"); var watch = row.Find("Watch").GetComponent<Button>();
+            string Says(string part) => row.Find(part).GetComponent<Text>().text;
+
+            // In the free places after the upgrades: in sight without scrolling, over no other card.
+            var at = p.On((RectTransform)row); var seen = p.On((RectTransform)view); int others = 0;
+            Assert.IsTrue(at.xMin >= seen.xMin - 0.5f && at.xMax <= seen.xMax + 0.5f && at.yMin >= seen.yMin - 0.5f && at.yMax <= seen.yMax + 0.5f, $"{at} in {seen}");
+            foreach (Transform t in row.parent) if (t != row) { others++; var r = p.On((RectTransform)t); Assert.IsFalse(at.Overlaps(new Rect(r.x + 1f, r.y + 1f, r.width - 2f, r.height - 2f)), t.name); Assert.GreaterOrEqual(r.yMin, seen.yMin - 0.5f, t.name + " is still in sight"); }
+            Assert.AreEqual(7, others);
+            foreach (var t in row.GetComponentsInChildren<Text>())
+                if (t.name == "Desc" || t.name == "Left") Assert.IsFalse(p.On(t.rectTransform).Overlaps(p.On((RectTransform)watch.transform)), t.name);
+            p.CheckTap(watch.transform, "shop");
+
+            void Fits() { var d = row.Find("Desc").GetComponent<Text>(); Assert.LessOrEqual(d.preferredWidth, d.rectTransform.rect.width + 0.5f, d.text); }
+            Assert.IsTrue(watch.interactable); Assert.AreEqual("", Says("Left")); Fits();
+            p.Offers.Decline(Offers.Kind.MarketDay); p.Settle(); Assert.IsTrue(watch.interactable, "whatever was said to the tag");
+            watch.onClick.Invoke(); p.Settle();
+            Assert.AreEqual(1, ad.Shown); Assert.AreEqual(300f, p.Offers.Boost); Assert.AreEqual("ON: 5:00 LEFT", Says("Left")); Assert.IsTrue(watch.interactable);
+            watch.onClick.Invoke(); watch.onClick.Invoke(); p.Settle();
+            Assert.AreEqual("ON: 15:00 LEFT", Says("Left")); StringAssert.StartsWith("Stacked to 15 min", Says("Desc")); StringAssert.EndsWith("4:59", Says("Desc")); Assert.IsFalse(watch.interactable); Fits();
+            p.Money.WatchMarketDay(); Assert.AreEqual(3, ad.Shown, "no ad for nothing");
+            p.Offers.Tick(300f, p.State, 0); p.Settle(); Assert.IsTrue(watch.interactable);
+            watch.onClick.Invoke(); p.Settle(); StringAssert.EndsWith("Back tomorrow", Says("Desc")); Assert.IsFalse(watch.interactable); Fits();
+            p.Offers.Tick(1f, p.State, 1); p.Offers.Boost = 0f; p.Offers.Licence = true; p.Settle();
+            Assert.AreEqual("TAKE", watch.GetComponentInChildren<Text>().text); Fits(); watch.onClick.Invoke(); Assert.AreEqual(4, ad.Shown, "none with the licence"); Assert.AreEqual(300f, p.Offers.Boost);
+            Assert.AreEqual(badge, ShopScreen.AffordableCount(p.State), "never counted");
+
+            p.State.Baler = false; p.Settle(); Assert.IsFalse(row.gameObject.activeSelf, "before the baler");
+            p.State.Baler = true; p.Offers.Played = 100f; p.Settle(); Assert.IsFalse(row.gameObject.activeSelf, "before any offers");
+        }
+
         [Test]
         public void NoTwoSwitchesInTheSettingsShareATap()
         {
@@ -462,6 +502,7 @@ namespace ShearSize.Tests
         {
             using var p = new Phone(2556, 1179, 393f, 59f, 21f);
             Assert.That(() => p.Hud.Refresh(), Is.Not.AllocatingGCMemory());
+            p.Hud.Shop.Open(ShopScreen.Tab.Upgrades); p.Settle(); var upgrades = p.ShopRefresh; upgrades(); Assert.That(() => upgrades(), Is.Not.AllocatingGCMemory());
             p.Hud.Shop.Open(ShopScreen.Tab.Factory); p.Settle();
             var refresh = p.ShopRefresh;
             refresh();

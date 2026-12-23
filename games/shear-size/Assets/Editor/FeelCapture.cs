@@ -494,6 +494,9 @@ namespace ShearSize.EditorTools
                 MenuShot("a2-milestone");
                 hud.GetType().GetField("bannerAge", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(hud, 1.99f); hud.transform.Find("Safe/Banner").gameObject.SetActive(false);
                 foreach (ShearSize.UI.ShopScreen.Tab tab in System.Enum.GetValues(typeof(ShearSize.UI.ShopScreen.Tab))) { hud.Shop.Open(tab); MenuShot("b-shop-" + tab.ToString().ToLowerInvariant()); }
+                // Market day in the shop: running, full, and used up for today.
+                hud.Shop.Open(ShearSize.UI.ShopScreen.Tab.Upgrades); offers.Boost = 227f; MenuShot("h1-boost-on"); offers.Boost = 872f; MenuShot("h2-boost-full");
+                offers.Boost = 0f; offers.MarketDayToday = Offers.MarketDayDailyCap; MenuShot("h3-boost-tomorrow"); offers.MarketDayToday = 0;
                 hud.Shop.Close();
                 hud.Settings.Open(); Time.timeScale = 1f; MenuShot("c-settings"); hud.Settings.Close();
                 // What floats over it: a sale beside the offer's tag, the wool count, and both markers, with the thumb's stick at rest.

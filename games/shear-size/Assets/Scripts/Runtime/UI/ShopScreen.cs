@@ -133,6 +133,7 @@ namespace ShearSize.UI
             shornText.rectTransform.anchoredPosition = new Vector2(Mathf.Min(340, size.x - 230 - 126) + 100, -24);
             var cell = new Vector2((size.x - 132 - 12 - 2 * layout.spacing.x) / 3f, 92);
             layout.cellSize = cell;
+            if (boost != null) PlaceBoost();
         }
 
         public void Open() => Open(Suggested());
@@ -158,6 +159,8 @@ namespace ShearSize.UI
             foreach (var c in cards) { if (Application.isPlaying) Destroy(c.Root.gameObject); else DestroyImmediate(c.Root.gameObject); }
             cards.Clear();
             foreach (var it in Items(t, State)) cards.Add(MakeCard(it));
+            if (boost != null) { if (Application.isPlaying) Destroy(boost.gameObject); else DestroyImmediate(boost.gameObject); boost = null; }
+            if (t == Tab.Upgrades) MakeBoost();
             content.anchoredPosition = Vector2.zero;
             coinsKey = shornKey = -1;
             for (int i = 0; i < tabs.Length; i++) tabReady[i] = -1;
@@ -192,6 +195,64 @@ namespace ShearSize.UI
             c.Pop = c.Root.gameObject.AddComponent<Style.Pop>(); c.Pop.Peak = 1.06f;
             return c;
         }
+
+        // --- boosts ---------------------------------------------------------------------------
+
+        RectTransform boost; Text boostLeft, boostDesc, boostLabel; Button boostBtn;
+        (Offers.Shelf shelf, int left, int wait, bool free)? boostShown;
+
+        /// <summary>
+        /// Market day's quiet home: a card over the free places after the last upgrade. It is no Item, so it is never
+        /// counted as something READY or in the shop button's badge.
+        /// </summary>
+        void MakeBoost()
+        {
+            boostShown = null;
+            boost = Style.Rect("Boosts", grid, new Vector2(0, 1), Vector2.zero, new Vector2(400, 92));
+            boost.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            Style.PanelOn(boost, new Color(1, 1, 1, 0.07f));
+            Style.Image("Coin", boost, new Vector2(0, 1), new Vector2(36, -37), new Vector2(50, 50), Style.Coin, Color.white);
+            Style.Text("Twice", boost, 22, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(36, -36), new Vector2(50, 30), Color.white).text = "2X";
+            Style.Text("Group", boost, 13, TextAnchor.MiddleCenter, new Vector2(0, 0), new Vector2(36, 13), new Vector2(66, 18), Style.Gold).text = "BOOSTS";
+            var name = Style.Text("Name", boost, 17, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(72 + 62, -16), new Vector2(124, 22));
+            FillRight(name, 72); name.text = "MARKET DAY: 2X WOOL FOR 5 MIN";
+            name.resizeTextForBestFit = true; name.resizeTextMinSize = 9; name.resizeTextMaxSize = 17; name.verticalOverflow = VerticalWrapMode.Truncate;
+            boostDesc = Style.Text("Desc", boost, 14, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(72 + 64, -36), new Vector2(128, 20), Style.Cream, false);
+            FillRight(boostDesc, 72);
+            boostLeft = Style.Text("Left", boost, 15, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(72 + 70, 19), new Vector2(140, 20), Style.Gold);
+            boostBtn = Style.Button("Watch", boost, new Vector2(1, 0), new Vector2(-8 - 40, 5 + 14), new Vector2(80, 28), "WATCH", Style.Go, () => hud.GetComponent<Monetization>()?.WatchMarketDay(), 15);
+            boostLabel = boostBtn.transform.Find("Label").GetComponent<Text>();
+            var c = boostBtn.colors; c.disabledColor = Color.white; boostBtn.colors = c; // at rest it has its own grey, as a price out of reach
+            if (fitted.x > 0f) PlaceBoost();
+        }
+
+        /// <summary>From the first free place to the end of the row.</summary>
+        void PlaceBoost()
+        {
+            Vector2 cell = layout.cellSize, step = cell + layout.spacing; int col = cards.Count % 3, row = cards.Count / 3;
+            boost.sizeDelta = new Vector2((3 - col) * step.x - layout.spacing.x, cell.y);
+            boost.anchoredPosition = new Vector2(col * step.x + boost.sizeDelta.x * 0.5f, -row * step.y - cell.y * 0.5f);
+        }
+
+        void RefreshBoost()
+        {
+            if (boost == null) return;
+            var money = hud.GetComponent<Monetization>(); var o = money != null ? money.Offers : null;
+            var now = (shelf: o == null ? Offers.Shelf.Hidden : o.MarketDay(State), left: o == null ? 0 : Mathf.CeilToInt(o.Boost), wait: o == null ? 0 : Mathf.CeilToInt(o.MarketDayWait), free: o != null && o.Licence);
+            if (boostShown.HasValue && boostShown.Value.Equals(now)) return;
+            boostShown = now;
+            boost.gameObject.SetActive(now.shelf != Offers.Shelf.Hidden);
+            bool can = now.shelf == Offers.Shelf.Ready;
+            boostDesc.text = now.shelf == Offers.Shelf.Stacked ? "Stacked to 15 min. Room for more in " + Clock(now.wait)
+                : now.shelf == Offers.Shelf.Tomorrow ? "That was the last for today. Back tomorrow"
+                : now.free ? "Free with your licence. Stacks to 15 min" : "For watching an ad. Stacks to 15 min";
+            boostLeft.text = now.left > 0 ? "ON: " + Clock(now.left) + " LEFT" : "";
+            boostBtn.interactable = can;
+            boostBtn.image.color = can ? Style.Go : new Color(1, 1, 1, 0.12f);
+            boostLabel.text = now.free ? "TAKE" : "WATCH"; boostLabel.color = can ? Color.white : Style.Muted;
+        }
+
+        static string Clock(int seconds) => seconds / 60 + ":" + (seconds % 60).ToString("00");
 
         /// <summary>Runs a card's text from `left` to near its right edge, however wide the card is.</summary>
         static void FillRight(Text t, float left)
@@ -232,6 +293,7 @@ namespace ShearSize.UI
                 tabReady[i] = n;
                 Style.SetLabel(tabs[i], t.ToString().ToUpperInvariant() + (n > 0 ? "\n<color=#A9EC93>" + n + " READY</color>" : ""));
             }
+            RefreshBoost();
             foreach (var c in cards)
             {
                 var it = c.Item;

@@ -119,16 +119,19 @@ namespace ShearSize.UI
             Open(card);
         }
 
-        void Watch(Offers.Kind k)
+        void Watch(Offers.Kind k, bool fromHud = true)
         {
-            if (Offers.Licence) { Give(k); return; }
+            if (Offers.Licence) { Give(k, fromHud); return; }
             busy = true;
-            Ads.ShowRewarded(k.ToString(), ok => { busy = false; if (ok) Give(k); });
+            Ads.ShowRewarded(k.ToString(), ok => { busy = false; if (ok) Give(k, fromHud); });
         }
 
-        void Give(Offers.Kind k)
+        /// <summary>The WATCH button in the shop: the same ad and the same reward as the tag's.</summary>
+        public void WatchMarketDay() { if (!busy && Offers.MarketDay(State) == Offers.Shelf.Ready) Watch(Offers.Kind.MarketDay, false); }
+
+        void Give(Offers.Kind k, bool fromHud)
         {
-            double c = Offers.Grant(k, State);
+            double c = Offers.Grant(k, State, fromHud);
             askTimer = 0f;
             Granted?.Invoke(c);
         }
