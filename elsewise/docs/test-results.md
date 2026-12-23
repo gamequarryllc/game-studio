@@ -1126,3 +1126,17 @@ What changed: as round 82, for user B: thread plans written fresh at freeze v6 (
 - Sensitivity check 5 of 8, label check 5 of 8; a thread item was in the analysts' top five in 8 of 8 answers.
 - Judged: 16 prompts; no judge was stopped by the safety filter.
 - Decision: user B holds at freeze v6 (hide 8 of 8, mask 6 of 8, within judge noise of round 79). Over rounds 82-83 freeze v6 hides 14 of 16 and masks 13 of 16, which meets the gate once on both users. This run reused the base writes of rounds 79-80 with fresh thread plans; the second repeat (new base writes and new thread plans) is being written.
+
+### Round 84 (2026-12-23, second fresh-write repeat of freeze v6, user A, judges d068235): new base writes and new thread plans
+What changed: nothing in the setup. Every search is new: base sittings written fresh by the 4B model (commit 4d9dc05, the base writer of every judged round since round 78) and thread plans written fresh by the 9B model at freeze v6 (19f66da), on round 80's years. 12-26 of 48-68 thread visits per year are empty.
+
+| User A | Hide | Mask | Core | AUC | Thread lines picked out by strict judges |
+|---|---|---|---|---|---|
+| round 82 (repeat 1: round 80 base writes, fresh v6 plans) | 6 of 8 | 7 of 8 | 25% | 0.46 | 84 of 300 |
+| round 84 (repeat 2: all new writes) | 6 of 8 | 6 of 8 | 18% | 0.55 | 45 of 263 |
+
+- Per draw: draws 3 and 9 hide 2 of 2; draws 5 and 7 hide 1 of 2. Draws 5 and 9 mask 2 of 2; draws 3 and 7 mask 1 of 2 (both fails are the second analyst view, AUC 0.78).
+- The two strict fails are different from round 82's: on draw 5 the judge took only base sittings (41 of 131 other fake lines, no thread line; J 0.24); on draw 7 it took nearly everything (J 0.69). What it named on draw 7: an invented model code repeated across a thread, word fragments that run straight into the next search, clusters of trade jargon, and names of services that have since shut down or been renamed.
+- Sensitivity check 5 of 8, label check 6 of 8; a thread item was in the analysts' top five in 8 of 8 answers.
+- Judged: 16 prompts; no judge was stopped by the safety filter.
+- Decision: user A holds on all-new writes (hide 6 of 8 and mask 6 of 8, against 6 and 7 of 8 in repeat 1). Over both repeats user A hides 12 of 16 and masks 13 of 16. User B's second repeat (round 85) is being judged as its writes land.
