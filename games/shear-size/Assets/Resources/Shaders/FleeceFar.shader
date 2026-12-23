@@ -123,7 +123,7 @@ Shader "ShearSize/FleeceFar"
                 [branch] if (min(toHair.x, toHair.y) < 2.5)
                 {
                     float gone = shorn.r;
-                    albedo = lerp(albedo, HOOF_HAIR, HairAmong(p, lerp(toHair.y, toHair.x, gone), lerp(0.45, 1.8, gone), lerp(0.35, 0.80, gone), dist) * 0.98);
+                    HairAmong(p, lerp(toHair.y, toHair.x, gone), lerp(0.45, 1.8, gone), lerp(0.35, 0.80, gone), dist, albedo);
                 }
 
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));

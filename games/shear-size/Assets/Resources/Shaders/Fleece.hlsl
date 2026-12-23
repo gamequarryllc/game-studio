@@ -53,22 +53,25 @@ float2 HoofHair(float3 p)
     [branch] if (max(e.x, e.y) >= 0.49 || _HoofHairRect.z <= 0.0) return 9.0;
     return SAMPLE_TEXTURE2D_LOD(_HoofHair, sampler_HoofHair, uv, 0).rg * 2.55;
 }
-// The dark hair of the leg grows up between the wool, thinning out over `band` metres from `most` of it at the line:
-// 0 none, 1 all hair. Single hairs near by, their average from afar.
-float HairAmong(float3 p, float to, float band, float most, float dist)
-{
-    float patchy = FleeceNoise3(p * 1.7 + 4.0) * 0.65 + FleeceNoise3(p * 5.1) * 0.35 - 0.5;
-    float share = most * (1.0 - smoothstep(0.0, 1.0, to / band + patchy * 1.1 * saturate(to / band * 2.0 + 0.25)));
-    const float3 lie = float3(0.93, -0.355, -0.097);
-    float3 q = p - float3(111, 2, 45); q -= lie * dot(q, lie) * 0.92;
-    float fine = 1.0 - smoothstep(3.5, 9.0, dist), coarse = smoothstep(9.0, 20.0, dist); // only what a pixel can hold
-    float hairs = lerp(FleeceNoise3(q * 34.0), FleeceNoise3(q * (dist < 9.0 ? 85.0 : 24.0)), max(0.65 * fine, 0.6 * coarse));
-    // The further off, the more hairs a pixel holds: then they thin out softly, in wisps, and no spot of them has an edge.
-    float soft = lerp(0.16, 0.55, smoothstep(6.0, 20.0, dist));
-    float one = smoothstep(-soft, soft, (share - 0.5) * lerp(0.9, 1.5, coarse) - (hairs - 0.5) * 1.25) * smoothstep(0.03, 0.16, share) * lerp(1.0, lerp(0.75, 1.0, frac(hairs * 7.0)), 1.0 - coarse);
-    return lerp(share, one, 1.0 - smoothstep(16.0, 45.0, dist));
-}
+// The dark hair of the leg grows up between the wool, thinning out over `band` metres from `most` of it at the line.
+// Colours `albedo` with it and returns how much hair there is, 0 none, 1 all. Hairs lie along the leg and taper: toward its tip
+// each lets more and more of the skin's colour through, so none of them ends in a dab.
 #define HOOF_HAIR float3(0.0110, 0.0100, 0.0105)
+float HairAmong(float3 p, float to, float band, float most, float dist, inout float3 albedo)
+{
+    float patchy = FleeceNoise3(p * 1.7 + 4.0) * 0.6 + FleeceNoise3(p * 5.1) * 0.4 - 0.5;
+    float run = to / band, share = most * (1.0 - smoothstep(0.0, 1.0, run + patchy * 0.55 * saturate(run * 2.0 + 0.25)));
+    const float3 lie = float3(0.93, -0.355, -0.097);
+    float3 q = p - float3(111, 2, 45); q -= lie * dot(q, lie) * 0.955;
+    // Two sizes of strand, each only while a pixel can hold it; then the average of them all.
+    float fine = 1.0 - smoothstep(2.5, 6.0, dist), hairs = lerp(FleeceNoise3(q * 34.0), FleeceNoise3(q * lerp(62.0, 85.0, fine)), lerp(0.48, 0.62, fine));
+    float soft = lerp(0.20, 0.62, smoothstep(3.0, 16.0, dist));
+    float one = smoothstep(-soft, soft, (share - 0.5) * 1.35 - (hairs - 0.5) * 1.3) * smoothstep(0.0, 0.22, share);
+    one = lerp(share, one, 1.0 - smoothstep(14.0, 45.0, dist)) * 0.98;
+    float tip = 1.0 - smoothstep(0.12, 0.95, share * lerp(0.55, 1.15, one));
+    albedo = lerp(albedo, lerp(HOOF_HAIR, albedo * float3(0.46, 0.39, 0.37), tip * 0.95), one);
+    return one;
+}
 
 #define FLEECE_TILE 0.64 // metres of wool in one tile of locks, close up
 

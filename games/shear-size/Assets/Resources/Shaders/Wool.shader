@@ -313,8 +313,7 @@ Shader "ShearSize/Wool"
                 float hair = 0.0, band = lerp(0.45, 1.8, fresh);
                 [branch] if (i.cut.z < min(band * 1.6, 2.5))
                 {
-                    hair = 0.98 * HairAmong(p, i.cut.z, band, lerp(0.35, 0.80, fresh), dist);
-                    albedo = lerp(albedo, HOOF_HAIR, hair);
+                    hair = HairAmong(p, i.cut.z, band, lerp(0.35, 0.80, fresh), dist, albedo);
                 }
 
                 Light L = GetMainLight();
