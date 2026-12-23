@@ -147,6 +147,10 @@ export function threadPlanTasks(threads, personaLine, rng, now, { single = null,
       interest: th.label,
       names_read_before: (th.learned || []).slice().sort((a, b) => b.n - a.n).slice(0, 6).map((x) => x.term),
       visits,
+      // Freeze v6 (docs/why.md 41): the account's other live threads with a plan, so a
+      // follow-up word one of them used is not used again (writer.py keep_plan).
+      others: (threads || []).filter((o) => o !== th && o.plan)
+        .map((o) => ({ thing: o.plan.thing, searches: [...(o.plan.done || []), ...(o.plan.left || [])].slice(0, THREAD_PLAN.maxSearches) })),
     });
   }
   return tasks;

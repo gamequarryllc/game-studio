@@ -835,6 +835,7 @@ They own or use ONE exact thing: a specific product, model or tool. They come ba
 - where its owners talk or get help (its subreddit, a forum, the support page), once in a while
 - late on, rarely, a newer version of the same thing
 Most searches are NOT the thing's full name plus a word. They never shop around rival brands. Use only real names that exist; if unsure of an exact model, use the brand and product line.
+The thing is never their phone or computer, or a watch that only works with one brand of phone. For a software or skill topic it is a program, tool or service they use.
 
 How they type: on average {meanWords} words a search, {oneWordPct}% are a single word or name, {lowerPct}% all lowercase, no punctuation.
 
@@ -885,6 +886,84 @@ THREAD_THING_TRIES = 3
 PLAN_YEAR = re.compile(r"\b(?:19|20)\d\d\b")
 PLAN_ONCE = (re.compile(r"(?i)\bvs\.?(?!\S)|\bversus\b"), re.compile(r"(?i)\b(?:sub)?reddit\b|\bforums?\b|\br/"))
 PLAN_SMALL_WORDS = {"the", "and", "for", "how", "with", "you", "your", "can", "does", "not", "are", "what", "why", "when", "from"}
+# Freeze v6 (after round 80, rounds 80-81 and decision log entry 41). On user
+# A's draw 9 two things gave the threads away. (1) One thread's thing was a
+# computer that the rest of the history contradicts: a thread about the
+# person's own phone or computer claims their main device, which their real
+# searches show (that thread was picked out in full in 8 of 8 strict views
+# where it appeared, in any round). The thing is now never a phone, a
+# computer or a watch tied to one brand of phone; an answer that names one is
+# asked for again like an invented thing (MAIN_DEVICE; our list), and with
+# none left the thread gets no plan. (2) The plans had become "full model name
+# + one word" on 95-98% of lines (round 70: 80%, the oracle threads of round
+# 67: 60%), and judges who saw that form swept every thread. Now the full name
+# with other words is kept on at most one line in THREAD_PLAN_FULL_EVERY (else
+# the thread's own shorter name, when the model used one, else dropped),
+# lines naming the thing with other words stay under THREAD_PLAN_ASPECT_SHARE
+# of the plan, and a follow-up word another live thread of the account already
+# used is dropped. Swapping the computer thread or re-filtering the plans this
+# way each took draw 9 from 0 of 4 to 4 of 4 analysts masked (round 81).
+# Numbers ours.
+THREAD_PLAN_FULL_EVERY = 3
+THREAD_PLAN_ASPECT_SHARE = 0.4
+MAIN_DEVICE = re.compile(r"(?i)\b(?:i ?phone|macbook|imac|mac (?:mini|studio|pro)|pixel \d+\w*|pixel fold|galaxy (?:s|z|a|note) ?\d+\w*|galaxy (?:z )?(?:fold|flip)|oneplus|"
+                         r"moto(?:rola)? [a-z]?\d+\w*|surface (?:pro|laptop|book)|thinkpad|ideapad|dell xps|xps \d+|inspiron|latitude \d+|hp (?:spectre|envy|pavilion|elitebook)|"
+                         r"zenbook|vivobook|chromebook|alienware|apple watch|galaxy watch|pixel watch)\b")
+
+
+def _words_in(seq: List[str], words: List[str]) -> bool:
+    """seq appears in words as a run of whole words."""
+    k = len(seq)
+    return k > 0 and any(words[i:i + k] == seq for i in range(len(words) - k + 1))
+
+
+def thing_alias(own: Optional[str], items: List[Any]) -> Optional[str]:
+    """Freeze v6: the shorter name the model itself used for the thing: the
+    run of the thing's words (shorter than the whole name, with a letter in
+    it) found most often in searches that don't carry the whole name; ties go
+    to the longer run. None when it used none."""
+    tw = (own or "").lower().split()
+    if len(tw) < 2:
+        return None
+    lines = [q.lower().split() for q in items if isinstance(q, str)]
+    lines = [w for w in lines if not _words_in(tw, w)]
+    best, best_key = None, (0, 0)
+    for a in range(len(tw)):
+        for b in range(a + 1, len(tw) + 1):
+            run = tw[a:b]
+            if len(run) == len(tw) or not any(c.isalpha() for c in "".join(run)) or len(" ".join(run)) < 3:
+                continue
+            n = sum(1 for w in lines if _words_in(run, w))
+            if n and (n, len(run)) > best_key:
+                best, best_key = " ".join(run), (n, len(run))
+    return best
+
+
+def plan_aspect(q: str, own: Optional[str], alias: Optional[str]) -> Optional[frozenset]:
+    """The follow-up words of a search that names the thing (its whole name
+    or its shorter one) with other words; None for any other search."""
+    words = q.lower().rstrip("?").split()
+    names = [n.split() for n in (own, alias) if n]
+    if not any(_words_in(n, words) for n in names):
+        return None
+    thing_words = {w for n in names for w in n}
+    rest = frozenset(w for w in words if w not in thing_words and w not in PLAN_SMALL_WORDS and len(w) > 2)
+    return rest or None
+
+
+def taken_aspects(others: Optional[List[Dict[str, Any]]]) -> set:
+    """Freeze v6: the follow-up words other live threads of the account
+    already used (others: [{"thing", "searches"}])."""
+    out: set = set()
+    for o in others or []:
+        own = str(o.get("thing") or "").strip().lower() or None
+        qs = [q for q in o.get("searches") or [] if isinstance(q, str)]
+        alias = thing_alias(own, qs)
+        for q in qs:
+            a = plan_aspect(q, own, alias)
+            if a:
+                out.add(a)
+    return out
 
 
 def thread_plan_prompt(visits: List[Dict[str, Any]], style: Optional[Dict[str, Any]]) -> Tuple[str, str, int]:
@@ -926,19 +1005,31 @@ def _plan_items(text: str) -> Tuple[Optional[str], List[Any]]:
         return (strs[0], strs[1:]) if strs else (None, [])
 
 
-def keep_plan(items: List[Any], n: int, own: Optional[str]) -> List[str]:
+def keep_plan(items: List[Any], n: int, own: Optional[str], others: Optional[List[Dict[str, Any]]] = None) -> List[str]:
     """The searches of a plan that are kept, in order (see parse_thread_plan).
     Kept searches pass again unchanged, so a continuation is filtered by
-    running this over the kept searches plus the new ones."""
+    running this over the kept searches plus the new ones. others: the
+    account's other live threads ({"thing", "searches"}; freeze v6)."""
     example = set(THREAD_PLAN_EXAMPLE["searches"])
     kept: List[str] = []
     seen: Dict[str, int] = {}
-    repeats = asked = 0
+    repeats = asked = full = aspects = 0
     own_words = set((own or "").split())
+    own_seq = (own or "").split()
+    alias = thing_alias(own, items)
+    taken = taken_aspects(others)
     for q in items:
         if not isinstance(q, str):
             continue
         q = " ".join(q.split())
+        full_line = bool(own_seq) and _words_in(own_seq, q.lower().split()) and len(q.split()) > len(own_seq)
+        if full_line and full >= 1 + len(kept) / THREAD_PLAN_FULL_EVERY:
+            # Freeze v6: the whole name with other words on at most one line in THREAD_PLAN_FULL_EVERY.
+            if not alias:
+                continue
+            w = q.split()
+            i = next(i for i in range(len(w) - len(own_seq) + 1) if [x.lower() for x in w[i:i + len(own_seq)]] == own_seq)
+            q, full_line = " ".join(w[:i] + alias.split() + w[i + len(own_seq):]), False
         low = q.lower().rstrip("?")
         if not q or low in example or BANNED.search(q) or NOT_US.search(q) or len(q.split()) > WRITER["maxWords"]:
             continue
@@ -958,10 +1049,18 @@ def keep_plan(items: List[Any], n: int, own: Optional[str]) -> List[str]:
             if repeats + 1 > THREAD_PLAN_REPEAT_SHARE * n or kept[-1].lower().rstrip("?") == low:
                 continue
             repeats += 1
+        aspect = plan_aspect(q, own, alias)
+        if aspect is not None and low not in seen:
+            # Freeze v6: "thing + word" lines stay under THREAD_PLAN_ASPECT_SHARE of the plan, each word new to the account's live threads.
+            if aspects >= 1 + THREAD_PLAN_ASPECT_SHARE * len(kept) or aspect in taken:
+                continue
         if question:
             if asked + 1 > max(1, n // THREAD_PLAN_QUESTIONS):
                 continue
             asked += 1
+        if aspect is not None and low not in seen:
+            aspects += 1
+        full += 1 if full_line else 0
         seen[low] = seen.get(low, 0) + 1
         kept.append(q)
         if len(kept) == n:
@@ -969,14 +1068,14 @@ def keep_plan(items: List[Any], n: int, own: Optional[str]) -> List[str]:
     return kept
 
 
-def parse_thread_plan(text: str, n: int) -> Tuple[Optional[str], List[str]]:
+def parse_thread_plan(text: str, n: int, others: Optional[List[Dict[str, Any]]] = None) -> Tuple[Optional[str], List[str]]:
     """The model's plan -> (thing, kept searches in order). Drops what the
     other writers drop (sites, operators, non-US names), the example's own
     searches, repeats past a third of the plan and questions past one in
     THREAD_PLAN_QUESTIONS."""
     thing, items = _plan_items(text)
     own = thing.strip().lower() if isinstance(thing, str) else None
-    return (thing.strip() if isinstance(thing, str) and thing.strip() else None), keep_plan(items, n, own)
+    return (thing.strip() if isinstance(thing, str) and thing.strip() else None), keep_plan(items, n, own, others)
 
 
 def visit_share(want: int, ratio: float, carry: float) -> Tuple[int, float]:
@@ -1044,10 +1143,12 @@ def thread_plan_more_prompt(user: str, kept: List[str], m: int) -> str:
     return "\n".join(lines)
 
 
-def plan_thread(server: Any, visits: List[Dict[str, Any]], style: Optional[Dict[str, Any]]) -> Tuple[Optional[str], List[str], str, Dict[str, Any]]:
+def plan_thread(server: Any, visits: List[Dict[str, Any]], style: Optional[Dict[str, Any]],
+                others: Optional[List[Dict[str, Any]]] = None) -> Tuple[Optional[str], List[str], str, Dict[str, Any]]:
     """Round 68: one model call writes a thread's searches for all its visits
     (round 72: and up to THREAD_PLAN_MORE calls more when it comes back
-    short). -> (thing, plan, first answer, timings with scores, first, more)."""
+    short). others: the account's other live threads (freeze v6). -> (thing,
+    plan, first answer, timings with scores, first, more)."""
     system, user, n = thread_plan_prompt(visits, style)
     k0 = min(n, THREAD_PLAN_FIRST)
     tm: Dict[str, Any] = {}
@@ -1058,6 +1159,8 @@ def plan_thread(server: Any, visits: List[Dict[str, Any]], style: Optional[Dict[
                 tm[key] = tm.get(key, 0) + tm2[key]
 
     def sure(sc: Dict[str, float], name: Any) -> float:
+        if isinstance(name, str) and MAIN_DEVICE.search(name):
+            return -100.0  # freeze v6: never the person's own phone or computer
         low = {str(a).lower(): b for a, b in sc.items()}
         return low.get(str(name).strip().lower(), 0.0) if isinstance(name, str) and name.strip() else -99.0
 
@@ -1071,9 +1174,11 @@ def plan_thread(server: Any, visits: List[Dict[str, Any]], style: Optional[Dict[
     best = max(range(len(answers)), key=lambda i: sure(answers[i][1], _plan_items(answers[i][0])[0]))
     text, scores = answers[best]
     thing, items = _plan_items(text)
+    if isinstance(thing, str) and MAIN_DEVICE.search(thing):
+        thing, items = None, []  # every answer named a main device: the thread gets no plan
     own = thing.strip().lower() if isinstance(thing, str) else None
     thing = thing.strip() if isinstance(thing, str) and thing.strip() else None
-    plan = keep_plan(items, n, own)
+    plan = keep_plan(items, n, own, others)
     first, more, more_scores = len(plan), [], []
     for _ in range(THREAD_PLAN_MORE):
         m = min(n - len(plan), THREAD_PLAN_PART)
@@ -1083,17 +1188,18 @@ def plan_thread(server: Any, visits: List[Dict[str, Any]], style: Optional[Dict[
         add(tm2)
         more.append(t2)
         more_scores.append(dict(getattr(server, "last_scores", {}) or {}))
-        grown = keep_plan(plan + list(_plan_items(t2)[1]), n, own)
+        grown = keep_plan(plan + list(_plan_items(t2)[1]), n, own, others)
         if len(grown) == len(plan):
             break
         plan = grown
-    return thing, plan, answers[0][0], dict(tm, scores=answers[0][1], thing=thing, planned=len(plan), first=first, more=more, more_scores=more_scores,
+    return thing, plan, answers[0][0], dict(tm, scores=answers[0][1], thing=thing, planned=len(plan), plan=list(plan), first=first, more=more, more_scores=more_scores,
                                          tries=[a for a, _ in answers[1:]], try_scores=[b for _, b in answers[1:]], chosen=best)
 
 
-def write_thread_plan(server: Any, visits: List[Dict[str, Any]], style: Optional[Dict[str, Any]]) -> Tuple[Dict[Any, List[str]], str, Dict[str, Any]]:
+def write_thread_plan(server: Any, visits: List[Dict[str, Any]], style: Optional[Dict[str, Any]],
+                      others: Optional[List[Dict[str, Any]]] = None) -> Tuple[Dict[Any, List[str]], str, Dict[str, Any]]:
     """The bench: a thread's plan, split across its visits."""
-    thing, plan, text, tm = plan_thread(server, visits, style)
+    thing, plan, text, tm = plan_thread(server, visits, style, others)
     return split_thread_plan(visits, plan, thing), text, tm
 
 
@@ -1808,14 +1914,30 @@ def write_thread_plans(server: Any, threads: List[Dict[str, Any]], style: Option
     """A request's thread plans (extension engine/threads.js threadPlanTasks):
     each is the thread's expected visits; the answer is the whole plan, in
     order, which the extension hands out visit by visit."""
-    out = []
+    out: List[Dict[str, Any]] = []
     for t in threads[:THREAD_TASKS_MAX]:
         visits = app_thread_visits(t)
         if not visits:
             continue
-        thing, plan, _, _ = plan_thread(server, visits, style)
+        # Freeze v6: the account's other live threads (the extension sends their plans), and the ones written just before in this request.
+        others = app_thread_others(t) + [{"thing": o["thing"], "searches": o["queries"]} for o in out]
+        thing, plan, _, _ = plan_thread(server, visits, style, others)
         out.append({"id": t.get("id"), "key": t.get("key"), "thread": t.get("thread"), "thing": thing, "queries": plan,
                     "n": sum(v["n"] for v in visits)})
+    return out
+
+
+def app_thread_others(t: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """A thread request's "others" (extension threads.js threadPlanTasks): up
+    to THREAD_TASKS_MAX other threads, each a thing and at most 60 short
+    searches; anything else is dropped."""
+    out = []
+    for o in (t.get("others") if isinstance(t.get("others"), list) else [])[:THREAD_TASKS_MAX]:
+        if not isinstance(o, dict):
+            continue
+        thing = o.get("thing") if isinstance(o.get("thing"), str) else None
+        qs = [q for q in (o.get("searches") if isinstance(o.get("searches"), list) else []) if isinstance(q, str) and len(q) <= 120][:60]
+        out.append({"thing": thing, "searches": qs})
     return out
 
 
@@ -2089,6 +2211,8 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
         alive_span.setdefault(str(t.get("thread") or t["persona"]), [j, j])[1] = j
     arcs = arc_label_patterns() if WRITER["depthStages"] or WRITER["intents"] else []
     plans: Dict[Any, Dict[Any, List[str]]] = {}  # round 68: thread -> visit id -> searches
+    written_plans: Dict[Any, List[str]] = {}  # freeze v6: thread -> its plan as written
+    written_things: Dict[Any, Optional[str]] = {}
     # Product path (before ship): the plan requests the app would send
     # (simulate --thread-tasks): visits it expects, no names read yet. Each
     # plan is written from its request and handed out over the visits that
@@ -2143,11 +2267,15 @@ def bench(model: str, skeleton: Path, out: Path, style: Optional[Dict[str, Any]]
                     asked = app_thread_visits(app_tasks[str(tkey)]) if app_tasks is not None and str(tkey) in app_tasks else None
                     if app_tasks is not None and not asked:
                         app_missing += 1
+                    # Freeze v6: threads of the account still running (a visit to come) and their plans as written.
+                    others = [{"thing": written_things.get(k2), "searches": written_plans[k2]} for k2 in written_plans
+                              if k2 != tkey and any(t.get("thread") == k2 for t in tasks[j:])]
                     if asked:
-                        thing, plan, text, tm = plan_thread(srv, asked, st)
+                        thing, plan, text, tm = plan_thread(srv, asked, st, others)
                         plans[tkey] = split_thread_plan(visits, plan, thing, planned=sum(v["n"] for v in asked))
                     else:
-                        plans[tkey], text, tm = write_thread_plan(srv, visits, st)
+                        plans[tkey], text, tm = write_thread_plan(srv, visits, st, others)
+                    written_plans[tkey], written_things[tkey] = list(tm.get("plan") or []), tm.get("thing")
                     raws.append({"thread": tkey, "raw": text, "scores": tm.get("scores") or {}, "thing": tm.get("thing"), "planned": tm.get("planned"),
                                  "searches": sum(int(v.get("n") or 1) for v in (asked or visits)), **({"app": True} if asked else {}),
                                  "first": tm.get("first"), "more": tm.get("more") or [],

@@ -374,18 +374,18 @@ class WriterTest(unittest.TestCase):
         # Round 68 (THREADS v3): one call writes a thread's plan at its first visit.
         terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 1.0, "question": 0.03}
         visit = lambda i, n=1: {"id": i, "persona": "Grace, 21, early career", "interest": "Smartphones", "n": n, "month": f"2026-0{1 + i // 3}",  # noqa: E731
-                                "thread": "thread 1: Smartphones", "stage": "thread", "tail": True, **({"names_read_before": ["Pixel 9a"]} if i == 2 else {})}
+                                "thread": "thread 1: Smartphones", "stage": "thread", "tail": True, **({"names_read_before": ["Kobo Clara"]} if i == 2 else {})}
         tasks = [{"id": 1, "persona": "Grace, 21, early career", "interest": "Cooking", "n": 1}, visit(2), visit(3, 2), {"id": 4, "persona": "Grace, 21, early career", "interest": "Cooking", "n": 1}, visit(5), visit(6), visit(7)]
         system, user, n = writer.thread_plan_prompt([t for t in tasks if t.get("stage")], terse)
         self.assertEqual(n, 6)
-        self.assertIn("Pixel 9a", user)
+        self.assertIn("Kobo Clara", user)
         self.assertIn("5 times, from January 2026 to March 2026", user)
         self.assertIn("1.4 words", system)
         # Sites, the example's own searches, repeats past a fifth (freeze v4) and a second question are dropped.
-        text = json.dumps({"thing": "pixel 9a", "searches": ["pixel 9a", "pixel 9a case", "espresso reddit", "pixel 9a", "how to reset pixel 9a",
-                                                             "pixel 9a", "pixel.com/help", "pixel 9a", "how do i update pixel 9a", "r/googlepixel"]})
-        self.assertEqual(writer.parse_thread_plan(text, n), ("pixel 9a", ["pixel 9a", "pixel 9a case", "pixel 9a", "how to reset pixel 9a"]))
-        self.assertEqual(writer.parse_thread_plan('{"thing": "pixel 9a", "searches": ["pixel 9a", "pixel 9a ca', n), ("pixel 9a", ["pixel 9a"]))  # cut off
+        text = json.dumps({"thing": "kobo clara", "searches": ["kobo clara", "kobo clara case", "espresso reddit", "kobo clara", "how to reset kobo clara",
+                                                             "kobo clara", "pixel.com/help", "kobo clara", "how do i update kobo clara", "r/googlepixel"]})
+        self.assertEqual(writer.parse_thread_plan(text, n), ("kobo clara", ["kobo clara", "kobo clara case", "kobo clara", "how to reset kobo clara"]))
+        self.assertEqual(writer.parse_thread_plan('{"thing": "kobo clara", "searches": ["kobo clara", "kobo clara ca', n), ("kobo clara", ["kobo clara"]))  # cut off
         # Freeze v2: a search other than the thing comes back at most once (no loops).
         loop = json.dumps({"thing": "eufy cam", "searches": ["eufy cam", "eufy app", "eufy app", "eufy app", "eufy cam", "eufy app login", "eufy app login"]})
         self.assertEqual(writer.parse_thread_plan(loop, 9)[1], ["eufy cam", "eufy app", "eufy cam", "eufy app login"])
@@ -405,8 +405,8 @@ class WriterTest(unittest.TestCase):
                          ["kia ev6 2024", "ev6 2024 floor mats"])
         visits = [t for t in tasks if t.get("stage")]
         # Freeze v4: a plan that runs short is spread evenly over all the visits.
-        self.assertEqual(writer.split_thread_plan(visits, ["pixel 9a", "pixel 9a case"], "pixel 9a"),
-                         {2: [], 3: ["pixel 9a"], 5: [], 6: ["pixel 9a case"], 7: []})
+        self.assertEqual(writer.split_thread_plan(visits, ["kobo clara", "kobo clara case"], "kobo clara"),
+                         {2: [], 3: ["kobo clara"], 5: [], 6: ["kobo clara case"], 7: []})
         # A full plan: each visit takes its own number of searches.
         self.assertEqual(writer.split_thread_plan(visits, ["a", "b", "c", "d", "e", "f"], "a"), {2: ["a"], 3: ["b", "c"], 5: ["d"], 6: ["e"], 7: ["f"]})
         d = Path(self.tmp.name)
@@ -429,7 +429,7 @@ class WriterTest(unittest.TestCase):
 
             def chat(self, system, user, schema, max_tokens=200, temperature=None):
                 calls.append(schema)
-                return json.dumps({"thing": "pixel 9a", "searches": ["pixel 9a", "pixel 9a case", "pixel 9a", "pixel 9a update", "googlepixel reddit", "pixel 9a"]}), {}
+                return json.dumps({"thing": "kobo clara", "searches": ["kobo clara", "kobo clara case", "kobo clara", "kobo clara update", "kobo reddit", "kobo clara"]}), {}
 
             def usage(self):
                 return {}
@@ -441,10 +441,10 @@ class WriterTest(unittest.TestCase):
             res = writer.bench("m", d / "sk.jsonl", d / "new.jsonl", terse, log=lambda *_: None, reuse=d / "old.jsonl")
         rows = {r["id"]: r["queries"] for r in (json.loads(l) for l in (d / "new.jsonl").read_text().splitlines())}
         self.assertEqual([c["properties"]["searches"]["minItems"] for c in calls], [6, 1])  # 5 kept, one more asked for, nothing new
-        self.assertEqual(rows, {1: ["pasta 1"], 2: ["pixel 9a"], 3: ["pixel 9a case", "pixel 9a"], 4: ["pasta 4"], 5: [], 6: ["pixel 9a update"], 7: ["googlepixel reddit"]})
+        self.assertEqual(rows, {1: ["pasta 1"], 2: ["kobo clara"], 3: ["kobo clara case", "kobo clara"], 4: ["pasta 4"], 5: [], 6: ["kobo clara update"], 7: ["kobo reddit"]})
         self.assertEqual((res["reused_sessions"], res["short_sessions"]), (2, 1))
         raws = [json.loads(l) for l in (d / "new.raw.jsonl").read_text().splitlines()]
-        self.assertEqual([r["thing"] for r in raws if "thing" in r], ["pixel 9a"])
+        self.assertEqual([r["thing"] for r in raws if "thing" in r], ["kobo clara"])
         # A saved plan replays with no model (bench --replay), through today's selection.
         with mock.patch.object(writer, "load_manifest", return_value=manifest), mock.patch.object(writer, "_battery_watts", return_value=None), \
                 mock.patch.object(writer, "ensure_runtime", side_effect=AssertionError("no runtime")), mock.patch.dict(writer.WRITER, {"threadPlans": True}):
@@ -456,10 +456,10 @@ class WriterTest(unittest.TestCase):
         terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 1.0, "question": 0.03}
         visits = [{"id": i, "persona": "Grace, 21, early career", "interest": "Smartphones", "n": 1, "month": "2026-01",
                    "thread": "thread 1: Smartphones", "stage": "thread", "tail": True} for i in range(1, 13)]
-        answers = [json.dumps({"thing": "pixel 9a", "searches": ["pixel 9a"] * 12}),
-                   json.dumps({"thing": "pixel 9a", "searches": ["pixel 9a case", "pixel 9a", "pixel buds pro", "how to reset pixel 9a",
-                                                                "googlepixel reddit", "pixel 9a case", "pixel 9a screen protector"]}),
-                   json.dumps({"thing": "pixel 9a", "searches": ["pixel 9a case", "pixel 9a case"]})]
+        answers = [json.dumps({"thing": "kobo clara", "searches": ["kobo clara"] * 12}),
+                   json.dumps({"thing": "kobo clara", "searches": ["kobo clara case", "kobo clara", "kobo sleepcover", "how to reset kobo clara",
+                                                                "kobo reddit", "kobo clara case", "kobo clara screen protector"]}),
+                   json.dumps({"thing": "kobo clara", "searches": ["kobo clara case", "kobo clara case"]})]
         calls = []
 
         class FakeServer:
@@ -470,15 +470,15 @@ class WriterTest(unittest.TestCase):
                 return answers[len(calls) - 1], {}
 
         out, text, tm = writer.write_thread_plan(FakeServer(), visits, terse)
-        self.assertEqual([c[1] for c in calls], [12, 10, 5])
+        self.assertEqual([c[1] for c in calls], [12, 10, 7])  # freeze v6: the aspect cap keeps 5 of the 7, so a second continuation asks for 7
         self.assertIn("Write 12 searches in order", calls[0][0])
-        self.assertIn("so far, in order: pixel 9a.", calls[1][0])
+        self.assertIn("so far, in order: kobo clara.", calls[1][0])
         self.assertIn("Write their next 10 searches, in order, later on: new searches, none of the ones above again", calls[1][0])
         self.assertNotIn("Write 12 searches", calls[1][0])
-        self.assertEqual((tm["first"], tm["planned"]), (1, 7))
-        # Freeze v4: the 7 searches are spread over the 12 visits, in order, to the thread's end (the same case as tests/threads.test.mjs).
-        self.assertEqual([out[i] for i in range(1, 13)], [["pixel 9a"], [], ["pixel 9a case"], [], ["pixel 9a"], ["pixel buds pro"], [], ["how to reset pixel 9a"], [],
-                                                         ["googlepixel reddit"], [], ["pixel 9a screen protector"]])
+        self.assertEqual((tm["first"], tm["planned"]), (1, 5))
+        # Freeze v4: a short plan is spread over the 12 visits, in order, to the thread's end (freeze v6 keeps 5 of these searches).
+        self.assertEqual([out[i] for i in range(1, 13)], [[], ["kobo clara"], [], ["kobo clara case"], [], ["kobo clara"], [], [], ["kobo sleepcover"], [],
+                                                         ["how to reset kobo clara"], []])
         # Saved with its continuations, the plan replays with no model.
         raw = Path(self.tmp.name) / "plan.raw.jsonl"
         raw.write_text(json.dumps({"thread": "thread 1: Smartphones", "raw": text, "more": tm["more"], "more_scores": tm["more_scores"]}) + "\n")
@@ -491,12 +491,75 @@ class WriterTest(unittest.TestCase):
         srv.next_task(("thread", "thread 1: Smartphones"))
         self.assertEqual(writer.write_thread_plan(srv, visits, terse)[2]["planned"], 1)
 
+    def test_freeze_v6_breaks_the_name_template_and_never_picks_a_main_device(self) -> None:
+        # Rounds 80-81: "full model name + one word" on nearly every line, and a thread on the person's own computer, gave threads away.
+        self.assertEqual(writer.thing_alias("garmin epix gen 2", ["garmin epix gen 2", "epix gen 2 band", "epix gen 2", "garmin connect"]), "epix gen 2")
+        self.assertIsNone(writer.thing_alias("macbook pro m2", ["macbook pro m2", "macbook pro m2 case"]))
+        self.assertIsNone(writer.thing_alias("neovim", ["neovim", "lazyvim"]))
+        # The whole name with other words on at most one line in three; then the model's own shorter name.
+        plan = writer.keep_plan(["garmin epix gen 2", "garmin epix gen 2 band", "garmin epix gen 2 solar", "garmin epix gen 2 maps", "epix gen 2",
+                                 "garmin connect", "garmin epix gen 2 sleep"], 12, "garmin epix gen 2")
+        self.assertEqual(plan, ["garmin epix gen 2", "garmin epix gen 2 band", "garmin epix gen 2 solar", "epix gen 2 maps", "epix gen 2",
+                                "garmin connect", "garmin epix gen 2 sleep"])
+        # With no shorter name, a line past the cap is dropped.
+        self.assertEqual(writer.keep_plan(["macbook pro m2", "macbook pro m2 case", "macbook pro m2 stand", "macbook pro m2 dock", "macbook pro m2 charger",
+                                           "magic mouse"], 12, "macbook pro m2"), ["macbook pro m2", "macbook pro m2 case", "macbook pro m2 stand", "magic mouse"])
+        # "Thing + word" lines stay under 40% of the plan, each word new to the account's other live threads.
+        many = ["quest 3", "quest 3 case", "quest 3 strap", "quest 3 battery", "beat saber", "quest 3 lens", "quest 3 charger", "sidequest", "quest 3 wifi"]
+        self.assertEqual(writer.keep_plan(many, 12, "quest 3"), ["quest 3", "quest 3 case", "quest 3 strap", "beat saber", "quest 3 lens", "sidequest"])
+        others = [{"thing": "kobo clara", "searches": ["kobo clara", "kobo clara case", "kobo strap"]}]
+        self.assertEqual(writer.taken_aspects(others), {frozenset({"case"}), frozenset({"strap"})})
+        self.assertEqual(writer.keep_plan(many, 12, "quest 3", others), ["quest 3", "quest 3 battery", "beat saber", "quest 3 lens", "quest 3 charger", "sidequest"])
+        self.assertIn("never their phone or computer", writer.PROMPT_THREAD_PLAN)
+        for name in ("macbook pro m2", "iPhone 15", "pixel 8a", "galaxy s24 ultra", "thinkpad x1 carbon", "apple watch series 9", "dell xps 13"):
+            self.assertTrue(writer.MAIN_DEVICE.search(name), name)
+        for name in ("garmin epix gen 2", "kindle paperwhite", "pixel buds pro", "meta quest 3", "neovim", "ipad air", "sony wh-1000xm5"):
+            self.assertFalse(writer.MAIN_DEVICE.search(name), name)
+        # A main device is asked for again like an invented thing; with none left the thread gets no plan.
+        visits = [{"id": i, "persona": "Grace, 21, early career", "interest": "Home office", "n": 1, "month": "2026-01"} for i in range(1, 4)]
+        answers = [json.dumps({"thing": "macbook pro m2", "searches": ["macbook pro m2", "macbook pro m2 dock"]}),
+                   json.dumps({"thing": "neovim", "searches": ["neovim", "lazyvim", "telescope nvim"]})]
+
+        class FakeServer:
+            last_scores: dict = {}
+
+            def __init__(self, answers) -> None:
+                self.answers, self.n = answers, 0
+
+            def chat(self, system, user, schema, max_tokens=200, temperature=None):
+                self.n += 1
+                return self.answers[min(self.n, len(self.answers)) - 1], {}
+
+        thing, plan, _, tm = writer.plan_thread(FakeServer(answers), visits, None)
+        self.assertEqual((thing, plan, tm["chosen"]), ("neovim", ["neovim", "lazyvim", "telescope nvim"], 1))
+        thing, plan, _, tm = writer.plan_thread(FakeServer(answers[:1]), visits, None)
+        self.assertEqual((thing, plan, len(tm["tries"])), (None, [], writer.THREAD_THING_TRIES - 1))
+        # The app: other threads come with the request, and plans written earlier in the same request count too.
+        seen = []
+
+        class Recorder(FakeServer):
+            def chat(self, system, user, schema, max_tokens=200, temperature=None):
+                seen.append(user)
+                return super().chat(system, user, schema, max_tokens, temperature)
+
+        reqs = [{"id": "a", "key": "thread|t1", "thread": "t1", "persona": "Mo, 40", "interest": "VR", "visits": [{"n": 4, "month": "2026-01"}],
+                 "others": [{"thing": "kobo clara", "searches": ["kobo clara case", 3, "x" * 200]}, "junk"]},
+                {"id": "b", "key": "thread|t2", "thread": "t2", "persona": "Mo, 40", "interest": "Drones", "visits": [{"n": 4, "month": "2026-01"}]}]
+        self.assertEqual(writer.app_thread_others(reqs[0]), [{"thing": "kobo clara", "searches": ["kobo clara case"]}])
+        calls = []
+        real = writer.plan_thread
+        with mock.patch.object(writer, "plan_thread", side_effect=lambda srv, v, st, others=None: calls.append(others) or real(srv, v, st, others)):
+            out = writer.write_thread_plans(Recorder([json.dumps({"thing": "dji mini 4 pro", "searches": ["dji mini 4 pro", "dji fly app"]})]), reqs, None)
+        self.assertEqual([o["thing"] for o in out], ["dji mini 4 pro", "dji mini 4 pro"])
+        self.assertEqual(calls[0], [{"thing": "kobo clara", "searches": ["kobo clara case"]}])
+        self.assertEqual(calls[1], [{"thing": "dji mini 4 pro", "searches": ["dji mini 4 pro", "dji fly app"]}])
+
     def test_product_path_writes_the_plan_the_app_asks_for(self) -> None:
         # Before ship (bench --thread-tasks): the plan comes from the app's own request (the visits it expects,
         # no names read yet) and is handed out over the visits that came, as the extension's takeVisit does.
         terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 1.0, "question": 0.03}
         visit = lambda i, n=1: {"id": i, "persona": "Grace, 21, early career", "interest": "Smartphones", "n": n, "month": "2026-02",  # noqa: E731
-                                "thread": "thread 1: Smartphones", "stage": "thread", "tail": True, **({"names_read_before": ["Pixel 9a"]} if i == 2 else {})}
+                                "thread": "thread 1: Smartphones", "stage": "thread", "tail": True, **({"names_read_before": ["Kobo Clara"]} if i == 2 else {})}
         tasks = [{"id": 1, "persona": "Grace, 21, early career", "interest": "Cooking", "n": 1}, visit(2), visit(3, 2), visit(4)]
         asked = {"id": "x1", "key": "thread|thread 1: Smartphones", "thread": "thread 1: Smartphones", "persona": "Mo, 40, mid career",
                  "interest": "Smartphones", "names_read_before": [], "visits": [{"n": 2, "month": "2026-01"}] * 4}
@@ -521,7 +584,7 @@ class WriterTest(unittest.TestCase):
 
             def chat(self, system, user, schema, max_tokens=200, temperature=None):
                 users.append((user, schema["properties"]["searches"]["minItems"]))
-                return json.dumps({"thing": "pixel 9a", "searches": ["pixel 9a", "pixel buds pro", "googlepixel reddit", "pixel 9a case"]}), {}
+                return json.dumps({"thing": "kobo clara", "searches": ["kobo clara", "kobo sleepcover", "kobo reddit", "kobo clara case"]}), {}
 
             def usage(self):
                 return {}
@@ -533,10 +596,10 @@ class WriterTest(unittest.TestCase):
             res = writer.bench("m", d / "sk.jsonl", d / "new.jsonl", terse, log=lambda *_: None, reuse=d / "old.jsonl", thread_tasks=d / "tt.jsonl")
         self.assertEqual(users[0][1], 8)  # sized on the 4 expected visits of 2, not the 3 that came
         self.assertIn("40, mid career", users[0][0])  # the request's persona, not the first visit's
-        self.assertNotIn("Pixel 9a", users[0][0])  # the app has read no names when it asks
+        self.assertNotIn("Kobo Clara", users[0][0])  # the app has read no names when it asks
         rows = {r["id"]: r["queries"] for r in (json.loads(l) for l in (d / "new.jsonl").read_text().splitlines())}
         # 5 searches for 8 planned (the continuation adds one repeat of the thing): each visit takes its share (threads.js visitShare).
-        self.assertEqual(rows, {1: ["pasta 1"], 2: ["pixel 9a"], 3: ["pixel buds pro"], 4: ["googlepixel reddit"]})
+        self.assertEqual(rows, {1: ["pasta 1"], 2: ["kobo clara"], 3: ["kobo sleepcover"], 4: ["kobo reddit"]})
         self.assertEqual(res["app_plans_missing"], 0)
         raws = [json.loads(l) for l in (d / "new.raw.jsonl").read_text().splitlines()]
         self.assertEqual([(r.get("app"), r["searches"]) for r in raws if "thing" in r], [(True, 8)])

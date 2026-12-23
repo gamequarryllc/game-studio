@@ -147,6 +147,12 @@ test('app threads: plans are asked for once, sized to the visits ahead, and land
   assert.equal(dueThread([withPlan], now), null);
   assert.equal(dueThread([withPlan], now + 10 * DAY), withPlan);
   assert.deepEqual(threadPlanTasks([withPlan], 'Grace, 21, early career', makeRng(2), now), []);
+  // Freeze v6: the request carries the account's other planned threads, so a follow-up word is not used twice.
+  const fresh = { ...th, root: 'thread 2: Drones', plan: undefined };
+  const [t2] = threadPlanTasks([withPlan, fresh], 'Grace, 21, early career', makeRng(2), now);
+  assert.equal(t2.key, 'thread|thread 2: Drones');
+  assert.deepEqual(t2.others, [{ thing: 'dji mini 4 pro', searches: ['dji mini 4 pro', 'dji fly app', 'dji mini 4 pro'] }]);
+  assert.deepEqual(task.others, []);
 });
 
 test('app threads: a due thread takes the sitting with its next searches and leaves the persona as it was', async () => {

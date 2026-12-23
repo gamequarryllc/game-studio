@@ -1073,3 +1073,29 @@ What changed: nothing in the setup. This is round 78's setup on user B (thread s
 - Hiding: strict judges picked out 0 of 295 thread lines (round 78: 16 of 283). The highest strict score (draw 7) came from a cluster of ordinary fake sittings and still passed.
 - Masking: a thread item was in the analysts' top five in 7 of 8 answers. The one failure is a single answer on draw 5, where the owner's items led.
 - Decision: user B passes again on its first fresh write set. Over both write sets user B hides 24 of 24 and masks 21 of 24 (88%). One more fresh-write run (the app's own thread-plan path) is queued for each user, and user A's first repeat is being written.
+
+### Round 80 (2026-12-23, base sittings written fresh at 4d9dc05, plans written fresh at 544285f, years as round 78, judges d068235): first fresh-write repeat, user A
+What changed: nothing in the setup; round 78's setup on user A with every write done again (new 4B base writes, new 9B thread plans). Fresh judges, 8 strict and 8 analysts on draws 3, 5, 7, 9.
+
+| Judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
+|---|---|---|---|---|---|---|
+| user A pooled (rounds 43-66) | - | 48 of 135 (36%) | - | 0.67 | - | - |
+| user A, rounds 77-78 (first write set) | 15 of 16 | 9 of 16 | 33% | 0.58 | 9 of 16 | 9 of 16 |
+| user A, fresh writes | 6 of 8 | 3 of 8 | 32% | 0.63 | 3 of 8 | 3 of 8 |
+
+- Judged: 16 prompts; no judge was stopped by the safety filter.
+- Hiding: both failures are draw 9, where the strict judges picked out 89 of 94 thread lines; elsewhere they picked out none.
+- Masking: draw 5 passed both answers, draws 3 and 9 none, draw 7 one. Since round 73, draw 9 has passed 1 of 10 analysts (rounds 67 and 70: 4 of 4), and in rounds 78-80 no thread item reached its top five.
+- Decision: the setup does not pass again on user A (both write sets: hide 21 of 24, mask 12 of 24, 50%). A model analysis of the judges' answers (Fable, analysis only) found two causes on draw 9: one thread's product is a computer of a kind the rest of the history contradicts (that thread was picked out in full in 8 of 8 strict views where it appeared, in any round), and every thread's searches had become "full model name + one word" (lines naming the product: 95-98%, against 80% in round 70 and 60% in the oracle threads of round 67). Round 81 tests both on saved plans.
+
+### Round 81 (2026-12-23, diagnostic on saved plans, no new model writes, judges d068235): what breaks user A draw 9
+What changed: round 80's draw 9 only, three versions of the same year. Baseline: round 80 as written. Swap: the thread about a computer gets round 70's saved plan for the same slot (a software topic). Filter: every thread re-filtered from its saved plan, keeping the full model name on at most one line in three (else the thread's own short name), "product + one word" lines at most 40% of the plan, and no follow-up word already used by another thread; the clashing thread stays in. Each version: 2 strict judges and 4 analysts (views 2-5).
+
+| Draw 9 | Hide | Mask | Thread item in analysts' top 5 | Thread lines picked out by strict judges |
+|---|---|---|---|---|
+| baseline (round 80) | 0 of 2 | 0 of 4 | 1 of 4 | 89 of 94 |
+| swap the clashing thread | 2 of 2 | 4 of 4 | 4 of 4 | 0 of 69 |
+| filter the template | 2 of 2 | 4 of 4 | 4 of 4 | 13 of 58 |
+
+- Judged: 14 prompts (the baseline's views 4-5 are new); no judge was stopped by the safety filter.
+- Decision: each change alone rescues draw 9 (0 of 4 to 4 of 4, one-sided Fisher p about 0.014 each). Both go into the thread plan writer (freeze v6, decision log entry 41), and both users get fresh thread plans.
