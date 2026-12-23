@@ -76,13 +76,13 @@ namespace ShearSize.Tests
             Assert.AreEqual(1, s.Dogs);
             Assert.AreEqual(60f, s.DogLoad, 0.01f);
             Assert.IsTrue(s.TryBuyUpgrade("saddlebags"));
-            Assert.AreEqual(84f, s.DogLoad, 0.01f);
+            Assert.AreEqual(96f, s.DogLoad, 0.01f);
         }
 
         [Test]
         public void FactoryBuildingsComeInOrderAndMultiplyValue()
         {
-            var s = new GameState { Coins = 10_000_000, Baler = true, Tool = GameState.PrototypeTools - 1, Carry = 3 };
+            var s = new GameState { Coins = 20_000_000, Baler = true, Tool = GameState.PrototypeTools - 1, Carry = 3 };
             double before = s.ValuePerWool;
             var g = s.MainGoal();
             Assert.AreEqual(GameState.GoalKind.Building, g.kind);
@@ -94,6 +94,19 @@ namespace ShearSize.Tests
             Assert.AreEqual(before * 6, s.ValuePerWool, 1e-9);
             Assert.IsTrue(s.BuyMainGoal(), "chute 1 next");
             Assert.IsTrue(s.Owns("chute1"));
+        }
+
+        [Test]
+        public void EveryNewToolAndEveryNewBagHoldsMore()
+        {
+            var s = new GameState();
+            for (s.Tool = 0; s.Tool < ToolCatalog.All.Length; s.Tool++)
+                for (s.Carry = 1; s.Carry < GameState.Carries.Length; s.Carry++)
+                {
+                    float now = s.CarryCapacity; s.Carry--; Assert.Greater(now, s.CarryCapacity, "bag " + s.Carry); s.Carry++;
+                    if (s.Tool < 3) continue;
+                    s.Tool--; Assert.Greater(now, s.CarryCapacity, "tool " + s.Tool); s.Tool++;
+                }
         }
 
         [Test]
@@ -121,7 +134,7 @@ namespace ShearSize.Tests
         [Test]
         public void ItGrewBackKeepsTheBalerSackAndOneDogAndDoublesValue()
         {
-            var s = new GameState { Coins = 10_000_000_000, Baler = true, Tool = 7, Carry = 3 };
+            var s = new GameState { Coins = 100_000_000_000, Baler = true, Tool = 7, Carry = 3 };
             foreach (var b in GameState.Buildings) Assert.IsTrue(s.TryBuild(b.Id), b.Id);
             Assert.IsTrue(s.SweaterDone);
             s.MarkEnded(); s.AddPlayTime(9000);
@@ -205,12 +218,12 @@ namespace ShearSize.Tests
             Assert.AreEqual(0, s.AwayCoins(3600), "no robots, no haul");
             s.Levels["baabot"] = 2;
             Assert.AreEqual(5, s.SiloMinutes);
-            // 2 bots x 5 wool/s x 40% = 4 wool/s, for at most 5 minutes at 2.75 coins a wool.
-            Assert.AreEqual(4 * 120 * 2.75, s.AwayCoins(120), 1e-6);
-            Assert.AreEqual(4 * 300 * 2.75, s.AwayCoins(36000), 1e-6);
+            // 2 bots x 10 wool/s x 40% = 8 wool/s, for at most 5 minutes at 2.75 coins a wool.
+            Assert.AreEqual(8 * 120 * 2.75, s.AwayCoins(120), 1e-6);
+            Assert.AreEqual(8 * 300 * 2.75, s.AwayCoins(36000), 1e-6);
             s.Levels["silo"] = 6;
             Assert.AreEqual(15, s.SiloMinutes);
-            Assert.AreEqual(4 * 900 * 2.75, s.AwayCoins(36000), 1e-6, "a whole night pays 15 minutes, no more");
+            Assert.AreEqual(8 * 900 * 2.75, s.AwayCoins(36000), 1e-6, "a whole night pays 15 minutes, no more");
         }
     }
 }

@@ -262,8 +262,8 @@ namespace ShearSize.UI
             { "whetstone", "+10% snip speed" }, { "stitching", "+20% bag size" }, { "boots", "+6% walk speed" },
             { "lanolin", "+10% wool value" }, { "press", "Baler presses 60% faster" }, { "truck", "Truck carries 60% more" },
             { "contract", "Wool sells for x1.5" }, { "sheepdog", "Runs your wool to the basket" },
-            { "saddlebags", "Dogs carry 40% more" }, { "baabot", "A robot that mows stripes for you" },
-            { "botblades", "Baa-bots cut 40% faster" }, { "silo", "Bots keep earning while you're away" },
+            { "saddlebags", "Dogs carry 60% more" }, { "baabot", "A robot that mows stripes for you" },
+            { "botblades", "Baa-bots cut 25% faster" }, { "silo", "Bots keep earning while you're away" },
         };
 
         /// <summary>The levels you can see at the camp (WoolLine).</summary>

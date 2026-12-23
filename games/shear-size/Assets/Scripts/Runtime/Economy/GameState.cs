@@ -39,7 +39,7 @@ namespace ShearSize.Economy
         public static readonly CarryDef[] Carries =
         {
             new CarryDef("Pockets", 0, 5), new CarryDef("Sack", 30, 25),
-            new CarryDef("Backpack", 1_200, 120), new CarryDef("Wheelbarrow", 150_000, 600),
+            new CarryDef("Backpack", 1_200, 120), new CarryDef("Wheelbarrow", 150_000, 2_000),
         };
 
         public static readonly UpgradeDef[] Upgrades =
@@ -53,8 +53,8 @@ namespace ShearSize.Economy
             new UpgradeDef("contract", "Buyer contract", 3_000, 25, 4, "baler"),
             new UpgradeDef("sheepdog", "Sheepdog", 2_500, 4, 4, "shears"),
             new UpgradeDef("saddlebags", "Saddlebags", 2_000, 2.0, 10, "dog"),
-            new UpgradeDef("baabot", "Baa-bot", 30_000, 2.6, 12, "clippers"),
-            new UpgradeDef("botblades", "Baa-bot blades", 25_000, 2.4, 10, "bot"),
+            new UpgradeDef("baabot", "Baa-bot", 30_000, 3.0, 12, "clippers"),
+            new UpgradeDef("botblades", "Baa-bot blades", 60_000, 3.0, 10, "bot"),
             new UpgradeDef("silo", "Silo", 25_000, 6, 6, "bot"),
         };
 
@@ -62,17 +62,17 @@ namespace ShearSize.Economy
         {
             new BuildingDef("chute1", "Chute 1", 100_000),
             new BuildingDef("carding", "Carding shed", 300_000, 2),
-            new BuildingDef("chute2", "Chute 2", 1_500_000, 1, "chute1"),
-            new BuildingDef("spinning", "Spinning mill", 2_000_000, 3, "carding"),
-            new BuildingDef("chute3", "Chute 3", 15_000_000, 1, "chute2"),
-            new BuildingDef("loom", "Loom hall", 25_000_000, 3, "spinning"),
-            new BuildingDef("knitting", "Knitting works", 150_000_000, 4, "loom"),
-            new BuildingDef("sweater_back", "Sweater: back", 400_000_000, 1, "knitting"),
-            new BuildingDef("chute4", "Chute 4", 600_000_000, 1, "chute3"),
-            new BuildingDef("sweater_front", "Sweater: front", 800_000_000, 1, "sweater_back"),
-            new BuildingDef("sweater_left", "Sweater: left sleeve", 1_200_000_000, 1, "sweater_front"),
-            new BuildingDef("sweater_right", "Sweater: right sleeve", 1_600_000_000, 1, "sweater_left"),
-            new BuildingDef("sweater_collar", "Sweater: collar and cuffs", 2_000_000_000, 1, "sweater_right"),
+            new BuildingDef("chute2", "Chute 2", 5_000_000, 1, "chute1"),
+            new BuildingDef("spinning", "Spinning mill", 10_000_000, 3, "carding"),
+            new BuildingDef("chute3", "Chute 3", 70_000_000, 1, "chute2"),
+            new BuildingDef("loom", "Loom hall", 150_000_000, 3, "spinning"),
+            new BuildingDef("knitting", "Knitting works", 600_000_000, 4, "loom"),
+            new BuildingDef("sweater_back", "Sweater: back", 1_300_000_000, 1, "knitting"),
+            new BuildingDef("chute4", "Chute 4", 1_700_000_000, 1, "chute3"),
+            new BuildingDef("sweater_front", "Sweater: front", 1_900_000_000, 1, "sweater_back"),
+            new BuildingDef("sweater_left", "Sweater: left sleeve", 2_500_000_000, 1, "sweater_front"),
+            new BuildingDef("sweater_right", "Sweater: right sleeve", 3_100_000_000, 1, "sweater_left"),
+            new BuildingDef("sweater_collar", "Sweater: collar and cuffs", 3_700_000_000, 1, "sweater_right"),
         };
 
         /// <summary>Buildings are kept as levels named "b:id", so saves need no new field.</summary>
@@ -99,8 +99,10 @@ namespace ShearSize.Economy
         /// <summary>Minutes of robot output the silo holds while you are away (none without a bot).</summary>
         public int SiloMinutes => Level("baabot") == 0 ? 0 : SiloSteps[Math.Min(Level("silo"), SiloSteps.Length - 1)];
         /// <summary>Each level of blades: +40% (30% until the late game was sped up).</summary>
-        public const double BladesStep = 1.4;
-        public double BotWoolPerSecond => Level("baabot") * 5.0 * Math.Pow(BladesStep, Level("botblades")) * GoldenCutMultiplier;
+        public const double BladesStep = 1.25;
+        /// <summary>Wool a second from one Baa-bot with its first blades.</summary>
+        public const double BotWool = 10;
+        public double BotWoolPerSecond => Level("baabot") * BotWool * Math.Pow(BladesStep, Level("botblades")) * GoldenCutMultiplier;
         /// <summary>Robots keep working at 40% while you are away, for up to the silo's minutes.</summary>
         public double AwayWool(double seconds) => BotWoolPerSecond * 0.4 * Math.Min(Math.Max(0, seconds), SiloMinutes * 60.0);
         /// <summary>Priced without the Market day and licence boost, as it always was on a cold start.</summary>
@@ -232,14 +234,14 @@ namespace ShearSize.Economy
         public int Level(string id) => Levels.TryGetValue(id, out var l) ? l : 0;
 
         public float CutRateMultiplier => (1f + 0.10f * Level("whetstone")) * GoldenCutMultiplier;
-        // The ride-on and the combine carry their own hopper, used when it beats the bag.
-        public float CarryCapacity => Math.Max(Carries[Carry].Capacity, ToolCatalog.All[Tool].Hopper) * (1f + 0.20f * Level("stitching"));
+        // Clippers and up have a hopper of their own, on top of the bag: a new bag and a new tool both always hold more.
+        public float CarryCapacity => (Carries[Carry].Capacity + ToolCatalog.All[Tool].Hopper) * (1f + 0.20f * Level("stitching"));
         public float WalkMultiplier => 1f + 0.06f * Level("boots");
         public double BoostMultiplier = 1.0; // Market day and the licence (Offers)
         public double ValuePerWool => (Baler ? 2.75 : 1.0) * (1.0 + 0.10 * Level("lanolin")) * Math.Pow(1.5, Level("contract")) * FactoryMultiplier * GoldenMultiplier * BoostMultiplier;
         /// <summary>Sheepdogs (economy spec 4, helpers) and what each carries.</summary>
         public int Dogs => Level("sheepdog");
-        public float DogLoad => 60f * (float)Math.Pow(1.4, Level("saddlebags"));
+        public float DogLoad => 60f * (float)Math.Pow(1.6, Level("saddlebags"));
         public static readonly string[] ContractNames = { "Market stall", "Wool shop", "Department store", "Fashion house" };
         public double PressRate => 8.0 * Math.Pow(1.6, Level("press"));
         public double TruckLoad => 80.0 * Math.Pow(1.6, Level("truck"));

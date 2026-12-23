@@ -159,13 +159,14 @@ namespace ShearSize.UI
             goalFill.type = Image.Type.Filled; goalFill.fillMethod = Image.FillMethod.Horizontal;
 
             // Bottom centre: the bag.
-            bagPanel = Style.Rect("Bag", safe, bc, new Vector2(0, 12 + 17), new Vector2(240, 34));
+            bagPanel = Style.Rect("Bag", safe, bc, new Vector2(0, 12 + 17), new Vector2(278, 34));
             Style.PanelOn(bagPanel);
             Style.IconImage("Icon", bagPanel, new Vector2(0, 0.5f), new Vector2(20, 0), 26, "bag");
             Style.Image("Track", bagPanel, new Vector2(0, 0.5f), new Vector2(38 + 70, 0), new Vector2(140, 12), Style.Pill, new Color(1, 1, 1, 0.14f), true);
             bagFill = Style.Image("Fill", bagPanel, new Vector2(0, 0.5f), new Vector2(38 + 70, 0), new Vector2(140, 12), Style.Pill, Style.Cream, true);
             bagFill.type = Image.Type.Filled; bagFill.fillMethod = Image.FillMethod.Horizontal;
-            bagText = Style.Text("Count", bagPanel, 15, TextAnchor.MiddleRight, new Vector2(1, 0.5f), new Vector2(-10 - 26, 1), new Vector2(52, 20));
+            bagText = Style.Text("Count", bagPanel, 15, TextAnchor.MiddleRight, new Vector2(1, 0.5f), new Vector2(-10 - 42, 1), new Vector2(84, 20));
+            bagText.horizontalOverflow = HorizontalWrapMode.Overflow; // one line, always
             bagShake = bagPanel.gameObject.AddComponent<Style.Pop>(); bagShake.Peak = 1.12f; bagShake.Time = 0.25f;
 
             // Bottom right: the tool in hand.
@@ -291,7 +292,7 @@ namespace ShearSize.UI
             // Bag.
             int carry = Mathf.FloorToInt(Cutter.Carry + 0.001f);
             int cap = Mathf.RoundToInt(Cutter.CarryCap);
-            if (carry != bagShown || cap != capShown) { bagShown = carry; capShown = cap; bagText.text = carry + "/" + cap; }
+            if (carry != bagShown || cap != capShown) { bagShown = carry; capShown = cap; bagText.text = BagCount(carry, cap); }
             bagFill.fillAmount = cap > 0 ? Cutter.Carry / Cutter.CarryCap : 0f;
             bagFill.color = Cutter.Full ? Style.Red : Style.Cream;
             fullFor = Cutter.Full ? fullFor + dt : 0f;
@@ -407,6 +408,10 @@ namespace ShearSize.UI
             shornFill.fillAmount = progress;
             if (wholeKey != shownWholeKey) { shownWholeKey = wholeKey; wholeText.text = "WHOLE SHEEP " + WholePct(wholePct); }
         }
+
+        /// <summary>"1477/2040", and "14.7K/20.4K" once the numbers are long.</summary>
+        public static string BagCount(int carry, int cap) => cap < 10_000 ? carry + "/" + cap : Short(carry) + "/" + Short(cap);
+        static string Short(int v) => v < 1000 ? v.ToString() : v < 100_000 ? (System.Math.Floor(v / 100.0) / 10.0).ToString("0.0") + "K" : v / 1000 + "K";
 
         static string WholePct(double pct) => (pct < 10 ? pct.ToString("F2") : pct.ToString("F1")) + "%";
 

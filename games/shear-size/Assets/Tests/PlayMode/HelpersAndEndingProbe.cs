@@ -102,14 +102,38 @@ namespace ShearSize.Tests
             game.Player.Place(new Vector3(118f, 0f, 75f), 0f, 0f);
             yield return null; yield return null;
 
-            // Out to a full bag, but it is emptied on the way: no trip home with nothing.
-            game.Cutter.Carry = 600f;
+            // A little wool is enough to bring one out. The bag is emptied on the way: it comes all the same,
+            // waits by you, takes the next bite and is off home with it.
+            game.Input.Move = Vector2.zero;
+            game.Player.Place(Basket.Position + new Vector3(14f, 0f, 14f), 0f, 0f);
+            game.Cutter.Carry = 40f;
             yield return Run(1f);
             Assert.AreEqual(1, game.Dogs.Busy);
             game.Cutter.Carry = 0f;
+            yield return Run(5f);
+            Assert.AreEqual(1, game.Dogs.Busy, "it waits"); Assert.AreEqual(0, s.InTransit);
+            game.Cutter.Carry = 50f;
+            yield return Run(2f, () => s.InTransit > 0);
+            Assert.AreEqual(50, s.InTransit); Assert.AreEqual(0f, game.Cutter.Carry, 0.01f);
+            yield return Run(6f, () => s.InTransit == 0);
+            Assert.AreEqual(0, s.InTransit, "home with it");
+
+            // Nothing at all for a while: it goes home and lies down.
+            game.Cutter.Carry = 40f; yield return Run(0.5f); game.Cutter.Carry = 0f;
+            yield return Run(20f, () => game.Dogs.Busy == 0);
+            Assert.AreEqual(0, game.Dogs.Busy);
+
+            // Four dogs come one after another, not in a pack.
+            s.Levels["sheepdog"] = 4; int took = 0; float last = -9f, closest = 99f;
+            System.Action<float> count = w => { took++; if (last > 0f) closest = Mathf.Min(closest, Time.time - last); last = Time.time; };
+            game.Player.Place(new Vector3(118f, 0f, 75f), 0f, 0f);
             yield return null; yield return null;
-            Assert.AreEqual(0, game.Dogs.Busy, "it turns back");
-            Assert.AreEqual(0, s.InTransit);
+            game.Dogs.Took += count; game.Cutter.Carry = 600f;
+            yield return Run(40f, () => took >= 6);
+            game.Dogs.Took -= count;
+            Debug.Log($"[probe] {took} pick-ups by four dogs, the closest two {closest:F1} s apart, {Dogs.Apart((game.Player.Feet - Basket.Position).magnitude, 4):F1} s planned");
+            Assert.GreaterOrEqual(took, 6); Assert.Greater(closest, 0.4f * Dogs.Apart((game.Player.Feet - Basket.Position).magnitude, 4));
+            s.Levels["sheepdog"] = 1; game.Dogs.Clear(); yield return null; yield return null;
 
             // Walking away from it all the time, sprint and all.
             game.Cutter.Carry = 600f;

@@ -9,6 +9,18 @@ namespace ShearSize.Tests
 {
     public class CutterTests
     {
+        // The owner, with a trimmer that held them to 0.4 m/s: "it's just taking forever to get through this thing".
+        [Test]
+        public void ANewStripeToolCutsAtABriskWalkAndLeavesADeepStripe()
+        {
+            for (int i = 3; i < ToolCatalog.All.Length; i++)
+            {
+                var t = ToolCatalog.All[i];
+                float speed = t.RatePerSecond * Wool.WoolField.WoolUnitM3 / (t.WidthMeters * t.BiteMeters);
+                Assert.Greater(speed, 1f, t.Name + " walks at a full bite"); Assert.GreaterOrEqual(t.BiteMeters, 0.35f, t.Name);
+            }
+        }
+
         [Test]
         public void NailScissorsSnipAboutTwiceASecond()
         {

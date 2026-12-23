@@ -37,6 +37,7 @@ namespace ShearSize.Play
             clips["shing"] = Variants(v => Snip(0.35f, 2500f, 9000f, 1.0f, v));
             clips["baa"] = Variants(v => Baa(v));
             clips["whistle"] = Variants(v => Whistle(v));
+            clips["bark"] = Variants(v => Bark(v));
             clips["beep"] = Variants(v => Beep(v));
             clips["honk"] = Variants(v => Honk(v));
             clips["thump"] = Variants(v => Thump(v));
@@ -82,6 +83,31 @@ namespace ShearSize.Play
 
         /// <summary>The shepherd's two-note whistle that sends a dog out.</summary>
         public void PlayWhistle() => Play("whistle", 1f, 0.5f);
+
+        /// <summary>A sheepdog has your wool: one short, friendly bark. Never more than one every four seconds.</summary>
+        public void PlayBark()
+        {
+            if (Time.time - lastBark < 4f) return;
+            lastBark = Time.time; Play("bark", 1f, 0.32f);
+        }
+        float lastBark = -9f;
+
+        /// <summary>A "ruff": a buzzing voice that jumps up and drops, with breath in it, through an opening mouth.</summary>
+        AudioClip Bark(int variant)
+        {
+            const float len = 0.17f; int n = (int)(len * Rate); var d = new float[n]; float ph = 0f, b1 = 0f, v1 = 0f, b2 = 0f, v2 = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate, u = t / len, f = (330f + 28f * variant) * (1f + 0.55f * Mathf.Sin(Mathf.PI * Mathf.Min(1f, u * 1.5f)) - 0.35f * u);
+                ph += f / Rate; ph -= Mathf.Floor(ph);
+                float voice = (1f - 2f * ph) * 0.7f + Noise() * 0.35f;
+                Ring(ref b1, ref v1, voice, Mathf.Lerp(520f, 950f, Mathf.Sin(Mathf.PI * u)), 0.16f); Ring(ref b2, ref v2, voice, 1900f, 0.14f);
+                d[i] = (v1 * 0.7f + v2 * 0.3f) * Mathf.Clamp01(t / 0.008f) * Mathf.Pow(Mathf.Clamp01((len - t) / 0.12f), 1.4f);
+            }
+            float peak = 0.001f; foreach (float s in d) peak = Mathf.Max(peak, Mathf.Abs(s));
+            for (int i = 0; i < n; i++) d[i] *= 0.6f / peak;
+            return Make("bark" + variant, d);
+        }
 
         /// <summary>She bleats, deep and pleased, when a part of her is done.</summary>
         public void PlayBaa() => Play("baa", 1f, 0.6f);

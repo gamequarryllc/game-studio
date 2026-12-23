@@ -67,7 +67,7 @@ namespace ShearSize.Play
         public int Working => bots.FindAll(b => b.Idle >= 0f && b.Idle < HopAfter).Count;
         public float Width => 0.8f + 0.1f * State.Level("botblades");
         public float Bite => 0.15f + 0.05f * State.Level("botblades");
-        public float Rate => 5f * Mathf.Pow((float)GameState.BladesStep, State.Level("botblades")) * State.GoldenCutMultiplier; // GameState.BotWoolPerSecond per bot
+        public float Rate => (float)GameState.BotWool * Mathf.Pow((float)GameState.BladesStep, State.Level("botblades")) * State.GoldenCutMultiplier; // GameState.BotWoolPerSecond per bot
         /// <summary>Driving speed so a bot shears its rate through a full bite: 0.4 m/s to begin with, 1.2 with the best blades.</summary>
         public float Speed => Mathf.Clamp(Rate * WoolField.WoolUnitM3 / (Width * Bite), 0.3f, 1.4f);
 

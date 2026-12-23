@@ -112,10 +112,10 @@ namespace ShearSize.Play
             sinceTarget = HasTarget ? 0f : sinceTarget + Time.deltaTime;
             if (Player != null)
             {
-                // Auto-stoop toward low wool; stand only once nothing has been in reach
+                // Auto-stoop toward low wool (not behind a mower or in a seat); stand only once nothing has been in reach
                 // for 0.4 s and nothing was cut for 0.4 s (so a flickering target doesn't bob).
                 if (HasTarget)
-                    Player.StoopTarget = Mathf.Clamp(Target.y - Player.Feet.y + 0.75f, ToolIndex >= 3 ? 1.35f : 1.0f, PlayerController.EyeHeight);
+                    Player.StoopTarget = Mathf.Clamp(Target.y - Player.Feet.y + 0.75f, ToolIndex >= 5 ? PlayerController.EyeHeight : ToolIndex >= 3 ? 1.35f : 1.0f, PlayerController.EyeHeight);
                 else if (sinceCut > 0.4f && sinceTarget > 0.4f)
                     Player.StoopTarget = PlayerController.EyeHeight;
             }

@@ -87,6 +87,15 @@ namespace ShearSize.Tests
         }
 
         [Test]
+        public void TheBagsCountStaysShort()
+        {
+            Assert.AreEqual("1477/2040", Hud.BagCount(1477, 2040)); // on the owner's phone the last 0 fell off onto a second line
+            Assert.AreEqual("950/20.4K", Hud.BagCount(950, 20400));
+            Assert.AreEqual("14.7K/20.4K", Hud.BagCount(14799, 20400), "never says more than there is");
+            Assert.AreEqual("168K/168K", Hud.BagCount(168000, 168000));
+        }
+
+        [Test]
         public void TextKeysChangeWheneverTheTextDoes()
         {
             var rng = new System.Random(3);
