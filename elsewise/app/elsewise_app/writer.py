@@ -896,14 +896,17 @@ PLAN_SMALL_WORDS = {"the", "and", "for", "how", "with", "you", "your", "can", "d
 # asked for again like an invented thing (MAIN_DEVICE; our list), and with
 # none left the thread gets no plan. (2) The plans had become "full model name
 # + one word" on 95-98% of lines (round 70: 80%, the oracle threads of round
-# 67: 60%), and judges who saw that form swept every thread. Now the full name
-# with other words is kept on at most one line in THREAD_PLAN_FULL_EVERY (else
-# the thread's own shorter name, when the model used one, else dropped),
-# lines naming the thing with other words stay under THREAD_PLAN_ASPECT_SHARE
-# of the plan, and a follow-up word another live thread of the account already
-# used is dropped. Swapping the computer thread or re-filtering the plans this
-# way each took draw 9 from 0 of 4 to 4 of 4 analysts masked (round 81).
-# Numbers ours.
+# 67: 60%), and judges who saw that form swept every thread. Now a name of 2+
+# words is kept whole with other words on at most one in THREAD_PLAN_FULL_EVERY
+# of the searches the model wrote (else the thread's own shorter name, when the
+# model used one, else dropped), lines naming the thing with other words are
+# kept for at most THREAD_PLAN_ASPECT_SHARE of the searches the model wrote, and
+# a follow-up word another live thread of the account already used is dropped.
+# Both caps count every search the model wrote, as round 81's filter did:
+# counting only the kept ones stalled a plan of such lines at about 5 searches
+# (the first VM plans, caught before judging). Swapping the computer thread or
+# re-filtering the plans this way each took draw 9 from 0 of 4 to 4 of 4
+# analysts masked (round 81). Numbers ours.
 THREAD_PLAN_FULL_EVERY = 3
 THREAD_PLAN_ASPECT_SHARE = 0.4
 MAIN_DEVICE = re.compile(r"(?i)\b(?:i ?phone|macbook|imac|mac (?:mini|studio|pro)|pixel \d+\w*|pixel fold|galaxy (?:s|z|a|note) ?\d+\w*|galaxy (?:z )?(?:fold|flip)|oneplus|"
@@ -1005,11 +1008,14 @@ def _plan_items(text: str) -> Tuple[Optional[str], List[Any]]:
         return (strs[0], strs[1:]) if strs else (None, [])
 
 
-def keep_plan(items: List[Any], n: int, own: Optional[str], others: Optional[List[Dict[str, Any]]] = None) -> List[str]:
+def keep_plan(items: List[Any], n: int, own: Optional[str], others: Optional[List[Dict[str, Any]]] = None, dropped: int = 0) -> List[str]:
     """The searches of a plan that are kept, in order (see parse_thread_plan).
     Kept searches pass again unchanged, so a continuation is filtered by
     running this over the kept searches plus the new ones. others: the
-    account's other live threads ({"thing", "searches"}; freeze v6)."""
+    account's other live threads ({"thing", "searches"}; freeze v6).
+    dropped: searches the model wrote earlier that were not kept, so freeze
+    v6's caps count every search the model wrote, as on the first pass
+    (plan_dropped gives the count after a call)."""
     example = set(THREAD_PLAN_EXAMPLE["searches"])
     kept: List[str] = []
     seen: Dict[str, int] = {}
@@ -1018,12 +1024,16 @@ def keep_plan(items: List[Any], n: int, own: Optional[str], others: Optional[Lis
     own_seq = (own or "").split()
     alias = thing_alias(own, items)
     taken = taken_aspects(others)
+    pos = dropped - 1
     for q in items:
         if not isinstance(q, str):
             continue
+        # Freeze v6 (fix before judging): the caps count against every search the model
+        # wrote, not the ones kept, or a plan of "thing + word" lines stalls at about 5.
+        pos += 1
         q = " ".join(q.split())
-        full_line = bool(own_seq) and _words_in(own_seq, q.lower().split()) and len(q.split()) > len(own_seq)
-        if full_line and full >= 1 + len(kept) / THREAD_PLAN_FULL_EVERY:
+        full_line = len(own_seq) > 1 and _words_in(own_seq, q.lower().split()) and len(q.split()) > len(own_seq)
+        if full_line and full >= 1 + pos / THREAD_PLAN_FULL_EVERY:
             # Freeze v6: the whole name with other words on at most one line in THREAD_PLAN_FULL_EVERY.
             if not alias:
                 continue
@@ -1052,7 +1062,7 @@ def keep_plan(items: List[Any], n: int, own: Optional[str], others: Optional[Lis
         aspect = plan_aspect(q, own, alias)
         if aspect is not None and low not in seen:
             # Freeze v6: "thing + word" lines stay under THREAD_PLAN_ASPECT_SHARE of the plan, each word new to the account's live threads.
-            if aspects >= 1 + THREAD_PLAN_ASPECT_SHARE * len(kept) or aspect in taken:
+            if aspects >= 1 + THREAD_PLAN_ASPECT_SHARE * pos or aspect in taken:
                 continue
         if question:
             if asked + 1 > max(1, n // THREAD_PLAN_QUESTIONS):
@@ -1066,6 +1076,11 @@ def keep_plan(items: List[Any], n: int, own: Optional[str], others: Optional[Lis
         if len(kept) == n:
             break
     return kept
+
+
+def plan_dropped(items: List[Any], kept: List[str], dropped: int = 0) -> int:
+    """Searches the model has written for a plan that were not kept, for keep_plan's next call."""
+    return dropped + max(0, sum(1 for q in items if isinstance(q, str)) - len(kept))
 
 
 def parse_thread_plan(text: str, n: int, others: Optional[List[Dict[str, Any]]] = None) -> Tuple[Optional[str], List[str]]:
@@ -1179,6 +1194,7 @@ def plan_thread(server: Any, visits: List[Dict[str, Any]], style: Optional[Dict[
     own = thing.strip().lower() if isinstance(thing, str) else None
     thing = thing.strip() if isinstance(thing, str) and thing.strip() else None
     plan = keep_plan(items, n, own, others)
+    dropped = plan_dropped(items, plan)
     first, more, more_scores = len(plan), [], []
     for _ in range(THREAD_PLAN_MORE):
         m = min(n - len(plan), THREAD_PLAN_PART)
@@ -1188,7 +1204,9 @@ def plan_thread(server: Any, visits: List[Dict[str, Any]], style: Optional[Dict[
         add(tm2)
         more.append(t2)
         more_scores.append(dict(getattr(server, "last_scores", {}) or {}))
-        grown = keep_plan(plan + list(_plan_items(t2)[1]), n, own, others)
+        offered = plan + list(_plan_items(t2)[1])
+        grown = keep_plan(offered, n, own, others, dropped)
+        dropped = plan_dropped(offered, grown, dropped)
         if len(grown) == len(plan):
             break
         plan = grown

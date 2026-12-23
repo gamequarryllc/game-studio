@@ -470,15 +470,15 @@ class WriterTest(unittest.TestCase):
                 return answers[len(calls) - 1], {}
 
         out, text, tm = writer.write_thread_plan(FakeServer(), visits, terse)
-        self.assertEqual([c[1] for c in calls], [12, 10, 7])  # freeze v6: the aspect cap keeps 5 of the 7, so a second continuation asks for 7
+        self.assertEqual([c[1] for c in calls], [12, 10, 5])  # freeze v6's caps count the 11 dropped repeats, so all 7 new searches are kept
         self.assertIn("Write 12 searches in order", calls[0][0])
         self.assertIn("so far, in order: kobo clara.", calls[1][0])
         self.assertIn("Write their next 10 searches, in order, later on: new searches, none of the ones above again", calls[1][0])
         self.assertNotIn("Write 12 searches", calls[1][0])
-        self.assertEqual((tm["first"], tm["planned"]), (1, 5))
-        # Freeze v4: a short plan is spread over the 12 visits, in order, to the thread's end (freeze v6 keeps 5 of these searches).
-        self.assertEqual([out[i] for i in range(1, 13)], [[], ["kobo clara"], [], ["kobo clara case"], [], ["kobo clara"], [], [], ["kobo sleepcover"], [],
-                                                         ["how to reset kobo clara"], []])
+        self.assertEqual((tm["first"], tm["planned"]), (1, 7))
+        # Freeze v4: the 7 searches are spread over the 12 visits, in order, to the thread's end (the same case as tests/threads.test.mjs).
+        self.assertEqual([out[i] for i in range(1, 13)], [["kobo clara"], [], ["kobo clara case"], [], ["kobo clara"], ["kobo sleepcover"], [],
+                                                         ["how to reset kobo clara"], [], ["kobo reddit"], [], ["kobo clara screen protector"]])
         # Saved with its continuations, the plan replays with no model.
         raw = Path(self.tmp.name) / "plan.raw.jsonl"
         raw.write_text(json.dumps({"thread": "thread 1: Smartphones", "raw": text, "more": tm["more"], "more_scores": tm["more_scores"]}) + "\n")
@@ -503,13 +503,23 @@ class WriterTest(unittest.TestCase):
                                 "garmin connect", "garmin epix gen 2 sleep"])
         # With no shorter name, a line past the cap is dropped.
         self.assertEqual(writer.keep_plan(["macbook pro m2", "macbook pro m2 case", "macbook pro m2 stand", "macbook pro m2 dock", "macbook pro m2 charger",
-                                           "magic mouse"], 12, "macbook pro m2"), ["macbook pro m2", "macbook pro m2 case", "macbook pro m2 stand", "magic mouse"])
-        # "Thing + word" lines stay under 40% of the plan, each word new to the account's other live threads.
+                                           "magic mouse"], 12, "macbook pro m2"), ["macbook pro m2", "macbook pro m2 case", "macbook pro m2 stand", "macbook pro m2 charger", "magic mouse"])
+        # The caps count every search the model wrote (the first VM plans stalled at about 5 when they counted kept ones), and a
+        # one-word thing is already its own short name.
+        lines = ["replit"] + [f"replit {w}" for w in ("python", "app", "deploy", "community", "database", "github", "templates", "pricing", "extensions", "teams", "ai")]
+        kept = writer.keep_plan(lines, 40, "replit")
+        self.assertEqual(kept, ["replit", "replit python", "replit app", "replit deploy", "replit github", "replit pricing", "replit ai"])
+        self.assertEqual(writer.plan_dropped(lines, kept), 5)
+        more = kept + [f"replit {w}" for w in ("secrets", "agent", "shell", "docs", "mobile")]
+        grown = writer.keep_plan(more, 40, "replit", None, writer.plan_dropped(lines, kept))
+        self.assertEqual(grown[:len(kept)], kept)
+        self.assertEqual(grown[len(kept):], ["replit secrets", "replit agent", "replit mobile"])
+        # "Thing + word" lines kept for at most about 40% of the searches the model wrote, each word new to the account's other live threads.
         many = ["quest 3", "quest 3 case", "quest 3 strap", "quest 3 battery", "beat saber", "quest 3 lens", "quest 3 charger", "sidequest", "quest 3 wifi"]
-        self.assertEqual(writer.keep_plan(many, 12, "quest 3"), ["quest 3", "quest 3 case", "quest 3 strap", "beat saber", "quest 3 lens", "sidequest"])
+        self.assertEqual(writer.keep_plan(many, 12, "quest 3"), ["quest 3", "quest 3 case", "quest 3 strap", "beat saber", "quest 3 lens", "sidequest", "quest 3 wifi"])
         others = [{"thing": "kobo clara", "searches": ["kobo clara", "kobo clara case", "kobo strap"]}]
         self.assertEqual(writer.taken_aspects(others), {frozenset({"case"}), frozenset({"strap"})})
-        self.assertEqual(writer.keep_plan(many, 12, "quest 3", others), ["quest 3", "quest 3 battery", "beat saber", "quest 3 lens", "quest 3 charger", "sidequest"])
+        self.assertEqual(writer.keep_plan(many, 12, "quest 3", others), ["quest 3", "quest 3 battery", "beat saber", "quest 3 lens", "quest 3 charger", "sidequest", "quest 3 wifi"])
         self.assertIn("never their phone or computer", writer.PROMPT_THREAD_PLAN)
         for name in ("macbook pro m2", "iPhone 15", "pixel 8a", "galaxy s24 ultra", "thinkpad x1 carbon", "apple watch series 9", "dell xps 13"):
             self.assertTrue(writer.MAIN_DEVICE.search(name), name)
