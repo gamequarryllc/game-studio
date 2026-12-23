@@ -569,6 +569,7 @@ namespace ShearSize.World
         }
 
         public static readonly string[] SolidModels = { "Fence", "Ladder", "Trees", "CampTimber", "CampSoft", "CampSacks", "Oak", "Basket", "Hoof", "Head", "Horns" };
+        public static readonly string[] HollowModels = { "Head", "Horns" };
 
         /// <summary>Everything built so far that a person would bump into. Leaves, straw and hair give way.</summary>
         void Solid()
@@ -580,6 +581,9 @@ namespace ShearSize.World
                 Solids.Add(t.gameObject);
                 if (n == "Hoof") Solids.AddWhole(t.GetComponent<MeshFilter>().sharedMesh);
             }
+            // The head and the horns are shells: nobody gets into them.
+            foreach (var n in HollowModels)
+                foreach (var r in transform.Find(n)?.GetComponentsInChildren<Renderer>() ?? new Renderer[0]) Solids.CloseHollows(r.bounds, ShearSize.Play.PlayerController.Radius);
         }
 
         void Player()

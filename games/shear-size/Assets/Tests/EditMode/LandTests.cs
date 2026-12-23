@@ -11,6 +11,8 @@ namespace ShearSize.Tests
     {
         const float R = PlayerController.Radius;
 
+        int hollows;
+
         [OneTimeSetUp]
         public void Build()
         {
@@ -27,6 +29,7 @@ namespace ShearSize.Tests
                 spent += clock.Elapsed.TotalMilliseconds - was; each += $" {n} {clock.Elapsed.TotalMilliseconds - was:F0}";
                 if (n == "Hoof") Solids.AddWhole(mesh);
             }
+            foreach (var n in WorldBuilder.HollowModels) hollows += Solids.CloseHollows(MeshBytes.Load("Models/" + n).bounds, R);
             Debug.Log($"[land] heights {land:F0} ms, solid things {spent:F0} ms ({each} ), {clock.Elapsed.TotalMilliseconds - land:F0} ms with loading");
             Solids.Add(MeshBytes.Load("Models/Baler"), WoolYard.PressPlace, Solids.Layer.Baler);
         }
@@ -110,6 +113,20 @@ namespace ShearSize.Tests
                 }
             }
             return seen;
+        }
+
+        [Test]
+        public void NowhereOnTheSheepIsRoomYouCannotLeave()
+        {
+            Assert.Greater(hollows, 0, "the head and the horns were hollow");
+            var reach = Reach(); var shut = new List<Vector2>();
+            for (int i = Mathf.RoundToInt(-100f / 0.4f); i <= Mathf.RoundToInt(145f / 0.4f); i++)
+            for (int j = Mathf.RoundToInt(-70f / 0.4f); j <= Mathf.RoundToInt(70f / 0.4f); j++)
+            {
+                var c = new Vector2Int(i, j);
+                if (!reach.Contains(c) && !Solids.Blocked((Vector2)c * 0.4f, R)) shut.Add((Vector2)c * 0.4f);
+            }
+            Assert.IsEmpty(shut, $"{hollows} squares closed, still shut in: " + string.Join(" ", shut.GetRange(0, Mathf.Min(20, shut.Count))));
         }
 
         [Test]
