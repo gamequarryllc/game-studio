@@ -170,10 +170,10 @@ float3 FleeceColor(float4 slow, float tone)
 }
 
 // Fresh-cut wool and bare skin are bright: a long soft shoulder keeps the hairs, folds and blotches in full sun and
-// still leaves the shade alone, all of it under the bloom. The wool settles at a warm cream, the skin at a paler, pinker one.
+// still leaves the shade alone, all of it under the bloom. The wool settles at a clean cream, much lighter than any uncut wool, the skin at a paler, pinker one.
 float3 FleeceCream(float3 col, float fresh, float bare)
 {
-    float3 tint = lerp(float3(1.0, 0.92, 0.78), float3(1.0, 0.91, 0.85), bare), x = col * lerp(0.90, 0.80, bare) / tint;
+    float3 tint = lerp(float3(1.0, 0.925, 0.80), float3(1.0, 0.91, 0.85), bare), x = col * lerp(1.18, 0.80, bare) / tint;
     return lerp(col, x / (1.0 + 0.50 * x) * tint, fresh);
 }
 // The evening sun is yellow; on wool this white it would look like sand, so it is taken half way back to white.
@@ -244,7 +244,7 @@ float3 ShornAmbient(float3 ambient, float3 sun, float3 full, float fresh, float 
 {
     float lit = saturate(sun.g / max(full.g, 0.001)), sky = dot(ambient, float3(0.3, 0.59, 0.11));
     float3 warm = sky * lerp(float3(1.44, 1.29, 1.10), float3(1.20, 1.10, 1.00), bare) + sun * 0.16;
-    float3 cool = sky * lerp(float3(1.12, 1.16, 1.20), float3(0.90, 0.95, 1.06), bare);
+    float3 cool = sky * lerp(float3(1.20, 1.16, 1.10), float3(0.90, 0.95, 1.06), bare);
     return lerp(ambient, lerp(cool, warm, lit), fresh);
 }
 // How far down to the skin a cut is, by the wool left in metres. What stands on it is clean fleece.

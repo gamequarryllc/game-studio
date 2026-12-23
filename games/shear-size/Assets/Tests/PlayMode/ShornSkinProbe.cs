@@ -76,6 +76,7 @@ namespace ShearSize.Tests
                 Cut("hedge_trimmer", 4f, 26f * s, 24f, 30f * s); Cut("hedge_trimmer", 8f, 34f * s, 22f, 36f * s); Cut("clippers", 10f, 22f * s, 22f, 24f * s);
                 Cut("clippers", 13f, 19.5f * s, 21f, 21f * s);
             }
+            Cut("hedge_trimmer", -14f, 3f, 14f, 4f); Cut("hedge_trimmer", -12f, 6.5f, 5f, 8f); Cut("clippers", -10f, 10.5f, 6f, 10f); // and on top of her back, where it is level
             field.Pump();
             foreach (float s in new[] { 1f, -1f })
             {
@@ -86,7 +87,7 @@ namespace ShearSize.Tests
                     yield return Shot("f-near-" + end, new Vector3(24.5f, On(24.5f, 27f * s) + 1.65f, 27f * s), new Vector3(18f, On(18f, 27.5f * s) - 0.6f, 27.5f * s));
                     yield return Shot("f-10m-" + end, new Vector3(25f, On(25f, 21f * s) + 1.65f, 21f * s), new Vector3(15f, On(15f, 27f * s), 27f * s));
                     yield return Shot("f-20m-" + end, new Vector3(34f, On(34f, 22f * s) + 1.65f, 22f * s), new Vector3(15f, On(15f, 27f * s), 27f * s));
-                    yield return Shot("f-grass-" + end, new Vector3(20f, 1.65f + Land.Height(20f, 74f * s), 74f * s), new Vector3(15f, 20f, 30f * s));
+                    yield return Shot("f-back-" + end, new Vector3(9f * s, On(9f * s, 6f) + 1.65f, 6f), new Vector3(-4f, On(-4f, 6f) - 0.5f, 6f));
                 }
             }
             shade = false; File.WriteAllLines(Path.Combine(dir, "cuts.txt"), log);
