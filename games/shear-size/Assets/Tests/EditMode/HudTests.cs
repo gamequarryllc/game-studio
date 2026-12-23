@@ -302,6 +302,17 @@ namespace ShearSize.Tests
         }
 
         [Test]
+        public void TheBannerCoversNothing([Values(1334, 2556)] int w)
+        {
+            using var p = w == 1334 ? new Phone(1334, 750, 375f, 0f, 0f) : new Phone(2556, 1179, 393f, 59f, 21f);
+            p.Hud.Banner("HER SWEATER IS READY. NOW SHEAR HER BARE!"); p.Settle();
+            var safe = p.Hud.transform.Find("Safe"); var banner = p.On((RectTransform)safe.Find("Banner"));
+            Assert.Greater(banner.width, 0f);
+            foreach (var n in new[] { "CoinPill", "Shorn", "SettingsButton", "ShopButton", "GoalCard" })
+                Assert.IsFalse(banner.Overlaps(p.On((RectTransform)safe.Find(n))), n);
+        }
+
+        [Test]
         public void NoTwoSwitchesInTheSettingsShareATap()
         {
             using var p = new Phone(1334, 750, 375f, 0f, 0f);
