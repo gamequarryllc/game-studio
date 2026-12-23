@@ -127,9 +127,13 @@ first-person, realistic hands-on incremental for newer iPhones.
 - The ending: the sweater comes down 3.5 s after the last tuft is snipped (`Game.Update`), never on a woolly sheep. Pieces not
   bought by then are knitted for free (`GameState.FinishSweater`), since there is no wool left to pay for them. An older save
   that saw the ending early sees it again when she is bare.
-- Baa-bots must be easy to see (`Play/BaaBots.cs`, model `tools/blender/bots.py`): a new one drops in on wool 2 to 5 m before the
-  player once the shop is closed (`Ahead`), and stays there for its first minute; later patches are picked inside the view if
-  there is wool. The lamp is the vertices with alpha 0 (`_Lamp` in `Prop.shader`), swollen with distance so it never shrinks away.
+- Baa-bots must be easy to see (`Play/BaaBots.cs`, model `tools/blender/bots.py`, look `Bot.shader`): a new one drops in once the
+  shop is closed, onto wool in the middle of the picture (`InTheMiddle`: clear of the hand and the panels, so move it with the HUD),
+  coming from further off so that it is seen falling, leaning back to show its deck. It aims again on the way if the player shears the
+  spot. It stays there for its first minute; later patches are picked inside the view if there is wool.
+  Vertex alpha says what a part is (lamp, status light, rubber, steel, paint) and how near an edge, where the paint chips (`KINDS`).
+  The shader adds light bounced up off the wool: the sky's ambient alone leaves a belly in the air black. Beyond 18 m `BaaBotFar` is
+  drawn; the script writes both. The lamp is swollen with distance so it never shrinks away.
   One particle system throws the wool for all of them. `Hud.UpdateBotMarker` points to the nearest when none is in view.
   `BotSightProbe` checks it from eight places; with `SHOTS_DIR` set its by-name tests also take pictures.
 - The wool is solid (`Play/PlayerController.cs`): feet stand on `Surface` (skin + the wool left - 5 cm), evened out over a
