@@ -489,7 +489,7 @@ export function threadTopic(data, rng, { userTopics = [], blocked = [], ageBand,
   // ONE_FRAME: no thread on a home-, yard- or pet-bound thing either (a mower
   // says the account has a lawn); gear threads stay, threads are owned things.
   const pool = data.topics.filter((t) => ['near', 'medium'].includes(tiers.get(t.id)) && eligible(t, ageBand) && !itemBlocked(t, blocked) && !avoid.includes(t.id) && (!ONE_FRAME.on || t.needs !== 'home'));
-  const owned = pool.filter(ownedThing);
+  const owned = pool.filter(THREAD_TOPICS.service ? (t) => THREAD_TOPICS.services.includes(t.id) : ownedThing);
   const from = owned.length ? owned : pool;
   // THREAD_TOPICS.byTier (round 74 knob, research): the tier shares apply to
   // the tiers, as for personas' interests, not to each topic, so a tier with
@@ -514,6 +514,13 @@ export const THREAD_TOPICS = {
   areas: ['tech', 'cars', 'making', 'home', 'outdoors', 'pets', 'crafts'], mediaAreas: ['media', 'music'], handsOn: ['tech', 'making'],
   not: ['apartment-hunting', 'tech-careers', 'startups', 'online-courses', 'remote-work', 'parenting', 'hosting', 'interior-design', 'road-trips', 'formula-1', 'car-culture'],
   byTier: true, // round 74 knob, shipped with the threads (planner.js THREADS)
+  // Research knob, off (simulate --thread-service on): threads only on a
+  // program, app, game or service the person uses, never a device. Judge
+  // set v2's strict judges, told how decoy threads work, caught 99% of the
+  // lines of threads on a device and 77% on software or a service (55% leaving
+  // out one AI coding editor; Fable post-mortem 7). The list is ours.
+  service: false,
+  services: ['programming', 'ai-tools', 'video-editing', 'cybersecurity', 'pc-gaming', 'console-games', 'mobile-games', 'personal-finance', 'travel-points', 'languages', 'taxes', 'chess', 'podcasting', 'online-courses'],
 };
 export function ownedThing(t) {
   const a = t.areas || [];

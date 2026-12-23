@@ -319,3 +319,18 @@ test("--thread-path app: visits as the app runs them, inside the day's budget", 
   for (const v of visits) if (v.host) hosts.set(v.host, v.thread);
   for (const [host] of hosts) assert.ok(rows.some((r) => r.session === host && r.stage !== 'thread'), 'an embedded visit follows a sitting that ran');
 });
+
+test('THREAD_TOPICS.service (research, off): threads only on programs, apps, games and services', async () => {
+  const data = await loadData();
+  const keep = THREAD_TOPICS.service;
+  try {
+    THREAD_TOPICS.service = true;
+    const rng = makeRng(5);
+    const picks = Array.from({ length: 200 }, () => threadTopic(data, rng, { userTopics: ['programming', 'pc-gaming', 'personal-finance'], ageBand: '25-34' })).filter(Boolean);
+    assert.ok(picks.length > 150);
+    assert.ok(picks.every((t) => THREAD_TOPICS.services.includes(t.id)), picks.map((t) => t.id).filter((id) => !THREAD_TOPICS.services.includes(id)).join(' '));
+    assert.ok(THREAD_TOPICS.services.every((id) => data.topics.some((t) => t.id === id)), 'every listed topic exists');
+  } finally {
+    THREAD_TOPICS.service = keep;
+  }
+});

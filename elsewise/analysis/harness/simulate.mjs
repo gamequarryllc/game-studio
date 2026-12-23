@@ -170,6 +170,7 @@ if (args['thread-count'] != null) THREADS.count = +args['thread-count'];
 if (args['thread-gap']) THREADS.gapDays = String(args['thread-gap']).split('-').map(Number);
 if (args['thread-tiers'] === 'on') THREAD_TOPICS.byTier = true; // round 74 knob (personas.js threadTopic)
 if (args['thread-tiers'] === 'off') THREAD_TOPICS.byTier = false;
+if (args['thread-service'] === 'on') THREAD_TOPICS.service = true; // research knob (personas.js THREAD_TOPICS.service)
 if (args['thread-shape'] === 'off') Object.assign(THREADS, { embed: 0, burst: null, staggerDays: null });
 // Round 77 thread shape (planner.js THREADS.embed/burst/staggerDays): --thread-shape on takes THREAD_SHAPE;
 // --thread-embed X, --thread-burst on|off and --thread-stagger A-B|off set one part each.

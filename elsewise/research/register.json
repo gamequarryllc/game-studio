@@ -3314,6 +3314,34 @@
         }
       ],
       "added": "2026-12-24"
+    },
+    {
+      "id": "thread-service",
+      "area": "Personas",
+      "finding": "Judge set v2's strict judges, told how decoy threads work, caught 99% of the lines of fake threads on a device (342 of 346) and 77% on software or a service (79 of 103; 28 of 51 leaving out one AI coding editor), in the first 30 v2 answers (Fable post-mortem 7, docs/test-results.md). Under v1, threads on one named product were what moved the owner's interests down the analysts' lists (rounds 67-85).",
+      "ourValue": "Research knob, off (personas.js THREAD_TOPICS.service; simulate --thread-service on): a thread's topic comes only from programs, apps, games and services a person uses (THREAD_TOPICS.services: programming, AI tools, video editing, cybersecurity, PC, console and mobile games, personal finance, travel rewards, languages, taxes, chess, podcasting, online courses), on the same tiers as before; with none open it falls back to the whole pool. The writer's thread prompt already covers 'a program, tool or service they use'. The list is ours. Base sittings are unchanged, so earlier base writes are reused.",
+      "kind": "assumption",
+      "sources": [
+        {
+          "cite": "Fable post-mortem 7 of judge set v2's first 30 answers, 2026-12-23 (aggregate)"
+        }
+      ],
+      "verified": "Not judged yet.",
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "service: false"
+        },
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "THREAD_TOPICS.services.includes"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--thread-service on"
+        }
+      ],
+      "added": "2026-12-24"
     }
   ]
 }
