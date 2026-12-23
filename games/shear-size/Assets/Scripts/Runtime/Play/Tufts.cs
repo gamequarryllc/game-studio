@@ -129,35 +129,61 @@ namespace ShearSize.Play
         }
 
         /// <summary>
-        /// What a dog brings home: a wad of fleece across its mouth (+X is its left and right, +Z ahead), hanging down on both
-        /// sides, with loose locks at the ends. About 40 cm wide, its middle where the teeth hold it. Far lighter than FluffMesh.
+        /// What a dog brings home: a piece of fleece across its mouth (+X is its left and right, +Z ahead), about 40 cm wide, its
+        /// middle where the teeth hold it. A few lumps make its body and are hardly seen: over them hang the locks as they
+        /// grew, crimped, three strands to each, long and loose below and at the ends. UV: how deep in the shade a point is, how creamy.
         /// </summary>
         public static Mesh MouthfulMesh(int seed)
         {
-            var lumps = new Mesh[3]; for (int i = 0; i < lumps.Length; i++) lumps[i] = LumpMesh(seed * 11 + i);
+            const int Around = 13, Along = 11, Strands = 3, Rings = 7, Sides = 3;
             var r = new System.Random(seed); float R() => (float)r.NextDouble() * 2f - 1f;
-            var parts = new List<CombineInstance>();
-            void Put(float x, float y, float z, float size, Vector3 shape, float lean) => parts.Add(new CombineInstance
-            {
-                mesh = lumps[r.Next(lumps.Length)],
-                transform = Matrix4x4.TRS(new Vector3(x + 0.012f * R(), y + 0.010f * R(), z + 0.012f * R()), Quaternion.Euler(25f * R(), 180f * R(), lean + 18f * R()), shape * size),
-            });
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var tris = new List<int>();
+            Vector3 Middle(float x) => new Vector3(x, -0.004f - 3.4f * x * x, 0.012f + 0.010f * Mathf.Sin(x * 17f));
+            float Thick(float x) => 0.062f - 0.9f * x * x;
+            var lump = LumpMesh(seed * 11); var lv = lump.vertices; var ln = lump.normals; var lt = lump.triangles;
             for (int k = -3; k <= 3; k++)
             {
-                // Along the wad: thick beside the jaw, drooping toward the ends.
-                float x = k * 0.052f, away = Mathf.Abs(k) / 3f, droop = -0.085f * away * away;
-                Put(x, 0.012f + droop, 0.010f, 0.155f, Vector3.one, 0f);
-                Put(x * 1.05f, -0.055f + droop, 0.020f + 0.02f * R(), 0.150f - 0.02f * away, Vector3.one, 0f);
+                float x = k * 0.045f; var turn = Quaternion.Euler(25f * R(), 180f * R(), 25f * R()); int o = v.Count;
+                for (int q = 0; q < lv.Length; q++) { v.Add(Middle(x) + turn * lv[q] * (Thick(x) * 1.9f)); n.Add(turn * ln[q]); uv.Add(new Vector2(0.45f, 0f)); }
+                foreach (int q in lt) tris.Add(o + q);
             }
-            for (int side = -1; side <= 1; side += 2)
+            if (Application.isPlaying) Object.Destroy(lump); else Object.DestroyImmediate(lump);
+            for (int i = 0; i < Along; i++) for (int k = 0; k < Around; k++)
             {
-                Put(side * 0.150f, -0.150f, 0.015f, 0.120f, new Vector3(0.75f, 1.5f, 0.75f), side * 14f);
-                Put(side * 0.095f, -0.135f, 0.030f, 0.115f, new Vector3(0.75f, 1.4f, 0.75f), side * -8f);
-                Put(side * 0.175f, -0.205f, 0.005f, 0.070f, new Vector3(0.6f, 1.7f, 0.6f), side * 20f);
+                float x = Mathf.Clamp((i + 0.5f * (k & 1) + 0.4f * R()) / (Along - 0.5f) * 2f - 1f, -1f, 1f) * 0.158f, a = (k + 0.4f * R()) * Mathf.PI * 2f / Around, end = Mathf.Abs(x) / 0.158f;
+                var up = new Vector3(Mathf.Sign(x) * 0.9f * end * end, Mathf.Cos(a), Mathf.Sin(a)).normalized;
+                if (up.y > 0.8f && Mathf.Abs(x) < 0.03f) continue; // the jaw is there
+                var root = Middle(x) + up * (Thick(x) * 0.72f); float below = Mathf.Clamp01(0.5f - up.y);
+                float length = Mathf.Lerp(0.045f, 0.090f, below) * (1f + 0.45f * R()) + 0.030f * end * end;
+                var fall = Vector3.down * Mathf.Lerp(0.55f, 0.95f, below) + new Vector3(0.50f * R(), 0f, 0.35f * R());
+                var side = Vector3.Cross(up, Vector3.down); side = side.sqrMagnitude < 0.02f ? Vector3.right : side.normalized;
+                float crimp = r.Next(100) * 0.063f, cream = 0.5f + 0.5f * R(), wide = 0.0165f + 0.004f * R();
+                for (int s = 0; s < Strands; s++)
+                {
+                    float off = s - 1f, len = length * (1f - 0.16f * Mathf.Abs(off) + 0.10f * R()), apart = 0.010f + 0.004f * R(), fan = 0.012f + 0.010f * R();
+                    Vector3 At(float u) => root + up * (len * (0.42f * u - 0.10f * u * u)) + fall * (len * u * u * 0.95f)
+                        + side * (off * (apart + fan * u * u) + 0.0085f * Mathf.Sin(u * len * 150f + crimp)) + up * (0.0065f * Mathf.Cos(u * len * 150f + crimp));
+                    int first = v.Count;
+                    for (int q = 0; q < Rings; q++)
+                    {
+                        float u = q / (Rings - 1f), w = wide * (1f - 0.86f * Mathf.Pow(u, 1.8f)); var c = At(u); var on = (At(u + 0.03f) - At(u - 0.03f)).normalized;
+                        var y = Vector3.Cross(on, side).normalized; var z = Vector3.Cross(y, on);
+                        for (int g = 0; g < Sides; g++)
+                        {
+                            float b = (g + 0.25f) * Mathf.PI * 2f / Sides; var d = y * Mathf.Cos(b) + z * Mathf.Sin(b);
+                            v.Add(c + d * w); n.Add((d * 0.8f + up * 0.7f).normalized); uv.Add(new Vector2(0.38f * (1f - u) * (1f - u) + 0.06f * (s & 1), cream * (0.15f + 0.35f * u)));
+                        }
+                        if (q == 0) continue;
+                        for (int g = 0; g < Sides; g++)
+                        {
+                            int p = first + (q - 1) * Sides + g, e = first + (q - 1) * Sides + (g + 1) % Sides;
+                            tris.Add(p); tris.Add(p + Sides); tris.Add(e); tris.Add(e); tris.Add(p + Sides); tris.Add(e + Sides);
+                        }
+                    }
+                }
             }
             var m = new Mesh { name = "Mouthful", hideFlags = HideFlags.DontSave };
-            m.CombineMeshes(parts.ToArray(), true, true); m.RecalculateBounds();
-            foreach (var l in lumps) { if (Application.isPlaying) Destroy(l); else DestroyImmediate(l); }
+            m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv); m.SetTriangles(tris, 0); m.RecalculateBounds();
             return m;
         }
 

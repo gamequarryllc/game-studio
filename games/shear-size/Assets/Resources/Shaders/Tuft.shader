@@ -30,7 +30,7 @@ Shader "ShearSize/Tuft"
                 UNITY_DEFINE_INSTANCED_PROP(float4, _BaseColor)
             UNITY_INSTANCING_BUFFER_END(Props)
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID }; // uv: how deep in the shade, how creamy; 0 on meshes without
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
@@ -38,6 +38,7 @@ Shader "ShearSize/Tuft"
                 float3 normalWS : TEXCOORD1;
                 float3 positionOS : TEXCOORD2;
                 float3 normalOS : TEXCOORD3;
+                half2 uv : TEXCOORD4;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -47,7 +48,7 @@ Shader "ShearSize/Tuft"
                 UNITY_SETUP_INSTANCE_ID(v);
                 UNITY_TRANSFER_INSTANCE_ID(v, o);
                 o.positionOS = v.positionOS.xyz;
-                o.normalOS = v.normalOS;
+                o.normalOS = v.normalOS; o.uv = v.uv;
                 // A little bigger than the mesh: the torn edge eats some of it away again.
                 o.positionWS = TransformObjectToWorld(v.positionOS.xyz * 1.25);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
@@ -71,8 +72,8 @@ Shader "ShearSize/Tuft"
                 float3 ambient = SampleSH(n);
                 // Loose clean wool is full of light: warm, as inside a cut, not blue off the sky.
                 ambient = dot(ambient, float3(0.3, 0.59, 0.11)) * float3(1.10, 1.02, 0.92) + L.color * 0.10;
-                float open = 0.80 * lerp(0.55, 1.08, smoothstep(0.15, 0.85, d.height));
-                float3 col = FleeceLit(UNITY_ACCESS_INSTANCED_PROP(Props, _BaseColor).rgb * (1.0 + d.tone * 0.12), n, V, L.direction, light, ambient, open);
+                float open = 0.80 * lerp(0.55, 1.08, smoothstep(0.15, 0.85, d.height)) * (1.0 - i.uv.x);
+                float3 col = FleeceLit(UNITY_ACCESS_INSTANCED_PROP(Props, _BaseColor).rgb * lerp(1.0, float3(1.0, 0.93, 0.80), i.uv.y) * (1.0 - 0.35 * i.uv.x) * (1.0 + d.tone * 0.12), n, V, L.direction, light, ambient, open);
                 return half4(Haze(col, i.positionWS), 1);
             }
             ENDHLSL
