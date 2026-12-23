@@ -1,0 +1,302 @@
+name: Shear Size (Unity, tests in parallel)
+
+# The slow checks of Shear Size (games/shear-size), split across GitHub's free
+# standard Linux runners so they finish sooner than in one long Mac job:
+#   editmode     every EditMode test
+#   playmode-N   the ordinary PlayMode tests, cut into shards by test class
+#                (the plan is worked out from the test files on each run, so a
+#                new test class lands in a shard without editing this file)
+#   pacing-bot   the keen bot's first twenty minutes (PacingBotTest)
+#   whole-sheep  the keen bot plays one whole sheep to the sweater (WholeSheepProbe)
+# Everything runs headless (-batchmode -nographics): no test here needs a GPU,
+# and the picture probes skip themselves without one. Screenshots, the Xcode
+# build and TestFlight stay in unity-ios.yml, which this never cancels.
+#
+# Secrets (the owner adds them; Claude never sees them):
+#   UNITY_EMAIL, UNITY_PASSWORD   the owner's Unity ID, Personal license
+# Each job activates the license and returns it when it ends. A Personal
+# license allows only a few machines at once, so at most max_parallel jobs
+# (default 2) run together, and activation is tried twice.
+#
+# Standard hosted runners only: free for this public repository.
+# Nothing here builds, signs, uploads or submits anything.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "games/shear-size/**"
+      - ".github/workflows/shear-size-tests.yml"
+  workflow_dispatch:
+    inputs:
+      unity_version:
+        description: "Override the Unity version in ProjectVersion.txt, e.g. 6000.3"
+        required: false
+        default: ""
+      whole_sheep:
+        description: "Also play one whole sheep (several hours)"
+        required: false
+        type: boolean
+        default: true
+      max_parallel:
+        description: "Jobs at once (each holds one Unity license activation)"
+        required: false
+        type: choice
+        options: ["1", "2", "3"]
+        default: "2"
+
+# Per ref, and a group of its own: never the unity-ios-* groups, so a run here
+# can't cancel a TestFlight build.
+concurrency:
+  group: shear-size-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PROJECT: games/shear-size
+  PLAYMODE_SHARDS: 3
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.minutes }}
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.max_parallel || '2') }}
+      matrix:
+        # The longest first, so it starts at once and the rest run beside it.
+        include:
+          - { name: whole-sheep, kind: bot, platform: PlayMode, minutes: 350,
+              filter: "ShearSize.Tests.WholeSheepProbe.FromTheFirstSnipToTheSweater", timeline: sheep-whole.txt }
+          - { name: pacing-bot, kind: bot, platform: PlayMode, minutes: 90,
+              filter: "ShearSize.Tests.PacingBotTest.KeenBotFirstTwentyMinutes", timeline: bot-timeline.txt }
+          - { name: playmode-1, kind: shard, platform: PlayMode, minutes: 90, shard: 1 }
+          - { name: playmode-2, kind: shard, platform: PlayMode, minutes: 90, shard: 2 }
+          - { name: playmode-3, kind: shard, platform: PlayMode, minutes: 90, shard: 3 }
+          - { name: editmode, kind: all, platform: EditMode, minutes: 60 }
+    steps:
+      - name: Skip the whole sheep when not asked for
+        id: gate
+        run: |
+          if [ "${{ matrix.name }}" = whole-sheep ] && [ "${{ github.event_name }}" = workflow_dispatch ] && [ "${{ inputs.whole_sheep }}" != true ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"; echo "Whole sheep not asked for." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.run == 'true'
+
+      - name: Make room on the disk
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          # Unity plus a Library folder needs more than the runner's free space.
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h /
+
+      - name: Install Unity
+        if: steps.gate.outputs.run == 'true'
+        id: unity
+        uses: buildalon/unity-setup@v3
+        with:
+          # The version comes from ProjectSettings/ProjectVersion.txt unless overridden.
+          # The tests run in the editor, so no build-target module is installed.
+          version-file: games/shear-size/ProjectSettings/ProjectVersion.txt
+          unity-version: ${{ inputs.unity_version }}
+          cache-installation: true
+
+      - name: Find the Unity binary
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          p="${UNITY_EDITOR_PATH}"
+          case "$p" in *.app) p="$p/Contents/MacOS/Unity";; esac
+          [ -x "$p" ] || { echo "No Unity binary at $p"; exit 1; }
+          echo "UNITY=$p" >> "$GITHUB_ENV"
+          echo "Unity binary: $p"
+
+      - name: Activate the Unity license
+        if: steps.gate.outputs.run == 'true'
+        id: license
+        continue-on-error: true
+        uses: buildalon/activate-unity-license@v3
+        with:
+          license: personal
+          username: ${{ secrets.UNITY_EMAIL }}
+          password: ${{ secrets.UNITY_PASSWORD }}
+
+      # Another job may be giving its activation back; wait and try once more.
+      - name: Wait before trying the license again
+        if: steps.gate.outputs.run == 'true' && steps.license.outcome == 'failure'
+        run: sleep 120
+
+      - name: Activate the Unity license (second try)
+        if: steps.gate.outputs.run == 'true' && steps.license.outcome == 'failure'
+        uses: buildalon/activate-unity-license@v3
+        with:
+          license: personal
+          username: ${{ secrets.UNITY_EMAIL }}
+          password: ${{ secrets.UNITY_PASSWORD }}
+
+      - name: Cache the Unity Library folder
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.PROJECT }}/Library
+          key: unity-library-tests-${{ runner.os }}-${{ matrix.name }}-${{ hashFiles('games/shear-size/Packages/manifest.json', 'games/shear-size/ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: |
+            unity-library-tests-${{ runner.os }}-${{ matrix.name }}-
+            unity-library-tests-${{ runner.os }}-
+
+      - name: Download the meadow textures
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          # The same CC0 Poly Haven textures as unity-ios.yml, so the project matches the build.
+          d="$PROJECT/Assets/ThirdParty/Meadow"; mkdir -p "$d"
+          python3 - "$d" <<'PY'
+          import json, sys, urllib.request
+          out = sys.argv[1]
+          def get(url):
+              req = urllib.request.Request(url, headers={"User-Agent": "game-studio-ci"})
+              return urllib.request.urlopen(req, timeout=60).read()
+          want = {"grass": (["aerial_grass_rock", "grass_path_2", "forrest_ground_01"], "terrain"),
+                  "mud": (["brown_mud_02", "brown_mud_leaves_01", "muddy_ground"], "terrain")}
+          for name, (slugs, cat) in want.items():
+              try:
+                  listing = json.loads(get(f"https://api.polyhaven.com/assets?t=textures&c={cat}"))
+              except Exception as e:
+                  print("no listing", cat, e); listing = {}
+              ranked = sorted(listing, key=lambda k: -listing[k].get("download_count", 0))
+              for slug in [s for s in slugs if s in listing] + ranked[:5]:
+                  try:
+                      files = json.loads(get(f"https://api.polyhaven.com/files/{slug}"))
+                      for kind, key in (("diff", "Diffuse"), ("nor", "nor_gl"), ("rough", "Rough")):
+                          url = files[key]["1k"]["jpg"]["url"]
+                          open(f"{out}/{name}_{kind}.jpg", "wb").write(get(url))
+                      print(f"{name}: {slug}")
+                      break
+                  except Exception as e:
+                      print("skip", slug, e)
+          PY
+
+      - name: Import the project and write its settings
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          log="$RUNNER_TEMP/setup.log"
+          set +e
+          "$UNITY" -batchmode -nographics -quit -projectPath "$PROJECT" \
+            -executeMethod ShearSize.EditorTools.ProjectSetup.Run -logFile "$log"
+          code=$?
+          set -e
+          grep -E '\[setup\]|error CS|Exception|license' "$log" | head -80 || true
+          if [ $code -ne 0 ]; then echo "Unity exited $code. Last lines:"; tail -150 "$log"; exit $code; fi
+
+      - name: Plan this shard
+        if: steps.gate.outputs.run == 'true' && matrix.kind == 'shard'
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          # Every non-Explicit PlayMode test, bots left out, classes kept whole and
+          # spread over the shards by their timeouts. Exact names, so no Explicit
+          # test is ever picked up by the pattern.
+          cat > "$RUNNER_TEMP/plan.py" <<'PY'
+          import glob, os, re, sys
+          root, shards, out = sys.argv[1], int(sys.argv[2]), sys.argv[3] if len(sys.argv) > 3 else None
+          skip = {"PacingBotTest", "WholeSheepProbe"}  # the bots get jobs of their own
+          classes = {}
+          for f in sorted(glob.glob(os.path.join(root, "Assets/Tests/PlayMode/*.cs"))):
+              src = open(f, encoding="utf-8").read()
+              ns = (re.search(r"namespace\s+([\w.]+)", src) or [None, ""])[1]
+              for m in re.finditer(r"((?:\[[^\]]*\]\s*)+)public\s+[\w<>\[\],. ]+?\s+(\w+)\s*\(", src):
+                  attrs, name = m.group(1), m.group(2)
+                  if not re.search(r"\b(UnityTest|Test|TestCase)\b", attrs) or re.search(r"\bExplicit\b", attrs):
+                      continue
+                  cls = re.findall(r"\bclass\s+(\w+)", src[:m.start()])[-1]
+                  if cls in skip:
+                      continue
+                  t = re.search(r"Timeout\((\d+)\)", attrs)
+                  classes.setdefault((ns, cls), []).append((name, int(t.group(1)) if t else 60000))
+          if not classes:
+              sys.exit("no play mode tests found")
+          bins = [[0, []] for _ in range(shards)]
+          for key, tests in sorted(classes.items(), key=lambda kv: -sum(w for _, w in kv[1])):
+              b = min(bins, key=lambda b: b[0]); b[0] += sum(w for _, w in tests); b[1].append((key, tests))
+          for i, (w, items) in enumerate(bins, 1):
+              parts = [re.escape(ns + "." + cls) + r"\.(" + "|".join(n for n, _ in tests) + ")" for (ns, cls), tests in items]
+              rx = "^(" + "|".join(parts) + r")(\(.*\))?$"
+              print(f"shard {i}: {sum(len(t) for _, t in items)} tests, {w // 60000} min of timeouts:", ", ".join(c for (_, c), _ in items))
+              if out and i == int(os.environ.get("SHARD", "0")):
+                  open(out, "w").write(rx)
+          PY
+          python3 "$RUNNER_TEMP/plan.py" "$PROJECT" "$PLAYMODE_SHARDS" "$RUNNER_TEMP/filter.txt"
+          echo "TEST_FILTER=$(cat "$RUNNER_TEMP/filter.txt")" >> "$GITHUB_ENV"
+
+      - name: Run the tests
+        if: steps.gate.outputs.run == 'true'
+        env:
+          SHOTS_DIR: ${{ runner.temp }}/timelines
+          FILTER: ${{ matrix.filter }}
+        run: |
+          mkdir -p "$SHOTS_DIR"
+          log="$RUNNER_TEMP/${{ matrix.name }}.log"; xml="$RUNNER_TEMP/${{ matrix.name }}.xml"
+          filter="${FILTER:-${TEST_FILTER:-}}"
+          args=()
+          [ -n "$filter" ] && args=(-testFilter "$filter")
+          set +e
+          "$UNITY" -batchmode -nographics -projectPath "$PROJECT" \
+            -runTests -testPlatform "${{ matrix.platform }}" "${args[@]}" -testResults "$xml" -logFile "$log"
+          code=$?
+          set -e
+          grep -E '\[bot\]|\[sheep\]|error CS' "$log" | tail -60 || true
+          [ -f "$xml" ] || { echo "No results written (Unity exited $code)."; tail -150 "$log"; exit 1; }
+          python3 -c "import sys,xml.etree.ElementTree as E;[print('FAILED', c.get('fullname'), '\n', (c.findtext('failure/message') or '')[:1500], '\n', (c.findtext('failure/stack-trace') or '')[:1500]) for c in E.parse(sys.argv[1]).iter('test-case') if c.get('result')=='Failed']" "$xml"
+          total=$(python3 -c "import sys,xml.etree.ElementTree as E;print(E.parse(sys.argv[1]).getroot().get('total','0'))" "$xml")
+          [ "$total" != 0 ] || { echo "The filter matched no tests."; exit 1; }
+          if [ $code -ne 0 ]; then echo "Unity exited $code."; grep -B2 -A12 -E 'Exception|Error' "$log" | head -80; exit $code; fi
+
+      - name: Summary
+        if: always() && steps.gate.outputs.run == 'true'
+        env:
+          NAME: ${{ matrix.name }}
+          TIMELINE: ${{ matrix.timeline }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import os, xml.etree.ElementTree as E
+          t = os.environ["RUNNER_TEMP"]; name = os.environ["NAME"]; xml = f"{t}/{name}.xml"
+          print(f"### {name}")
+          if os.path.exists(xml):
+              r = E.parse(xml).getroot(); g = lambda k: r.get(k, "?")
+              mins = float(r.get("duration", "0") or 0) / 60
+              print(f"**{g('result')}**: {g('passed')} passed, {g('failed')} failed, {g('skipped')} skipped of {g('total')} ({mins:.0f} min)\n")
+              for c in r.iter("test-case"):
+                  if c.get("result") == "Failed":
+                      print(f"- FAILED `{c.get('fullname')}`: {(c.findtext('failure/message') or '').strip()[:300]}")
+          else:
+              print("No results were written.")
+          tl = os.environ.get("TIMELINE")
+          path = f"{t}/timelines/{tl}" if tl else None
+          if path and os.path.exists(path):
+              lines = open(path, encoding="utf-8").read().splitlines()
+              end = [l for l in lines if l.startswith("END ") or "card is up" in l]
+              if end:
+                  print("\n**Bot finish:** " + " / ".join(end))
+              print("\n<details><summary>Bot timeline</summary>\n\n```")
+              print("\n".join(lines[:200]))
+              print("```\n</details>")
+          elif tl:
+              print("\nNo bot timeline was written.")
+          PY
+
+      - name: Keep results, logs and timelines
+        if: always() && steps.gate.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: shear-size-tests-${{ matrix.name }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/*.xml
+            ${{ runner.temp }}/*.log
+            ${{ runner.temp }}/timelines/
