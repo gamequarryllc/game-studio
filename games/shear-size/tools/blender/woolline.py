@@ -16,7 +16,7 @@ the game places and moves the parts:
                  sides of the post to the lower collar and stays clear of it all the way round
   CraneTrolley   where the hoist rope leaves it, 0.13 below the jib's underside
   CraneHook      where the rope arrives; the bales' top is at z = -0.55, the slings reach -0.75
-  Skid           ground end; the planks' upper face runs from (0, 0) to (2.3, 1.10)
+  Rollway        middle of the press; out of its door along +Y, round to the dock at -X (ROLLWAY)
   Dock           centre, on the ground
 Timber, iron, bolts, paint wear and the baked occlusion are the press's own (press.py).
 """
@@ -630,31 +630,26 @@ def hook():
 
 
 # ---- before the crane, and beside it ------------------------------------------------------------------------
-def skid():
-    k = Kit(seed=45); k.place()
-    d = V((2.3, 0, 1.10)); L = d.length; d.normalize(); n = V((-d.z, 0, d.x)); T = 0.065
-    S = lambda s, y, h: d * s + n * h + V((0, y, 0))
-    w = 0.35
-    for y in (-0.300, 0.300):
-        b0 = len(k.P)
-        rawwood(k, S(0.0, y, -T / 2), S(L, y, -T / 2), w, T, OAK, 0.7, ns=2, nl=6, bevel=0.010, dusty=0.0, scars=0)
-        for i in range(b0, len(k.P)):                                        # the slick the bales have left
-            p, nn = V(k.P[i]), V(k.N[i])
-            if nn.dot(n) > 0.8:
-                s = p.dot(d); k.C[i] = mix(k.C[i], GREASE, clamp(0.72 - abs(p.y - y) * 1.6 + 0.5 * n3(s * 2.2, p.y * 7.0, 4.0)) * step(0.0, 0.4, s))
-        bar(k, S(L - 0.17, y, 0.0), S(L - 0.002, y, 0.0), w - 0.05, 0.006, n)          # iron nose, bolted through
-        for q in (-0.10, 0.10): rivet(k, S(L - 0.12, y + q, 0.003), n, 0.012)
-    for q in range(5):                                                       # battens nailed across underneath
-        s = 0.36 + (L - 0.52) * q / 4
-        stick(k, S(s, -0.475, -T - 0.0225), S(s, 0.475, -T - 0.0225), 0.075, 0.045, 0, OAK, 0.6, 2, n)
-    # Trestle: splayed legs under a head, rails between them.
-    x = 1.36; hz = S((x) / d.x, 0, -T - 0.045).z - 0.055
-    rawwood(k, (x, -0.46, hz), (x, 0.46, hz), 0.085, 0.085, OAK, 0, nl=2, bevel=0.009, scars=0)
-    for sy in (-1, 1):
-        for sx in (-1, 1): stick(k, (x + sx * 0.20, sy * 0.44, 0.0), (x + sx * 0.035, sy * 0.36, hz - 0.01), 0.058, 0.05, 0, OAK, 1.0, 2, (1, 0, 0))
-        k.batten((x - 0.17, sy * 0.40, 0.16), (x + 0.17, sy * 0.40, 0.16), 0.028, 0.06, OAK, 0.6)
-    k.batten((x, -0.42, 0.205), (x, 0.42, 0.205), 0.05, 0.035, OAK, 0.6)
-    for s, y in ((1.7, -0.125), (0.9, 0.475)): lock(k, S(s, y, 0.0), V((0, 0.2 if y < 0 else -0.1, -1)), 0.08, 0.012, V((0, 1 if y > 0 else 0.6, 0)))
+ROLLWAY = ((0.0, 1.16), (-1.00, 1.42), (-1.12, 0.02), (-1.95, 0.0))        # its middle, sideways and out of the door; WoolLine.cs runs the bales along it
+def rollway():
+    """From the press door round to the dock: hardwood rollers between two bent rails, on blocks. The bales run on it by the push of the ram."""
+    k = Kit(seed=45); k.place(); a, b, c, d = (V((*q, 0)) for q in ROLLWAY)
+    at = lambda t: a * (1 - t) ** 3 + b * (3 * t * (1 - t) ** 2) + c * (3 * t * t * (1 - t)) + d * t ** 3
+    def frame(t):
+        t = clamp(t); g = at(min(1, t + .01)) - at(max(0, t - .01)); g.normalize(); return at(t), g, V((-g.y, g.x, 0)), 0.205 - 0.045 * t
+    T0, T1, half = -0.0, 0.64, 0.36
+    straight = lambda t: frame(t) if t > 0 else (a + V((0, 1, 0)) * t * 2.4, V((0, 1, 0)), V((-1, 0, 0)), 0.205)
+    n = 11
+    for i in range(n):                                                      # the rollers, and their iron pins
+        t = -0.24 + (T1 + 0.24) * i / (n - 1); p, g, s, z = straight(t); z -= 0.036
+        turned(k, p - s * (half - 0.03) + V((0, 0, z)), p + s * (half - 0.03) + V((0, 0, z)), [(0.0, 0), (0.032, 0), (0.034, 0.5), (0.032, 1), (0.0, 1)], 7, col=lambda i, j: mix(tint(OAK, 1.25), GREASE, 0.25 + 0.2 * (j % 2)))
+    for q in (-1, 1):
+        ts = [-0.27, -0.12, 0.0, 0.16, 0.32, 0.48, 0.67]
+        for u, w in zip(ts, ts[1:]):
+            (p0, _, s0, z0), (p1, _, s1, z1) = straight(u), straight(w)
+            stick(k, p0 + s0 * q * half + V((0, 0, z0 - 0.05)), p1 + s1 * q * half + V((0, 0, z1 - 0.05)), 0.045, 0.085, 0, OAK, 0.6, 2, (0, 0, 1))
+        for t in (-0.2, 0.1, 0.4, 0.62):
+            p, g, s, z = straight(t); stick(k, p + s * q * half + V((0, 0, 0.0)), p + s * q * half + V((0, 0, z - 0.09)), 0.09, 0.09, 0, OAK, 1.0, 2, g)
     return k
 
 
@@ -678,7 +673,7 @@ def dock():
 
 
 PARTS = (("Elevator", elevator, 5000, True), ("ElevatorSlat", slat, 60, False), ("PressRam", ram, 500, False), ("CraneBase", crane_base, 2200, True), ("CraneJib", crane_jib, 2600, True),
-         ("CraneTrolley", trolley, 300, False), ("CraneHook", hook, 700, False), ("Skid", skid, 700, True), ("Dock", dock, 700, True))
+         ("CraneTrolley", trolley, 300, False), ("CraneHook", hook, 700, False), ("Rollway", rollway, 900, True), ("Dock", dock, 700, True))
 
 
 def build(out):
