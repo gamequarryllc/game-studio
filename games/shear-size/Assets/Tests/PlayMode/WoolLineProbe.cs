@@ -111,7 +111,7 @@ namespace ShearSize.Tests
         public IEnumerator BiggerOnesTakeOverAsTheyAreBought()
         {
             game.Player.Place(new Vector3(124.5f, 0f, 57.5f), 210f, -6f); Set(3, 3);
-            var line = game.Basket.Line; var s = game.State; int late = 0, sold = 0; float close = 99f; bool film = Pictures;
+            var line = game.Basket.Line; var s = game.State; int late = 0, sold = 0, frames = 0; float close = 99f, share = 0f, turned = 0f; bool film = Pictures;
             s.Sent += (bales, loose, pay) => { sold++; bool went = false; foreach (var l in line.Where()) went |= l.leaving && (l.nose - WoolYard.Tail[0]).magnitude < 14f; if (!went) { late++; Debug.Log($"[camp] nobody there for sale {sold}: " + All(line)); } };
             IEnumerator Run(float seconds, System.Func<bool> until, string name)
             {
@@ -121,19 +121,25 @@ namespace ShearSize.Tests
                     s.Pile += 60 * Time.deltaTime; if (film && name != null) Look(Views[0].eye, Views[0].at); yield return null;
                     var all = new List<(Vector2 a, Vector2 b)>(); foreach (var l in line.Where()) all.Add((l.tail, l.nose));
                     for (int i = 0; i < all.Count; i++) for (int j = 0; j < i; j++) close = Mathf.Min(close, Gap(all[i], all[j]));
+                    if (frames++ % 4 == 0)
+                    {
+                        share = Mathf.Max(share, FromTheStart(all, Quaternion.Euler(-WorldBuilder.StartPitch, WorldBuilder.StartYaw, 0f)));
+                        foreach (var l in all) { var m = (l.a + l.b) * 0.5f - new Vector2(WorldBuilder.StartFeet.x, WorldBuilder.StartFeet.z); if (m.magnitude < 40f) turned = Mathf.Max(turned, FromTheStart(all, Quaternion.LookRotation(new Vector3(m.x, 0f, m.y)))); }
+                    }
                     if (film && name != null && n++ % 10 == 0 && n < 400) Shoot($"{name}-{n / 10:00}");
                 }
                 if (name != null) { Debug.Log($"[camp] {name}: there after {t:F1} s"); Assert.Less(t, seconds, name); }
             }
-            // The lorry that has come, as it takes its bales, drives off and goes round the bend: from the side, and from ahead of it.
+            // The lorry that has come, as it takes its bales, drives off and goes round the bend: as a player sees it who stands where the game begins and turns to look, and from ahead of it.
             IEnumerator Drives(string name)
             {
                 if (!film) yield break;
                 for (int k = 0; k < 30; k++)
                 {
                     (Vector2 tail, Vector2 nose, int bales, bool leaving) show = default; float best = 1e9f; foreach (var l in line.Where()) { float d = (l.nose - WoolYard.Tail[0]).magnitude + (l.leaving ? -20f : 0f); if (d < best && (l.nose - WoolYard.Tail[0]).magnitude < 60f) { best = d; show = l; } }
-                    var mid = (show.nose + show.tail) * 0.5f; var along = (show.nose - show.tail).normalized; var side = new Vector2(-along.y, along.x) * (k % 2 == 0 ? 7.5f : -5f) + along * (k % 2 == 0 ? 0f : 9f);
-                    var eye = mid + side; Look(new Vector3(eye.x, Land.Height(eye.x, eye.y) + 2.2f, eye.y), new Vector3(mid.x, Land.Height(mid.x, mid.y) + 1.3f, mid.y)); game.Hud.gameObject.SetActive(false); Shoot($"{name}-{k:00}"); game.Hud.gameObject.SetActive(true);
+                    var mid = (show.nose + show.tail) * 0.5f; var along = (show.nose - show.tail).normalized; float half = (show.nose - show.tail).magnitude * 0.5f;
+                    var eye = k % 2 == 0 ? new Vector2(WorldBuilder.StartFeet.x, WorldBuilder.StartFeet.z) : mid + new Vector2(along.y, -along.x) * 6f + along * (half + 6f);
+                    Look(new Vector3(eye.x, Land.Height(eye.x, eye.y) + PlayerController.EyeHeight, eye.y), new Vector3(mid.x, Land.Height(mid.x, mid.y) + 1.3f, mid.y)); game.Hud.gameObject.SetActive(false); Shoot($"{name}-{k:00}"); game.Hud.gameObject.SetActive(true);
                     yield return Run(0.4f, () => false, null);
                 }
             }
@@ -148,8 +154,8 @@ namespace ShearSize.Tests
             yield return Run(1f, () => line.PressHere == 3, "baler"); 
             if (film) for (int k = 0; k < 24; k++) { Look(Views[2].eye, Views[2].at); Shoot($"after-{k:00}"); yield return Run(k < 12 ? 0.1f : 0.5f, () => false, null); }
             else yield return Run(24f, () => false, null);
-            Debug.Log($"[camp] {sold} loads sold on the way, {late} with no lorry there, never closer than {close:F2} m");
-            Assert.AreEqual(0, late); Assert.Greater(close, 2.15f, "two lorries touched");
+            Debug.Log($"[camp] {sold} loads sold on the way, {late} with no lorry there, never closer than {close:F2} m; from where the game begins they cover up to {share:P0} of the view, and {turned:P0} for a player who turns to look at them");
+            Assert.AreEqual(0, late); Assert.Greater(close, 2.15f, "two lorries touched"); Assert.Less(share, 0.25f, "a lorry fills the first view");
         }
 
         static string All(WoolLine line) { string s = ""; foreach (var l in line.Where()) s += $" [{(l.leaving ? "out" : "in")} nose {l.nose} tail {l.tail} bales {l.bales}]"; return s; }
@@ -339,6 +345,25 @@ namespace ShearSize.Tests
             Object.Destroy(pixel);
             watch.Restart(); for (int i = 0; i < 2000; i++) game.Basket.Line.Step(0, 0f);
             Debug.Log($"[camp] {watch.Elapsed.TotalMilliseconds / 2000.0:F3} ms a frame to run it");
+        }
+
+        /// <summary>How much of a phone's screen the lorries cover for a player where the game begins, looking this way: each a box as long as it is, 2.5 m wide and 3.2 m high.</summary>
+        static float FromTheStart(List<(Vector2 tail, Vector2 nose)> lorries, Quaternion look)
+        {
+            const int Wide = 65, High = 30; const float Aspect = 2556f / 1179f;
+            var feet = WorldBuilder.StartFeet; var eye = new Vector3(feet.x, Land.Height(feet.x, feet.z) + PlayerController.EyeHeight, feet.z);
+            float tan = Mathf.Tan(PlayerController.DefaultFov * 0.5f * Mathf.Deg2Rad); int hit = 0;
+            for (int i = 0; i < Wide; i++) for (int j = 0; j < High; j++)
+            {
+                var ray = look * new Vector3(((i + 0.5f) / Wide * 2f - 1f) * tan * Aspect, ((j + 0.5f) / High * 2f - 1f) * tan, 1f);
+                foreach (var (tail, nose) in lorries)
+                {
+                    var mid = (tail + nose) * 0.5f; var on = Quaternion.Inverse(Quaternion.LookRotation(new Vector3(nose.x - tail.x, 0f, nose.y - tail.y)));
+                    var box = new Bounds(new Vector3(0f, 1.6f, 0f), new Vector3(2.5f, 3.2f, (nose - tail).magnitude));
+                    if (box.IntersectRay(new Ray(on * (eye - new Vector3(mid.x, Land.Height(mid.x, mid.y), mid.y)), on * ray))) { hit++; break; }
+                }
+            }
+            return hit / (float)(Wide * High);
         }
 
         void Look(Vector3 eye, Vector3 at)
