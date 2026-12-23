@@ -92,7 +92,7 @@ namespace ShearSize.Tests
             for (float t = 0f; t < 4f; t += Time.unscaledDeltaTime) { if (fps.text != "") seen.Add(fps.text); yield return null; }
             Debug.Log("[probe] readout: " + string.Join(" | ", seen));
             Assert.Greater(seen.Count, 2, "it updates");
-            foreach (var s in seen) StringAssert.IsMatch(@"^\d+ FPS  \d+\.\d MS  WORST \d+ MS  (HIGH|MEDIUM)$", s);
+            foreach (var s in seen) StringAssert.IsMatch(@"^\d+ FPS  \d+\.\d MS  WORST \d+ MS  CAP -?\d+\n(HIGH|MEDIUM)( -\d)?  SCALE \d\.\d\d  WOOL LAYERS \d+(  GPU \d+\.\d MS)?$", s);
 
             yield return Tap("SettingsButton");
             yield return Tap("Title");
