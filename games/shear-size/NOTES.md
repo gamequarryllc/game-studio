@@ -107,8 +107,13 @@ first-person, realistic hands-on incremental for newer iPhones.
 - The field of view is a setting (`PlayerController.BaseFov`, 50 to 70, usually 55). Whatever is held in
   the hands is scaled by `PlayerController.HandScale` to look the same at any of them; vehicles are not.
 - Pace: `AutoPlayer` with `WholeSheep` plays a whole sheep in `WholeSheepProbe.FromTheFirstSnipToTheSweater` (run by name, about an
-  hour); the goal is 2.5 to 3 hours of play, with the Clippers at about 9 minutes. The late game is set by the ride-on and the
+  hour); the goal is 3 to 4 hours for `AsAPersonPlaysIt`, the same player with a person's habits (`AutoPlayer.Human`: dawdles,
+  wanders, looks in the shop now and then, steers loosely), with the Clippers at about 9 minutes for the keen one. Every tool from
+  the Clippers up must clear a share of the sheep you can see. A stripe tool holds you to rate / (width x bite), so a big bite with
+  a low rate feels like wading: `ANewStripeToolCutsAtABriskWalkAndLeavesADeepStripe`. The late game is set by the ride-on and the
   combine (`ToolCatalog`) and the Baa-bot blades (`GameState.BladesStep`); `TheLateGamesRate` measures it in a few minutes.
+- The dogs (`Play/Dogs.cs`) run to and fro as long as there is wool in the bag (`Bite`), one behind the other (`Apart`). One that
+  finds the bag empty waits by the player for a few seconds.
 - The ending: the sweater comes down 3.5 s after the last tuft is snipped (`Game.Update`), never on a woolly sheep. Pieces not
   bought by then are knitted for free (`GameState.FinishSweater`), since there is no wool left to pay for them. An older save
   that saw the ending early sees it again when she is bare.

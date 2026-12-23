@@ -127,6 +127,30 @@ namespace ShearSize.Tests
             Assert.Greater(all, 0.35f); Assert.Less(faces, frames / 200); Assert.Less(step, 0.2f);
         }
 
+        /// <summary>The horns stand in steep wool, which turns a step aside: it must not turn it into the horn.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator NobodyIsPushedIntoAHorn([Values(false, true)] bool shorn)
+        {
+            var p = game.Player; var rng = new System.Random(9); game.Cutter.enabled = false; p.SpeedMultiplier = 1.6f;
+            int inside = 0, frames = 0; string where = null; var horns = world.transform.Find("Horns").GetComponentInChildren<Renderer>().bounds;
+            foreach (var start in new[] { new Vector2(80f, 14f), new Vector2(84f, 9f), new Vector2(86f, 20f), new Vector2(82f, -12f), new Vector2(86f, -8f), new Vector2(88f, -20f) })
+            {
+                Stand(start.x, start.y, 0f);
+                if (shorn) for (float x = start.x - 9f; x <= start.x + 9f; x += 3f) for (float z = start.y - 9f; z <= start.y + 9f; z += 3f) for (int b = 0; b < 9; b++) world.Field.Snip(new Vector2(x, z), 6f, 1f, b);
+                for (int i = 0; i < 1500; i++)
+                {
+                    // Toward the nearer horn, never quite straight at it.
+                    if (i % 45 == 0) { var to = new Vector2(horns.center.x + rng.Next(-8, 9), Mathf.Sign(start.y - horns.center.z) * horns.extents.z * 0.6f + horns.center.z + rng.Next(-8, 9)) - new Vector2(p.Feet.x, p.Feet.z); p.Yaw = Mathf.Atan2(to.x, to.y) * Mathf.Rad2Deg; }
+                    game.Input.Move = new Vector2(rng.Next(3) - 1, 1f);
+                    yield return null; frames++;
+                    if (Solids.Blocked(new Vector2(p.Feet.x, p.Feet.z), PlayerController.Radius * 0.6f)) { inside++; where ??= $"{p.Feet} after {i} frames from {start}"; }
+                }
+            }
+            game.Input.Move = Vector2.zero;
+            Debug.Log($"[wool] round the horns, shorn {shorn}: {inside} of {frames} frames inside something solid, first {where ?? "never"}");
+            Assert.AreEqual(0, inside, where);
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator EveryToolCutsFromOnTopOfDeepWool()
         {

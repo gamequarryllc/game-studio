@@ -21,6 +21,10 @@ namespace ShearSize.Tests
         [UnityTest, Explicit, Timeout(14400000)]
         public IEnumerator FromTheFirstSnipToTheSweater() => Play("whole");
 
+        /// <summary>The same by a player who dawdles, wanders, forgets the shop and steers loosely: the pacing to aim for is 3 to 4 hours.</summary>
+        [UnityTest, Explicit, Timeout(14400000)]
+        public IEnumerator AsAPersonPlaysIt() => Play("person", true);
+
         /// <summary>
         /// How fast the late game shears, without the hours before it: the combine and twelve bots on a full
         /// fleece for two and a half minutes. $LATE lists what to try: combine rate, width, bite, bot blades level; next one after a ';'.
@@ -57,7 +61,7 @@ namespace ShearSize.Tests
 
         static string At(float t) => $"{(int)t / 3600}:{(int)t / 60 % 60:00}:{(int)t % 60:00}";
 
-        IEnumerator Play(string name)
+        IEnumerator Play(string name, bool human = false)
         {
             Time.captureDeltaTime = 1f / 30f;
             LogAssert.ignoreFailingMessages = true; // counted below instead
@@ -76,7 +80,7 @@ namespace ShearSize.Tests
             var s = game.State;
             Haptics.Enabled = false;
             var bot = game.gameObject.AddComponent<AutoPlayer>();
-            bot.Game = game; bot.WholeSheep = true;
+            bot.Game = game; bot.WholeSheep = true; bot.Human = human;
             float tuftAt = -1f, bareAt = -1f, cardAt = -1f; Vector3 tuft = default;
             game.Parts.Completed += (part, c) => Say($"{At(bot.Clock)} {BodyParts.Name(part)} shorn");
             game.Leftovers.OneTuftLeft += p => { tuftAt = bot.Clock; tuft = p; Say($"{At(bot.Clock)} one last tuft at {p}, player {(p - game.Player.Feet).magnitude:F0} m away, {s.LastTuftWool / 100.0:F1} wool"); };

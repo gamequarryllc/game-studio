@@ -21,6 +21,37 @@ namespace ShearSize.Play
         /// <summary>Plays on past the first minutes: walks to wool anywhere on the sheep once there is none close by.</summary>
         public bool WholeSheep;
 
+        /// <summary>
+        /// Plays like a person and not like a machine: stops to look about, wanders off, is slow to notice
+        /// what it can buy and stands in the shop while it does, and steers and aims loosely.
+        /// </summary>
+        public bool Human;
+        readonly System.Random dice = new System.Random(11);
+        float idleFor, untilIdle = 40f, untilShop = 12f, untilWander = 150f, wanderFor, wanderYaw, idledFor;
+        float Dice(float a, float b) => a + (b - a) * (float)dice.NextDouble();
+
+        /// <summary>True while the person is not shearing: in the shop, looking about or wandering.</summary>
+        bool Dawdle(GameState s, PlayerController p, float dt)
+        {
+            untilIdle -= dt; untilShop -= dt; untilWander -= dt;
+            if (untilShop <= 0f)
+            {
+                // A look in the shop: everything it wants and can pay for goes at once.
+                untilShop = Clock < 600f ? Dice(8f, 18f) : Dice(35f, 75f);
+                int had = Milestones.Count;
+                for (int i = 0; i < 12; i++) { int n = Milestones.Count; BuyWhatYouCan(s); if (Milestones.Count == n) break; }
+                if (Milestones.Count > had) idleFor = Mathf.Max(idleFor, 3f + 1.2f * (Milestones.Count - had));
+            }
+            if (untilIdle <= 0f) { untilIdle = Dice(25f, 65f); idleFor = Mathf.Max(idleFor, Dice(2f, 7f)); }
+            if (untilWander <= 0f && Clock > 300f) { untilWander = Dice(120f, 300f); wanderFor = Dice(5f, 15f); wanderYaw = Dice(0f, 360f); }
+            if (idleFor > 0f) { idleFor -= dt; idledFor += dt; Game.Input.Move = Vector2.zero; return true; }
+            if (wanderFor > 0f) { wanderFor -= dt; idledFor += dt; p.Yaw = Mathf.MoveTowardsAngle(p.Yaw, wanderYaw, 120f * dt); Game.Input.Move = new Vector2(0f, 1f); if (wanderFor <= 0f) mode = Mode.Seek; return true; }
+            return false;
+        }
+
+        /// <summary>A thumb is not a ruler: off by up to a dozen degrees, slowly to and fro.</summary>
+        float Sway => Human ? 8f * Mathf.Sin(Clock * 0.9f) + 5f * Mathf.Sin(Clock * 2.3f) : 0f;
+
         enum Mode { Seek, Walk, Cut, Return, Dump }
         Mode mode;
         Vector3 target;
@@ -67,8 +98,9 @@ namespace ShearSize.Play
             var p = Game.Player;
             var c = Game.Cutter;
 
-            BuyWhatYouCan(s);
             sinceBuy += dt;
+            if (!Human) BuyWhatYouCan(s);
+            else if (Dawdle(s, p, dt)) return;
             traceTimer += dt;
             if (traceTimer >= 30f)
             {
@@ -117,7 +149,7 @@ namespace ShearSize.Play
                     // aim assist put the reticle on the nearest wool ahead; stop while cutting.
                     var flat = new Vector3(target.x - p.Feet.x, 0, target.z - p.Feet.z);
                     float dist = flat.magnitude;
-                    p.Yaw = Mathf.MoveTowardsAngle(p.Yaw, Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg, 180f * dt);
+                    p.Yaw = Mathf.MoveTowardsAngle(p.Yaw, Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg + Sway, (Human ? 110f : 180f) * dt);
                     // Stand off about 1.3 m so the wool is in front, not underfoot.
                     // Back off if the wool is underfoot.
                     if (c.Tool.Kind == CutKind.Stripe)
@@ -206,7 +238,7 @@ namespace ShearSize.Play
                     case "lanolin": gain = 0.1 / (1 + 0.1 * l); break;
                     case "contract": gain = 0.5; break;
                     case "press": case "truck": gain = s.Pile > s.TruckLoad ? 0.18 : 0.002; break;
-                    case "baabot": gain = 5 * System.Math.Pow(GameState.BladesStep, s.Level("botblades")) / all; break;
+                    case "baabot": gain = GameState.BotWool * System.Math.Pow(GameState.BladesStep, s.Level("botblades")) / all; break;
                     case "botblades": gain = (GameState.BladesStep - 1) * bots / all; break;
                     case "silo": gain = 0.001; break;
                     default: gain = 0.04 * hand / all; break; // walking and carrying
@@ -338,6 +370,7 @@ namespace ShearSize.Play
             foreach (var m in Milestones) sb.AppendLine($"{Stamp(m.at)}  {m.what}");
             sb.AppendLine($"longest wait between buys: {LongestWaitToBuy:F0} s");
             sb.AppendLine($"coins earned {earned:F0} ({earned / Mathf.Max(1f, Clock) * 60f:F0} a minute on average)");
+            if (Human) sb.AppendLine($"standing about, wandering and in the shop {idledFor:F0} s ({100f * idledFor / Mathf.Max(1f, Clock):F0}%)");
             sb.AppendLine($"time seeking and cutting {cutTime:F0} s, walking back {walkTime:F0} s, shorn per cutting second {Game.State.Shorn / Mathf.Max(1f, cutTime):F2}");
             sb.AppendLine($"snips {snips}, wool per snip {snipWool / Mathf.Max(1, snips):F2} vs nominal {snipNominal / Mathf.Max(1, snips):F2} ({100 * snipWool / System.Math.Max(1e-6, snipNominal):F0}%), cutting time with wool in reach {100 * aimedTime / Mathf.Max(1f, cutTime):F0}%");
             if (stripeTime > 0f) sb.AppendLine($"clippers: {stripeWool:F0} wool in {stripeTime:F0} s cutting ({stripeWool / stripeTime:F1}/s vs spec {ToolCatalog.All[3].RatePerSecond * Game.State.CutRateMultiplier:F1}/s)");

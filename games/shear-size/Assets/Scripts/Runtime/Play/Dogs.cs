@@ -6,13 +6,16 @@ using UnityEngine;
 namespace ShearSize.Play
 {
     /// <summary>
-    /// Sheepdogs (economy spec 4, helpers). They lie by the basket; when your bag is
-    /// 60% full one runs out to you at 9 m/s, takes up to its load and carries it back
-    /// to the basket, so you can keep shearing. Model: tools/blender/dog.py.
+    /// Sheepdogs (economy spec 4, helpers). As long as there is wool in your bag
+    /// they run to and fro between you and the basket at 9 m/s, spread out along the way, each
+    /// taking what is there up to its load. One that finds the bag empty waits by you for a bite.
+    /// With nothing to fetch they lie by the basket. Model: tools/blender/dog.py.
     /// </summary>
     public sealed class Dogs : MonoBehaviour
     {
-        public const float RunSpeed = 9f, TakeRange = 1.6f, CallAt = 0.6f;
+        public const float RunSpeed = 9f, TakeRange = 1.6f;
+        /// <summary>How long a dog waits beside you for a bite, and how long it stops to take it.</summary>
+        public const float WaitFor = 6f, TakeSeconds = 0.35f;
 
         public GameState State;
         public Cutter Cutter;
@@ -22,7 +25,7 @@ namespace ShearSize.Play
         /// <summary>Wool handed to a dog: for the carry view and the bot.</summary>
         public event System.Action<float> Took;
 
-        enum Job { Home, Out, Back }
+        enum Job { Home, Out, Wait, Back }
 
         sealed class Dog
         {
@@ -31,7 +34,7 @@ namespace ShearSize.Play
             public Job Job;
             public float Load, Phase, Speed, Rest, Age, Aside;
             public int Index;
-            public float Stuck;
+            public float Stuck, Waited, Pause, Wag;
             public Vector3 Home;
         }
 
@@ -105,8 +108,17 @@ namespace ShearSize.Play
         public static float ChaseSpeed(float distance, float playerSpeed) =>
             distance < TakeRange + 1.5f ? playerSpeed + 3f : Mathf.Max(RunSpeed, playerSpeed + 3f);
 
-        /// <summary>Enough in the bag to be worth the trip; otherwise the dog turns back.</summary>
-        bool WorthTaking => Cutter.Carry >= Mathf.Max(1f, 0.1f * Cutter.CarryCap);
+        /// <summary>
+        /// Wool worth setting off for: a second and a half of cutting, but never more than a fifth of the
+        /// bag, so a dog does not run for a single tuft and never waits for the bag to fill.
+        /// </summary>
+        public static float Bite(float woolPerSecond, float bag) => Mathf.Max(1f, Mathf.Min(1.5f * woolPerSecond, 0.2f * bag));
+
+        /// <summary>Seconds between one dog setting off and the next, so they arrive in turn: the round trip shared among them.</summary>
+        public static float Apart(float distance, int dogs) => (2f * distance / RunSpeed + TakeSeconds) / Mathf.Max(1, dogs);
+
+        float WorthRunning => Bite(Cutter.Tool.RatePerSecond * Cutter.SnipRateBonus, Cutter.CarryCap);
+        float sinceSentOff = 99f, sinceAnyOut = 99f;
 
         /// <summary>Kept in the state, so a save mid-run holds the loads on their way.</summary>
         void NoteLoads()
@@ -119,7 +131,7 @@ namespace ShearSize.Play
         /// <summary>A new sheep: the dogs drop what they had and lie down at home.</summary>
         public void Clear()
         {
-            foreach (var d in dogs) { d.Load = 0f; d.Job = Job.Home; d.Speed = d.Aside = 0f; d.Root.position = d.Home; }
+            foreach (var d in dogs) { d.Load = d.Waited = d.Pause = d.Wag = 0f; d.Job = Job.Home; d.Speed = d.Aside = 0f; d.Root.position = d.Home; }
             NoteLoads();
         }
 
@@ -140,25 +152,36 @@ namespace ShearSize.Play
             // Up to a sprint in the best boots; a jump (a chute, a new sheep) is not a speed.
             if (dt > 0f) playerSpeed = Mathf.Lerp(playerSpeed, Mathf.Min(moved.magnitude / dt, 13f), Mathf.Clamp01(dt * 8f));
 
-            // Call one dog when the bag passes 60%, unless one is already on its way.
-            bool coming = dogs.Exists(d => d.Job == Job.Out);
-            if (!coming && Cutter.Carry >= CallAt * Cutter.CarryCap && !Basket.PlayerInRing)
+            // Any wool in the bag and a free dog: off it goes, a fair gap behind the one before. A dog with
+            // you already, waiting for a bite, is enough.
+            sinceSentOff += dt; sinceAnyOut += dt;
+            Dog free = null; bool waiting = false; float nearest = float.MaxValue;
+            foreach (var d in dogs)
             {
-                var free = dogs.Find(d => d.Job == Job.Home);
-                if (free != null) { free.Job = Job.Out; Sound?.PlayWhistle(); }
+                if (d.Job != Job.Home) sinceAnyOut = 0f;
+                if (d.Job == Job.Wait) waiting = true;
+                float to = (d.Root.position - Player.Feet).sqrMagnitude;
+                if (d.Job == Job.Home && to < nearest) { nearest = to; free = d; }
+            }
+            if (free != null && !waiting && !Basket.PlayerInRing && (Cutter.Carry >= WorthRunning || (Cutter.Carry >= 1f && sinceAnyOut > 3f)) // a little left over is fetched too
+                && sinceSentOff >= Apart(Flat(Player.Feet - Basket.Position), dogs.Count))
+            {
+                if (sinceAnyOut > 20f) Sound?.PlayWhistle(); // you call them once; after that they know
+                free.Job = Job.Out; sinceSentOff = 0f;
             }
 
             foreach (var d in dogs)
             {
-                if (d.Job == Job.Out && !WorthTaking) d.Job = Job.Home; // you emptied it yourself: turn back
-                Vector3 goal = d.Job == Job.Out ? Player.Feet : d.Job == Job.Back ? Basket.Position : d.Home;
+                bool toYou = d.Job == Job.Out || d.Job == Job.Wait;
+                Vector3 goal = toYou ? Player.Feet : d.Job == Job.Back ? Basket.Position : d.Home;
                 var flat = new Vector3(goal.x - d.Root.position.x, 0f, goal.z - d.Root.position.z);
                 float dist = flat.magnitude;
                 float pace = Pace(d.Index, d.Age);
-                float want = d.Job == Job.Out ? ChaseSpeed(dist, playerSpeed)
+                d.Pause = Mathf.Max(0f, d.Pause - dt); d.Wag = Mathf.Max(0f, d.Wag - dt);
+                float want = d.Pause > 0f || (d.Job == Job.Wait && dist < TakeRange) ? 0f : toYou ? ChaseSpeed(dist, playerSpeed)
                     : d.Job == Job.Back || dist > 8f ? RunSpeed : dist > 0.2f ? 3f : 0f;
                 // Its own pace, only where that still gains on you.
-                if (want == RunSpeed && (d.Job != Job.Out || RunSpeed * 0.93f >= playerSpeed + 3f)) want *= pace;
+                if (want == RunSpeed && (!toYou || RunSpeed * 0.93f >= playerSpeed + 3f)) want *= pace;
                 // Each keeps its own side of the track, and comes in to it at the ends.
                 d.Aside = Mathf.MoveTowards(d.Aside, Lanes[d.Index % Lanes.Length] * Mathf.Clamp01((dist - 2.5f) / 5f) * Mathf.Clamp01(d.Speed / RunSpeed), dt * 1.2f);
                 d.Speed = Mathf.MoveTowards(d.Speed, want, dt * 18f);
@@ -179,14 +202,22 @@ namespace ShearSize.Play
                 else if (d.Job == Job.Home)
                     d.Root.rotation = Quaternion.RotateTowards(d.Root.rotation, Bed(d.Index), 180f * dt);
 
-                if (d.Job == Job.Out && dist < TakeRange)
+                // With you and nothing in the bag: it stands by, tail going, until there is a bite. If none comes it goes home.
+                if (d.Job == Job.Out && dist < TakeRange && Cutter.Carry < 1f) { d.Job = Job.Wait; d.Waited = 0f; }
+                if (d.Job == Job.Wait)
+                {
+                    d.Waited += dt; d.Wag = Mathf.Max(d.Wag, 0.2f);
+                    if (d.Waited > WaitFor && Cutter.Carry < 1f) { d.Job = Job.Home; d.Waited = 0f; }
+                }
+                bool bite = d.Job == Job.Out ? Cutter.Carry >= 1f : d.Job == Job.Wait && (Cutter.Carry >= WorthRunning || (d.Waited > WaitFor && Cutter.Carry >= 1f));
+                if (bite && dist < TakeRange)
                 {
                     float take = Mathf.Min(State.DogLoad, Cutter.Carry);
                     Cutter.Carry -= take;
                     d.Load = take;
-                    d.Job = Job.Back;
+                    d.Job = Job.Back; d.Waited = 0f; d.Pause = TakeSeconds; d.Wag = 1.1f;
                     NoteLoads();
-                    Sound?.PlayPuff();
+                    Sound?.PlayPuff(); Sound?.PlayBark();
                     Took?.Invoke(take);
                 }
                 else if (d.Job == Job.Back && dist < 1.2f)
@@ -215,6 +246,8 @@ namespace ShearSize.Play
             float run = Mathf.Clamp01(d.Speed / RunSpeed), go = Mathf.Clamp01(d.Speed / 1.5f), gallop = Mathf.SmoothStep(0f, 1f, (run - 0.35f) / 0.35f);
             d.Age += dt;
             d.Phase += dt * Mathf.Lerp(2.0f, 3.2f, run) * 2f * Mathf.PI * (d.Speed > 0.1f ? 1f : 0f) / Size(d.Index); // short legs, quicker steps
+            // A wag from side to side: the tail up and going.
+            float wag = Mathf.Clamp01(d.Wag / 0.3f);
             bool resting = d.Job == Job.Home && d.Speed < 0.1f;
             d.Rest = Mathf.MoveTowards(d.Rest, resting ? 1f : 0f, dt * (resting ? 1.6f : 5f));
             float lie = Mathf.SmoothStep(0f, 1f, d.Rest);
@@ -226,6 +259,7 @@ namespace ShearSize.Play
             pose[DogRig.Head] = Mathf.Lerp(0f, 4f, run) + 2f * stretch;
             pose[DogRig.Tail] = Mathf.Lerp(0f, 38f, run) + 6f * stretch;
             pose[DogRig.TailEnd] = Mathf.Lerp(0f, 58f, run) + 12f * Mathf.Sin(d.Phase - 1f) * go;
+            pose[DogRig.Tail] += 26f * wag * (1f - run); pose[DogRig.TailEnd] += 40f * wag * (1f - run);
             for (int side = 0; side < 2; side++)
             {
                 int o = side * DogRig.OtherSide;
@@ -250,8 +284,10 @@ namespace ShearSize.Play
             // Resting dogs look about now and then; working dogs look where they are going.
             float look = lie * 34f * Mathf.Sin(d.Age * 0.31f) * Mathf.SmoothStep(0f, 1f, Mathf.Sin(d.Age * 0.83f) + 0.4f);
             float bob = (Mathf.Abs(Mathf.Sin(d.Phase + 0.6f)) * 0.045f * gallop - 0.012f) * go;
-            d.Rig.Pose(pose, new Vector3(d.Aside / Size(d.Index), Mathf.Lerp(bob, LieDrop, lie), 0f), look);
+            d.Rig.Pose(pose, new Vector3(d.Aside / Size(d.Index), Mathf.Lerp(bob, LieDrop, lie), 0f), look, wag * 38f * Mathf.Sin(d.Age * 24f));
         }
+
+        static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
 
         /// <summary>One leg's swing, and how far it is folded up while it comes forward.</summary>
         static void Stride(float phase, float go, float gallop, out float swing, out float lift)

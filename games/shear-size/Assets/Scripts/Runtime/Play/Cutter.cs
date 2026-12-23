@@ -112,10 +112,10 @@ namespace ShearSize.Play
             sinceTarget = HasTarget ? 0f : sinceTarget + Time.deltaTime;
             if (Player != null)
             {
-                // Auto-stoop toward low wool; stand only once nothing has been in reach
+                // Auto-stoop toward low wool (not behind a mower or in a seat); stand only once nothing has been in reach
                 // for 0.4 s and nothing was cut for 0.4 s (so a flickering target doesn't bob).
                 if (HasTarget)
-                    Player.StoopTarget = Mathf.Clamp(Target.y - Player.Feet.y + 0.75f, ToolIndex >= 3 ? 1.35f : 1.0f, PlayerController.EyeHeight);
+                    Player.StoopTarget = Mathf.Clamp(Target.y - Player.Feet.y + 0.75f, ToolIndex >= 5 ? PlayerController.EyeHeight : ToolIndex >= 3 ? 1.35f : 1.0f, PlayerController.EyeHeight);
                 else if (sinceCut > 0.4f && sinceTarget > 0.4f)
                     Player.StoopTarget = PlayerController.EyeHeight;
             }
@@ -155,13 +155,14 @@ namespace ShearSize.Play
 
         public const float CrumbArea = 0.8f;     // square metres
         public const float CrumbSeconds = 2.5f;  // of the tool's own work: a deep pillar is no crumb, it is worth cutting
+        const double CrumbMost = 250;            // whatever the tool
         const float CrumbEvery = 0.3f;           // for the tools that never stop cutting
         float crumbClock;
 
         /// <summary>Whatever small islands the cut has left near it fall off and are paid like the rest.</summary>
         public void Crumbs(Vector3 p)
         {
-            double most = Math.Max(2.0, Tool.RatePerSecond * SnipRateBonus * CrumbSeconds);
+            double most = Math.Min(CrumbMost, Math.Max(2.0, Tool.RatePerSecond * SnipRateBonus * CrumbSeconds));
             Field.ClearCrumbs(new Vector2(p.x, p.z), CrumbArea, most, Spared, Fell);
         }
 

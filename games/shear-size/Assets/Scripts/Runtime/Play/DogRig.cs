@@ -77,14 +77,14 @@ namespace ShearSize.Play
             Renderer.localBounds = new Bounds(new Vector3(0f, -0.05f, 0.05f), new Vector3(0.6f, 1.3f, 1.7f));
         }
 
-        /// <summary>Bends the dog: an angle for each bone, how far the body has moved, and how much the head looks aside.</summary>
-        public void Pose(float[] angle, Vector3 shift, float look = 0f)
+        /// <summary>Bends the dog: an angle for each bone, how far the body has moved, how much the head looks aside, and the tail.</summary>
+        public void Pose(float[] angle, Vector3 shift, float look = 0f, float wag = 0f)
         {
             bones[Hips].localPosition = shape.Pivot[Hips] + shift;
             for (int i = 0; i < bones.Length; i++)
             {
                 int up = shape.Parent[i];
-                bones[i].localRotation = Quaternion.Euler(angle[i] - (up < 0 ? 0f : angle[up]), i == Head ? look : i == Neck ? look * 0.5f : 0f, 0f);
+                bones[i].localRotation = Quaternion.Euler(angle[i] - (up < 0 ? 0f : angle[up]), i == Head ? look : i == Neck ? look * 0.5f : i == Tail ? wag : i == TailEnd ? wag * 0.6f : 0f, 0f);
             }
         }
     }

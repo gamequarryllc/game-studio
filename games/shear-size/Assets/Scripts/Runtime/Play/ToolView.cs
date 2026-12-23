@@ -326,7 +326,58 @@ namespace ShearSize.Play
             var cam = transform.parent;
             var yaw = Quaternion.Euler(0f, cam.eulerAngles.y, 0f);
             float hum = Mathf.Sin(buzzT * 90f) * 0.003f * spin;
-            halves[Shown].holder.SetPositionAndRotation(cam.position + yaw * (Seat[Shown] + Vector3.up * hum), yaw);
+            var at = cam.position + yaw * Seat[Shown];
+            var tilt = Quaternion.identity;
+            if (Shown < 7 && Cutter != null && Cutter.Field != null) tilt = Stand(ref at, yaw, Time.deltaTime);
+            halves[Shown].holder.SetPositionAndRotation(at + Vector3.up * hum, yaw * tilt);
+        }
+
+        // The push mower and the ride-on stand on their own wheels: they lean with the wool under them and
+        // rise or sink with it, turning about the handle (or the seat), so that stays where the hands are.
+        const float LeanMost = 30f, NodMost = 16f, RiseMost = 0.75f;
+        float lean, nod, rise, leanRate, nodRate, riseRate; int stoodOn = -1; Bounds feet;
+        readonly float[,] under = new float[3, 3];
+
+        Quaternion Stand(ref Vector3 at, Quaternion yaw, float dt)
+        {
+            bool fresh = stoodOn != Shown;
+            if (fresh) { stoodOn = Shown; feet = FeetOf(halves[Shown].holder.GetComponentInChildren<MeshFilter>().sharedMesh, Ground[Shown - HandTools]); }
+            float ground = Ground[Shown - HandTools];
+            var h = under;
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++)
+            {
+                var p = at + yaw * new Vector3(feet.center.x + feet.extents.x * (i - 1), 0f, feet.center.z + feet.extents.z * (j - 1));
+                float top = HeaderRide.Top(Cutter.Field, p.x, p.z);
+                if (Cutter.Player != null && Cutter.Player.Cover != null) top = Mathf.Max(top, Cutter.Player.Cover.Height(p.x, p.z)); // over the sweater
+                h[i, j] = top - at.y;
+            }
+            float across = (h[2, 0] + h[2, 1] + h[2, 2] - h[0, 0] - h[0, 1] - h[0, 2]) / (6f * feet.extents.x);
+            float along = (h[0, 2] + h[1, 2] + h[2, 2] - h[0, 0] - h[1, 0] - h[2, 0]) / (6f * feet.extents.z);
+            float give = Shown == 5 ? 1f : 0.55f; // in the seat you lean with it, and only so far
+            float wantLean = Mathf.Clamp(Mathf.Atan(across) * Mathf.Rad2Deg, -LeanMost, LeanMost) * give, wantNod = Mathf.Clamp(-Mathf.Atan(along) * Mathf.Rad2Deg, -NodMost, NodMost) * give;
+            if (fresh || dt <= 0f) { lean = wantLean; nod = wantNod; leanRate = nodRate = riseRate = 0f; }
+            else { lean = Mathf.SmoothDamp(lean, wantLean, ref leanRate, 0.18f, 120f, dt); nod = Mathf.SmoothDamp(nod, wantNod, ref nodRate, 0.18f, 120f, dt); }
+            var tilt = Quaternion.Euler(nod, 0f, lean);
+            float need = float.MinValue;
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++)
+                need = Mathf.Max(need, h[i, j] - (tilt * new Vector3(feet.center.x + feet.extents.x * (i - 1), ground, feet.center.z + feet.extents.z * (j - 1))).y);
+            need = Mathf.Clamp(need, -RiseMost, Shown == 5 ? RiseMost : 0.12f);
+            rise = fresh || dt <= 0f ? need : Mathf.SmoothDamp(rise, need, ref riseRate, need > rise ? 0.08f : 0.2f, 12f, dt);
+            at += Vector3.up * rise;
+            return tilt;
+        }
+
+        /// <summary>Where a machine touches the ground: the box round everything within 12 cm of it.</summary>
+        static Bounds FeetOf(Mesh mesh, float ground)
+        {
+            var b = new Bounds(); bool any = false;
+            foreach (var v in mesh.vertices)
+            {
+                if (v.y > ground + 0.12f) continue;
+                if (!any) { b = new Bounds(v, Vector3.zero); any = true; } else b.Encapsulate(v);
+            }
+            b.extents = Vector3.Max(b.extents, new Vector3(0.3f, 0f, 0.3f));
+            return b;
         }
     }
 }

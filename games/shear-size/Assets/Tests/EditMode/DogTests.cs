@@ -26,6 +26,23 @@ namespace ShearSize.Tests
             Assert.AreEqual(3f, Dogs.ChaseSpeed(2f, 0f), "easing in to someone who stands still");
         }
 
+        // The owner: "as long as you have some wool on you, they go back and come to you".
+        [Test]
+        public void ADogSetsOffForALittleWoolAndNotForATuft()
+        {
+            Assert.AreEqual(5f, Dogs.Bite(10f, 25f), 0.01f, "never more than a fifth of the bag");
+            Assert.AreEqual(120f, Dogs.Bite(80f, 720f), 0.01f, "a second and a half of cutting");
+            Assert.AreEqual(1f, Dogs.Bite(0.1f, 5f), 0.01f, "at least one wool");
+        }
+
+        [Test]
+        public void SeveralDogsShareTheRoundTrip()
+        {
+            float one = Dogs.Apart(90f, 1);
+            Assert.That(one, Is.InRange(20f, 21f));
+            Assert.AreEqual(one / 4f, Dogs.Apart(90f, 4), 0.001f);
+        }
+
         // Every dog surges and eases in its own time, but over a while carries exactly what the economy says.
         [Test]
         public void EveryDogAveragesTheUsualSpeed([Values(0, 1, 2, 3)] int index)
