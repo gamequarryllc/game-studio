@@ -22,7 +22,7 @@ import head as H
 
 PALE = Vector((0.68, 0.625, 0.545)); TAN = Vector((0.55, 0.475, 0.39)); GROOVE = Vector((0.33, 0.26, 0.20))
 ROOT = Vector((0.45, 0.375, 0.31)); TIP = Vector((0.34, 0.27, 0.20))
-SEGS = 24
+SEGS = 28
 TILES = 9                    # of the grain round the horn, everywhere: it narrows with the horn, as the fibres do
 TURN = 0.73                  # turns of the coil
 
@@ -60,7 +60,7 @@ def steps(table):
     """Rows of vertices along the horn as (t, ring, share of the ring): most where a deep ring rolls over, few on the smooth tip."""
     at = [(0.0, 0, 0.0)]
     for k, (a, b, deep) in enumerate(table):
-        for f in (0.36, 0.70, 0.86, 1.0) if deep > 0.35 else (0.70, 1.0) if deep > 0.12 else (1.0,):
+        for f in (0.22, 0.44, 0.62, 0.76, 0.89, 1.0) if deep > 0.35 else (0.42, 0.72, 1.0) if deep > 0.12 else (1.0,):
             if a + (b - a) * f < 0.985: at.append((a + (b - a) * f, k, f))
     return at + [(t, len(table) - 1, 0.5) for t in (0.985, 0.990, 0.994, 0.997, 0.999, 1.0)]
 
@@ -89,7 +89,7 @@ def horn(side):
         wide = half_width(t); crumple = 1.0 - smooth(0.05, 0.42, t); mid = centre_line(side, t)
         if last is not None: tile += (mid - last).length / (5.2 * max(half_width(min(t, 0.96)), 0.3) / TILES)  # 5.2 half widths round it
         last = mid
-        ridge = (f / 0.70) ** 1.2 if f < 0.70 else max(0.0, 1.0 - (f - 0.70) / 0.30) ** 0.75   # rolls over and drops into the groove
+        ridge = math.sin(math.pi / 2 * f / 0.66) ** 1.15 if f < 0.66 else max(0.0, math.cos(math.pi / 2 * (f - 0.66) / 0.34)) ** 0.9   # a round crest that rolls over and drops into the groove: a sharp one is a saw along the outline
         for j in range(SEGS + 1):
             a = 2.0 * math.pi * (j % SEGS) / SEGS; ca, sa = math.cos(a), math.sin(a)
             # A ring is never quite square to the horn: it wanders as it goes round, and crumples at the root.
@@ -102,7 +102,8 @@ def horn(side):
             y = math.copysign(abs(sa) ** 0.9, sa) * wide
             q = out * x + up * y; n0 = q.normalized()
             strength = table[r][2] * (0.72 + 0.75 * max(0.0, noise.noise(n1 * 0.9 + Vector((r * 1.7, side, 3.0))) + 0.35))   # fades in and out round the horn
-            amp = 0.27 * strength * (0.58 + 0.42 * max(0.0, sa)) * (1.0 + 0.35 * crumple) * (0.45 + 0.55 * wide / 4.3)
+            amp = 0.27 * strength * (0.58 + 0.42 * max(0.0, sa) + 0.33 * min(0.0, sa)) * (1.0 + 0.35 * crumple) * (0.45 + 0.55 * wide / 4.3)
+            # (inside the curl the rings are crowded, and lower with it, or they come to points)
             pos.append(p + q + n0 * (amp * (ridge - 0.55)))
             blotch = 0.5 + 0.5 * noise.noise(p * 0.22 + n1 * 1.2)
             streak = 0.5 + 0.5 * noise.noise(Vector((ca * 2.5 * side, sa * 2.5, t * 7.0)))
