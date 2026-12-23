@@ -103,11 +103,17 @@ namespace ShearSize.Wool
             BindGlobals();
         }
 
+        /// <summary>
+        /// The heights at 1, 2 and 4 cells a texel. A mesh reads the level of its own spacing: read cell by cell, the edge
+        /// of a cut falls now on this corner of the mesh and now on the next, and comes out as a saw.
+        /// </summary>
+        const int Levels = 3;
+
         static Texture2D MakeTexture(string name, int res)
         {
-            return new Texture2D(res, res, TextureFormat.R16, false, true)
+            return new Texture2D(res, res, TextureFormat.R16, Levels, true)
             {
-                name = name, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Repeat,
+                name = name, filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Repeat,
                 hideFlags = HideFlags.DontSave,
             };
         }
@@ -420,8 +426,17 @@ namespace ShearSize.Wool
             for (int r = 0; r < Tile; r++)
                 NativeArray<ushort>.Copy(src, (sy + r) * Res + sx, scratchData, r * Tile, Tile);
             scratch.SetPixelData(scratchData, 0);
+            for (int level = 1, n = Tile / 2; level < Levels; level++, n /= 2)
+            {
+                // In place: every texel lands before the four it is made of are needed again.
+                for (int j = 0, k = 0; j < n; j++)
+                    for (int i = 0, a = 4 * j * n; i < n; i++, k++, a += 2)
+                        scratchData[k] = (ushort)((scratchData[a] + scratchData[a + 1] + scratchData[a + 2 * n] + scratchData[a + 2 * n + 1] + 2) >> 2);
+                scratch.SetPixelData(scratchData, level);
+            }
             scratch.Apply(false, false);
-            Graphics.CopyTexture(scratch, 0, 0, 0, 0, Tile, Tile, tex, 0, 0, sx, sy);
+            for (int level = 0; level < Levels; level++)
+                Graphics.CopyTexture(scratch, 0, level, 0, 0, Tile >> level, Tile >> level, tex, 0, level, sx >> level, sy >> level);
         }
 
         // ---- reading ----------------------------------------------------------

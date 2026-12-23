@@ -17,7 +17,7 @@ float2 Frayed(float2 p)
 {
     float2 a = p * float2(8.3, 9.1);
     a += 1.6 * sin(a.yx * 0.37 + float2(1.3, 4.1));
-    return 0.55 * sin(a.yx) + 0.45 * sin(a * 2.61 + 1.9 * sin(a.yx * 0.71));
+    return 0.55 * sin(a.yx) + 0.45 * sin(a * 1.83 + 1.9 * sin(a.yx * 0.71));
 }
 // How far inside the window a point is (negative outside).
 float Inside(float2 p) { float2 a = min(p - _WoolWindow.xy, _WoolWindow.zw - p); return min(a.x, a.y); }

@@ -165,12 +165,18 @@ first-person, realistic hands-on incremental for newer iPhones.
   `tools/blender/shornskin.py`. The far mesh carries the slope of the skin (TEXCOORD1), since its normals have the fleece's lumps.
   Where the skin is at ground level nothing is drawn once it is bare (`EndAtGrass`). `ShornSkinProbe` (by name, with `SHOTS_DIR`)
   takes pictures from underfoot to 60 m, and measures flicker and frame time.
+  She must read as one smooth shorn animal first, then as bones: ribs only on the rib cage, no two alike, and no parallel lines anywhere
+  else; the tracks of the comb end 15 m away.
   Bones, muscles, tendons and folds are only light: `World/SkinForm.cs`, baked into `_ShornForm` by `WorldBuilder.SkinTexture`. The
   sheep's real surface has none of them, so change them freely; `SheepShape` must not change for looks.
   What is left standing in shorn ground is drawn with ragged, slumped edges (`Frayed` in `FleeceBody.hlsl`, used in `Wool.shader` and
   by the far body): only the picture moves, up to 10 cm (24 cm on the far body); the wool is counted, cut and stood on where it is.
   A cut must read at once: clean wool well lighter than any fleece (`FleeceCream`), a hard edge, darkened tips along it, and a shadow
   line at the foot of the wall (`foot` in `Wool.shader`, no extra reads). `FreshCutsInPictures` shows it near and at 10-20 m.
+  The edge of a cut is a step in the heights: read cell by cell it falls on the corners of a mesh by chance and comes out as a saw. So
+  the wool textures carry two coarser levels (`WoolField.UploadTile`), each ring reads the one as wide as its own cells
+  (`WoolView.Ring.Level`, set on base and shells alike: keep it right if a ring's quads change), and the colour changes where half of the
+  cut is gone. The stairs of whole 0.5 m cells are evened out along the half line of the shorn map. None of this touches the wool counted.
 - Saves: `Play/SaveGame.cs`, binary with a version number; the fleece in it is packed tile by
   tile (`Wool/CutPack.cs`) on another thread. Bump the version and keep
   reading older versions when the state changes.
