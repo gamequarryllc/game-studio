@@ -103,7 +103,7 @@ namespace ShearSize.Play
         // It is a long search, so it is spread over frames: Slice of each, looked at between small steps.
 
         static readonly long Slice = System.Diagnostics.Stopwatch.Frequency * 15 / 100_000; // 0.15 ms
-        static readonly long BigSlice = System.Diagnostics.Stopwatch.Frequency * 50 / 100_000; // 0.5 ms, for the moment after a purchase: the player is waiting for it
+        static readonly long BigSlice = System.Diagnostics.Stopwatch.Frequency * 50 / 100_000; // 0.5 ms, from a purchase until it is down: the player is waiting for it, and shears on meanwhile
         static readonly List<(float off, Vector2 at)> Rays = Outward();
         static List<(float, Vector2)> Outward()
         {
@@ -127,7 +127,7 @@ namespace ShearSize.Play
         void Seek()
         {
             if (bots.Count == 0 || Player.Camera == null) return;
-            bool bought = false; for (int i = 0; i < bots.Count; i++) bought |= bots[i].Unplaced;
+            bool bought = false; for (int i = 0; i < bots.Count; i++) bought |= bots[i].Unplaced || bots[i].Falling && !bots[i].Bounced;
             long start = Clock(), until = start + (bought ? BigSlice : Slice); int patience = bought ? NewPatience : Patience;
             Cover.Look(Player.Camera);
             bool falling = false, fresh = false; Bot first = null;
