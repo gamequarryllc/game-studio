@@ -16,6 +16,11 @@ namespace ShearSize.Wool
             public Transform Root; public Mesh Mesh, LayerMesh; public string RectName;
             /// <summary>Cut into Cut x Cut chunks, so those off screen or on bare grass cost nothing.</summary>
             public int Cut; public Chunk[] Chunks;
+            /// <summary>
+            /// Which level of the wool textures has a texel as wide as this grid's cells. Underfoot, as wide as the
+            /// layers' cells, or the layers would leave the base along a cut.
+            /// </summary>
+            public float Level => Mathf.Clamp(Mathf.Log(Size / Quads * (Size < 5f ? LayerCoarser : 1) / WoolField.Cell, 2f), 0f, 2f);
         }
 
         sealed class Chunk { public Vector2 At; public MeshRenderer[] Layers; public Vector2Int Known = new Vector2Int(int.MinValue, 0); public float Top; public bool On = true, Fuzz = true; }
@@ -54,7 +59,10 @@ namespace ShearSize.Wool
                 // queues draw first: hoof and props (2000), this wool, then what mostly lies behind them
                 // (head, body, meadow: see the Queue tags in their shaders), so hidden pixels are not shaded.
                 for (int s = 0; s <= ring.Shells; s++)
+                {
                     layers[s] = MakeMaterial(shader, s, ring.Shells, ring.ClipMode, (ring == near ? 2020 : ring == mid ? 2030 : 2040) - s);
+                    layers[s].SetFloat("_Level", ring.Level); layers[s].SetFloat("_LevelOut", (ring == near ? mid : all).Level);
+                }
                 ring.Chunks = new Chunk[ring.Cut * ring.Cut];
                 for (int c = 0; c < ring.Chunks.Length; c++)
                 {
