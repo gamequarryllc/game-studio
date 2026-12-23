@@ -33,23 +33,17 @@ namespace ShearSize.World
         /// <summary>Where a man stands to toss a bale onto the bed in that bay.</summary>
         public static readonly Vector2 Toss = Tail[ByHand] - Fore * 1.1f + Left * 1.25f;
 
-        /// <summary>The two bales' places on the dock before the crane, metres along Travel: the near one first.</summary>
-        public static readonly float[] DockByHand = { 0f, -0.8f };
+        /// <summary>For the man with the bales: at the press door; where he has hauled one to; where he waits with it, clear of the lorries; and where he stands with nothing to do.</summary>
+        public static readonly Vector2 Door = Press + Travel * 0.90f, Hauled = Press + Travel * 1.90f + Out * 0.70f, Ready = Tail[ByHand] - Fore * 1.4f + Left * 1.9f, Idle = Press + Travel * 1.35f + Out * 0.85f;
         /// <summary>The way a bale takes on the rollers from the press door to the dock (woolline.py, ROLLWAY): x to the press's right, y out of the door.</summary>
         public static Vector2 Rollway(float t)
         {
             float u = 1f - t; return new Vector2(0f, 1.16f) * (u * u * u) + new Vector2(-1.00f, 1.42f) * (3f * t * u * u) + new Vector2(-1.12f, 0.02f) * (3f * t * t * u) + new Vector2(-1.95f, 0f) * (t * t * t);
         }
-        /// <summary>The ground, or the deck of the dock.</summary>
-        public static float Deck(Vector2 p)
-        {
-            var d = p - Dock; return Mathf.Abs(Vector2.Dot(d, Travel)) < 1.32f && Mathf.Abs(Vector2.Dot(d, Out)) < 0.88f ? Land.Height(Dock.x, Dock.y) + 0.158f : Land.Height(p.x, p.y);
-        }
-
-        /// <summary>Where the man with the fork stands: beside the line from the heap to the press, a fork's reach from a heap this wide.</summary>
+        /// <summary>Where the man with the fork stands: beside the line from the heap to the press, a fork's reach and a step from a heap this wide.</summary>
         public static Vector2 Forker(float heap)
         {
-            var d = (Press - Heap).normalized; float far = Mathf.Max(1.14f, heap + 0.42f);
+            var d = (Press - Heap).normalized; float far = Mathf.Max(1.24f, heap + 0.52f);
             return Heap + d * Mathf.Sqrt(far * far - 0.81f) + new Vector2(d.y, -d.x) * 0.9f;
         }
         /// <summary>And where he leans on it once the belt does his work.</summary>

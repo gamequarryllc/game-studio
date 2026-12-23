@@ -1,6 +1,6 @@
 """The wool line round the hand press: the slatted elevator that carries fleece up into the
 press, the press's moving follower, the small farm crane that lifts bales onto the lorry, the
-greasy skid that came before it, and the sleeper platform where bales wait. For Materials/Prop
+rollers from the press door, and the sleeper platform where bales wait. For Materials/Prop
 (wood grain 1).
 
 Run headless:  blender --background --python woolline.py -- <out-dir>
