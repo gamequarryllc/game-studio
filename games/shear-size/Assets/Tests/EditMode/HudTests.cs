@@ -467,6 +467,17 @@ namespace ShearSize.Tests
         }
 
         [Test]
+        public void TheMenusCloseWithACrossAFingerCanHit([Values] Model phone, [Values("Shop", "Settings")] string menu)
+        {
+            using var p = Of(phone);
+            if (menu == "Shop") p.Hud.Shop.Open(); else p.Hud.Settings.Open(); p.Settle();
+            Button close = null; foreach (var b in p.Hud.transform.Find(menu).GetComponentsInChildren<Button>()) if (b.name == "Close") close = b;
+            Assert.IsNotNull(close); Assert.IsNull(close.GetComponentInChildren<Text>(), "drawn, not a letter"); Assert.AreSame(Style.Cross, close.transform.Find("Icon").GetComponent<Image>().sprite);
+            var hit = p.On((RectTransform)close.transform.Find("Hit")); Assert.GreaterOrEqual(Mathf.Min(hit.width, hit.height), Style.MinTap - 0.1f);
+            close.onClick.Invoke(); Assert.IsFalse(menu == "Shop" ? p.Hud.Shop.IsOpen : p.Hud.Settings.IsOpen);
+        }
+
+        [Test]
         public void OnlyRobotsBoughtInPlayAreWaitedFor()
         {
             using var p = Of(Model.IPhone14);
