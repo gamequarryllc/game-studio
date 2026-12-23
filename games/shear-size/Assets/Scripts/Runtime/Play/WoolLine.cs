@@ -320,7 +320,7 @@ namespace ShearSize.Play
             }
             for (int i = moving.Count - 1; i >= 0; i--) if (Move(moving[i], dt)) moving.RemoveAt(i);
             Lorries(dt);
-            if (crane != null) RunCrane(dt); else { Loader(dt); foreach (var l in lorries) Shove(l); }
+            if (crane != null) RunCrane(dt); else { Loader(dt * Haste()); foreach (var l in lorries) Shove(l); }
             SeeOff(dt);
             Door(dt);
         }
@@ -913,9 +913,12 @@ namespace ShearSize.Play
         }
 
         /// <summary>Sold, but the last bale is still in his arms or in the air: the lorry waits for that one, and goes once it lies on the bed.</summary>
-        bool WaitsForHim(Lorry l) => crane == null && (held != null && job != Job.Haul && l.Count < l.Room || l.Load.Count > 0 && moving.Contains(l.Load[l.Load.Count - 1]));
+        bool WaitsForHim(Lorry l) => crane == null && (held != null && l.Count < l.Room || l.Load.Count > 0 && moving.Contains(l.Load[l.Load.Count - 1]));
 
-        const float WaitsMost = 2.2f, Settles = 0.12f;
+        /// <summary>He steps on it when the lorry is about to go, or stands waiting, and is short of a bale: or he would fall behind, load by load.</summary>
+        float Haste() { var l = Loading; return l != null && l.Count < l.Room && (l.Sold || GameState.TruckEvery - State.TruckTimer < 4.5f) ? 1.25f : 1f; }
+
+        const float WaitsMost = 2.6f, Settles = 0.12f;
 
         /// <summary>The sold lorry that still stands here, if there is one, leaves when its bale is on.</summary>
         void SeeOff(float dt)

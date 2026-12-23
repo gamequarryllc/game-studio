@@ -97,8 +97,8 @@ namespace ShearSize.Tests
         public IEnumerator BeforeTheCraneEveryLorryIsFull([ValueSource(nameof(ByHand))] Vector2Int levels)
         {
             int press = levels.x, truck = levels.y, room = Mathf.Min(WoolLine.Room(truck), 10); game.Player.Place(new Vector3(131.5f, 0f, 57.5f), 220f, -6f); Set(press, truck);
-            var line = game.Basket.Line; var went = new List<int>(); double paid = 0; float spare = 99f, sold = 0f, wait = 0f; int on = 0; var alone = new GameState { Baler = true, TruckTimer = 4f }; alone.Levels["press"] = press; alone.Levels["truck"] = truck;
-            game.State.Sent += (bales, loose, pay) => { paid += pay; sold = Time.time; }; line.Left += n => { went.Add(n); wait = Mathf.Max(wait, Time.time - sold); };
+            var line = game.Basket.Line; var went = new List<int>(); double paid = 0; float spare = 99f, wait = 0f; int on = 0; var alone = new GameState { Baler = true, TruckTimer = 4f }; alone.Levels["press"] = press; alone.Levels["truck"] = truck;
+            game.State.Sent += (bales, loose, pay) => paid += pay; line.Left += n => { went.Add(n); float since = game.State.TruckTimer; if (since < GameState.TruckEvery - 0.1f) wait = Mathf.Max(wait, since); };
             for (float t = 0f; t < 72f; t += Time.deltaTime) { game.State.Pile += 60 * Time.deltaTime; alone.Pile += 60 * Time.deltaTime; yield return null; alone.Tick(Time.deltaTime); if (line.LoadedNow == room && on < room && t > 8f) spare = Mathf.Min(spare, GameState.TruckEvery - game.State.TruckTimer); on = line.LoadedNow; }
             Debug.Log($"[camp] press {press}, lorry {truck}: left with {string.Join(" ", went)} of {room} bales, {line.Waited} of them waited for the last one, {wait:F2} s at the most, paid {paid:F0}, alone {alone.Coins:F0}; full {spare:F2} s before it leaves, at the least");
             Assert.Less(wait, 2f, "waits only a moment"); Assert.GreaterOrEqual(went.Count, 8); foreach (int n in went) Assert.AreEqual(room, n, "bales on a lorry"); Assert.AreEqual(alone.Coins, paid, alone.Coins * 0.03 + 1, "coins");
