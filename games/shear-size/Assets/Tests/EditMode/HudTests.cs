@@ -429,6 +429,40 @@ namespace ShearSize.Tests
         }
 
         [Test]
+        public void AHintStandsInTheBannersPlaceAndEachWaitsItsTurn([Values] Model phone)
+        {
+            using var p = Of(phone);
+            var safe = p.Hud.transform.Find("Safe"); var hint = safe.Find("Prompt"); var banner = safe.Find("Banner"); var says = hint.Find("Text").GetComponent<Text>();
+            void Step(float dt) { typeof(Hud).GetMethod("UpdatePrompt", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(p.Hud, new object[] { dt }); p.Hud.StepBanner(dt); p.Hud.Refresh(); }
+            void Up(string h, string b, string when)
+            {
+                Assert.AreEqual(h != null, hint.gameObject.activeSelf, when); Assert.AreEqual(b != null, banner.gameObject.activeSelf, when);
+                if (h != null) Assert.AreEqual(h, says.text, when); if (b != null) Assert.AreEqual(b, banner.Find("Text").GetComponent<Text>().text, when);
+            }
+            const string Lorry = "The wool lorry! Each load that drives off is sold", Bigger = "A bigger lorry has come for the wool";
+            p.Hud.Tell(Lorry); p.Hud.Tell(Bigger); p.Settle(); Up(Lorry, null, "the first");
+            var at = p.On((RectTransform)hint); var slot = p.On((RectTransform)banner);
+            Assert.IsTrue(p.Safe.Contains(at.min) && p.Safe.Contains(at.max)); Assert.IsTrue(at.xMin >= slot.xMin - 1f && at.xMax <= slot.xMax + 1f && at.yMin >= slot.yMin - 1f && at.yMax <= slot.yMax + 1f, $"{at} in {slot}");
+            Assert.AreEqual(says.text.Length, says.cachedTextGenerator.characterCountVisible, "all of it can be read");
+            Step(3f); p.Hud.Banner("LEFT FORELEG SHORN!"); Step(0.5f); Up(null, "LEFT FORELEG SHORN!", "a banner goes first"); Step(1.6f); Up(Lorry, null, "then the rest of the hint");
+            // A robot on its way down has the place to itself, and nothing is lost by it.
+            p.Hud.WatchBots(0, 1f); p.Hud.WatchBots(1, 0.03f); Assert.IsTrue(p.Hud.BotFalling); p.Hud.Banner("NECK SHORN!");
+            typeof(Hud).GetMethod("UpdatePrompt", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(p.Hud, new object[] { 7f }); p.Hud.StepBanner(7f); Up(null, null, "a robot is falling");
+            p.Hud.BotLanded(); Assert.IsFalse(p.Hud.BotFalling); Step(0.5f); Up(null, "NECK SHORN!", "it is down"); Step(1.6f); Up(Lorry, null, "still there");
+            Step(3.1f); Step(0f); Up(Bigger, null, "the next hint"); Step(6.1f); Step(0f); Up(null, null, "all said");
+        }
+
+        [Test]
+        public void OnlyRobotsBoughtInPlayAreWaitedFor()
+        {
+            using var p = Of(Model.IPhone14);
+            p.Hud.WatchBots(0, 1f); p.Hud.ToolTaken(); p.Hud.WatchBots(4, 0.03f); Assert.IsFalse(p.Hud.BotFalling, "they came with the save");
+            p.Hud.WatchBots(4, 1f); p.Hud.WatchBots(6, 0.03f); p.Hud.BotLanded(); Assert.IsTrue(p.Hud.BotFalling, "one of two"); p.Hud.BotLanded(); Assert.IsFalse(p.Hud.BotFalling);
+            p.Hud.WatchBots(7, 0.03f); p.Hud.WatchBots(7, 9f); Assert.IsFalse(p.Hud.BotFalling, "not for ever");
+            p.Hud.WatchBots(8, 0.03f); p.Hud.WatchBots(0, 0.03f); Assert.IsFalse(p.Hud.BotFalling, "a new sheep");
+        }
+
+        [Test]
         public void TheFrameRateHasItsOwnPlaceOnEveryPhone([Values] Model phone)
         {
             using var p = Of(phone);

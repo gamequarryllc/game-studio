@@ -70,7 +70,7 @@ namespace ShearSize.Play
             var heads = new System.Collections.Generic.List<Bounds>(); foreach (var part in new[] { "Head", "Horns" }) { var at = world.transform.Find(part); var r = at != null ? at.GetComponentInChildren<Renderer>() : null; if (r != null) heads.Add(r.bounds); }
             g.Bots.Heads = heads.ToArray();
             g.Bots.Panels = g.Hud.Reserved; g.Bots.Cover.Learn(world.Camera, g.Tool, g.Carry);
-            g.Bots.Landed = p => { g.Sound.PlayBeep(); g.Sound.PlayPuff(); Haptics.Moment(); };
+            g.Bots.Landed = p => { g.Hud.BotLanded(); g.Sound.PlayBeep(); g.Sound.PlayPuff(); Haptics.Moment(); };
             g.Bots.Brought = (p, wool) => g.Hud.BotPopup(p, wool, world.Camera);
             // Per-part progress for the shorn bar; a finished part gets a banner and a small bonus.
             g.Parts = new PartTracker(world.Field.Shorn, g.State);
