@@ -69,7 +69,6 @@ namespace ShearSize.Wool
 
         readonly Texture2D curTex, origTex, skinTex, scratch, mapTex;
         NativeArray<ushort> scratchData;
-        readonly WoolForm form;
         readonly System.Diagnostics.Stopwatch watch = new System.Diagnostics.Stopwatch();
 
         public Texture CurrentTexture => curTex;
@@ -91,7 +90,6 @@ namespace ShearSize.Wool
             scratch = MakeTexture("WoolScratch", Tile);
             scratch.wrapMode = TextureWrapMode.Clamp;
             scratchData = new NativeArray<ushort>(Tile * Tile, Allocator.Persistent);
-            form = new WoolForm(Res, Tile, Cell, curTex, origTex);
             mapTex = new Texture2D(MapW, MapH, TextureFormat.RG16, false, true)
             {
                 name = "WoolShornMap", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp,
@@ -116,7 +114,7 @@ namespace ShearSize.Wool
 
         public void BindGlobals()
         {
-            Shader.SetGlobalTexture("_WoolCur", curTex); form.Bind();
+            Shader.SetGlobalTexture("_WoolCur", curTex);
             Shader.SetGlobalTexture("_WoolOrig", origTex);
             Shader.SetGlobalTexture("_WoolSkin", skinTex);
             Shader.SetGlobalVector("_WoolOrigin", new Vector4(0f, 0f, Size, Cell));
@@ -424,7 +422,6 @@ namespace ShearSize.Wool
             scratch.SetPixelData(scratchData, 0);
             scratch.Apply(false, false);
             Graphics.CopyTexture(scratch, 0, 0, 0, 0, Tile, Tile, tex, 0, 0, sx, sy);
-            if (tex == curTex) form.Changed(sx / Tile, sy / Tile); // the last of the three when a tile loads
         }
 
         // ---- reading ----------------------------------------------------------
@@ -1021,7 +1018,7 @@ namespace ShearSize.Wool
             if (orig.IsCreated) orig.Dispose();
             if (skin.IsCreated) skin.Dispose();
             if (scratchData.IsCreated) scratchData.Dispose();
-            form.Dispose(); DestroySafe(curTex); DestroySafe(origTex); DestroySafe(skinTex); DestroySafe(scratch); DestroySafe(mapTex);
+            DestroySafe(curTex); DestroySafe(origTex); DestroySafe(skinTex); DestroySafe(scratch); DestroySafe(mapTex);
         }
 
         static void DestroySafe(UnityEngine.Object o)

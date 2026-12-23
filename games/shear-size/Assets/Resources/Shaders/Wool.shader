@@ -30,7 +30,6 @@ Shader "ShearSize/Wool"
         TEXTURE2D(_WoolCur);  SAMPLER(sampler_WoolCur);
         TEXTURE2D(_WoolOrig); SAMPLER(sampler_WoolOrig);
         TEXTURE2D(_WoolSkin); SAMPLER(sampler_WoolSkin);
-        TEXTURE2D(_WoolForm); SAMPLER(sampler_WoolForm); // slope xz, how far the neighbours stand above, a cut beside it (WoolForm.shader)
         float4 _WoolOrigin;   // x0, z0, size, cell
         float4 _WoolNearRect; // xmin, zmin, xmax, zmax of the near patch
         float4 _WoolMidRect;  // the same for the mid ring
@@ -94,9 +93,8 @@ Shader "ShearSize/Wool"
             // Beside a cut the uncut locks lose their neighbours' support and puff up into a lip.
             // From far off a stripe is narrower than it looks, so it takes in the wool beside it.
             float away = smoothstep(10.0, 28.0, distance(float3(xz.x, s.cur, xz.y), _WorldSpaceCameraPos));
-            float4 form = SAMPLE_TEXTURE2D_LOD(_WoolForm, sampler_WoolForm, uv, 0);
-            float reach = lerp(0.11, 0.62, away), beside = form.w;
-            [branch] if (away > 0.0) for (int k = 0; k < 4; k++)
+            float reach = lerp(0.11, 0.62, away), beside = 0;
+            for (int k = 0; k < 4; k++)
             {
                 float2 o = (k & 1 ? reach : -reach) * (k & 2 ? float2(1, 0.4) : float2(-0.4, 1));
                 float2 u2 = InsideUV(xz + o);
@@ -106,7 +104,9 @@ Shader "ShearSize/Wool"
             s.lip = beside * (1.0 - s.fresh);
             s.fuzz = min(_FuzzLength * lerp(1.0, 0.28, s.fresh), s.wool); // cut wool is short, even stubble
 
-            s.normalWS = normalize(float3(-form.x, 1.0, -form.y));
+            float hx = HCur(InsideUV(xz + float2(cell, 0))) - HCur(InsideUV(xz - float2(cell, 0)));
+            float hz = HCur(InsideUV(xz + float2(0, cell))) - HCur(InsideUV(xz - float2(0, cell)));
+            s.normalWS = normalize(float3(-hx, 2.0 * cell, -hz));
 
             s.shellH = shellIndex / max(_ShellCount, 1.0);
             // Where the shells fade out the base rises to the tips, level with the far body.
@@ -125,8 +125,16 @@ Shader "ShearSize/Wool"
             if (withAO)
             {
                 // Height-field AO: a cell below its neighbours darkens, so a snip reads as a hollow.
+                float sum = 0;
+                float2 r1 = float2(0.09, 0.09);
+                float2 r2 = float2(0.30, 0.30);
+                sum += HCur(InsideUV(xz + float2( r1.x, 0))) + HCur(InsideUV(xz + float2(-r1.x, 0)));
+                sum += HCur(InsideUV(xz + float2(0,  r1.y))) + HCur(InsideUV(xz + float2(0, -r1.y)));
+                sum += HCur(InsideUV(xz + float2( r2.x, 0))) + HCur(InsideUV(xz + float2(-r2.x, 0)));
+                sum += HCur(InsideUV(xz + float2(0,  r2.y))) + HCur(InsideUV(xz + float2(0, -r2.y)));
+                float above = sum / 8.0 - s.cur;
                 // Wool is bright inside: light bounces round a hole, so it is shaded, not black.
-                s.ao = 1.0 - 0.42 * saturate(form.z / 0.16);
+                s.ao = 1.0 - 0.42 * saturate(above / 0.16);
             }
             return s;
         }
