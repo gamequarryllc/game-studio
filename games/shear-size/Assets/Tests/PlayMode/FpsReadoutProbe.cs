@@ -75,6 +75,22 @@ namespace ShearSize.Tests
             yield return null; yield return null;
         }
 
+        /// <summary>What the player sees with it on, to $SHOTS_DIR when there is one.</summary>
+        IEnumerator Picture(string name)
+        {
+            var dir = System.Environment.GetEnvironmentVariable("SHOTS_DIR");
+            if (string.IsNullOrEmpty(dir) || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) yield break;
+            var canvas = game.Hud.GetComponentInParent<Canvas>().rootCanvas; var cam = world.Camera; var mode = canvas.renderMode; var eye = canvas.worldCamera; float away = canvas.planeDistance;
+            var rt = new RenderTexture(2556, 1179, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 }; cam.targetTexture = rt;
+            canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = cam; canvas.planeDistance = cam.nearClipPlane * 1.02f;
+            for (int i = 0; i < 40; i++) yield return null; // laid out for the new size, and the readout refreshed
+            cam.Render();
+            var was = RenderTexture.active; RenderTexture.active = rt; var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false); tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); RenderTexture.active = was;
+            File.WriteAllBytes(Path.Combine(dir, name + ".jpg"), tex.EncodeToJPG(90)); Object.Destroy(tex);
+            cam.targetTexture = null; cam.ResetAspect(); canvas.renderMode = mode; canvas.worldCamera = eye; canvas.planeDistance = away; rt.Release(); Object.Destroy(rt);
+            yield return null; Canvas.ForceUpdateCanvases(); yield return null;
+        }
+
         [UnityTest, Timeout(60000)]
         public IEnumerator TheSwitchInThePauseMenuShowsALiveFrameRate()
         {
@@ -93,6 +109,8 @@ namespace ShearSize.Tests
             Debug.Log("[probe] readout: " + string.Join(" | ", seen));
             Assert.Greater(seen.Count, 2, "it updates");
             foreach (var s in seen) StringAssert.IsMatch(@"^\d+ FPS  \d+\.\d MS  WORST \d+ MS  CAP -?\d+\n(HIGH|MEDIUM)( -\d)?  SCALE \d\.\d\d  WOOL LAYERS \d+(  GPU \d+\.\d MS)?$", s);
+
+            yield return Picture("35-frame-rate-on");
 
             yield return Tap("SettingsButton");
             yield return Tap("FRAME RATEToggle");
