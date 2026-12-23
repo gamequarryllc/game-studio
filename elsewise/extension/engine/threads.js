@@ -10,6 +10,7 @@
 import { THREADS } from './planner.js';
 import { threadTopic } from './personas.js';
 import { sampleQueryCount } from './behavior.js';
+import { VOLUME } from './volume.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -156,7 +157,39 @@ export function threadPlanTasks(threads, personaLine, rng, now, { single = null,
   return tasks;
 }
 
-/** A thread due for a visit at `now` with something left to search, or null. */
+/**
+ * A thread is due on the local day its `next` time falls in: the end of
+ * `now`'s day, the horizon dueThread is asked with.
+ */
+export function dayEnd(now) {
+  const d = new Date(now);
+  d.setHours(24, 0, 0, 0);
+  return d.getTime();
+}
+
+/**
+ * Which sitting takes the thread due on a plan day: each sitting of that day
+ * that starts takes it with one over the sittings the day can still expect
+ * (its planned slots not yet run, at most as many as the search budget left
+ * holds), so each of the day's sittings is about as likely. The judged years
+ * gave a due thread to one of the day's sittings at random, after they ran
+ * (simulate.mjs); the app has to decide as each sitting starts. Taking the
+ * first sitting after the thread's `next` time put 80% of visits on the
+ * day's first sitting where the judged years had 45% (eight simulated
+ * years, days with two or more sittings, 2026-12-24). The searches a sitting
+ * is expected to hold grow on a busy day by `stretch` of the burst, half of
+ * the budget gate's own (volume.js searchesPerSession): with the gate's full
+ * stretch 59% of visits came first, with none 31%, with half 43%, visits
+ * also coming at the judged years' hours (0.4 h before the other sittings,
+ * against 0.2 h). A day with no taker leaves the thread due for the next.
+ */
+export const THREAD_HOST = { stretch: 0.25 };
+export function hostChance(sessionsLeft, budgetLeft, burst = 1) {
+  const perSession = VOLUME.meanSearchesPerSession * (1 + THREAD_HOST.stretch * (Math.max(0, Math.min(3, burst) - 1)));
+  return 1 / Math.max(1, Math.min(sessionsLeft, budgetLeft / perSession));
+}
+
+/** A thread due for a visit by `now` with something left to search, or null. */
 export function dueThread(threads, now) {
   return (threads || []).find((th) => th.next <= now && th.plan && (th.plan.left.length || th.plan.thing)) || null;
 }

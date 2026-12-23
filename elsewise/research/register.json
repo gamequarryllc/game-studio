@@ -3282,6 +3282,38 @@
         }
       ],
       "added": "2026-12-23"
+    },
+    {
+      "id": "thread-host",
+      "area": "Volume",
+      "finding": "The judged years gave a thread due on a day to one of that day's sittings at random, after they ran (simulate.mjs). The app must decide as each sitting starts. Taking the first sitting after the thread's due time put 80% of thread visits on the day's first sitting where the judged years had 45% (eight simulated years, users A and B, days with two or more sittings).",
+      "ourValue": "Each sitting of the thread's plan day takes it with 1 / min(planned sittings left that day, budget left / searches per sitting), where a sitting holds 1.5 searches (VOLUME.meanSearchesPerSession) stretched on a busy day by 0.25 of the burst (THREAD_HOST.stretch; the budget gate stretches by 0.5). Fitted on simulated years to the judged years' host shares: stretch 0.5 put 59% of visits on the first sitting, 0 put 31%, 0.25 put 43%, with visits 0.4 h before the other sittings (judged: 0.2 h). Ours, matched to the judged simulator, not to any person.",
+      "kind": "derived",
+      "sources": [
+        {
+          "cite": "Elsewise simulated years, judged path against app path (docs/why.md 43), 2026-12-24"
+        }
+      ],
+      "verified": "Simulated years only (simulate.mjs --thread-path app); not judged yet.",
+      "usedIn": [
+        {
+          "file": "extension/engine/threads.js",
+          "symbol": "export const THREAD_HOST"
+        },
+        {
+          "file": "extension/engine/threads.js",
+          "symbol": "export function hostChance"
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "hostChance(dayLeft"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--thread-path app"
+        }
+      ],
+      "added": "2026-12-24"
     }
   ]
 }

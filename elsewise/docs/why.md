@@ -481,3 +481,32 @@ Together 28 of 32 hide (88%) and 25 of 32 mask (78%); no judge was stopped by th
 - Threads need the 9B and 12 GB of RAM or more. On a smaller machine, or before the 9B is downloaded, the app runs with no threads, which is the setup that masked about a third of the time, not the one that passed.
 - User A's hiding is exactly at the line in both repeats (6 of 8). With 8 judges a round, one or two passes either way is noise; this is the number to watch.
 - Two test users, both built from one real owner's history (user A styled from 90 days of Takeout, user B from a Chrome window). Passing here is evidence, not a guarantee for every person.
+
+## 43. The app runs the night's sittings, and picks a thread's sitting as the judged years did (2026-12-24)
+
+**Problem.** Checking whether thread visits stay inside the day's activity budget (Alex's rule: a new feature reshuffles activity, never adds to it) meant comparing the app's own code path with the simulator that made the judged years. They differed in three ways:
+- A day's plan runs from the persona's waking hour into the small hours of the next day (`planner.js` `planDay`), and the simulator ran all of it. The app replaced its plan at local midnight and dropped whatever was left, so it never searched between midnight and morning. In the judged years a large share of sittings came then (they follow each test user's own hours), and round 16 added those hours on purpose.
+- The simulator gave a thread due that day to one of the day's sittings at random, after they ran. The app gave it to the first sitting after the thread's due time: 80% of visits came on the day's first sitting, where the judged years had 45% (days with two or more sittings).
+- The app counts a visit's searches against the day's budget, so the sittings after it thin out. The simulator added visits after the day's sittings had run, outside the budget.
+
+**Choice.**
+- The sittings planned for after midnight carry into the new day's plan (`engine.js` `ensureDayPlan`), each keeping its plan day. One missed for more than 90 minutes is still skipped, as before.
+- A thread is due for its whole plan day. Each sitting of that day that starts takes it with one over the sittings the day can still expect (`threads.js` `hostChance`: planned and not yet run, at most as many as the budget left holds). The searches a sitting is expected to hold grow on a busy day by half the budget gate's own stretch (`THREAD_HOST.stretch`), the value that matched the judged years best: with the gate's full stretch 59% of visits came on the day's first sitting, with none 31%, with half 43%. "Run a session now" still takes a due thread at once.
+- A visit still counts against the day's budget like any sitting.
+- The simulator gets the app's path as `--thread-path app`. The default stays the judged path, so old years are remade byte for byte.
+
+**Evidence** (simulated years only; no judge has seen the app path yet):
+
+| Eight simulated years (users A and B, draws 3-9) | Judged path | App before | App path now |
+|---|---|---|---|
+| Searches a year, against the judged path | (same) | -2% | +5% |
+| Thread visits a year, against the judged path | (same) | +6% | +16% |
+| Visits on the day's first sitting (days with two or more) | 45% | 80% | 43% |
+| Visit time against the other sittings | -0.2 h | -0.9 h | -0.4 h |
+
+The "app before" column gives the old host choice only; the app before also had no night sittings at all.
+
+**Limits, said plainly.**
+- The budget counts by calendar day in the app and by plan day in the simulator, so a sitting after midnight draws on the new day's budget in the app.
+- A thread day runs over its search budget more often than other days (about half against a third, by about two searches): sittings run whole once they start, and a visit after its host is part of that sitting. Over a year the app path stays about 6% under the summed budget.
+- The night sittings were missing from the app since the start. The search gate was judged on years that had them, so this fix brings the app closer to what passed. The first round on `--thread-path app` years doubles as a check of the app's own path.

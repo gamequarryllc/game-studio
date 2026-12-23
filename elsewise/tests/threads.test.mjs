@@ -295,3 +295,27 @@ test('round 77 knob (bench): an embedded visit follows its host sitting, which s
   assert.ok(th.length >= hosted.length * 0.8, 'embedded visits survive typing'); // a visit typed as one re-find keeps one search
   assert.ok(th.every((r) => r.session === r.host && r.label === hosted.find((h) => h.thread === r.thread).label));
 });
+
+test('hostChance spreads a due thread over the day\'s sittings', async () => {
+  const { hostChance } = await import('../extension/engine/threads.js');
+  assert.equal(hostChance(8, 0.5), 1, 'the budget holds one more sitting at most: take it');
+  assert.equal(hostChance(1, 9), 1, 'the last planned sitting takes it');
+  assert.ok(Math.abs(hostChance(8, 3) - 0.5) < 1e-9, 'two sittings left in the budget: one in two');
+  assert.ok(Math.abs(hostChance(3, 30) - 1 / 3) < 1e-9, 'three planned: one in three');
+  assert.ok(Math.abs(hostChance(8, 4.5, 3) - 0.5) < 1e-9, 'on a busy day (3x) a sitting holds 1.5 x 1.5 searches');
+});
+
+test("--thread-path app: visits as the app runs them, inside the day's budget", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'thpath-'));
+  const out = join(dir, 'app.jsonl');
+  execFileSync('node', [join(here, '../analysis/harness/simulate.mjs'), '--installs', '1', '--seed', '3', '--days', '200', '--persona-count', '2-2', '--thread-path', 'app', '--out', out], { env: { ...process.env, TZ: 'America/New_York' } });
+  const rows = readFileSync(out, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const visits = rows.filter((r) => r.stage === 'thread');
+  assert.ok(visits.length > 20, `visits: ${visits.length}`);
+  assert.ok(!rows.some((r) => r.replaced), 'a visit that takes a sitting replaces it before it is planned');
+  // Rows in time order; one thread a plan day at most (with the shape on).
+  assert.ok(rows.every((r, i) => i === 0 || rows[i - 1].ts <= r.ts));
+  const hosts = new Map();
+  for (const v of visits) if (v.host) hosts.set(v.host, v.thread);
+  for (const [host] of hosts) assert.ok(rows.some((r) => r.session === host && r.stage !== 'thread'), 'an embedded visit follows a sitting that ran');
+});

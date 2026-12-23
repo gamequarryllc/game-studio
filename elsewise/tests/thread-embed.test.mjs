@@ -142,6 +142,36 @@ test('without embed a due thread takes the sitting, as before', () => withShape(
   assert.equal(alarms.length, 0);
 }));
 
+test("last night's sittings carry into the new day's plan, on their own plan day", () => withShape(1, async () => {
+  const ps = seed();
+  // Yesterday's plan still holds a sitting due a minute ago (after midnight, in the app's terms).
+  const yesterday = localDate(t0 - DAY);
+  store.state.dayPlan = { date: yesterday, planned: ps.map((p) => p.id), items: [{ personaId: ps[1].id, at: t0 - 60e3, done: false, day: yesterday }, { personaId: ps[0].id, at: t0 - 5 * 3600e3, done: false }] };
+  store.state.threads = [];
+  await engine.tick({ immediate: true });
+  const plan = store.state.dayPlan;
+  assert.equal(plan.date, localDate(t0));
+  const kept = plan.items.find((i) => i.personaId === ps[1].id && i.at === t0 - 60e3);
+  assert.ok(kept && kept.day === yesterday && kept.done && kept.outcome === 'ran', 'the sitting from last night ran');
+  assert.ok(!plan.items.some((i) => i.at === t0 - 5 * 3600e3), 'one missed for hours is not carried');
+  assert.ok(plan.items.filter((i) => i.at > t0).every((i) => i.day === localDate(t0)), "today's own sittings are today's");
+  assert.equal(store.state.session.personaId, ps[1].id);
+  await engine.endSession('done');
+}));
+
+test('a thread due on a plan day is taken there, also by a sitting after midnight', () => withShape(1, async () => {
+  const ps = seed();
+  const yesterday = localDate(t0 - DAY);
+  // Due yesterday (its plan day); the sitting from yesterday's plan takes it.
+  store.state.threads[0].next = t0 - DAY;
+  store.state.threads[1].next = t0 + 30 * DAY;
+  store.state.dayPlan = { date: localDate(t0), planned: ps.map((p) => p.id), items: [{ personaId: ps[0].id, at: t0 - 1000, done: false, day: yesterday }] };
+  await engine.tick({ immediate: true });
+  assert.equal(store.state.threadAfter.root, store.state.threads[0].root);
+  assert.equal(store.state.threadDay, yesterday);
+  await engine.endSession('done');
+}));
+
 test.after(() => {
   Date.now = realNow;
 });

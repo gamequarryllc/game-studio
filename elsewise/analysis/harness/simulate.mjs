@@ -16,7 +16,7 @@ import { countSitting } from '../../extension/engine/written.js';
 import { rememberNames, rememberSearches, LEARN } from '../../extension/engine/learn.js';
 import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL } from '../../extension/engine/behavior.js';
 import { blockedTermList } from '../../extension/engine/text.js';
-import { refreshThreads, nextVisit, threadPlanTasks } from '../../extension/engine/threads.js';
+import { refreshThreads, nextVisit, threadPlanTasks, hostChance } from '../../extension/engine/threads.js';
 import { targetStyle } from '../../extension/engine/userStyle.js';
 import { dailyBudget, drawDay, sessionChance, followFactor, noiseWeek, VOLUME } from '../../extension/engine/volume.js';
 import { dailyMinutes, dayMinutes, minutesAllowStart } from '../../extension/engine/budget.js';
@@ -175,6 +175,11 @@ if (args['thread-shape'] === 'off') Object.assign(THREADS, { embed: 0, burst: nu
 // --thread-embed X, --thread-burst on|off and --thread-stagger A-B|off set one part each.
 if (args['thread-shape'] === 'on') Object.assign(THREADS, structuredClone(THREAD_SHAPE));
 if (args['thread-embed'] != null) THREADS.embed = +args['thread-embed'];
+// --thread-path app: threads as the app runs them (runtime/engine.js tick): the
+// first sitting after a thread is due takes it, and its searches count against
+// the day's budget. Default 'day' (the judged years): each thread due today
+// goes to one of the day's sittings at random after they ran, outside the budget.
+const appThreads = args['thread-path'] === 'app';
 // --thread-embed-from search: round 77's timing (from the host's last search), to reproduce its sims.
 if (args['thread-embed-from'] === 'search') THREADS.embedFrom = 'search';
 if (args['thread-burst'] === 'on') THREADS.burst = structuredClone(THREAD_SHAPE.burst);
@@ -294,11 +299,95 @@ for (let k = 0; k < installs; k++) {
     const items = personas.flatMap((p) => planDay(p, dayStart, rng, { intensity: level === 'full' ? intensity : 1, isWeekend, hours: styleHours(userStyle) }).map((at) => ({ p, at }))).sort((a, b) => a.at - b.at);
     const left = new Map(personas.map((p) => [p.id, data.guardrails.limits.maxSearchesPerPersonaPerDay]));
     const ran = []; // sittings that ran today: { p, at, end }
+    // THREADS (round 63): threads end after their life; new ones start on
+    // topics no living persona or other thread holds.
+    const refreshDay = () => {
+  ({ threads, made: threadCount.threads } = refreshThreads(threads, {
+    data, rng: threadRng, now: dayStart, userTopics, blocked, ageBand: personas[0]?.ageBand,
+    avoid: personas.flatMap((p) => p.interests.map((i) => i.topicId)), first: d === 0, made: threadCount.threads,
+    // Round 65 freeze v6: a thread follows a thing the person already
+    // owns, so they have read a few names about it before the first visit
+    // (1-3 of the topic's page names); the writer starts on one of them
+    // instead of inventing a model.
+    names: (t) => {
+      const owned = threadRng.shuffle([...(pageNames[`topic:${t.id}`] || [])]).slice(0, threadRng.int(1, 3));
+      return owned.length ? rememberNames({}, `topic:${t.id}`, owned, dayStart)[`topic:${t.id}`] || [] : [];
+    },
+  }));
+  if (threadTasks) {
+    const lead = personas[0];
+    for (const th of threads) {
+      if (tasked.has(th.root)) continue;
+      tasked.add(th.root);
+      // As engine.js askWriter: asked when the thread starts; the app has read no names about it yet.
+      threadTasks.push(...threadPlanTasks([{ ...th, learned: [] }], lead ? `${lead.name}, ${lead.age}, ${lead.lifeStage}` : '', taskRng, dayStart, { single: targetStyle(userStyle).single }));
+    }
+  }
+    };
+    // One thread visit's rows (both thread paths); the names it reads go to
+    // the thread. -> { block, end }
+    const visitRows = (r, th, plan, t, embed) => {
+      const key = `topic:${th.topicId}`;
+      const session = `${install}:${r.p.id}:${r.at}:thread`;
+      const block = [];
+      for (const q of plan.queries) {
+        const clicks = sampleSerpClicks(threadRng);
+        const ranks = Array.from({ length: clicks }, () => pickRank(threadRng, MODEL.rankWeights.length) + 1);
+        const dwell = ranks.map(() => sampleDwellSeconds(threadRng, { speed: r.p.habits.readSpeed }));
+        block.push(JSON.stringify({ source: 'persona', user: `${install}:${r.p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell, label: plan.label, persona: `${r.p.name}, ${r.p.age}, ${r.p.lifeStage}`, names: th.learned.map((x) => x.term).slice(0, 6), stage: 'thread', thread: th.root, ...(embed ? { host: r.session } : {}), ...(schedule ? { style: wording(userStyle) } : {}), ...(tierTag ? { tier: 'thread' } : {}) }));
+        const { typist } = typingHabits(r.p);
+        const typingMs = typingPlan(threadRng, q, typist, samplePace(threadRng)).reduce((a, k) => a + k.delay, 0) + 300 + threadRng.next() * 900;
+        const serpScan = Math.max(3, Math.round(sampleDwellSeconds(threadRng, { speed: r.p.habits.readSpeed }) * 0.35));
+        const perClick = dwell.reduce((a, b) => a + b + threadRng.range(1, 3) + threadRng.range(1, 2), 0);
+        t += typingMs + (threadRng.range(1, 3) + serpScan + perClick) * 1000;
+        const pool = pageNames[key];
+        if (pool) {
+          const seen = pool.filter((x) => hashString(`${install}:${x}`) % 2 === 0);
+          for (let c = 0; c < ranks.length; c++) {
+            const names = threadRng.shuffle(seen).slice(0, threadRng.int(1, 3));
+            if (names.length) th.learned = rememberNames({ [key]: th.learned }, key, names, t)[key] || th.learned;
+          }
+        }
+      }
+      return { block, end: t };
+    };
+    // --thread-path app: the app's own thread path (runtime/engine.js tick).
+    // A thread is due on the plan day of its `next` time; each sitting of that
+    // day that starts (past the budget gate) takes it with threads.js
+    // hostChance: the visit takes the sitting's place, or (THREADS.embed)
+    // follows it 20-90 s after it ends. Its searches
+    // and minutes count against today's budget as any sitting's do, so the
+    // sittings after it thin out as in the app. A day holds one thread at most.
+    let threadToday = false;
+    const runVisit = (r, th, t0, embed, searchesLeft) => {
+      const clone = structuredClone(r.p); // the visit leaves the persona as it was
+      const key = `topic:${th.topicId}`;
+      clone.learned = { ...(clone.learned || {}), [key]: th.learned };
+      const plan = planSession(clone, data, threadRng, { now: r.at, blocked, searchesLeft: Math.max(1, searchesLeft), userStyle, kind: 'thread', thread: { topicId: th.topicId }, tails: false });
+      if (!plan) return false;
+      threadToday = true;
+      threadCount.visits++;
+      if (embed) threadCount.embedded++;
+      const { block, end } = visitRows(r, th, plan, t0, embed);
+      lines.push(...block);
+      usedTotal += plan.queries.length;
+      left.set(r.p.id, left.get(r.p.id) - plan.queries.length);
+      usedMin += (end - t0) / 60000;
+      th.next = nextVisit(r.at, threadRng);
+      return true;
+    };
+    if (THREADS.on && appThreads) refreshDay();
     items.forEach(({ p, at }, idx) => {
       {
         if (!minutesAllowStart(usedMin, minutes)) return;
         if (level !== 'full' && !rng.chance(sessionChance(budget - usedTotal, items.length - idx, burst))) return;
         const searchesLeft = Math.min(left.get(p.id), capTotal - usedTotal); // as engine.js: the budget gates starts only
+        // --thread-path app (as engine.js): a due thread takes this sitting, or follows it.
+        const dueTh = THREADS.on && appThreads && !threadToday ? threads.find((th) => th.next < dayStart + DAY) : null; // due on its plan day, as engine.js
+        const hostHere = !!dueTh && threadRng.next() < hostChance(items.length - idx, budget - usedTotal, burst);
+        const embedTh = hostHere && THREADS.embed > 0 && threadRng.next() < THREADS.embed;
+        if (embedTh) threadToday = true; // as engine.js threadDay: set when the host starts
+        if (hostHere && !embedTh && runVisit({ p, at, session: null }, dueTh, at + threadRng.int(0, 20000), false, searchesLeft)) return;
         let account = null;
         if (FLATTEN.on) {
           while (ledger.length && ledger[0].at < at - 365 * DAY) ledger.shift();
@@ -341,8 +430,14 @@ for (let k = 0; k < installs; k++) {
         lastMin = (t - at) / 60000;
         usedMin += lastMin;
         ran.push({ p, at, end: t, session });
+        if (embedTh) runVisit({ p, at, session, end: t }, dueTh, t + threadRng.int(20000, 90000), true, Math.min(left.get(p.id), capTotal - usedTotal));
       }
     });
+    if (THREADS.on && appThreads) {
+      // A visit is written when it is planned; keep the day's rows in time order (stable).
+      const day = lines.splice(dayFrom).map((l, i) => [JSON.parse(l).ts, i, l]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      lines.push(...day.map((x) => x[2]));
+    }
     if (accountsOn) {
       // One noise window: a check never overlaps a sitting (or another check).
       const gapMs = MODEL.minSessionGapMinutes * 60000;
@@ -417,31 +512,11 @@ for (let k = 0; k < installs; k++) {
         busy.push([at - gapMs, t + gapMs]);
       }
     }
-    if (THREADS.on) {
+    if (THREADS.on && !appThreads) {
       // Round 63: threads end after their life; new ones start on topics no
       // living persona or other thread holds. Then each thread due today takes
       // the place of one of the day's sittings (none today: it waits a day).
-      ({ threads, made: threadCount.threads } = refreshThreads(threads, {
-        data, rng: threadRng, now: dayStart, userTopics, blocked, ageBand: personas[0]?.ageBand,
-        avoid: personas.flatMap((p) => p.interests.map((i) => i.topicId)), first: d === 0, made: threadCount.threads,
-        // Round 65 freeze v6: a thread follows a thing the person already
-        // owns, so they have read a few names about it before the first visit
-        // (1-3 of the topic's page names); the writer starts on one of them
-        // instead of inventing a model.
-        names: (t) => {
-          const owned = threadRng.shuffle([...(pageNames[`topic:${t.id}`] || [])]).slice(0, threadRng.int(1, 3));
-          return owned.length ? rememberNames({}, `topic:${t.id}`, owned, dayStart)[`topic:${t.id}`] || [] : [];
-        },
-      }));
-      if (threadTasks) {
-        const lead = personas[0];
-        for (const th of threads) {
-          if (tasked.has(th.root)) continue;
-          tasked.add(th.root);
-          // As engine.js askWriter: asked when the thread starts; the app has read no names about it yet.
-          threadTasks.push(...threadPlanTasks([{ ...th, learned: [] }], lead ? `${lead.name}, ${lead.age}, ${lead.lifeStage}` : '', taskRng, dayStart, { single: targetStyle(userStyle).single }));
-        }
-      }
+      if (!appThreads) refreshDay();
       const taken = new Set();
       for (const th of threads) {
         if (th.next >= dayStart + DAY) continue;
@@ -468,27 +543,7 @@ for (let k = 0; k < installs; k++) {
           t = (THREADS.embedFrom === 'search' ? Math.max(...lines.slice(dayFrom).filter((l) => l.includes(`"session":"${r.session}"`)).map((l) => JSON.parse(l).ts)) * 1000 : r.end) + threadRng.int(20000, 90000);
           threadCount.embedded++;
         }
-        const session = `${install}:${r.p.id}:${r.at}:thread`;
-        const block = [];
-        for (const q of plan.queries) {
-          const clicks = sampleSerpClicks(threadRng);
-          const ranks = Array.from({ length: clicks }, () => pickRank(threadRng, MODEL.rankWeights.length) + 1);
-          const dwell = ranks.map(() => sampleDwellSeconds(threadRng, { speed: r.p.habits.readSpeed }));
-          block.push(JSON.stringify({ source: 'persona', user: `${install}:${r.p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell, label: plan.label, persona: `${r.p.name}, ${r.p.age}, ${r.p.lifeStage}`, names: th.learned.map((x) => x.term).slice(0, 6), stage: 'thread', thread: th.root, ...(embed ? { host: r.session } : {}), ...(schedule ? { style: wording(userStyle) } : {}), ...(tierTag ? { tier: 'thread' } : {}) }));
-          const { typist } = typingHabits(r.p);
-          const typingMs = typingPlan(threadRng, q, typist, samplePace(threadRng)).reduce((a, k) => a + k.delay, 0) + 300 + threadRng.next() * 900;
-          const serpScan = Math.max(3, Math.round(sampleDwellSeconds(threadRng, { speed: r.p.habits.readSpeed }) * 0.35));
-          const perClick = dwell.reduce((a, b) => a + b + threadRng.range(1, 3) + threadRng.range(1, 2), 0);
-          t += typingMs + (threadRng.range(1, 3) + serpScan + perClick) * 1000;
-          const pool = pageNames[key];
-          if (pool) {
-            const seen = pool.filter((x) => hashString(`${install}:${x}`) % 2 === 0);
-            for (let c = 0; c < ranks.length; c++) {
-              const names = threadRng.shuffle(seen).slice(0, threadRng.int(1, 3));
-              if (names.length) th.learned = rememberNames({ [key]: th.learned }, key, names, t)[key] || th.learned;
-            }
-          }
-        }
+        const { block } = visitRows(r, th, plan, t, embed);
         // Mark the replaced sitting's rows (not a host's); slot the visit in where it sat.
         let i = dayFrom;
         for (let j = dayFrom; j < lines.length && !embed; j++) {

@@ -27,7 +27,7 @@ import { captureThumb } from './thumbs.js';
 import { userIdleMs, nativeConnected, sendNative } from './native.js';
 import { writtenKey, peekWritten, dropWritten, wantedTasks, markPending, pruneWritten, rememberByKey, rememberYear, yearHistory, countSitting, refindHistory, refindAllHistory } from '../engine/written.js';
 import { writerStyle, hostLabels, targetStyle } from '../engine/userStyle.js';
-import { refreshThreads, nextVisit, threadPlanTasks, takeVisit, dueThread } from '../engine/threads.js';
+import { refreshThreads, nextVisit, threadPlanTasks, takeVisit, dueThread, dayEnd, hostChance } from '../engine/threads.js';
 import { sampleQueryCount } from '../engine/behavior.js';
 
 const MIN = 60 * 1000;
@@ -216,6 +216,12 @@ export function rampFactor(ramp, now) {
   return 0.25 + 0.75 * t;
 }
 
+/** Local midnight of a plan day ('YYYY-MM-DD', store.js localDate). */
+function dayStartOf(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d).getTime();
+}
+
 async function ensureDayPlan(settings, now, limitsTotal = 60) {
   await updateState((s) => {
     if (!s.ramp) s.ramp = { start: now, days: rng.int(14, 28) };
@@ -223,7 +229,15 @@ async function ensureDayPlan(settings, now, limitsTotal = 60) {
     const midnight = new Date(now);
     midnight.setHours(0, 0, 0, 0);
     const isWeekend = [0, 6].includes(midnight.getDay());
-    if (!s.dayPlan || s.dayPlan.date !== today) s.dayPlan = { date: today, items: [], planned: [] };
+    if (!s.dayPlan || s.dayPlan.date !== today) {
+      // A day's plan runs from the persona's waking hour into the small hours
+      // of the next day (planner.js planDay), so the sittings planned for
+      // after midnight carry into the new plan, each keeping its own plan day
+      // (`day`). The judged years ran them; until 2026-12-24 the app dropped
+      // them here, so it never searched between midnight and morning.
+      const carried = (s.dayPlan?.items || []).filter((i) => !i.done && i.at > now - 90 * MIN).map((i) => ({ ...i, day: i.day || s.dayPlan.date }));
+      s.dayPlan = { date: today, items: carried, planned: [] };
+    }
     if (!s.counters || s.counters.date !== today) {
       // Today's search budget: grows from your own rate (engine/volume.js).
       // Round 37 knob (off): the noise's own active and quiet weeks.
@@ -243,7 +257,7 @@ async function ensureDayPlan(settings, now, limitsTotal = 60) {
     for (const p of s.personas) {
       if (p.paused || s.dayPlan.planned.includes(p.id)) continue;
       const starts = planDay(p, midnight.getTime(), rng, { intensity: (INTENSITY[settings.intensity] ?? 1) * rampFactor(s.ramp, now), isWeekend, hours: styleHours(s.userStyle) });
-      for (const at of starts) if (at > now) s.dayPlan.items.push({ personaId: p.id, at, done: false });
+      for (const at of starts) if (at > now) s.dayPlan.items.push({ personaId: p.id, at, done: false, day: today });
       s.dayPlan.planned.push(p.id);
     }
     s.dayPlan.items.sort((a, b) => a.at - b.at);
@@ -345,10 +359,20 @@ export async function tick(opts = {}) {
   // THREADS: a due thread takes this sitting's place, or (THREADS.embed,
   // round 77) is searched right after it, which runs as usual; with the
   // shape on, a day holds one thread at most (as simulate.mjs).
-  const threadCan = !engineRest && !skipForVolume && THREADS.on && settings.writer && !state.threadAfter && !(THREADS.embed > 0 && state.threadDay === localDate(now));
-  const dueTh = threadCan ? dueThread(state.threads, now) : null;
-  const embedAfter = dueTh && THREADS.embed > 0 && rng.chance(THREADS.embed) ? dueTh : null;
-  const visit = dueTh && !embedAfter ? threadVisit(state, persona, data, settings, now, searchesLeft, userStyle) : null;
+  // A sitting belongs to its plan's day, also after midnight (ensureDayPlan).
+  const dayOf = item.day || state.dayPlan?.date || localDate(now);
+  const threadCan = !engineRest && !skipForVolume && THREADS.on && settings.writer && !state.threadAfter && !(THREADS.embed > 0 && state.threadDay === dayOf);
+  // A thread is due for the whole of its plan day, and each sitting of that
+  // day takes it with threads.js hostChance, so any of the day's sittings is
+  // about as likely, as in the judged years; a sitting you ask for ("Run a
+  // session now") takes it at once. Its searches and minutes count against
+  // today's budget like any sitting's.
+  const dueBy = dayEnd(dayStartOf(dayOf));
+  const dueTh = threadCan ? dueThread(state.threads, dueBy) : null;
+  const dayLeft = (state.dayPlan?.items || []).filter((i) => !i.done && (i.day || state.dayPlan.date) === dayOf).length;
+  const hostHere = !!dueTh && (opts.immediate || rng.chance(hostChance(dayLeft, budget - usedTotal, budget / Math.max(1, state.counters?.budgetMean || 0))));
+  const embedAfter = hostHere && THREADS.embed > 0 && rng.chance(THREADS.embed) ? dueTh : null;
+  const visit = hostHere && !embedAfter ? threadVisit(state, persona, data, settings, now, searchesLeft, userStyle, dueBy) : null;
   const plan = engineRest || skipForVolume ? null : visit ? visit.plan : planSession(persona, data, rng, { now, blocked: blockedFor(data, settings), searchesLeft, userStyle, writtenFor, writtenOnly: !!(writtenFor && state.writerStatus?.available), refindFrom, refindAll, ...(ownHosts ? { ownHosts } : {}), fragmentFrom: (key) => [...(persona.learned?.[key] || []).map((x) => x.term), ...(persona.regulars || []).flatMap((r) => hostLabels(r.url))], burst: (state.counters?.budget || 0) / Math.max(1, state.counters?.budgetMean || 0) });
   await updateState((s) => {
     const it = s.dayPlan.items.find((i) => i.personaId === item.personaId && i.at === item.at);
@@ -360,7 +384,7 @@ export async function tick(opts = {}) {
   });
   if (!plan) return;
   await updateState((s) => {
-    if (visit || embedAfter) s.threadDay = localDate(now);
+    if (visit || embedAfter) s.threadDay = dayOf;
     // The thread's visit waits for this sitting to end (endSession).
     if (embedAfter) s.threadAfter = { root: embedAfter.root, personaId: persona.id, hostAt: now, at: null };
     if (visit) {
@@ -392,8 +416,8 @@ export async function tick(opts = {}) {
  * persona plans it, so its own interests and history stay as they were.
  * -> { plan, root, left } or null (the sitting runs as usual).
  */
-export function threadVisit(state, persona, data, settings, now, searchesLeft, userStyle) {
-  const th = dueThread(state.threads, now);
+export function threadVisit(state, persona, data, settings, now, searchesLeft, userStyle, dueBy = now) {
+  const th = dueThread(state.threads, dueBy);
   if (!th) return null;
   const { queries, plan: left } = takeVisit(th.plan, Math.min(Math.max(1, searchesLeft), Math.max(1, sampleQueryCount(rng, targetStyle(userStyle).single))));
   if (!queries.length) return null;
@@ -424,7 +448,8 @@ async function runThreadAfter(ta, settings, data, now) {
   if (!persona || !th || !THREADS.on || !settings.writer || state.backoff?.[persona.habits.engine] > now) return false;
   const limits = data.guardrails.limits;
   const searchesLeft = Math.min(limits.maxSearchesPerPersonaPerDay - (state.counters?.searches?.[persona.id] || 0), limits.maxSearchesPerDayTotal - (state.counters?.total || 0));
-  const visit = threadVisit({ ...state, threads: [th] }, persona, data, settings, now, searchesLeft, state.userStyle);
+  // The thread its host took (tick): due on the host's plan day.
+  const visit = threadVisit({ ...state, threads: [th] }, persona, data, settings, now, searchesLeft, state.userStyle, Infinity);
   if (!visit) return false;
   await updateState((s) => afterThreadVisit(s, visit, now, ta.hostAt));
   if ((await read('state', emptyState)).session) return true;
