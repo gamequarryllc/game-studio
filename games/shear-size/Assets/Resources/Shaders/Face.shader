@@ -263,7 +263,7 @@ Shader "ShearSize/Face"
                     nWool = normalize(nWool - bs * lerp(0.42, 0.26, smoothstep(14.0, 40.0, dist)) * far);
                     crevice *= lerp(1.0, lerp(lerp(0.62, 0.76, smoothstep(14.0, 40.0, dist)), 1.08, smoothstep(0.10, 0.75, big.height)), far);
                     float3 woolCol = FleeceColor(i.slow, tone + big.tone * 0.10);
-                    float3 woolAmbient = SampleSH(nWool) * float3(1.04, 1.0, 0.92) + L.color * CloudShadow(p) * float3(0.060, 0.046, 0.030); // and the glow of the sunlit fleece round it
+                    float3 woolAmbient = FleeceAmbient(nWool) + L.color * CloudShadow(p) * float3(0.060, 0.046, 0.030); // and the glow of the sunlit fleece round it
                     float3 lit = FleeceLit(woolCol, nWool, V, L.direction, L.color * L.shadowAttenuation, woolAmbient, crevice);
                     col = lerp(col, lit * occlusion, w);
                 }

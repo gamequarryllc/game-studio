@@ -61,11 +61,11 @@ def skin(N=1024, metres=0.7, count=11500, rows=46):
     px = N / metres
     for i in range(count):
         length, width = px * rng.uniform(0.016, 0.034), px * rng.uniform(0.0016, 0.0027)
-        ang = rng.normal(0, 0.24); bend = rng.normal(0, 0.35)
+        ang = rng.normal(0, 0.36); bend = rng.normal(0, 0.35)
         ou = rng.uniform(0, N)
-        # The teeth of the comb: more hair on some lines than between them.
+        # The teeth of the comb: a little more hair on some lines than between them. Any more, and it is woven like canvas.
         row = rng.integers(rows)
-        ov = (row + 0.5 + np.clip(rng.normal(0, 0.31), -0.5, 0.5)) * N / rows + 5.0 * math.sin(ou / N * 2 * math.pi + row * 1.9)
+        ov = (row + 0.5 + rng.normal(0, 0.62)) * N / rows + 5.0 * math.sin(ou / N * 2 * math.pi + row * 1.9)
         R = int(length * 0.55 + width + 3)
         gx, gy = np.meshgrid(np.arange(-R, R + 1), np.arange(-R, R + 1))
         s = np.clip((gx * math.cos(ang) + gy * math.sin(ang)) / length + 0.5, 0, 1)      # 0 root, 1 clipped tip
