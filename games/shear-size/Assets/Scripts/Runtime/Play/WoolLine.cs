@@ -564,6 +564,9 @@ namespace ShearSize.Play
         /// <summary>Four bales to a lift, laid out as they hang below the hook.</summary>
         static Vector3 InSling(int k, int of) => new Vector3(k % 2 == 0 ? -0.37f : 0.37f, -Hang - High * (of > 2 && k < 2 ? 2f : 1f), 0f);
 
+        /// <summary>Bales that stand on the dock; those after them in the list are still on their way there.</summary>
+        int OnTheDock() { int n = dock.Count; while (n > 0 && moving.Contains(dock[n - 1])) n--; return n; }
+
         void RunCrane(float dt)
         {
             var l = Loading; liftAge += dt;
@@ -578,23 +581,25 @@ namespace ShearSize.Play
                     if (l == null || dock.Count == 0 || l.Load.Count >= l.Room) break;
                     int waiting = Mathf.Min(4, l.Room - l.Load.Count);
                     // Not for a single bale, unless the lorry is about to go.
-                    if (dock.Count < Mathf.Min(waiting, room >= 10 ? 4 : 2) && State.TruckTimer < GameState.TruckEvery - 3.2f) break;
-                    if (moving.Contains(dock[dock.Count - 1])) break;
+                    int stand = OnTheDock();
+                    if (stand == 0 || stand < Mathf.Min(waiting, room >= 10 ? 4 : 2) && State.TruckTimer < GameState.TruckEvery - 3.2f) break;
                     lift = Lift.Reach; lifting = l; liftAge = 0f;
                     break;
                 }
                 case Lift.Reach:
                 {
-                    int n = Mathf.Min(4, Mathf.Min(dock.Count, l != null ? l.Room - l.Load.Count : 0));
+                    int n = Mathf.Min(4, Mathf.Min(OnTheDock(), l != null ? l.Room - l.Load.Count : 0));
                     if (n == 0) { lift = Lift.Rest; break; }
-                    float top = 0.16f + ((dock.Count - 1) / 3 + 1) * High;
+                    float top = 0.16f + ((OnTheDock() - 1) / 3 + 1) * High;
                     if (!Go(dockT.position, top + Hang, quick, dt)) break;
                     lifting = l;
                     for (int i = 0; i < n; i++)
                     {
-                        var b = dock[dock.Count - 1]; dock.RemoveAt(dock.Count - 1); slung.Add(b);
+                        int k = OnTheDock() - 1; var b = dock[k]; dock.RemoveAt(k); slung.Add(b);
                         Send(b, hook, InSling(i, n), Quaternion.identity, 0.16f, 0);
                     }
+                    // Those still on their way from the press take the freed places.
+                    for (int k = OnTheDock(); k < dock.Count; k++) dock[k].To = DockSpot(k);
                     lift = Lift.Up; liftAge = 0f;
                     break;
                 }
