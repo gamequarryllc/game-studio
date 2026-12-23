@@ -18,7 +18,7 @@ namespace ShearSize.World
         public static Level Current
         {
             get => PlayerPrefs.HasKey(Key) ? (Level)PlayerPrefs.GetInt(Key) : For(SystemInfo.deviceModel);
-            set { PlayerPrefs.SetInt(Key, (int)value); Apply(value); }
+            set { PlayerPrefs.SetInt(Key, (int)value); PaceKeeper.Restart(); Apply(value); } // what the other level had to give up says nothing about this one
         }
 
         /// <summary>

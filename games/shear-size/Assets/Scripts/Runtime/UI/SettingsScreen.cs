@@ -7,13 +7,13 @@ namespace ShearSize.UI
 {
     /// <summary>
     /// Pause and settings: sound, music, haptics, look speed, field of view, left-handed controls,
-    /// graphics level, special offers and restore purchases. Choices are kept in PlayerPrefs.
+    /// graphics level, the frame-rate readout, special offers and restore purchases. Choices are kept in PlayerPrefs.
     /// </summary>
     public sealed class SettingsScreen : MonoBehaviour
     {
         Hud hud;
         RectTransform root;
-        Button sound, music, haptics, lefty, oneThumb, graphics;
+        Button sound, music, haptics, lefty, oneThumb, graphics, meter;
         Text sensText, fovText;
 
         public bool IsOpen => root != null && root.gameObject.activeSelf;
@@ -57,21 +57,18 @@ namespace ShearSize.UI
             var dim = root.gameObject.AddComponent<Image>(); dim.color = new Color(0, 0, 0, 0.85f); dim.raycastTarget = true;
             // Two columns: 369 points are left between the top and the home bar of a notched iPhone,
             // and 693 across an SE. Each row has a whole finger's height to itself.
-            var panel = Style.Rect("Panel", hud.SafeFrame(root), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(660, 330));
+            var panel = Style.Rect("Panel", hud.SafeFrame(root), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(660, 356));
             Style.PanelOn(panel, Style.PanelDeep).raycastTarget = true;
             var title = Style.Text("Title", panel, 26, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0, -32), new Vector2(300, Style.MinTap));
             title.text = "PAUSED";
-            // Tapping the title toggles the frame-rate readout, for testing on a phone.
-            title.raycastTarget = true;
-            var titleBtn = title.gameObject.AddComponent<Button>(); titleBtn.transition = Selectable.Transition.None;
-            titleBtn.onClick.AddListener(() => FpsMeter.On = !FpsMeter.On);
             Style.Button("Close", panel, new Vector2(1, 1), new Vector2(-50, -32), new Vector2(44, 44), "X", new Color(1, 1, 1, 0.12f), Close, 20);
 
-            const float L = 28, R = 346, Top = -80, Line = 50;
+            const float L = 28, R = 346, Top = -76, Line = 46;
             sound = Row(panel, "SOUND", L, Top, () => { SoundOn = !SoundOn; Refresh(); });
             music = Row(panel, "MUSIC", L, Top - Line, () => { MusicOn = !MusicOn; Refresh(); });
             haptics = Row(panel, "HAPTICS", L, Top - 2 * Line, () => { HapticsOn = !HapticsOn; Refresh(); });
             graphics = Row(panel, "GRAPHICS", L, Top - 3 * Line, () => { Quality.Current = Quality.Current == Quality.Level.High ? Quality.Level.Medium : Quality.Level.High; Refresh(); });
+            meter = Row(panel, "FRAME RATE", L, Top - 4 * Line, () => { FpsMeter.On = !FpsMeter.On; Refresh(); });
             lefty = Row(panel, "STICK ON THE RIGHT", R, Top, () => { LeftHanded = !LeftHanded; if (hud.Input != null) hud.Input.LeftHanded = LeftHanded; Refresh(); });
             oneThumb = Row(panel, "TURN WITH THE STICK", R, Top - Line, () => { OneThumb = !OneThumb; Refresh(); });
 
@@ -106,7 +103,7 @@ namespace ShearSize.UI
 
         void Refresh()
         {
-            Toggle(sound, SoundOn); Toggle(music, MusicOn); Toggle(haptics, HapticsOn); Toggle(lefty, LeftHanded); Toggle(oneThumb, OneThumb);
+            Toggle(sound, SoundOn); Toggle(music, MusicOn); Toggle(haptics, HapticsOn); Toggle(lefty, LeftHanded); Toggle(oneThumb, OneThumb); Toggle(meter, FpsMeter.On);
             Toggle(graphics, Quality.Current == Quality.Level.High);
             Style.SetLabel(graphics, Quality.Current == Quality.Level.High ? "HIGH" : "MEDIUM");
             sensText.text = Sensitivity.ToString("0.0") + "x";

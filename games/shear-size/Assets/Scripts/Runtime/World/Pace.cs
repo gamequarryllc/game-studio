@@ -99,6 +99,8 @@ namespace ShearSize.World
 
         void OnEnable() { Now = new Pace(); Quality.Apply(Quality.Current); }
         void OnDisable() { Now = null; }
+        /// <summary>From the start again: all of the level's own settings, at 60.</summary>
+        public static void Restart() { if (Now != null) Now = new Pace(); }
 
         void Update()
         {

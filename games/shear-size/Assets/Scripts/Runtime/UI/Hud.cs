@@ -40,6 +40,7 @@ namespace ShearSize.UI
         Style.Pop coinPop, bagShake;
         Style.Pulse shopPulse, goalPulse;
         double shownCoins;
+        bool menu; // the shop, the pause or a card is up
         float bannerAge = 99f, sinceMoved, walked, fullFor;
         int lastTool = -1, lastAffordable, affordableCache;
         int shownPart = -1, shownPctKey = -1, shownWholeKey = -1;
@@ -373,8 +374,9 @@ namespace ShearSize.UI
 
             // A full-screen shop or pause hides the play HUD under it, so nothing ghosts through the dim.
             if (monetization == null) monetization = GetComponent<Monetization>();
-            bool menu = (Shop != null && Shop.IsOpen) || (Settings != null && Settings.IsOpen) || (monetization != null && monetization.ModalOpen);
+            menu = (Shop != null && Shop.IsOpen) || (Settings != null && Settings.IsOpen) || (monetization != null && monetization.ModalOpen);
             if (safe.gameObject.activeSelf == menu) safe.gameObject.SetActive(!menu);
+            if (popups.gameObject.activeSelf == menu) popups.gameObject.SetActive(!menu);
             reticle.enabled = reticleShade.enabled = !menu;
 
             UpdateStick(dt);
@@ -518,6 +520,7 @@ namespace ShearSize.UI
             botsLost = lost ? botsLost + Time.deltaTime : 0f;
             bool show = botsLost > 1.5f;
             if (BotOverride.HasValue && cam != null) { show = true; at = BotOverride.Value; }
+            show &= !menu;
             if (botMarker.gameObject.activeSelf != show) botMarker.gameObject.SetActive(show);
             if (!show) return;
             var scale = Mathf.Max(0.01f, Canvas.scaleFactor);
@@ -548,6 +551,7 @@ namespace ShearSize.UI
             var cam = Cam != null ? Cam : Camera.main;
             bool show = (Application.isPlaying || Pointing) && cam != null && (Cutter.Full || (Cutter.CarryCap > 0 && Cutter.Carry / Cutter.CarryCap >= 0.8f && !State.Baler));
             if ((Player != null || Pointing) && (Feet - Basket.Position).magnitude < 6f) show = false;
+            show &= !menu;
             marker.gameObject.SetActive(show);
             if (!show) return;
             var scale = Mathf.Max(0.01f, Canvas.scaleFactor);

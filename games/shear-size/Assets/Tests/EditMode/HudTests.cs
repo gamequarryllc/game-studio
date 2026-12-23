@@ -406,6 +406,28 @@ namespace ShearSize.Tests
             }
         }
 
+        /// <summary>The owner looked for it in the pause menu and saw no switch, and "4 bots 19 m" shone through beside it.</summary>
+        [Test]
+        public void ThePauseMenuHasTheFrameRateAndNothingShinesThrough([Values] Model phone)
+        {
+            bool had = PlayerPrefs.HasKey("set.fps"), was = FpsMeter.On; FpsMeter.On = false;
+            try
+            {
+                using var p = Of(phone);
+                Crowd(p, false); var root = p.Hud.transform;
+                p.Hud.BotOverride = p.Cam.transform.position + Vector3.right * 34f; p.Hud.FeetOverride = p.Cam.transform.position; p.Hud.Popup(p.Cam.ViewportToWorldPoint(new Vector3(0.5f, 0.5f, 5f)), 40, p.Cam); p.Hud.Refresh();
+                Assert.IsTrue(root.Find("BotMarker").gameObject.activeSelf);
+                p.Hud.Settings.Open(); p.Settle();
+                foreach (var n in new[] { "BotMarker", "BasketMarker", "Popups" }) Assert.IsFalse(root.Find(n).gameObject.activeSelf, n + " shines through");
+                p.Check(root.Find("Settings/SafeFrame/Panel"), "pause");
+                var row = root.Find("Settings/SafeFrame/Panel/FRAME RATEToggle").GetComponent<Button>();
+                Assert.AreEqual("OFF", row.GetComponentInChildren<Text>().text);
+                row.onClick.Invoke(); Assert.IsTrue(FpsMeter.On); Assert.AreEqual("ON", row.GetComponentInChildren<Text>().text);
+                p.Hud.Settings.Close(); p.Hud.Refresh(); Assert.IsTrue(root.Find("BotMarker").gameObject.activeSelf, "back again");
+            }
+            finally { if (had) FpsMeter.On = was; else PlayerPrefs.DeleteKey("set.fps"); }
+        }
+
         [Test]
         public void BannersComeOneAfterAnother()
         {
