@@ -466,6 +466,49 @@ namespace ShearSize.UI
 
         Vector3 Feet => Player != null ? Player.Feet : FeetOverride ?? Cutter.Target;
 
+        /// <summary>
+        /// A pointer to something outside the picture stays on a ring just inside the safe area: from where it belongs it slides
+        /// along the ring, the shorter way, until it is clear of the panels, never in toward the middle. The arrow turns with it.
+        /// </summary>
+        Vector2 OnTheEdge(Vector2 want, Rect body, ref Vector2 way)
+        {
+            var ring = UnityEngine.Rect.MinMaxRect(safeArea.xMin - body.xMin, safeArea.yMin - body.yMin, safeArea.xMax - body.xMax, safeArea.yMax - body.yMax);
+            var full = (transform as RectTransform).rect.size; var target = full * 0.5f + way * full.magnitude;
+            if (!AlongRing(want, body, taken, safeArea, ring, out var spot)) ClearOf(want, body, taken, safeArea, out spot); // a small screen, full all round
+            way = (target - spot).normalized;
+            return spot;
+        }
+
+        /// <summary>The clear spot on the ring nearest to `want`, measured along the ring; false if none is clear.</summary>
+        public static bool AlongRing(Vector2 want, Rect body, System.Collections.Generic.IList<Rect> rects, Rect within, Rect ring, out Vector2 spot)
+        {
+            // Out to the nearest side first.
+            var p = new Vector2(Mathf.Clamp(want.x, ring.xMin, ring.xMax), Mathf.Clamp(want.y, ring.yMin, ring.yMax));
+            float l = p.x - ring.xMin, r = ring.xMax - p.x, b = p.y - ring.yMin, t = ring.yMax - p.y, least = Mathf.Min(Mathf.Min(l, r), Mathf.Min(b, t));
+            float w = ring.width, h = ring.height, round = 2f * (w + h);
+            float at = least == b ? p.x - ring.xMin : least == r ? w + p.y - ring.yMin : least == t ? w + h + ring.xMax - p.x : 2f * w + h + ring.yMax - p.y;
+            Vector2 On(float s)
+            {
+                s = Mathf.Repeat(s, round);
+                if (s < w) return new Vector2(ring.xMin + s, ring.yMin); s -= w;
+                if (s < h) return new Vector2(ring.xMax, ring.yMin + s); s -= h;
+                if (s < w) return new Vector2(ring.xMax - s, ring.yMax); s -= w;
+                return new Vector2(ring.xMin, ring.yMax - s);
+            }
+            for (float step = 0f; step <= round * 0.5f; step += 6f)
+                for (int side = 0; side < 2; side++) { spot = On(at + (side == 0 ? step : -step)); if (IsClear(spot, body, rects, within)) return true; }
+            spot = On(at); return false;
+        }
+
+        static bool IsClear(Vector2 p, Rect body, System.Collections.Generic.IList<Rect> rects, Rect within)
+        {
+            const float Touch = 0.1f;
+            float l = p.x + body.xMin, r = p.x + body.xMax, b = p.y + body.yMin, t = p.y + body.yMax;
+            if (l < within.xMin - Touch || b < within.yMin - Touch || r > within.xMax + Touch || t > within.yMax + Touch) return false;
+            for (int i = 0; i < rects.Count; i++) { var o = rects[i]; if (r > o.xMin + Touch && l < o.xMax - Touch && t > o.yMin + Touch && b < o.yMax - Touch) return false; }
+            return true;
+        }
+
         /// <summary>Puts a marker or popup down and keeps the next ones off it. False if there is no room for it.</summary>
         bool PutDown(Vector2 want, Rect body, out Vector2 at)
         {
@@ -574,13 +617,14 @@ namespace ShearSize.UI
             // Behind a rise it is "on screen" but not to be seen: then the marker stands over the spot.
             bool off = PlaceMarker(cam.transform.InverseTransformDirection(to), bearing, Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad),
                 Canvas.pixelRect.size, 60f * scale, out var p, out var way);
-            botArrow.gameObject.SetActive(off);
+            botArrow.gameObject.SetActive(off); Vector2 spot;
+            if (off) { spot = OnTheEdge(p / scale, BotBody, ref way); taken.Add(new UnityEngine.Rect(spot + BotBody.position, BotBody.size)); } else PutDown(p / scale, BotBody, out spot);
+            botMarker.anchoredPosition = spot;
             if (off)
             {
                 botArrow.rectTransform.anchoredPosition = way * 23f;
                 botArrow.rectTransform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(way.y, way.x) * Mathf.Rad2Deg);
             }
-            PutDown(p / scale, BotBody, out var spot); botMarker.anchoredPosition = spot;
             int metres = Mathf.RoundToInt((Feet - at).magnitude), count = Bots != null ? Bots.Count : 1;
             if (metres != botMetres || count != botCount)
             {
@@ -661,14 +705,7 @@ namespace ShearSize.UI
         /// </summary>
         public static bool ClearOf(Vector2 at, Rect body, System.Collections.Generic.IList<Rect> rects, Rect within, out Vector2 spot)
         {
-            const float Touch = 0.1f;
-            bool Free(Vector2 p)
-            {
-                float l = p.x + body.xMin, r = p.x + body.xMax, b = p.y + body.yMin, t = p.y + body.yMax;
-                if (l < within.xMin - Touch || b < within.yMin - Touch || r > within.xMax + Touch || t > within.yMax + Touch) return false;
-                for (int i = 0; i < rects.Count; i++) { var o = rects[i]; if (r > o.xMin + Touch && l < o.xMax - Touch && t > o.yMin + Touch && b < o.yMax - Touch) return false; }
-                return true;
-            }
+            bool Free(Vector2 p) => IsClear(p, body, rects, within);
             spot = at;
             if (Free(at)) return true;
             // The nearest free spot has each of its coordinates its own or at the edge of something.

@@ -116,8 +116,10 @@ namespace ShearSize.Play
         }
 
         static readonly Vector2[] Finer = { new Vector2(-0.032f, 0f), new Vector2(0.032f, 0f), new Vector2(0f, 0.033f), new Vector2(0f, -0.033f), new Vector2(-0.032f, 0.033f), new Vector2(0.032f, 0.033f), new Vector2(-0.032f, -0.033f), new Vector2(0.032f, -0.033f) };
-        static float Middle(Vector2 v) => new Vector2((v.x - 0.47f) * 2.2f, v.y - 0.5f).magnitude;
-        const float TooNear = 2.6f; // metres from the eye
+        /// <summary>How far from the best parts of the picture: to either side of the middle, where the player is looking and shearing.</summary>
+        static float Middle(Vector2 v) => new Vector2(Mathf.Max(0f, Mathf.Abs(Mathf.Abs(v.x - 0.5f) - 0.29f) - 0.05f) * 2.2f, v.y - 0.5f).magnitude;
+        const float TooFar = 14f, AtTheSide = 2.9f; // off to the side it may be this near, seen whole, rather than outside the picture
+        const float TooNear = 4f; // metres from the eye: closer by it fills a third of the picture
         const int Patience = 40, NewPatience = 14;
         readonly List<(float off, Vector2 at, Vector2 from)> spots = new List<(float, Vector2, Vector2)>(256);
         Bot seeker; int ray, way, ways, frames; float wayFrom; bool cutting, knowsBlades, anyhow, seen, refined; int finer = 99; Vector2 sight, closeTo; Vector2 blades, place, course; Stage stage;
@@ -149,7 +151,7 @@ namespace ShearSize.Play
                 else
                 {
                     if (++frames > patience && spots.Count > 0) ray = Rays.Count; // the best so far will do
-                    if (frames > (bought ? patience + 8 : patience * 2) && spots.Count == 0 && stage == Stage.Looking) stage = Stage.None; // nothing in the picture will do: beside it, then, with the marker
+                    if (frames > (bought ? patience + 4 : patience * 2) && spots.Count == 0 && stage == Stage.Looking) stage = Stage.None; // nothing in the picture will do: beside it, then, with the marker
                     else do Step(seeker); while (stage < Stage.Found && Clock() < until);
                 }
             }
@@ -175,10 +177,10 @@ namespace ShearSize.Play
                     knowsBlades = true; blades = p; cutting = met && along <= Cutter.Reach + 0.4f;
                     return;
                 }
-                if (!met || !Fit(bot, p) || BehindVehicle(p)) return;
-                float far = along, hidden = Covered(p), off = Middle(sight) + hidden * (far < TooNear ? 6.5f : 8f);
-                off += far < 4f ? (4f - far) * 0.25f : Mathf.Max(0f, far - 6f) * 0.03f;
-                if (State.Tool < 5) off += Mathf.Max(0f, TooNear - far) * 3f; // on a steep wall rather to the side, a little of it behind something, than filling the picture
+                if (!met || along < (Mathf.Abs(sight.x - 0.5f) > 0.25f ? AtTheSide : TooNear) || along > TooFar || JustShorn(p) || !Fit(bot, p) || BehindVehicle(p)) return;
+                float far = along, hidden = Covered(p), off = Middle(sight) + hidden * 8f;
+                if (hidden > 0.4f) return; // rather beside the picture, with the pointer, than half behind something
+                off += Mathf.Max(0f, far - 6f) * 0.06f + Mathf.Max(0f, TooNear - far) * 1.2f; // not a speck, and if there is a choice not so near
                 off += Mathf.Max(0f, 0.27f / far - Mathf.Min(sight.x, 1f - sight.x)) * 40f; // all of it within the picture's sides
                 float swathe = Economy.ToolCatalog.All[Mathf.Clamp(State.Tool, 0, Economy.ToolCatalog.All.Length - 1)].WidthMeters * 0.5f + 0.6f;
                 if (cutting) off += (State.Tool >= 5 ? 0.35f : 3.2f) * Mathf.Clamp01(1.3f - (p - blades).magnitude / (swathe + 0.4f)); // the player would shear it away: the further from the blades the better
@@ -241,7 +243,7 @@ namespace ShearSize.Play
             b.Seeks = b.Unplaced;
             if (b.Unplaced)
             {
-                if (found) Put(b); else Settle(b, new Vector2(Player.Feet.x, Player.Feet.z));
+                if (found) Put(b); else if (!Beside(b)) Settle(b, new Vector2(Player.Feet.x, Player.Feet.z));
                 b.Hidden = Covered(b.Pos);
             }
             else if (b.Falling && !b.Bounced)
@@ -250,7 +252,7 @@ namespace ShearSize.Play
                 var was = b.Pos; float top = Top(was), h = b.Up / DropFrom;
                 Put(b); b.Hidden = Covered(b.Pos);
                 float up = Mathf.Clamp(b.Up + top - Top(b.Pos), 1f, DropFrom * 1.6f);
-                b.From = (was + b.From * h - b.Pos) * (DropFrom / up);
+                b.From = (was + b.From * Swing(h) - b.Pos) / Swing(up / DropFrom);
                 b.Up = up;
             }
             else
@@ -268,8 +270,59 @@ namespace ShearSize.Play
         /// <summary>How much of a bot sitting there is covered or out of the picture, 0 to 1.</summary>
         float Covered(Vector2 p) => Hides(p, false);
 
-        /// <summary>Half of it or more would be behind the mower or the combine: no place for a new one, however little else there is.</summary>
-        bool BehindVehicle(Vector2 p) => Cover.Vehicle && Hides(p, true) >= 0.5f;
+        /// <summary>A good part of it would be behind the mower or the combine: no place for a new one, however little else there is.</summary>
+        bool BehindVehicle(Vector2 p) => Cover.Vehicle && Hides(p, true) >= 0.25f;
+
+        // ---- what the player has just shorn ------------------------------------------------
+
+        /// <summary>The player's own blades: a new one is not put where they have just been.</summary>
+        public Cutter Shears;
+        const float ShornFor = 10f;
+        readonly Vector3[] shorn = new Vector3[96]; int shorns; // x, z and when
+
+        void NoteShears()
+        {
+            if (Shears == null || !Shears.Cutting) return;
+            var at = new Vector2(Shears.Target.x, Shears.Target.z); int last = (shorns + shorn.Length - 1) % shorn.Length;
+            bool same = shorn[last].z > 0f && (new Vector2(shorn[last].x, shorn[last].y) - at).sqrMagnitude < 0.16f;
+            if (!same) { last = shorns; shorns = (shorns + 1) % shorn.Length; }
+            shorn[last] = same ? new Vector3(shorn[last].x, shorn[last].y, Time.time) : new Vector3(at.x, at.y, Time.time);
+        }
+
+        bool JustShorn(Vector2 p)
+        {
+            float near = Economy.ToolCatalog.All[Mathf.Clamp(State.Tool, 0, Economy.ToolCatalog.All.Length - 1)].WidthMeters * 0.5f + 0.6f;
+            foreach (var s in shorn) if (s.z > 0f && Time.time - s.z < ShornFor && (new Vector2(s.x, s.y) - p).sqrMagnitude < near * near) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Up against a steep wall there is no place in the picture that is far enough off. Then it lands about six metres
+        /// away and as little outside the picture as can be, rather to the side than above, so it is seen on its way
+        /// down; and the pointer shows where it went.
+        /// </summary>
+        bool Beside(Bot b)
+        {
+            var cam = Player.Camera; var feet = new Vector2(Player.Feet.x, Player.Feet.z); var eye = cam.transform.position;
+            around.Clear();
+            for (int k = 0; k < 24; k++) for (int j = 0; j < 4; j++)
+            {
+                float a = k * Mathf.PI / 12f, r = 4.5f + j; var p = feet + new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * r;
+                var at = new Vector3(p.x, Sight(p.x, p.y) + 0.3f, p.y); float far = (at - eye).magnitude;
+                if (far < TooNear || JustShorn(p) || !Fit(b, p)) continue;
+                var v = cam.WorldToViewportPoint(at + Vector3.up);
+                float off = v.z > 0.1f ? Mathf.Max(0f, Mathf.Abs(v.x - 0.5f) - 0.5f) + 2f * Mathf.Max(0f, v.y - 0.9f, 0.1f - v.y) : 4f + Vector3.Angle(cam.transform.forward, at - eye) / 45f;
+                if (v.z > 0.1f && BehindVehicle(p)) off += 1f;
+                if (off < 0.3f && !Clear(eye, at)) off += 1.5f; // behind a rise, with only its lamp to be seen
+                around.Add((Mathf.Min(off, 9f) + Mathf.Abs(far - 6f) * 0.12f + (PastHead(eye, at) ? 1f : 0f), p));
+            }
+            around.Sort(Nearest);
+            for (int i = 0; i < around.Count && i < 12; i++) if (Land(b, around[i].at, around[i].at)) { b.Anchor = feet; b.Idle = b.Turning = b.Uncut = 0f; b.Retried = false; b.Raise = Rise(b.Pos); return true; }
+            return false;
+        }
+
+        readonly List<(float off, Vector2 at)> around = new List<(float, Vector2)>(96);
+        static readonly System.Comparison<(float off, Vector2 at)> Nearest = (x, y) => x.off.CompareTo(y.off);
 
         float Hides(Vector2 p, bool byTool)
         {
@@ -343,8 +396,8 @@ namespace ShearSize.Play
             return true;
         }
 
-        static readonly float[] Sides = { 0f, 1.5f, -1.5f, 3f, -3f, 5f, -5f };
-        readonly float[] paths = new float[8 * 7]; bool masked;
+        static readonly float[] Sides = { 0f, 1.5f, -1.5f, 3f, -3f, 5f, -5f, 7f, -7f };
+        readonly float[] paths = new float[9 * 9]; bool masked;
         /// <summary>A new one is on its way down where, close to a steep wall, no way is clear of the HUD's panels: they had better fade.</summary>
         public bool BehindPanels { get { if (masked) foreach (var b in bots) if (b.Falling && !b.Bounced && !b.Unplaced) return true; return false; } }
 
@@ -358,27 +411,52 @@ namespace ShearSize.Play
             var cam = Player.Camera; if (cam == null) return default;
             var eye = cam.transform.position; var away = (land - new Vector2(eye.x, eye.z)).normalized; var right = cam.transform.right * 0.5f;
             float top = Sight(land.x, land.y);
-            Vector2 From(int k) => away * (2f * (k / Sides.Length)) + new Vector2(away.y, -away.x) * Sides[k % Sides.Length];
+            Vector2 From(int k) => away * (1.25f * (k / Sides.Length) - 3.75f) + new Vector2(away.y, -away.x) * Sides[k % Sides.Length];
             for (int k = 0; k < paths.Length; k++)
             {
-                var from = From(k); float hidden = 0f;
-                for (int i = 1; i <= 6; i++)
+                var from = From(k); float hidden = 0f, enters = -1f;
+                for (int i = Along; i > 0; i--)
                 {
-                    float h = i / 6f; var p = new Vector3(land.x + from.x * h, top + DropFrom * h + 0.2f, land.y + from.y * h);
-                    hidden += (Cover.Over(p) ? 1f : 0f) + (Cover.Over(p - right) ? 0.5f : 0f) + (Cover.Over(p + right) ? 0.5f : 0f);
+                    float h = i * TopOfPath / Along; var p = OnPath(land, from, top, h); var v = cam.WorldToViewportPoint(p);
+                    if (v.z < 1f || v.x < 0f || v.x > 1f || v.y < 0f || v.y > 1f) { hidden += 1.5f; continue; }
+                    if (enters < 0f) enters = v.x;
+                    hidden += (Cover.Over(p) ? 0.75f : 0f) + (Cover.Over(p - right) ? 0.375f : 0f) + (Cover.Over(p + right) ? 0.375f : 0f);
                 }
-                paths[k] = hidden + Mathf.Abs(Sides[k % Sides.Length]) * 0.04f - 0.05f * (k / Sides.Length);
+                // It comes into the picture in the middle third or so, not behind the panels in the corners.
+                paths[k] = hidden + (enters < 0f ? 3f : Mathf.Max(0f, Mathf.Abs(enters - 0.5f) - 0.17f) * 14f) + Mathf.Abs(Sides[k % Sides.Length]) * 0.04f - 0.03f * (k / Sides.Length);
+                // Up against a steep wall most ways lead through it: those are no use, however open the picture is there.
+                for (int i = 2; i <= 6; i += 2) { float h = i * 0.1f; var q = land + from * Swing(h); if (top + DropFrom * h < Sight(q.x, q.y) + 0.3f) { paths[k] = float.MaxValue; break; } }
             }
-            for (int tries = 0; tries < 16; tries++)
+            for (int tries = 0; tries < 24; tries++)
             {
                 int best = 0; for (int k = 1; k < paths.Length; k++) if (paths[k] < paths[best]) best = k;
-                masked = paths[best] >= 3f; paths[best] = float.MaxValue;
+                if (paths[best] == float.MaxValue) break;
+                paths[best] = float.MaxValue;
                 var from = From(best); bool clear = true;
-                for (float h = 1f; h > 0.05f && clear; h -= 0.1f) { var q = land + from * h; clear = top + DropFrom * h > Sight(q.x, q.y) + Mathf.Min(0.5f, DropFrom * h * 0.4f); }
-                for (float h = 1f; h > 0.3f && clear; h -= 0.3f) { var p = new Vector3(land.x + from.x * h, top + DropFrom * h, land.y + from.y * h); clear = Clear(eye, p) && !PastHead(eye, p); }
-                if (clear) return from;
+                for (float h = 1f; h > 0.05f && clear; h -= 0.1f) { var q = land + from * Swing(h); clear = top + DropFrom * h > Sight(q.x, q.y) + Mathf.Min(0.5f, DropFrom * h * 0.4f); }
+                for (float h = 1f; h > 0.3f && clear; h -= 0.3f) { var p = OnPath(land, from, top, h); clear = Clear(eye, p) && !PastHead(eye, p); }
+                if (clear) { masked = Masked(cam, land, from, top); return from; }
             }
+            masked = Masked(cam, land, default, top);
             return default;
+        }
+
+        const int Along = 7; const float TopOfPath = 0.7f; // looked at in so many places; above that it is out of most pictures
+
+        /// <summary>How much of its way aside is left, this far up (0 to 1): it holds on over the middle of the picture and swings to its place at the end.</summary>
+        static float Swing(float h) => Mathf.SmoothStep(0f, 1f, h / 0.4f);
+        static Vector3 OnPath(Vector2 land, Vector2 from, float top, float h) { float s = Swing(h); return new Vector3(land.x + from.x * s, top + DropFrom * h + 0.2f, land.y + from.y * s); }
+
+        /// <summary>For a good part of that way down it is in the picture, but behind a panel or the hand.</summary>
+        bool Masked(Camera cam, Vector2 land, Vector2 from, float top)
+        {
+            int behind = 0;
+            for (int i = 1; i <= Along; i++)
+            {
+                var p = OnPath(land, from, top, i * TopOfPath / Along); var v = cam.WorldToViewportPoint(p);
+                if (v.z > 0f && v.x > 0f && v.x < 1f && v.y > 0f && v.y < 1f && Cover.Over(p)) behind++;
+            }
+            return behind >= 2;
         }
 
         /// <summary>Set once: the boxes round her head and her horns, which hide what is behind them.</summary>
@@ -424,7 +502,7 @@ namespace ShearSize.Play
         void AimAgain(Bot b)
         {
             long start = Clock();
-            b.Seeks |= Wool(b.Pos) < Enough || Covered(b.Pos) >= b.Hidden + 0.15f;
+            b.Seeks |= Wool(b.Pos) < Enough || JustShorn(b.Pos) || Covered(b.Pos) >= b.Hidden + 0.15f;
             b.Raise = Rise(b.Pos);
             Sighting += Clock() - start;
         }
@@ -437,7 +515,8 @@ namespace ShearSize.Play
             b.Wait -= dt;
             if (b.Root.gameObject.activeSelf != b.Wait <= 0f) b.Root.gameObject.SetActive(b.Wait <= 0f);
             if (b.Wait > 0f) return true;
-            b.Speed -= DropPull * dt; b.Up += b.Speed * dt;
+            b.Speed -= DropPull * dt; if (!b.Bounced) b.Speed = Mathf.Max(b.Speed, -2.6f - 2f * b.Up); // brakes as it comes down, long enough to be seen
+            b.Up += b.Speed * dt;
             if (!b.Bounced && b.Fresh > 0f && b.Up > 1f && !b.Seeks && (b.Aim -= dt) <= 0f) { b.Aim = 0.15f; AimAgain(b); }
             if (b.Up <= 0f)
             {
@@ -447,7 +526,7 @@ namespace ShearSize.Play
                 if (b.Speed < 0.9f) { b.Falling = false; b.Idle = 0f; }
             }
             float top = Top(b.Pos) + b.Raise, h = b.Up / DropFrom;
-            var spot = b.Pos + (b.Bounced ? default : b.From) * h;
+            var spot = b.Pos + (b.Bounced ? default : b.From) * Swing(h);
             // In the air it leans back to show its deck and lamp, not its belly, and levels out as it lands.
             var eye = Player.Camera != null ? Player.Camera.transform.position : Player.Feet;
             var toEye = new Vector3(eye.x - spot.x, 0f, eye.z - spot.y).normalized;
@@ -541,13 +620,13 @@ namespace ShearSize.Play
             }
         }
 
-        bool InView(Vector3 at, float within)
+        bool InView(Vector3 at, float within, float up = 1.2f)
         {
             var cam = Player.Camera; if (cam == null) return false;
             var v = cam.WorldToViewportPoint(at + Vector3.up * 0.3f);
             if (v.z <= 0f || v.z > within || v.x < 0.02f || v.x > 0.98f || v.y < 0.02f || v.y > 0.98f) return false;
             // The lamp shows over the wool before the body does.
-            return Clear(cam.transform.position, at + Vector3.up * 1.2f);
+            return Clear(cam.transform.position, at + Vector3.up * up);
         }
 
         /// <summary>A good part of it is behind the hand, the tool or a panel, as last marked (a vehicle only while a bot is new).</summary>
@@ -579,13 +658,13 @@ namespace ShearSize.Play
             return stage == Stage.Found;
         }
 
-        /// <summary>A new one that came down some way off, in its first seconds there: worth pointing to even in plain view.</summary>
+        /// <summary>A new one that came down some way off or just outside the picture, in its first seconds there: worth pointing to even in plain view.</summary>
         public bool Arrived(out Vector3 at)
         {
             foreach (var b in bots)
             {
                 at = b.Root.position;
-                if (b.Fresh > FreshFor - 4f && !b.Unplaced && (!b.Falling || b.Bounced) && b.Root.gameObject.activeSelf && (at - Player.Feet).sqrMagnitude > 64f) return true;
+                if (b.Fresh > FreshFor - 4f && !b.Unplaced && (!b.Falling || b.Bounced) && b.Root.gameObject.activeSelf && ((at - Player.Feet).sqrMagnitude > 64f || !InView(at, 45f, 0.35f))) return true;
             }
             at = default; return false;
         }
@@ -597,7 +676,7 @@ namespace ShearSize.Play
             foreach (var b in bots)
             {
                 if (!b.Root.gameObject.activeSelf) continue;
-                if (InView(b.Root.position, 45f) && !Behind(b.Root)) return false;
+                if (InView(b.Root.position, 45f, b.Fresh > FreshFor - 15f ? 0.35f : 1.2f) && !Behind(b.Root)) return false; // of a new one more than its lamp
                 float d = (b.Root.position - Player.Feet).sqrMagnitude;
                 if (d < best) { best = d; nearest = b.Root.position; }
             }
@@ -723,6 +802,7 @@ namespace ShearSize.Play
                 for (int rank = 0; bots.Count < want; rank++) Spawn(rank);
             }
             silent = false;
+            NoteShears();
             Seek();
             while (bots.Count > want) { Destroy(bots[bots.Count - 1].Root.gameObject); bots.RemoveAt(bots.Count - 1); }
             float dt = Time.deltaTime;
@@ -781,7 +861,7 @@ namespace ShearSize.Play
                 {
                     b.Pos += b.Dir * Speed * dt; b.Uncut += Speed * dt;
                     if (b.Uncut >= CutEvery) Cut(b);
-                    if (b.Idle < 0.9f) Spray(b, dt); // the slowest take 0.7 s from cut to cut
+                    if (b.Idle < 0.9f && b.Fresh < FreshFor - 1f) Spray(b, dt); // the slowest take 0.7 s from cut to cut
                 }
                 var aside = GivesWay(b) * dt;
                 if (aside != Vector2.zero && !Solids.Blocked(b.Pos + aside, 0.6f)) { b.Pos += aside; if (b.Turning <= 0f) b.Uncut += aside.magnitude; } // and shears what it slides over
