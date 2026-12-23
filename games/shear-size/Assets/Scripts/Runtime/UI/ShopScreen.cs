@@ -50,6 +50,7 @@ namespace ShearSize.UI
         readonly Button[] tabs = new Button[AllTabs.Length];
         readonly Image[] tabImages = new Image[AllTabs.Length];
         readonly int[] tabReady = new int[AllTabs.Length];
+        static readonly Color OpenTab = new Color(0.52f, 0.33f, 0.09f, 1f); // on mid grey the green count drowned in its own outline
         readonly List<Card> cards = new List<Card>();
         Tab tab;
         ScrollRect scroll;
@@ -225,11 +226,11 @@ namespace ShearSize.UI
             foreach (var t in AllTabs)
             {
                 int i = (int)t;
-                tabImages[i].color = t == tab ? new Color(1, 1, 1, 0.22f) : new Color(1, 1, 1, 0.07f);
+                tabImages[i].color = t == tab ? OpenTab : new Color(1, 1, 1, 0.07f);
                 int n = Ready(t, State);
                 if (n == tabReady[i]) continue;
                 tabReady[i] = n;
-                Style.SetLabel(tabs[i], t.ToString().ToUpperInvariant() + (n > 0 ? "\n<color=#4CAF50>" + n + " READY</color>" : ""));
+                Style.SetLabel(tabs[i], t.ToString().ToUpperInvariant() + (n > 0 ? "\n<color=#A9EC93>" + n + " READY</color>" : ""));
             }
             foreach (var c in cards)
             {

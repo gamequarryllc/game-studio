@@ -50,12 +50,18 @@ first-person, realistic hands-on incremental for newer iPhones.
   the cards; the greens are in `FarTrees.cs` and `ProjectSetup.cs`. Its `CELLS` are read by `trees.py` and
   repeated in `FarTrees.cs`.
 - The wool's way through the camp is `Play/WoolLine.cs`, the places and roads are `World/WoolYard.cs`
-  and the machines `woolline.py` (belt, ram, crane, plank, dock). It is a show and nothing else:
+  and the machines `woolline.py` (belt, ram, crane, rollers, dock). It is a show and nothing else:
   `GameState.Tick` presses and pays every 8 s whether or not a bale is ready, and the show makes the
   lorry carry what was paid for. 8 s is too short for one lorry to go and come back, so there are
   two bays and up to three lorries on the farm. By level: press 1 the belt, press 3 the crane; truck 1
   stake sides, 4 the long lorry, 8 a third layer of bales. `WoolLineProbe` checks each stage: a lorry
   is there for every payout, none touch, nothing stands on their road and the coins are the same.
+- Until the crane, two farmhands do the work (`farmhand.py`; copy `Farmhand.bytes` and `FarmhandRig.bytes` together).
+  `Play/HandRig.cs` is the skeleton: a pose names the trunk, the two grips and the soles, and arms and legs find their
+  own way there. `Play/Farmhand.cs` is how a man moves (a boot that is down stays put until its next step), `WoolLine.Forking`
+  and `WoolLine.Loader` what he does. One forkful is two strokes of the ram, so change `RunPress` and `ForkTime` together.
+  A lorry leaves every 8 s and the second bay is a road's width too far to carry to, so before the crane all lorries queue for
+  one (`WoolYard.ByHand`) and take 3 or 4 bales (`RoomByHand`); with the belt the forker rests, with the crane the loader is gone.
 - The wool lorries are `lorry.py` (`LorrySmall`, `LorryLong`, their `...Stakes`, `LorryWheelF`,
   `LorryWheelR` and `Bale`) with `Lorry.shader`. Vertex alpha is what the
   surface is (paint, iron, chrome, rubber, glass, timber, hessian) and how worn, the normal's
@@ -127,14 +133,24 @@ first-person, realistic hands-on incremental for newer iPhones.
 - The ending: the sweater comes down 3.5 s after the last tuft is snipped (`Game.Update`), never on a woolly sheep. Pieces not
   bought by then are knitted for free (`GameState.FinishSweater`), since there is no wool left to pay for them. An older save
   that saw the ending early sees it again when she is bare.
-- Baa-bots must be easy to see (`Play/BaaBots.cs`, model `tools/blender/bots.py`): a new one drops in on wool 2 to 5 m before the
-  player once the shop is closed (`Ahead`), and stays there for its first minute; later patches are picked inside the view if
-  there is wool. The lamp is the vertices with alpha 0 (`_Lamp` in `Prop.shader`), swollen with distance so it never shrinks away.
+- Baa-bots must be easy to see (`Play/BaaBots.cs`, model `tools/blender/bots.py`, look `Bot.shader`): a new one drops in once the
+  shop is closed, onto wool in the middle of the picture (`InTheMiddle`: clear of the hand and the panels, so move it with the HUD),
+  coming from further off so that it is seen falling, leaning back to show its deck. It aims again on the way if the player shears the
+  spot. It stays there for its first minute; later patches are picked inside the view if there is wool.
+  Vertex alpha says what a part is (lamp, status light, rubber, steel, paint) and how near an edge, where the paint chips (`KINDS`).
+  The shader adds light bounced up off the wool: the sky's ambient alone leaves a belly in the air black. Beyond 18 m `BaaBotFar` is
+  drawn; the script writes both. The lamp is swollen with distance so it never shrinks away.
   One particle system throws the wool for all of them. `Hud.UpdateBotMarker` points to the nearest when none is in view.
   `BotSightProbe` checks it from eight places; with `SHOTS_DIR` set its by-name tests also take pictures.
 - The wool is solid (`Play/PlayerController.cs`): feet stand on `Surface` (skin + the wool left - 5 cm), evened out over a
   stride. More than 55 cm up is a wall that you slide along; push on and you climb it, so no pit can hold you.
   `FadeByEye` in `Fleece.hlsl` dithers away wool within 0.35-0.6 m of the eye as a safety net.
+- Shorn skin is `ShornSkin` in `Fleece.hlsl`, one look for the fine grid (`Wool.shader`) and the far body (`FleeceFar.shader`), with
+  `ShornAmbient` and `FleeceCream` for its light: change it there, never in one of the two, or a line shows at the edge of the grid.
+  Under about 5 cm of wool (`ShornBare`) a cut is pink skin with stubble; what stands deeper is clean cream fleece. The textures are
+  `tools/blender/shornskin.py`. The far mesh carries the slope of the skin (TEXCOORD1), since its normals have the fleece's lumps.
+  Where the skin is at ground level nothing is drawn once it is bare (`EndAtGrass`). `ShornSkinProbe` (by name, with `SHOTS_DIR`)
+  takes pictures from underfoot to 60 m, and measures flicker and frame time.
 - Saves: `Play/SaveGame.cs`, binary with a version number; the fleece in it is packed tile by
   tile (`Wool/CutPack.cs`) on another thread. Bump the version and keep
   reading older versions when the state changes.

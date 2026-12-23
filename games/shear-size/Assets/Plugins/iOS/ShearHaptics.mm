@@ -51,6 +51,8 @@ void ShearHaptics_Play(const float *values, int count)
     if (err != nil) return;
     id<CHHapticPatternPlayer> player = [engine createPlayerWithPattern:pattern error:&err];
     if (err != nil) return;
+    // It shuts itself down when idle, which it now mostly is.
+    if (![engine startAndReturnError:&err]) return;
     [player startAtTime:CHHapticTimeImmediate error:nil];
 }
 

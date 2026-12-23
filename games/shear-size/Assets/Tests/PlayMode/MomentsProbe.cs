@@ -1,0 +1,128 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using NUnit.Framework;
+using ShearSize.Economy;
+using ShearSize.Play;
+using ShearSize.World;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.TestTools;
+
+namespace ShearSize.Tests
+{
+    /// <summary>Pictures of moments that only happen in play, as on an iPhone 15 Pro: the dogs on their rounds and the ending. Needs a screen and $SHOTS_DIR.</summary>
+    public class MomentsProbe
+    {
+        const int W = 2556, H = 1179;
+        static string Dir => System.Environment.GetEnvironmentVariable("SHOTS_DIR");
+        WorldBuilder world; Game game; RenderTexture rt;
+
+        [UnitySetUp]
+        public IEnumerator Begin()
+        {
+            if (string.IsNullOrEmpty(Dir) || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("needs a screen and SHOTS_DIR");
+            Time.captureDeltaTime = 1f / 30f; LogAssert.ignoreFailingMessages = true;
+            world = WorldBuilder.Build(); game = Game.Start(world); Haptics.Enabled = false; game.Input.Scripted = true;
+            rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 }; world.Camera.targetTexture = rt;
+            var canvas = game.Hud.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = world.Camera; canvas.planeDistance = world.Camera.nearClipPlane * 1.02f;
+            yield return null;
+        }
+
+        [UnityTearDown]
+        public IEnumerator End()
+        {
+            Time.captureDeltaTime = 0f; Time.timeScale = 1f;
+            if (world == null) yield break;
+            world.Camera.targetTexture = null; rt.Release();
+            Object.Destroy(rt); Object.Destroy(game.Hud.gameObject); Object.Destroy(game.gameObject); Object.Destroy(world.gameObject);
+            yield return null;
+        }
+
+        void Picture(string name)
+        {
+            Canvas.ForceUpdateCanvases(); world.Camera.Render();
+            var was = RenderTexture.active; RenderTexture.active = rt;
+            var tex = new Texture2D(W, H, TextureFormat.RGB24, false); tex.ReadPixels(new Rect(0, 0, W, H), 0, 0); tex.Apply();
+            RenderTexture.active = was; File.WriteAllBytes(Path.Combine(Dir, name + ".jpg"), tex.EncodeToJPG(88)); Object.Destroy(tex);
+        }
+
+        [UnityTest, Explicit, Timeout(600000)]
+        public IEnumerator TheDogsOnTheirRounds()
+        {
+            var s = game.State; s.Baler = true; s.Tool = 4; s.Carry = 2; s.Levels["sheepdog"] = 4; s.Shorn = 200_000;
+            game.Player.Place(new Vector3(92f, 0f, 68f), 121f, 4f); // on the grass by the fore leg, looking toward the camp
+            for (int f = 0, n = 0; f < 700 && n < 10; f++)
+            {
+                game.Cutter.Carry = Mathf.Max(game.Cutter.Carry, 900f); // always some wool to fetch
+                yield return null;
+                if (f > 120 && f % 47 == 0) { Debug.Log($"[moments] {n}: {game.Dogs.Busy} of {game.Dogs.Count} dogs out, {game.Cutter.Carry:F0} wool"); Picture($"28-dogs-{n++}"); }
+            }
+        }
+
+        [UnityTest, Explicit, Timeout(600000)]
+        public IEnumerator TheEnding()
+        {
+            var s = game.State; s.Baler = true; s.Tool = 7; s.Carry = 3; s.Coins = 1e11;
+            foreach (var b in GameState.Buildings) s.TryBuild(b.Id);
+            s.AddPlayTime(3 * 3600 + 10 * 60); s.Shorn = GameState.TotalWool;
+            var ground = new List<int>();
+            for (int p = 1; p < BodyParts.Count; p++) { ground.AddRange(BodyParts.Ground((BodyParts.Part)p)); s.CompletePart(BodyParts.Bit((BodyParts.Part)p), 0); }
+            world.Field.MarkBare(ground);
+            game.Player.Place(new Vector3(118f, 0f, 56f), 235f, 0f);
+            yield return null; yield return null; Picture("29-ending-0-bare");
+            s.MarkAllShorn();
+            for (int i = 0; i < 300 && !game.Ending.Playing; i++) yield return null;
+            Assert.IsTrue(game.Ending.Playing);
+            for (int f = 1, n = 1; f < 600 && n <= 10; f++) { yield return null; if (f % 35 == 0) Picture($"29-ending-{n++}"); }
+            Assert.IsTrue(game.Ending.CardUp); Picture("29-ending-card");
+            game.Ending.KeepLooking(); for (int i = 0; i < 45; i++) yield return null;
+            Picture("29-ending-after");
+        }
+
+        /// <summary>
+        /// How much the woods on the fells flicker as you look round: the eye turns by quarters of a pixel, and what a picture
+        /// between two whole pixels shows is compared with the mean of its neighbours. A still, smooth thing scores near 0.
+        /// </summary>
+        [UnityTest, Explicit, Timeout(600000)]
+        public IEnumerator TheFarWoodsShimmer()
+        {
+            game.Hud.gameObject.SetActive(false); game.Tool.gameObject.SetActive(false); game.Player.enabled = false; Time.timeScale = 0f;
+            var cam = world.Camera; var woods = GameObject.Find("FarTrees").GetComponent<MeshRenderer>(); var lines = new List<string>();
+            var urp = (UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
+            var sheet = woods.sharedMaterial.GetTexture("_Sheet"); int msaa = urp.msaaSampleCount; float scale = urp.renderScale, bias = sheet.mipMapBias;
+            const int w = 900, h = 420; float step = 1f / (H * 0.5f / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad)) * Mathf.Rad2Deg;
+            float[] Shot(float yaw, float px, string save = null)
+            {
+                cam.transform.rotation = Quaternion.Euler(-2f, yaw + px * step, 0f);
+                if (save != null) Picture(save); else cam.Render();
+                var was = RenderTexture.active; RenderTexture.active = rt;
+                var tex = new Texture2D(w, h, TextureFormat.RGB24, false); tex.ReadPixels(new Rect((W - w) / 2, (H - h) / 2, w, h), 0, 0); RenderTexture.active = was;
+                var raw = tex.GetRawTextureData(); var g = new float[w * h]; for (int i = 0; i < g.Length; i++) g[i] = (raw[i * 3] * 0.3f + raw[i * 3 + 1] * 0.59f + raw[i * 3 + 2] * 0.11f); Object.Destroy(tex);
+                return g;
+            }
+            foreach (float yaw in new[] { 20f, 75f, 140f, 320f })
+            {
+                cam.transform.position = new Vector3(112f, 1.7f + Land.Height(112f, 56f), 56f);
+                yield return null;
+                woods.enabled = false; var none = Shot(yaw, 0f); woods.enabled = true; var some = Shot(yaw, 0f, "30-woods-" + yaw);
+                var there = new bool[w * h]; int count = 0; for (int i = 0; i < there.Length; i++) if (Mathf.Abs(none[i] - some[i]) > 6f) { there[i] = true; count++; }
+                void Score(string name)
+                {
+                    float[] a = Shot(yaw, 0f), half = Shot(yaw, 0.5f), one = Shot(yaw, 1f); double on = 0, off = 0; int n = 0, m = 0, bad = 0;
+                    for (int y = 0; y < h; y++) for (int x = 60; x < w - 60; x++)
+                    {
+                        int i = y * w + x; float d = half[i] - 0.5f * (a[i] + one[i]);
+                        if (there[i]) { on += d * d; n++; if (Mathf.Abs(d) > 12f) bad++; } else { off += d * d; m++; }
+                    }
+                    lines.Add($"yaw {yaw} {name}: woods {System.Math.Sqrt(on / Mathf.Max(1, n)):F2}, the rest {System.Math.Sqrt(off / Mathf.Max(1, m)):F2}, jumping {100.0 * bad / Mathf.Max(1, n):F1}% of {n}");
+                }
+                Score("as it is");
+                sheet.mipMapBias = bias + 0.5f; Score("half a mip softer"); sheet.mipMapBias = bias + 1f; Score("a mip softer"); sheet.mipMapBias = bias;
+                urp.msaaSampleCount = 2; urp.renderScale = 0.8f; Score("medium"); urp.msaaSampleCount = msaa; urp.renderScale = scale;
+            }
+            File.WriteAllLines(Path.Combine(Dir, "woods.txt"), lines);
+        }
+    }
+}

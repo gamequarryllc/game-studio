@@ -23,7 +23,7 @@ namespace ShearSize.Tests
         {
             Time.captureDeltaTime = 1f / 30f;
             LogAssert.ignoreFailingMessages = true;
-            path = Path.Combine(Application.temporaryCachePath, "wool-line.save"); File.Delete(path);
+            path = Path.Combine(Application.temporaryCachePath, "wool-line-" + System.Diagnostics.Process.GetCurrentProcess().Id + ".save"); File.Delete(path);
             world = WorldBuilder.Build(); game = Game.Start(world);
             Haptics.Enabled = false; game.Input.Scripted = true;
             if (Pictures)
@@ -106,8 +106,9 @@ namespace ShearSize.Tests
         {
             Set(5, 5); game.Player.Place(new Vector3(100f, 0f, 60f), 0f, 0f);
             yield return null; yield return null;
-            for (int bay = 0; bay < 2; bay++)
+            for (int bay = 0; bay < WoolYard.Routes.Length; bay++)
             {
+                if (bay == WoolYard.ByHand) { Set(0, 0); yield return null; yield return null; } // there is no crane yet
                 var r = WoolYard.Routes[bay]; float wool = 0f, water = 0f; string hit = null;
                 for (float s = 0f; s < r.Length - 8f; s += 0.25f)
                 {
@@ -121,7 +122,60 @@ namespace ShearSize.Tests
             }
         }
 
+        /// <summary>Nothing at the camp moves without a hand on it, and the hands belong to men who stand on the ground.</summary>
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TheFarmhandsKeepTheirFeetAndTheirGrip()
+        {
+            game.Player.Place(new Vector3(131.5f, 0f, 57.5f), 220f, -6f); Set(0, 0); yield return null;
+            var line = game.Basket.Line; var men = new[] { line.Forker, line.Loads }; var was = new (Vector3 at, float ground, bool down)[4]; float slid = 0f, off = 0f, near = 99f, went = 0f; var grip = Vector2.zero; int most = 0, steps = 0; Vector2 from = men[1].At;
+            for (float t = 0f; t < 40f; t += Time.deltaTime)
+            {
+                game.State.Pile += 9 * Time.deltaTime; yield return null;
+                for (int m = 0; m < 2; m++) for (int side = 0; side < 2; side++)
+                {
+                    var b = men[m].Boot(side); int k = m * 2 + side; 
+                    if (b.down && was[k].down) { slid = Mathf.Max(slid, new Vector2(b.at.x - was[k].at.x, b.at.z - was[k].at.z).magnitude); off = Mathf.Max(off, Mathf.Abs(b.at.y - b.ground)); }
+                    if (b.down && !was[k].down) steps++;
+                    was[k] = b;
+                }
+                grip = Vector2.Max(grip, line.OutOfHand); near = Mathf.Min(near, (men[0].At - men[1].At).magnitude); went = Mathf.Max(went, (men[1].At - from).magnitude); most = Mathf.Max(most, line.LoadedNow);
+            }
+            Debug.Log($"[camp] boots slid {slid * 1000f:F1} mm in a frame, were {off * 1000f:F1} mm off the ground, {steps} steps; a glove at most {grip.x * 1000f:F0} mm off the fork and {grip.y * 1000f:F0} mm off the bale; {most} bales on");
+            Assert.Less(slid, 0.012f); Assert.Less(off, 0.03f); Assert.Less(Mathf.Max(grip.x, grip.y), 0.05f); Assert.Greater(near, 1.5f); Assert.Greater(went, 1f, "the loader never went to the lorry"); Assert.GreaterOrEqual(most, 2);
+            game.State.TruckTimer = 4f; TestDelegate run = () => { for (int i = 0; i < 90; i++) line.Step(0, 1f / 30f); }; run();
+            Assert.That(run, new NUnit.Framework.Constraints.NotConstraint(new UnityEngine.TestTools.Constraints.AllocatingGCMemoryConstraint()));
+            // The crane does the loader's work, the belt the forker's.
+            Assert.IsTrue(men[1].Shown); game.State.Levels["press"] = 3; yield return null; yield return null;
+            Assert.IsFalse(men[1].Shown); Assert.IsTrue(men[0].Shown);
+        }
+
         // ---- pictures ----
+
+        /// <summary>The two men at work from close by, a quarter of a second apart, and resting.</summary>
+        [UnityTest, Explicit, Timeout(900000)]
+        public IEnumerator TheFarmhandsInPictures()
+        {
+            if (!Pictures) Assert.Ignore("needs a screen and SHOTS_DIR");
+            game.Hud.gameObject.SetActive(false); foreach (var q in world.Camera.GetComponentsInChildren<Renderer>()) q.enabled = false; var small = new RenderTexture(840, 620, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 }; world.Camera.targetTexture = small; var big = rt; rt = small;
+            game.Player.Place(new Vector3(131.5f, 0f, 57.5f), 220f, -6f); Set(0, 0); world.Camera.fieldOfView = 40f;
+            for (float t = 0f; t < 22f; t += Time.deltaTime) { game.State.Pile += 9 * Time.deltaTime; yield return null; }
+            var line = game.Basket.Line; string only = System.Environment.GetEnvironmentVariable("STAGES") ?? "fldri";
+            Vector3 On(Vector2 p, float y) => new Vector3(p.x, Land.Height(p.x, p.y) + y, p.y);
+            IEnumerator Film(string name, System.Func<Vector2> of, Vector2 aside, float up, int n, int every, float wool, float look = 1.05f)
+            {
+                for (int k = 0; k < n; k++)
+                {
+                    var c = of(); Look(On(c + aside, up), On(c, look)); Shoot($"{name}-{k:00}");
+                    for (int f = 0; f < every; f++) { game.State.Pile += wool * Time.deltaTime; yield return null; }
+                }
+            }
+            if (only.Contains("f")) { yield return Film("fork", () => line.Forker.At + new Vector2(0.4f, -0.4f), new Vector2(3.9f, -0.3f), 1.6f, 16, 6, 9); yield return Film("forkside", () => line.Forker.At, new Vector2(-1.5f, 4.6f), 1.6f, 8, 12, 9); }
+            if (only.Contains("l")) { while (game.State.TruckTimer > 0.1f) { game.State.Pile += 9 * Time.deltaTime; yield return null; } yield return Film("load", () => WoolYard.Toss + new Vector2(-0.3f, 0.6f), new Vector2(-0.6f, 4.6f), 1.7f, 32, 4, 9); }
+            if (only.Contains("d")) { while (game.State.TruckTimer > 0.1f) { game.State.Pile += 9 * Time.deltaTime; yield return null; } yield return Film("lane", () => WoolYard.Toss + new Vector2(0f, 1.0f), new Vector2(-0.3f, 6.0f), 1.8f, 24, 10, 9); }
+            if (only.Contains("r")) { Set(1, 1); for (float t = 0f; t < 6f; t += Time.deltaTime) { game.State.Pile += 14 * Time.deltaTime; yield return null; } yield return Film("rest", () => line.Forker.At, new Vector2(2.2f, 2.8f), 1.6f, 12, 36, 14); }
+            if (only.Contains("i")) { var f = line.Forker; yield return Film("face", () => f.At, new Vector2(f.Root.forward.x, f.Root.forward.z) * 1.7f + new Vector2(0.5f, 0.5f), 1.6f, 16, 27, 14, 1.3f); }
+            rt = big; world.Camera.targetTexture = big; small.Release(); Object.Destroy(small);
+        }
 
         static readonly (string name, Vector3 eye, Vector3 at)[] Views =
         {
@@ -192,7 +246,7 @@ namespace ShearSize.Tests
         {
             world.Camera.Render();
             var was = RenderTexture.active; RenderTexture.active = rt;
-            var tex = new Texture2D(W, H, TextureFormat.RGB24, false); tex.ReadPixels(new Rect(0, 0, W, H), 0, 0); tex.Apply(); RenderTexture.active = was;
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false); tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); tex.Apply(); RenderTexture.active = was;
             File.WriteAllBytes(Path.Combine(Dir, name + ".jpg"), tex.EncodeToJPG(90)); Object.Destroy(tex);
         }
     }

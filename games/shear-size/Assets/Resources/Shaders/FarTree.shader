@@ -55,7 +55,7 @@ Shader "ShearSize/FarTree"
 
             half4 frag(Varyings i) : SV_Target
             {
-                float4 leaf = SAMPLE_TEXTURE2D(_Sheet, sampler_Sheet, i.uv);
+                float4 leaf = SAMPLE_TEXTURE2D_BIAS(_Sheet, sampler_Sheet, i.uv, 0.5); // a little soft: less flicker as you look round (MomentsProbe.TheFarWoodsShimmer)
                 float alpha = saturate((leaf.a - 0.45) / max(fwidth(leaf.a), 0.05) + 0.5);
                 clip(alpha - 0.05);
                 float2 q = leaf.rg * 2.0 - 1.0;

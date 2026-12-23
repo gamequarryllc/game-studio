@@ -42,13 +42,14 @@ Shader "ShearSize/FleeceFar"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; float2 skin : TEXCOORD1; };
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
                 float4 slow : TEXCOORD2;
+                float4 skin : TEXCOORD3; // slope of the skin along x and z, metres of wool that grew on it, and that are left as drawn
             };
 
             #include "FleeceNoise.hlsl"
@@ -61,6 +62,7 @@ Shader "ShearSize/FleeceFar"
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.slow = FleeceSlow(o.positionWS);
+                o.skin = float4(v.skin, v.uv.x, v.uv.x * (1.0 - ShornAt(TransformObjectToWorld(v.positionOS.xyz)).r));
                 return o;
             }
 
@@ -72,43 +74,64 @@ Shader "ShearSize/FleeceFar"
                 float3 n0 = normalize(i.normalWS), n = n0;
                 float dist = distance(p, _WorldSpaceCameraPos);
                 float3 w = FleeceWeights(n0);
-                FleeceDetail locks = (FleeceDetail)0;
                 float3 dx = ddx(p), dy = ddy(p);
-                float3 V = normalize(GetWorldSpaceViewDir(p));
-                [branch] if (dist < 60.0) locks = FleeceLocks(p, dx, dy, w, n0, V, dist, i.slow);
-                float tone;
-                float open = FleeceSurface(p, dx, dy, n, dist, w, locks, i.slow, tone);
-                float3 albedo = FleeceColor(i.slow, tone);
-                // Shorn ground: clean short wool, smooth, bright, with a shaded edge where the uncut wool stands over it.
+                float3 V = normalize(GetWorldSpaceViewDir(p)), sun = GetMainLight().direction;
+                // Shorn ground, with a shaded edge where the uncut wool stands over it.
                 // The map is coarse, so the wool itself breaks up its edge: whole clumps stand or are gone.
-                float fresh = 0.0, wall = 0.0;
-                [branch] if (max(ShornAt(p).g, max(ShornAt(p + float3(1.5, 0, 1.5)).g, ShornAt(p - float3(1.5, 0, 1.5)).g)) > 0.0)
+                float2 shorn = ShornAt(p);
+                EndAtGrass(p, p.y, 0.5 * (0.99 - shorn.r));
+                float fresh = 0.0, wall = 0.0, bare = 0.0, cut = 0.0, torn = 0.0;
+                [branch] if (max(shorn.g, max(ShornAt(p + float3(1.5, 0, 1.5)).g, ShornAt(p - float3(1.5, 0, 1.5)).g)) > 0.0)
                 {
                     float3 q = p + (float3(FleeceNoise3(p * 0.9), 0.5, FleeceNoise3(p * 0.9 + 17.0)) - 0.5) * 1.1;
-                    float torn = (FleeceNoise3(p * 2.6 + 5.0) - 0.5) * 0.6 + (locks.height - 0.5) * 0.35 * step(dist, 60.0);
-                    float cut = max(ShornAt(q).g, max(ShornAt(q + float3(0.5, 0, 0.5)).g, ShornAt(q - float3(0.5, 0, 0.5)).g)); // a stripe is thin from here
-                    fresh = smoothstep(0.16, 0.50, cut + torn * saturate(cut * 6.0));
-                    float3 sun = GetMainLight().direction;
-                    wall = saturate(cut - ShornAt(q + float3(sun.x, 0, sun.z) * 1.6).g) * fresh; // the uncut wool shades the floor
+                    cut = max(ShornAt(q).g, max(ShornAt(q + float3(0.5, 0, 0.5)).g, ShornAt(q - float3(0.5, 0, 0.5)).g)); // a stripe is thin from here
+                    torn = (FleeceNoise3(p * 2.6 + 5.0) - 0.5) * 0.6;
+                    wall = saturate(cut - ShornAt(q + float3(sun.x, 0, sun.z) * 1.6).g); // the uncut wool shades the floor
+                    // The wool left, by the map: its steps are 1/255 of the fleece, which is up to 5 m deep.
+                    bare = 1.0 - smoothstep(0.03 + 0.010 * i.skin.z, 0.11 + 0.035 * i.skin.z, i.skin.w);
                 }
-                albedo = lerp(albedo, _FleeceCutG.rgb * float3(1.0, 0.97, 0.91) * (1.0 + tone * 0.4), fresh);
-                n = normalize(lerp(n, n0, fresh * 0.6));
-                open = lerp(open * FleeceShade(p), 0.84 * lerp(0.86, 1.06, saturate(open)), fresh) * (1.0 - 0.8 * fresh * (1.0 - fresh)) * (1.0 - 0.45 * wall);
+                // Well inside the bare ground the wool need not be looked up at all.
+                FleeceDetail locks = (FleeceDetail)0; float frayed = saturate(cut * 6.0); bool woolly = cut + (torn - 0.18) * frayed < 0.50 || bare < 1.0;
+                [branch] if (woolly && dist < 60.0) locks = FleeceLocks(p, dx, dy, w, n0, V, dist, i.slow);
+                else locks.height = 0.5;
+                fresh = smoothstep(0.16, 0.50, cut + (torn + (locks.height - 0.5) * 0.35) * frayed);
+                wall *= fresh;
+                float tone = 0.0, open = 1.0;
+                [branch] if (min(fresh, bare) < 1.0) open = FleeceSurface(p, dx, dy, n, dist, w, locks, i.slow, tone);
+                float3 albedo = FleeceColor(i.slow, tone);
+                [branch] if (fresh > 0.0)
+                {
+                    // The mesh keeps the lumps of the fleece in its normals: with the wool gone, the skin's own.
+                    float3 ns = normalize(lerp(n0, normalize(float3(-i.skin.x, 1.0, -i.skin.y)), shorn.r));
+                    float3 cutCol = _FleeceCutG.rgb * (1.0 + tone * 0.4), g = 0.0; float lit = lerp(0.86, 1.06, saturate(open));
+                    [branch] if (bare > 0.0)
+                    {
+                        Shorn skin = ShornSkin(p, dx, dy, FleeceWeights(ns), V, sun, dist, i.slow);
+                        cutCol = lerp(cutCol, skin.albedo, bare); g = skin.slope * bare; lit = lerp(lit, skin.open, bare);
+                    }
+                    g -= ns * dot(g, ns);
+                    n = normalize(lerp(n, normalize(ns - g), fresh * lerp(0.6, 1.0, bare)));
+                    albedo = lerp(albedo, cutCol, fresh);
+                    open = lerp(open * FleeceShade(p), 0.92 * lit, fresh) * (1.0 - 0.8 * fresh * (1.0 - fresh)) * (1.0 - 0.45 * wall);
+                }
+                else open *= FleeceShade(p);
 
                 // The hair of the hoof grows up among it, as in Wool.shader.
                 float2 toHair = HoofHair(p);
                 [branch] if (min(toHair.x, toHair.y) < 2.5)
                 {
-                    float gone = ShornAt(p).r;
+                    float gone = shorn.r;
                     albedo = lerp(albedo, HOOF_HAIR, HairAmong(p, lerp(toHair.y, toHair.x, gone), lerp(0.45, 1.8, gone), lerp(0.35, 0.80, gone), dist) * 0.98);
                 }
 
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
+                L.color = ShornSun(L.color, fresh, bare);
                 L.shadowAttenuation *= CloudShadow(p);
                 float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
-                float3 col = FleeceCream(FleeceLit(albedo, n, V, L.direction, L.color * L.shadowAttenuation, ambient, open), fresh, 0.88);
+                ambient = ShornAmbient(ambient, L.color, fresh, bare);
+                float3 col = FleeceCream(FleeceLit(albedo, n, V, L.direction, L.color * L.shadowAttenuation, ambient, open), fresh, bare);
                 col = Haze(col, i.positionWS);
-                col = FleeceGlow(col, p, smoothstep(0.12, 0.45, 1.0 - ShornAt(p).r), n, V);
+                col = FleeceGlow(col, p, smoothstep(0.12, 0.45, 1.0 - shorn.r), n, V);
                 return half4(col, 1);
             }
             ENDHLSL

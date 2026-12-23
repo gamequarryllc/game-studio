@@ -199,6 +199,7 @@ Shader "ShearSize/Wool"
                 FadeByEye(i.positionWS, i.positionCS.xy);
                 float skinH = HSkin(InsideUV(i.positionWS.xz));
                 if (orig - skinH < 0.003) discard;
+                EndAtGrass(i.positionWS, skinH, wool);
 
                 float3 n0 = normalize(i.normalWS), n = n0;
                 float3 p = i.positionWS;
@@ -208,16 +209,21 @@ Shader "ShearSize/Wool"
                 float3 w = FleeceWeights(n0);
 
                 float3 dx = ddx(p), dy = ddy(p);
-                FleeceDetail locks;
-                [branch] if (_ShellIndex < 0.5 && far > 0.0)
+                float3 V = normalize(_WorldSpaceCameraPos - p), sun = GetMainLight().direction;
+                FleeceDetail locks = (FleeceDetail)0;
+                [branch] if (fresh >= 1.0) { }
+                else if (_ShellIndex < 0.5 && far > 0.0)
                 {
-                    locks = FleeceLocks(p, dx, dy, w, n0, normalize(_WorldSpaceCameraPos - p), dist, i.slow);
+                    locks = FleeceLocks(p, dx, dy, w, n0, V, dist, i.slow);
                 }
                 else locks = FleeceSample(p, dx, dy, w, FLEECE_TILE);
                 // Cut wool: the same fibres, clipped short, so the pattern is finer.
                 FleeceDetail stub = (FleeceDetail)0;
-                [branch] if (fresh > 0.0) stub = FleeceSample(p + 0.21, dx, dy, w, 0.19);
-                float height = lerp(locks.height, 0.45 + 0.55 * stub.height, fresh);
+                // Down to the skin there is only stubble on pink skin.
+                Shorn skin = (Shorn)0; float bare = ShornBare(wool);
+                [branch] if (fresh > 0.0 && bare < 1.0) stub = FleeceSample(p + 0.21, dx, dy, w, 0.19);
+                [branch] if (fresh > 0.0 && bare > 0.0) skin = ShornSkin(p, dx, dy, w, V, sun, dist, i.slow);
+                float height = lerp(locks.height, lerp(0.45 + 0.55 * stub.height, skin.stubble, bare), fresh);
 
                 if (_ShellIndex > 0.5)
                 {
@@ -228,8 +234,7 @@ Shader "ShearSize/Wool"
                     bool inside = height * sink >= at;
                     // Seen along the wool, the layers come apart into thin lines. There, follow the line of
                     // sight down to the next layer: a lock standing in that gap is drawn on this one.
-                    float3 look = normalize(_WorldSpaceCameraPos - p);
-                    float facing = saturate(dot(n0, look));
+                    float facing = saturate(dot(n0, V));
                     [branch] if (!inside && facing < 0.7 && fresh < 0.5)
                     {
                         float gap = fuzz * slice * (1.0 + 0.6 * (1.0 - facing) * (1.0 - facing));
@@ -238,16 +243,15 @@ Shader "ShearSize/Wool"
                         [loop] for (int k = 1; k <= steps && !inside; k++)
                         {
                             float t = (k - 0.5 * dither) / steps;
-                            FleeceDetail d = FleeceSample(p - look * run * t, dx, dy, w, FLEECE_TILE);
+                            FleeceDetail d = FleeceSample(p - V * run * t, dx, dy, w, FLEECE_TILE);
                             if (d.height * sink >= at - drop * t) { inside = true; locks = d; height = d.height; }
                         }
                     }
                     [branch] if (!inside) { discard; return 0; }
                 }
 
-                float tone;
-                float open = FleeceSurface(p, dx, dy, n, dist, w, locks, i.slow, tone);
-                open *= lerp(FleeceShade(p), 1.0, fresh);
+                float tone = 0.0, open = 1.0;
+                [branch] if (fresh < 1.0) open = FleeceSurface(p, dx, dy, n, dist, w, locks, i.slow, tone) * lerp(FleeceShade(p), 1.0, fresh);
                 // The sides of a lock, below its top, get less light.
                 open *= lerp(1.0, lerp(0.72, 1.0, saturate(1.0 - (height - h) * 1.6)), (1.0 - far) * step(0.5, _ShellIndex));
                 float3 albedo = FleeceColor(i.slow, tone);
@@ -259,11 +263,11 @@ Shader "ShearSize/Wool"
                 // The cut: clean and bright, short crimped fibre, warmer where it is down to the last stubble.
                 float fine = 1.0 - smoothstep(6.0, 18.0, dist);
                 float3 cutCol = _FleeceCutG.rgb * lerp(float3(0.95, 0.90, 0.83), 1.0, smoothstep(0.006, 0.03, wool));
-                cutCol *= 1.0 + 0.10 * stub.tone * fine;
-                float3 g = stub.slope * 0.8 * fine; g -= n0 * dot(g, n0);
+                cutCol = lerp(cutCol * (1.0 + 0.10 * stub.tone * fine), skin.albedo, bare);
+                float3 g = lerp(stub.slope * 0.8 * fine, skin.slope, bare); g -= n0 * dot(g, n0);
                 n = normalize(lerp(n, normalize(n0 - g), fresh));
                 albedo = lerp(albedo, cutCol, fresh);
-                open = lerp(open, 0.92 * lerp(1.0, lerp(0.58, 1.22, smoothstep(0.2, 0.8, stub.height)), fine), fresh) * lerp(ao, lerp(1.0, ao, 0.45), fresh);
+                open = lerp(open, 0.92 * lerp(lerp(1.0, lerp(0.58, 1.22, smoothstep(0.2, 0.8, stub.height)), fine), skin.open, bare), fresh) * lerp(ao, lerp(1.0, ao, 0.45), fresh);
 
                 // By the hoof the short dark hair of the leg grows up among it: far into the stubble, a little into the wool.
                 float hair = 0.0, band = lerp(0.45, 1.8, fresh);
@@ -273,13 +277,12 @@ Shader "ShearSize/Wool"
                     albedo = lerp(albedo, HOOF_HAIR, hair);
                 }
 
-                float3 V = normalize(GetWorldSpaceViewDir(p));
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
+                L.color = ShornSun(L.color, fresh * (1.0 - hair), bare);
                 float3 light = L.color * L.shadowAttenuation * CloudShadow(p);
                 float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
-                // Light bounces about inside a cut: warm off the wool, not blue off the sky.
-                ambient = lerp(ambient, dot(ambient, float3(0.3, 0.59, 0.11)) * float3(1.50, 1.30, 1.02) + L.color * 0.16, fresh * (1.0 - hair));
-                float3 col = FleeceCream(FleeceLit(albedo, n, V, L.direction, light, ambient, open), fresh, lerp(0.88, 0.70, fine));
+                ambient = ShornAmbient(ambient, L.color, fresh * (1.0 - hair), bare);
+                float3 col = FleeceCream(FleeceLit(albedo, n, V, L.direction, light, ambient, open), fresh, bare);
 
                 col = Haze(col, i.positionWS);
                 col = FleeceGlow(col, p, smoothstep(0.012, 0.05, wool), n, V);

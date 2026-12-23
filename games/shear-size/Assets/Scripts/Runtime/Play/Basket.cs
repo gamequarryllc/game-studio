@@ -65,7 +65,7 @@ namespace ShearSize.Play
                 int whole = Mathf.FloorToInt(Cutter.Carry + 0.001f);
                 float duration = Mathf.Min(1f, 0.3f + 0.03f * whole);
                 rate = whole / duration;
-                dumping = true; dumped = 0; credit = 0f; dumpTotal = 0;
+                dumping = tipping = true; dumped = 0; credit = 0f; dumpTotal = 0;
             }
             if (!dumping) return;
             if (!PlayerInRing || Cutter.Carry < 1f - 0.001f)
@@ -84,12 +84,12 @@ namespace ShearSize.Play
             {
                 Sound?.PlayPuff();
                 if (!State.Baler) Sound?.PlayCoin(dumped);
-                Haptics.Tick(Mathf.Lerp(0.5f, 0.2f, Mathf.Clamp01(dumped / 12f)));
+                Haptics.Dump(tipping); tipping = false;
             }
             dumped += n;
         }
 
-        double helperCredit;
+        double helperCredit; bool tipping;
 
         /// <summary>A new sheep: nothing half-tipped from the old one.</summary>
         public void Clear() { helperCredit = 0; credit = 0f; dumpTotal = 0; dumping = false; Line.Clear(); }
