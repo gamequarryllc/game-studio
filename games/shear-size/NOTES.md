@@ -165,6 +165,12 @@ first-person, realistic hands-on incremental for newer iPhones.
   `tools/blender/shornskin.py`. The far mesh carries the slope of the skin (TEXCOORD1), since its normals have the fleece's lumps.
   Where the skin is at ground level nothing is drawn once it is bare (`EndAtGrass`). `ShornSkinProbe` (by name, with `SHOTS_DIR`)
   takes pictures from underfoot to 60 m, and measures flicker and frame time.
+  Bones, muscles, tendons and folds are only light: `World/SkinForm.cs`, baked into `_ShornForm` by `WorldBuilder.SkinTexture`. The
+  sheep's real surface has none of them, so change them freely; `SheepShape` must not change for looks.
+  What is left standing in shorn ground is drawn with ragged, slumped edges (`Frayed` in `FleeceBody.hlsl`, used in `Wool.shader` and
+  by the far body): only the picture moves, up to 10 cm (24 cm on the far body); the wool is counted, cut and stood on where it is.
+  A cut must read at once: clean wool well lighter than any fleece (`FleeceCream`), a hard edge, darkened tips along it, and a shadow
+  line at the foot of the wall (`foot` in `Wool.shader`, no extra reads). `FreshCutsInPictures` shows it near and at 10-20 m.
 - Saves: `Play/SaveGame.cs`, binary with a version number; the fleece in it is packed tile by
   tile (`Wool/CutPack.cs`) on another thread. Bump the version and keep
   reading older versions when the state changes.
