@@ -49,23 +49,35 @@ namespace ShearSize.Play
             return t;
         }
 
-        /// <summary>A small lumpy fleece blob, about 1 unit across.</summary>
+        /// <summary>
+        /// A small lumpy fleece blob, about 1 unit across. A heap has sixty of them, and the shader draws
+        /// the locks, so it is a coarse ball: on Unity's own sphere a heap was 47,000 triangles.
+        /// </summary>
         public static Mesh LumpMesh(int seed)
         {
-            var tmp = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            var src = tmp.GetComponent<MeshFilter>().sharedMesh;
-            if (Application.isPlaying) Object.Destroy(tmp); else Object.DestroyImmediate(tmp);
-            var v = src != null ? src.vertices : new Vector3[0];
+            const int Round = 12, Rows = 8;
+            var v = new Vector3[2 + Round * (Rows - 1)]; var tris = new List<int>();
             var r = new System.Random(seed);
             float ox = (float)r.NextDouble() * 10f, oz = (float)r.NextDouble() * 10f;
             for (int i = 0; i < v.Length; i++)
             {
-                var n = v[i].normalized;
+                int row = i == 0 ? 0 : i == v.Length - 1 ? Rows : 1 + (i - 1) / Round;
+                float down = row * Mathf.PI / Rows, a = ((i - 1) % Round + 0.5f * (row & 1)) * Mathf.PI * 2f / Round, flat = Mathf.Sin(down);
+                var n = new Vector3(Mathf.Cos(a) * flat, Mathf.Cos(down), Mathf.Sin(a) * flat);
                 float bump = Mathf.PerlinNoise(n.x * 2.3f + ox, n.z * 2.3f + n.y * 1.7f + oz);
                 v[i] = Vector3.Scale(n * (0.36f + 0.22f * bump), new Vector3(1.2f, 0.75f, 1f));
             }
+            int At(int row, int k) => row == 0 ? 0 : row == Rows ? v.Length - 1 : 1 + (row - 1) * Round + (k + Round) % Round;
+            for (int row = 0; row < Rows; row++)
+            for (int k = 0; k < Round; k++)
+            {
+                // Odd rows stand half a step on, so the triangles are even.
+                int on = row & 1, a = At(row, k), b = At(row, k + 1), c = At(row + 1, k), d = At(row + 1, k + 1);
+                if (on == 0) { if (row > 0) tris.AddRange(new[] { a, b, c }); if (row < Rows - 1) tris.AddRange(new[] { b, d, c }); }
+                else { if (row > 0) tris.AddRange(new[] { a, b, d }); if (row < Rows - 1) tris.AddRange(new[] { a, d, c }); }
+            }
             var m = new Mesh { name = "Tuft" };
-            if (src != null) { m.vertices = v; m.triangles = src.triangles; m.RecalculateNormals(); m.RecalculateBounds(); }
+            m.vertices = v; m.SetTriangles(tris, 0); m.RecalculateNormals(); m.RecalculateBounds();
             return m;
         }
 

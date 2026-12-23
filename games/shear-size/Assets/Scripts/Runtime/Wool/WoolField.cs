@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using ShearSize.World;
 using Unity.Collections;
 using UnityEngine;
@@ -172,6 +174,10 @@ namespace ShearSize.Wool
             list.Sort((a, b) => ((a.x + 0.5f - cx) * (a.x + 0.5f - cx) + (a.y + 0.5f - cu) * (a.y + 0.5f - cu))
                 .CompareTo((b.x + 0.5f - cx) * (b.x + 0.5f - cx) + (b.y + 0.5f - cu) * (b.y + 0.5f - cu)));
             foreach (var k in list) pending.Enqueue(k);
+            // Work begun for tiles that are no longer wanted.
+            stale.Clear(); foreach (var k in shaping.Keys) stale.Add(k);
+            foreach (var t in list) stale.Remove(Key(t));
+            foreach (var k in stale) shaping.Remove(k);
             if (pending.Count == 0) Ready = new Rect(Origin, Vector2.one * Size);
         }
 
@@ -182,17 +188,68 @@ namespace ShearSize.Wool
             return x1 > x0 && y1 > y0 ? Rect.MinMaxRect(x0, y0, x1, y1) : new Rect(b.position, Vector2.zero);
         }
 
-        /// <summary>Loads queued tiles for up to `budgetMs`, at least one, and uploads the shorn map.</summary>
+        // Working out a tile's heights is slow (a visible hitch each, on the main thread), and needs
+        // nothing but SheepShape: other threads do it, a few tiles ahead, and Pump puts them in place.
+        const int Ahead = 3;
+        readonly Dictionary<long, Task<ushort[]>> shaping = new Dictionary<long, Task<ushort[]>>();
+        readonly List<long> stale = new List<long>();
+        static readonly ConcurrentBag<ushort[]> spareHeights = new ConcurrentBag<ushort[]>();
+        int mapWait;
+
+        /// <summary>
+        /// Puts the queued tiles whose heights are ready in place, for up to `budgetMs`, and uploads the
+        /// shorn map. Without a budget (infinity) everything queued is loaded before this returns.
+        /// </summary>
         public void Pump(float budgetMs = 3f)
         {
+            bool all = float.IsPositiveInfinity(budgetMs);
             if (pending.Count > 0)
             {
                 watch.Restart();
-                do LoadTile(pending.Dequeue());
-                while (pending.Count > 0 && watch.Elapsed.TotalMilliseconds < budgetMs);
+                if (all)
+                {
+                    var queue = pending.ToArray(); pending.Clear();
+                    var heights = new ushort[queue.Length][];
+                    Parallel.For(0, queue.Length, i => heights[i] = Shape(queue[i]));
+                    for (int i = 0; i < queue.Length; i++) LoadTile(queue[i], heights[i]);
+                }
+                else
+                {
+                    int ahead = 0;
+                    foreach (var t in pending)
+                    {
+                        if (ahead++ >= Ahead) break;
+                        long key = Key(t);
+                        if (!shaping.ContainsKey(key)) { var tile = t; shaping[key] = Task.Run(() => Shape(tile)); }
+                    }
+                    while (pending.Count > 0 && shaping.TryGetValue(Key(pending.Peek()), out var work) && work.IsCompleted)
+                    {
+                        var t = pending.Dequeue(); shaping.Remove(Key(t));
+                        LoadTile(t, work.Status == TaskStatus.RanToCompletion ? work.Result : Shape(t));
+                        if (watch.Elapsed.TotalMilliseconds >= budgetMs) break;
+                    }
+                }
                 if (pending.Count == 0) { Ready = new Rect(Origin, Vector2.one * Size); BindWindow(); }
             }
-            if (mapDirty) { UploadMap(); mapDirty = false; }
+            // The far fleece reads it: fifteen times a second is enough there.
+            if (mapDirty && (++mapWait >= 4 || all)) { UploadMap(); mapDirty = false; mapWait = 0; }
+        }
+
+        /// <summary>A tile's heights, skin first and then the uncut fleece. Safe on any thread.</summary>
+        static ushort[] Shape(Vector2Int t)
+        {
+            if (!spareHeights.TryTake(out var h)) h = new ushort[Tile * Tile * 2];
+            int gi0 = t.x * Tile, gj0 = t.y * Tile;
+            for (int j = 0, k = 0; j < Tile; j++)
+            {
+                float z = (gj0 + j + 0.5f) * Cell;
+                for (int i = 0; i < Tile; i++, k++)
+                {
+                    float x = (gi0 + i + 0.5f) * Cell, sk = SheepShape.Skin(x, z);
+                    h[k] = Encode(sk); h[Tile * Tile + k] = Encode(sk + SheepShape.OriginalWool(x, z, true));
+                }
+            }
+            return h;
         }
 
         void UploadMap()
@@ -228,7 +285,7 @@ namespace ShearSize.Wool
         static long Key(Vector2Int t) => ((long)t.x << 32) ^ (uint)t.y;
         static int Index(int gi, int gj) => (gj & (Res - 1)) * Res + (gi & (Res - 1));
 
-        void LoadTile(Vector2Int t)
+        void LoadTile(Vector2Int t, ushort[] heights)
         {
             int s = SlotOf(t.x, t.y);
             if (slotReady[s] && slotTile[s] != t && slotCut[s])
@@ -241,18 +298,15 @@ namespace ShearSize.Wool
             bool wasCut = store.TryGetValue(Key(t), out var saved);
             for (int j = 0; j < Tile; j++)
             {
-                float z = (gj0 + j + 0.5f) * Cell;
                 for (int i = 0; i < Tile; i++)
                 {
-                    float x = (gi0 + i + 0.5f) * Cell;
-                    float sk = SheepShape.Skin(x, z);
-                    float w = SheepShape.OriginalWool(x, z, true);
                     int k = Index(gi0 + i, gj0 + j);
-                    skin[k] = Encode(sk);
-                    orig[k] = Encode(sk + w);
+                    skin[k] = heights[j * Tile + i];
+                    orig[k] = heights[Tile * Tile + j * Tile + i];
                     cur[k] = !wasCut ? orig[k] : AfterCut(k, saved, j * Tile + i);
                 }
             }
+            spareHeights.Add(heights);
             if (BareDone(t)) wasCut = true;
             store.Remove(Key(t));
             slotTile[s] = t; slotReady[s] = true; slotCut[s] = wasCut; slotDirty[s] = storeDirty.Remove(Key(t));

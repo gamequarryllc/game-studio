@@ -492,6 +492,9 @@ namespace ShearSize.EditorTools
                     Shot(world, drt, dir, $"19-{label}-{n}", deye, dat, 92);
                 }
                 MenuShot("a-hud");
+                hud.Banner("20% OF THE SHEEP SHORN!"); hud.GetType().GetField("bannerAge", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(hud, 0.6f);
+                MenuShot("a2-milestone");
+                hud.GetType().GetField("bannerAge", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(hud, 1.99f); hud.transform.Find("Safe/Banner").gameObject.SetActive(false);
                 foreach (ShearSize.UI.ShopScreen.Tab tab in System.Enum.GetValues(typeof(ShearSize.UI.ShopScreen.Tab))) { hud.Shop.Open(tab); MenuShot("b-shop-" + tab.ToString().ToLowerInvariant()); }
                 hud.Shop.Close();
                 hud.Settings.Open(); Time.timeScale = 1f; MenuShot("c-settings"); hud.Settings.Close();
@@ -538,7 +541,7 @@ namespace ShearSize.EditorTools
                 }
                 world.Field.Follow(nearEye, immediate: true);
                 world.Field.Clear(shear, 0, shear.Count, k => SheepShape.OriginalWool(WoolField.MapMin.x + (k % WoolField.MapW + 0.5f) * WoolField.MapCell, WoolField.MapMin.y + (k / WoolField.MapW + 0.5f) * WoolField.MapCell) * WoolField.MapCell * WoolField.MapCell);
-                world.Field.Pump();
+                world.Field.Pump(float.PositiveInfinity);
                 Shot(world, rt, dir, "24a-missed-near", nearEye, nearAt); Shot(world, rt, dir, "24a-missed-far", farEye, farAt);
                 var left = new ShearSize.Play.Leftovers(world.Field, state, parts, () => nearEye);
                 parts.Sweep(); left.Glow();
@@ -550,10 +553,10 @@ namespace ShearSize.EditorTools
                 state.CompletePart(ShearSize.World.BodyParts.Bit(leg), 0);
                 left.Shed(leg);
                 for (int f = 0; f < 22; f++) { left.Step(1f / 30f); fly.Step(1f / 30f); }
-                world.Field.Pump();
+                world.Field.Pump(float.PositiveInfinity);
                 Shot(world, rt, dir, "24c-shedding", nearEye, nearAt);
                 for (int f = 0; f < 60; f++) { left.Step(1f / 30f); fly.Step(1f / 30f); }
-                Object.DestroyImmediate(fly.gameObject); world.Field.Pump();
+                Object.DestroyImmediate(fly.gameObject); world.Field.Pump(float.PositiveInfinity);
                 Shot(world, rt, dir, "24d-clean-near", nearEye, nearAt); Shot(world, rt, dir, "24d-clean-far", farEye, farAt);
                 log.AppendLine($"it shed {state.Shorn:F0} wool in {flung} locks for {state.Coins:F0} coins");
                 left.Dispose();

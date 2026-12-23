@@ -421,7 +421,7 @@ namespace ShearSize.UI
             if (wholeKey != shownWholeKey) { shownWholeKey = wholeKey; wholeLabel.text = "WHOLE SHEEP"; wholeText.text = WholePct(wholePct); }
             wholeFill.fillAmount = Mathf.Clamp01((float)(wholePct / 100.0));
             int step = Milestone(wholePct);
-            if (reached >= 0 && step > reached && step < 100 && !(bannerAge < 1.8f)) { reached = step; Banner(step + "% OF THE SHEEP SHORN!"); if (coinPop != null) coinPop.Play(); }
+            if (reached >= 0 && step > reached && step < 100 && !(bannerAge < 1.8f)) { reached = step; Banner(step + "% OF THE SHEEP SHORN!"); Haptics.Moment(); if (coinPop != null) coinPop.Play(); }
             else if (reached < 0 || step < reached) reached = step; // after a load, or a new sheep
         }
 

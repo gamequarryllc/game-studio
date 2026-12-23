@@ -89,6 +89,28 @@ namespace ShearSize.Tests
         }
 
         [Test]
+        public void WoolLoadedOnTheMoveIsTheSameAsWoolLoadedAtOnce()
+        {
+            using var walked = new WoolField(WorldBuilder.PatchOrigin); using var jumped = new WoolField(WorldBuilder.PatchOrigin);
+            var from = walked.Origin + Vector2.one * (WoolField.Size * 0.5f); var to = from + new Vector2(-24f, -10f);
+            for (int k = 1; k <= 60; k++)
+            {
+                var p = Vector2.Lerp(from, to, k / 60f);
+                walked.Follow(new Vector3(p.x, 0f, p.y)); walked.Pump(); // turned round before it is done, more than once
+            }
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (walked.Loading && clock.ElapsedMilliseconds < 20000) { walked.Pump(); System.Threading.Thread.Yield(); }
+            Assert.IsFalse(walked.Loading);
+            jumped.Follow(new Vector3(walked.Origin.x + WoolField.Size * 0.5f, 0f, walked.Origin.y + WoolField.Size * 0.5f), immediate: true);
+            Assert.AreEqual(jumped.Origin, walked.Origin);
+            for (int i = 0; i < 900; i++)
+            {
+                float x = walked.Origin.x + 0.7f + (i % 30) * 1.03f, z = walked.Origin.y + 0.7f + (i / 30) * 1.03f;
+                Assert.AreEqual(jumped.SkinHeight(x, z), walked.SkinHeight(x, z)); Assert.AreEqual(jumped.SurfaceHeight(x, z), walked.SurfaceHeight(x, z));
+            }
+        }
+
+        [Test]
         public void ItGrowsBackEverywhere()
         {
             using var field = new WoolField(WorldBuilder.PatchOrigin);
