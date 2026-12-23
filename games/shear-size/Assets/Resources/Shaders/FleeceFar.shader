@@ -62,7 +62,7 @@ Shader "ShearSize/FleeceFar"
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.slow = FleeceSlow(o.positionWS);
-                o.skin = float4(v.skin, v.uv.x, v.uv.x * (1.0 - ShornAt(TransformObjectToWorld(v.positionOS.xyz)).r));
+                o.skin = float4(v.skin, v.uv.x, v.uv.x * (1.0 - ShornAt(Tattered(TransformObjectToWorld(v.positionOS.xyz))).r));
                 return o;
             }
 
@@ -78,7 +78,7 @@ Shader "ShearSize/FleeceFar"
                 float3 V = normalize(GetWorldSpaceViewDir(p)), sun = GetMainLight().direction;
                 // Shorn ground, with a shaded edge where the uncut wool stands over it.
                 // The map is coarse, so the wool itself breaks up its edge: whole clumps stand or are gone.
-                float2 shorn = ShornAt(p);
+                float2 shorn = ShornAt(Tattered(p));
                 EndAtGrass(p, p.y, 0.5 * (0.99 - shorn.r));
                 float fresh = 0.0, wall = 0.0, bare = 0.0, cut = 0.0, torn = 0.0;
                 [branch] if (max(shorn.g, max(ShornAt(p + float3(1.5, 0, 1.5)).g, ShornAt(p - float3(1.5, 0, 1.5)).g)) > 0.0)

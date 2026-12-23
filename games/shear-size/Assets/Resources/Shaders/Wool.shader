@@ -33,7 +33,9 @@ Shader "ShearSize/Wool"
         float4 _WoolOrigin;   // x0, z0, size, cell
         float4 _WoolNearRect; // xmin, zmin, xmax, zmax of the near patch
         float4 _WoolMidRect;  // the same for the mid ring
-        float4 _WoolWindow;   // the loaded part of the moving fine grid (WoolField.Ready)
+
+        #include "FleeceNoise.hlsl"
+        #include "FleeceBody.hlsl" // _WoolWindow: the loaded part of the moving fine grid (WoolField.Ready)
 
         #define WOOL_MAX_H 48.0
 
@@ -80,11 +82,14 @@ Shader "ShearSize/Wool"
             WoolSurface s;
             float3 wp = TransformObjectToWorld(positionOS);
             float2 xz = wp.xz;
+            float cell = _WoolOrigin.w, ground = HSkin(InsideUV(xz));
+            // The more of the wool round here is gone, the more ragged the rest: a snip in deep fleece stays where it was made.
+            float ragged = smoothstep(0.12, 0.60, ShornAt(wp).r);
+            xz += 0.10 * ragged * Frayed(xz);
             float2 uv = InsideUV(xz);
-            float cell = _WoolOrigin.w;
+            float skin = HSkin(uv), settle = ground - skin; // the wool of there on the skin of here
             s.cur = HCur(uv);
             s.orig = HOrig(uv);
-            float skin = HSkin(uv);
             s.wool = max(s.cur - skin, 0);
             float gone = s.orig - s.cur;
             s.fresh = smoothstep(0.008, 0.02, gone);
@@ -93,15 +98,19 @@ Shader "ShearSize/Wool"
             // Beside a cut the uncut locks lose their neighbours' support and puff up into a lip.
             // From far off a stripe is narrower than it looks, so it takes in the wool beside it.
             float away = smoothstep(10.0, 28.0, distance(float3(xz.x, s.cur, xz.y), _WorldSpaceCameraPos));
-            float reach = lerp(0.11, 0.62, away), beside = 0;
+            float reach = lerp(0.11, 0.62, away), beside = 0, gaps = 0;
             for (int k = 0; k < 4; k++)
             {
                 float2 o = (k & 1 ? reach : -reach) * (k & 2 ? float2(1, 0.4) : float2(-0.4, 1));
                 float2 u2 = InsideUV(xz + o);
-                beside = max(beside, smoothstep(0.02, 0.07, HOrig(u2) - HCur(u2)));
+                float cutHere = smoothstep(0.02, 0.07, HOrig(u2) - HCur(u2));
+                beside = max(beside, cutHere); gaps += 0.25 * cutHere;
             }
             s.fresh = max(s.fresh, beside * away);
             s.lip = beside * (1.0 - s.fresh);
+            // Locks with nothing to lean on slump outward: the rim of a patch is lower, in tufts, and rounded at its corners.
+            float slump = ragged * gaps * (1.0 - away) * (1.0 - s.fresh) * (0.45 + 0.22 * Frayed(xz * 1.3).x) * s.wool;
+            s.wool -= slump; s.cur += settle - slump; s.orig += settle;
             s.fuzz = min(_FuzzLength * lerp(1.0, 0.28, s.fresh), s.wool); // cut wool is short, even stubble
 
             float hx = HCur(InsideUV(xz + float2(cell, 0))) - HCur(InsideUV(xz - float2(cell, 0)));
@@ -132,7 +141,7 @@ Shader "ShearSize/Wool"
                 sum += HCur(InsideUV(xz + float2(0,  r1.y))) + HCur(InsideUV(xz + float2(0, -r1.y)));
                 sum += HCur(InsideUV(xz + float2( r2.x, 0))) + HCur(InsideUV(xz + float2(-r2.x, 0)));
                 sum += HCur(InsideUV(xz + float2(0,  r2.y))) + HCur(InsideUV(xz + float2(0, -r2.y)));
-                float above = sum / 8.0 - s.cur;
+                float above = sum / 8.0 + settle - s.cur;
                 // Wool is bright inside: light bounces round a hole, so it is shaded, not black.
                 s.ao = 1.0 - 0.42 * saturate(above / 0.16);
             }
@@ -155,7 +164,6 @@ Shader "ShearSize/Wool"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-            #include "FleeceNoise.hlsl"
             #include "Fleece.hlsl"
 
             struct Attributes { float4 positionOS : POSITION; };

@@ -120,13 +120,24 @@ namespace ShearSize.Tests
             var side = new Vector3(97f, 1.65f, 57.5f); var sideAt = new Vector3(91f, 3.2f, 47f);
             var afar = new Vector3(118f, 1.65f, 92f); var afarAt = new Vector3(88f, 3f, 45f);
             yield return Shot("b-leg-stripes", side, sideAt); yield return Shot("b-leg-stripes-60m", afar, afarAt);
-            Shear(p => Leg(p) && Mathf.PerlinNoise(p.x * 0.42f + 3.7f, p.y * 0.42f + 8.1f) < 0.70f, true); field.Pump();
+            // Then the rest of the leg, as people do it: pass after pass with the clippers, none quite straight, some lifted too soon, some a hand too far over.
+            var hand = new System.Random(8); float Any(float from, float to) => Mathf.Lerp(from, to, (float)hand.NextDouble());
+            for (float z = 38.2f; z < 52f; z += 0.80f) for (float x = 57f; x < 116f; )
+            {
+                float to = x + Any(2f, 4.5f); var a = new Vector2(x, z + Any(-0.2f, 0.2f)); var b = new Vector2(to, z + Any(-0.2f, 0.2f)); x = to + (hand.Next(9) == 0 ? Any(0.7f, 1.8f) : -0.3f);
+                for (int again = 0; again < 2; again++) field.StripeAnywhere(a, b, 0.9f, 0.35f);
+            }
+            field.Pump();
             var state = new GameState(); var parts = new PartTracker(field.Shorn, state); parts.Sweep();
             var left = new Leftovers(field, state, parts, () => side); left.Glow();
             log.Add($"foreleg {parts.Fraction(BodyParts.Part.LeftForeleg):P1} shorn, glow {left.GlowOf(BodyParts.Part.LeftForeleg):F2}");
             yield return Shot("c-glow", side, sideAt); yield return Shot("c-glow-30m", new Vector3(106f, 1.65f, 74f), afarAt); yield return Shot("c-glow-60m", afar, afarAt);
             shade = true; yield return Shot("c-glow-shade", side, sideAt); yield return Shot("c-glow-60m-shade", afar, afarAt); shade = false;
             left.Dispose();
+
+            // What whole cells of the 0.5 m map leave when they are cleared: no straight edge may show there either.
+            Shear(p => p.x > 20f && p.x < 44f && p.y > 47f && Mathf.PerlinNoise(p.x * 0.42f + 3.7f, p.y * 0.42f + 8.1f) < 0.70f, true); field.Pump();
+            yield return Shot("c-cells", new Vector3(32f, 1.65f + Land.Height(32f, 66f), 66f), new Vector3(30f, 5f, 52f)); yield return Shot("c-cells-30m", new Vector3(38f, 1.65f + Land.Height(38f, 88f), 88f), new Vector3(30f, 5f, 52f));
 
             // The foreleg bare.
             Shear(Leg, true); field.Pump();
