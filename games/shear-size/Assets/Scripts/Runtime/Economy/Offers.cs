@@ -100,12 +100,23 @@ namespace ShearSize.Economy
         {
             if (Played < NoOffersBefore) return Kind.None; // first: no ad of any kind in the first minutes
             if (PendingFind > 0 && snooze[(int)Kind.DoubleFind] <= 0f) return Kind.DoubleFind;
-            if (s.Baler && Boost < MarketDayBankMax - MarketDaySeconds + 1f && MarketDayToday < MarketDayDailyCap && snooze[(int)Kind.MarketDay] <= 0f)
+            if (MarketDay(s) == Shelf.Ready && snooze[(int)Kind.MarketDay] <= 0f)
                 return Kind.MarketDay;
             if (Played >= ExpressAfter && ExpressWait <= 0f && ExpressToday < ExpressDailyCap && snooze[(int)Kind.ExpressTruck] <= 0f && ExpressCoins(s) >= 10)
                 return Kind.ExpressTruck;
             return Kind.None;
         }
+
+        /// <summary>Market day in the shop, where it can be taken at any time: not there yet, to be had, or why not just now.</summary>
+        public enum Shelf { Hidden, Ready, Stacked, Tomorrow }
+
+        /// <summary>The offer's own limits. A "no thanks" on the HUD only keeps the tag away, not this.</summary>
+        public Shelf MarketDay(GameState s) =>
+            Played < NoOffersBefore || !s.Baler ? Shelf.Hidden : MarketDayToday >= MarketDayDailyCap ? Shelf.Tomorrow : Boost >= MarketDayRoom ? Shelf.Stacked : Shelf.Ready;
+
+        /// <summary>Seconds until another Market day fits on top of what is banked.</summary>
+        public float MarketDayWait => Math.Max(0f, Boost - MarketDayRoom);
+        const float MarketDayRoom = MarketDayBankMax - MarketDaySeconds + 1f; // banked less than this, another one fits
 
         /// <summary>Express truck: 180 s of income, at most a quarter of the next goal.</summary>
         public double ExpressCoins(GameState s)
@@ -127,13 +138,14 @@ namespace ShearSize.Economy
         }
 
         /// <summary>Gives the reward for a watched ad (or a free tap with the licence).</summary>
-        public double Grant(Kind k, GameState s)
+        /// <param name="tagAgain">Taken from the HUD: the tag stays for another, so that it can be stacked at once.</param>
+        public double Grant(Kind k, GameState s, bool tagAgain = true)
         {
             double coins = 0;
             switch (k)
             {
                 case Kind.DoubleFind: coins = PendingFind; PendingFind = 0; PendingFindLeft = 0; break;
-                case Kind.MarketDay: Boost = Math.Min(MarketDayBankMax, Boost + MarketDaySeconds); MarketDayToday++; ShowTag(); break; // so it can still be stacked at once
+                case Kind.MarketDay: Boost = Math.Min(MarketDayBankMax, Boost + MarketDaySeconds); MarketDayToday++; if (tagAgain) ShowTag(); break;
                 case Kind.ExpressTruck: coins = ExpressCoins(s); ExpressWait = ExpressCooldown; ExpressToday++; break;
             }
             s.Coins += coins;
