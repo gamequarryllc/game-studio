@@ -89,11 +89,16 @@ namespace ShearSize.Tests
                 // The settings: what each one costs, turn about in the same way.
                 var urp = (UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
                 var seen = UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(world.Camera);
-                float far = urp.shadowDistance; bool post = seen.renderPostProcessing;
+                float far = urp.shadowDistance; int soft = Soft(urp, -1); bool post = seen.renderPostProcessing;
                 var knobs = new (string name, System.Action off, System.Action on)[]
                 {
                     ("no shadows", () => urp.shadowDistance = 0f, () => urp.shadowDistance = far),
                     ("shadows to 60 m", () => urp.shadowDistance = 60f, () => urp.shadowDistance = far),
+                    ("3 shadow cascades", () => urp.shadowCascadeCount = 3, () => urp.shadowCascadeCount = 4),
+                    ("2 shadow cascades", () => urp.shadowCascadeCount = 2, () => urp.shadowCascadeCount = 4),
+                    ("softer shadows' cheapest kind", () => Soft(urp, 1), () => Soft(urp, soft)),
+                    ("hard shadows", () => Soft(urp, 0), () => Soft(urp, soft)),
+                    ("MSAA 2x", () => urp.msaaSampleCount = 2, () => urp.msaaSampleCount = 4),
                     ("no post-processing", () => seen.renderPostProcessing = false, () => seen.renderPostProcessing = post),
                 };
                 foreach (var (knob, off, on) in knobs)
@@ -137,6 +142,16 @@ namespace ShearSize.Tests
             Time.captureDeltaTime = 0f; world.Camera.targetTexture = null; rt.Release();
             Object.Destroy(rt); Object.Destroy(pixel); Object.Destroy(game.Hud.gameObject); Object.Destroy(game.gameObject); Object.Destroy(world.gameObject); File.Delete(path);
             yield return null;
+        }
+
+        /// <summary>Sets how soft shadows are filtered (0 off, 1 low, 2 medium, 3 high) and returns what it was. URP keeps this to itself.</summary>
+        static int Soft(UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp, int quality)
+        {
+            const System.Reflection.BindingFlags own = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var on = urp.GetType().GetField("m_SoftShadowsSupported", own); var kind = urp.GetType().GetField("m_SoftShadowQuality", own);
+            int was = (bool)on.GetValue(urp) ? System.Convert.ToInt32(kind.GetValue(urp)) : 0;
+            if (quality >= 0) { on.SetValue(urp, quality > 0); if (quality > 0) kind.SetValue(urp, System.Enum.ToObject(kind.FieldType, quality)); }
+            return was;
         }
 
         /// <summary>The game's own work each frame, part by part, with twelve bots cutting round a player who walks and cuts.</summary>
