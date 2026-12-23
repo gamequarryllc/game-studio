@@ -33,7 +33,7 @@ namespace ShearSize.UI
         public ShopScreen Shop { get; private set; }
         public SettingsScreen Settings { get; private set; }
 
-        RectTransform safe, popups, stick, stickKnob, marker, prompt, goalCard, bagPanel, banner;
+        RectTransform safe, shornPanel, popups, stick, stickKnob, marker, prompt, goalCard, bagPanel, banner;
         Text coins, shornText, shornPct, wholeText, wholeLabel, bagText, goalName, goalCost, goalAction, toolName, promptText, markerText, bannerText, badgeText;
         Image shornFill, wholeFill, bagFill, goalFill, goalBg, reticle, reticleShade, badge, markerArrow;
         RawImage goalIcon, toolIcon;
@@ -116,7 +116,7 @@ namespace ShearSize.UI
             coinPop = coinPill.gameObject.AddComponent<Style.Pop>();
 
             // The part being worked on ("LEFT FORELEG 34%") with its own fill, the whole sheep with its own under it.
-            var shorn = Style.Rect("Shorn", safe, tl, new Vector2(16 + 100, -60 - 28), new Vector2(200, 56));
+            var shorn = shornPanel = Style.Rect("Shorn", safe, tl, new Vector2(16 + 100, -60 - 28), new Vector2(200, 56));
             Style.PanelOn(shorn, Style.PanelFill, false);
             shornText = Style.Text("Label", shorn, 13, TextAnchor.MiddleLeft, tl, new Vector2(10 + 60, -11), new Vector2(120, 18), Style.Cream);
             shornText.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -206,12 +206,17 @@ namespace ShearSize.UI
             botText = Style.Text("Distance", botMarker, 12, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0, -6), new Vector2(90, 15), new Color(0.72f, 0.87f, 1f));
             botMarker.gameObject.SetActive(false);
 
-            // First-session prompt.
-            prompt = Style.Rect("Prompt", safe, bc, new Vector2(0, 62 + 20), new Vector2(330, 40));
+            // Hints and banners share one place, along the top between the progress panel and the pause button: down by the bag they lay over the hand.
+            prompt = Style.Rect("Prompt", safe, new Vector2(0.5f, 1), Vector2.zero, Vector2.zero);
+            prompt.anchorMin = tl; prompt.anchorMax = tr;
+            prompt.offsetMin = new Vector2(16 + 200 + 10, -14 - 40); prompt.offsetMax = new Vector2(-16 - 64 - 10 - 44 - 10, -14);
             Style.PanelOn(prompt, Style.PanelDeep);
-            promptText = Style.Text("Text", prompt, 16, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 1), new Vector2(320, 24));
+            promptText = Style.Text("Text", prompt, 16, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            promptText.rectTransform.anchorMin = Vector2.zero; promptText.rectTransform.anchorMax = Vector2.one;
+            promptText.rectTransform.offsetMin = new Vector2(6, 2); promptText.rectTransform.offsetMax = new Vector2(-6, -2);
+            promptText.resizeTextForBestFit = true; promptText.resizeTextMinSize = 12; promptText.resizeTextMaxSize = 16; promptText.verticalOverflow = VerticalWrapMode.Truncate;
 
-            // Unlock banner, along the top between the progress panel and the pause button.
+            // Unlock banner.
             banner = Style.Rect("Banner", safe, new Vector2(0.5f, 1), Vector2.zero, Vector2.zero);
             banner.anchorMin = tl; banner.anchorMax = tr;
             banner.offsetMin = new Vector2(16 + 200 + 10, -14 - 56); banner.offsetMax = new Vector2(-16 - 64 - 10 - 44 - 10, -14);
@@ -230,11 +235,29 @@ namespace ShearSize.UI
             FpsMeter.Create(this);
         }
 
+        Button nextSheep;
+        /// <summary>The button for the next sheep once this one is done: it takes the place of the shorn bar, which has nothing left to say, so it covers no more of the picture.</summary>
+        public Button OfferNext(bool show, System.Action tap)
+        {
+            if (nextSheep == null)
+            {
+                if (!show) return null;
+                nextSheep = Style.Button("NextSheep", safe, new Vector2(0, 1), shornPanel.anchoredPosition, shornPanel.sizeDelta, "NEXT SHEEP", Style.Go, tap, 22);
+                var edge = Style.Stretch("Edge", nextSheep.transform).gameObject.AddComponent<Image>();
+                edge.sprite = Style.PanelEdge; edge.type = Image.Type.Sliced; edge.pixelsPerUnitMultiplier = 1f; edge.color = new Color(1, 1, 1, 0.55f); edge.raycastTarget = false;
+                ((RectTransform)nextSheep.transform.Find("Label")).anchoredPosition = new Vector2(0, 7);
+                Style.Text("Done", nextSheep.transform, 13, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0, 13), new Vector2(190, 18), Color.white).text = "THIS ONE IS 100% SHORN";
+            }
+            if (nextSheep.gameObject.activeSelf != show) nextSheep.gameObject.SetActive(show);
+            if (shornPanel.gameObject.activeSelf == show) shornPanel.gameObject.SetActive(!show);
+            return nextSheep;
+        }
+
         void Update() => Refresh();
         void LateUpdate() => Float(Time.unscaledDeltaTime); // once every panel is where this frame has it
 
         /// <summary>The tool in hand came with a loaded game or a new sheep: it was not unlocked just now, so no banner.</summary>
-        public void ToolTaken() => lastTool = -1;
+        public void ToolTaken() { lastTool = -1; botsQuiet = 0.5f; }
 
         readonly System.Collections.Generic.Queue<string> next = new System.Collections.Generic.Queue<string>();
 
@@ -245,7 +268,7 @@ namespace ShearSize.UI
             if (bannerAge < 1.8f && bannerText.text != text) { if (!next.Contains(text) && next.Count < 3) next.Enqueue(text); return; }
             bannerText.text = text;
             bannerAge = 0f;
-            banner.gameObject.SetActive(true);
+            banner.gameObject.SetActive(!BotFalling);
             banner.SetAsLastSibling();
         }
 
@@ -380,10 +403,25 @@ namespace ShearSize.UI
             reticle.enabled = reticleShade.enabled = !menu;
 
             UpdateStick(dt);
+            WatchBots(Bots != null ? Bots.Count : 0, dt);
             UpdatePrompt(dt);
 
             StepBanner(dt);
             if (!Application.isPlaying) Float(0f);
+        }
+
+        int botsKnown, botsComing; float botsQuiet = 0.5f, comingFor;
+        /// <summary>A new Baa-bot has been bought and is not down yet: the place at the top is left clear, for that is where it comes from. Hints and banners wait.</summary>
+        public bool BotFalling => botsComing > 0;
+        /// <summary>One is down.</summary>
+        public void BotLanded() => botsComing = Mathf.Max(0, botsComing - 1);
+
+        /// <summary>How many there are now: every one more is on its way down, except those that came with a loaded game.</summary>
+        public void WatchBots(int count, float dt)
+        {
+            if (count > botsKnown && botsQuiet <= 0f) { botsComing += count - botsKnown; comingFor = 0f; }
+            botsKnown = count; botsQuiet -= dt; botsComing = Mathf.Min(botsComing, count);
+            if (botsComing > 0 && !menu && (comingFor += dt) > 8f) botsComing = 0; // never for good
         }
 
         /// <summary>Outside play mode: moves the banner on by hand.</summary>
@@ -391,6 +429,8 @@ namespace ShearSize.UI
         {
             if (bannerAge < 2f)
             {
+                if (banner.gameObject.activeSelf == BotFalling) banner.gameObject.SetActive(!BotFalling);
+                if (BotFalling) return; // it is read afterwards
                 bannerAge += dt;
                 float a = Mathf.Clamp01(bannerAge / 0.15f) * Mathf.Clamp01((1.8f - bannerAge) / 0.3f);
                 banner.localScale = Vector3.one * (1f + 0.05f * Mathf.Clamp01(1f - bannerAge / 0.2f));
@@ -677,14 +717,19 @@ namespace ShearSize.UI
         }
 
         string told; float tellFor;
-        /// <summary>A line of explanation for a few seconds, where the first hints stand.</summary>
-        public void Tell(string text) { told = text; tellFor = 6f; }
+        readonly System.Collections.Generic.Queue<string> tellNext = new System.Collections.Generic.Queue<string>();
+        /// <summary>A line of explanation for a few seconds, in the banner's place; after the one that is up, and after any banner.</summary>
+        public void Tell(string text)
+        {
+            if (tellFor > 0f && told != text) { if (!tellNext.Contains(text) && tellNext.Count < 3) tellNext.Enqueue(text); return; }
+            told = text; tellFor = 6f;
+        }
 
         void UpdatePrompt(float dt)
         {
             string text = null;
-            bool quiet = bannerAge < 2f; // a hint waits until the banner has gone
-            if (!quiet) tellFor -= dt;
+            bool quiet = bannerAge < 2f || BotFalling || menu; // a hint waits until the banner has gone, the new robot is down and the menu closed
+            if (tellFor <= 0f && tellNext.Count > 0) { told = tellNext.Dequeue(); tellFor = 6f; }
             if (tellFor > 0f) text = told;
             if (Application.isPlaying && State.Runs == 0 && Input != null && !Input.Scripted)
             {
@@ -694,7 +739,8 @@ namespace ShearSize.UI
                 else if (walked < 1.5f && State.Shorn <= 0 && State.PlaySeconds < 300) text = "Drag on the left to walk. Drag on the right to look";
                 else if (!everSnipped && State.PlaySeconds < 300) text = "Walk up to the wool and aim at it to snip";
             }
-            prompt.gameObject.SetActive(text != null && !quiet && !Shop.IsOpen);
+            if (!quiet && text == told) tellFor -= dt; // only what is read counts
+            prompt.gameObject.SetActive(text != null && !quiet);
             if (text != null) promptText.text = text;
         }
 

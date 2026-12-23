@@ -259,8 +259,9 @@ namespace ShearSize.Tests
             OnTheKnit("after a reload");
             Assert.IsFalse(game.Ending.Playing); Assert.IsFalse(game.Ending.CardUp);
             Assert.IsTrue(game.Ending.Offered, "the next-sheep button");
-            foreach (var other in new[] { "Shorn", "CoinPill", "OfferTag" })
+            foreach (var other in new[] { "CoinPill", "OfferTag" })
                 Assert.IsFalse(Overlaps(GameObject.Find("NextSheep"), Under(game.Hud.transform, other)), "the button covers " + other);
+            Assert.IsFalse(Under(game.Hud.transform, "Shorn").activeSelf, "it stands where the shorn bar was");
             Assert.AreEqual(0, s.Runs);
             Counts(4, 3, 4, 4);
 
@@ -274,7 +275,7 @@ namespace ShearSize.Tests
             Assert.IsNull(game.Player.Cover, "the sweater is off");
             Assert.AreEqual(1, GameObject.FindObjectsByType<Factory>(FindObjectsSortMode.None).Length);
             Assert.AreEqual(0, game.Factory.transform.childCount, "no yard is left behind");
-            Assert.IsFalse(game.Ending.CardUp); Assert.IsFalse(game.Ending.Offered); Assert.IsFalse(game.Ending.Playing);
+            Assert.IsFalse(game.Ending.CardUp); Assert.IsFalse(game.Ending.Offered); Assert.IsFalse(game.Ending.Playing); Assert.IsTrue(Under(game.Hud.transform, "Shorn").activeSelf, "the shorn bar is back");
             Counts(0, 1, 0, 0);
             Assert.AreEqual(0, s.InTransit);
             double shorn = s.Shorn;

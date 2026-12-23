@@ -429,6 +429,78 @@ namespace ShearSize.Tests
         }
 
         [Test]
+        public void AHintStandsInTheBannersPlaceAndEachWaitsItsTurn([Values] Model phone)
+        {
+            using var p = Of(phone);
+            var safe = p.Hud.transform.Find("Safe"); var hint = safe.Find("Prompt"); var banner = safe.Find("Banner"); var says = hint.Find("Text").GetComponent<Text>();
+            void Step(float dt) { typeof(Hud).GetMethod("UpdatePrompt", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(p.Hud, new object[] { dt }); p.Hud.StepBanner(dt); p.Hud.Refresh(); }
+            void Up(string h, string b, string when)
+            {
+                Assert.AreEqual(h != null, hint.gameObject.activeSelf, when); Assert.AreEqual(b != null, banner.gameObject.activeSelf, when);
+                if (h != null) Assert.AreEqual(h, says.text, when); if (b != null) Assert.AreEqual(b, banner.Find("Text").GetComponent<Text>().text, when);
+            }
+            const string Lorry = "The wool lorry! Each load that drives off is sold", Bigger = "A bigger lorry has come for the wool";
+            p.Hud.Tell(Lorry); p.Hud.Tell(Bigger); p.Settle(); Up(Lorry, null, "the first");
+            var at = p.On((RectTransform)hint); var slot = p.On((RectTransform)banner);
+            Assert.IsTrue(p.Safe.Contains(at.min) && p.Safe.Contains(at.max)); Assert.IsTrue(at.xMin >= slot.xMin - 1f && at.xMax <= slot.xMax + 1f && at.yMin >= slot.yMin - 1f && at.yMax <= slot.yMax + 1f, $"{at} in {slot}");
+            Assert.AreEqual(says.text.Length, says.cachedTextGenerator.characterCountVisible, "all of it can be read");
+            Step(3f); p.Hud.Banner("LEFT FORELEG SHORN!"); Step(0.5f); Up(null, "LEFT FORELEG SHORN!", "a banner goes first"); Step(1.6f); Up(Lorry, null, "then the rest of the hint");
+            // A robot on its way down has the place to itself, and nothing is lost by it.
+            p.Hud.WatchBots(0, 1f); p.Hud.WatchBots(1, 0.03f); Assert.IsTrue(p.Hud.BotFalling); p.Hud.Banner("NECK SHORN!");
+            typeof(Hud).GetMethod("UpdatePrompt", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(p.Hud, new object[] { 7f }); p.Hud.StepBanner(7f); Up(null, null, "a robot is falling");
+            p.Hud.BotLanded(); Assert.IsFalse(p.Hud.BotFalling); Step(0.5f); Up(null, "NECK SHORN!", "it is down"); Step(1.6f); Up(Lorry, null, "still there");
+            Step(3.1f); Step(0f); Up(Bigger, null, "the next hint"); Step(6.1f); Step(0f); Up(null, null, "all said");
+        }
+
+        [Test]
+        public void TheNextSheepButtonTakesTheShornBarsPlaceAndCanBeRead([Values] Model phone)
+        {
+            using var p = Of(phone);
+            var safe = p.Hud.transform.Find("Safe"); var bar = (RectTransform)safe.Find("Shorn"); var was = p.On(bar);
+            Assert.IsNull(p.Hud.OfferNext(false, null)); Assert.IsTrue(bar.gameObject.activeSelf);
+            int taps = 0; var next = p.Hud.OfferNext(true, () => taps++); p.Settle();
+            var at = p.On((RectTransform)next.transform); Assert.IsFalse(bar.gameObject.activeSelf); Assert.Less((at.min - was.min).magnitude + (at.max - was.max).magnitude, 0.5f, "in the same place");
+            foreach (var n in Fixed) if (n != "Shorn") Assert.IsFalse(at.Overlaps(p.On((RectTransform)safe.Find(n))), "on " + n);
+            foreach (var t in next.GetComponentsInChildren<Text>()) { Assert.AreEqual(t.text.Length, t.cachedTextGenerator.characterCountVisible, t.text + " can be read"); Assert.LessOrEqual(t.preferredWidth, at.width - 8f, t.text); }
+            next.onClick.Invoke(); Assert.AreEqual(1, taps);
+            p.Hud.OfferNext(false, null); Assert.IsFalse(next.gameObject.activeSelf); Assert.IsTrue(bar.gameObject.activeSelf, "back on the next sheep");
+        }
+
+        [Test]
+        public void TheMenusCloseWithACrossAFingerCanHit([Values] Model phone, [Values("Shop", "Settings")] string menu)
+        {
+            using var p = Of(phone);
+            if (menu == "Shop") p.Hud.Shop.Open(); else p.Hud.Settings.Open(); p.Settle();
+            Button close = null; foreach (var b in p.Hud.transform.Find(menu).GetComponentsInChildren<Button>()) if (b.name == "Close") close = b;
+            Assert.IsNotNull(close); Assert.IsNull(close.GetComponentInChildren<Text>(), "drawn, not a letter"); Assert.AreSame(Style.Cross, close.transform.Find("Icon").GetComponent<Image>().sprite);
+            var hit = p.On((RectTransform)close.transform.Find("Hit")); Assert.GreaterOrEqual(Mathf.Min(hit.width, hit.height), Style.MinTap - 0.1f);
+            close.onClick.Invoke(); Assert.IsFalse(menu == "Shop" ? p.Hud.Shop.IsOpen : p.Hud.Settings.IsOpen);
+        }
+
+        [Test]
+        public void OnlyRobotsBoughtInPlayAreWaitedFor()
+        {
+            using var p = Of(Model.IPhone14);
+            p.Hud.WatchBots(0, 1f); p.Hud.ToolTaken(); p.Hud.WatchBots(4, 0.03f); Assert.IsFalse(p.Hud.BotFalling, "they came with the save");
+            p.Hud.WatchBots(4, 1f); p.Hud.WatchBots(6, 0.03f); p.Hud.BotLanded(); Assert.IsTrue(p.Hud.BotFalling, "one of two"); p.Hud.BotLanded(); Assert.IsFalse(p.Hud.BotFalling);
+            p.Hud.WatchBots(7, 0.03f); p.Hud.WatchBots(7, 9f); Assert.IsFalse(p.Hud.BotFalling, "not for ever");
+            p.Hud.WatchBots(8, 0.03f); p.Hud.WatchBots(0, 0.03f); Assert.IsFalse(p.Hud.BotFalling, "a new sheep");
+        }
+
+        [Test]
+        public void TheFrameRateHasItsOwnPlaceOnEveryPhone([Values] Model phone)
+        {
+            using var p = Of(phone);
+            var safe = p.Hud.transform.Find("Safe"); var pill = (RectTransform)safe.Find("FpsPill"); var at = p.On(pill);
+            Assert.IsTrue(p.Safe.Contains(at.min) && p.Safe.Contains(at.max), $"{at} in {p.Safe}");
+            foreach (var n in Fixed) Assert.IsFalse(at.Overlaps(p.On((RectTransform)safe.Find(n))), "on " + n);
+            var text = pill.Find("Fps").GetComponent<Text>(); pill.gameObject.SetActive(true);
+            text.text = FpsMeter.Line(1000f / 120f, 1234f, 0) + "\nMEDIUM -3  SCALE 0.72  WOOL 12  GPU 16.7 MS"; StringAssert.EndsWith("CAP OFF", FpsMeter.Line(16f, 20f, -1)); StringAssert.EndsWith("CAP 60", FpsMeter.Line(16f, 20f, 60));
+            var room = text.rectTransform.rect; var fit = text.GetGenerationSettings(new Vector2(9999f, 9999f)); float scale = text.pixelsPerUnit;
+            Assert.LessOrEqual(text.cachedTextGeneratorForLayout.GetPreferredWidth(text.text, fit) / scale, room.width, "the longest line fits"); Assert.LessOrEqual(text.preferredHeight, room.height, "in two lines");
+        }
+
+        [Test]
         public void BannersComeOneAfterAnother()
         {
             using var p = Of(Model.IPhone14);
