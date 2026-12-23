@@ -7,8 +7,8 @@ namespace ShearSize.UI
     /// <summary>
     /// A small frame-rate readout for device testing: average fps and ms over half a second,
     /// plus the slowest frame in that window, and what the picture is drawn with, so that one
-    /// screenshot from a phone tells the whole story. Off by default; tap PAUSED in the pause menu to
-    /// toggle it (kept in PlayerPrefs).
+    /// screenshot from a phone tells the whole story. Off by default; FRAME RATE in the pause menu
+    /// toggles it (kept in PlayerPrefs).
     /// </summary>
     public sealed class FpsMeter : MonoBehaviour
     {

@@ -52,7 +52,7 @@ Shader "ShearSize/HeadFuzz"
                 float3 toCam = _WorldSpaceCameraPos - root;
                 float dist = length(toCam), facing = abs(dot(n, toCam)) / dist;
                 bool wool = kind > 1.5, outline = kind < 0.5 || (kind > 1.5 && kind < 2.5);
-                float up = outline ? 1.0 - smoothstep(wool ? 0.14 : 0.08, wool ? 0.40 : 0.28, facing) : 1.0 - smoothstep(0.75, 0.95, facing);
+                float up = outline ? 1.0 - smoothstep(wool ? 0.06 : 0.08, wool ? 0.24 : 0.28, facing) : 1.0 - smoothstep(0.75, 0.95, facing);
                 bool close = wool && outline && tall < 0.30;                                      // the fine tips for up close, and the big ones from further off
                 if (wool && outline) up *= close ? 1.0 - smoothstep(11.0, 17.0, dist) : smoothstep(9.0, 16.0, dist);
                 tall *= up * (close ? saturate(dist * 0.4) : clamp(dist / 34.0, outline ? 0.55 : 0.8, outline ? 1.7 : 1.25));    // the outline keeps a few pixels of fuzz far off

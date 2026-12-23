@@ -46,7 +46,7 @@ namespace ShearSize.Play
         /// <summary>The view the orbit settles on, for screenshots.</summary>
         public static readonly Vector3 OverviewEye = OrbitEye(HeroAzimuth);
         public static readonly Vector3 OverviewAt = OrbitCentre;
-        const float PullTime = 6f, DropAt = 4.5f, DropTime = 2.6f, DropFrom = 60f, CardAt = 9.5f;
+        const float PullTime = 6f, DropAt = 4.5f, DropTime = 2.6f, DropFrom = 95f, CardAt = 9.5f;
 
         Transform sweater;
         ParticleSystem motes;
@@ -101,8 +101,9 @@ namespace ShearSize.Play
             Game.Cutter.enabled = false;
             Game.Tool.gameObject.SetActive(false);
             Game.Hud.gameObject.SetActive(false);
-            sweater.gameObject.SetActive(true);
+            sweater.gameObject.SetActive(toCard); // it is out of the picture until it comes down
             sweater.position = Vector3.up * (toCard ? 0f : DropFrom);
+            Inside(!toCard); Game.Chutes.PutAway = toCard;
             if (motes != null) { motes.gameObject.SetActive(true); motes.Play(); }
 
             // The camera rises on its way out by as much as it takes to clear the sheep.
@@ -150,16 +151,23 @@ namespace ShearSize.Play
 
             // The sweater comes down and settles with a soft bounce; loose wool puffs out from under it.
             float d = Mathf.Clamp01((t - DropAt) / DropTime);
+            if (t >= DropAt && !sweater.gameObject.activeSelf) sweater.gameObject.SetActive(true);
             float fall = 1f - d * d;
             float settle = d >= 1f ? 0f : Mathf.Sin(d * Mathf.PI * 3f) * (1f - d) * 0.6f * d;
             sweater.position = Vector3.up * (DropFrom * fall + settle);
             if (d >= 1f && !landed)
             {
-                landed = true;
+                landed = true; Inside(false); Game.Chutes.PutAway = true;
                 Game.Sound.PlayPuff(); Haptics.Moment();
                 if (motes != null) motes.Emit(140);
             }
             if (t >= CardAt && !cardShown) { cardShown = true; Game.Sound.PlayShing(); ShowCard(); }
+        }
+
+        /// <summary>While it is in the air one looks up into it, so its inside is drawn as well.</summary>
+        void Inside(bool drawn)
+        {
+            if (sweater.TryGetComponent<MeshRenderer>(out var r) && r.sharedMaterial != null && r.sharedMaterial.HasProperty("_Cull")) r.sharedMaterial.SetFloat("_Cull", drawn ? 0f : 2f);
         }
 
         /// <summary>
@@ -219,6 +227,7 @@ namespace ShearSize.Play
             warmed = false;
             if (motes != null && motes.gameObject.activeSelf) motes.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             Playing = false;
+            Inside(false);
             Wear();
             Game.Chutes.enabled = true;
             Game.Player.enabled = true;
@@ -248,6 +257,7 @@ namespace ShearSize.Play
             bool on = sweater.gameObject.activeSelf;
             if (on && knit == null && sweater.TryGetComponent<MeshFilter>(out var filter)) knit = new KnitSurface(filter.sharedMesh);
             player.Cover = on ? knit : null;
+            if (Game.Chutes != null) Game.Chutes.PutAway = on;
             player.Place(player.Feet, player.Yaw, player.Pitch);
         }
 

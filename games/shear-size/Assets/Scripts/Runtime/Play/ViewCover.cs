@@ -133,6 +133,14 @@ namespace ShearSize.Play
             return z <= 0f || At((toView.m00 * p.x + toView.m01 * p.y + toView.m02 * p.z + toView.m03) * sx / z + 0.5f, (toView.m10 * p.x + toView.m11 * p.y + toView.m12 * p.z + toView.m13) * sy / z + 0.5f);
         }
 
+        /// <summary>Is this spot in the world in the picture, but behind what is held or driven? (Panels do not count.)</summary>
+        public bool Behind(Vector3 p)
+        {
+            float z = -(toView.m20 * p.x + toView.m21 * p.y + toView.m22 * p.z + toView.m23); if (z <= 0f) return false;
+            float x = (toView.m00 * p.x + toView.m01 * p.y + toView.m02 * p.z + toView.m03) * sx / z + 0.5f, y = (toView.m10 * p.x + toView.m11 * p.y + toView.m12 * p.z + toView.m13) * sy / z + 0.5f;
+            return x >= 0f && y >= 0f && x < 1f && y < 1f && held[(int)(y * H) * W + (int)(x * W)];
+        }
+
         /// <summary>The line of sight through a spot of the picture.</summary>
         public Ray Through(Vector2 v)
         {

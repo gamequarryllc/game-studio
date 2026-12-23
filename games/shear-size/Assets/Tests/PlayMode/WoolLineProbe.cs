@@ -97,11 +97,11 @@ namespace ShearSize.Tests
         public IEnumerator BeforeTheCraneEveryLorryIsFull([ValueSource(nameof(ByHand))] Vector2Int levels)
         {
             int press = levels.x, truck = levels.y, room = Mathf.Min(WoolLine.Room(truck), 10); game.Player.Place(new Vector3(131.5f, 0f, 57.5f), 220f, -6f); Set(press, truck);
-            var line = game.Basket.Line; var went = new List<int>(); double paid = 0; float spare = 99f; int on = 0; var alone = new GameState { Baler = true, TruckTimer = 4f }; alone.Levels["press"] = press; alone.Levels["truck"] = truck;
-            game.State.Sent += (bales, loose, pay) => { paid += pay; int n = -1; foreach (var l in line.Where()) if (l.leaving && (l.nose - WoolYard.Tail[0]).magnitude < 14f) n = Mathf.Max(n, l.bales); went.Add(n); };
+            var line = game.Basket.Line; var went = new List<int>(); double paid = 0; float spare = 99f, wait = 0f; int on = 0; var alone = new GameState { Baler = true, TruckTimer = 4f }; alone.Levels["press"] = press; alone.Levels["truck"] = truck;
+            game.State.Sent += (bales, loose, pay) => paid += pay; line.Left += n => { went.Add(n); float since = game.State.TruckTimer; if (since < GameState.TruckEvery - 0.1f) wait = Mathf.Max(wait, since); };
             for (float t = 0f; t < 72f; t += Time.deltaTime) { game.State.Pile += 60 * Time.deltaTime; alone.Pile += 60 * Time.deltaTime; yield return null; alone.Tick(Time.deltaTime); if (line.LoadedNow == room && on < room && t > 8f) spare = Mathf.Min(spare, GameState.TruckEvery - game.State.TruckTimer); on = line.LoadedNow; }
-            Debug.Log($"[camp] press {press}, lorry {truck}: left with {string.Join(" ", went)} of {room} bales, {line.Flung} of them flung on at the last moment, paid {paid:F0}, alone {alone.Coins:F0}; full {spare:F2} s before it leaves, at the least");
-            Assert.GreaterOrEqual(went.Count, 8); foreach (int n in went) Assert.AreEqual(room, n, "bales on a lorry"); Assert.AreEqual(alone.Coins, paid, alone.Coins * 0.03 + 1, "coins");
+            Debug.Log($"[camp] press {press}, lorry {truck}: left with {string.Join(" ", went)} of {room} bales, {line.Waited} of them waited for the last one, {wait:F2} s at the most, paid {paid:F0}, alone {alone.Coins:F0}; full {spare:F2} s before it leaves, at the least");
+            Assert.Less(wait, 2f, "waits only a moment"); Assert.GreaterOrEqual(went.Count, 8); foreach (int n in went) Assert.AreEqual(room, n, "bales on a lorry"); Assert.AreEqual(alone.Coins, paid, alone.Coins * 0.03 + 1, "coins");
             if (Pictures) { while (game.State.TruckTimer > 0.1f) { game.State.Pile += 60 * Time.deltaTime; yield return null; } for (int k = 0; k < 14; k++) yield return null; game.Hud.gameObject.SetActive(false); Look(new Vector3(128.9f, 1.65f, 41.2f), new Vector3(124.2f, 1.45f, 45.6f)); Shoot($"full-{press}-{truck}"); }
         }
         static readonly Vector2Int[] ByHand = { new Vector2Int(0, 0), new Vector2Int(0, 3), new Vector2Int(1, 4), new Vector2Int(2, 8) };

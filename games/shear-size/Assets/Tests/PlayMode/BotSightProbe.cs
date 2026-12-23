@@ -129,19 +129,25 @@ namespace ShearSize.Tests
                     yield return Buy(x, z, yaw, pitch, tool);
                     int landed = 0; var beep = game.Bots.Landed; Vector3 spot = default; float wool = 0f;
                     game.Bots.Landed = p => { landed++; beep(p); spot = p; wool = world.Field.WoolDepthAnywhere(p.x, p.z); };
-                    int took = 0; bool marked = false, look = tool == 3 && wide; float shows = -1f, covered = 1f;
-                    for (int i = 0, after = 0; i < 400 && (after < 30 || shows < 0.85f && !marked && after < 70); i++, after += landed)
+                    int took = 0; bool fell = false, marked = false, look = tool == 3 && wide; float shows = -1f, covered = 1f;
+                    // A second on; longer if it is hidden or has driven off by then: the marker comes a second and a half later.
+                    bool Gone() { var b = Bot(); if (b == null) return false; var a = world.Camera.WorldToViewportPoint(b.position); return a.z < 0f || a.x < 0f || a.x > 1f || a.y < 0f || a.y > 1f; }
+                    for (int i = 0, after = 0; i < 400 && (after < 30 || !marked && after < 90 && (shows < 0.85f || Gone())); i++, after += landed)
                     {
                         yield return null;
-                        if (landed == 1 && covered == 1f) { covered = PanelShare(spot); shows = Shows(); if (!look) Picture($"land-{name}"); }
+                        if (landed == 1 && covered == 1f) { covered = PanelShare(spot); shows = Shows(); if (!look) Picture($"land-{name}"); else Picture($"landing-{at}-3-landed"); }
                         marked |= landed > 0 && marker.activeSelf; if (landed == 0) took = i;
-                        if (look && (i == 8 || i == 16 || i == 24 || i == 40)) Picture($"landing-{at}-{i:00}");
+                        if (!look) continue;
+                        if (i == 8) Picture($"landing-{at}-1-bought");
+                        if (!fell && landed == 0 && Bot() is Transform b) { var a = world.Camera.WorldToViewportPoint(b.position); if (a.z > 0f && a.x > 0f && a.x < 1f && a.y > 0f && a.y < 0.85f) { fell = true; Picture($"landing-{at}-2-falling"); } }
+                        if (after == 15) Picture($"landing-{at}-4-after");
                     }
                     game.Bots.Landed = beep;
                     bool seen = Look("then", out var line); var v = world.Camera.WorldToViewportPoint(spot + Vector3.up * 0.2f);
                     Debug.Log($"[sight] {name}: landed after {took} frames at {v.x:F2}, {v.y:F2} of the picture, {v.z:F1} m off, on {wool * 100f:F0} cm of wool, {(shows < 0f ? "not looked at" : $"{shows * 100f:F0}% of it clear of the hand and the panels")}, {covered * 100f:F0}% behind panels{(marked ? ", marker on" : "")}. {line}");
-                    all++; if (shows < 0f ? covered < 0.05f : shows >= 0.85f) open++;
+                    all++; if (shows < 0f ? covered < 0.05f : shows >= 0.8f) open++;
                     if (landed != 1) wrong.Add($"{name}: {landed} landings");
+                    if (took > 60) wrong.Add($"{name}: {took} frames before it is down"); // two seconds
                     if (wool < 0.05f) wrong.Add($"{name}: on {wool * 100f:F0} cm of wool");
                     if (Solids.Blocked(new Vector2(spot.x, spot.z), 0.5f)) wrong.Add(name + ": in something solid");
                     if (!marked && (!seen || shows >= 0f && shows < 0.6f)) wrong.Add($"{name}: hidden and not pointed out ({shows * 100f:F0}% shows). {line}");
@@ -151,7 +157,7 @@ namespace ShearSize.Tests
             Shape(true);
             Debug.Log($"[sight] {open} of {all} in the open");
             Assert.IsEmpty(wrong, string.Join("; ", wrong));
-            Assert.GreaterOrEqual(open, all * 85 / 100, "in the open part of the picture"); // 64 to 65 of 72 as it is: a few big ones close by are 80% clear
+            Assert.GreaterOrEqual(open, all * 90 / 100, "in the open part of the picture"); // the big ones close by are 80 to 84% clear
         }
 
         [System.Runtime.InteropServices.DllImport("libc")] static extern int clock_gettime(int which, out Since t);
@@ -253,7 +259,8 @@ namespace ShearSize.Tests
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("needs a screen");
             const int w = 852, h = 393;
             var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
-            Color32[] Shot() { var cam = world.Camera; var t = cam.targetTexture; cam.targetTexture = small; cam.Render(); cam.targetTexture = t; var was = RenderTexture.active; RenderTexture.active = small; tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); RenderTexture.active = was; return tex.GetPixels32(); }
+            // Without the HUD: it comes down behind a panel now and then, and that is no darkness of its own.
+            Color32[] Shot() { var cam = world.Camera; var t = cam.targetTexture; game.Hud.GetComponent<Canvas>().enabled = false; cam.targetTexture = small; cam.Render(); cam.targetTexture = t; game.Hud.GetComponent<Canvas>().enabled = true; var was = RenderTexture.active; RenderTexture.active = small; tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); RenderTexture.active = was; return tex.GetPixels32(); }
             int looked = 0; var dark = new List<string>();
             foreach (var (name, x, z, yaw, pitch) in Spots)
             {
@@ -274,7 +281,7 @@ namespace ShearSize.Tests
                         n++; sum += (a.r * 3 + a.g * 6 + a.b) / 10; if (a.b > a.r + 25 && a.b > 60) blue++;
                     }
                     if (n < 150) continue; // out of the picture still
-                    looked++; string line = $"{name} frame {i}: {n} pixels, brightness {sum / n} of 255, {100 * blue / n}% clearly blue";
+                    looked++; string line = $"{name} frame {i}: {n} pixels, brightness {sum / n} of 255, {100 * blue / n}% clearly blue, its middle at {mid.x:F2}, {mid.y:F2}, {mid.z:F1} m off";
                     Debug.Log("[lit] " + line); if (sum / n < 45 || whole && n > 500 && blue * 5 < n) dark.Add(line); // fewer: flying wool hides most of it
                 }
                 game.Bots.Landed = beep;
