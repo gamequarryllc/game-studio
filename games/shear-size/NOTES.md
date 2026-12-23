@@ -61,7 +61,9 @@ first-person, realistic hands-on incremental for newer iPhones.
   own way there. `Play/Farmhand.cs` is how a man moves (a boot that is down stays put until its next step), `WoolLine.Forking`
   and `WoolLine.Loader` what he does. One forkful is two strokes of the ram, so change `RunPress` and `ForkTime` together.
   A lorry leaves every 8 s and the second bay is a road's width too far to carry to, so before the crane all lorries queue for
-  one (`WoolYard.ByHand`) and take 3 or 4 bales (`RoomByHand`); with the belt the forker rests, with the crane the loader is gone.
+  one (`WoolYard.ByHand`) and take 2 bales (`RoomByHand`); with the belt the forker rests, with the crane the loader is gone.
+  Until the crane no wool or bale may move unless a man moves it (`TheFarmhandsKeepTheirFeetAndTheirGrip` checks): a bale stays
+  in the press until the loader hauls it out, loose wool sold is not shown on the lorry, and the dock and rollers come with the crane.
 - The wool lorries are `lorry.py` (`LorrySmall`, `LorryLong`, their `...Stakes`, `LorryWheelF`,
   `LorryWheelR` and `Bale`) with `Lorry.shader`. Vertex alpha is what the
   surface is (paint, iron, chrome, rubber, glass, timber, hessian) and how worn, the normal's
