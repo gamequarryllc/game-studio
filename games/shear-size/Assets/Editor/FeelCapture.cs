@@ -42,6 +42,9 @@ namespace ShearSize.EditorTools
         {
             var dir = ProjectSetup.Arg("-shotsPath") ?? "Shots";
             Directory.CreateDirectory(dir);
+            // -shotsSize 2556x1179: an iPhone 15 Pro's own pixels.
+            var size = ProjectSetup.Arg("-shotsSize")?.Split('x');
+            if (size != null) { W = int.Parse(size[0]); H = int.Parse(size[1]); }
             ProjectSetup.Run();
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var world = WorldBuilder.Build();
@@ -440,6 +443,13 @@ namespace ShearSize.EditorTools
                     Shot(world, hrt, dir, n, heye, hat, 92);
                 }
                 HudShot("11-hud");
+                // Later on: a fifth of the sheep is shorn, and the banner says so.
+                double few = state.Shorn; state.Shorn = 0.2005 * ShearSize.Economy.GameState.TotalWool; hud.Refresh();
+                hud.Banner("20% OF THE SHEEP SHORN!");
+                typeof(ShearSize.UI.Hud).GetField("bannerAge", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(hud, 0.6f);
+                HudShot("11f-milestone");
+                typeof(ShearSize.UI.Hud).GetField("bannerAge", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(hud, 1.9f);
+                state.Shorn = few; hud.Refresh();
                 hud.Shop.Open(ShearSize.UI.ShopScreen.Tab.Tools); HudShot("11b-shop-tools");
                 hud.Shop.Open(ShearSize.UI.ShopScreen.Tab.Upgrades); HudShot("11c-shop-upgrades");
                 hud.Shop.Open(ShearSize.UI.ShopScreen.Tab.Factory); HudShot("11d-shop-factory");
