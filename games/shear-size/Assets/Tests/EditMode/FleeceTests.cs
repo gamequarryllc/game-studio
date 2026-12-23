@@ -49,5 +49,24 @@ namespace ShearSize.Tests
             Assert.IsNotNull(tex); Assert.AreEqual(TextureWrapMode.Repeat, tex.wrapMode);
             Assert.Greater(tex.mipmapCount, 1, "or it shimmers"); Assert.IsFalse(tex.isDataSRGB, "slopes, not colours");
         }
+
+        /// <summary>The bones and folds under the skin only bend its light: they must fit the texture they are baked into, and show on back, flank and leg.</summary>
+        [Test]
+        public void TheFormUnderTheSkinFitsItsTexture()
+        {
+            int steep = 0, all = 0; float back = 0f, flank = 0f, leg = 0f;
+            for (float z = -60f; z < 66f; z += 1.5f)
+            for (float x = -90f; x < 114f; x += 1.5f)
+            {
+                if (SheepShape.Skin(x, z) <= 0.1f) continue;
+                float here = SkinForm.Relief(x, z), dx = SkinForm.Relief(x + 0.5f, z) - SkinForm.Relief(x - 0.5f, z), dz = SkinForm.Relief(x, z + 0.5f) - SkinForm.Relief(x, z - 0.5f);
+                Assert.Less(Mathf.Abs(here), 4f, $"at {x}, {z}"); Assert.LessOrEqual(Mathf.Abs(SkinForm.Track(x, z)), 1f);
+                all++; float slope = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)); if (slope > SkinForm.Steepest) steep++;
+                if (Mathf.Abs(z) < 4f && Mathf.Abs(x) < 40f) back = Mathf.Max(back, slope);
+                if (Mathf.Abs(z - 32f) < 6f && x > 0f && x < 30f) flank = Mathf.Max(flank, slope);
+                if (Mathf.Abs(z - 45f) < 4f && x > 75f && x < 105f) leg = Mathf.Max(leg, slope);
+            }
+            Assert.Less(steep, all / 100, "too steep for the texture"); Assert.Greater(back, 0.2f); Assert.Greater(flank, 0.2f); Assert.Greater(leg, 0.2f);
+        }
     }
 }

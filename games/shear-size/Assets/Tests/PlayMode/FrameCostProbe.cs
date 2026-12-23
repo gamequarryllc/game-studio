@@ -190,6 +190,8 @@ namespace ShearSize.Tests
                     Hide("grass", r => Kind(r, "Grass")), Hide("ground", r => Kind(r, "Meadow")), Hide("everything", r => true), Hide("everything but wool", r => !Kind(r, "Wool") && !Kind(r, "FleeceFar") && !Kind(r, "FleeceFringe")),
                     NoCast("fine wool's shadows", r => Kind(r, "Wool")), NoCast("far fleece's shadows", r => Kind(r, "FleeceFar")), NoCast("other shadows", r => !Kind(r, "Wool") && !Kind(r, "FleeceFar")),
                     ("all shadows", off => urp.shadowDistance = off ? 0f : far), ("shadows past 45 m", off => urp.shadowDistance = off ? 45f : far), ("2 of 4 cascades", off => urp.shadowCascadeCount = off ? 2 : 4),
+                    ("3 of 4 cascades", off => urp.shadowCascadeCount = off ? 3 : 4), ("a shadow map of 1024", off => urp.mainLightShadowmapResolution = off ? 1024 : 2048),
+                    ("2 cascades to 60 m", off => { urp.shadowCascadeCount = off ? 2 : 4; urp.shadowDistance = off ? 60f : far; }),
                     ("soft shadows", off => Soft(urp, off ? 0 : soft)), ("soft shadows, but the cheap kind", off => Soft(urp, off ? 1 : soft)),
                     ("MSAA", off => urp.msaaSampleCount = off ? 1 : msaa), ("post-processing", off => data.renderPostProcessing = !off && post),
                     ("a third of the pixels", off => urp.renderScale = off ? scale * 0.816f : scale), ("three quarters of the pixels", off => urp.renderScale = off ? scale * 0.5f : scale),

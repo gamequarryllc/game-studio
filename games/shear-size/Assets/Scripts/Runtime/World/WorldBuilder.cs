@@ -77,6 +77,8 @@ namespace ShearSize.World
             Sun.type = LightType.Directional;
             Sun.color = new Color(1f, 0.80f, 0.57f); // #FFCC91, an evening sun
             Sun.intensity = 2.45f;
+            // The pipeline says this before every ordinary frame, but not for a picture asked for on its own (FeelCapture): those had a sun three times as bright as the game's.
+            GraphicsSettings.lightsUseLinearIntensity = true;
             Sun.shadows = LightShadows.Soft;
             Sun.shadowStrength = 0.8f;
             RenderSettings.sun = Sun;
@@ -257,6 +259,7 @@ namespace ShearSize.World
                 uv[j * nx + i] = new Vector2(Mathf.Max(0f, h - skin), 0f);
             }
             FleeceTextures(height, nx, nz, x0, z0, step);
+            SkinTexture(height, uv, nx, nz, x0, z0, step);
             // How the skin slopes along x and z, for the light where it is shorn.
             var slope = new Vector2[nx * nz];
             for (int j = 0; j < nz; j++)
@@ -342,7 +345,7 @@ namespace ShearSize.World
             }
         }
 
-        Texture2D shade;
+        Texture2D shade, form;
 
         /// <summary>
         /// The textures every fleece shader shares. The shade map is baked here: a point that
@@ -365,10 +368,49 @@ namespace ShearSize.World
             shade.SetPixelData(px, 0); shade.Apply(false, true);
             Shader.SetGlobalTexture("_FleeceShade", shade);
             Shader.SetGlobalVector("_FleeceShadeRect", new Vector4(x0 - step * 0.5f, z0 - step * 0.5f, 1f / (nx * step), 1f / (nz * step)));
+            // No glow until Leftovers says so. A texture nobody has set reads as grey, which was half a glow: it gilded the whole sheep
+            // in every picture taken without the game running.
+            Shader.SetGlobalTexture("_WoolGlow", Texture2D.blackTexture);
             Shader.SetGlobalTexture("_FleeceLocks", Resources.Load<Texture2D>("Textures/FleeceLocks"));
             Shader.SetGlobalTexture("_ShornSkin", Resources.Load<Texture2D>("Textures/ShornSkin"));
             Shader.SetGlobalTexture("_ShornBroad", Resources.Load<Texture2D>("Textures/ShornBroad"));
             Shader.SetGlobalTexture("_FleeceFringe", Resources.Load<Texture2D>("Textures/FleeceFringe"));
+        }
+
+        /// <summary>
+        /// The form of the bare skin, on the grid of the shade map. RG: slope of what lies under it (SkinForm) along x and z,
+        /// B: how open it is to the light (folds, hollows, the foot of her on the grass), A: the broad tracks of the comb.
+        /// </summary>
+        void SkinTexture(float[] h, Vector2[] wool, int nx, int nz, int x0, int z0, float step)
+        {
+            var relief = new float[nx * nz]; var skin = new float[nx * nz]; var track = new float[nx * nz];
+            System.Threading.Tasks.Parallel.For(0, nz, j =>
+            {
+                for (int i = 0; i < nx; i++)
+                {
+                    int k = j * nx + i; skin[k] = Mathf.Max(0f, h[k] - wool[k].x);
+                    if (skin[k] <= 0f) continue;
+                    relief[k] = SkinForm.Relief(x0 + i * step, z0 + j * step); track[k] = SkinForm.Track(x0 + i * step, z0 + j * step);
+                }
+            });
+            var small = Blur(relief, nx, nz, 2); var big = Blur(relief, nx, nz, 6); var land = Blur(skin, nx, nz, 6);
+            var px = new Color32[nx * nz];
+            for (int j = 0; j < nz; j++)
+            for (int i = 0; i < nx; i++)
+            {
+                int k = j * nx + i, l = j * nx + Mathf.Max(i - 1, 0), r = j * nx + Mathf.Min(i + 1, nx - 1), d = Mathf.Max(j - 1, 0) * nx + i, u = Mathf.Min(j + 1, nz - 1) * nx + i;
+                float hollow = 0.52f * Mathf.Clamp01((small[k] - relief[k]) / 0.45f) + 0.12f * Mathf.Clamp01((big[k] - relief[k]) / 1.2f) + 0.22f * Mathf.Clamp01((land[k] - skin[k]) / 1.6f);
+                float foot = Mathf.Clamp01(1f - skin[k] / 2.2f), crown = 0.10f * Mathf.Clamp01((relief[k] - small[k]) / 0.35f);
+                byte Slope(float a) => (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(0.5f + 0.5f * a / SkinForm.Steepest));
+                px[k] = new Color32(Slope((relief[r] - relief[l]) / (2f * step)), Slope((relief[u] - relief[d]) / (2f * step)),
+                    (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(0.90f - hollow - 0.20f * foot * foot + crown)), (byte)Mathf.RoundToInt(127.5f + 127.5f * track[k]));
+            }
+            form = new Texture2D(nx, nz, TextureFormat.RGBA32, false, true)
+            {
+                name = "ShornForm", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
+            };
+            form.SetPixels32(px); form.Apply(false, true);
+            Shader.SetGlobalTexture("_ShornForm", form);
         }
 
         /// <summary>Box blur, run twice, `r` cells each way.</summary>
@@ -537,6 +579,7 @@ namespace ShearSize.World
             if (swathes != null) { if (Application.isPlaying) Destroy(swathes); else DestroyImmediate(swathes); }
             if (plants != null) { if (Application.isPlaying) Destroy(plants); else DestroyImmediate(plants); }
             if (shade != null) { if (Application.isPlaying) Destroy(shade); else DestroyImmediate(shade); }
+            if (form != null) { if (Application.isPlaying) Destroy(form); else DestroyImmediate(form); }
         }
     }
 }
