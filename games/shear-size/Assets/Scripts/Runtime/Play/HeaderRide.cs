@@ -67,8 +67,8 @@ namespace ShearSize.Play
 
         void Over(WoolField field) => Surface = (x, z) => Top(field, x, z);
 
-        public static float Top(WoolField field, float x, float z) => field.Contains(x, z) ? field.SurfaceHeight(x, z)
-            : SheepShape.Skin(x, z) + SheepShape.OriginalWool(x, z) * (1f - field.Shorn(x, z));
+        public static float Top(WoolField field, float x, float z) => Land.Height(x, z) + (field.Contains(x, z) ? field.SurfaceHeight(x, z)
+            : SheepShape.Skin(x, z) + SheepShape.OriginalWool(x, z) * (1f - field.Shorn(x, z)));
 
         /// <summary>At rest where it stands, for a still picture.</summary>
         public void Settle(WoolField field) { Over(field); settled = false; Step(0f); }

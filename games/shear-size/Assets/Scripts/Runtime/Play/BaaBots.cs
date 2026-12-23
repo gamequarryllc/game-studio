@@ -69,7 +69,7 @@ namespace ShearSize.Play
         public float Bite => 0.15f + 0.05f * State.Level("botblades");
         public float Rate => (float)GameState.BotWool * Mathf.Pow((float)GameState.BladesStep, State.Level("botblades")) * State.GoldenCutMultiplier; // GameState.BotWoolPerSecond per bot
         /// <summary>Driving speed so a bot shears its rate through a full bite: 0.4 m/s to begin with, 1.2 with the best blades.</summary>
-        public float Speed => Mathf.Clamp(Rate * WoolField.WoolUnitM3 / (Width * Bite), 0.3f, 1.4f);
+        public float Speed => Mathf.Clamp(Rate * WoolField.WoolUnitM3 / (Width * Bite), 0.3f, 1.7f);
 
         const float TryAnotherWay = 2f, HopAfter = 3.5f; // seconds without cutting
         float Enough => Mathf.Min(Bite * 0.5f, 0.15f);   // wool worth driving to, metres deep

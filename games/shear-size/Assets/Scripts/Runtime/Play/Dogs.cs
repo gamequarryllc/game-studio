@@ -163,7 +163,7 @@ namespace ShearSize.Play
                 float to = (d.Root.position - Player.Feet).sqrMagnitude;
                 if (d.Job == Job.Home && to < nearest) { nearest = to; free = d; }
             }
-            if (free != null && !waiting && !Basket.PlayerInRing && Cutter.Carry >= WorthRunning
+            if (free != null && !waiting && !Basket.PlayerInRing && (Cutter.Carry >= WorthRunning || (Cutter.Carry >= 1f && sinceAnyOut > 3f)) // a little left over is fetched too
                 && sinceSentOff >= Apart(Flat(Player.Feet - Basket.Position), dogs.Count))
             {
                 if (sinceAnyOut > 20f) Sound?.PlayWhistle(); // you call them once; after that they know

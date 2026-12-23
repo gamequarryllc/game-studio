@@ -17,6 +17,7 @@ namespace ShearSize.Tests
             {
                 var t = ToolCatalog.All[i];
                 float speed = t.RatePerSecond * Wool.WoolField.WoolUnitM3 / (t.WidthMeters * t.BiteMeters);
+                if (i > 3) { Assert.Greater(t.WidthMeters, ToolCatalog.All[i - 1].WidthMeters, t.Name); Assert.Greater(t.BiteMeters, ToolCatalog.All[i - 1].BiteMeters, t.Name); Assert.Greater(t.RatePerSecond, 1.15f * ToolCatalog.All[i - 1].RatePerSecond, t.Name); }
                 Assert.Greater(speed, 1f, t.Name + " walks at a full bite"); Assert.GreaterOrEqual(t.BiteMeters, 0.35f, t.Name);
             }
         }

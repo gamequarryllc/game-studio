@@ -56,7 +56,10 @@ namespace ShearSize.Tests
                 }
                 world.Camera.targetTexture = null; Object.Destroy(game.Hud.gameObject); Object.Destroy(game.gameObject); Object.Destroy(world.gameObject); yield return null; yield return null;
             }
-            ToolCatalog.All[4] = was; Time.captureDeltaTime = 0f;
         }
+
+        ToolDef trimmer;
+        [SetUp] public void Keep() => trimmer = ToolCatalog.All[4];
+        [TearDown] public void PutBack() { ToolCatalog.All[4] = trimmer; Time.captureDeltaTime = 0f; }
     }
 }

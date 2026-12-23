@@ -62,17 +62,17 @@ namespace ShearSize.Economy
         {
             new BuildingDef("chute1", "Chute 1", 100_000),
             new BuildingDef("carding", "Carding shed", 300_000, 2),
-            new BuildingDef("chute2", "Chute 2", 5_000_000, 1, "chute1"),
-            new BuildingDef("spinning", "Spinning mill", 10_000_000, 3, "carding"),
-            new BuildingDef("chute3", "Chute 3", 70_000_000, 1, "chute2"),
-            new BuildingDef("loom", "Loom hall", 150_000_000, 3, "spinning"),
-            new BuildingDef("knitting", "Knitting works", 600_000_000, 4, "loom"),
-            new BuildingDef("sweater_back", "Sweater: back", 1_300_000_000, 1, "knitting"),
-            new BuildingDef("chute4", "Chute 4", 1_700_000_000, 1, "chute3"),
-            new BuildingDef("sweater_front", "Sweater: front", 1_900_000_000, 1, "sweater_back"),
-            new BuildingDef("sweater_left", "Sweater: left sleeve", 2_500_000_000, 1, "sweater_front"),
-            new BuildingDef("sweater_right", "Sweater: right sleeve", 3_100_000_000, 1, "sweater_left"),
-            new BuildingDef("sweater_collar", "Sweater: collar and cuffs", 3_700_000_000, 1, "sweater_right"),
+            new BuildingDef("chute2", "Chute 2", 6_000_000, 1, "chute1"),
+            new BuildingDef("spinning", "Spinning mill", 14_000_000, 3, "carding"),
+            new BuildingDef("chute3", "Chute 3", 90_000_000, 1, "chute2"),
+            new BuildingDef("loom", "Loom hall", 200_000_000, 3, "spinning"),
+            new BuildingDef("knitting", "Knitting works", 900_000_000, 4, "loom"),
+            new BuildingDef("sweater_back", "Sweater: back", 1_800_000_000, 1, "knitting"),
+            new BuildingDef("chute4", "Chute 4", 2_400_000_000, 1, "chute3"),
+            new BuildingDef("sweater_front", "Sweater: front", 2_600_000_000, 1, "sweater_back"),
+            new BuildingDef("sweater_left", "Sweater: left sleeve", 3_400_000_000, 1, "sweater_front"),
+            new BuildingDef("sweater_right", "Sweater: right sleeve", 4_200_000_000, 1, "sweater_left"),
+            new BuildingDef("sweater_collar", "Sweater: collar and cuffs", 5_000_000_000, 1, "sweater_right"),
         };
 
         /// <summary>Buildings are kept as levels named "b:id", so saves need no new field.</summary>
@@ -98,8 +98,8 @@ namespace ShearSize.Economy
         static readonly int[] SiloSteps = { 5, 6, 8, 10, 11, 13, 15 };
         /// <summary>Minutes of robot output the silo holds while you are away (none without a bot).</summary>
         public int SiloMinutes => Level("baabot") == 0 ? 0 : SiloSteps[Math.Min(Level("silo"), SiloSteps.Length - 1)];
-        /// <summary>Each level of blades: +40% (30% until the late game was sped up).</summary>
-        public const double BladesStep = 1.25;
+        /// <summary>Each level of blades: +30%.</summary>
+        public const double BladesStep = 1.3;
         /// <summary>Wool a second from one Baa-bot with its first blades.</summary>
         public const double BotWool = 10;
         public double BotWoolPerSecond => Level("baabot") * BotWool * Math.Pow(BladesStep, Level("botblades")) * GoldenCutMultiplier;

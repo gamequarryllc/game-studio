@@ -155,13 +155,14 @@ namespace ShearSize.Play
 
         public const float CrumbArea = 0.8f;     // square metres
         public const float CrumbSeconds = 2.5f;  // of the tool's own work: a deep pillar is no crumb, it is worth cutting
+        const double CrumbMost = 250;            // whatever the tool
         const float CrumbEvery = 0.3f;           // for the tools that never stop cutting
         float crumbClock;
 
         /// <summary>Whatever small islands the cut has left near it fall off and are paid like the rest.</summary>
         public void Crumbs(Vector3 p)
         {
-            double most = Math.Max(2.0, Tool.RatePerSecond * SnipRateBonus * CrumbSeconds);
+            double most = Math.Min(CrumbMost, Math.Max(2.0, Tool.RatePerSecond * SnipRateBonus * CrumbSeconds));
             Field.ClearCrumbs(new Vector2(p.x, p.z), CrumbArea, most, Spared, Fell);
         }
 

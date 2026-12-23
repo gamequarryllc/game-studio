@@ -347,7 +347,9 @@ namespace ShearSize.Play
             for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++)
             {
                 var p = at + yaw * new Vector3(feet.center.x + feet.extents.x * (i - 1), 0f, feet.center.z + feet.extents.z * (j - 1));
-                h[i, j] = HeaderRide.Top(Cutter.Field, p.x, p.z) - at.y;
+                float top = HeaderRide.Top(Cutter.Field, p.x, p.z);
+                if (Cutter.Player != null && Cutter.Player.Cover != null) top = Mathf.Max(top, Cutter.Player.Cover.Height(p.x, p.z)); // over the sweater
+                h[i, j] = top - at.y;
             }
             float across = (h[2, 0] + h[2, 1] + h[2, 2] - h[0, 0] - h[0, 1] - h[0, 2]) / (6f * feet.extents.x);
             float along = (h[0, 2] + h[1, 2] + h[2, 2] - h[0, 0] - h[1, 0] - h[2, 0]) / (6f * feet.extents.z);

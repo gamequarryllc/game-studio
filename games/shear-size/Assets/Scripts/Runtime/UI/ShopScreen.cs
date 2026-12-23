@@ -263,7 +263,7 @@ namespace ShearSize.UI
             { "lanolin", "+10% wool value" }, { "press", "Baler presses 60% faster" }, { "truck", "Truck carries 60% more" },
             { "contract", "Wool sells for x1.5" }, { "sheepdog", "Runs your wool to the basket" },
             { "saddlebags", "Dogs carry 60% more" }, { "baabot", "A robot that mows stripes for you" },
-            { "botblades", "Baa-bots cut 25% faster" }, { "silo", "Bots keep earning while you're away" },
+            { "botblades", "Baa-bots cut 30% faster" }, { "silo", "Bots keep earning while you're away" },
         };
 
         /// <summary>The levels you can see at the camp (WoolLine).</summary>
@@ -318,7 +318,7 @@ namespace ShearSize.UI
                         yield return new Item
                         {
                             Id = d.Id, Icon = "tool" + k, Name = d.Name,
-                            Desc = () => d.Kind == CutKind.Stripe ? $"Cuts {d.WidthMeters:0.#} m stripes" : $"Snips {d.WidthMeters * 100:0} cm at a time",
+                            Desc = () => d.Kind == CutKind.Stripe ? $"Cuts {d.WidthMeters:0.#} m stripes, holds {d.Hopper:N0} more" : $"Snips {d.WidthMeters * 100:0} cm at a time",
                             LevelText = () => s.Tool >= k ? (s.Tool == k ? "IN HAND" : "OWNED") : "",
                             Cost = () => s.Tool >= k ? -1 : d.Cost,
                             Level = () => s.Tool == k ? 2 : s.Tool > k ? 1 : 0,
@@ -333,7 +333,7 @@ namespace ShearSize.UI
                         yield return new Item
                         {
                             Id = "carry" + k, Icon = "carry" + k, Name = d.Name,
-                            Desc = () => $"Holds {d.Capacity:0} wool",
+                            Desc = () => k == 1 ? $"Holds {d.Capacity:0} wool" : $"Room for {d.Capacity - GameState.Carries[k - 1].Capacity:N0} more wool",
                             LevelText = () => s.Carry >= k ? "OWNED" : "",
                             Cost = () => s.Carry >= k ? -1 : d.Cost,
                             Level = () => s.Carry >= k ? 1 : 0,

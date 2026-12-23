@@ -292,7 +292,8 @@ namespace ShearSize.UI
             // Bag.
             int carry = Mathf.FloorToInt(Cutter.Carry + 0.001f);
             int cap = Mathf.RoundToInt(Cutter.CarryCap);
-            if (carry != bagShown || cap != capShown) { bagShown = carry; capShown = cap; bagText.text = BagCount(carry, cap); }
+            int shows = cap < 10_000 || carry < 1000 ? carry : carry - carry % 100; // the text changes with this
+            if (shows != bagShown || cap != capShown) { bagShown = shows; capShown = cap; bagText.text = BagCount(carry, cap); }
             bagFill.fillAmount = cap > 0 ? Cutter.Carry / Cutter.CarryCap : 0f;
             bagFill.color = Cutter.Full ? Style.Red : Style.Cream;
             fullFor = Cutter.Full ? fullFor + dt : 0f;

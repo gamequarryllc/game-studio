@@ -119,9 +119,15 @@ namespace ShearSize.Tests
             Assert.AreEqual(0, s.InTransit, "home with it");
 
             // Nothing at all for a while: it goes home and lies down.
-            game.Cutter.Carry = 40f; yield return Run(0.5f); game.Cutter.Carry = 0f;
+            game.Cutter.Carry = 40f; yield return Run(0.5f); Assert.AreEqual(1, game.Dogs.Busy); game.Cutter.Carry = 0f;
             yield return Run(20f, () => game.Dogs.Busy == 0);
             Assert.AreEqual(0, game.Dogs.Busy);
+
+            // "Even if you have like 10 wool": left over and nobody cutting, it is fetched all the same.
+            game.Cutter.Carry = 10f;
+            yield return Run(12f, () => game.Cutter.Carry < 1f);
+            Assert.Less(game.Cutter.Carry, 1f, "ten wool is worth a run");
+            yield return Run(20f, () => game.Dogs.Busy == 0);
 
             // Four dogs come one after another, not in a pack.
             s.Levels["sheepdog"] = 4; int took = 0; float last = -9f, closest = 99f;
