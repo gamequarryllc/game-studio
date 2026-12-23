@@ -37,8 +37,8 @@ namespace ShearSize.Tests
             int checkedCount = 0;
             for (int i = 0; i < v.Length; i++)
             {
-                // The shell itself (not the rolled welts), away from the three openings.
-                if (c[i].b > 127 || v[i].x < -78f || v[i].x > 91f) continue;
+                // The shell itself (not the rolled welts), a metre or more in from the three openings and the grass.
+                if (c[i].b > 127 || c[i].a < 100) continue; // alpha: 0.25 and an eighth for each metre in from the edge
                 float skin = SheepShape.Skin(v[i].x, v[i].z);
                 if (skin < 0.5f) continue;
                 float fleece = skin + SheepShape.OriginalWool(v[i].x, v[i].z);
@@ -46,6 +46,16 @@ namespace ShearSize.Tests
                 checkedCount++;
             }
             Assert.Greater(checkedCount, 10000);
+            Object.DestroyImmediate(root);
+        }
+
+        // The collar stays off the horns, which come down to the fleece from x = 81.
+        [Test]
+        public void TheCollarIsClearOfTheHorns()
+        {
+            var mesh = Sweater(out var root); var v = mesh.vertices; var c = mesh.colors32;
+            for (int i = 0; i < v.Length; i++)
+                if (c[i].b > 127 && v[i].x > 0f && v[i].z > -17f && v[i].z < 23f) Assert.Less(v[i].x, 80.6f, $"the collar at ({v[i].x:F1}, {v[i].z:F1})");
             Object.DestroyImmediate(root);
         }
 

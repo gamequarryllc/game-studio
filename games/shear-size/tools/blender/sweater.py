@@ -5,17 +5,18 @@ Run headless:  python3 sweater.py <out.bytes>
 A taut knitted shell over the lying sheep's body, neck, left foreleg, tucked hind leg and
 right knee, in world metres. It clears the full fleece everywhere (1.15 x the wool depth,
 its lumps and the fringe cards), so nothing pokes through, shorn or not. Three openings,
-each cut on a plane across the body so the edge is clean: the hem round the rump (x = -80),
-the neck (x = 93) and the left cuff above the fetlock (x = 101). Each has a band of ribbing
-behind it and ends in a rolled welt with real thickness (a tube): the roll collar is 6 m
-through. Everywhere else the shell runs into the meadow, so there is no edge to see.
+each cut on a plane across the body so the edge is clean: the hem low round the rump (x = -87),
+the neck (x = 78, short of the horns, which come down to the wool from x = 81) and the left cuff at the hoof's hair (x = 106). Each has a band of ribbing
+behind it and ends in a rolled welt with real thickness (a tube): the roll collar is 4.5 m
+through. Everywhere else the shell runs into the meadow, with a narrow border in the trim colour along the grass.
 
 The knit itself is drawn by Sweater.shader from the mesh's UVs, in metres:
   u  across the stitches, round the girth (arc length from the spine),
   v  up the stitches, from the hem to the collar (arc length along the top line, so rows
      are flat rings round the body, the way a sweater is knitted in the round).
 Vertex colour: R ribbing, G shade (hollows, the ground line, inside the openings),
-B the rolled welts (trim colour), A unused.
+B the rolled welts (trim colour), A the metres in from the shell's edge, 0.25 + d / 8: Sweater.shader cuts
+it off there while it hangs in the air, and draws the border along it.
 
 The file is not the meshbytes layout (that has no UVs or tangents). Little endian:
 int32 vertexCount, int32 indexCount, then whole arrays: float32 positions (xyz, Unity
@@ -26,9 +27,9 @@ import numpy as np
 
 STEP = 1.0
 X0, X1, Z0, Z1 = -94.0, 122.0, -66.0, 66.0
-HEM_X, COLLAR_X, CUFF_X = -80.0, 93.0, 101.0
+HEM_X, COLLAR_X, CUFF_X = -87.0, 78.0, 106.0
 RIB = {"hem": 9.0, "collar": 9.0, "cuff": 7.0}       # metres of ribbing behind each opening
-ROLL = {"hem": 1.7, "collar": 3.0, "cuff": 1.25}     # radius of each rolled welt
+ROLL = {"hem": 1.7, "collar": 2.25, "cuff": 1.25}     # radius of each rolled welt
 
 # ---------------------------------------------------------------- SheepShape.cs, ported
 
@@ -115,6 +116,10 @@ def blur(a, sigma):
     p = np.apply_along_axis(lambda m: np.convolve(m, k, mode="valid"), 0, p)
     return np.apply_along_axis(lambda m: np.convolve(m, k, mode="valid"), 1, p)
 
+def collar_x(z):
+    """Where the neck is cut. On the right it runs out forward, past the bent knee, which stays covered."""
+    return COLLAR_X + 17.0 * smooth(clamp01((-20.0 - z) / 9.0))
+
 def grow(a, r):
     out = a.copy()
     for dj in range(-r, r + 1):
@@ -158,9 +163,10 @@ def build():
     # The openings, as metres inside each cutting plane (negative: outside the sweater).
     zone_leg = Z > 30
     zone_neck = (Z <= 30) & (Z >= -20)
+    zone_cut = (Z <= 30) & (Z >= -29)
     s_open = X - HEM_X
     s_open = np.where(zone_leg, np.minimum(s_open, CUFF_X - X), s_open)
-    s_open = np.where(zone_neck, np.minimum(s_open, COLLAR_X - X), s_open)
+    s_open = np.where(zone_cut, np.minimum(s_open, collar_x(Z) - X), s_open)
     inside = smooth(clamp01(s_open / STEP))
     Y = (S - 0.9) + (G - (S - 0.9)) * inside           # outside, the shell dives under the skin
     Y = np.where(s_open < -STEP, -0.9, Y)
@@ -168,11 +174,16 @@ def build():
     rib = np.zeros_like(X)
     rib = np.maximum(rib, 1 - smooth(clamp01((X - HEM_X - RIB["hem"]) / STEP + 0.5)))
     rib = np.maximum(rib, np.where(zone_leg, 1 - smooth(clamp01((CUFF_X - RIB["cuff"] - X) / STEP + 0.5)), 0))
-    rib = np.maximum(rib, np.where(zone_neck, 1 - smooth(clamp01((COLLAR_X - RIB["collar"] - X) / STEP + 0.5)), 0))
+    rib = np.maximum(rib, np.where(zone_cut, 1 - smooth(clamp01((collar_x(Z) - RIB["collar"] - X) / STEP + 0.5)), 0))
 
     # Shade: hollows (the armpit, behind the neck), the line along the grass, inside the openings.
     hollow = clamp01((blur(G, 4.0 / STEP) - G) / 2.5)
     shade = (1 - 0.55 * hollow) * (0.55 + 0.45 * smooth(clamp01(S / 3.0))) * (0.25 + 0.75 * inside)
+
+    # How far in from the edge, by the slope of the foot where it runs into the grass.
+    ey, ex = np.gradient(blur(G, 1.0 / STEP), STEP)
+    rim = np.minimum(s_open, (G + 0.3) / np.clip(blur(np.hypot(ex, ey), 1.5 / STEP), 0.25, 3.0))
+    rim = clamp01(0.25 + rim / 8.0)
 
     # v: arc length along the top line, from the hem. One value per x, so rows are flat rings.
     top = blur(np.max(np.where(zone_neck | (np.abs(Z) < 30), G, 0), axis=0)[None, :], 3.0 / STEP)[0]
@@ -207,7 +218,7 @@ def build():
     pos = np.stack([X[jj, ii], Y[jj, ii], Z[jj, ii]], -1)
     nrm = N[jj, ii]; tan = T[jj, ii]
     uv = np.stack([U[jj, ii], V[jj, ii]], -1)
-    col = np.stack([rib[jj, ii], shade[jj, ii], np.zeros(len(jj)), np.ones(len(jj))], -1)
+    col = np.stack([rib[jj, ii], shade[jj, ii], np.zeros(len(jj)), rim[jj, ii]], -1)
     cj, ci = np.nonzero(cell)
     a, b, c, e = index[cj, ci], index[cj, ci + 1], index[cj + 1, ci], index[cj + 1, ci + 1]
     tris = np.concatenate([np.stack([a, c, b], -1), np.stack([b, c, e], -1)])
@@ -216,13 +227,15 @@ def build():
     def column(x): return int(round((x - X0) / STEP))
     def roll(name, x, zmin, zmax, radius, around=14):
         """A rolled welt: a tube along the top of the shell where the plane x cuts it."""
-        i = column(x - 0.5 * STEP)                     # the last full column inside
         zz = np.arange(zmin, zmax + 0.01, 0.5)
-        g = np.interp(zz, zs, G[:, column(x + (1 if name == "hem" else -1) * 2 * STEP)])
+        at = collar_x(zz) if name == "collar" else np.full_like(zz, x)
+        back = at + (1 if name == "hem" else -1) * 2 * STEP
+        j = np.clip(np.round((zz - Z0) / STEP).astype(int), 0, nz - 1); c = np.clip((back - X0) / STEP, 0, nx - 2); c0 = c.astype(int)
+        g = G[j, c0] * (1 - (c - c0)) + G[j, c0 + 1] * (c - c0)
         on = g > 0.3
         k = np.nonzero(on)[0]
-        zz, g = zz[k[0]:k[-1] + 1], g[k[0]:k[-1] + 1]
-        path = np.stack([np.full_like(zz, x), g - 0.62 * radius, zz], -1)
+        zz, g, at = zz[k[0]:k[-1] + 1], g[k[0]:k[-1] + 1], at[k[0]:k[-1] + 1]
+        path = np.stack([at, g - 0.62 * radius, zz], -1)
         # Run each end on into the ground.
         lead = path[0] + np.array([0, -2.5 * radius, -0.6 * radius]); tail = path[-1] + np.array([0, -2.5 * radius, 0.6 * radius])
         path = np.concatenate([lead[None], path, tail[None]])
@@ -230,7 +243,7 @@ def build():
             path[1:-1] = 0.25 * path[:-2] + 0.5 * path[1:-1] + 0.25 * path[2:]
         tng = np.gradient(path, axis=0); tng /= np.linalg.norm(tng, axis=-1, keepdims=True)
         arc = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=-1))])
-        n1 = np.array([1.0, 0, 0])[None].repeat(len(path), 0)
+        n1 = np.array([1.0, 0, 0])[None] - tng * tng[:, :1]; n1 /= np.linalg.norm(n1, axis=-1, keepdims=True)
         n2 = np.cross(tng, n1)
         th = np.linspace(0, 2 * math.pi, around + 1)
         out = np.cos(th)[None, :, None] * n1[:, None] + np.sin(th)[None, :, None] * n2[:, None]
@@ -247,8 +260,8 @@ def build():
         parts.append((p.reshape(-1, 3), out.reshape(-1, 3), t.reshape(-1, 3), tuv.reshape(-1, 2), tcol.reshape(-1, 4), tt))
 
     roll("hem", HEM_X, -40, 40, ROLL["hem"])
-    roll("collar", COLLAR_X, -19, 29, ROLL["collar"], around=18)
-    roll("cuff", CUFF_X, 37, 53, ROLL["cuff"], around=12)
+    roll("collar", COLLAR_X, -27, 30, ROLL["collar"], around=18)
+    roll("cuff", CUFF_X, 36, 54, ROLL["cuff"], around=12)
 
     P, Nn, Tt, UV, C, I = [], [], [], [], [], []
     base = 0

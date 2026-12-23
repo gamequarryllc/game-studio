@@ -3,7 +3,10 @@
 // No textures: every stitch is drawn from the mesh's UVs (metres: u across the stitches, v up
 // them). A stitch is 1.5 m wide, so the Vs read from 150 m; as they shrink under a few pixels
 // they melt into the wales (the "ribbed" look of knit from far away), then into plain cloth.
-// Vertex colour: R ribbing, G shade, B the rolled welts.
+// Vertex colour: R ribbing, G shade, B the rolled welts, A metres in from the edge (0.25 + d / 8).
+// While it comes down (_FALLING) the vertices hang it in the air: over a line along the spine, its sides in pleats and
+// its ends drooping, and from there it opens out over the back until it is worn. _Shell is the height of the worn shell,
+// which nothing of it goes below.
 Shader "ShearSize/Sweater"
 {
     Properties
@@ -12,8 +15,11 @@ Shader "ShearSize/Sweater"
         _TrimColor ("Welts and band, first colour", Color) = (0.36, 0.065, 0.045, 1)
         _InkColor ("Band, second colour", Color) = (0.055, 0.085, 0.15, 1)
         _Stitch ("Stitch width and height, relief of plain knit and of ribbing (m)", Vector) = (1.5, 1.2, 0.28, 0.45)
-        _Bands ("First row of the yoke band and of the hem band", Vector) = (110, 10, 0, 0)
+        _Bands ("First row of the yoke band and of the hem band", Vector) = (119, 13, 0, 0)
         _Rim ("Fuzz lit from behind", Float) = 1
+        [NoScaleOffset] _Shell ("Height of the worn shell", 2D) = "black" {}
+        _ShellMap ("Its first corner, and one over its size (m)", Vector) = (0, 0, 1, 1)
+        _Fall ("Metres up, how far opened out, seconds", Vector) = (0, 1, 0, 0)
         _Cull ("Sides left out: 2 the inside, 0 neither", Float) = 2
     }
     SubShader
@@ -29,7 +35,50 @@ Shader "ShearSize/Sweater"
             float4 _Stitch;
             float4 _Bands;
             float _Rim;
+            float4 _ShellMap;
+            float4 _Fall;
         CBUFFER_END
+
+        #ifdef _FALLING
+        TEXTURE2D(_Shell); SAMPLER(sampler_Shell);
+        float Shell(float2 p) { return SAMPLE_TEXTURE2D_LOD(_Shell, sampler_Shell, (p - _ShellMap.xy + 0.5) * _ShellMap.zw, 0).r; }
+
+        // Where the point of the shell over (x, z) hangs, on its way down.
+        float3 Hang(float2 p)
+        {
+            float high = _Fall.x, time = _Fall.z, w = Shell(p), ridge = max(w, Shell(float2(clamp(p.x, -78.0, 72.0), 0.0)));
+            float a = length(float2(p.y, ridge - w));                 // the way out from the spine, along the cloth
+            float across = 27.0 * (1.0 - exp(-a / 27.0)), down = a - across;
+            float ends = max(0.0, abs(min(p.x, 72.0) - 4.0) - 25.0), loose = smoothstep(14.0, 46.0, a);
+            float pleat = p.x * 0.27 + 1.6 * sin(p.x * 0.09 + 1.0);
+            across += (sin(pleat + 0.5 * sin(time * 2.1)) * 3.0 + sin(pleat * 2.3 + 2.0) * 0.8) * loose;
+            across += min(w, 10.0) * 0.6 * smoothstep(33.0, 41.0, p.y) * step(56.0, p.x);   // the sleeve
+            down += ends * ends * 0.007 + sin(time * 2.7 - a * 0.10 + p.x * 0.03) * 1.4;
+            float3 air = float3(4.0 + (p.x - 4.0) * (1.0 - 0.10 * saturate(ends / 50.0)), high + ridge - down, across * (p.y < 0.0 ? -1.0 : 1.0));
+            air.x -= max(0.0, p.x - 62.0) * 0.62 * smoothstep(24.0, 36.0, abs(p.y));   // the sleeve, and the flap over the far knee, hang folded back, clear of the horns
+            // The spine is down first, and the sides swing out after it.
+            float k = saturate(_Fall.y * 1.22 - 0.22 * saturate(a / 70.0)); k = k * k * (3.0 - 2.0 * k);
+            float3 q = lerp(air, float3(p.x, high + w, p.y), k);
+            q.y = max(q.y, Shell(q.xz) + 0.025 * a * (1.0 - k));   // where it lies double the hem is on top
+            return q - float3(0.0, high, 0.0);
+        }
+
+        void Drape(inout float3 pos, inout float3 nrm, inout float3 tan)
+        {
+            // The rolled welts go along with the cloth just inside them.
+            float neck = 76.0 + 17.0 * smoothstep(-20.0, -29.0, pos.z);
+            float2 p = float2(clamp(pos.x, -85.0, pos.z > 30.0 ? 104.0 : pos.z < -29.0 ? 200.0 : neck), pos.z);
+            const float e = 1.5;
+            float w = Shell(p), side = p.y < 0.0 ? -e : e;            // outward, so that no difference is taken across the spine
+            float3 at = Hang(p), dx = Hang(p + float2(-e, 0.0)) - at, dz = Hang(p + float2(0.0, side)) - at;
+            float3 rx = float3(-e, Shell(p + float2(-e, 0.0)) - w, 0.0), rz = float3(0.0, Shell(p + float2(0.0, side)) - w, side);
+            float turn = side > 0.0 ? 1.0 : -1.0;
+            float3 n = normalize(cross(dx, dz) * turn + 1e-5), n0 = normalize(cross(rx, rz) * turn);
+            pos = at + pos - float3(p.x, w, p.y);
+            nrm = normalize(n + nrm - n0);
+            tan = normalize(lerp(tan, dz * turn, 0.9) + 1e-5);
+        }
+        #endif
         ENDHLSL
 
         Pass
@@ -42,6 +91,7 @@ Shader "ShearSize/Sweater"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile_local _ _FALLING
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -62,9 +112,13 @@ Shader "ShearSize/Sweater"
             Varyings vert(Attributes v)
             {
                 Varyings o;
-                o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
-                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
-                o.tangentWS = TransformObjectToWorldDir(v.tangentOS.xyz);
+                float3 pos = v.positionOS.xyz, nrm = v.normalOS, tan = v.tangentOS.xyz;
+                #ifdef _FALLING
+                Drape(pos, nrm, tan);
+                #endif
+                o.positionWS = TransformObjectToWorld(pos);
+                o.normalWS = TransformObjectToWorldNormal(nrm);
+                o.tangentWS = TransformObjectToWorldDir(tan);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.positionOS = v.positionOS.xyz;
                 o.uv = v.uv;
@@ -132,6 +186,9 @@ Shader "ShearSize/Sweater"
 
             half4 frag(Varyings i, bool outside : SV_IsFrontFace) : SV_Target
             {
+                #ifdef _FALLING
+                clip(i.color.a - 0.25);
+                #endif
                 float3 p = i.positionWS, q = i.positionOS;
                 float3 ng = normalize(i.normalWS) * (outside ? 1.0 : -1.0);
                 float3 t = normalize(i.tangentWS - ng * dot(i.tangentWS, ng));
@@ -156,6 +213,7 @@ Shader "ShearSize/Sweater"
                 // from skein to skein, darker down between the strands, the plies just showing.
                 float2 cell = floor(st);
                 float3 albedo = YarnAt(cell, welt);
+                albedo = lerp(_TrimColor.rgb, albedo, smoothstep(0.40, 0.42, i.color.a));  // the border along the grass
                 float dist = distance(p, _WorldSpaceCameraPos);
                 float close = 1.0 - smoothstep(25.0, 90.0, dist);
                 albedo *= 1.0 + (FleeceHash3(float3(cell, 7.0)) - 0.5) * 0.10 * fade.x;
@@ -193,6 +251,7 @@ Shader "ShearSize/Sweater"
             ZWrite On
             ColorMask 0
             HLSLPROGRAM
+            #pragma multi_compile_local _ _FALLING
             #pragma vertex vertShadow
             #pragma fragment fragShadow
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
@@ -200,8 +259,12 @@ Shader "ShearSize/Sweater"
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
             float4 vertShadow(Attributes v) : SV_POSITION
             {
-                float3 wp = TransformObjectToWorld(v.positionOS.xyz);
-                float3 wn = TransformObjectToWorldNormal(v.normalOS);
+                float3 pos = v.positionOS.xyz, nrm = v.normalOS, tan = float3(0, 0, 1);
+                #ifdef _FALLING
+                Drape(pos, nrm, tan);
+                #endif
+                float3 wp = TransformObjectToWorld(pos);
+                float3 wn = TransformObjectToWorldNormal(nrm);
                 float4 cs = TransformWorldToHClip(ApplyShadowBias(wp, wn, _LightDirection));
                 #if UNITY_REVERSED_Z
                     cs.z = min(cs.z, UNITY_NEAR_CLIP_VALUE);

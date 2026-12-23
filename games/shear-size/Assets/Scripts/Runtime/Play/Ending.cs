@@ -46,7 +46,7 @@ namespace ShearSize.Play
         /// <summary>The view the orbit settles on, for screenshots.</summary>
         public static readonly Vector3 OverviewEye = OrbitEye(HeroAzimuth);
         public static readonly Vector3 OverviewAt = OrbitCentre;
-        const float PullTime = 6f, DropAt = 4.5f, DropTime = 2.6f, DropFrom = 95f, CardAt = 9.5f;
+        const float PullTime = 6f, DropAt = 4.3f, DropTime = 3.4f, DropFrom = 95f, Touch = 0.70f, StowAt = 1.2f, StowTime = 2.4f, CardAt = 9.5f;
 
         Transform sweater;
         ParticleSystem motes;
@@ -102,8 +102,7 @@ namespace ShearSize.Play
             Game.Tool.gameObject.SetActive(false);
             Game.Hud.gameObject.SetActive(false);
             sweater.gameObject.SetActive(toCard); // it is out of the picture until it comes down
-            sweater.position = Vector3.up * (toCard ? 0f : DropFrom);
-            Inside(!toCard); Game.Chutes.PutAway = toCard;
+            Hang(toCard ? 1f : 0f); Game.Chutes.PutAway = toCard;
             if (motes != null) { motes.gameObject.SetActive(true); motes.Play(); }
 
             // The camera rises on its way out by as much as it takes to clear the sheep.
@@ -127,8 +126,8 @@ namespace ShearSize.Play
             if (again == null)
             {
                 if (!show) return;
-                // Right of the part bar, clear of the offer tag below it; it hides with the rest of the HUD in menus.
-                again = Style.Button("NextSheep", Game.Hud.Safe, new Vector2(0, 1), new Vector2(16 + 200 + 10 + 60, -60 - 19), new Vector2(120, 38), "NEXT SHEEP", Style.Go, () => Game.OfferNextSheep(), 15);
+                // Docked to the part bar, in one row with it and as high, clear of the offer tag below; it hides with the rest of the HUD in menus.
+                again = Style.Button("NextSheep", Game.Hud.Safe, new Vector2(0, 1), new Vector2(16 + 200 + 6 + 58, -60 - 28), new Vector2(116, 56), "NEXT SHEEP", Style.Go, () => Game.OfferNextSheep(), 15);
             }
             if (again.gameObject.activeSelf != show) again.gameObject.SetActive(show);
         }
@@ -149,25 +148,31 @@ namespace ShearSize.Play
             if (warmed) Game.World.Sun.color = Color.Lerp(sunWas, Dusk(sunWas), p);
             Game.World.View.Focus(Game.Player.Feet);
 
-            // The sweater comes down and settles with a soft bounce; loose wool puffs out from under it.
+            // Before it comes the chutes go down into the fleece, or they would stick through the knit.
+            if (!Game.Chutes.PutAway) { float s = Mathf.Clamp01((t - StowAt) / StowTime); if (s >= 1f) Game.Chutes.PutAway = true; else Game.Chutes.Sink = s; }
+            // The sweater comes down hanging in folds, touches along the spine and opens out down the sides; loose wool puffs out from under it.
             float d = Mathf.Clamp01((t - DropAt) / DropTime);
             if (t >= DropAt && !sweater.gameObject.activeSelf) sweater.gameObject.SetActive(true);
-            float fall = 1f - d * d;
-            float settle = d >= 1f ? 0f : Mathf.Sin(d * Mathf.PI * 3f) * (1f - d) * 0.6f * d;
-            sweater.position = Vector3.up * (DropFrom * fall + settle);
+            if (!landed) Hang(d);
             if (d >= 1f && !landed)
             {
-                landed = true; Inside(false); Game.Chutes.PutAway = true;
+                landed = true; Game.Chutes.PutAway = true;
                 Game.Sound.PlayPuff(); Haptics.Moment();
                 if (motes != null) motes.Emit(140);
             }
             if (t >= CardAt && !cardShown) { cardShown = true; Game.Sound.PlayShing(); ShowCard(); }
         }
 
-        /// <summary>While it is in the air one looks up into it, so its inside is drawn as well.</summary>
-        void Inside(bool drawn)
+        /// <summary>The sweater this far (0 to 1) into its drop; at 1 it is worn. The hanging is Sweater.shader's work, and while it is in the air its inside is drawn as well.</summary>
+        void Hang(float d)
         {
-            if (sweater.TryGetComponent<MeshRenderer>(out var r) && r.sharedMaterial != null && r.sharedMaterial.HasProperty("_Cull")) r.sharedMaterial.SetFloat("_Cull", drawn ? 0f : 2f);
+            bool air = d < 1f; float up = DropFrom * Mathf.Pow(1f - Mathf.Clamp01(d / Touch), 1.35f);
+            sweater.position = Vector3.up * (air ? up : 0f);
+            if (!sweater.TryGetComponent<MeshRenderer>(out var r) || r.sharedMaterial == null || !r.sharedMaterial.HasProperty("_Fall")) return;
+            var m = r.sharedMaterial;
+            if (air) m.EnableKeyword("_FALLING"); else m.DisableKeyword("_FALLING");
+            m.SetFloat("_Cull", air ? 0f : 2f);
+            m.SetVector("_Fall", new Vector4(up, Mathf.SmoothStep(0f, 1f, (d - 0.16f) / 0.80f), t, 0f));
         }
 
         /// <summary>
@@ -227,7 +232,7 @@ namespace ShearSize.Play
             warmed = false;
             if (motes != null && motes.gameObject.activeSelf) motes.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             Playing = false;
-            Inside(false);
+            Hang(1f);
             Wear();
             Game.Chutes.enabled = true;
             Game.Player.enabled = true;
@@ -244,7 +249,7 @@ namespace ShearSize.Play
         }
 
         /// <summary>The sweater sitting on the sheep: after a load, and for screenshots.</summary>
-        public void ShowSweater() { sweater.gameObject.SetActive(true); sweater.position = Vector3.zero; Wear(); }
+        public void ShowSweater() { sweater.gameObject.SetActive(true); Hang(1f); Wear(); }
 
         /// <summary>
         /// While she wears it, everyone walks on top of the knit; without it, on the fleece again.
@@ -277,10 +282,24 @@ namespace ShearSize.Play
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var shader = Resources.Load<Shader>("Shaders/Sweater");
             Material mat;
-            if (shader != null) { mat = new Material(shader); mat.name = "Sweater"; mat.hideFlags = HideFlags.DontSave; }
+            if (shader != null) { mat = new Material(shader); mat.name = "Sweater"; mat.hideFlags = HideFlags.DontSave; ShellMap(mesh, mat); }
             else mat = Resources.Load<Material>("Materials/Prop");
             go.AddComponent<MeshRenderer>().sharedMaterial = mat;
             return go.transform;
+        }
+
+        /// <summary>The height of the worn shell, metre by metre, for the shader that hangs it in the air: the model is a height field on whole metres.</summary>
+        static void ShellMap(Mesh mesh, Material mat)
+        {
+            var v = mesh.vertices; var c = mesh.colors32; var b = mesh.bounds;
+            int x0 = Mathf.FloorToInt(b.min.x) - 1, z0 = Mathf.FloorToInt(b.min.z) - 1, w = Mathf.CeilToInt(b.max.x) + 2 - x0, h = Mathf.CeilToInt(b.max.z) + 2 - z0;
+            var half = new ushort[w * h]; ushort none = Mathf.FloatToHalf(-0.9f);
+            for (int i = 0; i < half.Length; i++) half[i] = none;
+            for (int i = 0; i < v.Length; i++)
+                if (c[i].b < 128) half[(Mathf.RoundToInt(v[i].z) - z0) * w + Mathf.RoundToInt(v[i].x) - x0] = Mathf.FloatToHalf(v[i].y); // not the rolled welts
+            var tex = new Texture2D(w, h, TextureFormat.RHalf, false, true) { name = "SweaterShell", hideFlags = HideFlags.DontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            tex.SetPixelData(half, 0); tex.Apply(false, true);
+            mat.SetTexture("_Shell", tex); mat.SetVector("_ShellMap", new Vector4(x0, z0, 1f / w, 1f / h));
         }
 
         /// <summary>
@@ -315,6 +334,8 @@ namespace ShearSize.Play
             mesh.vertices = pos; mesh.normals = nrm; mesh.tangents = tan; mesh.uv = uv; mesh.colors32 = col;
             mesh.SetTriangles(idx, 0);
             mesh.RecalculateBounds();
+            var box = mesh.bounds; box.Encapsulate(new Vector3(box.center.x, -50f, 0f)); // hanging in the air its sides come lower
+            mesh.bounds = box;
             return mesh;
         }
 

@@ -100,7 +100,7 @@ namespace ShearSize.Tests
             s.MarkAllShorn();
             for (int i = 0; i < 300 && !game.Ending.Playing; i++) yield return null;
             Assert.IsTrue(game.Ending.Playing);
-            for (int f = 1, n = 1; f < 600 && n <= 10; f++) { yield return null; if (f % 35 == 0) Picture($"29-ending-{n++}"); }
+            for (int f = 1, n = 1; f < 600 && n <= 10; f++) { yield return null; if (f % 35 == 0) Picture($"29-ending-{n++}"); if (f >= 135 && f <= 235 && f % 10 == 0) Picture($"29-ending-drop-{f}"); }
             Assert.IsTrue(game.Ending.CardUp); Assert.IsTrue(game.Chutes.PutAway, "no chute sticks out of the sweater"); Picture("29-ending-card");
             game.Ending.KeepLooking(); for (int i = 0; i < 45; i++) yield return null;
             Picture("29-ending-after");
