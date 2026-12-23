@@ -37,6 +37,7 @@ namespace ShearSize.Tests
         public void TheMenAreInTheFirstView()
         {
             var from = new Vector2(WorldBuilder.StartFeet.x, WorldBuilder.StartFeet.z);
+            Assert.AreEqual(BodyParts.Part.LeftHoof, BodyParts.Nearest(from.x, from.y), "the shorn bar opens on the hoof, the first thing to shear");
             foreach (var man in new[] { WoolYard.Forker(1f), WoolYard.Idle, WoolYard.Door })
             {
                 Assert.Less(Mathf.Abs(Mathf.DeltaAngle(WorldBuilder.StartYaw, Farmhand.Bearing(man - from))), 20f, "to one side"); Assert.Less((man - from).magnitude, 13f, "too far off");

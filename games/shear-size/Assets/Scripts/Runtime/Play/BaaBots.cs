@@ -477,12 +477,12 @@ namespace ShearSize.Play
             return Clear(cam.transform.position, at + Vector3.up * 1.2f);
         }
 
-        /// <summary>Most of it is behind the hand, the tool or a panel, as last marked (a vehicle only while a bot is new).</summary>
+        /// <summary>A good part of it is behind the hand, the tool or a panel, as last marked (a vehicle only while a bot is new).</summary>
         bool Behind(Transform bot)
         {
             if (!Cover.Fits(1.5f)) return false;
             long start = Clock();
-            Cover.Look(Player.Camera); bool behind = Covered(bot.position, bot.right, bot.up, bot.forward) > 0.6f;
+            Cover.Look(Player.Camera); bool behind = Covered(bot.position, bot.right, bot.up, bot.forward) > 0.35f;
             Sighting += Clock() - start;
             return behind;
         }

@@ -81,12 +81,12 @@ namespace ShearSize.World
             return a;
         }
 
-        /// <summary>The part at a point, or the closest one within `maxRadius` metres (rings of 1, 2, 4... m).</summary>
+        /// <summary>The part at a point, or the closest one within `maxRadius` metres (rings a fifth wider each, so it is the closest one that is found).</summary>
         public static Part Nearest(float x, float z, float maxRadius = 64f)
         {
             var p = PartAt(x, z);
             if (p != Part.None) return p;
-            for (float r = 1f; r <= maxRadius; r *= 2f)
+            for (float r = 1f; r <= maxRadius; r *= 1.2f)
                 for (int d = 0; d < Around.Length; d++)
                 {
                     p = PartAt(x + r * Around[d].x, z + r * Around[d].y);
