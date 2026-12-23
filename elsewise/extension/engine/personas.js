@@ -69,6 +69,53 @@ export const ALT_SELF = {
   exclusiveGroups: [['housing-move', 'housing-own']],
 };
 
+/**
+ * Judge set v2 knob (research, off in the app): one household frame. v2's
+ * judges know how decoy tools work; they rebuild one life from the owner's
+ * searches and set aside whole clusters that need a second one (Fable
+ * post-mortem 7, 2026-12-23, user A and B, 30 answers): life-event
+ * storylines 91% flagged, two unrelated professions 94% (3% where only one
+ * profession showed), home-, yard- and pet-bound interests 92%, gear hobbies
+ * 71-100%, while interests that live on sites, titles, software and services
+ * were rarely caught. Cutting storylines and spare jobs from saved fakes let
+ * one draw pass v2 but made v1 judges catch more (round 23 found the same:
+ * fewer storylines, easier to spot), so with 'on' the storylines are replaced,
+ * not cut: the account holds one job (as WORK.oneJob), storylines come only
+ * from `arcs` (ones any household lives: a car, a trip, retirement, gifts for
+ * family, a friend's wedding; arcs.json marks the gift and wedding ones
+ * oneFrame, so they exist only here), at most `arcsPerYear` a year, and
+ * interests are drawn by topics.json `needs` (`needs` weights; a topic with
+ * no `needs` weighs 1). The numbers are our assumption.
+ */
+export const ONE_FRAME = {
+  on: false,
+  arcs: ['car-buying', 'big-trip', 'retirement', 'gift-holidays', 'gift-birthday', 'friend-wedding'],
+  arcsPerYear: 3,
+  needs: { gear: 0.35, home: 0 },
+};
+
+/** A topic's draw weight under ONE_FRAME (1 when off). */
+export function frameWeight(t) {
+  if (!ONE_FRAME.on) return 1;
+  const w = ONE_FRAME.needs[t?.needs];
+  return w == null ? 1 : w;
+}
+
+// Weighted order without replacement (Efraimidis & Spirakis 2006): each item
+// draws u^(1/w) and the largest go first.
+function frameOrder(rng, list) {
+  return list
+    .map((t) => ({ t, k: Math.pow(Math.max(rng.next(), 1e-12), 1 / frameWeight(t)) }))
+    .sort((a, b) => b.k - a.k)
+    .map((x) => x.t);
+}
+
+// Storylines an account may live: all but the oneFrame ones, or ONE_FRAME's.
+function arcAllowed(a, now) {
+  if (ONE_FRAME.on) return ONE_FRAME.arcs.includes(a.id) && (!a.months || a.months.includes(new Date(now).getMonth() + 1));
+  return !a.oneFrame;
+}
+
 /** Groups an account's storylines rule out (ALT_SELF.exclusiveGroups). */
 export function ruledOutGroups(data, arcIds) {
   const have = new Set(arcIds.map((id) => data.arcs.find((a) => a.id === id)?.group).filter(Boolean));
@@ -104,7 +151,7 @@ export const WORK = { on: true, days: 0.6, perDay: [1, 3], atWork: 0.85, oneJob:
  * the install's job id so far (null at first); returns it.
  */
 export function oneJobFor(persona, data, held) {
-  if (!WORK.on || !WORK.oneJob || persona?.rhythm?.workStart == null) return held;
+  if (!WORK.on || !(WORK.oneJob || ONE_FRAME.on) || persona?.rhythm?.workStart == null) return held;
   const id = held || jobFor(persona, data)?.id || null;
   if (id) persona.jobId = id;
   return id;
@@ -439,7 +486,9 @@ export function topicTiers(topics, ownIds = []) {
  */
 export function threadTopic(data, rng, { userTopics = [], blocked = [], ageBand, avoid = [] } = {}) {
   const tiers = topicTiers(data.topics, userTopics);
-  const pool = data.topics.filter((t) => ['near', 'medium'].includes(tiers.get(t.id)) && eligible(t, ageBand) && !itemBlocked(t, blocked) && !avoid.includes(t.id));
+  // ONE_FRAME: no thread on a home-, yard- or pet-bound thing either (a mower
+  // says the account has a lawn); gear threads stay, threads are owned things.
+  const pool = data.topics.filter((t) => ['near', 'medium'].includes(tiers.get(t.id)) && eligible(t, ageBand) && !itemBlocked(t, blocked) && !avoid.includes(t.id) && (!ONE_FRAME.on || t.needs !== 'home'));
   const owned = pool.filter(ownedThing);
   const from = owned.length ? owned : pool;
   // THREAD_TOPICS.byTier (round 74 knob, research): the tier shares apply to
@@ -592,10 +641,10 @@ export function generatePersona(data, opts = {}) {
   };
 
   const blocked = opts.blocked || [];
-  const pool = data.topics.filter((t) => eligible(t, band.id) && !overlapsReal(t, opts.avoidLabels) && !itemBlocked(t, blocked));
+  const pool = data.topics.filter((t) => eligible(t, band.id) && !overlapsReal(t, opts.avoidLabels) && !itemBlocked(t, blocked) && frameWeight(t) > 0);
   const tiers = topicTiers(data.topics, opts.userTopics || []);
   const byTier = { near: [], medium: [], far: [] };
-  for (const t of rng.shuffle(pool)) byTier[tiers.get(t.id)]?.push(t);
+  for (const t of ONE_FRAME.on ? frameOrder(rng, pool) : rng.shuffle(pool)) byTier[tiers.get(t.id)]?.push(t);
   const nInterests = Math.min(pool.length - (pool.filter((t) => tiers.get(t.id) === 'own').length), rng.int(...(CONCENTRATE.on ? CONCENTRATE.interests : ALT_SELF.interests)));
   const want = { near: Math.round(nInterests * ALT_SELF.tierShare.near), far: nInterests >= 6 ? Math.max(1, Math.round(nInterests * ALT_SELF.tierShare.far)) : 0 };
   want.medium = nInterests - want.near - want.far;
@@ -674,7 +723,7 @@ export function maybeStartArc(persona, data, { now, rng, blocked = [], avoidLabe
     persona.nextArcAt = now + rng.int(7, 21) * DAY;
     return false;
   }
-  if (!force && usedArcIds.length >= ALT_SELF.arcsPerYear) {
+  if (!force && usedArcIds.length >= (ONE_FRAME.on ? ONE_FRAME.arcsPerYear : ALT_SELF.arcsPerYear)) {
     persona.nextArcAt = now + rng.int(14, 45) * DAY;
     return false;
   }
@@ -693,7 +742,8 @@ export function maybeStartArc(persona, data, { now, rng, blocked = [], avoidLabe
       !persona.pastArcs.includes(a.id) &&
       !overlapsReal(a, avoidLabels) &&
       !itemBlocked(a, blocked) &&
-      (!a.moveRange || a.moveRange === ALT_SELF.moveRange),
+      (!a.moveRange || a.moveRange === ALT_SELF.moveRange) &&
+      arcAllowed(a, now),
   );
   if (!pool.length) return false;
   const arc = rng.weighted(pool);
@@ -727,6 +777,7 @@ function arcSlots(persona, data, rng, now) {
     state: rng.pick(s.state),
     thisYear: String(year),
     nextYear: String(year + 1),
+    ...(ONE_FRAME.on && s.gift_for ? { gift_for: rng.pick(s.gift_for) } : {}),
   };
 }
 
@@ -822,7 +873,7 @@ export function evolvePersona(persona, data, { now, rng, blocked = [], avoidLabe
     persona.lastMonthlyAt = now;
     const have = new Set(persona.interests.map((i) => i.topicId));
     const pool = data.topics.filter(
-      (t) => !have.has(t.id) && eligible(t, persona.ageBand) && !overlapsReal(t, avoidLabels) && !itemBlocked(t, blocked),
+      (t) => !have.has(t.id) && eligible(t, persona.ageBand) && !overlapsReal(t, avoidLabels) && !itemBlocked(t, blocked) && frameWeight(t) > 0,
     );
     if (persona.interests.length > 5 && rng.chance(0.5)) {
       const lowest = [...persona.interests].sort((a, b) => a.weight - b.weight)[0];
@@ -834,7 +885,8 @@ export function evolvePersona(persona, data, { now, rng, blocked = [], avoidLabe
       const parents = persona.interests.map((i) => data.topics.find((t) => t.id === i.topicId)).filter(Boolean);
       const own = userTopics;
       const linked = pool.filter((t) => !own.includes(t.id) && parents.some((p) => shares(p, t)));
-      const t = rng.pick(linked.length ? linked : pool.filter((x) => !own.includes(x.id)).length ? pool.filter((x) => !own.includes(x.id)) : pool);
+      const from = linked.length ? linked : pool.filter((x) => !own.includes(x.id)).length ? pool.filter((x) => !own.includes(x.id)) : pool;
+      const t = ONE_FRAME.on ? rng.weighted(from, frameWeight) : rng.pick(from);
       const parent = parents.find((p) => shares(p, t));
       persona.interests.push({ topicId: t.id, weight: 0.08, tier: 'grown', startAt: now, from: parent?.id || null });
       events.push(`${persona.name} picked up a new interest: ${t.label.toLowerCase()}`);

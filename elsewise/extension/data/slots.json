@@ -6,5 +6,6 @@
   "job_title": ["data analyst", "nurse", "project manager", "electrician", "teacher", "ux designer", "accountant", "web developer", "dental hygienist", "sales manager"],
   "degree": ["mba", "nursing degree", "masters in education", "computer science degree", "accounting degree"],
   "state": ["Texas", "Ohio", "Colorado", "Florida", "Georgia", "Michigan", "Arizona", "Oregon", "Tennessee", "North Carolina"],
-  "year": ["{thisYear}", "{nextYear}"]
+  "year": ["{thisYear}", "{nextYear}"],
+  "gift_for": ["mom", "dad", "sister", "brother", "grandma", "grandpa", "coworker", "best friend", "nephew", "niece"]
 }

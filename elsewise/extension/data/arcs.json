@@ -824,6 +824,182 @@
      ]
     }
    }
+  },
+  {
+   "id": "gift-holidays",
+   "oneFrame": true,
+   "months": [
+    11,
+    12
+   ],
+   "label": "Holiday gifts for {gift_for}",
+   "adLabels": [
+    "gifts & occasions",
+    "holiday shopping",
+    "shopping"
+   ],
+   "ages": [
+    "18-24",
+    "25-34",
+    "35-44",
+    "45-54",
+    "55-64",
+    "65+"
+   ],
+   "weight": 1.0,
+   "stages": {
+    "broad": {
+     "days": [
+      4,
+      9
+     ],
+     "queries": [
+      "gift ideas for {gift_for}",
+      "christmas gift ideas {thisYear}",
+      "best gifts {thisYear}",
+      "unique gifts under 50",
+      "gift guide {thisYear}"
+     ]
+    },
+    "narrow": {
+     "days": [
+      5,
+      12
+     ],
+     "queries": [
+      "gifts for {gift_for} who has everything",
+      "personalized gifts",
+      "experience gift ideas",
+      "gift basket ideas",
+      "last minute gift ideas"
+     ]
+    },
+    "decision": {
+     "days": [
+      3,
+      7
+     ],
+     "queries": [
+      "christmas shipping deadline {thisYear}",
+      "gift wrapping near me",
+      "gift receipt",
+      "holiday return policy",
+      "store hours christmas eve"
+     ]
+    }
+   }
+  },
+  {
+   "id": "gift-birthday",
+   "oneFrame": true,
+   "label": "A birthday gift for {gift_for}",
+   "adLabels": [
+    "gifts & occasions",
+    "shopping"
+   ],
+   "ages": [
+    "18-24",
+    "25-34",
+    "35-44",
+    "45-54",
+    "55-64",
+    "65+"
+   ],
+   "weight": 0.9,
+   "stages": {
+    "broad": {
+     "days": [
+      3,
+      7
+     ],
+     "queries": [
+      "birthday gift ideas for {gift_for}",
+      "birthday gifts under 50",
+      "gift ideas {thisYear}",
+      "what to get {gift_for} for birthday"
+     ]
+    },
+    "narrow": {
+     "days": [
+      3,
+      9
+     ],
+     "queries": [
+      "birthday experience gifts",
+      "personalized birthday gift",
+      "birthday flowers delivery",
+      "birthday dinner ideas"
+     ]
+    },
+    "decision": {
+     "days": [
+      2,
+      5
+     ],
+     "queries": [
+      "same day delivery gifts",
+      "birthday card message",
+      "gift wrap ideas",
+      "e gift card"
+     ]
+    }
+   }
+  },
+  {
+   "id": "friend-wedding",
+   "oneFrame": true,
+   "label": "Going to a friend's wedding",
+   "adLabels": [
+    "weddings",
+    "gifts & occasions",
+    "apparel",
+    "travel"
+   ],
+   "ages": [
+    "18-24",
+    "25-34",
+    "35-44",
+    "45-54"
+   ],
+   "weight": 0.8,
+   "stages": {
+    "broad": {
+     "days": [
+      5,
+      12
+     ],
+     "queries": [
+      "wedding guest dress code",
+      "what to wear to a wedding",
+      "how much to spend on a wedding gift",
+      "wedding registry search"
+     ]
+    },
+    "narrow": {
+     "days": [
+      5,
+      14
+     ],
+     "queries": [
+      "cocktail attire",
+      "wedding guest outfit ideas",
+      "hotels near the venue",
+      "wedding gift ideas not on registry"
+     ]
+    },
+    "decision": {
+     "days": [
+      3,
+      8
+     ],
+     "queries": [
+      "wedding card message",
+      "rsvp plus one etiquette",
+      "dry cleaner near me",
+      "wedding toast tips"
+     ]
+    }
+   }
   }
  ]
 }

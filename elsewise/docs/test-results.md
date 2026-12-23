@@ -1180,3 +1180,19 @@ What changed: no Elsewise code. The same mixed histories as rounds 84 and 85 (th
   - Personas fit one life.
   - Fewer model codes.
   - Volume can never be fully hidden, because added searches always add volume.
+
+### Rounds 86-88 (2026-12-23, judge set v2 diagnostics on saved writes, no new model writes): timing, then one household
+What changed: no Elsewise code. Round 84's written fakes for user A, draws 7 and 9, rebuilt three ways and judged with v2. Rounds 87 and 88 were also judged with v1, on the same prompts as round 84's.
+
+| User A, draws 7 and 9 | v2 strict J | v2 analyst core / AUC | v1 strict J | v1 analyst core / AUC |
+|---|---|---|---|---|
+| shipped (round 84) | 0.87, 0.51 | 100% / 0.94, 80% / 1.00 | 0.12, -0.04 | 20% / 0.78, 20% / 0.56 |
+| round 86: oracle timing (both strict and both analyst views per draw, 8 judges) | 0.73-0.77, 0.47-0.60 | 80% / 0.75-0.78, 60-80% / 0.60-0.67 | not run | not run |
+| round 87: one household (storylines and every job but one taken out) | 0.77, 0.36 | 80% / 0.64, 60% / 0.76 | 0.81, 0.27 | 20% / 0.62, 40% / 0.86 |
+| round 88: one household, no threads | 0.88, **0.11** | 80% / 0.67, 60% / 0.72 | 0.81, -0.02 | 20% / 0.75, 60% / 0.83 |
+
+- Round 86 is an oracle, not something the app could do: every fake sitting was moved onto the owner's own active weeks and hours of that year. Strict J moved from 0.68 to 0.64 on average. When the fakes run is not what v2 decides on, as rounds 30 and 37 found for v1.
+- Round 87/88 removed lines from the saved fakes, so these years hold fewer fakes (65-71% of searches against 71%). On draw 9 the interest and work lines that were left were almost never flagged (9 of 118, 21 of 127). Without threads, v2's strict judge passed (J 0.11), the first v2 pass. Draw 7 did not move: its remaining interests are gear and home hobbies, which v2 caught anyway.
+- v1 judges caught more after the cut: draw 7's strict J rose from 0.12 to 0.81, the same direction as round 23 (fewer storylines, easier to spot). Storylines and jobs keep the stream lived-in for a judge that does not suspect a tool.
+- Judged: 8 (round 86) + 8 (rounds 87-88, v2) + 8 (rounds 87-88, v1). No judge was stopped by the safety filter.
+- Decision: timing is set aside. The one-household idea goes into a research knob (personas.js ONE_FRAME, register one-frame). It replaces storylines with household ones and does not just cut them. It also draws interests away from home and gear hobbies and keeps one job. Next it is judged on fresh writes with both judge sets.

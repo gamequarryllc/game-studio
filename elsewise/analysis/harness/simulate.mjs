@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeRng, hashString } from '../../extension/engine/rng.js';
-import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob, ACCOUNTS, leaveAccounts, takeAccounts, LASTING, leaveInterest, takeInterest, AFTER, oneJobFor, CONCENTRATE, OWN_ONCE, THREAD_TOPICS } from '../../extension/engine/personas.js';
+import { makeData, generatePersona, evolvePersona, isRetired, typingHabits, ALT_SELF, DRIFT, regionCities, accountArcIds, WORK, leaveJob, takeJob, ACCOUNTS, leaveAccounts, takeAccounts, LASTING, leaveInterest, takeInterest, AFTER, oneJobFor, CONCENTRATE, OWN_ONCE, THREAD_TOPICS, ONE_FRAME } from '../../extension/engine/personas.js';
 import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
 import { planDay, planSession, ownedThreads, FOCUS, HOUR_FIT, ARC, RETURNS, FLATTEN, THREADS, THREAD_SHAPE, styleHours } from '../../extension/engine/planner.js';
 import { countSitting } from '../../extension/engine/written.js';
@@ -139,6 +139,11 @@ if (args.after === 'on') AFTER.on = true;
 // --one-job on: research only (round 58, personas.js WORK.oneJob). Every
 // employed persona of an install holds the install's one job.
 if (args['one-job'] === 'on') WORK.oneJob = true;
+// --one-frame on: research only (judge set v2, personas.js ONE_FRAME). One
+// household: one job, storylines any household lives, interests by topics.json
+// needs. --one-frame-gear W sets the gear weight.
+if (args['one-frame'] === 'on') ONE_FRAME.on = true;
+if (args['one-frame-gear'] != null) ONE_FRAME.needs.gear = +args['one-frame-gear'];
 // --concentrate on: research only (round 59, personas.js CONCENTRATE). Fewer,
 // deeper fake themes: 2-3 interests a persona, no new ones month by month,
 // a third of interest sittings return to interests already sat on.

@@ -1,5 +1,5 @@
 {
-  "_about": "Everyday interests a persona can hold. 'adLabels' are words ad platforms tend to use for the same interest; they let measurement tell injected topics from real ones. 'ages' lists the age bands the interest is common in (empty = all). 'hours' is the part of the day people tend to read about it (Curious Rhythms, ICWSM 2024 found strong topic-by-hour patterns). Queries are kept short on purpose: real queries average about 2.8 words (Jansen, Booth and Spink 2009). 'areas' group topics that sit near each other: personas start next to the user's own topics and branch out through shared areas. 'keywords' are words a person's own searches use for the interest; only the extension, on your computer, compares them with your history to find your own topics (and so the topics next to them). 'iab' is the closest category in the IAB Tech Lab Content Taxonomy 3.1 (CC BY 3.0, github.com/InteractiveAdvertisingBureau/Taxonomies). The catalogue was widened from that public taxonomy (round 17) so personas can sit near any user's interests, not only the ones we happened to pick.",
+  "_about": "Everyday interests a persona can hold. 'adLabels' are words ad platforms tend to use for the same interest; they let measurement tell injected topics from real ones. 'ages' lists the age bands the interest is common in (empty = all). 'hours' is the part of the day people tend to read about it (Curious Rhythms, ICWSM 2024 found strong topic-by-hour patterns). Queries are kept short on purpose: real queries average about 2.8 words (Jansen, Booth and Spink 2009). 'areas' group topics that sit near each other: personas start next to the user's own topics and branch out through shared areas. 'keywords' are words a person's own searches use for the interest; only the extension, on your computer, compares them with your history to find your own topics (and so the topics next to them). 'iab' is the closest category in the IAB Tech Lab Content Taxonomy 3.1 (CC BY 3.0, github.com/InteractiveAdvertisingBureau/Taxonomies). The catalogue was widened from that public taxonomy (round 17) so personas can sit near any user's interests, not only the ones we happened to pick. 'needs' (judge set v2, used only with personas.js ONE_FRAME on): 'home' = the interest needs a home, yard, pet or child of one's own; 'gear' = it runs on buying equipment; absent = it lives on sites, titles, software and services.",
   "topics": [
     {
       "id": "cycling",
@@ -39,7 +39,8 @@
         "strava",
         "peloton"
       ],
-      "iab": "492"
+      "iab": "492",
+      "needs": "gear"
     },
     {
       "id": "home-cooking",
@@ -142,7 +143,8 @@
         "lure",
         "bass"
       ],
-      "iab": "511"
+      "iab": "511",
+      "needs": "gear"
     },
     {
       "id": "gardening",
@@ -178,7 +180,8 @@
         "tomato",
         "seeds"
       ],
-      "iab": "275"
+      "iab": "275",
+      "needs": "home"
     },
     {
       "id": "pc-gaming",
@@ -286,7 +289,8 @@
         "drywall",
         "diy"
       ],
-      "iab": "280"
+      "iab": "280",
+      "needs": "home"
     },
     {
       "id": "coffee",
@@ -320,7 +324,8 @@
         "coffee",
         "espresso"
       ],
-      "iab": "222"
+      "iab": "222",
+      "needs": "gear"
     },
     {
       "id": "birdwatching",
@@ -446,7 +451,8 @@
       "keywords": [
         "golf"
       ],
-      "iab": "512"
+      "iab": "512",
+      "needs": "gear"
     },
     {
       "id": "photography",
@@ -482,7 +488,8 @@
         "lens",
         "photography"
       ],
-      "iab": "255"
+      "iab": "255",
+      "needs": "gear"
     },
     {
       "id": "board-games",
@@ -513,7 +520,8 @@
         "board game",
         "catan"
       ],
-      "iab": "270"
+      "iab": "270",
+      "needs": "gear"
     },
     {
       "id": "knitting",
@@ -547,7 +555,8 @@
         "yarn",
         "crochet"
       ],
-      "iab": "253"
+      "iab": "253",
+      "needs": "gear"
     },
     {
       "id": "camping",
@@ -582,7 +591,8 @@
         "tent",
         "campground"
       ],
-      "iab": "677"
+      "iab": "677",
+      "needs": "gear"
     },
     {
       "id": "classic-cars",
@@ -613,7 +623,8 @@
         "mustang",
         "classic car"
       ],
-      "iab": "19"
+      "iab": "19",
+      "needs": "gear"
     },
     {
       "id": "personal-finance",
@@ -750,7 +761,8 @@
         "thermostat",
         "home assistant"
       ],
-      "iab": "277"
+      "iab": "277",
+      "needs": "home"
     },
     {
       "id": "baking",
@@ -812,7 +824,8 @@
         "aquarium",
         "fish tank"
       ],
-      "iab": "426"
+      "iab": "426",
+      "needs": "home"
     },
     {
       "id": "true-crime",
@@ -934,7 +947,8 @@
         "woodworking",
         "table saw"
       ],
-      "iab": "257"
+      "iab": "257",
+      "needs": "gear"
     },
     {
       "id": "anime",
@@ -1031,7 +1045,8 @@
         "bbq",
         "smoker"
       ],
-      "iab": "215"
+      "iab": "215",
+      "needs": "gear"
     },
     {
       "id": "genealogy",
@@ -1189,7 +1204,8 @@
         "esim",
         "ios"
       ],
-      "iab": "635"
+      "iab": "635",
+      "needs": "gear"
     },
     {
       "id": "ai-tools",
@@ -1276,7 +1292,8 @@
         "resin",
         "stl"
       ],
-      "iab": "603"
+      "iab": "603",
+      "needs": "gear"
     },
     {
       "id": "tech-careers",
@@ -1366,7 +1383,8 @@
         "model 3",
         "model y"
       ],
-      "iab": "22"
+      "iab": "22",
+      "needs": "gear"
     },
     {
       "id": "hiking",
@@ -1445,7 +1463,8 @@
         "amp",
         "ukulele"
       ],
-      "iab": "243"
+      "iab": "243",
+      "needs": "gear"
     },
     {
       "id": "motorcycles",
@@ -1488,7 +1507,8 @@
         "ducati",
         "dirt bike"
       ],
-      "iab": "27"
+      "iab": "27",
+      "needs": "gear"
     },
     {
       "id": "formula-1",
@@ -1804,7 +1824,8 @@
         "part 107",
         "quadcopter"
       ],
-      "iab": "632"
+      "iab": "632",
+      "needs": "gear"
     },
     {
       "id": "cybersecurity",
@@ -1887,7 +1908,8 @@
         "ultrabook",
         "zenbook"
       ],
-      "iab": "630"
+      "iab": "630",
+      "needs": "gear"
     },
     {
       "id": "wearables",
@@ -1924,7 +1946,8 @@
         "smartwatch",
         "whoop"
       ],
-      "iab": "637"
+      "iab": "637",
+      "needs": "gear"
     },
     {
       "id": "home-theater",
@@ -1963,7 +1986,8 @@
         "av receiver",
         "sonos"
       ],
-      "iab": "634"
+      "iab": "634",
+      "needs": "home"
     },
     {
       "id": "virtual-reality",
@@ -1998,7 +2022,8 @@
         "steamvr",
         "beat saber"
       ],
-      "iab": "639"
+      "iab": "639",
+      "needs": "gear"
     },
     {
       "id": "tablets-ereaders",
@@ -2036,7 +2061,8 @@
         "e-reader",
         "boox"
       ],
-      "iab": "636"
+      "iab": "636",
+      "needs": "gear"
     },
     {
       "id": "rc-cars",
@@ -2072,7 +2098,8 @@
         "rc car",
         "rc crawler"
       ],
-      "iab": "245"
+      "iab": "245",
+      "needs": "gear"
     },
     {
       "id": "startups",
@@ -2183,7 +2210,8 @@
         "microcontroller",
         "soldering"
       ],
-      "iab": "638"
+      "iab": "638",
+      "needs": "gear"
     },
     {
       "id": "interior-design",
@@ -2220,7 +2248,8 @@
         "wayfair",
         "west elm"
       ],
-      "iab": "283"
+      "iab": "283",
+      "needs": "home"
     },
     {
       "id": "lawn-care",
@@ -2257,7 +2286,8 @@
         "sprinkler",
         "landscaping"
       ],
-      "iab": "284"
+      "iab": "284",
+      "needs": "home"
     },
     {
       "id": "home-appliances",
@@ -2292,7 +2322,8 @@
         "roomba",
         "dyson"
       ],
-      "iab": "278"
+      "iab": "278",
+      "needs": "home"
     },
     {
       "id": "home-security",
@@ -2329,7 +2360,8 @@
         "wyze",
         "alarm system"
       ],
-      "iab": "281"
+      "iab": "281",
+      "needs": "home"
     },
     {
       "id": "hosting",
@@ -2400,7 +2432,8 @@
         "landlord",
         "sublet"
       ],
-      "iab": "452"
+      "iab": "452",
+      "needs": "home"
     },
     {
       "id": "world-cuisines",
@@ -2624,7 +2657,8 @@
         "powerlifting",
         "bench press"
       ],
-      "iab": "544"
+      "iab": "544",
+      "needs": "gear"
     },
     {
       "id": "swimming",
@@ -2886,7 +2920,8 @@
         "slopes",
         "lift ticket"
       ],
-      "iab": "531"
+      "iab": "531",
+      "needs": "gear"
     },
     {
       "id": "martial-arts",
@@ -2994,7 +3029,8 @@
         "marina",
         "regatta"
       ],
-      "iab": "530"
+      "iab": "530",
+      "needs": "gear"
     },
     {
       "id": "paddling",
@@ -3032,7 +3068,8 @@
         "paddleboard",
         "dry bag"
       ],
-      "iab": "159"
+      "iab": "159",
+      "needs": "gear"
     },
     {
       "id": "rock-music",
@@ -3398,7 +3435,8 @@
         "potty training",
         "preschool"
       ],
-      "iab": "192"
+      "iab": "192",
+      "needs": "home"
     },
     {
       "id": "cats",
@@ -3436,7 +3474,8 @@
         "catnip",
         "cat tree"
       ],
-      "iab": "424"
+      "iab": "424",
+      "needs": "home"
     },
     {
       "id": "dogs",
@@ -3475,7 +3514,8 @@
         "groomer",
         "dog park"
       ],
-      "iab": "425"
+      "iab": "425",
+      "needs": "home"
     },
     {
       "id": "astronomy",
@@ -3512,7 +3552,8 @@
         "nasa",
         "nebula"
       ],
-      "iab": "472"
+      "iab": "472",
+      "needs": "gear"
     },
     {
       "id": "antiques",
@@ -3549,7 +3590,8 @@
         "vintage furniture",
         "flea market"
       ],
-      "iab": "240"
+      "iab": "240",
+      "needs": "gear"
     },
     {
       "id": "coins-stamps",
@@ -3586,7 +3628,8 @@
         "apmex",
         "silver eagle"
       ],
-      "iab": "263"
+      "iab": "263",
+      "needs": "gear"
     },
     {
       "id": "painting",
@@ -3624,7 +3667,8 @@
         "oil paint",
         "easel"
       ],
-      "iab": "254"
+      "iab": "254",
+      "needs": "gear"
     },
     {
       "id": "drawing",
@@ -3659,7 +3703,8 @@
         "copic",
         "sketchbook"
       ],
-      "iab": "251"
+      "iab": "251",
+      "needs": "gear"
     },
     {
       "id": "jewelry-making",
@@ -3697,7 +3742,8 @@
         "silversmith",
         "jump rings"
       ],
-      "iab": "252"
+      "iab": "252",
+      "needs": "gear"
     },
     {
       "id": "candle-making",
@@ -3735,7 +3781,8 @@
         "soap making",
         "fragrance oil"
       ],
-      "iab": "250"
+      "iab": "250",
+      "needs": "gear"
     },
     {
       "id": "sewing",
@@ -3772,7 +3819,8 @@
         "sewing pattern",
         "quilting"
       ],
-      "iab": "253"
+      "iab": "253",
+      "needs": "gear"
     },
     {
       "id": "trading-cards",
@@ -3808,7 +3856,8 @@
         "booster box",
         "yugioh"
       ],
-      "iab": "271"
+      "iab": "271",
+      "needs": "gear"
     },
     {
       "id": "tabletop-rpg",
@@ -4059,7 +4108,8 @@
         "dunks",
         "goat app"
       ],
-      "iab": "595"
+      "iab": "595",
+      "needs": "gear"
     },
     {
       "id": "tattoos",
@@ -4471,7 +4521,8 @@
         "alternator",
         "check engine"
       ],
-      "iab": "34"
+      "iab": "34",
+      "needs": "gear"
     },
     {
       "id": "car-culture",
@@ -4543,7 +4594,8 @@
         "aventon",
         "rad power"
       ],
-      "iab": "29"
+      "iab": "29",
+      "needs": "gear"
     },
     {
       "id": "sustainable-home",
@@ -4580,7 +4632,8 @@
         "rain barrel",
         "solar panels"
       ],
-      "iab": "467"
+      "iab": "467",
+      "needs": "home"
     }
   ]
 }

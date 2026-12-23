@@ -14,7 +14,7 @@ import { ADDRESS_BAR, chooseEntry, defaultMatches, engineForUrl } from '../engin
 import { cleanHistory, measureUserStyle, accountSiteVisits } from './history.js';
 import { makeRng, randomSeed } from '../engine/rng.js';
 import { MODEL, sampleDwellSeconds, scrollPlan, sampleSerpClicks } from '../engine/behavior.js';
-import { generatePersona, evolvePersona, isRetired, describePersona, typingHabits, regionCities, accountArcIds, leaveJob, takeJob, leaveInterest, takeInterest, ACCOUNTS, leaveAccounts, takeAccounts, accountHosts, accountHostOf, ownAccountHosts, noteAccountVisit } from '../engine/personas.js';
+import { generatePersona, evolvePersona, isRetired, describePersona, typingHabits, regionCities, accountArcIds, leaveJob, takeJob, oneJobFor, leaveInterest, takeInterest, ACCOUNTS, leaveAccounts, takeAccounts, accountHosts, accountHostOf, ownAccountHosts, noteAccountVisit } from '../engine/personas.js';
 import { samplePace, pointerHabits, readingPointerPlan } from '../engine/humanInput.js';
 import { SUGGEST, suggestPrefix, pickSuggestion, readSuggestionsInPage } from '../engine/suggest.js';
 import { dailyBudget, drawDay, sessionChance, noiseWeek } from '../engine/volume.js';
@@ -165,6 +165,7 @@ async function maintainPersonas(settings, data, now) {
         replacement: (s.retired?.length || 0) > 0, // OWN_ONCE (round 60, off): only install-time personas open on the user's topics
       });
       takeJob(p, (s.freedJobs ||= []));
+      s.installJob = oneJobFor(p, data, s.installJob || null); // round 58 / ONE_FRAME (both off): one job per account
       takeInterest(p, data, (s.freedInterests ||= []), { now, blocked, avoidLabels, userTopics });
       if (ACCOUNTS.on) takeAccounts(p, (s.freedAccounts ||= []));
       s.personas.push(p);

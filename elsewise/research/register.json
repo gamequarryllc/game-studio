@@ -3234,6 +3234,54 @@
         }
       ],
       "added": "2026-12-22"
+    },
+    {
+      "id": "one-frame",
+      "area": "Personas",
+      "finding": "Judge set v2's informed judges rebuild one life from the owner's own searches and set aside whole topic clusters that need a second one. In their first 30 answers (shipped setup and an old baseline, docs/test-results.md 'Judge set v2, first run'), strict judges flagged 91% of life-event storyline lines, 94% of work lines when two unrelated professions shared a page (3% where only one showed), 92% of interests bound to a home, yard or pet, and 71-100% of gear hobbies, against far fewer for interests that live on sites, titles, software and services. Cutting storylines and spare jobs from saved fakes let one draw pass v2 strict judges, but v1 judges then caught more of the same draws, as round 23 found (fewer storylines, easier to spot). US multiple jobholders are 5.4% of the employed (BLS 2025), so one person rarely works in two fields.",
+      "ourValue": "Research knob, off in the app (personas.js ONE_FRAME; simulate --one-frame on): the account holds one job (as WORK.oneJob); storylines come only from ones any household lives (buying a car, a trip, retirement by age, and three added for this knob and marked oneFrame in arcs.json: holiday gifts for a family member in November and December, a birthday gift, going to a friend's wedding), at most 3 a year; interests and new monthly interests are drawn by topics.json 'needs': home-bound 0 (never), gear 0.35, the rest 1, with the weighted order of Efraimidis and Spirakis (2006); no thread on a home-bound thing. The weights, the storyline list and the yearly cap are ours. Off, the simulator's years are byte-identical to the shipped setup's.",
+      "kind": "assumption",
+      "sources": [
+        {
+          "cite": "Fable post-mortem 7 of judge set v2's first 30 answers, 2026-12-23 (aggregate, docs/test-results.md)"
+        },
+        {
+          "cite": "U.S. Bureau of Labor Statistics (2025). Multiple jobholders, Current Population Survey annual averages.",
+          "url": "https://www.bls.gov/cps/cpsaat36.htm"
+        },
+        {
+          "cite": "Efraimidis, P. S. & Spirakis, P. G. (2006). Weighted random sampling with a reservoir. Information Processing Letters 97(5), 181-185.",
+          "url": "https://doi.org/10.1016/j.ipl.2005.11.003"
+        }
+      ],
+      "verified": "Not judged yet. The knob's effect on fresh writes (v1 and v2 judges, user A first) is the next round.",
+      "usedIn": [
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "export const ONE_FRAME"
+        },
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "export function frameWeight"
+        },
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "function arcAllowed"
+        },
+        {
+          "file": "extension/data/arcs.json",
+          "symbol": "\"oneFrame\": true"
+        },
+        {
+          "file": "extension/data/topics.json",
+          "symbol": "\"needs\": \"gear\""
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--one-frame on"
+        }
+      ],
+      "added": "2026-12-23"
     }
   ]
 }
