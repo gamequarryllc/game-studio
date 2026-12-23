@@ -6,7 +6,7 @@ namespace ShearSize.World
 {
     /// <summary>
     /// Two graphics levels. High is the game as designed; Medium keeps older phones smooth with
-    /// fewer pixels, fewer edge samples, thinner grass and shorter shadows. The phone picks one
+    /// fewer pixels, fewer edge samples, thinner grass and simpler, shorter shadows. The phone picks one
     /// the first time; the player can change it in Settings.
     /// </summary>
     public static class Quality
@@ -43,6 +43,8 @@ namespace ShearSize.World
             urp.msaaSampleCount = Mathf.Min(high ? 4 : 2, step.Msaa);
             urp.renderScale = (high ? 0.9f : 0.8f) * step.Scale;
             urp.shadowDistance = (high ? 110f : 80f) * step.Shadows;
+            // Two shadow steps for four on Medium: the sheep is drawn into each. The near one reaches 12 m, so what stands close stays crisp.
+            urp.shadowCascadeCount = high ? 4 : 2; urp.cascade2Split = 0.15f;
             if (PaceKeeper.Now != null) Application.targetFrameRate = PaceKeeper.Now.Target;
         }
     }
