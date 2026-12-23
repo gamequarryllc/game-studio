@@ -71,6 +71,27 @@ namespace ShearSize.Tests
                 Say($"== {name}: {full:F1} ms, {all.Count(r => r.isVisible)} of {all.Count} things in view");
                 foreach (var (kind, ms) in kinds.Select((g, k) => (g, full - Middle(without[k]))).OrderByDescending(x => x.Item2).Take(12))
                     Say($"   {ms,5:F1} ms  {kind.Key} ({kind.Count()})");
+                // The settings: what each one costs, turn about in the same way.
+                var urp = (UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
+                var seen = UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(world.Camera);
+                float far = urp.shadowDistance; bool post = seen.renderPostProcessing;
+                var knobs = new (string name, System.Action off, System.Action on)[]
+                {
+                    ("no shadows", () => urp.shadowDistance = 0f, () => urp.shadowDistance = far),
+                    ("shadows to 60 m", () => urp.shadowDistance = 60f, () => urp.shadowDistance = far),
+                    ("no post-processing", () => seen.renderPostProcessing = false, () => seen.renderPostProcessing = post),
+                };
+                foreach (var (knob, off, on) in knobs)
+                {
+                    var with = new List<double>(); var less = new List<double>();
+                    for (int turn = 0; turn < 6; turn++)
+                    {
+                        for (int i = 0; i < 4; i++) { double t = Draw(); if (i > 0) with.Add(t); }
+                        off(); for (int i = 0; i < 4; i++) { double t = Draw(); if (i > 0) less.Add(t); }
+                        on();
+                    }
+                    Say($"   {Middle(with) - Middle(less),5:F1} ms  saved by: {knob}");
+                }
                 Draw();
                 var old = RenderTexture.active; RenderTexture.active = rt;
                 var tex = new Texture2D(W, H, TextureFormat.RGB24, false); tex.ReadPixels(new Rect(0, 0, W, H), 0, 0); tex.Apply(); RenderTexture.active = old;
