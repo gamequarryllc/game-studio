@@ -18,6 +18,7 @@ namespace ShearSize.Play
     {
         public const float PatchRadius = 14f;
         const float Feeler = 0.6f; // looks this far ahead
+        const float CutEvery = 0.2f; // metres driven to each cut: a cut sends whole tiles to the graphics chip, too dear for every frame
 
         public GameState State;
         public WoolField Field;
@@ -38,6 +39,7 @@ namespace ShearSize.Play
             public Vector2 From;            // coming down: metres to the side of its landing place at the top of the drop
             public Vector2 Pos, Dir, Home;
             public Vector2 Anchor;          // where the player was when this patch was chosen
+            public float Uncut;            // metres driven since the last cut
             public float Turning, Idle;     // Idle: seconds since it last cut wool
             public bool Retried, Placed;    // Placed: the model has caught up with a hop
             public float Fresh;             // seconds left of its first minute, close in front of the player
@@ -274,6 +276,15 @@ namespace ShearSize.Play
             }
         }
 
+        /// <summary>Shears the strip it has driven over since the last cut.</summary>
+        void Cut(Bot b)
+        {
+            if (b.Uncut <= 0f) return;
+            double got = Field.StripeAnywhere(b.Pos - b.Dir * b.Uncut, b.Pos, Width, Bite);
+            b.Uncut = 0f;
+            if (got > 0) { State.Shorn += got; Deliver(got); b.Idle = 0f; b.Retried = false; b.Haul += got; }
+        }
+
         void Spray(Bot b, float dt)
         {
             if (spray == null) return;
@@ -363,7 +374,7 @@ namespace ShearSize.Play
         /// </summary>
         bool Settle(Bot bot, Vector2 player)
         {
-            bot.Anchor = player; bot.Idle = 0f; bot.Turning = 0f; bot.Retried = false;
+            bot.Anchor = player; bot.Idle = 0f; bot.Turning = 0f; bot.Uncut = 0f; bot.Retried = false;
             if (bot.Fresh > 0f && Ahead(bot, player)) return true;
             // Before the player's eyes if there is wool there, else anywhere round them.
             float yaw = Player.Yaw * Mathf.Deg2Rad;
@@ -476,7 +487,7 @@ namespace ShearSize.Play
                 else if (b.Idle > TryAnotherWay && !b.Retried)
                 {
                     b.Retried = true;
-                    if (Heading(b, b.Pos, b.Home, out var way)) { b.Dir = way; b.Turning = 0f; }
+                    if (Heading(b, b.Pos, b.Home, out var way)) { Cut(b); b.Dir = way; b.Turning = 0f; }
                 }
 
                 var ahead = b.Pos + b.Dir * Feeler;
@@ -490,13 +501,15 @@ namespace ShearSize.Play
                     b.Dir = Rotate(b.Dir, 120f * dt * Mathf.Deg2Rad);
                 }
                 else if (outOfPatch || bare)
+                {
+                    Cut(b);
                     b.Turning = 0.6f + (float)b.Rng.NextDouble() * 1.2f;
+                }
                 else
                 {
-                    var from = b.Pos;
-                    b.Pos += b.Dir * Speed * dt;
-                    double got = Field.StripeAnywhere(from, b.Pos, Width, Bite);
-                    if (got > 0) { State.Shorn += got; Deliver(got); b.Idle = 0f; b.Retried = false; b.Haul += got; Spray(b, dt); }
+                    b.Pos += b.Dir * Speed * dt; b.Uncut += Speed * dt;
+                    if (b.Uncut >= CutEvery) Cut(b);
+                    if (b.Idle < 0.9f) Spray(b, dt); // the slowest take 0.7 s from cut to cut
                 }
                 float ground = SheepShape.Skin(b.Pos.x, b.Pos.y) + Field.WoolDepthAnywhere(b.Pos.x, b.Pos.y);
                 ground += Breathing.Lift(b.Pos.x, ground, b.Pos.y); // rides on the breathing flank

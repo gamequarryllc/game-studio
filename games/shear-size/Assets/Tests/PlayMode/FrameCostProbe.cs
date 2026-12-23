@@ -32,7 +32,7 @@ namespace ShearSize.Tests
         {
             if (string.IsNullOrEmpty(Dir) || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("needs a screen and SHOTS_DIR");
             Time.captureDeltaTime = 1f / 60f; LogAssert.ignoreFailingMessages = true;
-            var path = Path.Combine(Application.temporaryCachePath, "cost.save"); File.Delete(path);
+            var path = Path.Combine(Application.temporaryCachePath, "cost-" + System.Diagnostics.Process.GetCurrentProcess().Id + ".save"); File.Delete(path);
             var world = WorldBuilder.Build(); var game = Game.Start(world);
             Haptics.Enabled = false; game.Input.Scripted = true;
             var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 }; world.Camera.targetTexture = rt;

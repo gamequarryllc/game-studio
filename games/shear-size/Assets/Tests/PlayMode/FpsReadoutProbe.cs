@@ -30,7 +30,7 @@ namespace ShearSize.Tests
             LogAssert.ignoreFailingMessages = true;
             fpsWas = PlayerPrefs.GetInt("set.fps", 0);
             FpsMeter.On = false;
-            path = Path.Combine(Application.temporaryCachePath, "helpers-probe.save");
+            path = Path.Combine(Application.temporaryCachePath, "helpers-probe-" + System.Diagnostics.Process.GetCurrentProcess().Id + ".save");
             File.Delete(path);
             world = WorldBuilder.Build();
             game = Game.Start(world);
