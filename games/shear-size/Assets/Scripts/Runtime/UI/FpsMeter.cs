@@ -6,7 +6,8 @@ namespace ShearSize.UI
 {
     /// <summary>
     /// A small frame-rate readout for device testing: average fps and ms over half a second,
-    /// plus the slowest frame in that window. Off by default; tap PAUSED in the pause menu to
+    /// plus the slowest frame in that window, and what the picture is drawn with, so that one
+    /// screenshot from a phone tells the whole story. Off by default; tap PAUSED in the pause menu to
     /// toggle it (kept in PlayerPrefs).
     /// </summary>
     public sealed class FpsMeter : MonoBehaviour
@@ -20,10 +21,18 @@ namespace ShearSize.UI
         public static FpsMeter Create(Hud hud)
         {
             var m = hud.gameObject.AddComponent<FpsMeter>();
-            m.text = Style.Text("Fps", hud.SafeFrame(hud.transform), 13, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -8), new Vector2(260, 18), Style.Cream);
+            m.text = Style.Text("Fps", hud.SafeFrame(hud.transform), 13, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -8), new Vector2(420, 36), Style.Cream);
             m.text.raycastTarget = false;
             m.text.gameObject.SetActive(On);
             return m;
+        }
+
+        static string Drawing()
+        {
+            var urp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            var pace = PaceKeeper.Now;
+            return $"{Quality.Current.ToString().ToUpperInvariant()}{(pace == null ? "" : $" -{pace.At}")}  SCALE {(urp == null ? 1f : urp.renderScale):0.00}  WOOL LAYERS {Wool.WoolView.NearLayers}"
+                + (pace == null || pace.Drawn < 0.1f ? "" : $"  GPU {pace.Drawn:0.0} MS");
         }
 
         void Update()
@@ -35,7 +44,7 @@ namespace ShearSize.UI
             acc += dt; frames++; if (dt > worst) worst = dt;
             if (acc < 0.5f) return;
             float ms = acc / frames * 1000f;
-            text.text = $"{1000f / ms:0} FPS  {ms:0.0} MS  WORST {worst * 1000f:0} MS  {Quality.Current.ToString().ToUpperInvariant()}";
+            text.text = $"{1000f / ms:0} FPS  {ms:0.0} MS  WORST {worst * 1000f:0} MS  CAP {Application.targetFrameRate}\n{Drawing()}";
             acc = 0f; frames = 0; worst = 0f;
         }
     }
