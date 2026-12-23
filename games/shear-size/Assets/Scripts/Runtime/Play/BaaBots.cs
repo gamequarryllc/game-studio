@@ -149,7 +149,7 @@ namespace ShearSize.Play
                 else
                 {
                     if (++frames > patience && spots.Count > 0) ray = Rays.Count; // the best so far will do
-                    if (frames > patience * 2 && spots.Count == 0 && stage == Stage.Looking) stage = Stage.None; // nothing in the picture will do: beside it, then, with the marker
+                    if (frames > (bought ? patience + 8 : patience * 2) && spots.Count == 0 && stage == Stage.Looking) stage = Stage.None; // nothing in the picture will do: beside it, then, with the marker
                     else do Step(seeker); while (stage < Stage.Found && Clock() < until);
                 }
             }
