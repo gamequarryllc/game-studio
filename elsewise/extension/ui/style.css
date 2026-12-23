@@ -308,3 +308,9 @@ ol.leave-steps li { counter-increment: lv; display: grid; grid-template-columns:
 ol.leave-steps li::before { content: counter(lv, decimal-leading-zero); grid-row: span 3; font-family: var(--mono); font-size: 12px; color: var(--ink3); padding-top: 3px; }
 ol.leave-steps li span { font-size: 14px; color: var(--ink2); line-height: 1.55; }
 ol.leave-steps li .btn { justify-self: start; margin-top: 4px; }
+
+/* popup: something needs the user */
+.pop-need { border: 1px solid var(--rule); border-left: 3px solid var(--signal); border-radius: 4px; background: var(--surface); padding: 8px 10px; margin: 6px 0 2px; }
+.pop-need .label { color: var(--signal-ink); }
+.pop-need .t { font-weight: 600; font-size: 14px; margin-top: 2px; }
+.pop-need .s { font-size: 12.5px; color: var(--ink2); line-height: 1.45; margin-top: 2px; }

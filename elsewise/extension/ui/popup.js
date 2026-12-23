@@ -3,7 +3,7 @@
 // next, why so quiet" in a glance; details live on the Overview.
 import { api } from '../runtime/api.js';
 import { DEFAULT_SETTINGS, emptyState, emptyMeasurement, localDate } from '../runtime/store.js';
-import { journey, planRows, countdown, tomorrowAt, pausedTitle } from './overview.js';
+import { journey, planRows, countdown, tomorrowAt, pausedTitle, attention, badgeItems } from './overview.js';
 
 const $ = (id) => document.getElementById(id);
 const clock = (ts) => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -56,6 +56,15 @@ async function render() {
   }
   $('title').textContent = title;
   $('what').textContent = what;
+
+  // Something only the user can fix: say it first, with a way to it.
+  const readers = await fetch(api.runtime.getURL('data/readers.json')).then((r) => r.json()).then((x) => x.readers || []).catch(() => []);
+  const need = badgeItems(attention({ state, measurement, readers, now }), state)[0];
+  $('need').style.display = need ? '' : 'none';
+  if (need) {
+    $('need-t').textContent = need.title;
+    $('need-s').textContent = need.id === 'app' ? 'Sessions only run while the browser is open until it is back. Run ./install.sh from the Elsewise folder.' : 'The noise keeps running. Sign in as usual so the weekly check can read it.';
+  }
 
   const c = state.counters?.date === localDate(now) ? state.counters : null;
   $('grid').replaceChildren(
