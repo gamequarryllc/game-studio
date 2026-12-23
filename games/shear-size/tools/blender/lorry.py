@@ -2,6 +2,11 @@
 hessian wool bales roped on the bed. Our own design, built here from curves and numbers.
 
 Run headless:  python3 lorry.py <out-dir>      writes Truck.bytes
+               python3 lorry.py --empty <out-dir>   TruckEmpty.bytes: the same lorry, nothing on its bed, near side let down
+               python3 lorry.py --big <out-dir>     TruckBig.bytes: the six-wheeler, a longer bed on two rear axles, empty
+The empty ones are for loading: SLOTS and BIG_SLOTS say where WoolBale.bytes (journey.py) goes on
+each bed. TruckBig keeps its cab at AT so that Lorry.shader needs no second set of numbers; stand
+the object BIG_SHIFT metres forward and its tail is where the short lorry's was.
 About 12,500 triangles: points are spent where a panel bends or an outline shows (the cab's
 corners, the wings, the tyres) and saved on what is flat or hidden.
 Local axes: x forward, y to the lorry's left, z up, in metres; the wheels stand on z = 0.
@@ -539,13 +544,27 @@ def wheel(b, x, y, dish, full=True, turn=0.0):
 
 # ---- chassis -----------------------------------------------------------------------------------
 FRONT, REAR = 1.70, -1.45
+# What changes with the length of the lorry: the chassis rail (middle, length), the rear axles, the
+# cross-members, the mud flap's two faces, the bed's cross bearers, its iron edge (middle, length)
+# and the rope hooks. LONG is the six-wheeler; main() swaps it in together with X0.
+SHORT = dict(rail=(-0.10, 4.75), rears=(REAR,), cross=(-2.35, -0.75, 0.15), flap=(-2.00, -1.995), bearers=(-0.22, -0.95, -1.88, -2.46),
+             edge=(-1.32, 2.40), hooks=(-0.45, -1.32, -2.05))
+LONG = dict(rail=(-0.84, 6.23), rears=(-1.92, -3.02), cross=(-3.85, -2.47, -1.30, -0.75, 0.15), flap=(-3.57, -3.565), bearers=(-0.22, -0.95, -1.70, -2.47, -3.25, -3.94),
+            edge=(-2.06, 3.88), hooks=(-0.45, -1.20, -1.95, -2.70, -3.50))
+BUILD = SHORT
+DROP = False                                               # the near (left) side let down, for loading from the stage
+BIG_X0 = -4.00
+BIG_SHIFT = 1.48                                           # -2.52 - BIG_X0
+SLOTS = ((-0.58, 0.03, 1.03, 0.03), (-1.34, -0.05, 1.03, -0.05), (-2.08, 0.06, 1.03, 0.06))      # bales: x, y, z of the base, yaw
+BIG_SLOTS = tuple((-0.58 - 0.75 * i, (0.03, -0.05, 0.06, -0.03, 0.04)[i], 1.03, (0.03, -0.05, 0.06, -0.02, 0.04)[i]) for i in range(5)) + \
+            tuple((-0.96 - 0.75 * i, (-0.04, 0.05, -0.02, 0.03)[i], 1.03 + 0.715, (-0.04, 0.03, 0.05, -0.03)[i]) for i in range(4))
 
 
 def chassis(b):
     iron = C(STEEL, IRON, 0.5)
     def side(s):
-        b.box((-0.10, 0.40, 0.655), (4.75, 0.065, 0.15), colour=C(BLACK, IRON, 0.5))
-        for x, half, z in ((FRONT, 0.42, 0.50), (REAR, 0.52, 0.53)):          # leaf springs
+        b.box((BUILD["rail"][0], 0.40, 0.655), (BUILD["rail"][1], 0.065, 0.15), colour=C(BLACK, IRON, 0.5))
+        for x, half, z in ((FRONT, 0.42, 0.50),) + tuple((r, 0.52, 0.53) for r in BUILD["rears"]):          # leaf springs
             for k in range(1):
                 L = half; n = 2
                 pts = [Vector((x + L * (2 * i / n - 1), 0.52, z - 0.022 * k + 0.085 * ((2 * i / n - 1) * L / half) ** 2)) for i in range(n + 1)]
@@ -555,19 +574,25 @@ def chassis(b):
         for k in range(5): b.tube([(-0.07, 0.795 + k * 0.045, 0.516), (0.87, 0.795 + k * 0.045, 0.516)], 0.013, 3, C(STEEL, IRON, 0.9), False, False, spin=math.pi / 2)
         for x in (0.05, 0.75): b.beam((x, 0.42, 0.58), (x, 0.95, 0.485), 0.04, 0.02, iron)
         wheel(b, FRONT, 0.875, 0.028, turn=0.2 + s)
-        wheel(b, REAR, 0.915, -0.045, turn=0.7 * s)
-        wheel(b, REAR, 0.695, 0, False)
-        guard(b)
+        for i, r in enumerate(BUILD["rears"]):
+            wheel(b, r, 0.915, -0.045, turn=0.7 * s + 1.9 * i)
+            wheel(b, r, 0.695, 0, False)
+            guard(b, r)
+        f0, f1 = BUILD["flap"]
         # A flap of old belting behind the rear wheel.
-        b.grid([[Vector((-2.00 - 0.03 * j - 0.01 * math.sin(i * 2 + j), y, 0.64 - 0.095 * j - 0.02 * (j == 3) * (i in (0, 3)) * -1)) for i, y in enumerate((0.99, 0.88, 0.77, 0.66))] for j in range(4)], C(TYRE, RUBBER, 0.6), flip=True)
-        b.grid([[Vector((-1.995 - 0.03 * j - 0.01 * math.sin(i * 2 + j), y, 0.64 - 0.095 * j - 0.02 * (j == 3) * (i in (0, 3)) * -1)) for i, y in enumerate((0.99, 0.88, 0.77, 0.66))] for j in range(4)], C(TYRE, RUBBER, 0.6))
+        b.grid([[Vector((f0 - 0.03 * j - 0.01 * math.sin(i * 2 + j), y, 0.64 - 0.095 * j - 0.02 * (j == 3) * (i in (0, 3)) * -1)) for i, y in enumerate((0.99, 0.88, 0.77, 0.66))] for j in range(4)], C(TYRE, RUBBER, 0.6), flip=True)
+        b.grid([[Vector((f1 - 0.03 * j - 0.01 * math.sin(i * 2 + j), y, 0.64 - 0.095 * j - 0.02 * (j == 3) * (i in (0, 3)) * -1)) for i, y in enumerate((0.99, 0.88, 0.77, 0.66))] for j in range(4)], C(TYRE, RUBBER, 0.6))
     b.both(side)
     ax = [C(STEEL, IRON, 0.4)] * 2
-    b.tube([(FRONT, -0.8, 0.43), (FRONT, 0.8, 0.43)], 0.04, 5, iron, caps=False); b.tube([(REAR, -0.85, 0.43), (REAR, 0.85, 0.43)], 0.055, 6, iron, caps=False)
-    b.blob((REAR, 0, 0.43), (0.17, 0.15, 0.17), iron, sides=8, rings=5)
-    b.tube([(REAR, 0, 0.45), (1.2, 0, 0.60)], 0.035, 5, iron, caps=False)
+    b.tube([(FRONT, -0.8, 0.43), (FRONT, 0.8, 0.43)], 0.04, 5, iron, caps=False)
+    last = None
+    for r in BUILD["rears"]:
+        b.tube([(r, -0.85, 0.43), (r, 0.85, 0.43)], 0.055, 6, iron, caps=False)
+        b.blob((r, 0, 0.43), (0.17, 0.15, 0.17), iron, sides=8, rings=5)
+        b.tube([(r, 0, 0.45), (1.2, 0, 0.60)] if last is None else [(r, 0, 0.47), (last, 0, 0.47)], 0.035, 5, iron, caps=False)
+        last = r
     b.box((1.45, 0, 0.62), (1.1, 0.42, 0.34), colour=C(DARK, IRON, 0.4))                 # engine and sump
-    for x in (-2.35, -0.75, 0.15): b.box((x, 0, 0.655), (0.06, 0.78, 0.11), colour=iron)
+    for x in BUILD["cross"]: b.box((x, 0, 0.655), (0.06, 0.78, 0.11), colour=iron)
     # The petrol tank on the left with its straps and cap, the battery box on the right.
     b.bbox((-0.47, 0.72, 0.60), (0.66, 0.38, 0.27), C(BLACK, PAINT, 0.55), 0.035)
     for x in (-0.67, -0.27): b.box((x, 0.72, 0.60), (0.035, 0.392, 0.282), colour=iron)
@@ -576,10 +601,10 @@ def chassis(b):
     b.tube([(1.2, -0.25, 0.42), (0.0, -0.3, 0.40), (-2.3, -0.33, 0.45), (-2.5, -0.36, 0.42)], 0.024, 5, C((0.24, 0.13, 0.08), IRON, 0.1))   # exhaust
 
 
-def guard(b):
+def guard(b, x):
     n = 12; A = [math.radians(lerp(-4, 196, k / n)) for k in range(n + 1)]; r = 0.505
     Y = [(0.50, 0.0), (0.97, -0.002), (1.02, -0.020), (1.03, -0.045)]
-    at = lambda a, y, d: Vector((REAR + (r + d) * math.cos(a), y, AXLE + (r + d) * math.sin(a)))
+    at = lambda a, y, d: Vector((x + (r + d) * math.cos(a), y, AXLE + (r + d) * math.sin(a)))
     b.grid([[at(a, y, d) for y, d in Y] for a in A], lambda i, j: C(BLACK, PAINT, (0.4, 0.55, 0.65, 0.95)[i]))
     b.grid([[at(a, y, d - 0.008) for y, d in (Y[0], Y[1], Y[3])] for a in A], C(BLACK, IRON, 0.3), flip=True)
 
@@ -591,36 +616,37 @@ FLOOR, X0, X1, HALF = 1.03, -2.52, -0.13, 1.035
 def bed(b):
     iron = C(BLACK, IRON, 0.7); rng = b.rng
     for y in (-0.40, 0.40): b.board((X1 - 0.02, y, 0.79), (X0 + 0.05, y, 0.79), 0.075, 0.12, tint((*OAK, 1), 0.7)[:3], 0.0, nl=1)
-    for x in (-0.22, -0.95, -1.88, -2.46): b.board((x, -1.0, 0.915), (x, 1.0, 0.915), 0.07, 0.13, tint((*OAK, 1), 0.8)[:3], 0.5, nl=1)
+    for x in BUILD["bearers"]: b.board((x, -1.0, 0.915), (x, 1.0, 0.915), 0.07, 0.13, tint((*OAK, 1), 0.8)[:3], 0.5, nl=1)
     n = 7; w = 2 * HALF / n
     for k in range(n):
         y = -HALF + w * (k + 0.5); e = rng.uniform(-0.012, 0.012)
         b.board((X1 + e, y, FLOOR - 0.02), (X0 + e, y, FLOOR - 0.02 + rng.uniform(-0.002, 0.003)), w - rng.uniform(0.006, 0.013), 0.036, tint((*OAK, 1), rng.uniform(0.85, 1.12))[:3], 0.0, nl=1)
     HGT, m = 0.118, 3
-    def boards(a, c, out, way, seed):
+    def boards(a, c, out, way, seed, hang=False):
         """A drop side of three boards from a to c (its foot), with straps, hinges and bolts."""
         a, c, out = Vector(a), Vector(c), Vector(out); d = (c - a).normalized(); L = (c - a).length
         for k in range(m):
             z = FLOOR + 0.012 + HGT * (k + 0.5); j = rng.uniform(-0.004, 0.004)
+            if hang: z = FLOOR - 0.062 - HGT * (k + 0.5); j += 0.034
             col = tint((*OAK, 1), rng.uniform(0.82, 1.18))[:3]
-            b.board(a + Vector((0, 0, z)) + out * j, c + Vector((0, 0, z)) + out * j, 0.030, HGT - rng.uniform(0.006, 0.012), col, way, ns=1, nl=2 if L > 2.2 else 1, bow=rng.uniform(-0.006, 0.006))
-        ns = 4 if L > 2.2 else 3
+            b.board(a + Vector((0, 0, z)) + out * j, c + Vector((0, 0, z)) + out * j, 0.030, HGT - rng.uniform(0.006, 0.012), col, way, ns=1, nl=3 if L > 3.0 else 2 if L > 2.2 else 1, bow=rng.uniform(-0.006, 0.006))
+        ns = 6 if L > 3.0 else 4 if L > 2.2 else 3
         for k in range(ns):
-            p = a + d * L * ((k + 0.5) / ns if ns == 3 else (0.09, 0.36, 0.64, 0.91)[k]); r = Matrix((d, out, d.cross(out))).transposed()
-            b.box(p + out * 0.020 + Vector((0, 0, FLOOR + 0.135)), (0.046, 0.009, 0.40), r, iron)
+            p = a + d * L * ((k + 0.5) / ns if ns == 3 else (0.09, 0.36, 0.64, 0.91)[k] if ns == 4 else (0.05, 0.23, 0.41, 0.59, 0.77, 0.95)[k]); r = Matrix((d, out, d.cross(out))).transposed()
+            b.box(p + out * (0.054 if hang else 0.020) + Vector((0, 0, FLOOR - 0.225 if hang else FLOOR + 0.135)), (0.046, 0.009, 0.40), r, iron)
             q = p + out * 0.030 + Vector((0, 0, FLOOR - 0.045))
             b.tube([q - d * 0.045, q + d * 0.045], 0.014, 4, iron)
-    boards((X1 - 0.06, HALF, 0), (X0 + 0.02, HALF, 0), (0, 1, 0), 0.0, 1)
+    boards((X1 - 0.06, HALF, 0), (X0 + 0.02, HALF, 0), (0, 1, 0), 0.0, 1, DROP)
     boards((X0 + 0.02, -HALF, 0), (X1 - 0.06, -HALF, 0), (0, -1, 0), 0.0, 2)
     boards((X0, HALF - 0.01, 0), (X0, -HALF + 0.01, 0), (-1, 0, 0), 0.5, 3)
     def side(s):
-        b.box((-1.32, HALF + 0.004, FLOOR - 0.045), (2.40, 0.012, 0.065), colour=iron)       # the iron edge of the bed
+        b.box((BUILD["edge"][0], HALF + 0.004, FLOOR - 0.045), (BUILD["edge"][1], 0.012, 0.065), colour=iron)       # the iron edge of the bed
         # Corner irons and the pin on its chain that holds the tailboard.
-        b.box((X0 + 0.055, HALF + 0.022, FLOOR + 0.17), (0.075, 0.010, 0.38), colour=iron)
+        if not (DROP and s > 0): b.box((X0 + 0.055, HALF + 0.022, FLOOR + 0.17), (0.075, 0.010, 0.38), colour=iron)
         b.box((X0 - 0.022, HALF - 0.035, FLOOR + 0.17), (0.010, 0.075, 0.38), colour=iron)
         b.tube([(X0 - 0.03, HALF + 0.035, FLOOR + 0.28), (X0 + 0.09, HALF + 0.035, FLOOR + 0.28)], 0.010, 4, iron)
         b.tube([(X0 + 0.09, HALF + 0.035, FLOOR + 0.28), (X0 + 0.11, HALF + 0.036, FLOOR + 0.16), (X0 + 0.055, HALF + 0.03, FLOOR + 0.10)], 0.005, 3, iron, caps=False)
-        for x in (-0.45, -1.32, -2.05):                                              # rope hooks
+        for x in BUILD["hooks"]:                                              # rope hooks
             b.tube(fillet([(x, HALF + 0.01, FLOOR - 0.05), (x, HALF + 0.045, FLOOR - 0.06), (x, HALF + 0.045, FLOOR - 0.015)], 0.02, 1), 0.007, 3, iron)
         b.box((X1, 0.62, 1.36), (0.05, 0.06, 0.92), colour=iron)                      # headboard posts
         b.box((X0 - 0.02, 0.80, 0.80), (0.03, 0.09, 0.11), colour=iron)               # tail lamp
@@ -749,12 +775,17 @@ def shade(b, rays=40, reach=1.1):
 
 
 def main():
+    global BUILD, X0, DROP
     out = sys.argv[-1] if os.path.isdir(sys.argv[-1]) else "/tmp"
+    big, empty = "--big" in sys.argv, "--empty" in sys.argv
+    if big: BUILD, X0 = LONG, BIG_X0
+    DROP = empty
     b = Body(7).place(AT[0], AT[1], 0, YAW); last = 0
     for name, fn in (("cab", cab_parts), ("front", front), ("chassis", chassis), ("bed", bed), ("load", load), ("grass", grass)):
+        if name == "load" and (big or empty): continue
         fn(b); print(f"[lorry] {name}: {len(b.T) - last} tris"); last = len(b.T)
     shade(b)
-    b.write(os.path.join(out, "Truck.bytes"), "lorry")
+    b.write(os.path.join(out, "TruckBig.bytes" if big else "TruckEmpty.bytes" if empty else "Truck.bytes"), "lorry")
 
 
 if __name__ == "__main__":
