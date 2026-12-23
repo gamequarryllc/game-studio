@@ -256,6 +256,15 @@ namespace ShearSize.World
                 uv[j * nx + i] = new Vector2(Mathf.Max(0f, h - skin), 0f);
             }
             FleeceTextures(height, nx, nz, x0, z0, step);
+            // How the skin slopes along x and z, for the light where it is shorn.
+            var slope = new Vector2[nx * nz];
+            for (int j = 0; j < nz; j++)
+            for (int i = 0; i < nx; i++)
+            {
+                int l = j * nx + Mathf.Max(i - 1, 0), r = j * nx + Mathf.Min(i + 1, nx - 1), d = Mathf.Max(j - 1, 0) * nx + i, u = Mathf.Min(j + 1, nz - 1) * nx + i;
+                float Skin(int k) => height[k] - uv[k].x;
+                slope[j * nx + i] = new Vector2(Skin(r) - Skin(l), Skin(u) - Skin(d)) / (2f * step);
+            }
             var tris = new System.Collections.Generic.List<int>();
             for (int j = 0; j < nz - 1; j++)
             for (int i = 0; i < nx - 1; i++)
@@ -274,7 +283,7 @@ namespace ShearSize.World
             mesh.RecalculateBounds();
             var fleece = Resources.Load<Material>("Materials/Fleece");
             var normals = mesh.normals;
-            Tiles("SheepMass", v, normals, uv, null, tris, fleece, ShadowCastingMode.On);
+            Tiles("SheepMass", v, normals, uv, slope, tris, fleece, ShadowCastingMode.On);
             if (Application.isPlaying) Destroy(mesh); else DestroyImmediate(mesh);
             Fringe(v, normals, uv, nx, nz);
             if (fleece != null)
@@ -356,6 +365,8 @@ namespace ShearSize.World
             Shader.SetGlobalTexture("_FleeceShade", shade);
             Shader.SetGlobalVector("_FleeceShadeRect", new Vector4(x0 - step * 0.5f, z0 - step * 0.5f, 1f / (nx * step), 1f / (nz * step)));
             Shader.SetGlobalTexture("_FleeceLocks", Resources.Load<Texture2D>("Textures/FleeceLocks"));
+            Shader.SetGlobalTexture("_ShornSkin", Resources.Load<Texture2D>("Textures/ShornSkin"));
+            Shader.SetGlobalTexture("_ShornBroad", Resources.Load<Texture2D>("Textures/ShornBroad"));
             Shader.SetGlobalTexture("_FleeceFringe", Resources.Load<Texture2D>("Textures/FleeceFringe"));
         }
 
