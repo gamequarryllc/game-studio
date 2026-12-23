@@ -162,5 +162,11 @@ first-person, realistic hands-on incremental for newer iPhones.
 - Saves: `Play/SaveGame.cs`, binary with a version number; the fleece in it is packed tile by
   tile (`Wool/CutPack.cs`) on another thread. Bump the version and keep
   reading older versions when the state changes.
+- What floats over the picture (basket and robot markers, "+N" numbers) is placed by one rule, `Hud.Float`: the nearest spot inside
+  the safe area that is clear of every active child of `Safe`, the stick, and whatever was placed before it. A new panel under `Safe`
+  is kept clear by itself. Numbers of one kind on one spot add up instead of piling up. `HudTests` checks it on an iPhone 14 (the
+  owner's), the small SE and a 15 Pro.
 - Mock ads and purchases: `UI/Monetization.cs` behind `IAds` / `IStore`; offer
   rules in `Economy/Offers.cs` (opt-in only, daily caps, nothing before 3 minutes).
+  The offer's tag is up for 20 s, then rests until the first sale four minutes on (`Offers.Tag`); what is on offer, its caps and
+  what it gives are `Offers.Current` and `Grant`.
