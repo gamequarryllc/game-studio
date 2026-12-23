@@ -89,7 +89,7 @@ Unlike `Baler`, these are not modelled at world coordinates: no `PressFrom` offs
 
 | Mesh | Triangles | Bounds (x, y, z) |
 |---|---|---|
-| `Baler2` | 4,947 | −0.66 to 1.86, −0.48 to 0.58, 0 to 3.28 |
+| `Baler2` | 5,145 | −0.66 to 1.31, −0.47 to 0.58, 0 to 3.28 |
 | `Baler2Ram` | 392 | ±0.365, ±0.315, 0 to 2.22 |
 
 - **Chamber**: ±0.39 by ±0.34, floor at 0.22, flared rim at 1.63 (`WoolYard.PressTop`
@@ -99,46 +99,37 @@ Unlike `Baler`, these are not modelled at world coordinates: no `PressFrom` offs
   standing 2.22 above it. It slides on z only, from (0, 0, 1.50) open to (0, 0, 0.72)
   pressed. No rope: `RamRope` is not wanted for this tier. The crosshead's underside is at
   2.66; at the top of its stroke the screw's end is at 3.72.
-- **Engine**: on the +x end of the skids, crankshaft at (1.34, 0.12, 0.47) along y; its
-  exhaust pot ends at (1.615, 0.01, 1.39) for smoke. The belt runs in the plane y = 0.50
-  up to the pulley at (0.19, 0.50, 2.98). Belt, flywheels and pulleys are part of
-  `Baler2` and do not turn; a puff of smoke and the sound carry it.
+- **Engine**: on a braced shelf on the +x column, crankshaft at (0.98, 0.12, 1.74) along y: the
+  ground behind the press belongs to the wool round the hoof. The belt runs in the plane
+  y = 0.50 up to the pulley at (0.19, 0.50, 2.98). Belt, flywheels and pulleys are part of
+  `Baler2` and do not turn.
 - **Clear of**: the elevator (nothing behind y = −0.48) and the dock (nothing past
   x = −0.66; the dock starts at −1.10).
 
 ### Baler tier 3: the hydraulic baler (balers.py) — Materials/Prop
 
 A horizontal baler in works blue: ribbed plate chamber under a grey feed hopper, a yellow
-ram carriage pushed along the floor by a long cylinder, a guillotine door standing raised
-at the dock end with a roller chute, the power pack and a control box in front.
+platen drawn along the floor by a hydraulic cylinder on either side, a guillotine door
+standing raised at the dock end, the power pack and a control box in front. It is short
+because wool grows 0.70 behind the middle of the press (`YardRoomTests` measures it).
 
 | Mesh | Triangles | Bounds (x, y, z) |
 |---|---|---|
-| `Baler3` | 6,128 | −1.08 to 3.20, −0.96 to 1.43, 0 to 2.15 |
-| `Baler3Ram` | 371 | 0 to 2.13, ±0.68, 0 to 0.69 |
+| `Baler3` | 5,820 | −1.10 to 0.74, −1.05 to 1.64, 0 to 2.15 |
+| `Baler3Ram` | 509 | −0.66 to 0.15, ±0.95, 0 to 0.69 |
 
-- **Hopper**: the wool falls in round (0.2, 0.05); its rim is 1.50 high under the belt
-  (y = −0.80) and rises to 1.86 at the backboard in front (y = 0.95). The belt's head
-  (2.0 high at y = −0.38) clears it. The throat is x −0.46 to 0.87, y ±0.69, at 1.14.
-- **Chamber**: floor at 0.36, walls to 1.10, inside ±0.68 wide: a bale lies across it as
-  on a lorry. The door end is at x = −0.50.
-- **Ram** (`Baler3Ram`): origin on the chamber floor under the middle of the platen's
-  face, which looks toward −x. It slides on x only, from (0.92, 0, 0.36) open to
-  (0.22, 0, 0.36) pressed: 0.70 of stroke. Its top plate shuts the hopper's throat as it
-  goes. The piston rod runs back 1.12 from the carriage and stays inside the gland at
-  x = 1.95 over the whole stroke.
-- **Bale out**: through the open door at x = −0.50 onto five rollers that slope from
-  (−0.63, 0, 0.32) to (−1.07, 0, 0.26), which is the dock's edge. A bale's middle passes
-  (−0.78, 0, 0.40).
-- **Fixed parts that could move later but are one mesh now**: the guillotine door
-  (raised, its foot at 1.22), its small cylinder, the motor on the power pack.
-- **Control box**: on a post at (1.16, 1.02), face toward −y at 1.05 to 1.50 high: green,
-  black and red buttons and an amber pilot lamp at (1.09, 0.94, 1.43). The lamp is plain
-  paint (alpha is never under 0.2, so `_Lamp` does not catch it).
-- **Footprint**: 4.3 m along x, 2.4 m along y. It reaches 3.20 toward +x (the wooden
-  press: 0.67) and 1.43 toward +y, where the power pack (x 2.0 to 3.0) and the step with
-  its handrail (x −0.59 to 0.62, to 1.46 high) stand. Check that ground in the yard:
-  nothing was tested against the heap, the basket or the lorries' road.
+The body is written 0.42 nearer the dock than the script models it (`nearer` in `TIERS`,
+`Nearer` in `WoolLine`). In the yard's axes:
+
+- **Hopper**: throat x −0.88 to 0.45, y ±0.69, at 1.14; its rim is 1.50 high under the belt
+  and rises to 1.86 at the backboard in front.
+- **Chamber**: floor at 0.36, walls to 1.10, inside ±0.68 wide. The door end is at x = −0.92,
+  against the dock: no chute.
+- **Ram** (`Baler3Ram`): origin on the chamber floor under the middle of the platen's face,
+  which looks toward −x. It slides on x only, from (0.50, 0, 0.36) open to (−0.20, 0, 0.36)
+  pressed. Its ears run in slots in the walls and carry the piston rods, which stay in the
+  cylinders' glands over the whole stroke.
+- **Power pack** at (0.10, 1.36), **control box** at (−0.70, 1.19).
 
 Both balers:
 

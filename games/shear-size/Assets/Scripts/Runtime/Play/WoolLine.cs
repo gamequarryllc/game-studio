@@ -146,6 +146,8 @@ namespace ShearSize.Play
         /// <summary>Something covers the camp (the shop): a new baler waits until the player can see it come.</summary>
         public System.Func<bool> Hidden;
 
+        const float Nearer = -0.42f; // balers.py: the hydraulic one stands off the wool behind it, its door at the dock
+
         /// <summary>Puts up the press of this look, in the place of the last one.</summary>
         void SetPress(int which)
         {
@@ -166,7 +168,7 @@ namespace ShearSize.Play
                 body.GetComponent<MeshRenderer>().SetPropertyBlock(block); ram.GetComponent<MeshRenderer>().SetPropertyBlock(block);
             }
             trodden = Wool("WoolInThePress", press);
-            if (which == 3) { inHopper = Wool("WoolInTheHopper", press); inHopper.localPosition = new Vector3(0.2f, 1.22f, 0.05f); }
+            if (which == 3) { inHopper = Wool("WoolInTheHopper", press); inHopper.localPosition = new Vector3(0.2f + Nearer, 1.22f, 0.05f); }
         }
 
         /// <summary>The bigger baler drops into the old one's place: a clank, and a cloud of dust.</summary>
@@ -296,7 +298,7 @@ namespace ShearSize.Play
                 made--;
                 if (dock.Count >= DockMax) continue; // it shows full: more would only be a taller wall
                 var b = NewBale();
-                b.T.SetPositionAndRotation(press.TransformPoint(look == 3 ? new Vector3(-0.30f, 0.32f, 0f) : new Vector3(0f, 0.24f, 0.25f)), press.rotation);
+                b.T.SetPositionAndRotation(press.TransformPoint(look == 3 ? new Vector3(-0.30f + Nearer, 0.32f, 0f) : new Vector3(0f, 0.24f, 0.25f)), press.rotation);
                 if (hand) ToSpot(b, spot, 1.3f); else Settle(b, dock.Count, 1.0f, look == 3 ? 0 : 2); // the hydraulic one's door is at the dock
             }
             for (int i = moving.Count - 1; i >= 0; i--) if (Move(moving[i], dt)) moving.RemoveAt(i);
@@ -330,8 +332,8 @@ namespace ShearSize.Play
             {
                 // Lying down: the ram runs along the floor and shuts the hopper's throat as it goes.
                 float at = Mathf.Lerp(0.92f, 0.22f, push), deep = at + 0.45f;
-                ram.localPosition = new Vector3(at, 0.36f, 0f);
-                trodden.localPosition = new Vector3(-0.45f + deep * 0.5f, 0.60f, 0f); trodden.localScale = new Vector3(deep, 0.30f + 0.45f * swell, 1.15f);
+                ram.localPosition = new Vector3(at + Nearer, 0.36f, 0f);
+                trodden.localPosition = new Vector3(-0.45f + Nearer + deep * 0.5f, 0.60f, 0f); trodden.localScale = new Vector3(deep, 0.30f + 0.45f * swell, 1.15f);
                 inHopper.localScale = new Vector3(1.05f, 0.25f + 0.55f * swell, 1.15f) * (1f - 0.12f * push);
             }
             else
