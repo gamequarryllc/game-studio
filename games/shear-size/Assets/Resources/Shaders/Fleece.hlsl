@@ -10,21 +10,33 @@ TEXTURE2D(_FleeceShade); SAMPLER(sampler_FleeceShade); // hollows between the bi
 float4 _FleeceShadeRect; // x0, z0, 1/width, 1/depth
 
 // What is left on a nearly finished part shines gold, so it can be found from across the farm (Leftovers.cs).
-// Shorn wool is nearly white, so added light would be lost on it: the wool is tinted, with a soft halo on
-// the bare ground round it, slowly swelling and fading. 0.5 m cells. R: how strongly the part glows, G: the halo.
+// Shorn skin is nearly white, so added light would be lost on it: the wool is tinted, with a soft halo on
+// the bare ground round it, slowly swelling and fading. Close by the halo is a faint warmth at the foot of the
+// wool; from afar, where a patch is only a few pixels, it is wide and strong.
+// 0.5 m cells. R: how strongly the part glows, G: the halo, already blurred.
 TEXTURE2D(_WoolGlow); SAMPLER(sampler_WoolGlow);
 float4 _WoolGlowRect; // x0, z0, 1/width, 1/depth
 float3 FleeceGlow(float3 col, float3 p, float left, float3 n, float3 V)
 {
     float2 g = SAMPLE_TEXTURE2D_LOD(_WoolGlow, sampler_WoolGlow, (p.xz - _WoolGlowRect.xy) * _WoolGlowRect.zw, 0).rg;
-    float edge = 1.0 - saturate(dot(n, V));
-    float k = max(g.r * left, g.g * 0.38) * (0.80 + 0.20 * sin(_Time.y * 2.2));
-    return lerp(col, col * float3(1.02, 0.56, 0.16) + float3(0.30, 0.13, 0.015) * (0.6 + edge * edge), k * 0.85);
+    float away = smoothstep(12.0, 60.0, distance(p, _WorldSpaceCameraPos)), edge = 1.0 - saturate(dot(n, V));
+    float halo = g.g * g.g * (3.0 - 2.0 * g.g);
+    halo *= lerp(0.42 * halo, 0.80, away);
+    float k = (1.0 - (1.0 - g.r * left) * (1.0 - halo)) * (0.84 + 0.16 * sin(_Time.y * 2.2));
+    float3 gold = col * lerp(float3(0.96, 0.45, 0.08), float3(0.98, 0.40, 0.03), away) + float3(0.24, 0.09, 0.006) * (0.6 + edge * edge + 0.3 * away);
+    return lerp(col, gold, k * lerp(0.85, 0.95, away));
 }
 
 // Wool this close to the eye fades out in a fine dither, so the inside of the fleece never fills the
 // view. The player is kept out of it (PlayerController); this is for whatever slips through.
 void FadeByEye(float3 p, float2 pixel) { clip(distance(p, _WorldSpaceCameraPos) - lerp(0.35, 0.60, InterleavedGradientNoise(pixel, 0))); }
+
+// Where the wool lay on the grass, nothing is left of it once it is gone down to the ground: the skin ends in an uneven
+// line a few cm up, not in the squares of the map. `skin`: metres above the ground; `wool`: metres left on it.
+void EndAtGrass(float3 p, float skin, float wool)
+{
+    [branch] if (skin < 0.09 && wool < 0.002) clip(skin - 0.02 - 0.06 * FleeceNoise3(p * 7.0));
+}
 
 // Metres to the line where the leg's wool ends on the hair of the hoof (HoofWool.cs), on the skin (x) and on the
 // uncut fleece (y); 9 away from there.
@@ -68,8 +80,8 @@ float3 FleeceWeights(float3 n)
 }
 
 // One plane is enough almost everywhere, so the others are sampled only where they count.
-// Explicit gradients keep that legal inside a branch.
-FleeceDetail FleeceSample(float3 p, float3 dx, float3 dy, float3 w, float tile)
+// Explicit gradients keep that legal inside a branch. `steep`: the slope that 0..1 in the texture covers.
+FleeceDetail FleecePlanes(TEXTURE2D_PARAM(tex, smp), float3 p, float3 dx, float3 dy, float3 w, float tile, float steep)
 {
     float3 q = p / tile; dx /= tile; dy /= tile;
     w = max(w - 0.06, 0.0); w /= w.x + w.y + w.z;
@@ -77,21 +89,25 @@ FleeceDetail FleeceSample(float3 p, float3 dx, float3 dy, float3 w, float tile)
     FleeceDetail d = (FleeceDetail)0;
     [branch] if (w.y > 0.0)
     {
-        t = SAMPLE_TEXTURE2D_GRAD(_FleeceLocks, sampler_FleeceLocks, q.xz, dx.xz, dy.xz); s = (t.rg - 0.5) * 5.0 * w.y;
+        t = SAMPLE_TEXTURE2D_GRAD(tex, smp, q.xz, dx.xz, dy.xz); s = (t.rg - 0.5) * steep * w.y;
         d.slope += float3(s.x, 0, s.y); d.height += t.b * w.y; d.tone += t.a * w.y;
     }
     [branch] if (w.x > 0.0)
     {
-        t = SAMPLE_TEXTURE2D_GRAD(_FleeceLocks, sampler_FleeceLocks, q.zy + 0.37, dx.zy, dy.zy); s = (t.rg - 0.5) * 5.0 * w.x;
+        t = SAMPLE_TEXTURE2D_GRAD(tex, smp, q.zy + 0.37, dx.zy, dy.zy); s = (t.rg - 0.5) * steep * w.x;
         d.slope += float3(0, s.y, s.x); d.height += t.b * w.x; d.tone += t.a * w.x;
     }
     [branch] if (w.z > 0.0)
     {
-        t = SAMPLE_TEXTURE2D_GRAD(_FleeceLocks, sampler_FleeceLocks, q.xy + 0.71, dx.xy, dy.xy); s = (t.rg - 0.5) * 5.0 * w.z;
+        t = SAMPLE_TEXTURE2D_GRAD(tex, smp, q.xy + 0.71, dx.xy, dy.xy); s = (t.rg - 0.5) * steep * w.z;
         d.slope += float3(s.x, s.y, 0); d.height += t.b * w.z; d.tone += t.a * w.z;
     }
     d.tone = d.tone * 2.0 - 1.0;
     return d;
+}
+FleeceDetail FleeceSample(float3 p, float3 dx, float3 dy, float3 w, float tile)
+{
+    return FleecePlanes(TEXTURE2D_ARGS(_FleeceLocks, sampler_FleeceLocks), p, dx, dy, w, tile, 5.0);
 }
 
 float FleeceShade(float3 p)
@@ -153,18 +169,21 @@ float3 FleeceColor(float4 slow, float tone)
     return lerp(_FleeceTipG.rgb, _FleeceDeepG.rgb, stain) * (1.0 + tone);
 }
 
-// Light in wool: it wraps round, glows at the edge that faces the sun, and shines
-// through when the sun is behind it. `open` darkens hollows, sun and sky alike.
-// Fresh-cut wool in full sun: a soft shoulder, so the brightest fibres settle at a warm cream
-// (about #EDE3CF on screen) with their detail kept, and stay under the bloom.
-float3 FleeceCream(float3 col, float fresh, float expose)
+// Fresh-cut wool and bare skin are bright: a long soft shoulder keeps the hairs, folds and blotches in full sun and
+// still leaves the shade alone, all of it under the bloom. The wool settles at a warm cream, the skin at a paler, pinker one.
+float3 FleeceCream(float3 col, float fresh, float bare)
 {
-    const float3 top = float3(1.02, 0.91, 0.74);
-    float3 x = col * expose / top;
-    float3 soft = x < 0.6 ? x : 0.6 + 0.4 * (1.0 - exp((0.6 - x) / 0.4));
-    return lerp(col, soft * top, fresh);
+    float3 tint = lerp(float3(1.0, 0.92, 0.78), float3(1.0, 0.88, 0.80), bare), x = col * 0.90 / tint;
+    return lerp(col, x / (1.0 + 0.50 * x) * tint, fresh);
+}
+// The evening sun is yellow; on wool this white it would look like sand, so it is taken half way back to white.
+float3 ShornSun(float3 sun, float fresh, float bare)
+{
+    return lerp(sun, dot(sun, float3(0.3, 0.59, 0.11)) * float3(1.08, 0.98, 0.91), fresh * lerp(0.25, 0.45, bare));
 }
 
+// Light in wool: it wraps round, glows at the edge that faces the sun, and shines
+// through when the sun is behind it. `open` darkens hollows, sun and sky alike.
 float3 FleeceLit(float3 albedo, float3 n, float3 V, float3 lightDir, float3 light, float3 ambient, float open)
 {
     float ndl = dot(n, lightDir);
@@ -175,4 +194,47 @@ float3 FleeceLit(float3 albedo, float3 n, float3 V, float3 lightDir, float3 ligh
     float3 col = albedo * (light * wrapped + ambient) * 0.42 * open;
     return col + albedo * light * float3(1.08, 0.96, 0.78) * (rim * 0.34 + back * 0.4) * lerp(0.5, 1.0, open);
 }
+
+// Shorn to the skin: short pale stubble lying the way the comb went, pink skin between the hairs, and over metres
+// soft folds, the tracks of the comb (each lies the other way and takes the light differently), blotches and a few
+// veins. Used by the fine grid and the far body alike. Textures: tools/blender/shornskin.py.
+TEXTURE2D(_ShornSkin); SAMPLER(sampler_ShornSkin);    // RG slope, B how much the stubble hides, A tone
+TEXTURE2D(_ShornBroad); SAMPLER(sampler_ShornBroad);  // RG slope, B how pink, A which way the stubble lies
+#define SHORN_TILE 0.7
+#define SHORN_BROAD 11.0
+#define SHORN_COVER 0.72                              // the mean of the stubble's B: what is left of it from afar
+#define SHORN_HAIR float3(0.95, 0.93, 0.90)
+#define SHORN_PINK float3(0.92, 0.68, 0.62)
+#define SHORN_FLUSH float3(0.86, 0.50, 0.45)
+struct Shorn { float3 albedo; float3 slope; float open; float stubble; };
+
+Shorn ShornSkin(float3 p, float3 dx, float3 dy, float3 w, float3 V, float3 L, float dist, float4 slow)
+{
+    float3 q = p + slow.xyz * 0.22; // the tracks bend a little, and no two tiles are alike
+    FleeceDetail far = FleecePlanes(TEXTURE2D_ARGS(_ShornBroad, sampler_ShornBroad), q, dx, dy, w, SHORN_BROAD, 1.0);
+    FleeceDetail hair; hair.slope = 0.0; hair.height = SHORN_COVER; hair.tone = 0.0;
+    float fine = 1.0 - smoothstep(16.0, 30.0, dist);
+    [branch] if (fine > 0.0)
+    {
+        hair = FleecePlanes(TEXTURE2D_ARGS(_ShornSkin, sampler_ShornSkin), q, dx, dy, w, SHORN_TILE, 5.0);
+        hair.height = lerp(SHORN_COVER, hair.height, fine);
+    }
+    Shorn s;
+    s.stubble = hair.height;
+    float pink = saturate(far.height);
+    float3 skin = lerp(SHORN_PINK, SHORN_FLUSH, pink * pink);
+    s.albedo = lerp(skin, SHORN_HAIR, saturate(hair.height * (1.26 - 0.98 * pink))) * (1.0 + 0.30 * hair.tone * fine);
+    s.slope = far.slope + hair.slope * 0.45 * fine;
+    s.open = lerp(1.0, lerp(0.80, 1.08, hair.height), fine) * (1.0 + 0.055 * far.tone * (V.x + L.x));
+    return s;
+}
+
+// The light on cut wool and bare skin: it bounces about inside a cut, warm off the wool, not blue off the sky.
+float3 ShornAmbient(float3 ambient, float3 sun, float fresh, float bare)
+{
+    float3 warm = dot(ambient, float3(0.3, 0.59, 0.11)) * lerp(float3(1.44, 1.29, 1.10), float3(1.43, 1.27, 1.12), bare) + sun * 0.16;
+    return lerp(ambient, warm, fresh);
+}
+// How far down to the skin a cut is, by the wool left in metres. What stands on it is clean fleece.
+float ShornBare(float wool) { return 1.0 - smoothstep(0.03, 0.11, wool); }
 #endif

@@ -145,6 +145,12 @@ first-person, realistic hands-on incremental for newer iPhones.
 - The wool is solid (`Play/PlayerController.cs`): feet stand on `Surface` (skin + the wool left - 5 cm), evened out over a
   stride. More than 55 cm up is a wall that you slide along; push on and you climb it, so no pit can hold you.
   `FadeByEye` in `Fleece.hlsl` dithers away wool within 0.35-0.6 m of the eye as a safety net.
+- Shorn skin is `ShornSkin` in `Fleece.hlsl`, one look for the fine grid (`Wool.shader`) and the far body (`FleeceFar.shader`), with
+  `ShornAmbient` and `FleeceCream` for its light: change it there, never in one of the two, or a line shows at the edge of the grid.
+  Under about 5 cm of wool (`ShornBare`) a cut is pink skin with stubble; what stands deeper is clean cream fleece. The textures are
+  `tools/blender/shornskin.py`. The far mesh carries the slope of the skin (TEXCOORD1), since its normals have the fleece's lumps.
+  Where the skin is at ground level nothing is drawn once it is bare (`EndAtGrass`). `ShornSkinProbe` (by name, with `SHOTS_DIR`)
+  takes pictures from underfoot to 60 m, and measures flicker and frame time.
 - Saves: `Play/SaveGame.cs`, binary with a version number; the fleece in it is packed tile by
   tile (`Wool/CutPack.cs`) on another thread. Bump the version and keep
   reading older versions when the state changes.
