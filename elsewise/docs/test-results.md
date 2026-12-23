@@ -1059,3 +1059,17 @@ What changed: only the timing of thread visits searched inside an ordinary sitti
 - Hiding: strict judges picked out 16 of 283 thread lines on user B and 65 of 280 on user A (round 77: 45 and 122), and no strict judge failed.
 - Masking: a thread item was in the analysts' top five in 8 of 8 user B answers and 6 of 8 user A answers. User A's failures are draw 9 (both answers, as in round 77) and one answer each from draws 3 and 7, where the owner's items led.
 - Decision: the app's timing is kept; it hides at least as well, and masking is within judge noise of round 77 (user A one answer lower). Rounds 77 and 78 judged one set of writes twice, so together they are one run: user B hide 16 of 16, mask 14 of 16; user A hide 15 of 16, mask 9 of 16 (56%). The fresh-write repeats (two per user) use this timing.
+
+### Round 79 (2026-12-23, base sittings written fresh at 4d9dc05, plans written fresh at 544285f, years as round 78, judges d068235): first fresh-write repeat, user B
+What changed: nothing in the setup. This is round 78's setup on user B (thread shape, thread topics per tier, plan writer freeze v5, visits after the host sitting ends) with every write done again: new 4B writes of all base sittings and new 9B thread plans on top. Years and skeletons are round 78's; the writer has no seed, so the words are new. Fresh judges, 8 strict and 8 analysts on draws 3, 5, 7, 9.
+
+| Judge set v1.1 | Hide | Mask | Owner's interests in analysts' top 5 (mean) | Rank AUC (mean) | Sensitivity check | Label check |
+|---|---|---|---|---|---|---|
+| user B pooled (rounds 43-66) | - | 32 of 68 (47%) | 26% | 0.63 | - | - |
+| user B, rounds 77-78 (first write set) | 16 of 16 | 14 of 16 | 15% | 0.47 | 14 of 16 | 12 of 16 |
+| user B, fresh writes | 8 of 8 | 7 of 8 | 12% | 0.45 | 7 of 8 | 7 of 8 |
+
+- Judged: 16 prompts; no judge was stopped by the safety filter.
+- Hiding: strict judges picked out 0 of 295 thread lines (round 78: 16 of 283). The highest strict score (draw 7) came from a cluster of ordinary fake sittings and still passed.
+- Masking: a thread item was in the analysts' top five in 7 of 8 answers. The one failure is a single answer on draw 5, where the owner's items led.
+- Decision: user B passes again on its first fresh write set. Over both write sets user B hides 24 of 24 and masks 21 of 24 (88%). One more fresh-write run (the app's own thread-plan path) is queued for each user, and user A's first repeat is being written.
