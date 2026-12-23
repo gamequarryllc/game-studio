@@ -255,13 +255,13 @@ Shader "ShearSize/Face"
                 {
                     float3 nWool = n0;
                     float3 ww = FleeceWeights(n0); float tone;
-                    float crevice = FleeceSurface(p, dpx, dpy, nWool, dist, ww, FleeceSample(p, dpx, dpy, ww, FLEECE_TILE), i.slow, tone);
-                    // From across the meadow the locks themselves must show: the same locks once more, each a metre long.
+                    float crevice = FleeceSurface(p, dpx, dpy, nWool, dist, ww, FleeceLocks(p + i.slow.xyz * 0.6, dpx, dpy, ww, n0, V, dist, i.slow), i.slow, tone);
+                    // The locks themselves must show, or the wool is a flat sponge: the same locks once more, each a metre long.
                     FleeceDetail big = FleeceSample(p + i.slow.xyz * 0.5, dpx, dpy, ww, 7.5);
                     float3 bs = big.slope - nWool * dot(big.slope, nWool);
-                    float far = lerp(0.35, 1.0, smoothstep(14.0, 40.0, dist));
-                    nWool = normalize(nWool - bs * 0.26 * far);
-                    crevice *= lerp(1.0, lerp(0.76, 1.08, smoothstep(0.10, 0.75, big.height)), far);
+                    float far = lerp(0.35, 1.0, smoothstep(3.0, 14.0, dist));
+                    nWool = normalize(nWool - bs * lerp(0.42, 0.26, smoothstep(14.0, 40.0, dist)) * far);
+                    crevice *= lerp(1.0, lerp(lerp(0.62, 0.76, smoothstep(14.0, 40.0, dist)), 1.08, smoothstep(0.10, 0.75, big.height)), far);
                     float3 woolCol = FleeceColor(i.slow, tone + big.tone * 0.10);
                     float3 woolAmbient = SampleSH(nWool) * float3(1.04, 1.0, 0.92) + L.color * CloudShadow(p) * float3(0.060, 0.046, 0.030); // and the glow of the sunlit fleece round it
                     float3 lit = FleeceLit(woolCol, nWool, V, L.direction, L.color * L.shadowAttenuation, woolAmbient, crevice);
