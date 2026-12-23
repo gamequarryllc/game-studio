@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -43,7 +44,7 @@ namespace ShearSize.Tests
         [UnityTearDown]
         public IEnumerator End()
         {
-            Time.captureDeltaTime = 0f; Time.timeScale = 1f;
+            Time.captureDeltaTime = 0f; Time.timeScale = 1f; BaaBots.Clock = System.Diagnostics.Stopwatch.GetTimestamp;
             if (rt != null) { world.Camera.targetTexture = null; rt.Release(); Object.Destroy(rt); }
             Object.Destroy(game.Hud.gameObject);
             Object.Destroy(game.gameObject);
@@ -52,7 +53,7 @@ namespace ShearSize.Tests
             yield return null;
         }
 
-        const int W = 2556, H = 1179;
+        int W = 2556; const int H = 1179; // 19.5:9, or 16:9 (Shape)
 
         Transform Bot() => GameObject.Find("BaaBot1")?.transform;
 
@@ -77,60 +78,172 @@ namespace ShearSize.Tests
             ("neck", 84f, 12f, 90f, -10f), ("leg", 88f, 46f, 270f, -10f), ("shoulder", 60f, 28f, 200f, -8f), ("camp", 118f, 56f, 250f, 0f),
         };
 
-        /// <summary>Stands there, looks that way, and buys the first Baa-bot.</summary>
-        IEnumerator Buy(float x, float z, float yaw, float pitch)
+        static readonly (string name, int tool, bool wide)[] Hands =
         {
-            var s = game.State;
-            s.Baler = true; s.Tool = 3; s.Carry = 2; s.Levels.Remove("baabot");
-            world.Field.Follow(new Vector3(x, 0f, z), immediate: true);
-            game.Player.Place(new Vector3(x, 0f, z), yaw, pitch); game.Input.Move = Vector2.zero; game.Cutter.AimAssist = false;
-            yield return null; yield return null; yield return null;
-            Assert.AreEqual(0, game.Bots.Count);
-            s.Coins = 40_000; Assert.IsTrue(s.TryBuyUpgrade("baabot"));
+            ("nail", 0, true), ("clippers", 3, true), ("trimmer", 4, true), ("ride-on", 6, true), ("combine", 7, true),
+            ("nail", 0, false), ("clippers", 3, false), ("trimmer", 4, false), ("combine", 7, false),
+        };
+
+        /// <summary>The shape of the screen: 19.5:9 or 16:9.</summary>
+        void Shape(bool wide)
+        {
+            int w = wide ? 2556 : 2096; world.Camera.aspect = (float)w / H;
+            if (w == W || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) { W = w; return; }
+            W = w;
+            if (rt == null) return;
+            world.Camera.targetTexture = null; rt.Release(); Object.Destroy(rt);
+            rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+            world.Camera.targetTexture = rt; world.Camera.ResetAspect(); Canvas.ForceUpdateCanvases();
         }
 
-        [UnityTest, Timeout(180000)]
+        /// <summary>Stands there, looks that way, and buys the first Baa-bot.</summary>
+        IEnumerator Buy(float x, float z, float yaw, float pitch, int tool = 3)
+        {
+            var s = game.State;
+            s.Baler = true; s.Tool = tool; s.Carry = 2; s.Levels.Remove("baabot"); world.Field.Regrow(); game.Cutter.Carry = 0f;
+            world.Field.Follow(new Vector3(x, 0f, z), immediate: true);
+            game.Player.Place(new Vector3(x, 0f, z), yaw, pitch); game.Input.Move = Vector2.zero; game.Cutter.AimAssist = false;
+            for (int i = 0; i < 12; i++) yield return null;
+            Assert.AreEqual(0, game.Bots.Count);
+            s.Coins = 40_000;
+            if (tool < 3) s.Levels["baabot"] = 1; // the shop sells them from the clippers on
+            else Assert.IsTrue(s.TryBuyUpgrade("baabot"));
+        }
+
+        /// <summary>
+        /// From eight spots, with a small, a middling and the largest hand tool and with vehicles, on a long and on a
+        /// 16:9 screen: it lands on wool, on nothing solid, and in the open part of the picture. Where so little is open
+        /// that some of it is covered, it still shows, or the marker points to it.
+        /// </summary>
+        [UnityTest, Timeout(1200000)]
         public IEnumerator ANewBotLandsBeforeYourEyes()
         {
-            var wrong = new List<string>();
-            foreach (var (name, x, z, yaw, pitch) in Spots)
+            var wrong = new List<string>(); int all = 0, open = 0;
+            var marker = game.Hud.transform.Find("BotMarker").gameObject;
+            foreach (var (hand, tool, wide) in Hands)
             {
-                yield return Buy(x, z, yaw, pitch);
-                int landed = 0, falling = 0, watched = 0; var beep = game.Bots.Landed; string where = "never landed"; bool middle = false;
-                game.Bots.Landed = p => { landed++; beep(p); middle = InTheMiddle(p, out where); };
-                for (int i = 0; i < 60; i++)
+                Shape(wide);
+                foreach (var (at, x, z, yaw, pitch) in Spots)
+                {
+                    string name = $"{at}-{hand}-{(wide ? "19" : "16")}";
+                    yield return Buy(x, z, yaw, pitch, tool);
+                    int landed = 0; var beep = game.Bots.Landed; Vector3 spot = default; float wool = 0f;
+                    game.Bots.Landed = p => { landed++; beep(p); spot = p; wool = world.Field.WoolDepthAnywhere(p.x, p.z); };
+                    int took = 0; bool marked = false, look = tool == 3 && wide; float shows = -1f, covered = 1f;
+                    for (int i = 0, after = 0; i < 400 && (after < 30 || shows < 0.85f && !marked && after < 70); i++, after += landed)
+                    {
+                        yield return null;
+                        if (landed == 1 && covered == 1f) { covered = PanelShare(spot); shows = Shows(); if (!look) Picture($"land-{name}"); }
+                        marked |= landed > 0 && marker.activeSelf; if (landed == 0) took = i;
+                        if (look && (i == 8 || i == 16 || i == 24 || i == 40)) Picture($"landing-{at}-{i:00}");
+                    }
+                    game.Bots.Landed = beep;
+                    bool seen = Look("then", out var line); var v = world.Camera.WorldToViewportPoint(spot + Vector3.up * 0.2f);
+                    Debug.Log($"[sight] {name}: landed after {took} frames at {v.x:F2}, {v.y:F2} of the picture, {v.z:F1} m off, on {wool * 100f:F0} cm of wool, {(shows < 0f ? "not looked at" : $"{shows * 100f:F0}% of it clear of the hand and the panels")}, {covered * 100f:F0}% behind panels{(marked ? ", marker on" : "")}. {line}");
+                    all++; if (shows < 0f ? covered < 0.05f : shows >= 0.85f) open++;
+                    if (landed != 1) wrong.Add($"{name}: {landed} landings");
+                    if (wool < 0.05f) wrong.Add($"{name}: on {wool * 100f:F0} cm of wool");
+                    if (Solids.Blocked(new Vector2(spot.x, spot.z), 0.5f)) wrong.Add(name + ": in something solid");
+                    if (!marked && (!seen || shows >= 0f && shows < 0.6f)) wrong.Add($"{name}: hidden and not pointed out ({shows * 100f:F0}% shows). {line}");
+                    if (look) Close("landing-" + at + "-close");
+                }
+            }
+            Shape(true);
+            Debug.Log($"[sight] {open} of {all} in the open");
+            Assert.IsEmpty(wrong, string.Join("; ", wrong));
+            Assert.GreaterOrEqual(open, all * 85 / 100, "in the open part of the picture"); // 64 to 65 of 72 as it is: a few big ones close by are 80% clear
+        }
+
+        [System.Runtime.InteropServices.DllImport("libc")] static extern int clock_gettime(int which, out Since t);
+        struct Since { public long Seconds, Nanos; }
+
+        /// <summary>What this thread itself has worked, in Stopwatch ticks. The plain clock off Linux.</summary>
+        static long ThreadTime()
+        {
+            if (Application.platform != RuntimePlatform.LinuxEditor) return System.Diagnostics.Stopwatch.GetTimestamp();
+            clock_gettime(3, out var t);
+            return (long)((t.Seconds + t.Nanos * 1e-9) * System.Diagnostics.Stopwatch.Frequency);
+        }
+
+        /// <summary>
+        /// With the combine, which covers the most and swings: what each frame spends on marking, looking for a place
+        /// and seeing whether the bot is hidden, from the purchase to 16 s after. And none of it leaves garbage.
+        /// </summary>
+        [UnityTest, Timeout(1200000)]
+        public IEnumerator LookingForAPlaceIsCheap()
+        {
+            BaaBots.Clock = ThreadTime; // where there is one: another program's turn is no cost of ours
+            var ms = new List<double>(); double tick = 1000.0 / System.Diagnostics.Stopwatch.Frequency; bool warm = false;
+            foreach (var (at, x, z, yaw, pitch) in new[] { Spots[0] }.Concat(Spots))
+            {
+                yield return Buy(x, z, yaw, pitch, 7);
+                double worst = 0.0, sum = 0.0; int n = 0, when = 0; long was = game.Bots.Sighting;
+                for (int i = 0; i < 500; i++)
                 {
                     yield return null;
-                    if (landed == 0 && Bot() is Transform b) { falling++; var v = world.Camera.WorldToViewportPoint(b.position); if (v.z > 0f && v.x > 0f && v.x < 1f && v.y > 0f && v.y < 1f) watched++; }
-                    if (i == 8 || i == 16 || i == 24 || i == 40) Picture($"landing-{name}-{i:00}");
+                    double t = (game.Bots.Sighting - was) * tick; was = game.Bots.Sighting;
+                    if (warm) ms.Add(t); // the first round is the compiler's
+                    sum += t; n++; if (t > worst) { worst = t; when = i; }
                 }
-                game.Bots.Landed = beep;
-                bool seen = Look("2 s", out var line); Debug.Log($"[sight] {name} {line}; landed {where}; in the picture for {watched} of {falling} frames of the fall");
-                if (!seen) wrong.Add(name + " " + line); if (!middle) wrong.Add(name + ": not in the middle of the view: " + where); if (landed != 1) wrong.Add($"{name}: {landed} landings");
-                Close("landing-" + name + "-close");
+                Debug.Log($"[sight] cost {(warm ? at : "warming up")}: mean {sum / n:F3} ms, worst {worst:F3} ms a frame, in frame {when}");
+                if (warm) { game.Bots.Rehearse(); Assert.That(() => { game.Bots.Rehearse(); }, new NUnit.Framework.Constraints.NotConstraint(new UnityEngine.TestTools.Constraints.AllocatingGCMemoryConstraint())); }
+                warm = true;
             }
-            Assert.IsEmpty(wrong, string.Join("; ", wrong));
+            ms.Sort();
+            Debug.Log($"[sight] cost with the combine, {ms.Count} frames: mean {ms.Average():F3} ms, 99 of 100 under {ms[ms.Count * 99 / 100]:F3} ms, worst {ms[ms.Count - 1]:F3} ms; {game.Bots.Cover.Dots} dots in all");
+            Assert.Less(ms.Average(), 0.3, "ms a frame"); // the worst is in the log: on a busy machine it is somebody else's
+        }
+
+        readonly List<Rect> panels = new List<Rect>();
+
+        /// <summary>How much of the round of a bot there is behind the HUD's panels or out of the picture.</summary>
+        float PanelShare(Vector3 at)
+        {
+            panels.Clear(); game.Hud.Reserved(panels); int hidden = 0;
+            for (int k = 0; k < 12; k++)
+            {
+                var v = world.Camera.WorldToViewportPoint(at + new Vector3(Mathf.Cos(k * 0.5236f) * 0.5f, 0.2f, Mathf.Sin(k * 0.5236f) * 0.5f));
+                if (v.z <= 0f || v.x < 0f || v.x > 1f || v.y < 0f || v.y > 1f || panels.Exists(p => p.Contains(new Vector2(v.x, v.y)))) hidden++;
+            }
+            return hidden / 12f;
+        }
+
+        /// <summary>
+        /// How much of the bot is to be seen, 0 to 1, as drawn: its own pixels with the hand and the tool there against those
+        /// without them, less what is behind a panel. -1 without a screen.
+        /// </summary>
+        float Shows()
+        {
+            var bot = Bot(); if (bot == null || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return -1f;
+            int w = W / 4, h = H / 4; var cam = world.Camera; var body = bot.GetComponent<MeshRenderer>(); var canvas = game.Hud.GetComponent<Canvas>();
+            var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32); var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            var held = new List<Renderer>(); foreach (var r in cam.GetComponentsInChildren<Renderer>()) if (!r.forceRenderingOff) held.Add(r);
+            Color32[] Shot() { var t = cam.targetTexture; cam.targetTexture = small; cam.Render(); cam.targetTexture = t; var was = RenderTexture.active; RenderTexture.active = small; tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); RenderTexture.active = was; return tex.GetPixels32(); }
+            bool[] Own() { var with = Shot(); body.forceRenderingOff = true; var without = Shot(); body.forceRenderingOff = false; var own = new bool[with.Length]; for (int k = 0; k < own.Length; k++) own[k] = Mathf.Abs(with[k].r - without[k].r) + Mathf.Abs(with[k].g - without[k].g) + Mathf.Abs(with[k].b - without[k].b) > 40; return own; }
+            panels.Clear(); game.Hud.Reserved(panels); // in this picture's own shape, before the canvas goes
+            var shadow = body.shadowCastingMode; body.shadowCastingMode = ShadowCastingMode.Off; canvas.enabled = false;
+            var seen = Own(); foreach (var r in held) r.forceRenderingOff = true; var whole = Own(); foreach (var r in held) r.forceRenderingOff = false;
+            canvas.enabled = true; body.shadowCastingMode = shadow;
+            int all = 0, clear = 0;
+            for (int k = 0; k < whole.Length; k++)
+            {
+                if (!whole[k]) continue; all++;
+                var v = new Vector2((k % w + 0.5f) / w, (k / w + 0.5f) / h);
+                if (seen[k] && !panels.Exists(p => p.Contains(v))) clear++;
+            }
+            small.Release(); Object.Destroy(small); Object.Destroy(tex);
+            return all < 20 ? 0f : (float)clear / all;
         }
 
         /// <summary>A picture of the bot from up close, wherever it is.</summary>
-        void Close(string name)
+        void Close(string name, Transform bot = null)
         {
-            var cam = world.Camera; var bot = Bot(); if (rt == null || bot == null) return;
+            var cam = world.Camera; if (bot == null) bot = Bot(); if (rt == null || bot == null) return;
             var pos = cam.transform.position; var rot = cam.transform.rotation;
-            game.Hud.GetComponent<Canvas>().enabled = false;
+            game.Hud.GetComponent<Canvas>().enabled = false; var held = cam.GetComponentsInChildren<Renderer>(); foreach (var r in held) r.forceRenderingOff = true;
             cam.transform.position = bot.TransformPoint(-0.95f, 0.85f, 1.25f); cam.transform.LookAt(bot.TransformPoint(0.12f, 0.08f, 0f), bot.up); Picture(name);
-            game.Hud.GetComponent<Canvas>().enabled = true;
+            game.Hud.GetComponent<Canvas>().enabled = true; foreach (var r in held) r.forceRenderingOff = false;
             cam.transform.SetPositionAndRotation(pos, rot);
-        }
-
-        /// <summary>The whole body in the middle of the picture: not under the panels above, the bag's bar below or the hand at the lower right.</summary>
-        bool InTheMiddle(Vector3 at, out string where)
-        {
-            var cam = world.Camera; cam.aspect = (float)W / H;
-            var v = cam.WorldToViewportPoint(at + Vector3.up * 0.2f);
-            float half = 0.55f / (2f * v.z * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * cam.aspect);
-            where = $"at {v.x:F2}, {v.y:F2} of the picture, {v.z:F1} m off";
-            return v.z > 1f && v.x > 0.25f && v.x + half < 0.76f && v.y > 0.22f && v.y < 0.7f && !(v.x + half > 0.52f && v.y < 0.32f);
         }
 
         /// <summary>In the air it is never a black shape: its own picture, with and without it, all the way down. Needs a screen.</summary>
@@ -179,6 +292,8 @@ namespace ShearSize.Tests
             for (int i = 0; i < 300; i++) yield return null;
             Picture("four-bots-10s");
             Assert.AreEqual(4, game.Bots.Working, "all at work");
+            // No two with the same scuffs.
+            int n = 0; foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.InstanceID)) if (r.name.StartsWith("BaaBot")) Close("scuffs-" + n++, r.transform);
             // From the camp, looking at her, and then turned away.
             foreach (var (name, x, z, yaw, pitch) in new[] { ("far-camp", 60f, 74f, 200f, 10f), ("far-turned", 34f, 6f, 270f, -5f), ("far-side", 34f, 6f, 180f, -5f) })
             {

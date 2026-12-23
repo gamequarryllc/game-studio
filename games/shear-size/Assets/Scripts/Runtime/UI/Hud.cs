@@ -393,7 +393,7 @@ namespace ShearSize.UI
         /// <summary>Still pictures and tests: where the nearest lost Baa-bot is, without any bots.</summary>
         public Vector3? BotOverride;
         readonly System.Collections.Generic.List<Rect> taken = new System.Collections.Generic.List<Rect>();
-        Rect safeArea;
+        Rect safeArea; int reserved; // the first so many of `taken` are the HUD's own; markers and popups follow
 
         /// <summary>
         /// The one rule for markers and "+N" popups: each goes to the spot nearest to where it belongs
@@ -401,7 +401,7 @@ namespace ShearSize.UI
         /// </summary>
         void Float(float dt)
         {
-            Reserve();
+            Reserve(); reserved = taken.Count;
             UpdateMarker(); UpdateBotMarker();
             MovePopups(dt);
         }
@@ -582,6 +582,13 @@ namespace ShearSize.UI
             if (!stick.gameObject.activeSelf) return;
             float reach = Input != null && Input.StickActive ? 56f + 24f : 56f; // the knob goes past the ring under a thumb
             Take(new UnityEngine.Rect(stick.anchoredPosition - Vector2.one * reach, Vector2.one * reach * 2f));
+        }
+
+        /// <summary>What Reserve found this frame, in parts of the picture (0 to 1): a new Baa-bot is not put behind it either.</summary>
+        public void Reserved(System.Collections.Generic.List<Rect> into)
+        {
+            var size = (transform as RectTransform).rect.size; if (size.x <= 0f || size.y <= 0f) return;
+            for (int i = 0; i < reserved && i < taken.Count; i++) { var r = taken[i]; into.Add(new Rect(r.x / size.x, r.y / size.y, r.width / size.x, r.height / size.y)); }
         }
 
         static readonly System.Collections.Generic.List<float> xs = new System.Collections.Generic.List<float>(), ys = new System.Collections.Generic.List<float>(); // every frame, so no garbage
