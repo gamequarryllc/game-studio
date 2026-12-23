@@ -103,6 +103,7 @@ namespace ShearSize.Play
         // It is a long search, so it is spread over frames: Slice of each, looked at between small steps.
 
         static readonly long Slice = System.Diagnostics.Stopwatch.Frequency * 15 / 100_000; // 0.15 ms
+        static readonly long BigSlice = System.Diagnostics.Stopwatch.Frequency * 50 / 100_000; // 0.5 ms, for the moment after a purchase: the player is waiting for it
         static readonly List<(float off, Vector2 at)> Rays = Outward();
         static List<(float, Vector2)> Outward()
         {
@@ -115,7 +116,7 @@ namespace ShearSize.Play
 
         static readonly Vector2[] Finer = { new Vector2(-0.032f, 0f), new Vector2(0.032f, 0f), new Vector2(0f, 0.033f), new Vector2(0f, -0.033f), new Vector2(-0.032f, 0.033f), new Vector2(0.032f, 0.033f), new Vector2(-0.032f, -0.033f), new Vector2(0.032f, -0.033f) };
         static float Middle(Vector2 v) => new Vector2((v.x - 0.47f) * 2.2f, v.y - 0.5f).magnitude;
-        const int Patience = 40;
+        const int Patience = 40, NewPatience = 14;
         readonly List<(float off, Vector2 at, Vector2 from)> spots = new List<(float, Vector2, Vector2)>(256);
         Bot seeker; int ray, way, ways, frames; float wayFrom; bool cutting, knowsBlades, anyhow, seen, refined; int finer = 99; Vector2 sight, closeTo; Vector2 blades, place, course; Stage stage;
         enum Stage { Looking, Trying, Found, None, Down }
@@ -126,7 +127,8 @@ namespace ShearSize.Play
         void Seek()
         {
             if (bots.Count == 0 || Player.Camera == null) return;
-            long start = Clock(), until = start + Slice;
+            bool bought = false; for (int i = 0; i < bots.Count; i++) bought |= bots[i].Unplaced;
+            long start = Clock(), until = start + (bought ? BigSlice : Slice); int patience = bought ? NewPatience : Patience;
             Cover.Look(Player.Camera);
             bool falling = false, fresh = false; Bot first = null;
             for (int i = 0; i < bots.Count; i++) { var b = bots[i]; falling |= b.Falling || b.Seeks; fresh |= b.Fresh > FreshFor - 15f; if (first == null && b.Seeks) first = b; }
@@ -144,8 +146,8 @@ namespace ShearSize.Play
                 }
                 else
                 {
-                    if (++frames > Patience && spots.Count > 0) ray = Rays.Count; // the best so far will do
-                    if (frames > Patience * 2 && spots.Count == 0 && stage == Stage.Looking) stage = Stage.None; // nothing in the picture will do: beside it, then, with the marker
+                    if (++frames > patience && spots.Count > 0) ray = Rays.Count; // the best so far will do
+                    if (frames > patience * 2 && spots.Count == 0 && stage == Stage.Looking) stage = Stage.None; // nothing in the picture will do: beside it, then, with the marker
                     else do Step(seeker); while (stage < Stage.Found && Clock() < until);
                 }
             }
