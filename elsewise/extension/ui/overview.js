@@ -156,7 +156,7 @@ export function attention({ state, measurement, readers, now = Date.now() }) {
   if (recent) {
     const name = ENGINE_NAMES[recent.engine] || 'A search engine';
     const until = state.backoff?.[recent.engine];
-    out.push({ tone: 'info', id: 'captcha', title: `${name} showed a bot check`, text: `Elsewise stopped right away and never tries to solve one. ${until && until > now ? `It leaves ${name} alone until ${new Date(until).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.` : 'It rested that engine for a day.'} Nothing for you to do.`, at: recent.at });
+    out.push({ tone: 'info', id: 'captcha', title: `${name} showed a bot check`, text: `Elsewise stopped right away and never tries to solve one. ${until && until > now ? `It leaves ${name} alone until ${new Date(until).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.` : 'It rested that engine for a day.'} Nothing for you to do. If ${name} asks you to prove you're not a robot too, just answer it as usual.`, at: recent.at });
   }
   return out;
 }
