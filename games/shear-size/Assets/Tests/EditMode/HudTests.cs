@@ -122,7 +122,7 @@ namespace ShearSize.Tests
 
         sealed class Phone : IDisposable
         {
-            public readonly Hud Hud; public readonly Monetization Money; public readonly Rect Safe; public readonly float Pt;
+            public readonly Hud Hud; public readonly Monetization Money; public readonly Offers Offers; public readonly Rect Safe; public readonly float Pt;
             public readonly Cutter Cutter; public Camera Cam => cam.GetComponent<Camera>();
             public readonly GameState State = new GameState { Coins = 987_654, Shorn = 2_700_000, Carry = 1, Baler = true };
             readonly GameObject cam = new GameObject("PhoneCamera"), cut = new GameObject("PhoneCutter");
@@ -136,7 +136,8 @@ namespace ShearSize.Tests
                 var c = cam.AddComponent<Camera>(); c.targetTexture = screen; c.enabled = false;
                 var cutter = Cutter = cut.AddComponent<Cutter>(); cutter.CarryCap = 25;
                 Hud = Hud.Create(State, cutter, c);
-                Money = Monetization.Create(Hud, State, new Offers { Played = 1000 });
+                Offers = new Offers { Played = 1000 }; Offers.ShowTag();
+                Money = Monetization.Create(Hud, State, Offers);
                 Settle();
                 var all = ((RectTransform)Hud.transform).rect;
                 Assert.AreEqual(390f * w / h, all.width, 1f, "canvas width");
@@ -420,6 +421,17 @@ namespace ShearSize.Tests
             // Two sales on one spot are one sum; at another spot it is a number of its own.
             p.Hud.StepPopups(1f); p.Hud.Popup(at, 40, cam); p.Hud.Popup(there, 2, cam); Assert.AreEqual("+42", Says());
             p.Hud.Popup(cam.ViewportToWorldPoint(new Vector3(0.8f, 0.5f, 5f)), 3, cam); Assert.AreEqual(2, popups.childCount);
+        }
+
+        [Test]
+        public void TheOfferTagIsGoneFromTheHudAfterTwentySeconds()
+        {
+            using var p = Of(Model.IPhone14);
+            var tag = p.Hud.transform.Find("Safe/OfferTag").gameObject;
+            void Play(int seconds) { for (int i = 0; i < seconds; i++) p.Offers.Tick(1f, p.State, 1); typeof(Monetization).GetField("askTimer", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(p.Money, 0f); p.Call("Update"); }
+            Assert.IsTrue(tag.activeSelf); Play(19); Assert.IsTrue(tag.activeSelf);
+            Play(2); Assert.IsFalse(tag.activeSelf);
+            Play(200); Assert.IsFalse(tag.activeSelf);
         }
 
         [Test]

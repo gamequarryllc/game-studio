@@ -166,3 +166,5 @@ first-person, realistic hands-on incremental for newer iPhones.
   owner's), the small SE and a 15 Pro.
 - Mock ads and purchases: `UI/Monetization.cs` behind `IAds` / `IStore`; offer
   rules in `Economy/Offers.cs` (opt-in only, daily caps, nothing before 3 minutes).
+  The offer's tag is up for 20 s, then rests until the first sale four minutes on (`Offers.Tag`); what is on offer, its caps and
+  what it gives are `Offers.Current` and `Grant`.

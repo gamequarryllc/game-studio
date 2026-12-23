@@ -476,7 +476,8 @@ namespace ShearSize.EditorTools
                 cutter.Carry = 25; cutter.CarryCap = 25;
                 cam.targetTexture = drt;
                 var hud = ShearSize.UI.Hud.Create(state, cutter, cam);
-                var money = ShearSize.UI.Monetization.Create(hud, state, new Offers { Played = 1000 });
+                var offers = new Offers { Played = 1000 }; offers.ShowTag();
+                var money = ShearSize.UI.Monetization.Create(hud, state, offers);
                 var deye = new Vector3(120.4f, 1.65f, 50.6f); var dat = new Vector3(116.5f, 0.6f, 47.0f);
                 hud.Parts = new ShearSize.World.PartTracker(world.Field.Shorn, state); hud.Parts.Sweep(); hud.FeetOverride = new Vector3(deye.x, 0f, deye.z);
                 var inHand = ShearSize.Play.ToolView.Create(cam.transform, Resources.Load<Material>("Materials/Steel"));
@@ -508,7 +509,11 @@ namespace ShearSize.EditorTools
                     hud.Tell("A bigger lorry has come for the wool"); hud.Popup(On(0.55f, 0.93f), 1_200, cam); hud.StepPopups(0.2f); MenuShot("g2-floating-banner");
                     hud.GetType().GetField("bannerAge", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(hud, 1.99f); hud.transform.Find("Safe/Banner").gameObject.SetActive(false); hud.GetType().GetField("tellFor", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(hud, 0f);
                     hud.StepPopups(2f); hud.Pointing = false; hud.BotOverride = null; hud.FeetOverride = feet;
-                    hud.transform.Find("BasketMarker").gameObject.SetActive(false);
+                    // Twenty seconds on, the offer's tag has gone.
+                    for (int i = 0; i < 25; i++) offers.Tick(1f, state, 1);
+                    money.GetType().GetField("askTimer", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(money, 0f);
+                    hud.transform.Find("BasketMarker").gameObject.SetActive(false); MenuShot("g3-tag-gone");
+                    offers.ShowTag(); money.GetType().GetField("askTimer", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(money, 0f);
                 }
                 void Hide(string card) { foreach (var t in hud.GetComponentsInChildren<Transform>()) if (t.name == card) t.gameObject.SetActive(false); }
                 money.SendMessage("OpenCard"); MenuShot("d-offer"); Hide("OfferCard");

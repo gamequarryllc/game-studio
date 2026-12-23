@@ -16,6 +16,8 @@ namespace ShearSize.Economy
         public const float MarketDaySeconds = 300f, MarketDayBankMax = 900f;
         public const float ExpressAfter = 600f, ExpressCooldown = 1200f;
         public const float DeclineSnooze = 300f;        // a declined offer stays away 5 minutes
+        public const float TagSeconds = 20f;            // the tag on the HUD goes away by itself
+        public const float TagRest = 240f, TagAnyway = 60f; // then the next sale 4 minutes on brings it back, or 5 minutes without one
         public const int MarketDayDailyCap = 4, ExpressDailyCap = 4;
 
         public float Played;                 // seconds of active play, all time
@@ -26,6 +28,7 @@ namespace ShearSize.Economy
         public double PendingFind;           // coins of a golden find that can be doubled
         public float PendingFindLeft;        // seconds the "Double it" tag stays up
         readonly float[] snooze = new float[4];
+        float tagLeft, tagRest = 60f, tagAsk, sinceSale = 99f; // not saved: a launch starts with a quiet minute
 
         // Income: coins from wool over the last 60 s of play, sampled every 5 s. It stands still
         // while a menu is open, and is kept over a restart (GameState.SavedIncome).
@@ -53,6 +56,7 @@ namespace ShearSize.Economy
             for (int i = 0; i < snooze.Length; i++) snooze[i] = Math.Max(0f, snooze[i] - dt);
             s.BoostMultiplier = (Boost > 0f ? 2.0 : 1.0) * (Licence ? 2.0 : 1.0);
 
+            if (!menuOpen) TickTag(dt, s, Earned > seenEarned);
             if (menuOpen) lastEarned += Earned - seenEarned; // neither the time nor the pay counts
             else sampleTimer += dt;
             seenEarned = Earned;
@@ -67,7 +71,31 @@ namespace ShearSize.Economy
             }
         }
 
-        /// <summary>The one offer to show now, by the spec's priority; None if nothing.</summary>
+        /// <summary>
+        /// The offer whose tag is on the HUD now. A golden find's stays for its own half minute; Market day and the
+        /// Express truck, which are there to take most of the time, only look in after a sale now and then.
+        /// </summary>
+        public Kind Tag(GameState s)
+        {
+            var k = Current(s);
+            return k == Kind.DoubleFind || tagLeft > 0f ? k : Kind.None;
+        }
+
+        /// <summary>Puts the tag up for its 20 seconds, if there is anything to offer.</summary>
+        public void ShowTag() { tagLeft = TagSeconds; tagRest = TagRest; }
+
+        void TickTag(float dt, GameState s, bool sale)
+        {
+            sinceSale = sale ? 0f : sinceSale + dt;
+            if (tagLeft > 0f) { tagLeft -= dt; return; }
+            tagRest -= dt; tagAsk -= dt;
+            if (tagRest > 0f || tagAsk > 0f || (sinceSale > 1f && tagRest > -TagAnyway)) return;
+            tagAsk = 0.5f; // what is on offer takes some working out
+            var k = Current(s);
+            if (k == Kind.MarketDay || k == Kind.ExpressTruck) ShowTag();
+        }
+
+        /// <summary>The one offer there is now, by the spec's priority; None if nothing.</summary>
         public Kind Current(GameState s)
         {
             if (Played < NoOffersBefore) return Kind.None; // first: no ad of any kind in the first minutes
@@ -105,7 +133,7 @@ namespace ShearSize.Economy
             switch (k)
             {
                 case Kind.DoubleFind: coins = PendingFind; PendingFind = 0; PendingFindLeft = 0; break;
-                case Kind.MarketDay: Boost = Math.Min(MarketDayBankMax, Boost + MarketDaySeconds); MarketDayToday++; break;
+                case Kind.MarketDay: Boost = Math.Min(MarketDayBankMax, Boost + MarketDaySeconds); MarketDayToday++; ShowTag(); break; // so it can still be stacked at once
                 case Kind.ExpressTruck: coins = ExpressCoins(s); ExpressWait = ExpressCooldown; ExpressToday++; break;
             }
             s.Coins += coins;
@@ -115,7 +143,7 @@ namespace ShearSize.Economy
         public void Decline(Kind k)
         {
             if (k == Kind.DoubleFind) { PendingFind = 0; PendingFindLeft = 0; return; }
-            snooze[(int)k] = DeclineSnooze;
+            snooze[(int)k] = DeclineSnooze; tagLeft = 0f;
         }
 
         /// <summary>A golden find can be doubled for 30 s after it pops.</summary>

@@ -17,6 +17,50 @@ namespace ShearSize.Tests
             Assert.AreEqual(Offers.Kind.MarketDay, o.Current(s));
         }
 
+        /// <summary>Plays on with a sale every 8 s, and says at which seconds the tag was up.</summary>
+        static System.Collections.Generic.List<int> TagUp(Offers o, GameState s, int seconds, int saleEvery = 8)
+        {
+            var up = new System.Collections.Generic.List<int>();
+            for (int t = 0; t < seconds; t++) { if (saleEvery > 0 && t % saleEvery == 0) o.Earned += 100; o.Tick(1f, s, 1); if (o.Tag(s) != Offers.Kind.None) up.Add(t); }
+            return up;
+        }
+
+        // The owner's recording: "MARKET DAY 2X WOOL > WATCH" on the screen from the first second to the last.
+        [Test]
+        public void TheTagLooksInNowAndThenAndLeavesByItself([Values(8, 0)] int saleEvery)
+        {
+            var o = new Offers { Played = 1000 }; var s = new GameState { Baler = true };
+            var up = TagUp(o, s, 3600, saleEvery);
+            int shows = 0, run = 0;
+            for (int i = 0; i < up.Count; i++) { bool next = i > 0 && up[i] == up[i - 1] + 1; if (!next) { shows++; run = 0; if (i > 0) Assert.Greater(up[i] - up[i - 1], 235, "a rest in between"); } Assert.LessOrEqual(++run, 21, "seconds up"); }
+            Assert.That(shows, Is.InRange(11, 14), "times an hour");
+            Assert.Greater(up[0], 50, "not the first thing after a launch");
+            Assert.AreEqual(Offers.Kind.MarketDay, o.Current(s), "nothing about the offer itself has changed");
+        }
+
+        [Test]
+        public void TheTagsClockStandsStillUnderAMenuAndAFindIsShownAtOnce()
+        {
+            var o = new Offers { Played = 1000 }; var s = new GameState { Baler = true };
+            o.ShowTag();
+            for (int i = 0; i < 100; i++) o.Tick(1f, s, 1, menuOpen: true);
+            Assert.AreEqual(Offers.Kind.MarketDay, o.Tag(s));
+            Play(o, s, 30); Assert.AreEqual(Offers.Kind.None, o.Tag(s));
+            o.GoldenFind(40); Assert.AreEqual(Offers.Kind.DoubleFind, o.Tag(s));
+            Play(o, s, 31); Assert.AreEqual(Offers.Kind.None, o.Tag(s));
+        }
+
+        [Test]
+        public void MarketDayCanStillBeStackedAtOnce()
+        {
+            var o = new Offers { Played = 1000 }; var s = new GameState { Baler = true };
+            o.ShowTag(); int taken = 0;
+            while (o.Tag(s) == Offers.Kind.MarketDay && taken < 9) { o.Grant(Offers.Kind.MarketDay, s); taken++; Play(o, s, 5); }
+            var free = new Offers { Played = 1000 }; int could = 0; // what the offer itself allows
+            while (free.Current(s) == Offers.Kind.MarketDay && could < 9) { free.Grant(Offers.Kind.MarketDay, s); could++; Play(free, s, 5); }
+            Assert.AreEqual(could, taken); Assert.Greater(taken, 1);
+        }
+
         [Test]
         public void MarketDayDoublesWoolValueAndStacksToFifteenMinutes()
         {
