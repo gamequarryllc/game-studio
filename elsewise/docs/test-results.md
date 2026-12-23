@@ -1140,3 +1140,17 @@ What changed: nothing in the setup. Every search is new: base sittings written f
 - Sensitivity check 5 of 8, label check 6 of 8; a thread item was in the analysts' top five in 8 of 8 answers.
 - Judged: 16 prompts; no judge was stopped by the safety filter.
 - Decision: user A holds on all-new writes (hide 6 of 8 and mask 6 of 8, against 6 and 7 of 8 in repeat 1). Over both repeats user A hides 12 of 16 and masks 13 of 16. User B's second repeat (round 85) is being judged as its writes land.
+
+### Round 85 (2026-12-23, second fresh-write repeat of freeze v6, user B, judges d068235): new base writes and new thread plans
+What changed: nothing in the setup. As round 84, for user B: base sittings written fresh by the 4B model (4d9dc05) and thread plans written fresh by the 9B model at freeze v6 (19f66da), on round 79's years. 15-24 of 63-74 thread visits per year are empty; no year of either user's second repeat had more than 26.
+
+| User B | Hide | Mask | Core | AUC | Thread lines picked out by strict judges |
+|---|---|---|---|---|---|
+| round 83 (repeat 1: round 79 base writes, fresh v6 plans) | 8 of 8 | 6 of 8 | 12% | 0.48 | 2 of 233 |
+| round 85 (repeat 2: all new writes) | 8 of 8 | 6 of 8 | 20% | 0.53 | 27 of 289 |
+
+- Per draw: every draw hides 2 of 2 (J -0.06 to 0.09). Draws 5 and 7 mask 2 of 2; draws 3 and 9 mask 1 of 2 (AUC 0.71 and 0.67, just over the 0.65 line).
+- The only strict lines picked out were thread lines on draw 3 (15 of 35 and 12 of 39), not enough to fail either judge; on every other draw the strict judges picked out 0-2 fake lines.
+- Sensitivity check 6 of 8, label check 7 of 8; a thread item was in the analysts' top five in 8 of 8 answers.
+- Judged: 16 prompts; no judge was stopped by the safety filter.
+- Decision: user B holds on all-new writes. Freeze v6 over both repeats: user A hides 12 of 16 and masks 13 of 16, user B hides 16 of 16 and masks 12 of 16; both users together hide 28 of 32 (88%) and mask 25 of 32 (78%), against the gate's three in four and 55%. Each user passed on two independent write sets with fresh judges, so the setup ships exactly as judged (why.md 42). User A's hiding sits right at the line (6 of 8 in each repeat), so it is the number to watch.
