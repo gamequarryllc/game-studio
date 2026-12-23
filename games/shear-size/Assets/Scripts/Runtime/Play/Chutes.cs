@@ -38,6 +38,9 @@ namespace ShearSize.Play
 
         readonly List<Chute> built = new List<Chute>();
         public int Count => built.Count;
+        bool put;
+        /// <summary>Put away while the sheep wears her sweater: they would stick out through the knit, and there is no wool to send down them.</summary>
+        public bool PutAway { get => put; set { put = value; foreach (var c in built) c.Go.SetActive(!put); if (put) Clear(); } }
         Material material;
         Chute riding; float rideT; bool rideUp; float waitTop, waitBottom; Chute waitAt;
         double dumpCredit;
@@ -78,6 +81,7 @@ namespace ShearSize.Play
             c.Go.transform.SetParent(transform, false);
             c.Go.AddComponent<MeshFilter>().sharedMesh = Trough(c.Path);
             c.Go.AddComponent<MeshRenderer>().sharedMaterial = material;
+            c.Go.SetActive(!put);
             built.Add(c);
             return c;
         }
@@ -174,6 +178,7 @@ namespace ShearSize.Play
             }
             foreach (var t in Tops)
                 if (State.Owns(t.id) && !built.Exists(c => c.Id == t.id)) Build(t.id, t.top);
+            if (put) return;
             if (riding != null) { Ride(); return; }
 
             var feet = new Vector2(Player.Feet.x, Player.Feet.z);

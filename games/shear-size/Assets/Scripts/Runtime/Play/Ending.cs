@@ -103,7 +103,7 @@ namespace ShearSize.Play
             Game.Hud.gameObject.SetActive(false);
             sweater.gameObject.SetActive(toCard); // it is out of the picture until it comes down
             sweater.position = Vector3.up * (toCard ? 0f : DropFrom);
-            Inside(!toCard);
+            Inside(!toCard); Game.Chutes.PutAway = toCard;
             if (motes != null) { motes.gameObject.SetActive(true); motes.Play(); }
 
             // The camera rises on its way out by as much as it takes to clear the sheep.
@@ -157,7 +157,7 @@ namespace ShearSize.Play
             sweater.position = Vector3.up * (DropFrom * fall + settle);
             if (d >= 1f && !landed)
             {
-                landed = true; Inside(false);
+                landed = true; Inside(false); Game.Chutes.PutAway = true;
                 Game.Sound.PlayPuff(); Haptics.Moment();
                 if (motes != null) motes.Emit(140);
             }
@@ -257,6 +257,7 @@ namespace ShearSize.Play
             bool on = sweater.gameObject.activeSelf;
             if (on && knit == null && sweater.TryGetComponent<MeshFilter>(out var filter)) knit = new KnitSurface(filter.sharedMesh);
             player.Cover = on ? knit : null;
+            if (Game.Chutes != null) Game.Chutes.PutAway = on;
             player.Place(player.Feet, player.Yaw, player.Pitch);
         }
 
