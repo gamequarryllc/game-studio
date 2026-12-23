@@ -192,13 +192,23 @@ namespace ShearSize.World
                 int k = open.Pop(), a = k % w, b = k / w;
                 if (a > 0) Reach(k - 1); if (a < w - 1) Reach(k + 1); if (b > 0) Reach(k - w); if (b < d - 1) Reach(k + w);
             }
-            int closed = 0;
+            int closed = 0; var within = new List<(int, byte)>();
             for (int k = 0; k < state.Length; k++) 
             {
                 if (state[k] != 0) continue;
                 int to = (k / w + j0) * W + k % w + i0; closed++;
-                if (up) above[to] = 0xFF; else filled[to] |= (byte)Layer.Fixed;
+                if (!up) { filled[to] |= (byte)Layer.Fixed; continue; }
+                // Only at the heights of what stands round it: under a horn there is room for someone on the bare skin.
+                int bits = 0;
+                for (int dj = -reach - 1; dj <= reach + 1; dj++)
+                for (int di = -reach - 1; di <= reach + 1; di++)
+                {
+                    int a = k % w + i0 + di, b = k / w + j0 + dj;
+                    if (a >= 0 && b >= 0 && a < W && b < D) bits |= above[b * W + a];
+                }
+                within.Add((to, (byte)bits));
             }
+            foreach (var (to, bits) in within) above[to] |= bits;
             return closed;
         }
 
@@ -225,6 +235,8 @@ namespace ShearSize.World
                 var next = Out(at + way / steps, radius, self, 4, feet);
                 // Out of one thing and into another, or through a corner: stay where it was free.
                 if ((next - at).magnitude > length / steps + 0.35f || (Blocked(next, radius * 0.6f, self, feet) && !Blocked(at, radius * 0.6f, self, feet))) break;
+                // Nor out from under a horn that is over your head by now and into the wall at your feet.
+                if (feet != null && Blocked(next, radius * 0.6f, self) && !Blocked(at, radius * 0.6f, self)) break;
                 at = next;
             }
             return at;
