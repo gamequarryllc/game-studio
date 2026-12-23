@@ -155,7 +155,7 @@ namespace ShearSize.EditorTools
             var lit = Shader.Find("Universal Render Pipeline/Lit");
             MeadowMaterial();
             var fleece = ShaderMaterial("Fleece", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/FleeceFar.shader"));
-            FleeceTexture("FleeceLocks", TextureWrapMode.Repeat); FleeceTexture("FleeceFringe", TextureWrapMode.Clamp);
+            FleeceTexture("FleeceLocks", TextureWrapMode.Repeat); FleeceTexture("ShornSkin", TextureWrapMode.Repeat); FleeceTexture("ShornBroad", TextureWrapMode.Repeat); FleeceTexture("FleeceFringe", TextureWrapMode.Clamp);
             // Uncut wool is weathered; a cut must stand out from it at 30 m.
             fleece.SetColor("_TipColor", new Color(0.725f, 0.695f, 0.63f));
             fleece.SetColor("_DeepColor", new Color(0.60f, 0.555f, 0.48f)); // the dingy patches

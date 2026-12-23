@@ -41,5 +41,13 @@ namespace ShearSize.Tests
             again.Regrow();
             Assert.AreEqual(0f, again.Bared(27f, 41f), "a new fleece covers it");
         }
+
+        [Test]
+        public void TheShornSkinHasItsTextures([Values("ShornSkin", "ShornBroad")] string name)
+        {
+            var tex = Resources.Load<Texture2D>("Textures/" + name);
+            Assert.IsNotNull(tex); Assert.AreEqual(TextureWrapMode.Repeat, tex.wrapMode);
+            Assert.Greater(tex.mipmapCount, 1, "or it shimmers"); Assert.IsFalse(tex.isDataSRGB, "slopes, not colours");
+        }
     }
 }
