@@ -127,7 +127,7 @@ namespace ShearSize.Play
             {
                 if (!show) return;
                 // Right of the part bar, clear of the offer tag below it; it hides with the rest of the HUD in menus.
-                again = Style.Button("NextSheep", Game.Hud.Safe, new Vector2(0, 1), new Vector2(16 + 180 + 10 + 60, -60 - 19), new Vector2(120, 38), "NEXT SHEEP", Style.Go, () => Game.OfferNextSheep(), 15);
+                again = Style.Button("NextSheep", Game.Hud.Safe, new Vector2(0, 1), new Vector2(16 + 200 + 10 + 60, -60 - 19), new Vector2(120, 38), "NEXT SHEEP", Style.Go, () => Game.OfferNextSheep(), 15);
             }
             if (again.gameObject.activeSelf != show) again.gameObject.SetActive(show);
         }
