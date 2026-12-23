@@ -392,6 +392,11 @@ namespace ShearSize.EditorTools
             }
             var press_ = WoolYard.PressPlace; Stand_("Baler", "Prop", press_.GetColumn(3), press_.rotation);
             var lorryAt = WoolYard.Tail[0] + WoolYard.Fore * 2.52f; Stand_("LorrySmall", "Lorry", new Vector3(lorryAt.x, 0f, lorryAt.y), WoolYard.Facing(WoolYard.Fore));
+            for (int k = 0; k < 4; k++) // the wheels are parts of their own (WoolLine.Come)
+            {
+                var of = ShearSize.Play.WoolLine.Small; bool front = k < 2; float side = k % 2 == 0 ? 1f : -1f; var facing = WoolYard.Facing(WoolYard.Fore);
+                Stand_(front ? "LorryWheelF" : "LorryWheelR", "Lorry", new Vector3(lorryAt.x, 0f, lorryAt.y) + facing * new Vector3(front ? of.Front : of.Rear, 0.432f, (front ? 0.875f : 0.805f) * side), facing * Quaternion.Euler(0f, side > 0f ? 0f : 180f, 0f));
+            }
             Shot(world, rt, dir, "02b-hoof", new Vector3(120.6f, 1.65f, 49.6f), new Vector3(115.4f, 1.9f, 45.6f));
             Shot(world, rt, dir, "15-camp", new Vector3(114.5f, 2.0f, 56.5f), new Vector3(121.5f, 0.6f, 49.5f));
             // The props an arm's length or two away: the sack's weave and the post, then the sign.
