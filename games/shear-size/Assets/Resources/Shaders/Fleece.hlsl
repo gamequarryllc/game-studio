@@ -26,6 +26,31 @@ float3 FleeceGlow(float3 col, float3 p, float left, float3 n, float3 V)
 // view. The player is kept out of it (PlayerController); this is for whatever slips through.
 void FadeByEye(float3 p, float2 pixel) { clip(distance(p, _WorldSpaceCameraPos) - lerp(0.35, 0.60, InterleavedGradientNoise(pixel, 0))); }
 
+// Metres to the line where the leg's wool ends on the hair of the hoof (HoofWool.cs), on the skin (x) and on the
+// uncut fleece (y); 9 away from there.
+TEXTURE2D(_HoofHair); SAMPLER(sampler_HoofHair);
+float4 _HoofHairRect; // x0, z0, 1/width, 1/depth
+float2 HoofHair(float3 p)
+{
+    float2 uv = (p.xz - _HoofHairRect.xy) * _HoofHairRect.zw, e = abs(uv - 0.5);
+    [branch] if (max(e.x, e.y) >= 0.49 || _HoofHairRect.z <= 0.0) return 9.0;
+    return SAMPLE_TEXTURE2D_LOD(_HoofHair, sampler_HoofHair, uv, 0).rg * 2.55;
+}
+// The dark hair of the leg grows up between the wool, thinning out over `band` metres from `most` of it at the line:
+// 0 none, 1 all hair. Single hairs near by, their average from afar.
+float HairAmong(float3 p, float to, float band, float most, float dist)
+{
+    float patchy = FleeceNoise3(p * 1.7 + 4.0) * 0.65 + FleeceNoise3(p * 5.1) * 0.35 - 0.5;
+    float share = most * (1.0 - smoothstep(0.0, 1.0, to / band + patchy * 1.1 * saturate(to / band * 2.0 + 0.25)));
+    const float3 lie = float3(0.93, -0.355, -0.097);
+    float3 q = p - float3(111, 2, 45); q -= lie * dot(q, lie) * 0.92;
+    float fine = 1.0 - smoothstep(3.5, 9.0, dist), coarse = smoothstep(9.0, 20.0, dist); // only what a pixel can hold
+    float hairs = lerp(FleeceNoise3(q * 34.0), FleeceNoise3(q * (dist < 9.0 ? 85.0 : 12.0)), max(0.65 * fine, coarse));
+    float one = smoothstep(-0.16, 0.16, (share - 0.5) * 0.9 - (hairs - 0.5) * 1.25) * smoothstep(0.03, 0.16, share) * lerp(0.75, 1.0, frac(hairs * 7.0));
+    return lerp(share, one, 1.0 - smoothstep(22.0, 50.0, dist));
+}
+#define HOOF_HAIR float3(0.0110, 0.0100, 0.0105)
+
 #define FLEECE_TILE 0.64 // metres of wool in one tile of locks, close up
 
 struct FleeceDetail

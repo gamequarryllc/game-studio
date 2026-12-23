@@ -53,6 +53,8 @@ namespace ShearSize.World
             gameObject.AddComponent<Breathing>();
             Props();
             Solid();
+            var hoof = transform.Find("Hoof");
+            if (hoof != null) HoofWool.Dress(hoof.GetComponent<MeshFilter>().sharedMesh); // after Solid: you don't bump into hanging wool
 
             Field = new WoolField(StartWindow);
             var shader = Resources.Load<Shader>("Shaders/Wool");
