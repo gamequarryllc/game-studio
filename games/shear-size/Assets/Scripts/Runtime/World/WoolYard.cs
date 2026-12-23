@@ -27,8 +27,33 @@ namespace ShearSize.World
 
         public const float BayAngle = 35f;
         public static readonly Vector2 Fore = new Vector2(Mathf.Cos(BayAngle * Mathf.Deg2Rad), Mathf.Sin(BayAngle * Mathf.Deg2Rad)), Left = new Vector2(-Fore.y, Fore.x);
-        /// <summary>The back end of a lorry's bed in each bay.</summary>
-        public static readonly Vector2[] Tail = { new Vector2(123.2f, 44.6f), new Vector2(123.2f, 44.6f) - Left * 4.2f };
+        /// <summary>The back end of a lorry's bed in each bay. The third is the first bay before there is a crane (ByHand): a pace further on, so that a man with a bale gets round behind it.</summary>
+        public static readonly Vector2[] Tail = { new Vector2(123.2f, 44.6f), new Vector2(123.2f, 44.6f) - Left * 4.2f, new Vector2(123.2f, 44.6f) + Fore * 1.0f - Left * 0.4f };
+        public const int ByHand = 2;
+        /// <summary>Where a man stands to toss a bale onto the bed in that bay.</summary>
+        public static readonly Vector2 Toss = Tail[ByHand] - Fore * 1.1f + Left * 1.25f;
+
+        /// <summary>The two bales' places on the dock before the crane, metres along Travel: the near one first.</summary>
+        public static readonly float[] DockByHand = { 0f, -0.8f };
+        /// <summary>The way a bale takes on the rollers from the press door to the dock (woolline.py, ROLLWAY): x to the press's right, y out of the door.</summary>
+        public static Vector2 Rollway(float t)
+        {
+            float u = 1f - t; return new Vector2(0f, 1.16f) * (u * u * u) + new Vector2(-1.00f, 1.42f) * (3f * t * u * u) + new Vector2(-1.12f, 0.02f) * (3f * t * t * u) + new Vector2(-1.95f, 0f) * (t * t * t);
+        }
+        /// <summary>The ground, or the deck of the dock.</summary>
+        public static float Deck(Vector2 p)
+        {
+            var d = p - Dock; return Mathf.Abs(Vector2.Dot(d, Travel)) < 1.32f && Mathf.Abs(Vector2.Dot(d, Out)) < 0.88f ? Land.Height(Dock.x, Dock.y) + 0.158f : Land.Height(p.x, p.y);
+        }
+
+        /// <summary>Where the man with the fork stands: beside the line from the heap to the press, a fork's reach from a heap this wide.</summary>
+        public static Vector2 Forker(float heap)
+        {
+            var d = (Press - Heap).normalized; float far = Mathf.Max(1.14f, heap + 0.42f);
+            return Heap + d * Mathf.Sqrt(far * far - 0.81f) + new Vector2(d.y, -d.x) * 0.9f;
+        }
+        /// <summary>And where he leans on it once the belt does his work.</summary>
+        public static readonly Vector2 Rest = Belt + Travel * 0.9f + Out * 1.55f;
         public static readonly Vector2 Crane = Tail[0] - Left * 2.1f - Fore * 0.3f;
 
         /// <summary>A lorry's rear axle is this far ahead of its bed's back end, whichever lorry it is.</summary>
@@ -60,12 +85,12 @@ namespace ShearSize.World
             return l;
         }
 
-        public static readonly Route[] Routes = { MakeRoute(0), MakeRoute(1) };
+        public static readonly Route[] Routes = { MakeRoute(0), MakeRoute(1), MakeRoute(ByHand) };
 
         static Route MakeRoute(int bay)
         {
             var axle = Tail[bay] + Fore * AxleFromTail;
-            float r = bay == 0 ? 5f : 4.5f, before = bay == 0 ? 1.5f : 1f;
+            bool first = bay != 1; float r = first ? 5f : 4.5f, before = first ? 1.5f : 1f;
             var centre = axle - Fore * before - Left * r;
             var way = new List<Vector2>();
             var lane = LaneFrom(166f, From);
@@ -79,7 +104,7 @@ namespace ShearSize.World
             for (int k = 0; k <= 6; k++) { float a = (-55f - k * 30f) * Mathf.Deg2Rad; way.Add(centre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r); }
             int stop = way.Count; way.Add(axle);
             way.Add(axle + Fore * 2.6f); way.Add(axle + Fore * 5.4f);
-            way.AddRange(bay == 0 ? new[] { new Vector2(131.6f, 51.6f), new Vector2(134.2f, 56.6f), new Vector2(138.4f, 62.4f) }
+            way.AddRange(first ? new[] { new Vector2(131.6f, 51.6f), new Vector2(134.2f, 56.6f), new Vector2(138.4f, 62.4f) }
                                   : new[] { new Vector2(133.2f, 48.4f), new Vector2(134.8f, 55f), new Vector2(138.6f, 62.2f) });
             way.Add(new Vector2(144.5f, 66.6f));
             lane = LaneFrom(150f, From); lane.Reverse();

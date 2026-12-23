@@ -50,12 +50,18 @@ first-person, realistic hands-on incremental for newer iPhones.
   the cards; the greens are in `FarTrees.cs` and `ProjectSetup.cs`. Its `CELLS` are read by `trees.py` and
   repeated in `FarTrees.cs`.
 - The wool's way through the camp is `Play/WoolLine.cs`, the places and roads are `World/WoolYard.cs`
-  and the machines `woolline.py` (belt, ram, crane, plank, dock). It is a show and nothing else:
+  and the machines `woolline.py` (belt, ram, crane, rollers, dock). It is a show and nothing else:
   `GameState.Tick` presses and pays every 8 s whether or not a bale is ready, and the show makes the
   lorry carry what was paid for. 8 s is too short for one lorry to go and come back, so there are
   two bays and up to three lorries on the farm. By level: press 1 the belt, press 3 the crane; truck 1
   stake sides, 4 the long lorry, 8 a third layer of bales. `WoolLineProbe` checks each stage: a lorry
   is there for every payout, none touch, nothing stands on their road and the coins are the same.
+- Until the crane, two farmhands do the work (`farmhand.py`; copy `Farmhand.bytes` and `FarmhandRig.bytes` together).
+  `Play/HandRig.cs` is the skeleton: a pose names the trunk, the two grips and the soles, and arms and legs find their
+  own way there. `Play/Farmhand.cs` is how a man moves (a boot that is down stays put until its next step), `WoolLine.Forking`
+  and `WoolLine.Loader` what he does. One forkful is two strokes of the ram, so change `RunPress` and `ForkTime` together.
+  A lorry leaves every 8 s and the second bay is a road's width too far to carry to, so before the crane all lorries queue for
+  one (`WoolYard.ByHand`) and take 3 or 4 bales (`RoomByHand`); with the belt the forker rests, with the crane the loader is gone.
 - The wool lorries are `lorry.py` (`LorrySmall`, `LorryLong`, their `...Stakes`, `LorryWheelF`,
   `LorryWheelR` and `Bale`) with `Lorry.shader`. Vertex alpha is what the
   surface is (paint, iron, chrome, rubber, glass, timber, hessian) and how worn, the normal's
