@@ -80,5 +80,49 @@ namespace ShearSize.Tests
             game.Ending.KeepLooking(); for (int i = 0; i < 45; i++) yield return null;
             Picture("29-ending-after");
         }
+
+        /// <summary>
+        /// How much the woods on the fells flicker as you look round: the eye turns by quarters of a pixel, and what a picture
+        /// between two whole pixels shows is compared with the mean of its neighbours. A still, smooth thing scores near 0.
+        /// </summary>
+        [UnityTest, Explicit, Timeout(600000)]
+        public IEnumerator TheFarWoodsShimmer()
+        {
+            game.Hud.gameObject.SetActive(false); game.Tool.gameObject.SetActive(false); game.Player.enabled = false; Time.timeScale = 0f;
+            var cam = world.Camera; var woods = GameObject.Find("FarTrees").GetComponent<MeshRenderer>(); var lines = new List<string>();
+            var urp = (UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
+            var sheet = woods.sharedMaterial.GetTexture("_Sheet"); int msaa = urp.msaaSampleCount; float scale = urp.renderScale, bias = sheet.mipMapBias;
+            const int w = 900, h = 420; float step = 1f / (H * 0.5f / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad)) * Mathf.Rad2Deg;
+            float[] Shot(float yaw, float px, string save = null)
+            {
+                cam.transform.rotation = Quaternion.Euler(-2f, yaw + px * step, 0f);
+                if (save != null) Picture(save); else cam.Render();
+                var was = RenderTexture.active; RenderTexture.active = rt;
+                var tex = new Texture2D(w, h, TextureFormat.RGB24, false); tex.ReadPixels(new Rect((W - w) / 2, (H - h) / 2, w, h), 0, 0); RenderTexture.active = was;
+                var raw = tex.GetRawTextureData(); var g = new float[w * h]; for (int i = 0; i < g.Length; i++) g[i] = (raw[i * 3] * 0.3f + raw[i * 3 + 1] * 0.59f + raw[i * 3 + 2] * 0.11f); Object.Destroy(tex);
+                return g;
+            }
+            foreach (float yaw in new[] { 20f, 75f, 140f, 320f })
+            {
+                cam.transform.position = new Vector3(112f, 1.7f + Land.Height(112f, 56f), 56f);
+                yield return null;
+                woods.enabled = false; var none = Shot(yaw, 0f); woods.enabled = true; var some = Shot(yaw, 0f, "30-woods-" + yaw);
+                var there = new bool[w * h]; int count = 0; for (int i = 0; i < there.Length; i++) if (Mathf.Abs(none[i] - some[i]) > 6f) { there[i] = true; count++; }
+                void Score(string name)
+                {
+                    float[] a = Shot(yaw, 0f), half = Shot(yaw, 0.5f), one = Shot(yaw, 1f); double on = 0, off = 0; int n = 0, m = 0, bad = 0;
+                    for (int y = 0; y < h; y++) for (int x = 60; x < w - 60; x++)
+                    {
+                        int i = y * w + x; float d = half[i] - 0.5f * (a[i] + one[i]);
+                        if (there[i]) { on += d * d; n++; if (Mathf.Abs(d) > 12f) bad++; } else { off += d * d; m++; }
+                    }
+                    lines.Add($"yaw {yaw} {name}: woods {System.Math.Sqrt(on / Mathf.Max(1, n)):F2}, the rest {System.Math.Sqrt(off / Mathf.Max(1, m)):F2}, jumping {100.0 * bad / Mathf.Max(1, n):F1}% of {n}");
+                }
+                Score("as it is");
+                sheet.mipMapBias = bias + 0.5f; Score("half a mip softer"); sheet.mipMapBias = bias + 1f; Score("a mip softer"); sheet.mipMapBias = bias;
+                urp.msaaSampleCount = 2; urp.renderScale = 0.8f; Score("medium"); urp.msaaSampleCount = msaa; urp.renderScale = scale;
+            }
+            File.WriteAllLines(Path.Combine(Dir, "woods.txt"), lines);
+        }
     }
 }
