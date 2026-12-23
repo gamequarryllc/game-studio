@@ -129,18 +129,18 @@ namespace ShearSize.Play
         }
 
         /// <summary>
-        /// What a dog brings home: a piece of fleece across its mouth (+X is its left and right, +Z ahead), about 40 cm wide, its
+        /// What a dog brings home: a piece of fleece across its mouth (+X is its left and right, +Z ahead), about 34 cm wide, its
         /// middle where the teeth hold it. A few lumps make its body and are hardly seen: over them hang the locks as they
         /// grew, crimped, three strands to each, long and loose below and at the ends. UV: how deep in the shade a point is, how creamy.
         /// For far off the same locks are one thick strand each, a third of the triangles.
         /// </summary>
         public static Mesh MouthfulMesh(int seed, bool far = false)
         {
-            const int Around = 13, Along = 11, Strands = 3, Sides = 3; int Rings = far ? 4 : 7;
+            const int Around = 13, Along = 11, Strands = 3, Sides = 3; int Rings = far ? 4 : 7; const float Half = 0.134f;
             var r = new System.Random(seed); float R() => (float)r.NextDouble() * 2f - 1f;
             var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var tris = new List<int>();
-            Vector3 Middle(float x) => new Vector3(x, -0.004f - 3.4f * x * x, 0.012f + 0.010f * Mathf.Sin(x * 17f));
-            float Thick(float x) => 0.062f - 0.9f * x * x;
+            Vector3 Middle(float x) => new Vector3(x, -0.016f - 4.6f * x * x, 0.012f + 0.010f * Mathf.Sin(x * 17f));
+            float Thick(float x) => 0.056f - 0.9f * x * x;
             var lump = LumpMesh(seed * 11); var lv = lump.vertices; var ln = lump.normals; var lt = lump.triangles;
             for (int k = -3; k <= 3; k++)
             {
@@ -151,9 +151,9 @@ namespace ShearSize.Play
             if (Application.isPlaying) Object.Destroy(lump); else Object.DestroyImmediate(lump);
             for (int i = 0; i < Along; i++) for (int k = 0; k < Around; k++)
             {
-                float x = Mathf.Clamp((i + 0.5f * (k & 1) + 0.4f * R()) / (Along - 0.5f) * 2f - 1f, -1f, 1f) * 0.158f, a = (k + 0.4f * R()) * Mathf.PI * 2f / Around, end = Mathf.Abs(x) / 0.158f;
+                float x = Mathf.Clamp((i + 0.5f * (k & 1) + 0.4f * R()) / (Along - 0.5f) * 2f - 1f, -1f, 1f) * Half, a = (k + 0.4f * R()) * Mathf.PI * 2f / Around, end = Mathf.Abs(x) / Half;
                 var up = new Vector3(Mathf.Sign(x) * 0.9f * end * end, Mathf.Cos(a), Mathf.Sin(a)).normalized;
-                if (up.y > 0.8f && Mathf.Abs(x) < 0.03f) continue; // the jaw is there
+                if (up.y > 0.35f && Mathf.Abs(x) < 0.05f) continue; // the jaw is there, and from ahead the face shows over it
                 var root = Middle(x) + up * (Thick(x) * 0.72f); float below = Mathf.Clamp01(0.5f - up.y);
                 float length = Mathf.Lerp(0.045f, 0.090f, below) * (1f + 0.45f * R()) + 0.030f * end * end;
                 var fall = Vector3.down * Mathf.Lerp(0.55f, 0.95f, below) + new Vector3(0.50f * R(), 0f, 0.35f * R());

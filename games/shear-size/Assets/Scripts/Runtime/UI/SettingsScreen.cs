@@ -61,7 +61,7 @@ namespace ShearSize.UI
             Style.PanelOn(panel, Style.PanelDeep).raycastTarget = true;
             var title = Style.Text("Title", panel, 26, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0, -32), new Vector2(300, Style.MinTap));
             title.text = "PAUSED";
-            Style.Button("Close", panel, new Vector2(1, 1), new Vector2(-50, -32), new Vector2(44, 44), "X", new Color(1, 1, 1, 0.12f), Close, 20);
+            Style.CloseButton(panel, new Vector2(-50, -32), Close);
 
             const float L = 28, R = 346, Top = -81, Line = Style.MinTap + 0.5f;
             sound = Row(panel, "SOUND", L, Top, () => { SoundOn = !SoundOn; Refresh(); });

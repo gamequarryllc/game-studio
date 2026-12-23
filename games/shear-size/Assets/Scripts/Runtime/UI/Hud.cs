@@ -33,7 +33,7 @@ namespace ShearSize.UI
         public ShopScreen Shop { get; private set; }
         public SettingsScreen Settings { get; private set; }
 
-        RectTransform safe, popups, stick, stickKnob, marker, prompt, goalCard, bagPanel, banner;
+        RectTransform safe, shornPanel, popups, stick, stickKnob, marker, prompt, goalCard, bagPanel, banner;
         Text coins, shornText, shornPct, wholeText, wholeLabel, bagText, goalName, goalCost, goalAction, toolName, promptText, markerText, bannerText, badgeText;
         Image shornFill, wholeFill, bagFill, goalFill, goalBg, reticle, reticleShade, badge, markerArrow;
         RawImage goalIcon, toolIcon;
@@ -116,7 +116,7 @@ namespace ShearSize.UI
             coinPop = coinPill.gameObject.AddComponent<Style.Pop>();
 
             // The part being worked on ("LEFT FORELEG 34%") with its own fill, the whole sheep with its own under it.
-            var shorn = Style.Rect("Shorn", safe, tl, new Vector2(16 + 100, -60 - 28), new Vector2(200, 56));
+            var shorn = shornPanel = Style.Rect("Shorn", safe, tl, new Vector2(16 + 100, -60 - 28), new Vector2(200, 56));
             Style.PanelOn(shorn, Style.PanelFill, false);
             shornText = Style.Text("Label", shorn, 13, TextAnchor.MiddleLeft, tl, new Vector2(10 + 60, -11), new Vector2(120, 18), Style.Cream);
             shornText.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -206,12 +206,17 @@ namespace ShearSize.UI
             botText = Style.Text("Distance", botMarker, 12, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0, -6), new Vector2(90, 15), new Color(0.72f, 0.87f, 1f));
             botMarker.gameObject.SetActive(false);
 
-            // First-session prompt.
-            prompt = Style.Rect("Prompt", safe, bc, new Vector2(0, 62 + 20), new Vector2(330, 40));
+            // Hints and banners share one place, along the top between the progress panel and the pause button: down by the bag they lay over the hand.
+            prompt = Style.Rect("Prompt", safe, new Vector2(0.5f, 1), Vector2.zero, Vector2.zero);
+            prompt.anchorMin = tl; prompt.anchorMax = tr;
+            prompt.offsetMin = new Vector2(16 + 200 + 10, -14 - 40); prompt.offsetMax = new Vector2(-16 - 64 - 10 - 44 - 10, -14);
             Style.PanelOn(prompt, Style.PanelDeep);
-            promptText = Style.Text("Text", prompt, 16, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 1), new Vector2(320, 24));
+            promptText = Style.Text("Text", prompt, 16, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            promptText.rectTransform.anchorMin = Vector2.zero; promptText.rectTransform.anchorMax = Vector2.one;
+            promptText.rectTransform.offsetMin = new Vector2(6, 2); promptText.rectTransform.offsetMax = new Vector2(-6, -2);
+            promptText.resizeTextForBestFit = true; promptText.resizeTextMinSize = 12; promptText.resizeTextMaxSize = 16; promptText.verticalOverflow = VerticalWrapMode.Truncate;
 
-            // Unlock banner, along the top between the progress panel and the pause button.
+            // Unlock banner.
             banner = Style.Rect("Banner", safe, new Vector2(0.5f, 1), Vector2.zero, Vector2.zero);
             banner.anchorMin = tl; banner.anchorMax = tr;
             banner.offsetMin = new Vector2(16 + 200 + 10, -14 - 56); banner.offsetMax = new Vector2(-16 - 64 - 10 - 44 - 10, -14);
@@ -230,11 +235,29 @@ namespace ShearSize.UI
             FpsMeter.Create(this);
         }
 
+        Button nextSheep;
+        /// <summary>The button for the next sheep once this one is done: it takes the place of the shorn bar, which has nothing left to say, so it covers no more of the picture.</summary>
+        public Button OfferNext(bool show, System.Action tap)
+        {
+            if (nextSheep == null)
+            {
+                if (!show) return null;
+                nextSheep = Style.Button("NextSheep", safe, new Vector2(0, 1), shornPanel.anchoredPosition, shornPanel.sizeDelta, "NEXT SHEEP", Style.Go, tap, 22);
+                var edge = Style.Stretch("Edge", nextSheep.transform).gameObject.AddComponent<Image>();
+                edge.sprite = Style.PanelEdge; edge.type = Image.Type.Sliced; edge.pixelsPerUnitMultiplier = 1f; edge.color = new Color(1, 1, 1, 0.55f); edge.raycastTarget = false;
+                ((RectTransform)nextSheep.transform.Find("Label")).anchoredPosition = new Vector2(0, 7);
+                Style.Text("Done", nextSheep.transform, 13, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0, 13), new Vector2(190, 18), Color.white).text = "THIS ONE IS 100% SHORN";
+            }
+            if (nextSheep.gameObject.activeSelf != show) nextSheep.gameObject.SetActive(show);
+            if (shornPanel.gameObject.activeSelf == show) shornPanel.gameObject.SetActive(!show);
+            return nextSheep;
+        }
+
         void Update() => Refresh();
         void LateUpdate() => Float(Time.unscaledDeltaTime); // once every panel is where this frame has it
 
         /// <summary>The tool in hand came with a loaded game or a new sheep: it was not unlocked just now, so no banner.</summary>
-        public void ToolTaken() => lastTool = -1;
+        public void ToolTaken() { lastTool = -1; botsQuiet = 0.5f; }
 
         readonly System.Collections.Generic.Queue<string> next = new System.Collections.Generic.Queue<string>();
 
@@ -245,7 +268,7 @@ namespace ShearSize.UI
             if (bannerAge < 1.8f && bannerText.text != text) { if (!next.Contains(text) && next.Count < 3) next.Enqueue(text); return; }
             bannerText.text = text;
             bannerAge = 0f;
-            banner.gameObject.SetActive(true);
+            banner.gameObject.SetActive(!BotFalling);
             banner.SetAsLastSibling();
         }
 
@@ -380,10 +403,25 @@ namespace ShearSize.UI
             reticle.enabled = reticleShade.enabled = !menu;
 
             UpdateStick(dt);
+            WatchBots(Bots != null ? Bots.Count : 0, dt);
             UpdatePrompt(dt);
 
             StepBanner(dt);
             if (!Application.isPlaying) Float(0f);
+        }
+
+        int botsKnown, botsComing; float botsQuiet = 0.5f, comingFor;
+        /// <summary>A new Baa-bot has been bought and is not down yet: the place at the top is left clear, for that is where it comes from. Hints and banners wait.</summary>
+        public bool BotFalling => botsComing > 0;
+        /// <summary>One is down.</summary>
+        public void BotLanded() => botsComing = Mathf.Max(0, botsComing - 1);
+
+        /// <summary>How many there are now: every one more is on its way down, except those that came with a loaded game.</summary>
+        public void WatchBots(int count, float dt)
+        {
+            if (count > botsKnown && botsQuiet <= 0f) { botsComing += count - botsKnown; comingFor = 0f; }
+            botsKnown = count; botsQuiet -= dt; botsComing = Mathf.Min(botsComing, count);
+            if (botsComing > 0 && !menu && (comingFor += dt) > 8f) botsComing = 0; // never for good
         }
 
         /// <summary>Outside play mode: moves the banner on by hand.</summary>
@@ -391,6 +429,8 @@ namespace ShearSize.UI
         {
             if (bannerAge < 2f)
             {
+                if (banner.gameObject.activeSelf == BotFalling) banner.gameObject.SetActive(!BotFalling);
+                if (BotFalling) return; // it is read afterwards
                 bannerAge += dt;
                 float a = Mathf.Clamp01(bannerAge / 0.15f) * Mathf.Clamp01((1.8f - bannerAge) / 0.3f);
                 banner.localScale = Vector3.one * (1f + 0.05f * Mathf.Clamp01(1f - bannerAge / 0.2f));
@@ -425,6 +465,49 @@ namespace ShearSize.UI
         }
 
         Vector3 Feet => Player != null ? Player.Feet : FeetOverride ?? Cutter.Target;
+
+        /// <summary>
+        /// A pointer to something outside the picture stays on a ring just inside the safe area: from where it belongs it slides
+        /// along the ring, the shorter way, until it is clear of the panels, never in toward the middle. The arrow turns with it.
+        /// </summary>
+        Vector2 OnTheEdge(Vector2 want, Rect body, ref Vector2 way)
+        {
+            var ring = UnityEngine.Rect.MinMaxRect(safeArea.xMin - body.xMin, safeArea.yMin - body.yMin, safeArea.xMax - body.xMax, safeArea.yMax - body.yMax);
+            var full = (transform as RectTransform).rect.size; var target = full * 0.5f + way * full.magnitude;
+            if (!AlongRing(want, body, taken, safeArea, ring, out var spot)) ClearOf(want, body, taken, safeArea, out spot); // a small screen, full all round
+            way = (target - spot).normalized;
+            return spot;
+        }
+
+        /// <summary>The clear spot on the ring nearest to `want`, measured along the ring; false if none is clear.</summary>
+        public static bool AlongRing(Vector2 want, Rect body, System.Collections.Generic.IList<Rect> rects, Rect within, Rect ring, out Vector2 spot)
+        {
+            // Out to the nearest side first.
+            var p = new Vector2(Mathf.Clamp(want.x, ring.xMin, ring.xMax), Mathf.Clamp(want.y, ring.yMin, ring.yMax));
+            float l = p.x - ring.xMin, r = ring.xMax - p.x, b = p.y - ring.yMin, t = ring.yMax - p.y, least = Mathf.Min(Mathf.Min(l, r), Mathf.Min(b, t));
+            float w = ring.width, h = ring.height, round = 2f * (w + h);
+            float at = least == b ? p.x - ring.xMin : least == r ? w + p.y - ring.yMin : least == t ? w + h + ring.xMax - p.x : 2f * w + h + ring.yMax - p.y;
+            Vector2 On(float s)
+            {
+                s = Mathf.Repeat(s, round);
+                if (s < w) return new Vector2(ring.xMin + s, ring.yMin); s -= w;
+                if (s < h) return new Vector2(ring.xMax, ring.yMin + s); s -= h;
+                if (s < w) return new Vector2(ring.xMax - s, ring.yMax); s -= w;
+                return new Vector2(ring.xMin, ring.yMax - s);
+            }
+            for (float step = 0f; step <= round * 0.5f; step += 6f)
+                for (int side = 0; side < 2; side++) { spot = On(at + (side == 0 ? step : -step)); if (IsClear(spot, body, rects, within)) return true; }
+            spot = On(at); return false;
+        }
+
+        static bool IsClear(Vector2 p, Rect body, System.Collections.Generic.IList<Rect> rects, Rect within)
+        {
+            const float Touch = 0.1f;
+            float l = p.x + body.xMin, r = p.x + body.xMax, b = p.y + body.yMin, t = p.y + body.yMax;
+            if (l < within.xMin - Touch || b < within.yMin - Touch || r > within.xMax + Touch || t > within.yMax + Touch) return false;
+            for (int i = 0; i < rects.Count; i++) { var o = rects[i]; if (r > o.xMin + Touch && l < o.xMax - Touch && t > o.yMin + Touch && b < o.yMax - Touch) return false; }
+            return true;
+        }
 
         /// <summary>Puts a marker or popup down and keeps the next ones off it. False if there is no room for it.</summary>
         bool PutDown(Vector2 want, Rect body, out Vector2 at)
@@ -534,13 +617,14 @@ namespace ShearSize.UI
             // Behind a rise it is "on screen" but not to be seen: then the marker stands over the spot.
             bool off = PlaceMarker(cam.transform.InverseTransformDirection(to), bearing, Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad),
                 Canvas.pixelRect.size, 60f * scale, out var p, out var way);
-            botArrow.gameObject.SetActive(off);
+            botArrow.gameObject.SetActive(off); Vector2 spot;
+            if (off) { spot = OnTheEdge(p / scale, BotBody, ref way); taken.Add(new UnityEngine.Rect(spot + BotBody.position, BotBody.size)); } else PutDown(p / scale, BotBody, out spot);
+            botMarker.anchoredPosition = spot;
             if (off)
             {
                 botArrow.rectTransform.anchoredPosition = way * 23f;
                 botArrow.rectTransform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(way.y, way.x) * Mathf.Rad2Deg);
             }
-            PutDown(p / scale, BotBody, out var spot); botMarker.anchoredPosition = spot;
             int metres = Mathf.RoundToInt((Feet - at).magnitude), count = Bots != null ? Bots.Count : 1;
             if (metres != botMetres || count != botCount)
             {
@@ -621,14 +705,7 @@ namespace ShearSize.UI
         /// </summary>
         public static bool ClearOf(Vector2 at, Rect body, System.Collections.Generic.IList<Rect> rects, Rect within, out Vector2 spot)
         {
-            const float Touch = 0.1f;
-            bool Free(Vector2 p)
-            {
-                float l = p.x + body.xMin, r = p.x + body.xMax, b = p.y + body.yMin, t = p.y + body.yMax;
-                if (l < within.xMin - Touch || b < within.yMin - Touch || r > within.xMax + Touch || t > within.yMax + Touch) return false;
-                for (int i = 0; i < rects.Count; i++) { var o = rects[i]; if (r > o.xMin + Touch && l < o.xMax - Touch && t > o.yMin + Touch && b < o.yMax - Touch) return false; }
-                return true;
-            }
+            bool Free(Vector2 p) => IsClear(p, body, rects, within);
             spot = at;
             if (Free(at)) return true;
             // The nearest free spot has each of its coordinates its own or at the edge of something.
@@ -677,14 +754,19 @@ namespace ShearSize.UI
         }
 
         string told; float tellFor;
-        /// <summary>A line of explanation for a few seconds, where the first hints stand.</summary>
-        public void Tell(string text) { told = text; tellFor = 6f; }
+        readonly System.Collections.Generic.Queue<string> tellNext = new System.Collections.Generic.Queue<string>();
+        /// <summary>A line of explanation for a few seconds, in the banner's place; after the one that is up, and after any banner.</summary>
+        public void Tell(string text)
+        {
+            if (tellFor > 0f && told != text) { if (!tellNext.Contains(text) && tellNext.Count < 3) tellNext.Enqueue(text); return; }
+            told = text; tellFor = 6f;
+        }
 
         void UpdatePrompt(float dt)
         {
             string text = null;
-            bool quiet = bannerAge < 2f; // a hint waits until the banner has gone
-            if (!quiet) tellFor -= dt;
+            bool quiet = bannerAge < 2f || BotFalling || menu; // a hint waits until the banner has gone, the new robot is down and the menu closed
+            if (tellFor <= 0f && tellNext.Count > 0) { told = tellNext.Dequeue(); tellFor = 6f; }
             if (tellFor > 0f) text = told;
             if (Application.isPlaying && State.Runs == 0 && Input != null && !Input.Scripted)
             {
@@ -694,7 +776,8 @@ namespace ShearSize.UI
                 else if (walked < 1.5f && State.Shorn <= 0 && State.PlaySeconds < 300) text = "Drag on the left to walk. Drag on the right to look";
                 else if (!everSnipped && State.PlaySeconds < 300) text = "Walk up to the wool and aim at it to snip";
             }
-            prompt.gameObject.SetActive(text != null && !quiet && !Shop.IsOpen);
+            if (!quiet && text == told) tellFor -= dt; // only what is read counts
+            prompt.gameObject.SetActive(text != null && !quiet);
             if (text != null) promptText.text = text;
         }
 

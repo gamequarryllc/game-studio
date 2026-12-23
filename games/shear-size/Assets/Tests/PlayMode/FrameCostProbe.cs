@@ -163,18 +163,20 @@ namespace ShearSize.Tests
         {
             if (string.IsNullOrEmpty(Dir) || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("needs a screen and SHOTS_DIR");
             Time.captureDeltaTime = 1f / 60f; LogAssert.ignoreFailingMessages = true; Quality.Apply(Quality.Level.Medium);
-            var world = WorldBuilder.Build(); var game = Game.Start(world); Haptics.Enabled = false; game.Input.Scripted = true; world.Camera.enabled = false;
+            var building = System.Diagnostics.Stopwatch.StartNew(); var world = WorldBuilder.Build(); building.Stop(); var game = Game.Start(world); Haptics.Enabled = false; game.Input.Scripted = true; world.Camera.enabled = false;
             var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32); world.Camera.targetTexture = rt; game.Hud.gameObject.SetActive(false);
             var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false); var watch = new System.Diagnostics.Stopwatch(); var log = new List<string>();
             void Say(string t) { log.Add(t); Debug.Log("[cost] " + t); File.WriteAllLines(Path.Combine(Dir, "wool.txt"), log); }
-            var s = game.State; s.Baler = true; s.Levels["press"] = 4; s.Levels["truck"] = 4; s.Levels["baabot"] = 2; s.Tool = 4;
+            Say($"the world is built in {building.Elapsed.TotalSeconds:F2} s"); var s = game.State; s.Baler = true; s.Levels["press"] = 4; s.Levels["truck"] = 4; s.Levels["baabot"] = 2; s.Tool = 4;
             var urp = (UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
             var data = UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(world.Camera);
             void Finish() { var was = RenderTexture.active; RenderTexture.active = rt; pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); RenderTexture.active = was; }
             double Draw() { world.Camera.Render(); Finish(); watch.Restart(); world.Camera.Render(); world.Camera.Render(); Finish(); return watch.Elapsed.TotalMilliseconds / 2; }
             double Fast(List<double> l) { l.Sort(); return l[l.Count / 4]; }
-            foreach (var (name, feet, yaw, pitch) in new[] { ("neck", new Vector3(66f, 0f, 2f), 90f, -28f), ("back", new Vector3(20f, 0f, 4f), 180f, -20f), ("flank", new Vector3(34f, 0f, 30f), 180f, -5f), ("camp", new Vector3(128.6f, 0f, 51.2f), 225f, 2f) })
+            foreach (var (name, feet, yaw, pitch) in new[] { ("neck", new Vector3(66f, 0f, 2f), 90f, -28f), ("back", new Vector3(20f, 0f, 4f), 180f, -20f), ("flank", new Vector3(34f, 0f, 30f), 180f, -5f), ("camp", new Vector3(128.6f, 0f, 51.2f), 225f, 2f), ("bare back", new Vector3(34f, 0f, 10f), 290f, 14f), ("bare side", new Vector3(30f, 0f, 68f), 180f, -14f) })
             {
+                if (name == "bare back") // from here on she is shorn to the skin
+                { var cells = Enumerable.Range(0, BodyParts.Cells).ToList(); world.Field.Clear(cells, 0, cells.Count, k => 0.25f, null, toSkin: true); }
                 game.Player.Place(feet, yaw, pitch); world.Field.Follow(game.Player.Feet, true);
                 for (int i = 0; i < 40; i++) yield return null;
                 var all = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None).Where(r => r.enabled && !r.forceRenderingOff && r.sharedMaterial != null).ToList();

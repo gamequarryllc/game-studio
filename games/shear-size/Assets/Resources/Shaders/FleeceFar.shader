@@ -97,6 +97,9 @@ Shader "ShearSize/FleeceFar"
                 [branch] if (woolly && dist < 60.0) locks = FleeceLocks(p, dx, dy, w, n0, V, dist, i.slow);
                 else locks.height = 0.5;
                 fresh = smoothstep(0.16, 0.50, cut + (torn + (locks.height - 0.5) * 0.35) * frayed);
+                // Round a missed tuft that glows, the slope down to the skin is wool too, not a smooth rim of fresh cut.
+                float2 glow = WoolGlowAt(p); float left = smoothstep(0.12, 0.45, 1.0 - shorn.r);
+                fresh *= 1.0 - 0.8 * glow.r * left;
                 wall *= fresh;
                 float tone = 0.0, open = 1.0;
                 [branch] if (min(fresh, bare) < 1.0) open = FleeceSurface(p, dx, dy, n, dist, w, locks, i.slow, tone);
@@ -123,7 +126,7 @@ Shader "ShearSize/FleeceFar"
                 [branch] if (min(toHair.x, toHair.y) < 2.5)
                 {
                     float gone = shorn.r;
-                    albedo = lerp(albedo, HOOF_HAIR, HairAmong(p, lerp(toHair.y, toHair.x, gone), lerp(0.45, 1.8, gone), lerp(0.35, 0.80, gone), dist) * 0.98);
+                    HairAmong(p, lerp(toHair.y, toHair.x, gone), lerp(0.45, 1.8, gone), lerp(0.35, 0.80, gone), dist, albedo);
                 }
 
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
@@ -133,7 +136,7 @@ Shader "ShearSize/FleeceFar"
                 ambient = ShornAmbient(ambient, L.color * L.shadowAttenuation, L.color, fresh, bare);
                 float3 col = FleeceCream(FleeceLit(albedo, n, V, L.direction, L.color * L.shadowAttenuation, ambient, open), fresh, bare);
                 col = Haze(col, i.positionWS);
-                col = FleeceGlow(col, p, smoothstep(0.12, 0.45, 1.0 - shorn.r), n, V);
+                col = FleeceGlow(col, p, left, n, V, glow, locks.height);
                 return half4(col, 1);
             }
             ENDHLSL

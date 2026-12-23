@@ -57,7 +57,7 @@ namespace ShearSize.Play
             g.Dogs = Dogs.Create(go.transform);
             g.Dogs.State = g.State; g.Dogs.Cutter = g.Cutter; g.Dogs.Player = g.Player; g.Dogs.Basket = g.Basket; g.Dogs.Sound = g.Sound;
             g.Bots = BaaBots.Create(go.transform);
-            g.Bots.State = g.State; g.Bots.Field = world.Field; g.Bots.Player = g.Player;
+            g.Bots.State = g.State; g.Bots.Field = world.Field; g.Bots.Player = g.Player; g.Bots.Shears = g.Cutter;
             g.Chutes = Chutes.Create(go.transform);
             g.Chutes.State = g.State; g.Chutes.Cutter = g.Cutter; g.Chutes.Player = g.Player; g.Chutes.Basket = g.Basket; g.Chutes.Sound = g.Sound;
             g.Factory = Factory.Create(go.transform);
@@ -70,7 +70,7 @@ namespace ShearSize.Play
             var heads = new System.Collections.Generic.List<Bounds>(); foreach (var part in new[] { "Head", "Horns" }) { var at = world.transform.Find(part); var r = at != null ? at.GetComponentInChildren<Renderer>() : null; if (r != null) heads.Add(r.bounds); }
             g.Bots.Heads = heads.ToArray();
             g.Bots.Panels = g.Hud.Reserved; g.Bots.Cover.Learn(world.Camera, g.Tool, g.Carry);
-            g.Bots.Landed = p => { g.Sound.PlayBeep(); g.Sound.PlayPuff(); Haptics.Moment(); };
+            g.Bots.Landed = p => { g.Hud.BotLanded(); g.Sound.PlayBeep(); g.Sound.PlayPuff(); Haptics.Moment(); };
             g.Bots.Brought = (p, wool) => g.Hud.BotPopup(p, wool, world.Camera);
             // Per-part progress for the shorn bar; a finished part gets a banner and a small bonus.
             g.Parts = new PartTracker(world.Field.Shorn, g.State);

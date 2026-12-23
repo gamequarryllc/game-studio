@@ -13,7 +13,7 @@ namespace ShearSize.Play
     /// the player for a slow, low orbit in the evening light, the giant sweater comes down over
     /// the sheep in a puff of loose wool, and a card offers "It grew back" (New Game+).
     /// Tap to skip the camera move, but not by a thumb still busy walking, nor the first time before the sweater is down. The card comes back on the next launch if it was never
-    /// answered; after "keep looking" a button beside the shorn bar opens it again at any time,
+    /// answered; after "keep looking" a button in the shorn bar's place opens it again at any time,
     /// so a new sheep is never out of reach. The sweater: tools/blender/sweater.py and Sweater.shader.
     /// </summary>
     public sealed class Ending : MonoBehaviour
@@ -51,7 +51,7 @@ namespace ShearSize.Play
         Transform sweater;
         ParticleSystem motes;
         GameObject card;
-        UnityEngine.UI.Button again;
+        UnityEngine.UI.Button again; Action nextSheep;
         KnitSurface knit;
         float t, fromFov, lift;
         Vector3 fromEye; Quaternion fromRot;
@@ -123,13 +123,7 @@ namespace ShearSize.Play
         {
             var s = Game.State;
             bool show = !Playing && s.SweaterDone && s.EndingSeen && !s.EndingUnanswered;
-            if (again == null)
-            {
-                if (!show) return;
-                // Docked to the part bar, in one row with it and as high, clear of the offer tag below; it hides with the rest of the HUD in menus.
-                again = Style.Button("NextSheep", Game.Hud.Safe, new Vector2(0, 1), new Vector2(16 + 200 + 6 + 58, -60 - 28), new Vector2(116, 56), "NEXT SHEEP", Style.Go, () => Game.OfferNextSheep(), 15);
-            }
-            if (again.gameObject.activeSelf != show) again.gameObject.SetActive(show);
+            again = Game.Hud.OfferNext(show, nextSheep ??= Game.OfferNextSheep);
         }
 
         void Update()

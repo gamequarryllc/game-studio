@@ -83,7 +83,7 @@ namespace ShearSize.UI
             shornText = Style.Text("Shorn", panel, 14, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(340 + 100, -24), new Vector2(200, 20), Style.Muted);
             Style.Button("Store", panel, new Vector2(1, 1), new Vector2(-70 - 100, -24), new Vector2(120, 34), "SPECIAL OFFERS", new Color(0.55f, 0.36f, 0.12f, 0.95f),
                 () => hud.GetComponent<Monetization>()?.OpenCatalogue(), 13);
-            Style.Button("Close", panel, new Vector2(1, 1), new Vector2(-30, -24), new Vector2(44, 44), "X", new Color(1, 1, 1, 0.12f), Close, 20);
+            Style.CloseButton(panel, new Vector2(-30, -24), Close);
             Style.Image("Rule", panel, new Vector2(0.5f, 1), new Vector2(0, -48), new Vector2(740, 1), Style.Square, Style.Edge);
             rule = (RectTransform)panel.Find("Rule");
 

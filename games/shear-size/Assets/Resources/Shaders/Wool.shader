@@ -293,7 +293,7 @@ Shader "ShearSize/Wool"
                 float tone = 0.0, open = 1.0;
                 [branch] if (fresh < 1.0) open = FleeceSurface(p, dx, dy, n, dist, w, locks, i.slow, tone) * lerp(layer ? i.lit.y : FleeceShade(p), 1.0, fresh);
                 // The sides of a lock, below its top, get less light.
-                open *= lerp(1.0, lerp(0.72, 1.0, saturate(1.0 - (height - h) * 1.6)), (1.0 - far) * step(0.5, _ShellIndex));
+                open *= lerp(1.0, lerp(0.84, 1.0, saturate(1.0 - (height - h) * 1.6)), (1.0 - far) * step(0.5, _ShellIndex));
                 float3 albedo = FleeceColor(i.slow, tone);
                 // Muddy tips by the ground.
                 float dirt = 1.0 - smoothstep(0.04, 0.22, p.y - skinH);
@@ -313,8 +313,7 @@ Shader "ShearSize/Wool"
                 float hair = 0.0, band = lerp(0.45, 1.8, fresh);
                 [branch] if (i.cut.z < min(band * 1.6, 2.5))
                 {
-                    hair = 0.98 * HairAmong(p, i.cut.z, band, lerp(0.35, 0.80, fresh), dist);
-                    albedo = lerp(albedo, HOOF_HAIR, hair);
+                    hair = HairAmong(p, i.cut.z, band, lerp(0.35, 0.80, fresh), dist, albedo);
                 }
 
                 Light L = GetMainLight();
@@ -326,7 +325,15 @@ Shader "ShearSize/Wool"
                 float3 col = FleeceCream(FleeceLit(albedo, n, V, L.direction, light, ambient, open), fresh, bare);
 
                 col = Haze(col, i.positionWS);
-                col = FleeceGlow(col, p, smoothstep(0.012, 0.05, wool), n, V);
+                float2 glow = WoolGlowAt(p); float left = smoothstep(0.012, 0.05, wool), grain = height;
+                // The last thin crumbs are clipped too short to show their fibre from a few steps off: when they glow, they show the locks of wool.
+                [branch] if (glow.r > 0.0 && left > 0.0 && fresh > 0.0 && dist > 3.0)
+                {
+                    float crumb = fresh * smoothstep(3.0, 8.0, dist);
+                    grain = lerp(height, FleeceSample(p, dx, dy, w, 0.9).height, crumb);
+                    col *= lerp(1.0, lerp(0.50, 1.10, smoothstep(0.15, 0.80, grain)), crumb * glow.r * left);
+                }
+                col = FleeceGlow(col, p, left, n, V, glow, grain);
                 if (_WoolDebug > 0.5)
                 {
                     if (_WoolDebug < 1.5) col = albedo;

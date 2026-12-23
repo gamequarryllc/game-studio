@@ -383,14 +383,14 @@ namespace ShearSize.World
         /// </summary>
         void SkinTexture(float[] h, Vector2[] wool, int nx, int nz, int x0, int z0, float step)
         {
-            var relief = new float[nx * nz]; var skin = new float[nx * nz]; var track = new float[nx * nz];
+            var relief = new float[nx * nz]; var skin = new float[nx * nz];
             System.Threading.Tasks.Parallel.For(0, nz, j =>
             {
                 for (int i = 0; i < nx; i++)
                 {
                     int k = j * nx + i; skin[k] = Mathf.Max(0f, h[k] - wool[k].x);
                     if (skin[k] <= 0f) continue;
-                    relief[k] = SkinForm.Relief(x0 + i * step, z0 + j * step); track[k] = SkinForm.Track(x0 + i * step, z0 + j * step);
+                    relief[k] = SkinForm.Relief(x0 + i * step, z0 + j * step);
                 }
             });
             var small = Blur(relief, nx, nz, 2); var big = Blur(relief, nx, nz, 6); var land = Blur(skin, nx, nz, 6);
@@ -403,10 +403,10 @@ namespace ShearSize.World
                 float foot = Mathf.Clamp01(1f - skin[k] / 2.2f), crown = 0.10f * Mathf.Clamp01((relief[k] - small[k]) / 0.35f);
                 float Slope(float a) => Mathf.Clamp01(0.5f + 0.5f * a / SkinForm.Steepest);
                 at[k] = new Vector4(Slope((relief[r] - relief[l]) / (2f * step)), Slope((relief[u] - relief[d]) / (2f * step)),
-                    Mathf.Clamp01(0.90f - hollow - 0.20f * foot * foot + crown), 0.5f + 0.5f * track[k]);
+                    Mathf.Clamp01(0.90f - hollow - 0.20f * foot * foot + crown), 0f);
             }
             // Twice as fine, along a smooth curve through the cells: on her steep sides half a metre is a stair of a metre or more.
-            int mx = 2 * nx - 1, mz = 2 * nz - 1; var wide = new Vector4[mx * nz]; var px = new Color32[mx * mz];
+            int mx = 2 * nx - 1, mz = 2 * nz - 1; var wide = new Vector4[mx * nz]; var smooth = new Vector4[mx * mz]; var px = new Color32[mx * mz];
             for (int j = 0; j < nz; j++)
             for (int i = 0; i < mx; i++)
             {
@@ -417,8 +417,23 @@ namespace ShearSize.World
             for (int i = 0; i < mx; i++)
             {
                 int c = j / 2 * mx + i, b = Mathf.Max(j / 2 - 1, 0) * mx + i, n = Mathf.Min(j / 2 + 1, nz - 1) * mx + i;
-                px[j * mx + i] = (Color)((j & 1) == 0 ? 0.125f * wide[b] + 0.75f * wide[c] + 0.125f * wide[n] : 0.5f * (wide[c] + wide[n]));
+                smooth[j * mx + i] = (j & 1) == 0 ? 0.125f * wide[b] + 0.75f * wide[c] + 0.125f * wide[n] : 0.5f * (wide[c] + wide[n]);
             }
+            // On the finer cells, the fine creases and the dappling of the skin.
+            var fine = new float[mx * mz]; float half = step * 0.5f; bool Skin(int i, int j) => skin[j / 2 * nx + i / 2] > 0f;
+            System.Threading.Tasks.Parallel.For(0, mz, j => { for (int i = 0; i < mx; i++) if (Skin(i, j)) fine[j * mx + i] = SkinForm.Fine(x0 + i * half, z0 + j * half); });
+            System.Threading.Tasks.Parallel.For(0, mz, j =>
+            {
+                for (int i = 0; i < mx; i++)
+                {
+                    int k = j * mx + i; var c = smooth[k]; if (!Skin(i, j)) { px[k] = (Color)c; continue; }
+                    float Lean(float a, float b) => 0.5f * (a - b) / (2f * half * SkinForm.Steepest);
+                    c.x += Lean(fine[j * mx + Mathf.Min(i + 1, mx - 1)], fine[j * mx + Mathf.Max(i - 1, 0)]);
+                    c.y += Lean(fine[Mathf.Min(j + 1, mz - 1) * mx + i], fine[Mathf.Max(j - 1, 0) * mx + i]);
+                    c.z += 1.7f * Mathf.Min(fine[k], 0f); c.w = 0.5f + 0.5f * SkinForm.Mottle(x0 + i * half, z0 + j * half);
+                    px[k] = (Color)c;
+                }
+            });
             form = new Texture2D(mx, mz, TextureFormat.RGBA32, false, true)
             {
                 name = "ShornForm", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,

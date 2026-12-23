@@ -38,9 +38,30 @@ namespace ShearSize.UI
         public static Sprite Pill => pill != null ? pill : (pill = Rounded(64, 31, 0f));
         public static Sprite Disc => disc != null ? disc : (disc = Rounded(64, 31, 0f));
         public static Sprite Ring => ring != null ? ring : (ring = Rounded(128, 63, 5f));
-        static Sprite thinRing, padlock;
+        static Sprite thinRing, padlock, cross;
         /// <summary>A bolder ring for the reticle: about 2 pt at its 18 pt size.</summary>
         public static Sprite ThinRing => thinRing != null ? thinRing : (thinRing = Rounded(128, 63, 13f));
+        /// <summary>A white cross of two round-ended strokes, for closing things.</summary>
+        public static Sprite Cross
+        {
+            get
+            {
+                if (cross != null) return cross;
+                const int n = 64; const float arm = 24f, half = 4.6f; // the strokes reach this far out from the middle on each axis, and are twice this thick
+                var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+                var px = new Color32[n * n];
+                for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    // One quarter stands for all four: the distance to the diagonal from the middle to (arm, arm).
+                    var p = new Vector2(Mathf.Abs(x + 0.5f - n * 0.5f), Mathf.Abs(y + 0.5f - n * 0.5f));
+                    float along = Mathf.Clamp((p.x + p.y) * 0.5f, 0f, arm);
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(0.5f + half - (p - new Vector2(along, along)).magnitude) * 255));
+                }
+                tex.SetPixels32(px); tex.Apply();
+                return cross = Sprite.Create(tex, new UnityEngine.Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
+            }
+        }
         /// <summary>A white padlock (body plus shackle) for locked shop cards.</summary>
         public static Sprite Padlock
         {
@@ -204,6 +225,14 @@ namespace ShearSize.UI
                 var t = Text("Label", r, fontSize, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, size - new Vector2(8, 0));
                 t.text = label;
             }
+            return b;
+        }
+
+        /// <summary>The button that closes a full screen, in its top right corner.</summary>
+        public static Button CloseButton(Transform panel, Vector2 pos, Action click)
+        {
+            var b = Button("Close", panel, new Vector2(1, 1), pos, new Vector2(44, 44), null, new Color(1, 1, 1, 0.12f), click);
+            Image("Icon", b.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(20, 20), Cross, Cream);
             return b;
         }
 
