@@ -105,7 +105,7 @@ namespace ShearSize.UI
         void Build()
         {
             numbers = labels = Style.Font;
-            safe = Style.Stretch("Safe", transform);
+            safe = Style.Stretch("Safe", transform); panelsFade = safe.gameObject.AddComponent<CanvasGroup>();
             var tl = new Vector2(0, 1); var tr = new Vector2(1, 1); var bc = new Vector2(0.5f, 0); var br = new Vector2(1, 0);
 
             // Top left: coins, then how much of the sheep is shorn.
@@ -417,6 +417,9 @@ namespace ShearSize.UI
         void Float(float dt)
         {
             Reserve(); reserved = taken.Count;
+            // A new bot comes down behind the panels: they let it through.
+            bool letThrough = Bots != null && Bots.BehindPanels && !menu; float fade = panelsFade.alpha;
+            if (letThrough || fade < 1f) panelsFade.alpha = Mathf.MoveTowards(fade, letThrough ? 0.35f : 1f, dt * (letThrough ? 6f : 2f));
             UpdateMarker(); UpdateBotMarker();
             MovePopups(dt);
         }
@@ -509,7 +512,7 @@ namespace ShearSize.UI
         }
 
         public ShearSize.Play.BaaBots Bots;
-        RectTransform botMarker; Image botArrow; Text botText;
+        RectTransform botMarker; Image botArrow; Text botText; CanvasGroup panelsFade;
         int botMetres = -1, botCount; float botsLost;
 
         /// <summary>Points to the nearest Baa-bot once none has been in view for a second and a half.</summary>
@@ -518,13 +521,15 @@ namespace ShearSize.UI
             var cam = Cam != null ? Cam : Camera.main; Vector3 at = default;
             bool lost = Application.isPlaying && cam != null && Player != null && Bots != null && !Shop.IsOpen && Bots.Lost(out at);
             botsLost = lost ? botsLost + Time.deltaTime : 0f;
-            bool show = botsLost > 1.5f;
+            bool show = botsLost > 1.5f; float over = 0.8f;
+            // One that came down some way off is pointed out at once, from above it.
+            if (!show && Application.isPlaying && cam != null && Bots != null && Player != null && !Shop.IsOpen && Bots.Arrived(out var there)) { show = true; at = there; over = 1.2f + 0.14f * (there - cam.transform.position).magnitude; }
             if (BotOverride.HasValue && cam != null) { show = true; at = BotOverride.Value; }
             show &= !menu;
             if (botMarker.gameObject.activeSelf != show) botMarker.gameObject.SetActive(show);
             if (!show) return;
             var scale = Mathf.Max(0.01f, Canvas.scaleFactor);
-            var to = at + Vector3.up * 0.8f - cam.transform.position;
+            var to = at + Vector3.up * over - cam.transform.position;
             float bearing = Mathf.DeltaAngle(cam.transform.eulerAngles.y, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
             // Behind a rise it is "on screen" but not to be seen: then the marker stands over the spot.
             bool off = PlaceMarker(cam.transform.InverseTransformDirection(to), bearing, Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad),

@@ -394,23 +394,38 @@ namespace ShearSize.World
                 }
             });
             var small = Blur(relief, nx, nz, 2); var big = Blur(relief, nx, nz, 6); var land = Blur(skin, nx, nz, 6);
-            var px = new Color32[nx * nz];
+            var at = new Vector4[nx * nz];
             for (int j = 0; j < nz; j++)
             for (int i = 0; i < nx; i++)
             {
                 int k = j * nx + i, l = j * nx + Mathf.Max(i - 1, 0), r = j * nx + Mathf.Min(i + 1, nx - 1), d = Mathf.Max(j - 1, 0) * nx + i, u = Mathf.Min(j + 1, nz - 1) * nx + i;
                 float hollow = 0.52f * Mathf.Clamp01((small[k] - relief[k]) / 0.45f) + 0.12f * Mathf.Clamp01((big[k] - relief[k]) / 1.2f) + 0.22f * Mathf.Clamp01((land[k] - skin[k]) / 1.6f);
                 float foot = Mathf.Clamp01(1f - skin[k] / 2.2f), crown = 0.10f * Mathf.Clamp01((relief[k] - small[k]) / 0.35f);
-                byte Slope(float a) => (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(0.5f + 0.5f * a / SkinForm.Steepest));
-                px[k] = new Color32(Slope((relief[r] - relief[l]) / (2f * step)), Slope((relief[u] - relief[d]) / (2f * step)),
-                    (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(0.90f - hollow - 0.20f * foot * foot + crown)), (byte)Mathf.RoundToInt(127.5f + 127.5f * track[k]));
+                float Slope(float a) => Mathf.Clamp01(0.5f + 0.5f * a / SkinForm.Steepest);
+                at[k] = new Vector4(Slope((relief[r] - relief[l]) / (2f * step)), Slope((relief[u] - relief[d]) / (2f * step)),
+                    Mathf.Clamp01(0.90f - hollow - 0.20f * foot * foot + crown), 0.5f + 0.5f * track[k]);
             }
-            form = new Texture2D(nx, nz, TextureFormat.RGBA32, false, true)
+            // Twice as fine, along a smooth curve through the cells: on her steep sides half a metre is a stair of a metre or more.
+            int mx = 2 * nx - 1, mz = 2 * nz - 1; var wide = new Vector4[mx * nz]; var px = new Color32[mx * mz];
+            for (int j = 0; j < nz; j++)
+            for (int i = 0; i < mx; i++)
+            {
+                int c = j * nx + i / 2, b = j * nx + Mathf.Max(i / 2 - 1, 0), n = j * nx + Mathf.Min(i / 2 + 1, nx - 1);
+                wide[j * mx + i] = (i & 1) == 0 ? 0.125f * at[b] + 0.75f * at[c] + 0.125f * at[n] : 0.5f * (at[c] + at[n]);
+            }
+            for (int j = 0; j < mz; j++)
+            for (int i = 0; i < mx; i++)
+            {
+                int c = j / 2 * mx + i, b = Mathf.Max(j / 2 - 1, 0) * mx + i, n = Mathf.Min(j / 2 + 1, nz - 1) * mx + i;
+                px[j * mx + i] = (Color)((j & 1) == 0 ? 0.125f * wide[b] + 0.75f * wide[c] + 0.125f * wide[n] : 0.5f * (wide[c] + wide[n]));
+            }
+            form = new Texture2D(mx, mz, TextureFormat.RGBA32, false, true)
             {
                 name = "ShornForm", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
             };
             form.SetPixels32(px); form.Apply(false, true);
             Shader.SetGlobalTexture("_ShornForm", form);
+            Shader.SetGlobalVector("_ShornFormRect", new Vector4(x0 - step * 0.25f, z0 - step * 0.25f, 2f / (mx * step), 2f / (mz * step)));
         }
 
         /// <summary>Box blur, run twice, `r` cells each way.</summary>

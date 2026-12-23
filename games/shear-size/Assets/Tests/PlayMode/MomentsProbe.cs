@@ -59,6 +59,10 @@ namespace ShearSize.Tests
                 yield return null;
                 if (f > 120 && f % 47 == 0) { Debug.Log($"[moments] {n}: {game.Dogs.Busy} of {game.Dogs.Count} dogs out, {game.Cutter.Carry:F0} wool"); Picture($"28-dogs-{n++}"); }
             }
+            // The bag is empty when one gets there: where it waits, as you look round as well.
+            for (int f = 0; f < 600 && game.Dogs.Waiting == 0; f++) { game.Cutter.Carry = game.Dogs.Nearest < 9f ? 0f : 900f; yield return null; }
+            Assert.Greater(game.Dogs.Waiting, 0, "one waits");
+            for (int k = 0; k < 4; k++) { for (int f = 0; f < 24; f++) { game.Cutter.Carry = 0f; yield return null; } Picture($"28d-dog-waits-{k}"); if (k == 1) game.Player.Place(game.Player.Feet, 60f, 4f); }
         }
 
         /// <summary>A dog by you: it comes, takes its mouthful and turns for the basket. And the bundle from close by.</summary>
@@ -100,10 +104,40 @@ namespace ShearSize.Tests
             s.MarkAllShorn();
             for (int i = 0; i < 300 && !game.Ending.Playing; i++) yield return null;
             Assert.IsTrue(game.Ending.Playing);
-            for (int f = 1, n = 1; f < 600 && n <= 10; f++) { yield return null; if (f % 35 == 0) Picture($"29-ending-{n++}"); }
+            for (int f = 1, n = 1; f < 600 && n <= 10; f++) { yield return null; if (f % 35 == 0) Picture($"29-ending-{n++}"); if (f >= 130 && f <= 240 && f % 10 == 0) Picture($"29-ending-drop-{f}"); }
             Assert.IsTrue(game.Ending.CardUp); Assert.IsTrue(game.Chutes.PutAway, "no chute sticks out of the sweater"); Picture("29-ending-card");
             game.Ending.KeepLooking(); for (int i = 0; i < 45; i++) yield return null;
             Picture("29-ending-after");
+        }
+
+        /// <summary>The worn sweater from all round, the far side above all, and what it costs to draw (ms on this machine, the median of turns with it and without).</summary>
+        [UnityTest, Explicit, Timeout(300000)]
+        public IEnumerator TheSweaterFromAllRound()
+        {
+            var ground = new List<int>(); for (int p = 1; p < BodyParts.Count; p++) ground.AddRange(BodyParts.Ground((BodyParts.Part)p));
+            world.Field.MarkBare(ground); game.Ending.ShowSweater(); game.Hud.gameObject.SetActive(false); game.Tool.gameObject.SetActive(false); game.Player.enabled = false; game.Carry.gameObject.SetActive(false);
+            var cam = world.Camera; var knit = GameObject.Find("Sweater").GetComponent<MeshRenderer>(); var lines = new List<string>();
+            var views = new (string name, Vector3 eye, Vector3 at, float fov)[]
+            {
+                ("far-ground", new Vector3(40f, 1.7f, -125f), new Vector3(25f, 14f, 0f), 60f), ("far-knee", new Vector3(112f, 1.7f, -72f), new Vector3(78f, 8f, -28f), 55f), ("far-collar", new Vector3(100f, 24f, -40f), new Vector3(78f, 12f, -14f), 60f),
+                ("far-above", new Vector3(60f, 75f, -95f), new Vector3(40f, 8f, -10f), 55f), ("rump-ground", new Vector3(-135f, 1.7f, -22f), new Vector3(-75f, 9f, 0f), 55f), ("rump-above", new Vector3(-130f, 45f, -40f), new Vector3(-60f, 8f, 0f), 55f),
+                ("cuff-ground", new Vector3(128f, 1.7f, 66f), new Vector3(102f, 5f, 45f), 55f), ("top", new Vector3(20f, 190f, -30f), new Vector3(15f, 0f, 0f), 50f), ("hero", Ending.OverviewEye, Ending.OverviewAt, Ending.OrbitFov),
+            };
+            foreach (var (name, eye, at, fov) in views)
+            {
+                cam.transform.position = eye + Vector3.up * Land.Height(eye.x, eye.z); cam.transform.LookAt(at); cam.fieldOfView = fov; for (int i = 0; i < 12; i++) yield return null;
+                Picture("29b-sweater-" + name);
+                if (name != "hero" && name != "far-ground") continue;
+                var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false); var watch = new System.Diagnostics.Stopwatch(); var with = new List<double>(); var without = new List<double>();
+                for (int turn = 0; turn < 60; turn++)
+                {
+                    knit.forceRenderingOff = turn % 2 == 1;
+                    for (int i = 0; i < 3; i++) { watch.Restart(); cam.Render(); var was = RenderTexture.active; RenderTexture.active = rt; pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); RenderTexture.active = was; if (i > 0) (turn % 2 == 1 ? without : with).Add(watch.Elapsed.TotalMilliseconds); }
+                }
+                knit.forceRenderingOff = false; Object.Destroy(pixel); with.Sort(); without.Sort();
+                lines.Add($"{name}: {with[with.Count / 2]:F2} ms with, {without[without.Count / 2]:F2} without");
+            }
+            File.WriteAllLines(Path.Combine(Dir, "sweater-cost.txt"), lines); foreach (var l in lines) Debug.Log("[sweater] " + l);
         }
 
         /// <summary>

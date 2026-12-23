@@ -21,7 +21,7 @@ namespace ShearSize.UI
         public static FpsMeter Create(Hud hud)
         {
             var m = hud.gameObject.AddComponent<FpsMeter>();
-            m.text = Style.Text("Fps", hud.SafeFrame(hud.transform), 13, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -8), new Vector2(420, 36), Style.Cream);
+            m.text = Style.Text("Fps", hud.SafeFrame(hud.transform), 13, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -23), new Vector2(420, 36), Style.Cream);
             m.text.raycastTarget = false;
             m.text.gameObject.SetActive(On);
             return m;

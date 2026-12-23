@@ -67,6 +67,8 @@ namespace ShearSize.Play
             g.Hud = Hud.Create(g.State, g.Cutter);
             g.Hud.Input = g.Input; g.Hud.Player = g.Player; g.Hud.Cam = world.Camera; g.Hud.Bots = g.Bots;
             g.Bots.Hidden = () => g.Hud.Shop.IsOpen || g.Hud.Settings.IsOpen || g.Ending.Playing;
+            var heads = new System.Collections.Generic.List<Bounds>(); foreach (var part in new[] { "Head", "Horns" }) { var at = world.transform.Find(part); var r = at != null ? at.GetComponentInChildren<Renderer>() : null; if (r != null) heads.Add(r.bounds); }
+            g.Bots.Heads = heads.ToArray();
             g.Bots.Panels = g.Hud.Reserved; g.Bots.Cover.Learn(world.Camera, g.Tool, g.Carry);
             g.Bots.Landed = p => { g.Sound.PlayBeep(); g.Sound.PlayPuff(); Haptics.Moment(); };
             g.Bots.Brought = (p, wool) => g.Hud.BotPopup(p, wool, world.Camera);

@@ -321,7 +321,7 @@ Shader "ShearSize/Wool"
                 float shade; [branch] if (layer) shade = i.lit.x; else shade = GetMainLight(TransformWorldToShadowCoord(p)).shadowAttenuation * CloudShadow(p);
                 L.color = ShornSun(L.color, fresh * (1.0 - hair), bare);
                 float3 light = L.color * shade;
-                float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
+                float3 ambient = FleeceAmbient(n);
                 ambient = ShornAmbient(ambient, light, L.color, fresh * (1.0 - hair), bare);
                 float3 col = FleeceCream(FleeceLit(albedo, n, V, L.direction, light, ambient, open), fresh, bare);
 

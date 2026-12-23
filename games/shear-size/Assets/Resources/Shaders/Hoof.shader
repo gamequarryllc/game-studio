@@ -102,7 +102,7 @@ Shader "ShearSize/Hoof"
                 float thread = lerp(0.5, FleeceHash33(float3(floor((wave + 0.03 * sin(t * i.color.r * 60.0 + seed)) * i.color.g * 45.0), seed, 8.0)).y, saturate(1.3 - foot * i.color.g * 45.0));
                 float open = lerp(1.0, lerp(0.50, 1.25, smoothstep(0.12, 0.8, fibre.b)) * (1.0 - 0.5 * f) * lerp(0.72, 1.2, thread), near) * lerp(1.0, 0.86, t) * FleeceShade(p);
                 float3 albedo = FleeceColor(i.color.aaaa, (fibre.a - 0.5) * 0.3 + (i.hair.w - 0.5) * 0.12);
-                float3 col = FleeceLit(albedo, n, V, L.direction, L.color * L.shadowAttenuation * CloudShadow(p), SampleSH(n) * float3(1.04, 1.0, 0.92), open);
+                float3 col = FleeceLit(albedo, n, V, L.direction, L.color * L.shadowAttenuation * CloudShadow(p), FleeceAmbient(n), open);
                 return half4(FleeceGlow(Haze(col, p), p, 1.0, n, V), cover);
             }
 

@@ -14,8 +14,13 @@ namespace ShearSize.Play
     public sealed class Dogs : MonoBehaviour
     {
         public const float RunSpeed = 9f, TakeRange = 1.6f;
+        /// <summary>
+        /// Where a dog stands with you: this far off and so many degrees to your left. Straight ahead it was under the
+        /// bag's bar, on the right it would be behind the tool. It takes the wool from there: it runs less far, and stops as much longer.
+        /// </summary>
+        public const float Beside = 3.1f, ToYourLeft = 43f, Apiece = 1.1f;
         /// <summary>How long a dog waits beside you for a bite, and how long it stops to take it.</summary>
-        public const float WaitFor = 6f, TakeSeconds = 0.35f;
+        public const float WaitFor = 6f, TakeSeconds = 0.5f;
 
         public GameState State;
         public Cutter Cutter;
@@ -34,9 +39,9 @@ namespace ShearSize.Play
             public Job Job;
             public float Load, Phase, Speed, Rest, Age, Aside;
             public int Index;
-            public float Stuck, Waited, Pause, Wag;
+            public float Stuck, Waited, Pause, Wag, ByYou; // the last: how long it has been near enough, but not where you see it well
             public Vector3 Home;
-            public Transform Wool; public float Grip, Full = 1f; // the wool in its mouth, how far it has it, and how big a bundle
+            public Transform Wool; public MeshFilter WoolShape; public float Grip, Full = 1f; // the wool in its mouth, how far it has it, and how big a bundle
         }
 
         // No two dogs alike (critique v4: six identical dogs in single file). Each has its size, coat, side of
@@ -63,7 +68,7 @@ namespace ShearSize.Play
         float playerSpeed;
         DogRig.Shape shape;
         Material material, wool;
-        Mesh mouthful;
+        Mesh mouthful, mouthfulFar; const float FarFrom = 9f;
 
         public static Dogs Create(Transform parent)
         {
@@ -73,7 +78,7 @@ namespace ShearSize.Play
             d.shape = DogRig.Shape.Load();
             d.material = Resources.Load<Material>("Materials/Coat");
             d.wool = Resources.Load<Material>("Materials/Tuft");
-            d.mouthful = Tufts.MouthfulMesh(8);
+            d.mouthful = Tufts.MouthfulMesh(8); d.mouthfulFar = Tufts.MouthfulMesh(8, far: true);
             return d;
         }
 
@@ -101,7 +106,7 @@ namespace ShearSize.Play
             var block = new MaterialPropertyBlock();
             var go = new GameObject("Mouthful"); dog.Wool = go.transform; dog.Rig.Hold(dog.Wool);
             go.AddComponent<MeshFilter>().sharedMesh = mouthful; var seen = go.AddComponent<MeshRenderer>(); seen.sharedMaterial = wool;
-            block.SetFloat("_Detail", 0.7f); block.SetColor("_BaseColor", new Color(0.88f, 0.87f, 0.83f)); seen.SetPropertyBlock(block);
+            block.SetFloat("_Detail", 0.7f); block.SetColor("_BaseColor", new Color(0.97f, 0.95f, 0.89f)); seen.SetPropertyBlock(block);
             go.SetActive(false);
             float brown = Browns[dog.Index % Browns.Length];
             if (brown <= 0f) return;
@@ -122,6 +127,9 @@ namespace ShearSize.Play
         /// bag, so a dog does not run for a single tuft and never waits for the bag to fill.
         /// </summary>
         public static float Bite(float woolPerSecond, float bag) => Mathf.Max(1f, Mathf.Min(1.5f * woolPerSecond, 0.2f * bag));
+
+        /// <summary>A dog this many degrees round from where you look (left is less than 0) hides neither under the bag's bar nor behind the tool.</summary>
+        public static bool OutOfTheWay(float bearing) => bearing < -34f || bearing > 75f;
 
         /// <summary>Seconds between one dog setting off and the next, so they arrive in turn: the round trip shared among them.</summary>
         public static float Apart(float distance, int dogs) => (2f * distance / RunSpeed + TakeSeconds) / Mathf.Max(1, dogs);
@@ -170,6 +178,9 @@ namespace ShearSize.Play
                 if (d.Job != Job.Home) sinceAnyOut = 0f;
                 if (d.Job == Job.Wait) waiting = true;
                 float to = (d.Root.position - Player.Feet).sqrMagnitude;
+                var piece = to > FarFrom * FarFrom ? mouthfulFar : to < FarFrom * FarFrom * 0.8f ? mouthful : null;
+                if (piece != null && d.Wool != null && d.WoolShape == null) d.WoolShape = d.Wool.GetComponent<MeshFilter>();
+                if (piece != null && d.WoolShape != null && d.WoolShape.sharedMesh != piece) d.WoolShape.sharedMesh = piece;
                 if (d.Job == Job.Home && to < nearest) { nearest = to; free = d; }
             }
             if (free != null && !waiting && !Basket.PlayerInRing && (Cutter.Carry >= WorthRunning || (Cutter.Carry >= 1f && sinceAnyOut > 0.5f)) // a little left over is fetched too
@@ -179,15 +190,24 @@ namespace ShearSize.Play
                 free.Job = Job.Out; sinceSentOff = 0f;
             }
 
+            int with = 0;
             foreach (var d in dogs)
             {
                 bool toYou = d.Job == Job.Out || d.Job == Job.Wait;
-                Vector3 goal = toYou ? Player.Feet : d.Job == Job.Back ? Basket.Position : d.Home;
+                var fromYou = d.Root.position - Player.Feet; fromYou.y = 0f; float off = fromYou.magnitude;
+                float bearing = off > 0.1f ? Mathf.DeltaAngle(Player.Yaw, Mathf.Atan2(fromYou.x, fromYou.z) * Mathf.Rad2Deg) : 0f;
+                // Not in the middle of your view, nor behind the tool; one that comes from behind you gives you the wool there.
+                bool aside = OutOfTheWay(bearing), near = off < Beside + 0.35f + Apiece * Mathf.Min(1, with);
+                bool seen = aside && (d.Job != Job.Wait || Mathf.Abs(bearing) < 75f); // one that waits has time to come where you see it, also when you turn
+                d.ByYou = toYou && near && !seen ? d.ByYou + dt : 0f;
+                bool withYou = near && (seen || d.ByYou > (d.Job == Job.Wait ? 2.5f : 0.7f)); // the sheep may be where it would stand
+                // A second one stands behind the first, a little nearer the middle.
+                Vector3 goal = toYou ? Player.Feet + Quaternion.Euler(0f, Player.Yaw - ToYourLeft + 6f * Mathf.Min(1, with), 0f) * Vector3.forward * (Beside + Apiece * Mathf.Min(1, with)) : d.Job == Job.Back ? Basket.Position : d.Home;
                 var flat = new Vector3(goal.x - d.Root.position.x, 0f, goal.z - d.Root.position.z);
                 float dist = flat.magnitude;
                 float pace = Pace(d.Index, d.Age);
                 d.Pause = Mathf.Max(0f, d.Pause - dt); d.Wag = Mathf.Max(0f, d.Wag - dt);
-                float want = d.Pause > 0f || (d.Job == Job.Wait && dist < TakeRange) ? 0f : toYou ? ChaseSpeed(dist, playerSpeed)
+                float want = d.Pause > 0f || (d.Job == Job.Wait && withYou) ? 0f : toYou ? ChaseSpeed(dist, playerSpeed)
                     : d.Job == Job.Back || dist > 8f ? RunSpeed : dist > 0.2f ? 3f : 0f;
                 // Its own pace, only where that still gains on you.
                 if (want == RunSpeed && (!toYou || RunSpeed * 0.93f >= playerSpeed + 3f)) want *= pace;
@@ -205,21 +225,22 @@ namespace ShearSize.Play
                     else if (d.Stuck > 1.2f) d.Stuck = 0f;
                     p.y = Player.GroundHeight(p.x, p.z);
                     d.Root.position = p;
-                    var face = Quaternion.LookRotation(flat);
+                    var face = Quaternion.LookRotation(d.Job == Job.Wait && withYou && off > 0.1f ? -fromYou : flat);
                     d.Root.rotation = Quaternion.RotateTowards(d.Root.rotation, face, 540f * dt);
                 }
                 else if (d.Job == Job.Home)
                     d.Root.rotation = Quaternion.RotateTowards(d.Root.rotation, Bed(d.Index), 180f * dt);
 
                 // With you and nothing in the bag: it stands by, tail going, until there is a bite. If none comes it goes home.
-                if (d.Job == Job.Out && dist < TakeRange && Cutter.Carry < 1f) { d.Job = Job.Wait; d.Waited = 0f; }
+                if (d.Job == Job.Out && withYou && Cutter.Carry < 1f) { d.Job = Job.Wait; d.Waited = 0f; }
                 if (d.Job == Job.Wait)
                 {
                     d.Waited += dt; d.Wag = Mathf.Max(d.Wag, 0.2f);
                     if (d.Waited > WaitFor && Cutter.Carry < 1f) { d.Job = Job.Home; d.Waited = 0f; }
                 }
+                if (toYou && off < 8f) with++; // the next one keeps clear of it
                 bool bite = d.Job == Job.Out ? Cutter.Carry >= 1f : d.Job == Job.Wait && (Cutter.Carry >= WorthRunning || (d.Waited > WaitFor && Cutter.Carry >= 1f));
-                if (bite && dist < TakeRange)
+                if (bite && withYou)
                 {
                     float take = Mathf.Min(State.DogLoad, Cutter.Carry);
                     Cutter.Carry -= take;
@@ -240,7 +261,7 @@ namespace ShearSize.Play
             }
         }
 
-        void OnDestroy() { if (mouthful != null) { if (Application.isPlaying) Destroy(mouthful); else DestroyImmediate(mouthful); } }
+        void OnDestroy() { foreach (var m in new[] { mouthful, mouthfulFar }) if (m != null) { if (Application.isPlaying) Destroy(m); else DestroyImmediate(m); } }
 
         /// <summary>How big a bundle this share of a full load makes: even a few locks are seen.</summary>
         public static float Bundle(float share) => Mathf.Lerp(0.50f, 0.78f, Mathf.Pow(Mathf.Clamp01(share), 0.5f));
@@ -341,6 +362,10 @@ namespace ShearSize.Play
         public int Count => dogs.Count;
         /// <summary>How many have wool in their mouths, seen.</summary>
         public int Carrying => dogs.FindAll(d => d.Wool != null && d.Wool.gameObject.activeSelf).Count;
+        /// <summary>How many stand by you for a bite.</summary>
+        public int Waiting => dogs.FindAll(d => d.Job == Job.Wait).Count;
+        /// <summary>How far off the nearest dog on its way to you is.</summary>
+        public float Nearest { get { float to = 999f; foreach (var d in dogs) if (d.Job == Job.Out) to = Mathf.Min(to, Flat(d.Root.position - Player.Feet)); return to; } }
         public int Busy => dogs.FindAll(d => d.Job != Job.Home).Count;
     }
 }

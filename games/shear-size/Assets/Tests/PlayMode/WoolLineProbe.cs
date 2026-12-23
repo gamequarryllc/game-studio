@@ -125,11 +125,23 @@ namespace ShearSize.Tests
                 }
                 if (name != null) { Debug.Log($"[camp] {name}: there after {t:F1} s"); Assert.Less(t, seconds, name); }
             }
+            // The lorry that has come, as it takes its bales, drives off and goes round the bend: from the side, and from ahead of it.
+            IEnumerator Drives(string name)
+            {
+                if (!film) yield break;
+                for (int k = 0; k < 30; k++)
+                {
+                    (Vector2 tail, Vector2 nose, int bales, bool leaving) show = default; float best = 1e9f; foreach (var l in line.Where()) { float d = (l.nose - WoolYard.Tail[0]).magnitude + (l.leaving ? -20f : 0f); if (d < best && (l.nose - WoolYard.Tail[0]).magnitude < 60f) { best = d; show = l; } }
+                    var mid = (show.nose + show.tail) * 0.5f; var along = (show.nose - show.tail).normalized; var side = new Vector2(-along.y, along.x) * (k % 2 == 0 ? 7.5f : -5f) + along * (k % 2 == 0 ? 0f : 9f);
+                    var eye = mid + side; Look(new Vector3(eye.x, Land.Height(eye.x, eye.y) + 2.2f, eye.y), new Vector3(mid.x, Land.Height(mid.x, mid.y) + 1.3f, mid.y)); game.Hud.gameObject.SetActive(false); Shoot($"{name}-{k:00}"); game.Hud.gameObject.SetActive(true);
+                    yield return Run(0.4f, () => false, null);
+                }
+            }
             yield return Run(16f, () => false, null);
             Assert.AreEqual("LorrySmall", line.LorryHere); Assert.AreEqual(2, line.PressHere);
-            s.Levels["truck"] = WoolLine.LongAt; yield return Run(26f, () => line.LorryHere == "LorryLong", "long");
+            s.Levels["truck"] = WoolLine.LongAt; yield return Run(26f, () => line.LorryHere == "LorryLong", "before-long"); yield return Drives("long");
             yield return Run(12f, () => false, null);
-            s.Levels["truck"] = WoolLine.SemiAt; yield return Run(26f, () => line.LorryHere == "SemiTractor", "semi");
+            s.Levels["truck"] = WoolLine.SemiAt; yield return Run(26f, () => line.LorryHere == "SemiTractor", "before-semi"); yield return Drives("semi");
             yield return Run(12f, () => false, null);
             line.Hidden = () => true; s.Levels["press"] = WoolLine.HydraulicAt; yield return Run(1f, () => false, null);
             Assert.AreEqual(2, line.PressHere, "not behind the shop's back"); line.Hidden = null;

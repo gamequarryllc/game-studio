@@ -48,26 +48,26 @@ namespace ShearSize.World
 
             // The spine: a row of knobs with a long muscle down either side.
             float back = Step(-78f, -66f, x) * Step(64f, 54f, x);
-            h += back * (Bump(side, 2.0f) * (0.65f + 0.15f * Noise(x, 0f, 4f, 17f)) - 0.55f * Bump(side - 5.6f, 1.7f) + 0.45f * Bump(side - 10.5f, 3f));
+            h += back * (Bump(side, 1.7f) * (0.95f + 0.35f * Mathf.Sin(x * 1.75f) + 0.15f * Noise(x, 0f, 4f, 17f)) - 0.85f * Bump(side - 5.2f, 1.9f) + 0.60f * Bump(side - 10.5f, 3f));
 
             // Ribs, behind the shoulder and no further than the last of them: a dozen broad soft ones that leave the spine and
             // sweep back as they go down. No two lie as far apart, stand as high or reach as far down.
             float from = x + 0.0065f * side * side, at = (from + 24f) / 5.3f + 0.34f * Mathf.Sin(from * 0.31f + 0.7f) + 0.22f * Mathf.Sin(from * 0.173f + 2.1f);
             int n = Mathf.FloorToInt(at); float off = at - n - 0.5f, own = Mathf.Repeat(n * 0.618f + 0.21f, 1f), reach = Mathf.Repeat(n * 0.414f + 0.63f, 1f);
-            float cage = Step(-22f, -10f, from) * Step(42f, 32f, from) * Step(12f, 25f, side) * Step(0.84f + 0.11f * reach, 0.62f + 0.11f * reach, r);
-            h += cage * (0.78f + 0.36f * own) * (1f + 0.35f * Noise(x, z, 13f, 21f)) * (Mathf.Exp(-off * off * 8f) - 0.5f);
-            h -= 0.6f * Bump(from + 26f, 4.5f) * Step(14f, 26f, side) * body; // the last rib, and the soft belly behind it
+            float cage = Step(-22f, -10f, from) * Step(42f, 32f, from) * Step(12f, 25f, side) * Step(0.92f + 0.07f * reach, 0.72f + 0.12f * reach, r);
+            h += cage * (1.25f + 0.50f * own) * (1f + 0.35f * Noise(x, z, 13f, 21f)) * (Mathf.Exp(-off * off * 8f) - 0.5f);
+            h -= 1.0f * Bump(from + 26f, 4.5f) * Step(14f, 26f, side) * body; // the last rib, and the soft belly behind it
 
             // The shoulder blade: a plate under the skin, a ridge down the middle of it, a hollow behind.
             float spine = ToLine(x, z, 45f, 13f * Mathf.Sign(z), 65f, 37f * Mathf.Sign(z), out float down);
             float across = ((x - 45f) * 24f - (side - 13f) * 20f) / 31.2f; // forward of its middle line, +
             float half = Mathf.Lerp(9.5f, 3.5f, down), plate = Step(half + 1.8f, half - 1.4f, Mathf.Abs(across)) * Step(9f, 13f, side) * Step(41f, 36f, side);
-            h += 1.15f * plate + 0.45f * Bump(spine, 1.5f) * Step(0f, 0.15f, down) * Step(1f, 0.85f, down);
-            h -= 0.6f * Bump(Mathf.Abs(across) - half - 3f, 1.7f) * Step(8f, 14f, side) * Step(44f, 36f, side);
+            h += 1.70f * plate + 0.75f * Bump(spine, 1.5f) * Step(0f, 0.15f, down) * Step(1f, 0.85f, down);
+            h -= 0.75f * Bump(Mathf.Abs(across) - half - 3f, 2.1f) * Step(8f, 14f, side) * Step(44f, 36f, side);
             h += 0.9f * Bump(x - 66f, side - 37f, 3.6f, 3.6f); // the point of the shoulder
 
             // The hip: two bones that show, the hollow of the flank before them, and the line between.
-            h += 1.35f * Bump(x + 43f, side - 17f, 3.0f, 3.4f) + 0.9f * Bump(x + 74f, side - 9f, 3f, 2.6f) - 1.15f * Bump(x + 29f, side - 15f, 6f, 5f);
+            h += 1.90f * Bump(x + 43f, side - 17f, 3.0f, 3.4f) + 1.2f * Bump(x + 74f, side - 9f, 3f, 2.6f) - 1.60f * Bump(x + 29f, side - 15f, 6f, 5f);
             h += 0.55f * Bump(ToLine(x, side, -44f, 17f, -73f, 9f, out _), 1.6f);
 
             // The thigh: a round muscle with a crease down its front and a groove down the back of it.

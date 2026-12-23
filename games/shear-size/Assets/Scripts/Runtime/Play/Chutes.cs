@@ -40,7 +40,9 @@ namespace ShearSize.Play
         public int Count => built.Count;
         bool put;
         /// <summary>Put away while the sheep wears her sweater: they would stick out through the knit, and there is no wool to send down them.</summary>
-        public bool PutAway { get => put; set { put = value; foreach (var c in built) c.Go.SetActive(!put); if (put) Clear(); } }
+        public bool PutAway { get => put; set { put = value; foreach (var c in built) { c.Go.SetActive(!put); c.Go.transform.localPosition = Vector3.zero; } if (put) Clear(); } }
+        /// <summary>On their way there: 1 is right down in the skin and the grass.</summary>
+        public float Sink { set { foreach (var c in built) c.Go.transform.localPosition = Vector3.down * (8f * value * value); } }
         Material material;
         Chute riding; float rideT; bool rideUp; float waitTop, waitBottom; Chute waitAt;
         double dumpCredit;

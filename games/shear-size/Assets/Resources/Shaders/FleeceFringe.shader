@@ -74,10 +74,10 @@ Shader "ShearSize/FleeceFringe"
                 float3 V = normalize(GetWorldSpaceViewDir(p));
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
                 float3 light = L.color * L.shadowAttenuation * CloudShadow(p);
-                float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
+                float3 ambient = FleeceAmbient(n);
                 float open = lerp(0.72, 1.05, i.uv.z) * FleeceShade(p);
                 float3 col = FleeceLit(FleeceColor(i.slow, (t.r - 0.5) * 0.35), n, V, L.direction, light, ambient, open);
-                return half4(Haze(col, i.positionWS), 1);
+                return half4(FleeceGlow(Haze(col, i.positionWS), p, 1.0, n, V), 1);
             }
             ENDHLSL
         }
