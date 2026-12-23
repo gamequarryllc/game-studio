@@ -98,5 +98,15 @@ namespace ShearSize.Tests
             var root = new GameObject("test").transform; var dog = Dogs.Display(root, Vector3.zero, Quaternion.identity, true);
             Assert.AreEqual(0, dog.GetComponentsInChildren<MeshRenderer>().Length); Object.DestroyImmediate(root.gameObject);
         }
+
+        [Test]
+        public void FarOffAMouthfulIsAThirdOfTheTriangles()
+        {
+            var near = Tufts.MouthfulMesh(8); var far = Tufts.MouthfulMesh(8, far: true);
+            long all = near.GetIndexCount(0) / 3, few = far.GetIndexCount(0) / 3; Debug.Log($"[dogs] mouthful {all} triangles, far off {few}");
+            Assert.Less(few, all * 0.45f);
+            Assert.Less((near.bounds.center - far.bounds.center).magnitude, 0.03f); Assert.Less((near.bounds.size - far.bounds.size).magnitude, 0.08f, "the same shape");
+            Object.DestroyImmediate(near); Object.DestroyImmediate(far);
+        }
     }
 }

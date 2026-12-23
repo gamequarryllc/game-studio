@@ -41,7 +41,7 @@ namespace ShearSize.Play
             public int Index;
             public float Stuck, Waited, Pause, Wag, ByYou; // the last: how long it has been near enough, but not where you see it well
             public Vector3 Home;
-            public Transform Wool; public float Grip, Full = 1f; // the wool in its mouth, how far it has it, and how big a bundle
+            public Transform Wool; public MeshFilter WoolShape; public float Grip, Full = 1f; // the wool in its mouth, how far it has it, and how big a bundle
         }
 
         // No two dogs alike (critique v4: six identical dogs in single file). Each has its size, coat, side of
@@ -68,7 +68,7 @@ namespace ShearSize.Play
         float playerSpeed;
         DogRig.Shape shape;
         Material material, wool;
-        Mesh mouthful;
+        Mesh mouthful, mouthfulFar; const float FarFrom = 9f;
 
         public static Dogs Create(Transform parent)
         {
@@ -78,7 +78,7 @@ namespace ShearSize.Play
             d.shape = DogRig.Shape.Load();
             d.material = Resources.Load<Material>("Materials/Coat");
             d.wool = Resources.Load<Material>("Materials/Tuft");
-            d.mouthful = Tufts.MouthfulMesh(8);
+            d.mouthful = Tufts.MouthfulMesh(8); d.mouthfulFar = Tufts.MouthfulMesh(8, far: true);
             return d;
         }
 
@@ -178,6 +178,9 @@ namespace ShearSize.Play
                 if (d.Job != Job.Home) sinceAnyOut = 0f;
                 if (d.Job == Job.Wait) waiting = true;
                 float to = (d.Root.position - Player.Feet).sqrMagnitude;
+                var piece = to > FarFrom * FarFrom ? mouthfulFar : to < FarFrom * FarFrom * 0.8f ? mouthful : null;
+                if (piece != null && d.Wool != null && d.WoolShape == null) d.WoolShape = d.Wool.GetComponent<MeshFilter>();
+                if (piece != null && d.WoolShape != null && d.WoolShape.sharedMesh != piece) d.WoolShape.sharedMesh = piece;
                 if (d.Job == Job.Home && to < nearest) { nearest = to; free = d; }
             }
             if (free != null && !waiting && !Basket.PlayerInRing && (Cutter.Carry >= WorthRunning || (Cutter.Carry >= 1f && sinceAnyOut > 0.5f)) // a little left over is fetched too
@@ -258,7 +261,7 @@ namespace ShearSize.Play
             }
         }
 
-        void OnDestroy() { if (mouthful != null) { if (Application.isPlaying) Destroy(mouthful); else DestroyImmediate(mouthful); } }
+        void OnDestroy() { foreach (var m in new[] { mouthful, mouthfulFar }) if (m != null) { if (Application.isPlaying) Destroy(m); else DestroyImmediate(m); } }
 
         /// <summary>How big a bundle this share of a full load makes: even a few locks are seen.</summary>
         public static float Bundle(float share) => Mathf.Lerp(0.50f, 0.78f, Mathf.Pow(Mathf.Clamp01(share), 0.5f));

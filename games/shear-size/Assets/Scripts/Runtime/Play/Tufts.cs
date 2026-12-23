@@ -132,10 +132,11 @@ namespace ShearSize.Play
         /// What a dog brings home: a piece of fleece across its mouth (+X is its left and right, +Z ahead), about 40 cm wide, its
         /// middle where the teeth hold it. A few lumps make its body and are hardly seen: over them hang the locks as they
         /// grew, crimped, three strands to each, long and loose below and at the ends. UV: how deep in the shade a point is, how creamy.
+        /// For far off the same locks are one thick strand each, a third of the triangles.
         /// </summary>
-        public static Mesh MouthfulMesh(int seed)
+        public static Mesh MouthfulMesh(int seed, bool far = false)
         {
-            const int Around = 13, Along = 11, Strands = 3, Rings = 7, Sides = 3;
+            const int Around = 13, Along = 11, Strands = 3, Sides = 3; int Rings = far ? 4 : 7;
             var r = new System.Random(seed); float R() => (float)r.NextDouble() * 2f - 1f;
             var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var tris = new List<int>();
             Vector3 Middle(float x) => new Vector3(x, -0.004f - 3.4f * x * x, 0.012f + 0.010f * Mathf.Sin(x * 17f));
@@ -161,6 +162,7 @@ namespace ShearSize.Play
                 for (int s = 0; s < Strands; s++)
                 {
                     float off = s - 1f, len = length * (1f - 0.16f * Mathf.Abs(off) + 0.10f * R()), apart = 0.010f + 0.004f * R(), fan = 0.012f + 0.010f * R();
+                    if (far) { if (s != 1) continue; wide *= 1.9f; }
                     Vector3 At(float u) => root + up * (len * (0.42f * u - 0.10f * u * u)) + fall * (len * u * u * 0.95f)
                         + side * (off * (apart + fan * u * u) + 0.0085f * Mathf.Sin(u * len * 150f + crimp)) + up * (0.0065f * Mathf.Cos(u * len * 150f + crimp));
                     int first = v.Count;
