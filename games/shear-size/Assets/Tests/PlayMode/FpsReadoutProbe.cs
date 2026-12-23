@@ -110,6 +110,9 @@ namespace ShearSize.Tests
             Assert.Greater(seen.Count, 2, "it updates");
             foreach (var s in seen) StringAssert.IsMatch(@"^\d+ FPS  \d+\.\d MS  WORST \d+ MS  CAP -?\d+\n(HIGH|MEDIUM)( -\d)?  SCALE \d\.\d\d  WOOL LAYERS \d+(  GPU \d+\.\d MS)?$", s);
 
+            var box = fps.rectTransform; var frame = (RectTransform)box.parent; var held = frame.rect;
+            foreach (var corner in new[] { box.rect.min, box.rect.max }) { var p = (Vector2)frame.InverseTransformPoint(box.TransformPoint(corner)); Assert.IsTrue(p.y <= held.yMax && p.y >= held.yMin, $"all of the readout is on the screen: {p} in {held}"); }
+            Assert.LessOrEqual(fps.preferredHeight, box.rect.height + 1f, "both lines fit");
             yield return Picture("35-frame-rate-on");
 
             yield return Tap("SettingsButton");
