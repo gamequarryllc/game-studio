@@ -145,6 +145,7 @@ first-person, realistic hands-on incremental for newer iPhones.
   combine (`ToolCatalog`) and the Baa-bot blades (`GameState.BladesStep`); `TheLateGamesRate` measures it in a few minutes.
 - The dogs (`Play/Dogs.cs`) run to and fro as long as there is wool in the bag (`Bite`), one behind the other (`Apart`). One that
   finds the bag empty waits by the player for a few seconds.
+- The sweater's fall is done in `Sweater.shader` (`_FALLING`): it hangs in folds over the height map of the worn shell and opens out; `Ending.Hang` sets how far. The chutes sink away before it comes.
 - The ending: the sweater comes down 3.5 s after the last tuft is snipped (`Game.Update`), never on a woolly sheep. Pieces not
   bought by then are knitted for free (`GameState.FinishSweater`), since there is no wool left to pay for them. An older save
   that saw the ending early sees it again when she is bare.
