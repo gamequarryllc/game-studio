@@ -167,6 +167,7 @@ Shader "ShearSize/Wool"
                 float4 data       : TEXCOORD2; // orig, wool, fuzz, ao
                 float3 cut        : TEXCOORD4; // fresh, lip, metres to the hair of the hoof
                 float4 slow       : TEXCOORD3;
+                float3 lit        : TEXCOORD5; // on the layers: sun and cloud shadow, hollows, height of the skin
             };
 
             Varyings vert(Attributes v)
@@ -180,6 +181,11 @@ Shader "ShearSize/Wool"
                 float2 hair = HoofHair(s.positionWS);
                 o.cut = float3(s.fresh, s.lip, lerp(hair.x, hair.y, saturate(s.wool / max(s.orig - s.cur + s.wool, 0.01))));
                 o.slow = FleeceSlow(s.positionWS);
+                // On the thin layers these are worked out here, not for every hair: they change over far more than a cell.
+                o.lit = 0.0;
+                if (_ShellIndex > 0.5)
+                    o.lit = float3(GetMainLight(TransformWorldToShadowCoord(s.positionWS)).shadowAttenuation * CloudShadow(s.positionWS),
+                        FleeceShade(s.positionWS), HSkin(InsideUV(s.positionWS.xz)));
                 return o;
             }
 
@@ -197,7 +203,8 @@ Shader "ShearSize/Wool"
                 if (any(i.positionWS.xz < _WoolWindow.xy - 0.01) || any(i.positionWS.xz > _WoolWindow.zw + 0.01)) discard;
                 // Cells that never had wool are meadow: the ground plane shows there.
                 FadeByEye(i.positionWS, i.positionCS.xy);
-                float skinH = HSkin(InsideUV(i.positionWS.xz));
+                bool layer = _ShellIndex > 0.5;
+                float skinH; [branch] if (layer) skinH = i.lit.z; else skinH = HSkin(InsideUV(i.positionWS.xz));
                 if (orig - skinH < 0.003) discard;
                 EndAtGrass(i.positionWS, skinH, wool);
 
@@ -251,7 +258,7 @@ Shader "ShearSize/Wool"
                 }
 
                 float tone = 0.0, open = 1.0;
-                [branch] if (fresh < 1.0) open = FleeceSurface(p, dx, dy, n, dist, w, locks, i.slow, tone) * lerp(FleeceShade(p), 1.0, fresh);
+                [branch] if (fresh < 1.0) open = FleeceSurface(p, dx, dy, n, dist, w, locks, i.slow, tone) * lerp(layer ? i.lit.y : FleeceShade(p), 1.0, fresh);
                 // The sides of a lock, below its top, get less light.
                 open *= lerp(1.0, lerp(0.72, 1.0, saturate(1.0 - (height - h) * 1.6)), (1.0 - far) * step(0.5, _ShellIndex));
                 float3 albedo = FleeceColor(i.slow, tone);
@@ -277,9 +284,10 @@ Shader "ShearSize/Wool"
                     albedo = lerp(albedo, HOOF_HAIR, hair);
                 }
 
-                Light L = GetMainLight(TransformWorldToShadowCoord(p));
+                Light L = GetMainLight();
+                float shade; [branch] if (layer) shade = i.lit.x; else shade = GetMainLight(TransformWorldToShadowCoord(p)).shadowAttenuation * CloudShadow(p);
                 L.color = ShornSun(L.color, fresh * (1.0 - hair), bare);
-                float3 light = L.color * L.shadowAttenuation * CloudShadow(p);
+                float3 light = L.color * shade;
                 float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);
                 ambient = ShornAmbient(ambient, L.color, fresh * (1.0 - hair), bare);
                 float3 col = FleeceCream(FleeceLit(albedo, n, V, L.direction, light, ambient, open), fresh, bare);
