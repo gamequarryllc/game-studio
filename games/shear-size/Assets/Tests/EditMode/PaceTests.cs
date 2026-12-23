@@ -44,6 +44,14 @@ namespace ShearSize.Tests
         }
 
         [Test]
+        public void ItDoesNotStumbleForLongBeforeThat([Values(false, true)] bool clock)
+        {
+            // Two judgements after the start, and frames are even from then on but for a rare try at 60.
+            var p = new Pace(); Play(p, 40f, 8f, clock); Assert.AreEqual(30, p.Target);
+            var (changes, _) = Play(p, 40f, 600f, clock); Assert.Less(changes, 16);
+        }
+
+        [Test]
         public void ItComesBackWhenThePhoneCools()
         {
             var p = new Pace(); Play(p, 24f, 60f, true); Assert.Greater(p.At, 1);

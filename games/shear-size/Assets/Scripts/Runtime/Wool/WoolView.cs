@@ -13,7 +13,7 @@ namespace ShearSize.Wool
         sealed class Ring
         {
             public float Size; public int Quads; public int Shells; public int ClipMode;
-            public Transform Root; public Mesh Mesh; public string RectName;
+            public Transform Root; public Mesh Mesh, LayerMesh; public string RectName;
             /// <summary>Cut into Cut x Cut chunks, so those off screen or on bare grass cost nothing.</summary>
             public int Cut; public Chunk[] Chunks;
         }
@@ -22,10 +22,13 @@ namespace ShearSize.Wool
 
         // Feel spec 3: near 4 m at 3.125 cm with fuzz shells, mid ring to 12 m at 6.25 cm with fewer,
         // then the whole 32 m patch at 12.5 cm with none.
-        readonly Ring near = new Ring { Size = 4f, Quads = 128, Shells = 11, ClipMode = 0, Cut = 2, RectName = "_WoolNearRect" };
+        readonly Ring near = new Ring { Size = 4f, Quads = 128, Shells = NearLayers, ClipMode = 0, Cut = 2, RectName = "_WoolNearRect" };
         readonly Ring mid = new Ring { Size = 12f, Quads = 192, Shells = 4, ClipMode = 1, Cut = 4, RectName = "_WoolMidRect" };
         readonly Ring all = new Ring { Size = WoolField.Size, Quads = FarQuads, ClipMode = 2, Cut = 8 };
         const int FarQuads = 256;
+        /// <summary>Thin layers of fuzz on the wool underfoot. More than these no longer show, and each one fills the screen again.</summary>
+        public const int NearLayers = 7;
+        const int LayerCoarser = 2; // the layers follow the base with a quarter of its triangles: the hairs are drawn, not modelled
 
         /// <summary>The camera: the shells have sunk into the base 12 m from it (FarLook in Wool.shader).</summary>
         public Transform Eye;
@@ -43,6 +46,7 @@ namespace ShearSize.Wool
             {
                 float chunk = ring.Size / ring.Cut;
                 ring.Mesh = Grid("Wool" + ring.Size, ring.Quads / ring.Cut, chunk);
+                if (ring.Shells > 0) ring.LayerMesh = Grid("WoolLayer" + ring.Size, ring.Quads / ring.Cut / LayerCoarser, chunk);
                 ring.Root = new GameObject("WoolRing" + ring.Size).transform;
                 ring.Root.SetParent(transform, false);
                 var layers = new Material[ring.Shells + 1];
@@ -60,7 +64,7 @@ namespace ShearSize.Wool
                         var go = new GameObject(s == 0 ? "Base" : "Shell" + s);
                         go.transform.SetParent(ring.Root, false);
                         go.transform.localPosition = new Vector3(k.At.x, 0f, k.At.y);
-                        k.Layers[s] = AddRenderer(go, ring.Mesh, layers[s], s == 0 ? ShadowCastingMode.On : ShadowCastingMode.Off);
+                        k.Layers[s] = AddRenderer(go, s == 0 ? ring.Mesh : ring.LayerMesh, layers[s], s == 0 ? ShadowCastingMode.On : ShadowCastingMode.Off);
                     }
                 }
             }
@@ -246,7 +250,7 @@ namespace ShearSize.Wool
         void OnDestroy()
         {
             foreach (var m in materials) Destroy(m);
-            Destroy(skirtMesh); Destroy(near.Mesh); Destroy(mid.Mesh); Destroy(all.Mesh);
+            Destroy(skirtMesh); foreach (var ring in new[] { near, mid, all }) { Destroy(ring.Mesh); Destroy(ring.LayerMesh); }
         }
 
         static void Destroy(Object o)
