@@ -142,6 +142,17 @@ namespace ShearSize.Play
         const float OpenAngle = 14f; // each half swings this far; 28° between the blades
         readonly SkinnedMeshRenderer[] hand = new SkinnedMeshRenderer[HandTools];
         (Transform holder, Transform a, Transform b)[] halves = new (Transform, Transform, Transform)[Models.Length];
+        /// <summary>The tool in view now.</summary>
+        public int Held => shownTool;
+
+        /// <summary>From a part's own space to the eye's, as it is held at rest; a vehicle's as on level ground, whether shown or not.</summary>
+        public Matrix4x4 FromEye(Transform part)
+        {
+            for (int i = HandTools; halves != null && i < halves.Length; i++)
+                if (part.IsChildOf(halves[i].holder)) return Matrix4x4.Translate(Seat[i]) * halves[i].holder.worldToLocalMatrix * part.localToWorldMatrix;
+            return transform.parent.worldToLocalMatrix * part.localToWorldMatrix;
+        }
+
         int Shown => halves == null ? -1 : Mathf.Clamp(shownTool, 0, halves.Length - 1);
         bool Clippers => halves != null && (Shown == 3 || Shown == 4);
         bool Vehicle => halves != null && Shown >= 5;

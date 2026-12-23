@@ -33,7 +33,7 @@ namespace ShearSize.World
             mesh.vertices = pos; mesh.normals = nrm; mesh.colors32 = col;
             mesh.SetTriangles(idx, 0);
             o += ni * 4;
-            if (o < b.Length)
+            if (b.Length - o >= nv * 20) // a press ends in 12 bytes about its door instead: see SwingDoor
             {
                 // Some models (horns.py) carry on with a texture coordinate and a direction along the surface per vertex.
                 var uv = new Vector2[nv]; var along = new Vector4[nv];

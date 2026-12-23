@@ -31,5 +31,17 @@ namespace ShearSize.Tests
             Assert.Less(worst, 0.03f);
             Assert.Greater((at - WoolYard.Press).magnitude, 1.1f, "not in the press"); Assert.That(open, Is.InRange(40f, 80f), "he only turns at the waist");
         }
+    
+        /// <summary>From where a run opens both men stand well inside the picture and near enough to be made out.</summary>
+        [Test]
+        public void TheMenAreInTheFirstView()
+        {
+            var from = new Vector2(WorldBuilder.StartFeet.x, WorldBuilder.StartFeet.z);
+            Assert.AreEqual(BodyParts.Part.LeftHoof, BodyParts.Nearest(from.x, from.y), "the shorn bar opens on the hoof, the first thing to shear");
+            foreach (var man in new[] { WoolYard.Forker(1f), WoolYard.Idle, WoolYard.Door })
+            {
+                Assert.Less(Mathf.Abs(Mathf.DeltaAngle(WorldBuilder.StartYaw, Farmhand.Bearing(man - from))), 20f, "to one side"); Assert.Less((man - from).magnitude, 13f, "too far off");
+            }
+        }
     }
 }

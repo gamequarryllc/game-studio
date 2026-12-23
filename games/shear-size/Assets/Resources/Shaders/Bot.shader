@@ -78,13 +78,13 @@ Shader "ShearSize/Bot"
                 float dist = length(toEye); float3 V = toEye / dist;
                 half up = saturate(n.y);
 
-                // Wear, in the bot's own space so it travels with it. Each bot is scuffed in the same places: one set of noises.
-                float3 p = i.positionOS;
-                half broad = FleeceNoise3(p * 4.3 + 5.0), mid = FleeceNoise3(p * 19.0 + 31.0), fine = 0.5, grit = 0.5;
+                // Wear, in the bot's own space so it travels with it. Each bot has its number, and so its own scuffs.
+                float3 p = i.positionOS, own = p + (unity_RendererUserValue % 64u) * float3(3.7, 1.9, 5.3);
+                half broad = FleeceNoise3(own * 4.3 + 5.0), mid = FleeceNoise3(own * 19.0 + 31.0), fine = 0.5, grit = 0.5;
                 half close = 1.0 - smoothstep(7.0, 14.0, dist);
                 [branch] if (close > 0.0)
                 {
-                    fine = lerp(0.5, FleeceNoise3(p * 78.0 + 11.0), close);
+                    fine = lerp(0.5, FleeceNoise3(own * 78.0 + 11.0), close);
                     // Fine scratches, drawn out the way it drives.
                     grit = lerp(0.5, FleeceNoise3(p * float3(330.0, 330.0, 24.0)), 1.0 - smoothstep(2.0, 5.0, dist));
                 }
