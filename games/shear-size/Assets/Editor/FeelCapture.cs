@@ -192,6 +192,7 @@ namespace ShearSize.EditorTools
                 log.AppendLine($"{name}: skin {skinY:F1} wool {wool25:F1} eye {on.y:F1}");
                 Shot(world, rt, dir, name, on, new Vector3(tx, ty, tz));
             }
+            if (Only != null && System.Array.Exists(Only, o => o.StartsWith("26"))) HornShots(world, rt, dir);
             world.Field.Follow(new Vector3(101f, 0f, 45f), immediate: true);
             Shot(world, rt, dir, "09-overview", new Vector3(128f, 9f, 64f), new Vector3(104f, 2f, 45f));
 
@@ -668,6 +669,57 @@ namespace ShearSize.EditorTools
 
         /// <summary>-only 02,17: just the shots whose names start so, and no timing, for a quick look.</summary>
         static readonly string[] Only = ProjectSetup.Arg("-only")?.Split(',');
+
+        /// <summary>
+        /// Close up round both horns and where the wool meets them and the head (-only 26): woolly, after a few
+        /// stripes beside them, and shorn to the skin. HIDE names renderers to leave out, to see which one draws what.
+        /// </summary>
+        static void HornShots(WorldBuilder world, RenderTexture rt, string dir)
+        {
+            foreach (var n in (System.Environment.GetEnvironmentVariable("HIDE") ?? "").Split(','))
+                if (n != "") foreach (var r in world.transform.Find(n).GetComponentsInChildren<Renderer>()) r.enabled = false;
+            // Eyes `up` metres over the wool or, where `up` is 5 or more, at that height.
+            var spots = new[]
+            {
+                ("a-neck-left", 84f, 12f, 1.6f, 101f, 17f, 13f), ("b-under-left", 88.5f, 9f, 1.6f, 95f, 19f, 11f), ("c-beside-left", 88f, 15.5f, 1.6f, 95f, 17f, 13f),
+                ("d-neck-right", 86f, -9f, 1.6f, 97f, 17f, -9f), ("e-between", 88.5f, 1f, 1.6f, 98f, 20f, 3f), ("f-into-the-curl", 89.5f, 21f, 14f, 95f, 15f, 12f),
+                ("g-meadow-left", 106f, 23f, 1.65f, 95f, 14f, 12f), ("h-meadow-right", 111f, -13f, 1.65f, 99f, 12f, -8f), ("i-30m", 112f, 38f, 6f, 96f, 14f, 8f),
+                ("j-from-the-crown", 101f, -2f, 27f, 93f, 18f, 11f), ("k-root-left", 91.5f, 6.5f, 22.5f, 96f, 21f, 9f), ("l-root-right", 93f, -4f, 22.5f, 98f, 20f, -6f),
+                ("m-arm-length", 91f, 17.5f, 17f, 93f, 17.5f, 13f), ("n-inner-arm", 87f, 13f, 17f, 92.5f, 18f, 13.5f),
+                // As in a recording from a phone: on the neck right behind the head, through the curl and up at it, and down at its root.
+                ("o-through-the-curl", 90f, 8f, 1.6f, 98f, 17f, 15f), ("q-up-left", 90f, 8.5f, 1.6f, 95f, 24f, 14f), ("r-root-edge", 90.5f, 5f, 1.6f, 95.5f, 19f, 9f), ("t-right-root-edge", 92f, -5f, 1.6f, 97.5f, 19f, -7f),
+            };
+            for (int state = 0; state < 3; state++)
+            {
+                if (state == 1)
+                    foreach (var (ax, az, bx, bz) in new[] { (84f, 12f, 93f, 13f), (85f, 6f, 90.5f, 7.5f), (86f, -9f, 93f, -8.5f), (89f, 16f, 97f, 17f), (88.5f, -3f, 88.5f, 4f) })
+                    {
+                        world.Field.Follow(new Vector3(ax, 0f, az), immediate: true);
+                        for (int k = 0; k < 30; k++) world.Field.Stripe(new Vector2(ax, az), new Vector2(bx, bz), 0.9f, 0.12f);
+                    }
+                if (state == 2)
+                {
+                    var cells = new List<int>();
+                    for (int k = 0; k < WoolField.MapW * WoolField.MapH; k++) if (new Vector2(CellX(k) - 92f, CellZ(k) - 3f).sqrMagnitude < 26f * 26f && SheepShape.OriginalWool(CellX(k), CellZ(k)) > 0f) cells.Add(k);
+                    world.Field.Clear(cells, 0, cells.Count, k => SheepShape.OriginalWool(CellX(k), CellZ(k)) * 0.25f, null, toSkin: true);
+                }
+                foreach (var (name, x, z, up, tx, ty, tz) in spots)
+                {
+                    world.Field.Follow(new Vector3(x, 0f, z), immediate: true);
+                    var at = new Vector2(x, z);
+                    if (up < 5f) at = Solids.Free(at, ShearSize.Play.PlayerController.Radius, p => world.Field.SurfaceHeight(p.x, p.y)); // only where someone can stand
+                    float under = world.Field.SurfaceHeight(at.x, at.y);
+                    var eye = new Vector3(at.x, up < 5f ? under + up : Mathf.Max(up, under + 0.6f), at.y);
+                    if (at != new Vector2(x, z)) Debug.Log($"[capture] {name}: stands at {at}");
+                    Shot(world, rt, dir, null, eye, new Vector3(tx, ty, tz));
+                    Shot(world, rt, dir, $"26{"wps"[state]}-{name}", eye, new Vector3(tx, ty, tz));
+                }
+            }
+            world.Field.Regrow();
+        }
+
+        static float CellX(int k) => WoolField.MapMin.x + (k % WoolField.MapW + 0.5f) * WoolField.MapCell;
+        static float CellZ(int k) => WoolField.MapMin.y + (k / WoolField.MapW + 0.5f) * WoolField.MapCell;
 
         static void Shot(WorldBuilder world, RenderTexture rt, string dir, string name, Vector3 eye, Vector3 target, int quality = 88)
         {

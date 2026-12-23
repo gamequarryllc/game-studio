@@ -21,12 +21,25 @@ namespace ShearSize.World
 
         static byte[] filled;
 
+        // On uncut wool you stand up to 4 m over the skin, so your head comes to what the skin's own walkers pass
+        // under: the crown of the sheep's head and the curl of her horns. Above head height the fixed models
+        // mark the same squares once more, one bit for every 60 cm, and only someone up there asks for them.
+        const float Band = 0.6f;
+        static byte[] above;
+
+        /// <summary>The bands someone's body fills whose feet are this far over the firm ground.</summary>
+        static int Bands(float feet)
+        {
+            int from = Mathf.Max(0, Mathf.FloorToInt((feet + Low - High) / Band)), to = Mathf.Min(7, Mathf.FloorToInt((feet + 0.35f) / Band));
+            return feet < 0.1f || to < from ? 0 : ((2 << to) - 1) & ~((1 << from) - 1);
+        }
+
         /// <summary>A sheep of the flock: a capsule from A to B. Its owner moves it.</summary>
         public sealed class Mover { public Vector2 A, B; public float Radius; public bool On = true; }
         public static readonly List<Mover> Movers = new List<Mover>();
 
         /// <summary>An empty farm (a new world).</summary>
-        public static void Reset() { filled = new byte[W * D]; Movers.Clear(); }
+        public static void Reset() { filled = new byte[W * D]; above = new byte[W * D]; Movers.Clear(); }
 
         public static void Clear(Layer layer)
         {
@@ -82,7 +95,8 @@ namespace ShearSize.World
             float lo = Mathf.Min(a.y, Mathf.Min(b.y, c.y)), hi = Mathf.Max(a.y, Mathf.Max(b.y, c.y));
             float ab = (b - a).sqrMagnitude, bc = (c - b).sqrMagnitude, ca = (a - c).sqrMagnitude, size = Mathf.Sqrt(Mathf.Max(ab, Mathf.Max(bc, ca)));
             float floor = Floor((a.x + b.x + c.x) / 3f, (a.z + b.z + c.z) / 3f);
-            if (lo > floor + High + size || hi < floor + Low - size) return; // the ground may slope under it
+            float top = layer == Layer.Fixed && Skin((a.x + b.x + c.x) / 3f, (a.z + b.z + c.z) / 3f) > 0.05f ? High + 8f * Band : High;
+            if (lo > floor + top + size || hi < floor + Low - size) return; // the ground may slope under it
             if (size >= 1f)
             {
                 if (ab >= bc && ab >= ca) { var m = (a + b) * 0.5f; Fill(a, m, c, layer); Fill(m, b, c, layer); }
@@ -95,9 +109,12 @@ namespace ShearSize.World
             for (int q = 0; q <= n - p; q++)
             {
                 var s = a + (b - a) * (p / (float)n) + (c - a) * (q / (float)n);
-                if (s.y - floor < Low || s.y - floor > High) continue;
+                float up = s.y - floor;
+                if (up < Low || up > top) continue;
                 int k = At(s.x, s.z);
-                if (k >= 0) filled[k] |= (byte)layer;
+                if (k < 0) continue;
+                if (up <= High) filled[k] |= (byte)layer;
+                else above[k] |= (byte)(1 << Mathf.Min(7, (int)((up - High) / Band)));
             }
         }
 
@@ -141,6 +158,13 @@ namespace ShearSize.World
         public static int CloseHollows(Bounds box, float radius)
         {
             if (filled == null) return 0;
+            int closed = CloseHollows(box, radius, false);
+            CloseHollows(box, radius, true); // and the same for someone up on the wool
+            return closed;
+        }
+
+        static int CloseHollows(Bounds box, float radius, bool up)
+        {
             const int margin = 5;
             int i0 = Mathf.Max(0, Mathf.FloorToInt((box.min.x - X0) / Cell) - margin), i1 = Mathf.Min(W - 1, Mathf.FloorToInt((box.max.x - X0) / Cell) + margin);
             int j0 = Mathf.Max(0, Mathf.FloorToInt((box.min.z - Z0) / Cell) - margin), j1 = Mathf.Min(D - 1, Mathf.FloorToInt((box.max.z - Z0) / Cell) + margin);
@@ -151,7 +175,7 @@ namespace ShearSize.World
             for (int j = j0; j <= j1; j++)
             for (int i = i0; i <= i1; i++)
             {
-                if (filled[j * W + i] == 0) continue;
+                if (filled[j * W + i] == 0 && !(up && above[j * W + i] != 0)) continue;
                 for (int dj = -reach; dj <= reach; dj++)
                 for (int di = -reach; di <= reach; di++)
                 {
@@ -168,8 +192,23 @@ namespace ShearSize.World
                 int k = open.Pop(), a = k % w, b = k / w;
                 if (a > 0) Reach(k - 1); if (a < w - 1) Reach(k + 1); if (b > 0) Reach(k - w); if (b < d - 1) Reach(k + w);
             }
-            int closed = 0;
-            for (int k = 0; k < state.Length; k++) if (state[k] == 0) { filled[(k / w + j0) * W + k % w + i0] |= (byte)Layer.Fixed; closed++; }
+            int closed = 0; var within = new List<(int, byte)>();
+            for (int k = 0; k < state.Length; k++) 
+            {
+                if (state[k] != 0) continue;
+                int to = (k / w + j0) * W + k % w + i0; closed++;
+                if (!up) { filled[to] |= (byte)Layer.Fixed; continue; }
+                // Only at the heights of what stands round it: under a horn there is room for someone on the bare skin.
+                int bits = 0;
+                for (int dj = -reach - 1; dj <= reach + 1; dj++)
+                for (int di = -reach - 1; di <= reach + 1; di++)
+                {
+                    int a = k % w + i0 + di, b = k / w + j0 + dj;
+                    if (a >= 0 && b >= 0 && a < W && b < D) bits |= above[b * W + a];
+                }
+                within.Add((to, (byte)bits));
+            }
+            foreach (var (to, bits) in within) above[to] |= bits;
             return closed;
         }
 
@@ -184,43 +223,46 @@ namespace ShearSize.World
         /// <summary>
         /// Where a walker of this radius ends up who wants to go from one spot to another: as far as
         /// it can, sliding along what is in the way. `self` is the walker's own capsule, if it has one.
+        /// `feet`: how high someone's feet stand at a spot who walks on top of the wool; without it, on the firm ground.
         /// </summary>
-        public static Vector2 Move(Vector2 from, Vector2 to, float radius, Mover self = null)
+        public static Vector2 Move(Vector2 from, Vector2 to, float radius, Mover self = null, System.Func<Vector2, float> feet = null)
         {
             var way = to - from; float length = way.magnitude;
             int steps = Mathf.Clamp(Mathf.CeilToInt(length / 0.12f), 1, 60);
             var at = from;
             for (int k = 0; k < steps; k++)
             {
-                var next = Out(at + way / steps, radius, self);
+                var next = Out(at + way / steps, radius, self, 4, feet);
                 // Out of one thing and into another, or through a corner: stay where it was free.
-                if ((next - at).magnitude > length / steps + 0.35f || (Blocked(next, radius * 0.6f, self) && !Blocked(at, radius * 0.6f, self))) break;
+                if ((next - at).magnitude > length / steps + 0.35f || (Blocked(next, radius * 0.6f, self, feet) && !Blocked(at, radius * 0.6f, self, feet))) break;
+                // Nor out from under a horn that is over your head by now and into the wall at your feet.
+                if (feet != null && Blocked(next, radius * 0.6f, self) && !Blocked(at, radius * 0.6f, self)) break;
                 at = next;
             }
             return at;
         }
 
         /// <summary>The nearest free spot to stand on (a saved game or a chute may end where something now stands).</summary>
-        public static Vector2 Free(Vector2 p, float radius)
+        public static Vector2 Free(Vector2 p, float radius, System.Func<Vector2, float> feet = null)
         {
             for (float r = 0f; r < 12f; r += 0.3f)
             for (int k = 0; k < (r > 0f ? 12 : 1); k++)
             {
                 var q = p + new Vector2(Mathf.Cos(k * 0.5236f), Mathf.Sin(k * 0.5236f)) * r;
-                if (!Blocked(q, radius) && Land.Inside(q.x, q.y, out _, out _)) return q;
+                if (!Blocked(q, radius, null, feet) && Land.Inside(q.x, q.y, out _, out _)) return q;
             }
-            return Out(p, radius, null, 12);
+            return Out(p, radius, null, 12, feet);
         }
 
         /// <summary>Is there something solid within this distance of the spot?</summary>
-        public static bool Blocked(Vector2 p, float radius, Mover self = null) => (Out(p, radius, self, 1) - p).sqrMagnitude > 1e-6f;
+        public static bool Blocked(Vector2 p, float radius, Mover self = null, System.Func<Vector2, float> feet = null) => (Out(p, radius, self, 1, feet) - p).sqrMagnitude > 1e-6f;
 
-        static Vector2 Out(Vector2 p, float radius, Mover self, int rounds = 4)
+        static Vector2 Out(Vector2 p, float radius, Mover self, int rounds = 4, System.Func<Vector2, float> feet = null)
         {
             for (int round = 0; round < rounds; round++)
             {
                 var was = p;
-                p = FromSquares(p, radius);
+                p = FromSquares(p, radius, feet);
                 p = FromHead(p, radius);
                 foreach (var m in Movers)
                 {
@@ -238,19 +280,25 @@ namespace ShearSize.World
             return p;
         }
 
-        static Vector2 FromSquares(Vector2 p, float radius)
+        static Vector2 FromSquares(Vector2 p, float radius, System.Func<Vector2, float> feet)
         {
             if (filled == null) return p;
-            float need = radius + Disc, best = need * need; Vector2 near = default; bool hit = false;
+            float need = radius + Disc, best = need * need, stand = float.NaN; Vector2 near = default; bool hit = false;
             int i0 = Mathf.FloorToInt((p.x - need - X0) / Cell), i1 = Mathf.FloorToInt((p.x + need - X0) / Cell);
             int j0 = Mathf.FloorToInt((p.y - need - Z0) / Cell), j1 = Mathf.FloorToInt((p.y + need - Z0) / Cell);
             if (i0 < 0 || j0 < 0 || i1 >= W || j1 >= D) return p;
             for (int j = j0; j <= j1; j++)
             for (int i = i0; i <= i1; i++)
             {
-                if (filled[j * W + i] == 0) continue;
-                var d = p - new Vector2(X0 + (i + 0.5f) * Cell, Z0 + (j + 0.5f) * Cell);
+                int k = j * W + i;
+                if (filled[k] == 0 && (feet == null || above[k] == 0)) continue;
+                var at = new Vector2(X0 + (i + 0.5f) * Cell, Z0 + (j + 0.5f) * Cell); var d = p - at;
                 if (d.sqrMagnitude >= best) continue;
+                if (filled[k] == 0)
+                {
+                    if (float.IsNaN(stand)) stand = feet(p);
+                    if ((above[k] & Bands(stand - Floor(at.x, at.y))) == 0) continue;
+                }
                 best = d.sqrMagnitude; near = d; hit = true;
             }
             if (!hit) return p;

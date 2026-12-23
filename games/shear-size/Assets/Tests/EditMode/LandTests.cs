@@ -159,5 +159,61 @@ namespace ShearSize.Tests
             TestContext.WriteLine($"in all {100 * gone / sum:F2}% out of reach");
             for (int p = 0; p < all.Length; p++) Assert.LessOrEqual(lost[p], all[p] * 0.02, ((BodyParts.Part)p).ToString());
         }
+
+        /// <summary>Standing on uncut wool, half of it, or the skin beside the head and the horns, your eyes are outside both.</summary>
+        [Test]
+        public void YourEyesAreNeverInsideTheHeadOrAHorn()
+        {
+            // Every triangle by the half metres it covers, seen from above.
+            var over = new Dictionary<Vector2Int, List<(Vector3, Vector3, Vector3)>>();
+            foreach (var n in WorldBuilder.HollowModels)
+            {
+                var mesh = MeshBytes.Load("Models/" + n); var v = mesh.vertices; var t = mesh.triangles;
+                for (int i = 0; i < t.Length; i += 3)
+                {
+                    Vector3 a = v[t[i]], b = v[t[i + 1]], c = v[t[i + 2]];
+                    if (Mathf.Min(a.x, Mathf.Min(b.x, c.x)) > 106f) continue;
+                    for (int x = Mathf.FloorToInt(Mathf.Min(a.x, Mathf.Min(b.x, c.x)) * 2f); x <= Mathf.FloorToInt(Mathf.Max(a.x, Mathf.Max(b.x, c.x)) * 2f); x++)
+                    for (int z = Mathf.FloorToInt(Mathf.Min(a.z, Mathf.Min(b.z, c.z)) * 2f); z <= Mathf.FloorToInt(Mathf.Max(a.z, Mathf.Max(b.z, c.z)) * 2f); z++)
+                    {
+                        var key = new Vector2Int(x, z);
+                        if (!over.TryGetValue(key, out var list)) over[key] = list = new List<(Vector3, Vector3, Vector3)>();
+                        list.Add((a, b, c));
+                    }
+                }
+            }
+            bool Inside(Vector3 p)
+            {
+                if (!over.TryGetValue(new Vector2Int(Mathf.FloorToInt(p.x * 2f), Mathf.FloorToInt(p.z * 2f)), out var list)) return false;
+                int turns = 0;
+                foreach (var (a, b, c) in list)
+                {
+                    float area = (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x); if (Mathf.Abs(area) < 1e-9f) continue;
+                    float u = ((p.x - a.x) * (c.z - a.z) - (p.z - a.z) * (c.x - a.x)) / area, w = ((b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x)) / area;
+                    if (u < 0f || w < 0f || u + w > 1f || a.y + (b.y - a.y) * u + (c.y - a.y) * w < p.y) continue;
+                    turns += area > 0f ? 1 : -1;
+                }
+                return turns != 0;
+            }
+            foreach (float left in new[] { 1f, 0.5f, 0f })
+            {
+                float Feet(Vector2 p) => SheepShape.Skin(p.x, p.y) + Mathf.Max(0f, left * SheepShape.OriginalWool(p.x, p.y) - PlayerController.SinkIn);
+                int room = 0, was = 0, wrong = 0; string where = null, old = "";
+                for (float x = 76f; x < 104f; x += 0.2f)
+                for (float z = -20f; z < 28f; z += 0.2f)
+                {
+                    var p = new Vector2(x, z);
+                    if (SheepShape.Skin(x, z) < 0.05f || Solids.Blocked(p, R)) continue;
+                    bool inside = false; float y = Feet(p) + PlayerController.EyeHeight;
+                    foreach (var o in new[] { Vector2.zero, new Vector2(0.13f, 0f), new Vector2(-0.13f, 0f), new Vector2(0f, 0.13f), new Vector2(0f, -0.13f) }) inside |= Inside(new Vector3(x + o.x, y, z + o.y)) || Inside(new Vector3(x + o.x, y + 0.3f, z + o.y));
+                    if (inside) { was++; old += $" {p}"; }
+                    if (Solids.Blocked(p, R, null, Feet)) continue;
+                    room++;
+                    if (inside) { wrong++; where ??= $"{p} eyes at {y:F1}"; }
+                }
+                TestContext.WriteLine($"{left:P0} of the wool: {room} spots to stand on, eyes inside at {wrong}; at {was} if only what is over the skin were solid:{old}");
+                Assert.AreEqual(0, wrong, where);
+            }
+        }
     }
 }
