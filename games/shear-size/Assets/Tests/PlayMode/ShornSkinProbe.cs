@@ -41,8 +41,11 @@ namespace ShearSize.Tests
             var px = tex.GetPixels32(); Object.Destroy(tex); return px;
         }
 
+        /// <summary>SHOTS_ONLY=c-,d-leg takes only the pictures whose names begin so.</summary>
+        static readonly string[] only = (System.Environment.GetEnvironmentVariable("SHOTS_ONLY") ?? "").Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries);
         IEnumerator Shot(string name, Vector3 eye, Vector3 at, bool measure = false)
         {
+            if (only.Length > 0 && !System.Array.Exists(only, name.StartsWith)) yield break;
             world.Camera.targetTexture = rt; world.Field.Follow(eye, immediate: true); world.View.Focus(eye);
             world.Camera.transform.position = eye; world.Camera.transform.LookAt(at);
             for (int i = 0; i < 4; i++) yield return null;
@@ -91,6 +94,23 @@ namespace ShearSize.Tests
                 }
             }
             shade = false; File.WriteAllLines(Path.Combine(dir, "cuts.txt"), log);
+            world.Camera.targetTexture = null; rt.Release(); Object.Destroy(rt); Object.Destroy(world.gameObject); Time.captureDeltaTime = 0f;
+        }
+
+        /// <summary>Deep fleece seen along its side and against the sky: by the neck and the horn, on the back, under the flank.</summary>
+        [UnityTest, Explicit, Timeout(900000)]
+        public IEnumerator SideOnWoolInPictures()
+        {
+            dir = System.Environment.GetEnvironmentVariable("SHOTS_DIR");
+            if (string.IsNullOrEmpty(dir) || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("needs a screen and SHOTS_DIR");
+            LogAssert.ignoreFailingMessages = true; Time.captureDeltaTime = 1f / 30f;
+            world = WorldBuilder.Build(); rt = new RenderTexture(W, H, 24) { antiAliasing = 4 };
+            Vector3 Eye(float x, float z) => new Vector3(x, SheepShape.Skin(x, z) + SheepShape.OriginalWool(x, z) + 1.6f + Land.Height(x, z), z);
+            var views = new[] { ("g-horn", Eye(84f, 12f), new Vector3(101f, 17f, 13f)), ("g-bulge", Eye(84f, 12f), new Vector3(96f, 14f, 21f)), ("g-neck", Eye(66f, 2f), Eye(66f, 2f) + new Vector3(8f, -1.5f, 0f)),
+                ("g-back", Eye(34f, 6f), new Vector3(62f, 24f, 2f)), ("g-flank", Eye(30f, 51f), new Vector3(38f, 10f, 40f)) };
+            foreach (var (name, eye, at) in views) yield return Shot(name, eye, at, true);
+            shade = true; foreach (var (name, eye, at) in views) yield return Shot(name + "-shade", eye, at); shade = false;
+            File.WriteAllLines(Path.Combine(dir, "side.txt"), log);
             world.Camera.targetTexture = null; rt.Release(); Object.Destroy(rt); Object.Destroy(world.gameObject); Time.captureDeltaTime = 0f;
         }
 
