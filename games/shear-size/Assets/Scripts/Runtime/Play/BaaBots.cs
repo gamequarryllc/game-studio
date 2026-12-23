@@ -170,11 +170,11 @@ namespace ShearSize.Play
                     knowsBlades = true; blades = p; cutting = met && along <= Cutter.Reach + 0.4f;
                     return;
                 }
-                if (!met || !Fit(bot, p)) return;
+                if (!met || !Fit(bot, p) || BehindVehicle(p)) return;
                 float far = along, hidden = Covered(p), off = Middle(sight) + hidden * 8f;
                 off += far < 4f ? (4f - far) * 0.25f : Mathf.Max(0f, far - 6f) * 0.03f;
                 float swathe = Economy.ToolCatalog.All[Mathf.Clamp(State.Tool, 0, Economy.ToolCatalog.All.Length - 1)].WidthMeters * 0.5f + 0.6f;
-                if (cutting) off += (State.Tool >= 5 ? 0.35f : 0.9f) * Mathf.Clamp01(1.3f - (p - blades).magnitude / (swathe + 0.4f)); // the player would shear it away: the further from the blades the better
+                if (cutting) off += (State.Tool >= 5 ? 0.35f : 1.6f) * Mathf.Clamp01(1.3f - (p - blades).magnitude / (swathe + 0.4f)); // the player would shear it away: the further from the blades the better
                 spots.Add((off, p, hidden > 0f ? sight : default));
                 return;
             }
@@ -259,18 +259,23 @@ namespace ShearSize.Play
         bool Fit(Bot bot, Vector2 p) => Wool(p) >= Enough && !Taken(bot, p) && !Solids.Blocked(p, 0.6f);
 
         /// <summary>How much of a bot sitting there is covered or out of the picture, 0 to 1.</summary>
-        float Covered(Vector2 p)
+        float Covered(Vector2 p) => Hides(p, false);
+
+        /// <summary>Half of it or more would be behind the mower or the combine: no place for a new one, however little else there is.</summary>
+        bool BehindVehicle(Vector2 p) => Cover.Vehicle && Hides(p, true) >= 0.5f;
+
+        float Hides(Vector2 p, bool byTool)
         {
             const float e = 0.5f;
             var n = new Vector3(Sight(p.x - e, p.y) - Sight(p.x + e, p.y), 2f * e, Sight(p.x, p.y - e) - Sight(p.x, p.y + e)).normalized;
             var side = Vector3.Cross(n, Mathf.Abs(n.z) < 0.9f ? Vector3.forward : Vector3.right).normalized;
-            return Covered(new Vector3(p.x, Sight(p.x, p.y), p.y), side, n, Vector3.Cross(side, n));
+            return Covered(new Vector3(p.x, Sight(p.x, p.y), p.y), side, n, Vector3.Cross(side, n), byTool);
         }
 
-        float Covered(Vector3 at, Vector3 right, Vector3 up, Vector3 forward)
+        float Covered(Vector3 at, Vector3 right, Vector3 up, Vector3 forward, bool byTool = false)
         {
             int hidden = 0; at += up * 0.2f;
-            for (int k = 0; k < 17; k++) if (Cover.Over(at + right * Rim[k].x + forward * Rim[k].y + up * Rim[k].z)) hidden++;
+            for (int k = 0; k < 17; k++) { var p = at + right * Rim[k].x + forward * Rim[k].y + up * Rim[k].z; if (byTool ? Cover.Behind(p) : Cover.Over(p)) hidden++; }
             return hidden / 17f;
         }
 
@@ -581,7 +586,9 @@ namespace ShearSize.Play
                 float r = (PatchRadius - 1f) * Mathf.Sqrt((float)bot.Rng.NextDouble()), a = yaw + ((float)bot.Rng.NextDouble() - 0.5f) * ViewCone * Mathf.Deg2Rad;
                 bool ahead = tries < 24;
                 if (ahead && r < 3f) continue;
-                if (Land(bot, player + (ahead ? new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * r : OnCircle(bot, r)), player)) return true;
+                var p = player + (ahead ? new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * r : OnCircle(bot, r));
+                if (bot.Fresh > 0f && BehindVehicle(p)) continue; // rather out of the picture, where the marker points to it
+                if (Land(bot, p, player)) return true;
             }
             // Outward in rings, each 15% wider, over the whole sheep.
             for (float r = PatchRadius; r < 260f; r *= 1.15f)
