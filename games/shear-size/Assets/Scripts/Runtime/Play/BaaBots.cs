@@ -604,7 +604,7 @@ namespace ShearSize.Play
         /// <summary>Moves the bot to p with its patch round home, if there is wool there and wool to drive into.</summary>
         bool Land(Bot bot, Vector2 p, Vector2 home)
         {
-            if (Wool(p) < Enough || !Heading(bot, p, home, out var dir)) return false;
+            if (Wool(p) < Enough || Taken(bot, p) || !Heading(bot, p, home, out var dir)) return false;
             bot.Pos = p; bot.Home = home; bot.Dir = dir; bot.Placed = false;
             return true;
         }
