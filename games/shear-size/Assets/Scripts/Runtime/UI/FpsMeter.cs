@@ -35,7 +35,7 @@ namespace ShearSize.UI
             acc += dt; frames++; if (dt > worst) worst = dt;
             if (acc < 0.5f) return;
             float ms = acc / frames * 1000f;
-            text.text = $"{1000f / ms:0} FPS  {ms:0.0} MS  WORST {worst * 1000f:0} MS  {Quality.Current.ToString().ToUpperInvariant()}";
+            text.text = $"{1000f / ms:0} FPS  {ms:0.0} MS  WORST {worst * 1000f:0} MS  {Quality.Current.ToString().ToUpperInvariant()}{(PaceKeeper.Now == null ? "" : $" -{PaceKeeper.Now.At}")}";
             acc = 0f; frames = 0; worst = 0f;
         }
     }

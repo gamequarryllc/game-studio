@@ -18,13 +18,14 @@ namespace ShearSize.Tests
     /// </summary>
     public class FrameCostProbe
     {
-        const int W = 1800, H = 830;
+        const int W = 2532, H = 1170; // the iPhone 14, at the level it gets
         static string Dir => System.Environment.GetEnvironmentVariable("SHOTS_DIR");
 
         static readonly (string name, Vector3 feet, float yaw, float pitch)[] Scenes =
         {
             ("camp", new Vector3(128.6f, 0f, 51.2f), 225f, 2f), ("start", new Vector3(124.5f, 0f, 57.5f), 210f, -6f),
             ("meadow", new Vector3(150f, 0f, 70f), 60f, 0f), ("robots", new Vector3(60f, 0f, 62f), 180f, -10f),
+            ("neck", new Vector3(80f, 0f, 14f), 250f, -22f), ("flank", new Vector3(34f, 0f, 30f), 180f, -5f),
         };
 
         [UnityTest, Explicit, Timeout(900000)]
@@ -33,6 +34,7 @@ namespace ShearSize.Tests
             if (string.IsNullOrEmpty(Dir) || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("needs a screen and SHOTS_DIR");
             Time.captureDeltaTime = 1f / 60f; LogAssert.ignoreFailingMessages = true;
             var path = Path.Combine(Application.temporaryCachePath, "cost-" + System.Diagnostics.Process.GetCurrentProcess().Id + ".save"); File.Delete(path);
+            Quality.Apply(Quality.Level.Medium);
             var world = WorldBuilder.Build(); var game = Game.Start(world);
             Haptics.Enabled = false; game.Input.Scripted = true;
             var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 }; world.Camera.targetTexture = rt;
@@ -50,8 +52,10 @@ namespace ShearSize.Tests
             }
             double Middle(List<double> l) { l.Sort(); return l[l.Count / 2]; }
 
+            var only = System.Environment.GetEnvironmentVariable("SCENES");
             foreach (var (name, feet, yaw, pitch) in Scenes)
             {
+                if (!string.IsNullOrEmpty(only) && !only.Split(',').Contains(name)) continue;
                 game.Player.Place(feet, yaw, pitch);
                 for (int i = 0; i < 90; i++) yield return null;
                 var all = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None).Where(r => r.enabled && !r.forceRenderingOff && r.sharedMaterial != null).ToList();
@@ -90,15 +94,20 @@ namespace ShearSize.Tests
                 var urp = (UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
                 var seen = UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(world.Camera);
                 float far = urp.shadowDistance; int soft = Soft(urp, -1); bool post = seen.renderPostProcessing;
+                List<MeshRenderer> Shells(string ring, int every, int from) => Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => r.name.StartsWith("Shell") && r.transform.parent != null && r.transform.parent.name == ring && int.Parse(r.name.Substring(5)) % every == from).ToList();
+                (string, System.Action, System.Action) Without(string what, List<MeshRenderer> l) => (what, () => { foreach (var r in l) r.forceRenderingOff = true; }, () => { foreach (var r in l) r.forceRenderingOff = false; });
                 var knobs = new (string name, System.Action off, System.Action on)[]
                 {
+                    Without("no near wool layers", Shells("WoolRing4", 1, 0)), Without("every other near wool layer", Shells("WoolRing4", 2, 0)), Without("no middle wool layers", Shells("WoolRing12", 1, 0)),
                     ("no shadows", () => urp.shadowDistance = 0f, () => urp.shadowDistance = far),
                     ("shadows to 60 m", () => urp.shadowDistance = 60f, () => urp.shadowDistance = far),
                     ("3 shadow cascades", () => urp.shadowCascadeCount = 3, () => urp.shadowCascadeCount = 4),
                     ("2 shadow cascades", () => urp.shadowCascadeCount = 2, () => urp.shadowCascadeCount = 4),
                     ("softer shadows' cheapest kind", () => Soft(urp, 1), () => Soft(urp, soft)),
                     ("hard shadows", () => Soft(urp, 0), () => Soft(urp, soft)),
-                    ("MSAA 2x", () => urp.msaaSampleCount = 2, () => urp.msaaSampleCount = 4),
+                    ("no MSAA", () => urp.msaaSampleCount = 1, () => urp.msaaSampleCount = 2),
+                    ("four fifths the pixels each way", () => urp.renderScale *= 0.8f, () => urp.renderScale /= 0.8f),
+                    ("half the pixels each way", () => urp.renderScale *= 0.5f, () => urp.renderScale /= 0.5f),
                     ("no post-processing", () => seen.renderPostProcessing = false, () => seen.renderPostProcessing = post),
                 };
                 foreach (var (knob, off, on) in knobs)
@@ -139,8 +148,65 @@ namespace ShearSize.Tests
             Say("== scripts, ms a frame, and the worst frame");
             foreach (var k in sums.OrderByDescending(k => k.Value.sum).Take(16)) Say($"   {k.Value.sum / frames,6:F3} {k.Value.worst,6:F2}  {k.Key}");
 
-            Time.captureDeltaTime = 0f; world.Camera.targetTexture = null; rt.Release();
+            Quality.Apply(Quality.Current); Time.captureDeltaTime = 0f; world.Camera.targetTexture = null; rt.Release();
             Object.Destroy(rt); Object.Destroy(pixel); Object.Destroy(game.Hud.gameObject); Object.Destroy(game.gameObject); Object.Destroy(world.gameObject); File.Delete(path);
+            yield return null;
+        }
+
+        /// <summary>
+        /// What each part of the picture costs where the wool fills the screen, at the iPhone 14's size and level.
+        /// With and without take turns frame by frame and the fast quarter of the frames counts, so other work on
+        /// the machine and its changing clock speed fall out. Says how far two equal series differ, to judge the rest by.
+        /// </summary>
+        [UnityTest, Explicit, Timeout(900000)]
+        public IEnumerator WhatTheWoolCosts()
+        {
+            if (string.IsNullOrEmpty(Dir) || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("needs a screen and SHOTS_DIR");
+            Time.captureDeltaTime = 1f / 60f; LogAssert.ignoreFailingMessages = true; Quality.Apply(Quality.Level.Medium);
+            var world = WorldBuilder.Build(); var game = Game.Start(world); Haptics.Enabled = false; game.Input.Scripted = true; world.Camera.enabled = false;
+            var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32); world.Camera.targetTexture = rt; game.Hud.gameObject.SetActive(false);
+            var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false); var watch = new System.Diagnostics.Stopwatch(); var log = new List<string>();
+            void Say(string t) { log.Add(t); Debug.Log("[cost] " + t); File.WriteAllLines(Path.Combine(Dir, "wool.txt"), log); }
+            var s = game.State; s.Baler = true; s.Levels["press"] = 4; s.Levels["truck"] = 4; s.Levels["baabot"] = 2; s.Tool = 4;
+            var urp = (UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
+            var data = UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(world.Camera);
+            void Finish() { var was = RenderTexture.active; RenderTexture.active = rt; pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); RenderTexture.active = was; }
+            double Draw() { world.Camera.Render(); Finish(); watch.Restart(); world.Camera.Render(); world.Camera.Render(); Finish(); return watch.Elapsed.TotalMilliseconds / 2; }
+            double Fast(List<double> l) { l.Sort(); return l[l.Count / 4]; }
+            foreach (var (name, feet, yaw, pitch) in new[] { ("neck", new Vector3(66f, 0f, 2f), 90f, -28f), ("back", new Vector3(20f, 0f, 4f), 180f, -20f), ("flank", new Vector3(34f, 0f, 30f), 180f, -5f), ("camp", new Vector3(128.6f, 0f, 51.2f), 225f, 2f) })
+            {
+                game.Player.Place(feet, yaw, pitch); world.Field.Follow(game.Player.Feet, true);
+                for (int i = 0; i < 40; i++) yield return null;
+                var all = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None).Where(r => r.enabled && !r.forceRenderingOff && r.sharedMaterial != null).ToList();
+                (string, System.Action<bool>) Hide(string what, System.Func<Renderer, bool> which) { var l = all.Where(which).ToList(); return ($"{what} ({l.Count})", off => { foreach (var r in l) r.forceRenderingOff = off; }); }
+                bool In(Renderer r, string ring) => r.transform.parent != null && r.transform.parent.name == ring; bool Kind(Renderer r, string k) => r.sharedMaterial.shader.name == "ShearSize/" + k;
+                (string, System.Action<bool>) NoCast(string what, System.Func<Renderer, bool> which) { var l = all.Where(r => which(r) && r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off).ToList(); var m = l.Select(r => r.shadowCastingMode).ToList(); return ($"{what} ({l.Count})", off => { for (int i = 0; i < l.Count; i++) l[i].shadowCastingMode = off ? UnityEngine.Rendering.ShadowCastingMode.Off : m[i]; }); }
+                float far = urp.shadowDistance, scale = urp.renderScale; int soft = Soft(urp, -1), msaa = urp.msaaSampleCount; bool post = data.renderPostProcessing;
+                var knobs = new List<(string name, System.Action<bool> off)>
+                {
+                    ("nothing changed", _ => { }),
+                    Hide("near wool layers", r => In(r, "WoolRing4") && r.name.StartsWith("Shell")), Hide("middle wool layers", r => In(r, "WoolRing12") && r.name.StartsWith("Shell")),
+                    Hide("all near wool", r => In(r, "WoolRing4")), Hide("all fine wool", r => Kind(r, "Wool")), Hide("far fleece", r => Kind(r, "FleeceFar")), Hide("fringe", r => Kind(r, "FleeceFringe")),
+                    Hide("grass", r => Kind(r, "Grass")), Hide("ground", r => Kind(r, "Meadow")), Hide("everything", r => true), Hide("everything but wool", r => !Kind(r, "Wool") && !Kind(r, "FleeceFar") && !Kind(r, "FleeceFringe")),
+                    NoCast("fine wool's shadows", r => Kind(r, "Wool")), NoCast("far fleece's shadows", r => Kind(r, "FleeceFar")), NoCast("other shadows", r => !Kind(r, "Wool") && !Kind(r, "FleeceFar")),
+                    ("all shadows", off => urp.shadowDistance = off ? 0f : far), ("shadows past 45 m", off => urp.shadowDistance = off ? 45f : far), ("2 of 4 cascades", off => urp.shadowCascadeCount = off ? 2 : 4),
+                    ("soft shadows", off => Soft(urp, off ? 0 : soft)), ("soft shadows, but the cheap kind", off => Soft(urp, off ? 1 : soft)),
+                    ("MSAA", off => urp.msaaSampleCount = off ? 1 : msaa), ("post-processing", off => data.renderPostProcessing = !off && post),
+                    ("a third of the pixels", off => urp.renderScale = off ? scale * 0.816f : scale), ("three quarters of the pixels", off => urp.renderScale = off ? scale * 0.5f : scale),
+                };
+                var whole = new List<double>();
+                foreach (var (knob, off) in knobs)
+                {
+                    var with = new List<double>(); var less = new List<double>();
+                    for (int turn = 0; turn < 14; turn++) { with.Add(Draw()); off(true); less.Add(Draw()); off(false); }
+                    whole.AddRange(with); Say($"   {Fast(with) - Fast(less),5:F1} ms  {knob}");
+                }
+                Say($"== {name}: {Fast(whole):F1} ms a frame, half of them under {whole[whole.Count / 2]:F1}");
+                Draw(); var old = RenderTexture.active; RenderTexture.active = rt; var tex = new Texture2D(W, H, TextureFormat.RGB24, false); tex.ReadPixels(new Rect(0, 0, W, H), 0, 0); tex.Apply(); RenderTexture.active = old;
+                File.WriteAllBytes(Path.Combine(Dir, name + ".jpg"), tex.EncodeToJPG(90)); Object.Destroy(tex);
+            }
+            Quality.Apply(Quality.Current); Time.captureDeltaTime = 0f; world.Camera.targetTexture = null; rt.Release();
+            Object.Destroy(game.Hud.gameObject); Object.Destroy(game.gameObject); Object.Destroy(world.gameObject);
             yield return null;
         }
 
