@@ -34,7 +34,7 @@ namespace ShearSize.World
         public static readonly Vector2 Toss = Tail[ByHand] - Fore * 1.1f + Left * 1.25f;
 
         /// <summary>For the man with the bales: at the press door; where he has hauled one to; where he waits with it, clear of the lorries; and where he stands with nothing to do.</summary>
-        public static readonly Vector2 Door = Press + Travel * 0.90f, Hauled = Press + Travel * 1.90f + Out * 0.70f, Ready = Tail[ByHand] - Fore * 1.4f + Left * 1.9f, Idle = Press + Travel * 1.35f + Out * 0.85f;
+        public static readonly Vector2 Door = Press + Travel * 0.95f, Hauled = Press + Travel * 2.0f + Out * 0.70f, Ready = Tail[ByHand] - Fore * 1.4f + Left * 1.9f, Idle = Press + Travel * 1.35f + Out * 0.85f;
         /// <summary>The way a bale takes on the rollers from the press door to the dock (woolline.py, ROLLWAY): x to the press's right, y out of the door.</summary>
         public static Vector2 Rollway(float t)
         {

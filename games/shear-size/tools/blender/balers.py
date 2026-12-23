@@ -21,7 +21,7 @@ import bpy
 from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from campkit import Kit, tint, mix, ground, clamp
-from press import rusty, bolt, rod, lock, n3, step, occlude, hidden, WOOL, WOOL_GREASE, DUST
+from press import rusty, bolt, rod, lock, n3, step, occlude, hidden, hang, write_door, WOOL, WOOL_GREASE, DUST
 from woolline import metal, extrude, rivet, bar, plate, cast, turned, disc, rect, stick, streak, GREASE, TIN
 
 V = Vector
@@ -184,7 +184,7 @@ def screw_press():
     for x in (-0.56, 0.0, 0.56): slab(k, (x, 0, 0.15), (0.10, 0.90, 0.06), None, 0.1, foot=0.6)
     # The chamber: four sheets riveted to angle posts, flared at the rim; dark inside.
     flare = 0.075
-    def wall(a, b, n):
+    def wall(a, b, n, u0=0.0, u1=1.0, v0=0.0, v1=1.0, nv=8):
         a, b = V(a), V(b); out = V(((b - a).y, -(b - a).x, 0)).normalized()
         def fn(u, v):
             z = Z0 + (Z1 - Z0) * v; f = step(1.47, Z1, z)
@@ -192,9 +192,13 @@ def screw_press():
         def tone(p, c):                                        # grease and wool dust under the rim, streaks down from it
             c = mix(c, WOOL_GREASE, 0.30 * step(1.40, Z1, p.z) * (0.5 + 0.5 * n3(p.x * 7, p.y * 7, 3.0)))
             return tint(c, 1.0 - 0.22 * step(0.55, 0.9, n3(p.x * 21 + p.y * 21, p.z * 1.3, 8.0)) * step(0.3, 1.2, p.z))
-        surf(k, fn, n, 8, GREEN, -0.07, INSIDE, seed=a.x * 3 + a.y, tone=tone)
+        surf(k, lambda u, v: fn(u0 + (u1 - u0) * u, v0 + (v1 - v0) * v), n, nv, GREEN, -0.07, INSIDE, seed=a.x * 3 + a.y, tone=tone)
     c = [(-HW, HD), (HW, HD), (HW, -HD), (-HW, -HD)]
-    for i in range(4): wall((*c[(i + 1) % 4], 0), (*c[i], 0), 4)
+    for i in range(4):
+        a, b = (*c[(i + 1) % 4], 0), (*c[i], 0)
+        if i: wall(a, b, 4); continue
+        g = (HW - 0.31) / (2 * HW); lo, hi = (0.29 - Z0) / (Z1 - Z0), (0.98 - Z0) / (Z1 - Z0)     # the way out behind the door
+        wall(a, b, 4, v0=hi, nv=5); wall(a, b, 2, v1=lo, nv=1); wall(a, b, 1, 0.0, g, lo, hi, 3); wall(a, b, 1, 1 - g, 1.0, lo, hi, 3)
     k.walls = (0, len(k.T))
     k.add([V((x, y, Z0 + 0.004)) for x, y in ((-HW, -HD), (HW, -HD), (HW, HD), (-HW, HD))], [(0, 1, 2, 3)], INSIDE, False)
     for sx in (-1, 1):
@@ -214,22 +218,25 @@ def screw_press():
                 p = a.lerp(b, t) + out * 0.012; rivet(k, p, out, 0.011, 0.5)
                 streak(k, [p + V((0, 0, -0.03)) + out * 0.0005 + (b - a).normalized() * w * 0.008 + V((0, 0, -l)) for w, l in ((-1, 0), (1, 0), (0.3, rnd.uniform(0.07, 0.16)))], mix(rusty(p, 0.9), GREEN, 0.35))
     # The door in front: a plate on two strap hinges, held by two swing bolts with hand wheels.
-    d0, d1, dz0, dz1 = -0.33, 0.33, 0.27, 1.00; y = HD + 0.012
+    d0, d1, dz0, dz1 = -0.33, 0.33, 0.27, 1.00; y = HD + 0.012; t0 = len(k.T)
+    # Hinged on +x, for the rollers lead away to -x. Its back shows when it stands open.
+    quad(k, (d0, y + 0.004, dz0), (d1 - d0, 0, 0), (0, 0, dz1 - dz0), 3, 3, GREEN, amount=0.05, seed=6.0, foot=0.0, tone=lambda p, c: mix(c, INSIDE, 0.6))
     quad(k, (d1, y + 0.006, dz0), (d0 - d1, 0, 0), (0, 0, dz1 - dz0), 4, 5, GREEN, amount=-0.04, seed=5.0, foot=0.3, edge=0.25)
     for a, b in (((d0, dz0), (d1, dz0)), ((d0, dz1), (d1, dz1)), ((d0, dz0), (d0, dz1)), ((d1, dz0), (d1, dz1))):
         bar(k, (a[0], y + 0.010, a[1]), (b[0], y + 0.010, b[1]), 0.045, 0.008, (0, 1, 0), GREEN, 0.15, nl=2)
     for q in range(3):                                         # slots for the bale's ties
         x = -0.17 + 0.17 * q; k.add([V((x - 0.011, y + 0.0075, 0.36)), V((x + 0.011, y + 0.0075, 0.36)), V((x + 0.011, y + 0.0075, 0.92)), V((x - 0.011, y + 0.0075, 0.92))], [(0, 1, 2, 3)], tint(INSIDE, 0.5), False)
     for z in (0.42, 0.85):
-        bar(k, (d0 - 0.06, y + 0.018, z), (d0 + 0.36, y + 0.018, z), 0.05, 0.008, (0, 1, 0), None, 0.05, nl=2)
-        cyl(k, (d0 - 0.06, y + 0.02, z - 0.045), (d0 - 0.06, y + 0.02, z + 0.045), 0.014, 6)
-        for x in (d0 + 0.05, d0 + 0.20, d0 + 0.33): rivet(k, (x, y + 0.022, z), (0, 1, 0), 0.009, 0.4)
+        bar(k, (d1 - 0.36, y + 0.018, z), (d1 + 0.06, y + 0.018, z), 0.05, 0.008, (0, 1, 0), None, 0.05, nl=2)
+        cyl(k, (d1 + 0.06, y + 0.02, z - 0.045), (d1 + 0.06, y + 0.02, z + 0.045), 0.014, 6)
+        for x in (d1 - 0.05, d1 - 0.20, d1 - 0.33): rivet(k, (x, y + 0.022, z), (0, 1, 0), 0.009, 0.4)
     for z in (0.50, 0.80):
-        p = V((d1 + 0.045, y, z))
+        p = V((d0 - 0.045, y, z))
         slab(k, p + V((0.0, 0.0, 0)), (0.05, 0.03, 0.07), None, 0.0)
-        rod(k, [p + V((0, 0.0, 0)), p + V((-0.02, 0.07, 0)), p + V((-0.03, 0.105, 0))], 0.011, 0.35, 5)
-        wheel(k, p + V((-0.03, 0.095, 0)), (0, 1, 0), 0.062, 0.018, None, -0.1, 3, 0.014, 0.018, 10)
-    rod(k, [(d0 + 0.12, y + 0.014, 0.62), (d0 + 0.12, y + 0.06, 0.64), (d0 + 0.12, y + 0.06, 0.74), (d0 + 0.12, y + 0.014, 0.76)], 0.009, 0.3)
+        rod(k, [p + V((0, 0.0, 0)), p + V((0.02, 0.07, 0)), p + V((0.03, 0.105, 0))], 0.011, 0.35, 5)
+        wheel(k, p + V((0.03, 0.095, 0)), (0, 1, 0), 0.062, 0.018, None, -0.1, 3, 0.014, 0.018, 10)
+    rod(k, [(d0 + 0.08, y + 0.014, 0.62), (d0 + 0.08, y + 0.06, 0.64), (d0 + 0.08, y + 0.06, 0.74), (d0 + 0.08, y + 0.014, 0.76)], 0.009, 0.3)
+    k.door = set(range(t0, len(k.T))); k.hinge = (d1 + 0.06, y + 0.02)
     plate_label(k, (0.0, y + 0.008, 1.20), (0, 1, 0), (-1, 0, 0), 0.20, 0.11)
     # Two channel columns bolted to the skids and the chamber, and the crosshead they carry.
     for s in (-1, 1):
@@ -524,11 +531,12 @@ def build(out, only=()):
         lift = 0.0 if grounded else 10.0
         k.P = [(p[0], p[1], p[2] + lift) for p in k.P]
         occlude(k, reach=0.30 if name == "Baler3" else 0.22)
-        hidden(k, getattr(k, "walls", (0, 0)))
+        door = hidden(k, getattr(k, "walls", (0, 0)), also=getattr(k, "door", ())); points = hang(k, door) if door else 0
         k.P = [(p[0], p[1], p[2] - lift) for p in k.P]
         if grounded: k.P = [(p[0] + spec.get("nearer", 0.0), p[1], p[2]) for p in k.P]
         k.C = [(*c[:3], clamp(c[3], 0.2, 1.0)) for c in k.C]
         nt = k.write(os.path.join(out, name + ".bytes"), "balers")
+        if points: write_door(os.path.join(out, name + ".bytes"), points, k.hinge)
         lo, hi = ([round(f(p[a] for p in k.P), 3) for a in range(3)] for f in (min, max))
         print(f"[balers] {name}: {nt} of {budget} triangles, bounds {lo} {hi}{'' if nt <= budget else '  OVER BUDGET'}")
     for t, s in TIERS.items():
@@ -536,4 +544,5 @@ def build(out, only=()):
 
 
 if __name__ == "__main__":
-    build(sys.argv[1] if len(sys.argv) > 1 and os.path.isdir(sys.argv[1]) else "/tmp", sys.argv[2:])
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]     # also inside Blender: ... --python balers.py -- <out-dir>
+    build(args[0] if args and os.path.isdir(args[0]) else "/tmp", args[1:])
