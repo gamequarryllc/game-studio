@@ -12,7 +12,7 @@ namespace ShearSize.UI
     public interface IStore { void Buy(Offers.Product p, Action<bool> done); void Restore(Action<string[]> done); }
 
     /// <summary>
-    /// The offer tag on the HUD's left edge (one at a time, economy spec 7), its card,
+    /// The offer tag on the HUD's left edge (one at a time and now and then, economy spec 7), its card,
     /// the catalogue booklet, and mock ads and store for this build. Nothing here is
     /// ever forced on the player: every ad is a tap on an offer they chose.
     /// </summary>
@@ -104,7 +104,7 @@ namespace ShearSize.UI
         void Ask((bool, bool, double) ask)
         {
             askTimer = 0.25f; askedFor = ask;
-            current = busy ? Offers.Kind.None : Offers.Current(State);
+            current = busy ? Offers.Kind.None : Offers.Tag(State);
             currentCoins = current == Offers.Kind.DoubleFind ? Offers.PendingFind : current == Offers.Kind.ExpressTruck ? Offers.ExpressCoins(State) : 0;
         }
 
