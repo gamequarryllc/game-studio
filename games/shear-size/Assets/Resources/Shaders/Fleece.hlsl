@@ -173,7 +173,7 @@ float3 FleeceColor(float4 slow, float tone)
 // still leaves the shade alone, all of it under the bloom. The wool settles at a clean cream, much lighter than any uncut wool, the skin at a paler, pinker one.
 float3 FleeceCream(float3 col, float fresh, float bare)
 {
-    float3 tint = lerp(float3(1.0, 0.925, 0.80), float3(1.0, 0.91, 0.85), bare), x = col * lerp(1.18, 0.80, bare) / tint;
+    float3 tint = lerp(float3(1.0, 0.925, 0.80), float3(1.0, 0.91, 0.85), bare), x = col * lerp(1.18, 1.08, bare) / tint;
     return lerp(col, x / (1.0 + 0.50 * x) * tint, fresh);
 }
 // The evening sun is yellow; on wool this white it would look like sand, so it is taken half way back to white.
@@ -205,7 +205,7 @@ TEXTURE2D(_ShornForm);                                // RG slope of the form, B
 #define SHORN_TILE 0.7
 #define SHORN_BROAD 11.0
 #define SHORN_COVER 0.72                              // the mean of the stubble's B: what is left of it from afar
-#define SHORN_HAIR float3(0.89, 0.86, 0.82)
+#define SHORN_HAIR float3(0.93, 0.90, 0.86)
 #define SHORN_PINK float3(0.90, 0.72, 0.66)
 #define SHORN_FLUSH float3(0.84, 0.60, 0.54)
 #define SHORN_STEEP 3.2                               // twice SkinForm.Steepest
@@ -229,7 +229,7 @@ Shorn ShornSkin(float3 p, float3 dx, float3 dy, float3 w, float3 n, float3 V, fl
     float3 skin = lerp(SHORN_PINK, SHORN_FLUSH, pink * pink);
     s.albedo = lerp(skin, SHORN_HAIR, saturate(hair.height * (1.26 - 0.98 * pink))) * (1.0 + 0.30 * hair.tone * fine);
     // In a fold the light has been through skin more than once: it goes warm before it goes dark.
-    s.albedo *= lerp(float3(0.94, 0.82, 0.77), 1.0, smoothstep(0.25, 0.90, form.b));
+    s.albedo *= lerp(float3(0.97, 0.87, 0.82), 1.0, smoothstep(0.25, 0.90, form.b));
     // The relief is of heights over the ground, so on a steep side it leans the skin less.
     float2 lean = (form.rg - 0.5) * SHORN_STEEP * n.y;
     s.slope = far.slope * 0.85 + hair.slope * 0.45 * fine + float3(lean.x, 0.0, lean.y);

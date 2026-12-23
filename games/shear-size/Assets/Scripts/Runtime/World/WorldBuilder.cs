@@ -398,11 +398,11 @@ namespace ShearSize.World
             for (int i = 0; i < nx; i++)
             {
                 int k = j * nx + i, l = j * nx + Mathf.Max(i - 1, 0), r = j * nx + Mathf.Min(i + 1, nx - 1), d = Mathf.Max(j - 1, 0) * nx + i, u = Mathf.Min(j + 1, nz - 1) * nx + i;
-                float hollow = 0.52f * Mathf.Clamp01((small[k] - relief[k]) / 0.45f) + 0.16f * Mathf.Clamp01((big[k] - relief[k]) / 1.2f) + 0.22f * Mathf.Clamp01((land[k] - skin[k]) / 1.6f);
+                float hollow = 0.52f * Mathf.Clamp01((small[k] - relief[k]) / 0.45f) + 0.12f * Mathf.Clamp01((big[k] - relief[k]) / 1.2f) + 0.22f * Mathf.Clamp01((land[k] - skin[k]) / 1.6f);
                 float foot = Mathf.Clamp01(1f - skin[k] / 2.2f), crown = 0.10f * Mathf.Clamp01((relief[k] - small[k]) / 0.35f);
                 byte Slope(float a) => (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(0.5f + 0.5f * a / SkinForm.Steepest));
                 px[k] = new Color32(Slope((relief[r] - relief[l]) / (2f * step)), Slope((relief[u] - relief[d]) / (2f * step)),
-                    (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(0.90f - hollow - 0.30f * foot * foot + crown)), (byte)Mathf.RoundToInt(127.5f + 127.5f * track[k]));
+                    (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(0.90f - hollow - 0.20f * foot * foot + crown)), (byte)Mathf.RoundToInt(127.5f + 127.5f * track[k]));
             }
             form = new Texture2D(nx, nz, TextureFormat.RGBA32, false, true)
             {

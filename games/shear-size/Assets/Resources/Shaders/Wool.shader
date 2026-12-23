@@ -85,7 +85,7 @@ Shader "ShearSize/Wool"
             float2 xz = wp.xz;
             float cell = _WoolOrigin.w, ground = HSkin(InsideUV(xz));
             // The more of the wool round here is gone, the more ragged the rest: a snip in deep fleece stays where it was made.
-            float ragged = smoothstep(0.12, 0.60, ShornAt(wp).r);
+            float ragged = smoothstep(0.12, 0.60, ShornAt(wp).r) * smoothstep(0.02, 0.30, ground); // and the hem on the grass stays a hem
             xz += 0.10 * ragged * Frayed(xz);
             float2 uv = InsideUV(xz);
             float skin = HSkin(uv), settle = ground - skin; // the wool of there on the skin of here
@@ -142,7 +142,7 @@ Shader "ShearSize/Wool"
                 float sum = dot(by, 1.0);
                 // On a slope one neighbour always stands higher: only what the opposite one does not explain is a wall.
                 float2 wall = max(by.xz, by.yw) + min(by.xz, by.yw) + 2.0 * (settle - s.cur);
-                s.foot = s.fresh * smoothstep(0.03, 0.14, max(wall.x, wall.y));
+                s.foot = s.fresh * saturate(4.0 - 4.0 * gaps) * smoothstep(0.03, 0.14, max(wall.x, wall.y)); // not in a fold of bare skin
                 sum += HCur(InsideUV(xz + float2( r2.x, 0))) + HCur(InsideUV(xz + float2(-r2.x, 0)));
                 sum += HCur(InsideUV(xz + float2(0,  r2.y))) + HCur(InsideUV(xz + float2(0, -r2.y)));
                 float above = sum / 8.0 + settle - s.cur;
