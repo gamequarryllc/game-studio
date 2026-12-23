@@ -480,12 +480,7 @@ namespace ShearSize.World
             Model("Fence", drape: true); Model("Ladder"); Model("Trees", "Tree", drape: true);
             CampDressing.Build(transform); // the shepherd's camp and its oak (campdressing.py, trees.py)
             Scenery.Build(transform); // walls, hedge, bridge, rocks and what grows on the land (scenery.py)
-            var horns = Model("Horns"); // horns.py: the breed's spiral horns at the poll
-            if (horns != null)
-            {
-                var smooth = new MaterialPropertyBlock(); smooth.SetFloat("_Grain", 0.12f); // horn, not sawn timber
-                horns.GetComponent<Renderer>().SetPropertyBlock(smooth);
-            }
+            Model("Horns", "Horn"); // horns.py: the breed's spiral horns at the poll
             var wicker = Resources.Load<Material>("Materials/Wicker");
             // Basket at the dump point (camp.py), a plain cylinder if the model is missing.
             if (Model("Basket") != null) return;
