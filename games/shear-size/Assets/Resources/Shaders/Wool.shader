@@ -293,7 +293,7 @@ Shader "ShearSize/Wool"
                 float tone = 0.0, open = 1.0;
                 [branch] if (fresh < 1.0) open = FleeceSurface(p, dx, dy, n, dist, w, locks, i.slow, tone) * lerp(layer ? i.lit.y : FleeceShade(p), 1.0, fresh);
                 // The sides of a lock, below its top, get less light.
-                open *= lerp(1.0, lerp(0.72, 1.0, saturate(1.0 - (height - h) * 1.6)), (1.0 - far) * step(0.5, _ShellIndex));
+                open *= lerp(1.0, lerp(0.84, 1.0, saturate(1.0 - (height - h) * 1.6)), (1.0 - far) * step(0.5, _ShellIndex));
                 float3 albedo = FleeceColor(i.slow, tone);
                 // Muddy tips by the ground.
                 float dirt = 1.0 - smoothstep(0.04, 0.22, p.y - skinH);
