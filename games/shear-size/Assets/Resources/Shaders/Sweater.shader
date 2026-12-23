@@ -14,6 +14,7 @@ Shader "ShearSize/Sweater"
         _Stitch ("Stitch width and height, relief of plain knit and of ribbing (m)", Vector) = (1.5, 1.2, 0.28, 0.45)
         _Bands ("First row of the yoke band and of the hem band", Vector) = (110, 10, 0, 0)
         _Rim ("Fuzz lit from behind", Float) = 1
+        _Cull ("Sides left out: 2 the inside, 0 neither", Float) = 2
     }
     SubShader
     {
@@ -35,6 +36,7 @@ Shader "ShearSize/Sweater"
         {
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
+            Cull [_Cull]
             HLSLPROGRAM
             #pragma target 3.5
             #pragma vertex vert
@@ -128,10 +130,10 @@ Shader "ShearSize/Sweater"
                 return lerp(yarn, _TrimColor.rgb, welt);
             }
 
-            half4 frag(Varyings i) : SV_Target
+            half4 frag(Varyings i, bool outside : SV_IsFrontFace) : SV_Target
             {
                 float3 p = i.positionWS, q = i.positionOS;
-                float3 ng = normalize(i.normalWS);
+                float3 ng = normalize(i.normalWS) * (outside ? 1.0 : -1.0);
                 float3 t = normalize(i.tangentWS - ng * dot(i.tangentWS, ng));
                 float3 bt = cross(ng, t);
                 float rib = step(0.5, i.color.r), welt = step(0.5, i.color.b);
@@ -164,7 +166,7 @@ Shader "ShearSize/Sweater"
                 float fluff = FleeceNoise3(q * 13.0) * 0.5 + FleeceNoise3(q * 31.0) * 0.5;
                 albedo *= lerp(1.0, 0.88 + 0.24 * fluff, close);
 
-                float shade = i.color.g;
+                float shade = i.color.g * (outside ? 1.0 : 0.6);
                 float3 V = normalize(GetWorldSpaceViewDir(p));
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
                 L.shadowAttenuation *= CloudShadow(p);

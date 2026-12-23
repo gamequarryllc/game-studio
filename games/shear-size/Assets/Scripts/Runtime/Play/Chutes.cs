@@ -73,13 +73,50 @@ namespace ShearSize.Play
                 if (h < 0.4f) onGround += 1f;
                 p += new Vector2(0f, 1f);
             }
+            Straighten(c.Path);
             c.Go = new GameObject("Chute " + id);
             c.Go.transform.SetParent(transform, false);
             c.Go.AddComponent<MeshFilter>().sharedMesh = Trough(c.Path);
             c.Go.AddComponent<MeshRenderer>().sharedMaterial = material;
-            // Legs every 3 m under the trough so it stands, not floats.
             built.Add(c);
             return c;
+        }
+
+        /// <summary>Boards don't follow every lock of wool: an even slope just clear of the highest of them. Its ends stay where they are.</summary>
+        static void Straighten(List<Vector3> path)
+        {
+            int n = path.Count; var top = new float[n];
+            for (int i = 0; i < n; i++) for (int k = Mathf.Max(0, i - 2); k <= Mathf.Min(n - 1, i + 2); k++) top[i] = Mathf.Max(top[i], path[k].y);
+            for (int i = 1; i < n - 3; i++)
+            {
+                float sum = 0f; int count = 0;
+                for (int k = Mathf.Max(0, i - 3); k <= Mathf.Min(n - 1, i + 3); k++) { sum += top[k]; count++; }
+                var p = path[i]; p.y = Mathf.Max(p.y, sum / count); path[i] = p;
+            }
+        }
+
+        /// <summary>A pair of posts every 3 m, down into the skin: in the wool till that is shorn, and then what the chute stands on.</summary>
+        static void Posts(List<Vector3> path, List<Vector3> verts, List<Color32> cols, List<int> tris)
+        {
+            const float half = 0.07f; var wood = new Color32(96, 70, 45, 210);
+            for (int i = 1; i < path.Count - 3; i += 3)
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var p = path[i] + new Vector3(side * 0.52f, 0f, 0f); float foot = SheepShape.Skin(p.x, p.z) - 0.15f;
+                    if (p.y - foot < 0.3f) continue;
+                    int at = verts.Count;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        // Each side its own corners, so that the edges are sharp.
+                        var a = Corner(k); var b = Corner(k + 1);
+                        verts.Add(new Vector3(p.x + a.x, p.y + 0.2f, p.z + a.y)); verts.Add(new Vector3(p.x + b.x, p.y + 0.2f, p.z + b.y));
+                        verts.Add(new Vector3(p.x + a.x, foot, p.z + a.y)); verts.Add(new Vector3(p.x + b.x, foot, p.z + b.y));
+                        for (int c = 0; c < 4; c++) cols.Add(wood);
+                        int v = at + k * 4;
+                        tris.Add(v); tris.Add(v + 1); tris.Add(v + 2); tris.Add(v + 1); tris.Add(v + 3); tris.Add(v + 2);
+                    }
+                }
+            Vector2 Corner(int k) { float a = (k + 0.5f) * Mathf.PI * 0.5f; return new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (half * 1.414f); }
         }
 
         /// <summary>A U-shaped plank trough along a path: floor 1.0 m wide, sides 0.35 m.</summary>
@@ -109,6 +146,7 @@ namespace ShearSize.Play
                     tris.Add(a); tris.Add(c); tris.Add(b); tris.Add(b); tris.Add(c); tris.Add(d);   // inside
                     tris.Add(a); tris.Add(b); tris.Add(c); tris.Add(b); tris.Add(d); tris.Add(c);   // outside
                 }
+            Posts(path, verts, cols, tris);
             var m = new Mesh { name = "Trough", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             m.SetVertices(verts); m.SetColors(cols); m.SetTriangles(tris, 0);
             m.RecalculateNormals(); m.RecalculateBounds();
