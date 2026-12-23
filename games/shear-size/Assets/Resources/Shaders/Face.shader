@@ -118,7 +118,7 @@ Shader "ShearSize/Face"
                 // Which part of the face this is.
                 float3 np = (m - float3(39.0, 0.0, 6.3)) / float3(3.0, 3.3, 2.3);
                 float nose = 0.0, atNose = length(np); // bare, wet skin
-                [branch] if (atNose < 1.2) nose = face * (1.0 - smoothstep(0.55, 1.05, atNose + (FleeceNoise3(p * 1.3) - 0.5) * 0.22));
+                [branch] if (atNose < 1.2) nose = face * (1.0 - smoothstep(0.70, 0.98, atNose + (FleeceNoise3(p * 1.3) - 0.5) * 0.22));
                 float muzzle = smoothstep(25.0, 34.0, l.x);
                 float brow = exp(-(eye.x * eye.x / 14.0 + (eye.y - 3.2) * (eye.y - 3.2) / 3.0)) * smoothstep(-5.0, -2.0, eye.z);
                 float cheek = exp(-dot((m - float3(20.0, 8.6, 8.0)) / float3(6.0, 5.0, 3.0), (m - float3(20.0, 8.6, 8.0)) / float3(6.0, 5.0, 3.0)));
@@ -156,7 +156,7 @@ Shader "ShearSize/Face"
 
                 // Under full wool (most of the back of the head) none of the skin shows, so it is not worked out.
                 float w = saturate(wool * 1.2);
-                float3 albedo = 0, n = n0;
+                float3 albedo = 0, n = n0; float white = 0.0;
                 [branch] if (w < 1.0)
                 {
                     // Near black, warming to brown round the muzzle, on the brow and along the cheekbone.
@@ -164,13 +164,21 @@ Shader "ShearSize/Face"
                     float3 hair = lerp(float3(0.0042, 0.0042, 0.0046), float3(0.0067, 0.0060, 0.0058), saturate(warm));
                     float furry = (1.0 - nose) * (1.0 - 0.85 * lid);
                     hair *= lerp(1.0, lerp(0.45, 1.7, strand * strand) * saturate(1.0 + 1.3 * deep), furry);
+                    // A Swaledale's markings: a white muzzle, and white above and below the eye. White hairs
+                    // stray out into the black, so the edge is ragged along the lie of the coat.
+                    float stray = (strand - 0.5) * 1.1 + (i.bend.z - 0.5) * 0.9;
+                    float2 above = (eye.xy - float2(0.9, 2.5)) / float2(4.3, 2.5), below = (eye.xy - float2(1.3, -2.7)) / float2(3.3, 1.5);
+                    float ring = 1.0 - smoothstep(0.55, 1.10, min(length(above), length(below)) - stray * 0.42);
+                    ring *= smoothstep(-4.5, -2.5, eye.z);
+                    white = face * max(smoothstep(25.5, 31.5, l.x + stray * 5.0), ring) * (1.0 - nose) * (1.0 - lid);
+                    hair = lerp(hair, float3(0.300, 0.283, 0.258) * lerp(0.50, 1.12, strand) * saturate(1.0 + 0.9 * deep), white);
                     // Bare skin: the eyelids, finely creased along the lid, and the nose, pebbled and wet.
                     [branch] if (lid > 0.0)
                     {
                         float fold = sin((eye.y - 0.24 * eye.x * eye.x * 0.4) * 11.0 + FleeceNoise3(p * 1.7) * 4.0) * 0.5 + 0.5;
-                        hair = lerp(hair, float3(0.0085, 0.0068, 0.0062) * lerp(0.7, 1.15, lerp(0.6, fold, fineHair)), lid * 0.85);
+                        hair = lerp(hair, float3(0.150, 0.128, 0.112) * lerp(0.55, 1.12, lerp(0.6, fold, fineHair)), lid * 0.9); // pale lids, so the lash line shows that it is shut
                     }
-                    [branch] if (nose > 0.0) hair = lerp(hair, float3(0.0390, 0.0345, 0.0330) * lerp(0.75, 1.2, FleeceNoise3(p * 2.2)), nose);
+                    [branch] if (nose > 0.0) hair = lerp(hair, float3(0.0720, 0.0620, 0.0590) * lerp(0.75, 1.2, FleeceNoise3(p * 2.2)), nose);
                     hair = lerp(hair, float3(0.0015, 0.0008, 0.0008), saturate(cav * 1.2) * (1.0 - ear)); // slits hold no light
                     hair = lerp(hair, float3(0.020, 0.0135, 0.0115), ear * smoothstep(0.2, 0.35, cav) * 0.8);  // skin in the hollow of the ear
 

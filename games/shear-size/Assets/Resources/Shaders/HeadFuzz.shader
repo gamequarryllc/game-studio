@@ -94,6 +94,8 @@ Shader "ShearSize/HeadFuzz"
                     a = t.a;
                     // The colour of the face, and the sun lights up the thin tips from behind.
                     float3 albedo = float3(0.0105, 0.0094, 0.0090) * lerp(0.6, 1.7, t.r) * (i.uv.z > 0.1 ? 1.5 : 1.0);
+                    // White round the muzzle, as Face.shader has it.
+                    albedo = lerp(albedo, float3(0.260, 0.245, 0.225) * lerp(0.6, 1.15, t.r), (i.uv.z > 0.1 ? 0.0 : 1.0) * smoothstep(25.5, 31.5, ToHead(p).x + (t.r - 0.5) * 5.0));
                     float wrapped = saturate((dot(n, sunDir) + 0.5) / 1.5), back = pow(saturate(dot(V, -sunDir)), 3.0);
                     col = albedo * (i.sun * wrapped * 0.4 + ambient * 1.2) + float3(0.0085, 0.0070, 0.0060) * i.sun * back * i.uv.y * i.uv.y * t.r;
                     col += ambient * 0.007 * t.r;
