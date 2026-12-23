@@ -75,6 +75,11 @@ def prop_colour(r, g, b, a):
     return c, 0.0
 
 
+def bot_colour(r, g, b, a):
+    """As in Bot.shader: alpha from 0.36 to 0.67 is bare steel."""
+    return prop_colour(r, g, b, a)[0], 0.8 if 0.36 < a < 0.67 else 0.0
+
+
 PAINT = lin("#C23B2E")
 
 
@@ -242,7 +247,7 @@ ICONS = {
     "chute": chute, "sweater": sweater,
     "whetstone": whetstone, "stitching": stitching, "boots": boots, "lanolin": lanolin, "contract": contract,
     "press": press, "truck2": lorry("LorryLong", -2.62, 5),
-    "sheepdog": sheepdog, "saddlebags": saddlebags, "baabot": model("BaaBot"), "botblades": botblades, "silo": silo,
+    "sheepdog": sheepdog, "saddlebags": saddlebags, "baabot": lambda: load("BaaBot", bot_colour, "tool"), "botblades": botblades, "silo": silo,
 }
 
 
