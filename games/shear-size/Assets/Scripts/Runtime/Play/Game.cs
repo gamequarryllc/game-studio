@@ -67,6 +67,7 @@ namespace ShearSize.Play
             g.Hud = Hud.Create(g.State, g.Cutter);
             g.Hud.Input = g.Input; g.Hud.Player = g.Player; g.Hud.Cam = world.Camera; g.Hud.Bots = g.Bots;
             g.Bots.Hidden = () => g.Hud.Shop.IsOpen || g.Hud.Settings.IsOpen || g.Ending.Playing;
+            g.Bots.Panels = g.Hud.AddPanels;
             g.Bots.Landed = p => { g.Sound.PlayBeep(); g.Sound.PlayPuff(); Haptics.Moment(); };
             g.Bots.Brought = (p, wool) => g.Hud.WoolPopup(p, wool, world.Camera, size: 26);
             // Per-part progress for the shorn bar; a finished part gets a banner and a small bonus.

@@ -43,6 +43,7 @@ namespace ShearSize.Play
             public float Turning, Idle;     // Idle: seconds since it last cut wool
             public bool Retried, Placed;    // Placed: the model has caught up with a hop
             public float Fresh;             // seconds left of its first minute, close in front of the player
+            public float Hidden;            // how much of its landing place was covered when it was chosen
             public float Aim;               // coming down: seconds until it looks at its landing place again
             public float Wait, Up, Speed;   // coming down: seconds until it does, metres over the wool, metres a second
             public bool Falling, Bounced;
@@ -87,41 +88,83 @@ namespace ShearSize.Play
         /// <summary>The next bots are ones already owned (a load): they are simply there.</summary>
         public void Quietly() => silent = true;
 
+        /// <summary>Adds the HUD's panels, in parts of the picture (0 to 1). What the tool and the hand cover it sees itself.</summary>
+        public System.Action<List<Rect>> Panels;
+        readonly ViewCover cover = new ViewCover();
+        const float FarFrom = 18f; // beyond this they are drawn with the simpler model
+
         /// <summary>
-        /// The spot for a new bot: wool a few metres before the player, clear in the middle of the view,
-        /// or else the nearest there is further that way. False if they are looking at none.
+        /// The spot for a new bot: wool it can work on, in the open part of the picture. Looks out through the
+        /// picture in rows and columns wherever nothing is drawn over it and takes the best wool it meets: clear of the
+        /// hand, the tool and the panels first of all, then near the middle, a few metres off, and not under the
+        /// player's blades. If all is covered it is the least covered (then Lost has the marker point to it).
+        /// False if they are looking at no wool.
         /// </summary>
-        bool Ahead(Bot bot, Vector2 player)
+        bool Ahead(Bot bot)
         {
             var cam = Player.Camera; if (cam == null) return false;
-            float yaw = Player.Yaw * Mathf.Deg2Rad;
-            // In the middle of the picture, clear of the hand and the panels. Failing that (the wool may end lower down,
-            // or straight ahead be over the top) the best placed of the near ones.
-            // On a steep one there may be room only near the picture's edge: still better than far away.
-            return Among(bot, player, yaw, 0f, 12f, 0f, 0f, true) || Among(bot, player, yaw, 0f, NearEnough, 0.12f, 1f) || Among(bot, player, yaw, 0f, NearEnough, 0.05f, 0.35f) || Among(bot, player, yaw, NearEnough, 99f, 0.12f, 1f);
-        }
-
-        bool Among(Bot bot, Vector2 player, float yaw, float from, float to, float margin, float room, bool middle = false)
-        {
+            cover.Draw(cam, State.Tool, Panels);
+            var eye = cam.transform.position;
+            bool cutting = Meets(cam.ViewportPointToRay(Cutter.Reticle), Cutter.Reach + 0.4f, out var blades);
+            float swathe = Economy.ToolCatalog.All[Mathf.Clamp(State.Tool, 0, Economy.ToolCatalog.All.Length - 1)].WidthMeters * 0.5f + 0.6f;
             spots.Clear();
-            foreach (float r in Steps)
-            {
-                if (r <= from || r > to) continue;
-                foreach (float side in Sides)
+            for (int j = 0; j < 16; j++)
+                for (int i = 0; i < 15; i++)
                 {
-                    float a = yaw + side * Mathf.Deg2Rad;
-                    var p = player + new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * r;
-                    if (Wool(p) < Enough || Taken(bot, p) || !(middle ? InTheMiddle(p, out var v) : Shows(p, margin, out v, room))) continue;
-                    spots.Add((new Vector2((v.x - 0.46f) * 1.5f, v.y - 0.47f).magnitude + Mathf.Abs(v.z - 4.8f) * (v.z < 4.8f ? 0.07f : 0.045f) + (v.z < 3f ? Mathf.Max(0f, 0.15f - Mathf.Abs(v.x - 0.5f)) * 2f : 0f), p)); // close by, beside the reticle: under it the player shaves the wool away
+                    var v = new Vector2(0.11f + 0.055f * i, 0.12f + 0.05f * j);
+                    if (cover.At(v) || !Meets(cam.ViewportPointToRay(v), 40f, out var p) || !Fit(bot, p)) continue;
+                    float far = (new Vector3(p.x, Top(p), p.y) - eye).magnitude, off = Covered(p) * 8f + new Vector2((v.x - 0.47f) * 2.2f, v.y - 0.5f).magnitude;
+                    off += far < 4f ? (4f - far) * 0.25f : Mathf.Max(0f, far - 6f) * 0.03f;
+                    if (cutting) off += 0.35f * Mathf.Clamp01((swathe + 0.4f - (p - blades).magnitude) / 0.4f);
+                    spots.Add((off, p));
                 }
-            }
-            spots.Sort((x, y) => x.off.CompareTo(y.off));
+            spots.Sort(nearest);
             foreach (var (_, p) in spots) if (Land(bot, p, p)) return true;
             return false;
         }
 
         readonly List<(float off, Vector2 at)> spots = new List<(float, Vector2)>();
-        const float NearEnough = 5.8f, FarFrom = 18f; // beyond FarFrom they are drawn with the simpler model
+        static readonly System.Comparison<(float off, Vector2 at)> nearest = (x, y) => x.off.CompareTo(y.off);
+
+        /// <summary>Wool to work on, no other bot there, and nothing solid: not in a horn, the head or a hoof.</summary>
+        bool Fit(Bot bot, Vector2 p) => Wool(p) >= Enough && !Taken(bot, p) && !Solids.Blocked(p, 0.6f);
+
+        /// <summary>Where a line of sight meets the wool (or the skin, or the grass).</summary>
+        bool Meets(Ray ray, float within, out Vector2 at)
+        {
+            float was = 0.6f; at = default;
+            for (float d = 0.8f; d <= within; d += Mathf.Max(0.2f, d * 0.06f))
+            {
+                var q = ray.GetPoint(d);
+                if (q.y < Top(new Vector2(q.x, q.z)))
+                {
+                    for (int k = 0; k < 5; k++) { float m = (was + d) * 0.5f; q = ray.GetPoint(m); if (q.y < Top(new Vector2(q.x, q.z))) d = m; else was = m; }
+                    q = ray.GetPoint(d); at = new Vector2(q.x, q.z);
+                    return true;
+                }
+                was = d;
+            }
+            return false;
+        }
+
+        /// <summary>How much of a bot sitting there is covered or out of the picture, 0 to 1.</summary>
+        float Covered(Vector2 p)
+        {
+            var n = SurfaceNormal(p); var side = Vector3.Cross(n, Mathf.Abs(n.z) < 0.9f ? Vector3.forward : Vector3.right).normalized;
+            return Covered(new Vector3(p.x, Top(p), p.y), side, n, Vector3.Cross(side, n));
+        }
+
+        float Covered(Vector3 at, Vector3 right, Vector3 up, Vector3 forward)
+        {
+            var cam = Player.Camera; int hidden = 0; at += up * 0.2f;
+            for (int k = 0; k < 17; k++)
+            {
+                float a = k * Mathf.PI / 4f, r = k == 16 ? 0f : k < 8 ? 0.56f : 0.3f;
+                var v = cam.WorldToViewportPoint(at + (right * Mathf.Cos(a) + forward * Mathf.Sin(a)) * r);
+                if (v.z <= 0f || cover.At(v)) hidden++;
+            }
+            return hidden / 17f;
+        }
 
         /// <summary>A bot there would be in the picture, this far from its edges, with no wool in the way.</summary>
         bool Shows(Vector2 p, float margin, out Vector3 view, float room = 1f)
@@ -134,25 +177,6 @@ namespace ShearSize.Play
             float x = margin + room * 0.25f / Mathf.Max(1f, view.z), y = margin + room * 0.4f / Mathf.Max(1f, view.z);
             return view.z > 0f && view.x > x && view.x < 1f - x && view.y > y && view.y < 1f - y && Clear(cam.transform.position, at);
         }
-
-        /// <summary>
-        /// All of a bot there would be in the middle of the picture: under the panels in the upper corners, over the
-        /// bag's bar and clear of the hand, which reaches from the lower right to just under the reticle (Hud.cs, ToolView.cs).
-        /// </summary>
-        bool InTheMiddle(Vector2 p, out Vector3 view)
-        {
-            view = default;
-            var cam = Player.Camera; if (cam == null) return false;
-            var at = new Vector3(p.x, Top(p) + 0.2f, p.y);
-            view = cam.WorldToViewportPoint(at);
-            if (view.z < 1.2f) return false;
-            float high = 1f / (2f * view.z * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad)), y = 0.33f * high, x = 0.6f * high / cam.aspect;
-            float left = view.x - x, right = view.x + x, under = view.y - y, over = view.y + y;
-            return view.x > 0.27f && left > (over > 0.68f ? 0.26f : 0.08f) && right < 0.74f && under > (right > 0.51f ? 0.3f : 0.2f) && over < 0.8f && Clear(cam.transform.position, at);
-        }
-
-        static readonly float[] Steps = { 1.3f, 1.5f, 1.7f, 1.9f, 2.1f, 2.4f, 2.7f, 3f, 3.4f, 3.7f, 4f, 4.6f, 5.2f, 5.8f, 6.4f, 7f, 8.5f, 10f, 12f, 15f, 19f, 24f, 30f, 38f };
-        static readonly float[] Sides = { 0f, -7f, 7f, -14f, 14f, -21f, 21f, -28f, 28f };
 
         bool Taken(Bot bot, Vector2 p) { foreach (var o in bots) if (o != bot && (o.Pos - p).sqrMagnitude < 1.7f) return true; return false; }
 
@@ -194,14 +218,18 @@ namespace ShearSize.Play
         }
 
         /// <summary>
-        /// The player goes on shearing and walking while it falls: if its landing place is bare by now, or no longer
-        /// in the middle of the view, it steers to a better one from where it is in the air.
+        /// The player goes on shearing and walking while it falls: if its landing place is bare by now, or behind
+        /// the hand, it steers to a better one from where it is in the air.
         /// </summary>
         void AimAgain(Bot b)
         {
-            if (Wool(b.Pos) >= Enough && InTheMiddle(b.Pos, out _)) return;
+            if (State.Tool >= 5) cover.Draw(Player.Camera, State.Tool, Panels); // the header swings to the wool under it
+            float hidden = Covered(b.Pos);
+            if (Wool(b.Pos) >= Enough && hidden < b.Hidden + 0.15f) return;
             var was = b.Pos; float top = Top(was), h = b.Up / DropFrom;
-            if (!Ahead(b, new Vector2(Player.Feet.x, Player.Feet.z)) || b.Pos == was) return;
+            if (!Ahead(b)) return;
+            b.Hidden = Covered(b.Pos);
+            if (b.Pos == was) return;
             float up = Mathf.Clamp(b.Up + top - Top(b.Pos), 1f, DropFrom * 1.6f);
             b.From = (was + b.From * h - b.Pos) * (DropFrom / up);
             b.Up = up;
@@ -215,7 +243,7 @@ namespace ShearSize.Play
             if (b.Root.gameObject.activeSelf != b.Wait <= 0f) b.Root.gameObject.SetActive(b.Wait <= 0f);
             if (b.Wait > 0f) return true;
             b.Speed -= DropPull * dt; b.Up += b.Speed * dt;
-            if (!b.Bounced && b.Fresh > 0f && b.Up > 1f && (b.Aim -= dt) <= 0f) { b.Aim = 0.1f; AimAgain(b); }
+            if (!b.Bounced && b.Fresh > 0f && b.Up > 1f && (b.Aim -= dt) <= 0f) { b.Aim = State.Tool >= 5 ? 0.3f : 0.15f; AimAgain(b); }
             if (b.Up <= 0f)
             {
                 b.Up = 0f;
@@ -327,14 +355,26 @@ namespace ShearSize.Play
             return Clear(cam.transform.position, at + Vector3.up * 1.2f);
         }
 
-        /// <summary>For the pointer at the screen's edge: the nearest bot, unless one can be seen already.</summary>
+        /// <summary>Most of it is behind the hand, the tool or a panel.</summary>
+        bool Behind(Transform bot, float fresh)
+        {
+            var cam = Player.Camera; int tool = State.Tool;
+            if (!cover.Fits(cam, tool))
+            {
+                if (tool >= 5 && fresh < FreshFor - 15f) return false; // it would have to be drawn over and over: only for a new bot
+                cover.Draw(cam, tool, Panels);
+            }
+            return Covered(bot.position, bot.right, bot.up, bot.forward) > 0.6f;
+        }
+
+        /// <summary>For the pointer at the screen's edge or over the spot: the nearest bot, unless one can be seen already.</summary>
         public bool Lost(out Vector3 nearest)
         {
             nearest = default; float best = float.MaxValue;
             foreach (var b in bots)
             {
                 if (!b.Root.gameObject.activeSelf) continue;
-                if (InView(b.Root.position, 45f)) return false;
+                if (InView(b.Root.position, 45f) && !Behind(b.Root, b.Fresh)) return false;
                 float d = (b.Root.position - Player.Feet).sqrMagnitude;
                 if (d < best) { best = d; nearest = b.Root.position; }
             }
@@ -352,7 +392,8 @@ namespace ShearSize.Play
             if (mesh != null && material != null)
             {
                 bot.Shape = go.AddComponent<MeshFilter>(); bot.Shape.sharedMesh = mesh;
-                go.AddComponent<MeshRenderer>().sharedMaterial = material;
+                var look = go.AddComponent<MeshRenderer>(); look.sharedMaterial = material;
+                look.SetShaderUserValue((uint)bots.Count); // each has its own scuffs
             }
             bot.Root = go.transform;
             bot.Pos = bot.Home = new Vector2(Player.Feet.x, Player.Feet.z);
@@ -361,7 +402,8 @@ namespace ShearSize.Play
             {
                 bot.Fresh = FreshFor; bot.Anchor = bot.Pos;
                 bot.Falling = true; bot.Up = DropFrom; bot.Wait = 0.15f + 0.3f * rank;
-                if (!Ahead(bot, bot.Pos)) Settle(bot, bot.Pos);
+                if (!Ahead(bot)) Settle(bot, bot.Pos);
+                bot.Hidden = Covered(bot.Pos);
                 bot.From = ComingFrom(bot.Pos);
                 bot.Root.gameObject.SetActive(false);
             }
@@ -375,7 +417,7 @@ namespace ShearSize.Play
         bool Settle(Bot bot, Vector2 player)
         {
             bot.Anchor = player; bot.Idle = 0f; bot.Turning = 0f; bot.Uncut = 0f; bot.Retried = false;
-            if (bot.Fresh > 0f && Ahead(bot, player)) return true;
+            if (bot.Fresh > 0f && Ahead(bot)) return true;
             // Before the player's eyes if there is wool there, else anywhere round them.
             float yaw = Player.Yaw * Mathf.Deg2Rad;
             for (int tries = 0; tries < 72; tries++)
@@ -435,7 +477,7 @@ namespace ShearSize.Play
                     var q = p + d * (Feeler * (run + 1));
                     if ((q - home).sqrMagnitude > bot.Radius * bot.Radius || Wool(q) < Enough || seen && run < 2 && !Shows(q, 0.04f, out _, 0.35f)) break;
                     run++;
-                    if (seen && InTheMiddle(q, out _)) middle++; // and in the middle of it, for choice
+                    if (seen && Covered(q) < 0.1f) middle++; // and clear of the hand and the panels, for choice
                 }
                 if (run + middle > best) { best = run + middle; dir = d; }
             }
@@ -492,8 +534,8 @@ namespace ShearSize.Play
 
                 var ahead = b.Pos + b.Dir * Feeler;
                 bool outOfPatch = (ahead - b.Home).sqrMagnitude > b.Radius * b.Radius;
-                // In its first minute it also turns back at the edge of the player's view.
-                if (!outOfPatch && b.Fresh > 0f && b.Turning <= 0f && Shows(b.Pos, 0f, out _, 0.35f)) outOfPatch = !Shows(ahead, 0.04f, out _, 0.35f);
+                // In its first minute it also turns back at the edge of the player's view, and before it goes behind the hand.
+                if (!outOfPatch && b.Fresh > 0f && b.Turning <= 0f && Shows(b.Pos, 0f, out _, 0.35f)) outOfPatch = !Shows(ahead, 0.04f, out _, 0.35f) || Covered(ahead) > 0.5f && Covered(b.Pos) < 0.5f;
                 bool bare = Wool(ahead) < 0.02f;
                 if (b.Turning > 0f)
                 {

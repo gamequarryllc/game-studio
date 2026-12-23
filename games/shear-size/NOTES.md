@@ -140,7 +140,8 @@ first-person, realistic hands-on incremental for newer iPhones.
   bought by then are knitted for free (`GameState.FinishSweater`), since there is no wool left to pay for them. An older save
   that saw the ending early sees it again when she is bare.
 - Baa-bots must be easy to see (`Play/BaaBots.cs`, model `tools/blender/bots.py`, look `Bot.shader`): a new one drops in once the
-  shop is closed, onto wool in the middle of the picture (`InTheMiddle`: clear of the hand and the panels, so move it with the HUD),
+  shop is closed, onto wool in the open part of the picture (`Ahead`: `ViewCover` draws whatever hangs on the camera and the HUD's
+  panels on a coarse grid, so a new tool or panel needs no numbers here); if little is open, the least covered spot and the marker. It is
   coming from further off so that it is seen falling, leaning back to show its deck. It aims again on the way if the player shears the
   spot. It stays there for its first minute; later patches are picked inside the view if there is wool.
   Vertex alpha says what a part is (lamp, status light, rubber, steel, paint) and how near an edge, where the paint chips (`KINDS`).

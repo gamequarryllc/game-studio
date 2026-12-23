@@ -527,7 +527,7 @@ namespace ShearSize.UI
         static readonly Vector3[] corners = new Vector3[4];
 
         /// <summary>The panels and buttons on screen now, in points from the bottom left.</summary>
-        System.Collections.Generic.List<Rect> Buttons()
+        System.Collections.Generic.List<Rect> Buttons(bool withStick = true)
         {
             buttons.Clear();
             var all = transform as RectTransform;
@@ -539,8 +539,15 @@ namespace ShearSize.UI
                 if (hi.x - lo.x < all.rect.width * 0.6f && hi.y - lo.y < all.rect.height * 0.6f && hi.x > lo.x) buttons.Add(UnityEngine.Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y));
             }
             for (int i = 0; i < safe.childCount; i++) Take(safe.GetChild(i) as RectTransform);
-            Take(stick);
+            if (withStick) Take(stick);
             return buttons;
+        }
+
+        /// <summary>The same without the stick, in parts of the picture (0 to 1): what the panels cover.</summary>
+        public void AddPanels(System.Collections.Generic.List<Rect> into)
+        {
+            var size = (transform as RectTransform).rect.size; if (size.x <= 0f || size.y <= 0f) return;
+            foreach (var r in Buttons(false)) into.Add(new Rect(r.x / size.x, r.y / size.y, r.width / size.x, r.height / size.y));
         }
 
         static readonly System.Collections.Generic.List<float> xs = new System.Collections.Generic.List<float>(), ys = new System.Collections.Generic.List<float>(); // every frame, so no garbage
