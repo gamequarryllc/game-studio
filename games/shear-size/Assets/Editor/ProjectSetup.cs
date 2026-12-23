@@ -180,13 +180,17 @@ namespace ShearSize.EditorTools
             var tree = ShaderMaterial("Tree", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Tree.shader"));
             tree.SetVector("_Leaf", new Vector4(0.013f, 0.024f, 0.010f, 1f)); // the oak, a dark olive; linear values
             tree.SetVector("_LeafLight", new Vector4(0.044f, 0.063f, 0.021f, 1f));
+            tree.SetVector("_Spruce", new Vector4(0.014f, 0.027f, 0.013f, 1f)); // needles in the shade of the tree and at the tips
+            tree.SetVector("_SpruceLight", new Vector4(0.036f, 0.056f, 0.022f, 1f));
+            var trees = CutOutSheet("Trees", false); tree.SetTexture("_Sheet", trees);
+            ShaderMaterial("FarTree", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/FarTree.shader")).SetTexture("_Sheet", trees);
             ShaderMaterial("Face", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Face.shader"));
             ShaderMaterial("HeadFuzz", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/HeadFuzz.shader"));
             ShaderMaterial("ChinGrass", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/ChinGrass.shader"));
             FleeceTexture("FaceHair", TextureWrapMode.Repeat); FleeceTexture("FaceFuzz", TextureWrapMode.Clamp);
             // Walls, rocks and timber on the land, and everything there that has leaves (World/Scenery.cs).
             ShaderMaterial("Scenery", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Scenery.shader"));
-            ShaderMaterial("Leaves", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Leaves.shader")).SetTexture("_Sheet", LeafSheet());
+            ShaderMaterial("Leaves", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Leaves.shader")).SetTexture("_Sheet", CutOutSheet("Leaves", true));
             LitMaterial(lit, "Wicker", new Color(0.54f, 0.42f, 0.24f), 0.15f);
             LitMaterial(lit, "Wood", new Color(0.42f, 0.35f, 0.27f), 0.1f);
             var tuft = ShaderMaterial("Tuft", AssetDatabase.LoadAssetAtPath<Shader>(ResDir + "/Shaders/Tuft.shader"));
@@ -221,16 +225,19 @@ namespace ShearSize.EditorTools
             ti.SaveAndReimport();
         }
 
-        /// <summary>The sheet of cut-out plants (tools/blender/leaves.py). Its small mips keep their cover, or hedges would go thin far off.</summary>
-        static Texture2D LeafSheet()
+        /// <summary>
+        /// A sheet of cut-out plants: Leaves (tools/blender/leaves.py) in colour, Trees (treesheet.py) plain data.
+        /// Its small mips keep their cover, or hedges and woods would go thin far off.
+        /// </summary>
+        static Texture2D CutOutSheet(string name, bool colour)
         {
-            const string path = ResDir + "/Textures/Leaves.png";
-            if (!(AssetImporter.GetAtPath(path) is TextureImporter ti)) { Debug.LogWarning("[setup] missing texture Leaves"); return null; }
-            if (!ti.mipMapsPreserveCoverage || ti.textureShape != TextureImporterShape.Texture2D)
+            string path = ResDir + "/Textures/" + name + ".png";
+            if (!(AssetImporter.GetAtPath(path) is TextureImporter ti)) { Debug.LogWarning("[setup] missing texture " + name); return null; }
+            if (!ti.mipMapsPreserveCoverage || ti.sRGBTexture != colour || ti.textureShape != TextureImporterShape.Texture2D)
             {
                 ti.textureType = TextureImporterType.Default;
                 ti.textureShape = TextureImporterShape.Texture2D;
-                ti.sRGBTexture = true;
+                ti.sRGBTexture = colour;
                 ti.alphaSource = TextureImporterAlphaSource.FromInput;
                 ti.alphaIsTransparency = false; // the script has already spread the colours outward
                 ti.mipmapEnabled = true; ti.mipMapsPreserveCoverage = true; ti.alphaTestReferenceValue = 0.45f;

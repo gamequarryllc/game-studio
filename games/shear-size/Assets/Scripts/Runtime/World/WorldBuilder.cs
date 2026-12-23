@@ -45,7 +45,7 @@ namespace ShearSize.World
             Environment();
             Solids.Reset();
             Meadow();
-            FarTrees(new Vector2(40f, 0f));
+            FarTrees.Build(transform, new Vector2(40f, 0f));
             SheepMass();
             Hoof();
             Head();
@@ -139,89 +139,6 @@ namespace ShearSize.World
         }
 
         Texture2D pasture, plants, swathes;
-
-        /// <summary>
-        /// Broadleaf trees in copses and along hedge lines on the slopes between 330 m and
-        /// 1.3 km: each a lumpy crown on the ground, lighter on top, all in one mesh.
-        /// </summary>
-        void FarTrees(Vector2 centre)
-        {
-            var rng = new System.Random(5);
-            float Rnd(float lo, float hi) => Mathf.Lerp(lo, hi, (float)rng.NextDouble());
-            var v = new System.Collections.Generic.List<Vector3>(); var nrm = new System.Collections.Generic.List<Vector3>();
-            var col = new System.Collections.Generic.List<Color>(); var tri = new System.Collections.Generic.List<int>();
-
-            void Tree(float x, float z, float height)
-            {
-                float r = Vector2.Distance(new Vector2(x, z), centre);
-                if (Mathf.Abs(x - Land.BrookX(z)) < 9f) return;
-                if (r < 330f || r > 1400f) return;
-                bool close = r < 560f; // these fill many pixels: leafy outlines, not balls
-                int sides = close ? 12 : 8, bands = close ? 7 : 4;
-                float wide = height * Rnd(0.5f, 0.75f), seed = Rnd(0f, 90f);
-                var mid = new Vector3(x, Land.Height(x, z) + height * 0.46f, z);
-                var tone = Color.Lerp(new Color(0.17f, 0.25f, 0.12f), new Color(0.27f, 0.34f, 0.15f), Rnd(0f, 1f));
-                int first = v.Count;
-                for (int b = 0; b <= bands; b++)
-                for (int s = 0; s < sides; s++)
-                {
-                    float up = Mathf.Lerp(-0.42f, 0.5f, b / (float)bands) * Mathf.PI, q = (s + b * 0.5f) / sides * Mathf.PI * 2f;
-                    var d = new Vector3(Mathf.Cos(up) * Mathf.Cos(q), Mathf.Sin(up), Mathf.Cos(up) * Mathf.Sin(q));
-                    // Lumps in the crown; the top band is one point, so it takes no lump.
-                    float lump = b == bands ? 1f : 0.62f + 0.76f * Mathf.PerlinNoise(seed + d.x * 2.1f + d.y, seed + d.z * 2.1f + d.y * 1.3f);
-                    float leaf = close && b < bands ? Mathf.PerlinNoise(seed + d.x * 6.3f + d.y * 5f, seed + d.z * 6.3f - d.y * 5f) - 0.5f : 0f;
-                    lump += leaf * 0.55f;
-                    v.Add(mid + new Vector3(d.x * wide * lump, d.y * height * 0.54f * lump, d.z * wide * lump));
-                    nrm.Add((d + Vector3.up * 0.25f).normalized);
-                    var c = tone * (Mathf.Lerp(0.55f, 1.12f, b / (float)bands) + leaf * 0.9f); c.a = 0.95f; // roughness
-                    col.Add(c);
-                }
-                for (int b = 0; b < bands; b++)
-                for (int s = 0; s < sides; s++)
-                {
-                    int k0 = first + b * sides + s, k1 = first + b * sides + (s + 1) % sides;
-                    tri.Add(k0); tri.Add(k0 + sides); tri.Add(k1);
-                    tri.Add(k1); tri.Add(k0 + sides); tri.Add(k1 + sides);
-                }
-            }
-
-            // Copses: a dozen or so crowns grown into each other, tallest in the middle.
-            for (int n = 0; n < 75; n++)
-            {
-                float a = Rnd(0f, Mathf.PI * 2f), r = Mathf.Lerp(380f, 1300f, Mathf.Pow(Rnd(0f, 1f), 0.8f));
-                var at = centre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
-                int count = rng.Next(8, 24); float spread = 3.6f * Mathf.Sqrt(count), turn = Rnd(0f, Mathf.PI), longer = Rnd(1f, 2.2f);
-                for (int k = 0; k < count; k++)
-                {
-                    float q = Rnd(0f, Mathf.PI * 2f), t = Mathf.Sqrt(Rnd(0f, 1f));
-                    float ex = Mathf.Cos(q) * t * spread * longer, ez = Mathf.Sin(q) * t * spread;
-                    Tree(at.x + ex * Mathf.Cos(turn) - ez * Mathf.Sin(turn), at.y + ex * Mathf.Sin(turn) + ez * Mathf.Cos(turn), Mathf.Lerp(17f, 9f, t) * Rnd(0.8f, 1.15f));
-                }
-            }
-            // Hedgerow trees: loose, slightly bent lines, and a few standing alone.
-            for (int n = 0; n < 45; n++)
-            {
-                float a = Rnd(0f, Mathf.PI * 2f), r = Rnd(360f, 1150f), way = Rnd(0f, Mathf.PI * 2f);
-                var at = centre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
-                int count = rng.Next(1, 11);
-                for (int k = 0; k < count; k++)
-                {
-                    Tree(at.x + Rnd(-2f, 2f), at.y + Rnd(-2f, 2f), Rnd(6f, 13f));
-                    way += Rnd(-0.12f, 0.12f);
-                    at += new Vector2(Mathf.Cos(way), Mathf.Sin(way)) * Rnd(6f, 17f);
-                }
-            }
-
-            var mesh = new Mesh { name = "FarTrees", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
-            mesh.SetVertices(v); mesh.SetNormals(nrm); mesh.SetColors(col); mesh.SetTriangles(tri, 0); mesh.RecalculateBounds();
-            var go = new GameObject("FarTrees");
-            go.transform.SetParent(transform, false);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = Resources.Load<Material>("Materials/Prop");
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            var plain = new MaterialPropertyBlock(); plain.SetFloat("_Grain", 0f); // the wood grain bleached the crowns grey
-            mr.SetPropertyBlock(plain);
-        }
 
         /// <summary>
         /// A 1 m mask over the meadow round the sheep (art direction v1, section 2):
