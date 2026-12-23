@@ -52,9 +52,10 @@ namespace ShearSize.Tests
         }
 
         [Test]
-        public void ItComesBackWhenThePhoneCools()
+        public void ItComesBackWhenThePhoneCools([Values(20f, 34f)] float hot)
         {
-            var p = new Pace(); Play(p, 24f, 60f, true); Assert.Greater(p.At, 1);
+            var p = new Pace(); Play(p, hot, 60f, true);
+            if (hot < 24f) { Assert.AreEqual(60, p.Target); Assert.Greater(p.At, 1); } else Assert.AreEqual(30, p.Target);
             Play(p, 9f, 240f, true); Assert.AreEqual(0, p.At); Assert.AreEqual(60, p.Target);
         }
 
