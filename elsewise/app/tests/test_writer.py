@@ -915,6 +915,14 @@ class WriterTest(unittest.TestCase):
         for spec in list(m.get("runtime", {}).values()) + list(m.get("models", {}).values()):
             self.assertRegex(spec["sha256"], r"^[0-9a-f]{64}$")
             self.assertTrue(spec["url"].startswith("https://"))
+        # The search gate passed with these builds (VM bench manifest of 2026-12-12): ship exactly them, no diagnostics.
+        self.assertEqual((m["default"], m["threadModel"]), ("qwen3.5-4b", "qwen3.5-9b"))
+        self.assertEqual(sorted(m["models"]), ["qwen3.5-4b", "qwen3.5-9b"])
+        self.assertEqual({k: (v["repo"], v["revision"][:8], v["file"]) for k, v in m["models"].items()},
+                         {"qwen3.5-4b": ("ggml-org/Qwen3.5-4B-GGUF", "8d43d974", "Qwen3.5-4B-Q4_K_M.gguf"),
+                          "qwen3.5-9b": ("unsloth/Qwen3.5-9B-GGUF", "3885219b", "Qwen3.5-9B-Q4_K_M.gguf")})
+        self.assertEqual({v["tag"] for v in m["runtime"].values()}, {"b13023"})
+        self.assertTrue(set(writer.ASSET_PATTERNS) <= set(m["runtime"]))
 
 FAKE_SERVER = r"""#!/usr/bin/env python3
 import json, sys
@@ -1000,7 +1008,8 @@ class ServiceTest(unittest.TestCase):
                 svc = writer.Service()
                 cfg = {"writer": True, "writer_local_manifest": True}
                 self.assertEqual(svc.step(cfg, {})["state"], "ready")
-                self.assertEqual(writer.Service().step({"writer": True}, {})["state"], "unavailable")  # shipped manifest is empty
+                shipped = writer.Service().step({"writer": True}, {})  # the shipped manifest pins the judged 4B and 9B
+                self.assertEqual((shipped["state"], shipped["model"], shipped["threadModel"]), ("not_downloaded", "qwen3.5-4b", "qwen3.5-9b"))
                 self.assertEqual(svc.step({"writer": False}, {})["state"], "off")
                 tasks = [{"id": "a", "key": "p1|topic:x", "persona": "Grace, 21, early career", "interest": "Drones", "n": 2, "earlier": []},
                          {"id": "b", "key": "p1|topic:x", "persona": "Grace, 21, early career", "interest": "Drones", "n": 3, "earlier": []}]

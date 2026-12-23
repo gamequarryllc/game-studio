@@ -17,8 +17,13 @@ const blocked = blockedTermList(data.guardrails);
 const now = Date.UTC(2026, 2, 2, 23);
 const here = dirname(fileURLToPath(import.meta.url));
 
-test('THREADS is off in the app', () => {
-  assert.equal(THREADS.on, false);
+test('THREADS ships with the judged setup (search gate, freeze v6 repeats)', () => {
+  assert.equal(THREADS.on, true);
+  assert.equal(THREADS.count, 4);
+  assert.deepEqual([THREADS.gapDays, THREADS.firstDays, THREADS.lifeDays], [[8, 40], [7, 60], [240, 480]]);
+  for (const k of Object.keys(THREAD_SHAPE)) assert.deepEqual(THREADS[k], THREAD_SHAPE[k], k);
+  assert.notEqual(THREADS.burst, THREAD_SHAPE.burst);
+  assert.equal(THREAD_TOPICS.byTier, true);
 });
 
 test('a thread sitting is on the thread topic, whatever the persona holds', () => {
@@ -59,8 +64,8 @@ test('bench: thread visits take the place of sittings and leave every other row 
   const run = (extra, out) => execFileSync('node', [join(here, '../analysis/harness/simulate.mjs'), '--installs', '1', '--seed', '3', '--days', '200', '--persona-count', '2-2', ...extra, '--out', out], { env: { ...process.env, TZ: 'America/New_York' } });
   const off = join(dir, 'off.jsonl');
   const on = join(dir, 'on.jsonl');
-  run([], off);
-  run(['--threads', 'on'], on);
+  run(['--threads', 'off'], off);
+  run(['--threads', 'on', '--thread-shape', 'off'], on); // the round 63 replace mode; the shipped shape has its own test below
   const a = readFileSync(off, 'utf8').trim().split('\n');
   const b = readFileSync(on, 'utf8').trim().split('\n');
   const rows = b.map((l) => JSON.parse(l));
@@ -94,7 +99,14 @@ test('app threads: started on free topics, dropped at their end, numbered for go
   const { refreshThreads } = await import('../extension/engine/threads.js');
   const DAY = 864e5;
   const avoid = data.topics.slice(0, 20).map((t) => t.id);
-  const a = refreshThreads([], { data, rng: makeRng(3), now, userTopics: ['programming'], blocked, avoid, first: true });
+  const stagger = THREADS.staggerDays;
+  THREADS.staggerDays = null; // all start within firstDays (the staggered start has its own test)
+  let a;
+  try {
+    a = refreshThreads([], { data, rng: makeRng(3), now, userTopics: ['programming'], blocked, avoid, first: true });
+  } finally {
+    THREADS.staggerDays = stagger;
+  }
   assert.equal(a.threads.length, THREADS.count);
   assert.equal(a.made, THREADS.count);
   assert.equal(new Set(a.threads.map((t) => t.topicId)).size, THREADS.count);
@@ -132,12 +144,12 @@ test("app threads: a plan is handed out visit by visit, like the bench's split",
 });
 
 test('app threads: plans are asked for once, sized to the visits ahead, and land on their thread', async () => {
-  const { threadPlanTasks, addThreadPlans, dueThread } = await import('../extension/engine/threads.js');
+  const { threadPlanTasks, addThreadPlans, dueThread, meanGapDays } = await import('../extension/engine/threads.js');
   const DAY = 864e5;
   const th = { topicId: 'drones', label: 'Drones', next: now + 10 * DAY, until: now + 190 * DAY, root: 'thread 1: Drones', learned: [{ term: 'DJI Mini 4 Pro', n: 2, at: now }] };
   const [task] = threadPlanTasks([th], 'Grace, 21, early career', makeRng(2), now, { single: 0.7 });
   assert.equal(task.key, 'thread|thread 1: Drones');
-  assert.equal(task.visits.length, Math.round(180 / ((THREADS.gapDays[0] + THREADS.gapDays[1]) / 2)));
+  assert.equal(task.visits.length, Math.round(180 / meanGapDays()));
   assert.ok(task.visits.every((v) => v.n >= 1 && /^\d{4}-\d{2}$/.test(v.month)));
   assert.deepEqual(task.names_read_before, ['DJI Mini 4 Pro']);
   assert.deepEqual(threadPlanTasks([th], 'Grace, 21, early career', makeRng(2), now, { pending: { [task.id]: { key: task.key, at: now } } }), []);
@@ -177,7 +189,6 @@ test('app threads: a due thread takes the sitting with its next searches and lea
 });
 
 test('round 74 knob: with byTier the tier shares apply to the tiers, not to each topic', () => {
-  assert.equal(THREAD_TOPICS.byTier, false);
   const userTopics = ['programming'];
   const tiers = topicTiers(data.topics, userTopics);
   const share = () => {
@@ -186,32 +197,28 @@ test('round 74 knob: with byTier the tier shares apply to the tiers, not to each
     for (let k = 0; k < 2000; k++) near += tiers.get(threadTopic(data, rng, { userTopics, blocked }).id) === 'near' ? 1 : 0;
     return near / 2000;
   };
-  const bySize = share();
-  THREAD_TOPICS.byTier = true;
+  THREAD_TOPICS.byTier = false;
   try {
+    const bySize = share();
+    THREAD_TOPICS.byTier = true;
     const byTier = share();
     assert.ok(Math.abs(byTier - 0.5) < 0.05, `byTier ${byTier}`);
     assert.ok(bySize < 0.4, `by topic ${bySize}`); // 17 near against 40 medium topics for this user
   } finally {
-    THREAD_TOPICS.byTier = false;
+    THREAD_TOPICS.byTier = true;
   }
-});
-
-test('round 77 knob: the thread shape is off in the app', () => {
-  assert.equal(THREADS.embed, 0);
-  assert.equal(THREADS.burst, null);
-  assert.equal(THREADS.staggerDays, null);
 });
 
 test('round 77 knob: bursty visits come back within days or after a long silence', async () => {
   const { nextVisit, meanGapDays } = await import('../extension/engine/threads.js');
   const DAY = 864e5;
   const rng = makeRng(8);
-  const plain = Array.from({ length: 500 }, () => nextVisit(0, rng) / DAY);
-  assert.ok(plain.every((d) => d >= THREADS.gapDays[0] && d <= THREADS.gapDays[1]));
-  assert.equal(meanGapDays(), (THREADS.gapDays[0] + THREADS.gapDays[1]) / 2);
-  THREADS.burst = structuredClone(THREAD_SHAPE.burst);
+  THREADS.burst = null;
   try {
+    const plain = Array.from({ length: 500 }, () => nextVisit(0, rng) / DAY);
+    assert.ok(plain.every((d) => d >= THREADS.gapDays[0] && d <= THREADS.gapDays[1]));
+    assert.equal(meanGapDays(), (THREADS.gapDays[0] + THREADS.gapDays[1]) / 2);
+    THREADS.burst = structuredClone(THREAD_SHAPE.burst);
     const b = THREADS.burst;
     const gaps = Array.from({ length: 4000 }, () => nextVisit(0, rng) / DAY);
     const short = gaps.filter((d) => d <= b.shortDays[1]);
@@ -222,7 +229,7 @@ test('round 77 knob: bursty visits come back within days or after a long silence
     assert.ok(Math.abs(meanGapDays() - mean) / mean < 0.1, `mean ${mean} vs ${meanGapDays()}`);
     assert.ok(sd / mean > 1, `gap CV ${sd / mean}`); // the uniform 6-30 day gaps had a CV near 0.4
   } finally {
-    THREADS.burst = null;
+    THREADS.burst = structuredClone(THREAD_SHAPE.burst);
   }
 });
 
@@ -239,7 +246,7 @@ test("round 77 knob: staggered threads start apart, not all in the account's fir
       assert.ok(apart >= THREADS.staggerDays[0] && apart <= THREADS.staggerDays[1], `apart ${apart}`);
     }
   } finally {
-    THREADS.staggerDays = null;
+    THREADS.staggerDays = [...THREAD_SHAPE.staggerDays];
   }
 });
 

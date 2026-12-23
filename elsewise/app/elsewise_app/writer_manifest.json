@@ -1,6 +1,84 @@
 {
   "note": "Pinned on-device writer runtime and model. Filled by `elsewise-app writer pin` from GitHub's published asset digests and Hugging Face's LFS sha256, then reviewed. Empty means the writer is off and templates are used.",
-  "pinnedAt": null,
-  "runtime": {},
-  "models": {}
+  "pinnedAt": "2026-12-12",
+  "default": "qwen3.5-4b",
+  "threadModel": "qwen3.5-9b",
+  "runtime": {
+    "linux-x64": {
+      "tag": "b13023",
+      "asset": "llama-b13023-bin-ubuntu-x64.tar.gz",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13023/llama-b13023-bin-ubuntu-x64.tar.gz",
+      "sha256": "f5bdd1bd1d7eec4619564063e03dbfb6ed454bc504bd6f93d1ba49d69504c648",
+      "size": 23802273
+    },
+    "linux-arm64": {
+      "tag": "b13023",
+      "asset": "llama-b13023-bin-ubuntu-arm64.tar.gz",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13023/llama-b13023-bin-ubuntu-arm64.tar.gz",
+      "sha256": "8680a2ea7f3fa3808a944d1324d26d1748c1c374ae2087f1c3f9f6f3e5c31f41",
+      "size": 19343299
+    },
+    "windows-x64": {
+      "tag": "b13023",
+      "asset": "llama-b13023-bin-win-cpu-x64.zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13023/llama-b13023-bin-win-cpu-x64.zip",
+      "sha256": "f82fe1590fae667387a3700be3f91430d489ef65ae8855db50af7112c7e903dd",
+      "size": 25622384
+    },
+    "windows-arm64": {
+      "tag": "b13023",
+      "asset": "llama-b13023-bin-win-cpu-arm64.zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13023/llama-b13023-bin-win-cpu-arm64.zip",
+      "sha256": "9714c7c7522f3e947b3073d4994776978fcd54ff0c3bd95fc9ac526e6d3f3646",
+      "size": 13552082
+    },
+    "mac-arm64": {
+      "tag": "b13023",
+      "asset": "llama-b13023-bin-macos-arm64.tar.gz",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13023/llama-b13023-bin-macos-arm64.tar.gz",
+      "sha256": "aa01858e84cb7fd320f0f99283acdccc39e715d3b49c3fc3c93649bfb1ed76a4",
+      "size": 17087465
+    },
+    "mac-x64": {
+      "tag": "b13023",
+      "asset": "llama-b13023-bin-macos-x64.tar.gz",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13023/llama-b13023-bin-macos-x64.tar.gz",
+      "sha256": "ce8e82f1ebbbc77b4759a9831294ec351f5986233cc302481d41c06ff29f27b4",
+      "size": 12799435
+    },
+    "windows-x64-vulkan": {
+      "tag": "b13023",
+      "asset": "llama-b13023-bin-win-vulkan-x64.zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13023/llama-b13023-bin-win-vulkan-x64.zip",
+      "sha256": "9218ccb629623c4ce29e6ec4f0c41a49996c3d991d5342d42896de65f71fa21e",
+      "size": 38669462
+    },
+    "linux-x64-vulkan": {
+      "tag": "b13023",
+      "asset": "llama-b13023-bin-ubuntu-vulkan-x64.tar.gz",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13023/llama-b13023-bin-ubuntu-vulkan-x64.tar.gz",
+      "sha256": "b798b2289dd9c1e9647a8749f37e5f92f224916fd1d82fa24160bcd0936e35f9",
+      "size": 36582686
+    }
+  },
+  "models": {
+    "qwen3.5-4b": {
+      "repo": "ggml-org/Qwen3.5-4B-GGUF",
+      "revision": "8d43d974efc48399cb58957ad49c8b26bf5a109c",
+      "file": "Qwen3.5-4B-Q4_K_M.gguf",
+      "license": "Apache-2.0",
+      "url": "https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/8d43d974efc48399cb58957ad49c8b26bf5a109c/Qwen3.5-4B-Q4_K_M.gguf",
+      "sha256": "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14",
+      "size": 3032091584
+    },
+    "qwen3.5-9b": {
+      "repo": "unsloth/Qwen3.5-9B-GGUF",
+      "revision": "3885219b6810b007914f3a7950a8d1b469d598a5",
+      "file": "Qwen3.5-9B-Q4_K_M.gguf",
+      "license": "Apache-2.0",
+      "url": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf",
+      "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+      "size": 5680522464
+    }
+  }
 }

@@ -8,7 +8,11 @@ export const VOLUME = {
   // assumption: used until the user's own rate is known (no history yet)
   fallbackPerDay: 3,
   levels: {
-    natural: { start: 1, end: 3, days: 90 }, // your own rate at first, about 3x after three months
+    // Your own rate at first, about 2x after three months. The search gate's
+    // judged years were made at 1x-3x and thinned to a fake share of about
+    // two thirds of the searches (2x the user's own), the one share that
+    // passed both judges (round 51: 3x, 75%, hid worse); 2x is that share.
+    natural: { start: 1, end: 2, days: 90 },
     more: { start: 3, end: 10, days: 60 },
     max: null, // only the fixed daily caps, from day one
   },

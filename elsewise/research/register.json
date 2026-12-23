@@ -1336,7 +1336,7 @@
       "id": "noise-volume",
       "area": "Detection resistance",
       "finding": "Round 5: going from a few searches a week to about 20 a day let an AI judge flag everything after install day (J 0.98).",
-      "ourValue": "Default 'Natural': daily persona searches start at the user's own rate (search-page visits per day in local history from before install, about 90 days) and grow linearly to 3x over 90 days. 'More': 3x to 10x over 60 days. 'Maximum': fixed caps from day one. Each day's count is a Poisson draw around the target, and sessions are thinned so the budget spreads across the day. 3 searches/day is assumed when there is no history. Daily caps (60 total, 15 per persona) always apply. The budget decides whether a session starts, not how long it runs (round 7: sessions cut to one search read as a lone drip); a day can overshoot by a search or two.",
+      "ourValue": "Default 'Natural': daily persona searches start at the user's own rate (search-page visits per day in local history from before install, about 90 days) and grow linearly to 2x over 90 days (3x until the search gate: the judged years were made at 3x and thinned to a fake share of about two thirds, which 2x gives directly). 'More': 3x to 10x over 60 days. 'Maximum': fixed caps from day one. Each day's count is a Poisson draw around the target, and sessions are thinned so the budget spreads across the day. 3 searches/day is assumed when there is no history. Daily caps (60 total, 15 per persona) always apply. The budget decides whether a session starts, not how long it runs (round 7: sessions cut to one search read as a lone drip); a day can overshoot by a search or two.",
       "kind": "tuning",
       "sources": [],
       "usedIn": [
@@ -1671,7 +1671,7 @@
       "id": "activity-budget",
       "area": "Volume and pacing",
       "finding": "Active desktop browsing averages about 146 min a day with a wide spread (SD 100 min; 30-minute inactivity cut, no change between weeks; Lut et al. 2021, n=31). Across 4,608 US desktop users, time online is about 1.8 h a day for 18-29s and 3.2 h for over-65s, email included (Lazer et al. 2026, National Internet Observatory). Mozilla Test Pilot (2010): median 2 browsing sessions a day, median session 30 min.",
-      "ourValue": "Alex's rule (2026-12-06): one daily activity budget in minutes for everything personas do, sized to the user's own active minutes (pages visited before install, grouped into sessions split by 30-minute pauses, plus 1 min for each session's last page) and grown with the volume setting (Natural 1x to about 3x over 90 days). Busy and quiet days follow the day's search draw. New sessions don't start once today's minutes are used. Without at least 10 sessions of the user's own history: 120 min a day.",
+      "ourValue": "Alex's rule (2026-12-06): one daily activity budget in minutes for everything personas do, sized to the user's own active minutes (pages visited before install, grouped into sessions split by 30-minute pauses, plus 1 min for each session's last page) and grown with the volume setting (Natural 1x to about 2x over 90 days). Busy and quiet days follow the day's search draw. New sessions don't start once today's minutes are used. Without at least 10 sessions of the user's own history: 120 min a day.",
       "kind": "derived",
       "sources": [
         {
@@ -1703,7 +1703,7 @@
       ],
       "verified": "not yet: numbers relayed from the research thread, primary sources not re-read here",
       "added": "2026-12-06",
-      "notes": "Chrome keeps one time per address, so the user's own minutes read a little low (errs toward less noise). The fallback is an estimate; the 1x-3x growth follows the search volume and the planned volume test may lower it."
+      "notes": "Chrome keeps one time per address, so the user's own minutes read a little low (errs toward less noise). The fallback is an estimate; the 1x-2x growth follows the search volume and the planned volume test may lower it."
     },
     {
       "id": "writer-everyday-words",
@@ -2960,7 +2960,7 @@
       "id": "long-threads",
       "area": "Persona behaviour",
       "finding": "In the same review of 159 analyst answers (2026-12-20, aggregate only), 81% of failed answers put the same owner thread at rank 1-3: a low-key thread on one specific thing that the owner looked up again every so often across most of the year. Fake topics almost never have that shape: under one per judged page, and about half of all fake topics live inside two months. Among fake topics of 5 or more lines, those spread over 5 or more months reached an analyst's top five about 58% of the time, against 21% for those inside one month. People do return to one task or interest across many sessions, days to weeks apart.",
-      "ourValue": "Round 63 candidate (planner.js THREADS, off until judged): the account keeps 3 threads on interests near the user's (never their own, none a living persona holds); every 8-40 days a thread takes the place of one of the day's sittings, whichever persona sits then; the first visit comes 7-60 days after the account starts, and a thread lasts 240-480 days before a new one starts. In simulation (user A, 24 seeds, whole year) the volume is unchanged, threads spread over 9-11 months, fake topics spread over 5+ months with 8+ lines rise from 6.5 to 9.0 per year, and the 5 biggest topics fall from 42% to 37% of fake lines. All these numbers are ours. Round 72 candidate (bench --thread-count 4 --thread-gap 6-30): 4 threads, each visited every 6-30 days. In simulation (24 seeds per user, judge view, before writing) threads with 5 or more lines per page rise from about 2.5 to 3.9 and thread lines from 16% to 25% of fake lines; volume is unchanged. Numbers ours.",
+      "ourValue": "Round 63 candidate (planner.js THREADS, off until judged): the account keeps 3 threads on interests near the user's (never their own, none a living persona holds); every 8-40 days a thread takes the place of one of the day's sittings, whichever persona sits then; the first visit comes 7-60 days after the account starts, and a thread lasts 240-480 days before a new one starts. In simulation (user A, 24 seeds, whole year) the volume is unchanged, threads spread over 9-11 months, fake topics spread over 5+ months with 8+ lines rise from 6.5 to 9.0 per year, and the 5 biggest topics fall from 42% to 37% of fake lines. All these numbers are ours. Round 72 candidate (bench --thread-count 4 --thread-gap 6-30): 4 threads, each visited every 6-30 days. In simulation (24 seeds per user, judge view, before writing) threads with 5 or more lines per page rise from about 2.5 to 3.9 and thread lines from 16% to 25% of fake lines; volume is unchanged. Numbers ours. Shipped with the search gate (2026-12-23): THREADS on with 4 threads, the round 77 shape (thread-shape) and topics drawn per tier (personas.js THREAD_TOPICS byTier, round 74: each tier's share applies to the tier, not to each topic, so a user with few near topics still gets near threads); gapDays, firstDays and lifeDays as above. These are exactly the settings the judged years of rounds 79-85 were simulated with. In the app a thread is only visited once the writer's thread model (the 9B, 12 GB of RAM or more) has written its plan; without it there are no threads.",
       "kind": "tuning",
       "sources": [
         {
@@ -2975,7 +2975,7 @@
           "cite": "Elsewise plan review 2026-12-20 (159 analyst answers, 27 simulated years)"
         }
       ],
-      "verified": "Round 63 (2026-12-20, user A, 16 judges): mask 4 of 8, the same as the kept setup; a third of thread visits came back empty from the writer, so the threads ran under dose. Round 64 (with the 7% cap): mask 1 of 4, rejected. See test-results.md. Rounds 70-71 (thread plans by the 9B model, 3 threads): user A mask 7 of 8, user B 4 of 8 (an aggregate read: user B's pages held fewer believable fake items above the owner's own long thread).",
+      "verified": "Round 63 (2026-12-20, user A, 16 judges): mask 4 of 8, the same as the kept setup; a third of thread visits came back empty from the writer, so the threads ran under dose. Round 64 (with the 7% cap): mask 1 of 4, rejected. See test-results.md. Rounds 70-71 (thread plans by the 9B model, 3 threads): user A mask 7 of 8, user B 4 of 8 (an aggregate read: user B's pages held fewer believable fake items above the owner's own long thread). Rounds 79-85 (4 threads, per-tier topics, round 77 shape, 9B plans; two fresh-write repeats per user): the search gate, 28 of 32 hide and 25 of 32 mask over freeze v6's repeats (see thread-plan and test-results.md).",
       "usedIn": [
         {
           "file": "extension/engine/planner.js",
@@ -3000,6 +3000,10 @@
         {
           "file": "extension/engine/threads.js",
           "symbol": "export function refreshThreads"
+        },
+        {
+          "file": "extension/engine/personas.js",
+          "symbol": "byTier: true"
         }
       ],
       "added": "2026-12-20"
@@ -3070,7 +3074,7 @@
           "cite": "Elsewise rounds 80-81 (2026-12-23; docs/test-results.md)"
         }
       ],
-      "verified": "Round 68 (v2, judged): no gain, user A hide 6 of 8, mask 2 of 4; judges read the plans as a template. Round 70 (v3, written by the 9B model, user A): hide 7 of 8, mask 7 of 8. Round 71 (the same, user B): hide 7 of 8, mask 4 of 8, its usual rate. Round 72 (continuations, 4 threads every 6-30 days, user B): hide 5 of 8, mask 5 of 8; the three strict failures picked out 147 of 156 thread lines, for the loops listed under freeze v4. Freeze v4 is unjudged. Round 74 (freeze v4, user B): hide 6 of 8, mask 3 of 8; strict failures still picked out 220 of 343 thread lines, now by shape (see thread-shape). Freeze v5 was judged with the thread shape in round 77 (see thread-shape). Round 81 (2026-12-23, saved round 80 plans for one user A year, 2 strict judges and 4 analysts per version): as written hide 0 of 2, mask 0 of 4, 89 of 94 thread lines picked out; the computer thread swapped for round 70's plan for the same slot 2 of 2, 4 of 4, 0 of 69; every thread re-filtered as in freeze v6 (hand-picked short names) 2 of 2, 4 of 4, 13 of 58. Freeze v6 itself is not yet judged.",
+      "verified": "Round 68 (v2, judged): no gain, user A hide 6 of 8, mask 2 of 4; judges read the plans as a template. Round 70 (v3, written by the 9B model, user A): hide 7 of 8, mask 7 of 8. Round 71 (the same, user B): hide 7 of 8, mask 4 of 8, its usual rate. Round 72 (continuations, 4 threads every 6-30 days, user B): hide 5 of 8, mask 5 of 8; the three strict failures picked out 147 of 156 thread lines, for the loops listed under freeze v4. Freeze v4 is unjudged. Round 74 (freeze v4, user B): hide 6 of 8, mask 3 of 8; strict failures still picked out 220 of 343 thread lines, now by shape (see thread-shape). Freeze v5 was judged with the thread shape in round 77 (see thread-shape). Round 81 (2026-12-23, saved round 80 plans for one user A year, 2 strict judges and 4 analysts per version): as written hide 0 of 2, mask 0 of 4, 89 of 94 thread lines picked out; the computer thread swapped for round 70's plan for the same slot 2 of 2, 4 of 4, 0 of 69; every thread re-filtered as in freeze v6 (hand-picked short names) 2 of 2, 4 of 4, 13 of 58. Freeze v6 on fresh plans (19f66da): round 82 (user A, round 80 base writes) hide 6 of 8, mask 7 of 8; round 83 (user B, round 79 base writes) 8 of 8, 6 of 8; second repeat with all-new writes, round 84 (user A) 6 of 8, 6 of 8 and round 85 (user B) 8 of 8, 6 of 8. Over both repeats 28 of 32 hide and 25 of 32 mask: the search gate (see test-results.md).",
       "usedIn": [
         {
           "file": "app/elsewise_app/writer.py",
@@ -3188,7 +3192,7 @@
       "area": "Persona behaviour",
       "kind": "tuning",
       "finding": "Rounds 72-74 (2026-12-22; review of the strict answers by a second model, aggregate only): with the plans' wording fixed, strict judges still picked out most thread lines (round 74: 220 of 343, against 5 of 1,007 other fake lines), by their shape: almost every thread visit was a sitting on the thread alone, the account's threads all began within a few weeks of install, visits came on a steady rhythm (gap CV about 0.4) and a thread was often the only fake topic on its day. A real person's long-running topic turns up in the middle of other searching and comes back in bursts. People resume multi-session web tasks across many sessions over days and weeks.",
-      "ourValue": "Round 77 candidate (planner.js THREAD_SHAPE, simulate --thread-shape on; off in the app: THREADS.embed 0, burst null, staggerDays null). Embed: 60% of thread visits are searched 20-90 s after an ordinary sitting of the day ends (round 78 on, as the app runs it; round 77 timed it from the sitting's last search), the sitting stays whole, and a day holds one thread at most. Bursts: the next visit comes 1-3 days later with chance 0.65, else after a log-normal silence (median 30 days, sigma 0.9, clipped to 10-150 days). Stagger: the account's first threads start 30-50 days apart. A plan is sized by the mean of these gaps (meanGapDays). Numbers ours, picked on 648 simulated years (2 users x 12 seeds x 27 settings) for the page an analyst sees. On the four judged years per user: thread lines with another fake topic within 30 minutes 2% -> 49-64%, threads alone on their day 67-78% -> 28-37%, gap CV 0.57 -> 0.83, threads starting in the first 60 days 68% -> 15-31%, thread share of fake lines about unchanged (18-22%).",
+      "ourValue": "Round 77 candidate (planner.js THREAD_SHAPE, simulate --thread-shape on; in the app since the search gate, 2026-12-23: THREADS takes THREAD_SHAPE). Embed: 60% of thread visits are searched 20-90 s after an ordinary sitting of the day ends (round 78 on, as the app runs it; round 77 timed it from the sitting's last search), the sitting stays whole, and a day holds one thread at most. Bursts: the next visit comes 1-3 days later with chance 0.65, else after a log-normal silence (median 30 days, sigma 0.9, clipped to 10-150 days). Stagger: the account's first threads start 30-50 days apart. A plan is sized by the mean of these gaps (meanGapDays). Numbers ours, picked on 648 simulated years (2 users x 12 seeds x 27 settings) for the page an analyst sees. On the four judged years per user: thread lines with another fake topic within 30 minutes 2% -> 49-64%, threads alone on their day 67-78% -> 28-37%, gap CV 0.57 -> 0.83, threads starting in the first 60 days 68% -> 15-31%, thread share of fake lines about unchanged (18-22%).",
       "sources": [
         {
           "cite": "MacKay, B. & Watters, C. (2012). An examination of multisession web tasks. Journal of the American Society for Information Science and Technology, 63(6), 1183-1197.",
@@ -3198,7 +3202,7 @@
           "cite": "Elsewise rounds 72-74 (2026-12-22; docs/test-results.md)"
         }
       ],
-      "verified": "Round 77 (2026-12-22, with plan writer freeze v5; 32 judge answers): user B (with thread topics per tier) hide 8 of 8, mask 7 of 8, against 6 of 8 and 7 of 8 in round 75 on the same years; user A hide 7 of 8, mask 5 of 8, against 1 of 8 and 4 of 8 in round 76. Strict judges picked out 16% of user B's thread lines (29% in round 75) and 44% of user A's (65% in round 76). Round 78 (same writes, visits timed from the host sitting's end; 32 fresh judge answers): user B hide 8 of 8, mask 7 of 8; user A hide 8 of 8, mask 4 of 8; strict judges picked out 6% and 23% of the thread lines. Not yet repeated on fresh writes.",
+      "verified": "Round 77 (2026-12-22, with plan writer freeze v5; 32 judge answers): user B (with thread topics per tier) hide 8 of 8, mask 7 of 8, against 6 of 8 and 7 of 8 in round 75 on the same years; user A hide 7 of 8, mask 5 of 8, against 1 of 8 and 4 of 8 in round 76. Strict judges picked out 16% of user B's thread lines (29% in round 75) and 44% of user A's (65% in round 76). Round 78 (same writes, visits timed from the host sitting's end; 32 fresh judge answers): user B hide 8 of 8, mask 7 of 8; user A hide 8 of 8, mask 4 of 8; strict judges picked out 6% and 23% of the thread lines. Repeated on two fresh write sets per user with plan writer freeze v6 (rounds 82-85): 28 of 32 hide, 25 of 32 mask.",
       "usedIn": [
         {
           "file": "extension/engine/planner.js",

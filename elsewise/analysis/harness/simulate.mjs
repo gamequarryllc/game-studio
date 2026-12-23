@@ -64,6 +64,10 @@ const ownRecent = (dayStart) => {
 // enough sessions for the judge's fixed fake share; the judge keeps whole
 // sessions at random, so the shape over time is unchanged.
 const volumeScale = +(args['volume-scale'] || 1);
+// --natural-end N: Natural's level after 90 days. The app ships 2 (search
+// gate); every judged year up to round 85 was made at 3 and thinned to the
+// fake share by the judge build, so pass --natural-end 3 to remake one.
+if (args['natural-end'] != null) VOLUME.levels.natural.end = +args['natural-end'];
 const WORDING = ['n', 'oneWord', 'lower', 'capFirst', 'question', 'meanWords', 'repeat', 'fix', 'single'];
 const wording = (st) => Object.fromEntries(WORDING.filter((k) => st && st[k] != null).map((k) => [k, st[k]]));
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone; // run with TZ=<zone>
@@ -152,10 +156,16 @@ if (args['own-once'] === 'on') OWN_ONCE.on = true;
 // "replaced" (skeleton.py fill drops them), so with the same seed every other
 // sitting is byte for byte the same, keeps its session number and its written
 // searches, and only the visits need writing (writer bench --reuse).
+// Threads ship on (planner.js THREADS, personas.js THREAD_TOPICS.byTier), so
+// a year made before the gate needs --threads off --thread-tiers off (and the
+// old count/shape flags) to come out byte for byte the same.
 if (args.threads === 'on') THREADS.on = true;
+if (args.threads === 'off') THREADS.on = false;
 if (args['thread-count'] != null) THREADS.count = +args['thread-count'];
 if (args['thread-gap']) THREADS.gapDays = String(args['thread-gap']).split('-').map(Number);
 if (args['thread-tiers'] === 'on') THREAD_TOPICS.byTier = true; // round 74 knob (personas.js threadTopic)
+if (args['thread-tiers'] === 'off') THREAD_TOPICS.byTier = false;
+if (args['thread-shape'] === 'off') Object.assign(THREADS, { embed: 0, burst: null, staggerDays: null });
 // Round 77 thread shape (planner.js THREADS.embed/burst/staggerDays): --thread-shape on takes THREAD_SHAPE;
 // --thread-embed X, --thread-burst on|off and --thread-stagger A-B|off set one part each.
 if (args['thread-shape'] === 'on') Object.assign(THREADS, structuredClone(THREAD_SHAPE));

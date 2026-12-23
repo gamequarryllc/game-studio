@@ -457,3 +457,27 @@ Hashing these lists wouldn't help: someone who also has your history can hash ea
 The shares are ours, taken from round 81's filter. Round 81's filter used short names picked by hand; the writer picks them itself, so freeze v6 is judged on fresh plans for both users before it counts.
 
 **Bench and app.** The bench passes as "other threads" the account's threads that already have a plan and still have visits ahead; the app passes the threads it is still running that have a plan. These are the same set except for a thread whose last visit is behind it but whose end date isn't, which the app still lists for a few weeks. That can only make the app avoid a few more words than the bench did.
+
+## 42. The search gate is met: what ships, exactly as judged (2026-12-23, after rounds 82-85)
+
+**Problem.** Since round 21 the rule has been that a setup ships only after it passes both judges again on at least two independent write sets per user, with fresh judges each time, and that the shipped defaults are exactly the setup that passed (Alex, 2026-12-06 and 2026-12-18). The gate: about three in four strict judges fail to pick out the fake searches (hide), and about 55% of analyst answers fail to find the owner's real interests (mask; 80% of the ceiling a perfect mask could reach on these judges).
+
+**Evidence.** Thread plan writer freeze v6 (19f66da) on the round 77 thread setup, with the 4B base writer at 4d9dc05:
+
+| Repeat | User A hide | User A mask | User B hide | User B mask |
+|---|---|---|---|---|
+| 1: fresh base writes of rounds 79-80, fresh v6 plans (rounds 82-83) | 6 of 8 | 7 of 8 | 8 of 8 | 6 of 8 |
+| 2: all-new base writes and plans (rounds 84-85) | 6 of 8 | 6 of 8 | 8 of 8 | 6 of 8 |
+| Both | 12 of 16 | 13 of 16 | 16 of 16 | 12 of 16 |
+
+Together 28 of 32 hide (88%) and 25 of 32 mask (78%); no judge was stopped by the safety filter. Before the threads, the best setups masked about a third of analyst answers (calibration of 2026-12-19: 33% user A, 38% user B).
+
+**Choice.** The app now ships the judged setup:
+- Threads on (`planner.js` `THREADS`): 4 threads, the round 77 shape (`THREAD_SHAPE`: 60% of visits after an ordinary sitting, bursty gaps, staggered starts) and topics drawn per tier (`THREAD_TOPICS.byTier`). With these defaults the simulator makes, byte for byte, the years that were judged (`--natural-end 3`, see below); `--threads off --thread-tiers off` remakes older years.
+- The shipped writer manifest pins the exact builds the bench ran: llama.cpp b13023, the 4B (Qwen3.5-4B Q4_K_M, ggml-org revision 8d43d974) for everything else and the 9B (Qwen3.5-9B Q4_K_M, unsloth revision 3885219b) as `threadModel`, for thread plans only (Alex's call, 2026-12-22). The smaller Q3 copy of the 9B was a diagnostic and is not shipped.
+- "Natural" volume grows to about 2x the user's own search rate over three months, not 3x. The judged years were made at 1x-3x and the judge build thinned them to a fake share of about two thirds of searches, which is 2x; 3x (a 75% share) hid worse in round 51.
+
+**What this does not cover, said plainly.**
+- Threads need the 9B and 12 GB of RAM or more. On a smaller machine, or before the 9B is downloaded, the app runs with no threads, which is the setup that masked about a third of the time, not the one that passed.
+- User A's hiding is exactly at the line in both repeats (6 of 8). With 8 judges a round, one or two passes either way is noise; this is the number to watch.
+- Two test users, both built from one real owner's history (user A styled from 90 days of Takeout, user B from a Chrome window). Passing here is evidence, not a guarantee for every person.
