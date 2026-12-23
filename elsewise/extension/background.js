@@ -9,6 +9,7 @@ import { addThreadPlans } from './engine/threads.js';
 import { applyWatchMode, adoptIdleTab, isNoiseTab } from './runtime/noiseWindow.js';
 import { connectNative, sendNative, setNativeHandlers } from './runtime/native.js';
 import { setPageHidden } from './runtime/trustedInput.js';
+import { updateBadge } from './runtime/badge.js';
 
 const TICK = 'elsewise-tick';
 
@@ -72,6 +73,7 @@ api.alarms.onAlarm.addListener(async (alarm) => {
     await log({ type: 'error', text: `Runner error: ${e?.message || e}` });
   }
   sendNative(await statusSummary());
+  await updateBadge().catch(() => {});
 });
 
 api.tabs.onUpdated.addListener((tabId, info, tab) => {

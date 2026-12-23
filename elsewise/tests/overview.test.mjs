@@ -115,3 +115,19 @@ test('30-day recap waits two weeks, then sums the window and names who came and 
   assert.equal(r.sessions, 5); assert.equal(r.searches, 9); assert.equal(r.captchas, 1); assert.equal(r.activeDays, 2); assert.equal(r.days, 30);
   assert.deepEqual(r.started, ['Ben']); assert.deepEqual(r.retired, ['Cy']);
 });
+
+import { badgeItems } from '../extension/ui/overview.js';
+
+test('badge shows for sign-in needs, and for a lost app only if it was ever connected', () => {
+  const now = Date.now();
+  const readers = [{ id: 'google', label: 'Google ad settings' }];
+  const signedOut = { readerStatus: { google: { status: 'signed_out' } }, captchas: [] };
+  const fine = { readerStatus: { google: { status: 'ok' } }, captchas: [] };
+  const never = { conditions: {} };
+  const lost = { conditions: { native: false, at: now - 3600e3 } };
+  const live = { conditions: { native: true, at: now } };
+  assert.deepEqual(badgeItems(attention({ state: never, measurement: fine, readers, now }), never), [], 'never installed the app: no nagging');
+  assert.deepEqual(badgeItems(attention({ state: lost, measurement: fine, readers, now }), lost).map((a) => a.id), ['app']);
+  assert.deepEqual(badgeItems(attention({ state: live, measurement: signedOut, readers, now }), live).map((a) => a.id), ['signin-google']);
+  assert.deepEqual(badgeItems(attention({ state: live, measurement: fine, readers, now }), live), []);
+});

@@ -206,3 +206,13 @@ export function recap({ state, now = Date.now(), days = 30, minDays = 14 }) {
   const retired = (state.retired || []).filter((p) => p.retiredAt >= from).map((p) => p.name);
   return { days: Math.min(days, Math.floor((now - state.installedAt) / DAY)), ...sum, started, retired, current: (state.personas || []).map((p) => p.name) };
 }
+
+/**
+ * What the toolbar badge should show: the 'needs' items from attention(),
+ * except "app not connected" for people who never installed the app (Firefox
+ * users, or a choice), so the badge doesn't nag forever. Empty = no badge.
+ */
+export function badgeItems(att, state) {
+  const everConnected = !!state.conditions?.at;
+  return att.filter((a) => a.tone === 'needs' && (a.id !== 'app' || everConnected));
+}
