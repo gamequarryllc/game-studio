@@ -13,7 +13,7 @@ using UnityEngine.UI;
 namespace ShearSize.Tests
 {
     /// <summary>
-    /// The frame-rate readout, tapped like a finger would: pause, tap PAUSED, resume, and it shows
+    /// The frame-rate readout, tapped like a finger would: pause, switch FRAME RATE on, resume, and it shows
     /// and keeps updating; the same again takes it away. Taps go through the event system, so
     /// anything lying over a button would catch them.
     /// </summary>

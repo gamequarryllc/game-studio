@@ -130,7 +130,9 @@ namespace ShearSize.Tests
                     int landed = 0; var beep = game.Bots.Landed; Vector3 spot = default; float wool = 0f;
                     game.Bots.Landed = p => { landed++; beep(p); spot = p; wool = world.Field.WoolDepthAnywhere(p.x, p.z); };
                     int took = 0; bool fell = false, marked = false, look = tool == 3 && wide; float shows = -1f, covered = 1f;
-                    for (int i = 0, after = 0; i < 400 && (after < 30 || shows < 0.85f && !marked && after < 70); i++, after += landed)
+                    // A second on; longer if it is hidden or has driven off by then: the marker comes a second and a half later.
+                    bool Gone() { var b = Bot(); if (b == null) return false; var a = world.Camera.WorldToViewportPoint(b.position); return a.z < 0f || a.x < 0f || a.x > 1f || a.y < 0f || a.y > 1f; }
+                    for (int i = 0, after = 0; i < 400 && (after < 30 || !marked && after < 90 && (shows < 0.85f || Gone())); i++, after += landed)
                     {
                         yield return null;
                         if (landed == 1 && covered == 1f) { covered = PanelShare(spot); shows = Shows(); if (!look) Picture($"land-{name}"); else Picture($"landing-{at}-3-landed"); }
