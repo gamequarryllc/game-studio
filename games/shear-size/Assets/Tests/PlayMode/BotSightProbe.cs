@@ -143,7 +143,7 @@ namespace ShearSize.Tests
                     game.Bots.Landed = beep;
                     bool seen = Look("then", out var line); var v = world.Camera.WorldToViewportPoint(spot + Vector3.up * 0.2f);
                     Debug.Log($"[sight] {name}: landed after {took} frames at {v.x:F2}, {v.y:F2} of the picture, {v.z:F1} m off, on {wool * 100f:F0} cm of wool, {(shows < 0f ? "not looked at" : $"{shows * 100f:F0}% of it clear of the hand and the panels")}, {covered * 100f:F0}% behind panels{(marked ? ", marker on" : "")}. {line}");
-                    all++; if (shows < 0f ? covered < 0.05f : shows >= 0.85f) open++;
+                    all++; if (shows < 0f ? covered < 0.05f : shows >= 0.8f) open++;
                     if (landed != 1) wrong.Add($"{name}: {landed} landings");
                     if (took > 60) wrong.Add($"{name}: {took} frames before it is down"); // two seconds
                     if (wool < 0.05f) wrong.Add($"{name}: on {wool * 100f:F0} cm of wool");
@@ -155,7 +155,7 @@ namespace ShearSize.Tests
             Shape(true);
             Debug.Log($"[sight] {open} of {all} in the open");
             Assert.IsEmpty(wrong, string.Join("; ", wrong));
-            Assert.GreaterOrEqual(open, all * 85 / 100, "in the open part of the picture"); // 64 to 65 of 72 as it is: a few big ones close by are 80% clear
+            Assert.GreaterOrEqual(open, all * 90 / 100, "in the open part of the picture"); // the big ones close by are 80 to 84% clear
         }
 
         [System.Runtime.InteropServices.DllImport("libc")] static extern int clock_gettime(int which, out Since t);

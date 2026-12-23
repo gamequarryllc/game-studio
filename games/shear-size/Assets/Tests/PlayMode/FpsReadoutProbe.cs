@@ -76,14 +76,14 @@ namespace ShearSize.Tests
         }
 
         [UnityTest, Timeout(60000)]
-        public IEnumerator TappingPausedShowsALiveFrameRate()
+        public IEnumerator TheSwitchInThePauseMenuShowsALiveFrameRate()
         {
             var fps = Find("Fps").GetComponent<Text>();
             Assert.IsFalse(fps.gameObject.activeInHierarchy, "off to begin with");
 
             yield return Tap("SettingsButton");
             Assert.AreEqual(0f, Time.timeScale, "paused");
-            yield return Tap("Title");
+            yield return Tap("FRAME RATEToggle");
             yield return Tap("Resume");
             Assert.AreEqual(1f, Time.timeScale, "running again");
             Assert.IsTrue(fps.gameObject.activeInHierarchy, "the readout shows");
@@ -95,7 +95,7 @@ namespace ShearSize.Tests
             foreach (var s in seen) StringAssert.IsMatch(@"^\d+ FPS  \d+\.\d MS  WORST \d+ MS  CAP -?\d+\n(HIGH|MEDIUM)( -\d)?  SCALE \d\.\d\d  WOOL LAYERS \d+(  GPU \d+\.\d MS)?$", s);
 
             yield return Tap("SettingsButton");
-            yield return Tap("Title");
+            yield return Tap("FRAME RATEToggle");
             yield return Tap("Resume");
             Assert.IsFalse(fps.gameObject.activeInHierarchy, "and goes away again");
         }
