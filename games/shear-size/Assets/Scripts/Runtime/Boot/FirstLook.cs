@@ -116,6 +116,7 @@ namespace ShearSize.Boot
         {
             var m = new Mesh { name = "Nothing", hideFlags = HideFlags.DontSave };
             m.SetVertexBufferParams(3, like.GetVertexAttributes());
+            for (int s = 0; s < m.vertexBufferCount; s++) { var zeros = new byte[3 * m.GetVertexBufferStride(s)]; m.SetVertexBufferData(zeros, 0, 0, zeros.Length, s); } // it holds anything at all until then
             m.SetIndexBufferParams(3, IndexFormat.UInt16);
             m.SetIndexBufferData(new ushort[] { 0, 1, 2 }, 0, 0, 3);
             m.subMeshCount = 1; m.SetSubMesh(0, new SubMeshDescriptor(0, 3), MeshUpdateFlags.DontRecalculateBounds);

@@ -20,6 +20,9 @@ namespace ShearSize.Tests
             Time.captureDeltaTime = 1f / 20f;
             var world = WorldBuilder.Build(); var game = Game.Start(world); game.Input.Scripted = true; Haptics.Enabled = false;
             var first = FirstLook.Attach(game);
+            yield return null; yield return null;
+            var stage = world.Camera.transform.Find("FirstLook"); Assert.IsNotNull(stage);
+            foreach (var f in stage.GetComponentsInChildren<MeshFilter>()) Assert.IsTrue(f.sharedMesh.vertices.All(v => v == Vector3.zero), "a triangle with no size: nothing to see");
             for (int i = 0; i < 10 && !first.Done; i++) yield return null;
             Assert.IsTrue(first.Done, "a few frames do it"); yield return null;
             Assert.IsNull(world.Camera.transform.Find("FirstLook"), "and it tidies up");
