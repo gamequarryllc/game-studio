@@ -151,6 +151,7 @@ namespace ShearSize.Play
         /// <summary>Puts a saved run back: economy, player, carry and the cut fleece.</summary>
         public void Restore(GameState state, Offers offers, Vector3 feet, float yaw, float pitch, float carry, byte[] cut)
         {
+            Hud?.ToolTaken();
             State.CopyFrom(state);
             if (offers != null) Offers.CopyFrom(offers);
             Offers.SeedIncome(State.SavedIncome);
@@ -203,7 +204,7 @@ namespace ShearSize.Play
         {
             int away = State.AwayPending;
             if (away < 60 || Shop.SheetOpen) return;
-            double coins = State.AwayCoins(away);
+            double coins = State.AwayCoins(away, Offers.Licence);
             if (coins < 1) { State.AwayPending = 0; return; }
             bool doubleable = away >= 300 && coins > 60 * Offers.IncomePerSecond;
             int sheep = State.Runs, silo = State.SiloMinutes * 60;
@@ -242,6 +243,7 @@ namespace ShearSize.Play
         public void NewGamePlus()
         {
             State.NewGamePlus();
+            Hud.ToolTaken();
             Offers.SeedIncome(0);
             Dogs.Clear(); Basket.Clear(); Chutes.Clear(); // nothing from the old sheep is still on its way
             World.Field.Regrow();

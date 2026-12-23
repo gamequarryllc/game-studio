@@ -232,6 +232,9 @@ namespace ShearSize.UI
         void Update() => Refresh();
         void LateUpdate() => Float(Time.unscaledDeltaTime); // once every panel is where this frame has it
 
+        /// <summary>The tool in hand came with a loaded game or a new sheep: it was not unlocked just now, so no banner.</summary>
+        public void ToolTaken() => lastTool = -1;
+
         /// <summary>A banner for a new tool, carry or building: "CLIPPERS UNLOCKED".</summary>
         public void Banner(string text)
         {
@@ -350,7 +353,7 @@ namespace ShearSize.UI
             // Tool chip.
             if (State.Tool != lastTool)
             {
-                if (lastTool >= 0 && Application.isPlaying) Banner(ToolCatalog.All[State.Tool].Name.ToUpperInvariant() + " UNLOCKED");
+                if (lastTool >= 0 && State.Tool > lastTool && Application.isPlaying) Banner(ToolCatalog.All[State.Tool].Name.ToUpperInvariant() + " UNLOCKED");
                 lastTool = State.Tool;
                 toolName.text = ToolCatalog.All[State.Tool].Name.ToUpperInvariant();
                 toolIcon.texture = Style.Icon("tool" + State.Tool);

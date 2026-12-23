@@ -340,6 +340,7 @@ namespace ShearSize.Tests
             foreach (var (name, x, z, yaw, pitch) in Spots)
             {
                 yield return Buy(x, z, yaw, pitch);
+                for (int i = 0; i < 200 && Bot() == null; i++) yield return null; // it looks for its place first
                 for (int i = 0; i < 20; i++) yield return null;
                 Picture(name + "-falling");
                 for (int i = 0; i < 16; i++) yield return null;

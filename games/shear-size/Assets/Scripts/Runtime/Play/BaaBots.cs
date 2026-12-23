@@ -295,6 +295,26 @@ namespace ShearSize.Play
             return view.z > 0f && view.x > x && view.x < 1f - x && view.y > y && view.y < 1f - y && Clear(cam.transform.position, at);
         }
 
+        const float Room = 1.15f; // a bot's width and a little
+
+        /// <summary>
+        /// Room between two at work: each gives way sideways, the more the closer they are, and goes on cutting.
+        /// (Turning aside instead cost them a fifth of their wool.)
+        /// </summary>
+        Vector2 GivesWay(Bot bot)
+        {
+            var push = Vector2.zero;
+            foreach (var o in bots)
+            {
+                if (o == bot || !o.Root.gameObject.activeSelf) continue;
+                var off = bot.Pos - o.Pos; float d = off.magnitude;
+                if (d >= Room) continue;
+                var away = d > 0.05f ? off / d : new Vector2(bot.Dir.y, -bot.Dir.x);
+                push += (away + 0.5f * new Vector2(away.y, -away.x)) * ((Room - d) * 5f); // past each other, not nose to nose
+            }
+            return Vector2.ClampMagnitude(push, 2.5f);
+        }
+
         bool Taken(Bot bot, Vector2 p) { foreach (var o in bots) if (o != bot && (o.Pos - p).sqrMagnitude < 1.7f) return true; return false; }
 
         /// <summary>The wool's top as the bots drive on it.</summary>
@@ -592,7 +612,7 @@ namespace ShearSize.Play
         /// <summary>Moves the bot to p with its patch round home, if there is wool there and wool to drive into.</summary>
         bool Land(Bot bot, Vector2 p, Vector2 home)
         {
-            if (Wool(p) < Enough || !Heading(bot, p, home, out var dir)) return false;
+            if (Wool(p) < Enough || Taken(bot, p) || !Heading(bot, p, home, out var dir)) return false;
             bot.Pos = p; bot.Home = home; bot.Dir = dir; bot.Placed = false;
             return true;
         }
@@ -697,6 +717,8 @@ namespace ShearSize.Play
                     if (b.Uncut >= CutEvery) Cut(b);
                     if (b.Idle < 0.9f) Spray(b, dt); // the slowest take 0.7 s from cut to cut
                 }
+                var aside = GivesWay(b) * dt;
+                if (aside != Vector2.zero && !Solids.Blocked(b.Pos + aside, 0.6f)) { b.Pos += aside; if (b.Turning <= 0f) b.Uncut += aside.magnitude; } // and shears what it slides over
                 float ground = SheepShape.Skin(b.Pos.x, b.Pos.y) + Field.WoolDepthAnywhere(b.Pos.x, b.Pos.y);
                 ground += Breathing.Lift(b.Pos.x, ground, b.Pos.y); // rides on the breathing flank
                 var pos = new Vector3(b.Pos.x, ground, b.Pos.y);
