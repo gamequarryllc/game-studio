@@ -64,7 +64,9 @@ first-person, realistic hands-on incremental for newer iPhones.
   own way there. `Play/Farmhand.cs` is how a man moves (a boot that is down stays put until its next step), `WoolLine.Forking`
   and `WoolLine.Loader` what he does. One forkful is two strokes of the ram, so change `RunPress` and `ForkTime` together.
   A lorry leaves every 8 s and the second bay is a road's width too far to carry to, so before the crane all lorries queue for
-  one (`WoolYard.ByHand`) and take 3 or 4 bales (`RoomByHand`); with the belt the forker rests, with the crane the loader is gone.
+  one (`WoolYard.ByHand`) and take 2 bales (`RoomByHand`); with the belt the forker rests, with the crane the loader is gone.
+  Until the crane no wool or bale may move unless a man moves it (`TheFarmhandsKeepTheirFeetAndTheirGrip` checks): a bale stays
+  in the press until the loader hauls it out, loose wool sold is not shown on the lorry, and the dock and rollers come with the crane.
 - Vibration (`Haptics.cs`): three hours of play must not be three hours of buzzing. `HapticBudget` lets one light
   tick through as cutting starts, none while it goes on, a few per dump, and a firm tap for moments (`Haptics.Moment`).
   Never call the native plugin from anywhere else.
