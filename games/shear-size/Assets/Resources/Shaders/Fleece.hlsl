@@ -15,21 +15,24 @@ float4 _FleeceShadeRect; // x0, z0, 1/width, 1/depth
 // 0.5 m cells. R: how strongly the part glows, G: the halo, already blurred.
 TEXTURE2D(_WoolGlow); SAMPLER(sampler_WoolGlow);
 float4 _WoolGlowRect; // x0, z0, 1/width, 1/depth
-float3 FleeceGlow(float3 col, float3 p, float left, float3 n, float3 V)
+float2 WoolGlowAt(float3 p) { return SAMPLE_TEXTURE2D_LOD(_WoolGlow, sampler_WoolGlow, (p.xz - _WoolGlowRect.xy) * _WoolGlowRect.zw, 0).rg; }
+// `grain`: 0 in the partings between the locks, 1 on their tips. The light comes from inside the wool: it is amber down there and
+// gold on the tips, so a tuft of a few pixels is still wool and not a patch of paint.
+float3 FleeceGlow(float3 col, float3 p, float left, float3 n, float3 V, float2 g, float grain)
 {
-    float2 g = SAMPLE_TEXTURE2D_LOD(_WoolGlow, sampler_WoolGlow, (p.xz - _WoolGlowRect.xy) * _WoolGlowRect.zw, 0).rg;
+    [branch] if (g.r + g.g <= 0.0) return col;
     float dist = distance(p, _WorldSpaceCameraPos), away = smoothstep(7.0, 40.0, dist), edge = 1.0 - saturate(dot(n, V));
-    float halo = g.g * g.g * (3.0 - 2.0 * g.g), on = g.r * left, breath = 0.84 + 0.16 * sin(_Time.y * 2.2);
+    float halo = g.g * g.g * (3.0 - 2.0 * g.g), on = g.r * left, breath = 0.84 + 0.16 * sin(_Time.y * 2.2), tip = smoothstep(0.15, 0.85, grain);
     // Close by the wool keeps its colour, texture and shading under a thin warmth like lamplight. The outline is what shines: the
     // strip where the wool runs out, the edges of the locks, and the skin round the foot, wider where a tuft is only a few pixels.
-    float seam = g.r * 4.0 * left * (1.0 - left), round = halo * lerp(0.65 * halo, 0.85, smoothstep(5.0, 14.0, dist)) * (1.0 - on);
-    float3 warm = col * lerp(1.0, float3(1.06, 0.77, 0.40), 0.85 * on * breath) * lerp(1.0, float3(1.03, 0.76, 0.50), round * breath);
-    float shine = saturate(seam + 0.45 * on * edge * edge) * breath;
-    warm = lerp(warm, col * float3(1.0, 0.52, 0.12) + float3(0.20, 0.075, 0.005), 0.60 * shine);
+    float seam = g.r * 4.0 * left * (1.0 - left), round = halo * lerp(0.65 * halo, 0.50, smoothstep(5.0, 14.0, dist)) * (1.0 - on);
+    float3 warm = col * lerp(1.0, float3(1.06, 0.77, 0.40) * lerp(0.80, 1.12, tip), 0.85 * on * breath) * lerp(1.0, float3(1.03, 0.80, 0.60), round * breath);
+    float shine = saturate(seam + 0.45 * on * edge * edge) * breath * lerp(0.45, 1.0, tip);
+    warm = lerp(warm, col * float3(1.0, 0.56, 0.17) + float3(0.20, 0.080, 0.008) * tip, 0.60 * shine);
     // From afar what is left is a patch of colour, with its halo.
-    float k = (1.0 - (1.0 - on) * (1.0 - halo * 0.80)) * breath;
-    float3 gold = col * float3(0.98, 0.40, 0.03) + float3(0.24, 0.09, 0.006) * (0.9 + edge * edge);
-    return lerp(warm, lerp(col, gold, k * 0.95), away);
+    float3 gold = col * lerp(float3(0.80, 0.27, 0.02), float3(1.12, 0.56, 0.10), tip) + float3(0.24, 0.10, 0.008) * (0.9 + edge * edge) * lerp(0.35, 1.25, tip);
+    float3 lamp = col * lerp(1.0, float3(1.04, 0.72, 0.46), halo * 0.75 * breath); // on the skin only a warm light, not paint
+    return lerp(warm, lerp(lamp, gold, on * breath * 0.95), away);
 }
 
 // Wool this close to the eye fades out in a fine dither, so the inside of the fleece never fills the
@@ -53,22 +56,25 @@ float2 HoofHair(float3 p)
     [branch] if (max(e.x, e.y) >= 0.49 || _HoofHairRect.z <= 0.0) return 9.0;
     return SAMPLE_TEXTURE2D_LOD(_HoofHair, sampler_HoofHair, uv, 0).rg * 2.55;
 }
-// The dark hair of the leg grows up between the wool, thinning out over `band` metres from `most` of it at the line:
-// 0 none, 1 all hair. Single hairs near by, their average from afar.
-float HairAmong(float3 p, float to, float band, float most, float dist)
-{
-    float patchy = FleeceNoise3(p * 1.7 + 4.0) * 0.65 + FleeceNoise3(p * 5.1) * 0.35 - 0.5;
-    float share = most * (1.0 - smoothstep(0.0, 1.0, to / band + patchy * 1.1 * saturate(to / band * 2.0 + 0.25)));
-    const float3 lie = float3(0.93, -0.355, -0.097);
-    float3 q = p - float3(111, 2, 45); q -= lie * dot(q, lie) * 0.92;
-    float fine = 1.0 - smoothstep(3.5, 9.0, dist), coarse = smoothstep(9.0, 20.0, dist); // only what a pixel can hold
-    float hairs = lerp(FleeceNoise3(q * 34.0), FleeceNoise3(q * (dist < 9.0 ? 85.0 : 24.0)), max(0.65 * fine, 0.6 * coarse));
-    // The further off, the more hairs a pixel holds: then they thin out softly, in wisps, and no spot of them has an edge.
-    float soft = lerp(0.16, 0.55, smoothstep(6.0, 20.0, dist));
-    float one = smoothstep(-soft, soft, (share - 0.5) * lerp(0.9, 1.5, coarse) - (hairs - 0.5) * 1.25) * smoothstep(0.03, 0.16, share) * lerp(1.0, lerp(0.75, 1.0, frac(hairs * 7.0)), 1.0 - coarse);
-    return lerp(share, one, 1.0 - smoothstep(16.0, 45.0, dist));
-}
+// The dark hair of the leg grows up between the wool, thinning out over `band` metres from `most` of it at the line.
+// Colours `albedo` with it and returns how much hair there is, 0 none, 1 all. Hairs lie along the leg and taper: toward its tip
+// each lets more and more of the skin's colour through, so none of them ends in a dab.
 #define HOOF_HAIR float3(0.0110, 0.0100, 0.0105)
+float HairAmong(float3 p, float to, float band, float most, float dist, inout float3 albedo)
+{
+    float patchy = FleeceNoise3(p * 1.7 + 4.0) * 0.6 + FleeceNoise3(p * 5.1) * 0.4 - 0.5;
+    float run = to / band, share = most * (1.0 - smoothstep(0.0, 1.0, run + patchy * 0.55 * saturate(run * 2.0 + 0.25)));
+    const float3 lie = float3(0.93, -0.355, -0.097);
+    float3 q = p - float3(111, 2, 45); q -= lie * dot(q, lie) * 0.955;
+    // Two sizes of strand, each only while a pixel can hold it; then the average of them all.
+    float fine = 1.0 - smoothstep(2.5, 6.0, dist), hairs = lerp(FleeceNoise3(q * 34.0), FleeceNoise3(q * lerp(62.0, 85.0, fine)), lerp(0.48, 0.62, fine));
+    float soft = lerp(0.20, 0.62, smoothstep(3.0, 16.0, dist));
+    float one = smoothstep(-soft, soft, (share - 0.5) * 1.35 - (hairs - 0.5) * 1.3) * smoothstep(0.0, 0.22, share);
+    one = lerp(share, one, 1.0 - smoothstep(14.0, 45.0, dist)) * 0.98;
+    float tip = 1.0 - smoothstep(0.12, 0.95, share * lerp(0.55, 1.15, one));
+    albedo = lerp(albedo, lerp(HOOF_HAIR, albedo * float3(0.46, 0.39, 0.37), tip * 0.95), one);
+    return one;
+}
 
 #define FLEECE_TILE 0.64 // metres of wool in one tile of locks, close up
 
@@ -216,7 +222,7 @@ float3 FleeceLit(float3 albedo, float3 n, float3 V, float3 lightDir, float3 ligh
 // the far body alike. Textures: tools/blender/shornskin.py; the form is baked by WorldBuilder.
 TEXTURE2D(_ShornSkin); SAMPLER(sampler_ShornSkin);    // RG slope, B how much the stubble hides, A tone
 TEXTURE2D(_ShornBroad); SAMPLER(sampler_ShornBroad);  // RG slope, B how pink, A which way the stubble lies
-TEXTURE2D(_ShornForm);                                // RG slope of the form, B open to the light, A the broad tracks
+TEXTURE2D(_ShornForm);                                // RG slope of the form, B open to the light, A how it is dappled
 float4 _ShornFormRect; // x0, z0, 1/width, 1/depth
 #define SHORN_TILE 0.7
 #define SHORN_BROAD 11.0
@@ -241,26 +247,34 @@ Shorn ShornSkin(float3 p, float3 dx, float3 dy, float3 w, float3 n, float3 V, fl
     }
     float4 form = SAMPLE_TEXTURE2D_LOD(_ShornForm, sampler_LinearClamp, (p.xz - _ShornFormRect.xy) * _ShornFormRect.zw, 0);
     FleeceDetail hair; hair.slope = 0.0; hair.height = SHORN_COVER; hair.tone = 0.0;
-    float fine = 1.0 - smoothstep(5.0, 13.0, dist); // further off its rows are a weave, like canvas
+    float fine = 1.0 - smoothstep(7.0, 14.0, dist); // further off its rows are a weave, like canvas
     [branch] if (fine > 0.0)
     {
-        hair = FleecePlanes(TEXTURE2D_ARGS(_ShornSkin, sampler_ShornSkin), q, dx, dy, w, SHORN_TILE, 5.0);
+        // Swelling with distance, as the locks do, so it is still stubble from 8 m and never a grain of sand.
+        float grown = smoothstep(2.5, 4.5, dist);
+        [branch] if (grown < 1.0) hair = FleecePlanes(TEXTURE2D_ARGS(_ShornSkin, sampler_ShornSkin), q, dx, dy, w, SHORN_TILE, 5.0);
+        [branch] if (grown > 0.0)
+        {
+            FleeceDetail big = FleecePlanes(TEXTURE2D_ARGS(_ShornSkin, sampler_ShornSkin), q + 0.31, dx, dy, w, SHORN_TILE * 2.1, 5.0);
+            hair.slope = lerp(hair.slope, big.slope, grown); hair.height = lerp(hair.height, big.height, grown); hair.tone = lerp(hair.tone, big.tone, grown);
+        }
         hair.height = lerp(SHORN_COVER, hair.height, fine);
     }
     Shorn s;
     s.stubble = hair.height;
-    float pink = saturate(far.height);
+    float dapple = form.a * 2.0 - 1.0, pink = saturate(far.height + 0.34 * dapple);
     float3 skin = lerp(SHORN_PINK, SHORN_FLUSH, pink * pink);
     // From afar she has to read as an animal: the bones and muscles stand out more, and more of the pink shows through.
     float afar = smoothstep(12.0, 45.0, dist), up = 0.90 + (form.b - 0.90) * lerp(1.0, 1.45, afar);
     s.albedo = lerp(skin, SHORN_HAIR, saturate((hair.height - 0.08 - 0.16 * afar) * (1.26 - 0.98 * pink))) * (1.0 + 0.30 * hair.tone * fine);
+    s.albedo *= 1.0 + min(dapple, 0.0) * float3(0.10, 0.085, 0.07); // where it is not flushed it is greyer
     // In a fold the light has been through skin more than once: it goes warm before it goes dark.
     s.albedo *= lerp(float3(0.84, 0.70, 0.71), 1.0, smoothstep(0.20, 0.88, up));
     // The relief is of heights over the ground, so on a steep side it leans the skin less, though the ribs still show there.
     float2 lean = (form.rg - 0.5) * SHORN_STEEP * lerp(n.y, 1.0, 0.45 * afar) * lerp(1.0, 1.6, afar);
-    s.slope = far.slope * 0.85 + hair.slope * 0.45 * fine + float3(lean.x, 0.0, lean.y);
+    s.slope = far.slope * 0.85 + hair.slope * 0.60 * fine + float3(lean.x, 0.0, lean.y);
     float turned = 0.6 + 0.4 * abs(V.x + L.x); // stubble lying toward you is darker than stubble lying away
-    s.open = lerp(1.0, lerp(0.80, 1.08, hair.height), fine) * (0.30 + 0.78 * max(up, 0.0)) * (1.0 + turned * (0.125 * far.tone + 0.075 * combed * (form.a * 2.0 - 1.0)));
+    s.open = lerp(1.0, lerp(0.80, 1.08, hair.height), fine) * (0.30 + 0.78 * max(up, 0.0)) * (1.0 + turned * 0.15 * far.tone);
     return s;
 }
 

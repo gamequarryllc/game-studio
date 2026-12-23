@@ -41,6 +41,14 @@ namespace ShearSize.World
             return h + (OnLeg(x0, z0) ? Mathf.Lerp(Torso(x, z), Foreleg(lx, lz), Step(63f, 69f, x0) * Step(6.5f, 5f, Mathf.Abs(z0 - SheepShape.LeftHoof.y))) : Torso(x, z)) + HindLeg(x, z) + RightLeg(x, z);
         }
 
+        /// <summary>One side's ribs from the last forward: where, how high, how broad, and how far out from the spine they begin and end.</summary>
+        static readonly float[,] Ribs =
+        {
+            { -19.0f, 0.60f, 1.6f, 17f, 41f }, { -14.4f, 0.95f, 1.9f, 14f, 47f }, { -10.8f, 0.72f, 1.4f, 18f, 44f }, { -5.2f, 1.20f, 2.1f, 13f, 52f },
+            { -1.0f, 0.80f, 1.6f, 16f, 46f }, { 3.0f, 1.25f, 1.8f, 19f, 53f }, { 9.1f, 1.00f, 2.2f, 14f, 48f }, { 13.0f, 0.70f, 1.4f, 20f, 51f },
+            { 18.8f, 1.15f, 1.9f, 19f, 49f }, { 23.0f, 0.80f, 1.6f, 23f, 45f }, { 28.4f, 0.60f, 1.9f, 26f, 47f }, { 33.0f, 0.38f, 1.8f, 29f, 44f },
+        };
+
         static float Torso(float x, float z)
         {
             float side = Mathf.Abs(z), r = Mathf.Sqrt(x * x / 8100f + z * z / 3600f), h = 0f;
@@ -50,20 +58,23 @@ namespace ShearSize.World
             float back = Step(-78f, -66f, x) * Step(64f, 54f, x);
             h += back * (Bump(side, 1.7f) * (0.95f + 0.35f * Mathf.Sin(x * 1.75f) + 0.15f * Noise(x, 0f, 4f, 17f)) - 0.85f * Bump(side - 5.2f, 1.9f) + 0.60f * Bump(side - 10.5f, 3f));
 
-            // Ribs, behind the shoulder and no further than the last of them: a dozen broad soft ones that leave the spine and
-            // sweep back as they go down. No two lie as far apart, stand as high or reach as far down.
-            float from = x + 0.0065f * side * side, at = (from + 24f) / 5.3f + 0.34f * Mathf.Sin(from * 0.31f + 0.7f) + 0.22f * Mathf.Sin(from * 0.173f + 2.1f);
-            int n = Mathf.FloorToInt(at); float off = at - n - 0.5f, own = Mathf.Repeat(n * 0.618f + 0.21f, 1f), reach = Mathf.Repeat(n * 0.414f + 0.63f, 1f);
-            float cage = Step(-22f, -10f, from) * Step(42f, 32f, from) * Step(12f, 25f, side) * Step(0.92f + 0.07f * reach, 0.72f + 0.12f * reach, r);
-            h += cage * (1.25f + 0.50f * own) * (1f + 0.35f * Noise(x, z, 13f, 21f)) * (Mathf.Exp(-off * off * 8f) - 0.5f);
-            h -= 1.0f * Bump(from + 26f, 4.5f) * Step(14f, 26f, side) * body; // the last rib, and the soft belly behind it
+            // Ribs, behind the shoulder: each has its own place, height, breadth and length. They rise out of the muscle beside
+            // the spine, stand clearest halfway down the flank and are lost again in the belly, the first of them under the shoulder.
+            float from = x + 0.005f * side * side + 1.3f * Noise(x, side, 17f, 23f);
+            for (int i = 0; i < Ribs.GetLength(0); i++)
+            {
+                float off = from - Ribs[i, 0], wide = Ribs[i, 2];
+                if (Mathf.Abs(off) > 3.5f * wide) continue;
+                h += 1.55f * Ribs[i, 1] * Bump(off, wide) * Step(Ribs[i, 3], Ribs[i, 3] + 11f, side) * Step(Ribs[i, 4], Ribs[i, 4] - 13f, side) * body;
+            }
+            h -= 0.8f * Bump(from + 27f, 4.5f) * Step(14f, 26f, side) * body; // the last rib, and the soft belly behind it
 
             // The shoulder blade: a plate under the skin, a ridge down the middle of it, a hollow behind.
             float spine = ToLine(x, z, 45f, 13f * Mathf.Sign(z), 65f, 37f * Mathf.Sign(z), out float down);
             float across = ((x - 45f) * 24f - (side - 13f) * 20f) / 31.2f; // forward of its middle line, +
-            float half = Mathf.Lerp(9.5f, 3.5f, down), plate = Step(half + 1.8f, half - 1.4f, Mathf.Abs(across)) * Step(9f, 13f, side) * Step(41f, 36f, side);
-            h += 1.70f * plate + 0.75f * Bump(spine, 1.5f) * Step(0f, 0.15f, down) * Step(1f, 0.85f, down);
-            h -= 0.75f * Bump(Mathf.Abs(across) - half - 3f, 2.1f) * Step(8f, 14f, side) * Step(44f, 36f, side);
+            float half = Mathf.Lerp(9.5f, 3.5f, down), plate = (across > 0f ? Step(half + 5.5f, half - 4.5f, across) : Step(half + 2.6f, half - 2.4f, -across)) * Step(9f, 13f, side) * Step(41f, 36f, side);
+            h += 1.35f * plate + 0.75f * Bump(spine, 1.5f) * Step(0f, 0.15f, down) * Step(1f, 0.85f, down);
+            h -= (across > 0f ? 0.15f : 0.65f) * Bump(Mathf.Abs(across) - half - 3.5f, 2.4f) * Step(8f, 14f, side) * Step(44f, 36f, side);
             h += 0.9f * Bump(x - 66f, side - 37f, 3.6f, 3.6f); // the point of the shoulder
 
             // The hip: two bones that show, the hollow of the flank before them, and the line between.
@@ -120,14 +131,39 @@ namespace ShearSize.World
                 - 0.55f * Bump(along - 23.5f + 0.04f * across * across, 0.8f) + 0.7f * Bump(along - 28f, Mathf.Abs(across) - 2.6f, 1.8f, 1.6f));
         }
 
-        /// <summary>Which way the stubble lies in the broad tracks the comb left, -1 to 1: they run round the body, and along the legs.</summary>
-        public static float Track(float x, float z)
+        /// <summary>One crease in every `apart` metres of `u`, no two alike: each comes and goes along `v`. A sharp little valley with a soft roll beside it.</summary>
+        static float Creases(float u, float v, float apart, float salt)
         {
-            float at = OnLeg(x, z) ? (z - SheepShape.LeftHoof.y) / 1.7f + 40.5f : Mathf.Sqrt(x * x / 8100f + z * z / 3600f) * 60f / 2.6f;
-            at += 0.55f * Noise(x, z, 12f, 41f) + 0.16f * Noise(x, z, 3.5f, 43f);
-            float f = at - Mathf.Floor(at); int k = Mathf.FloorToInt(at);
-            float Lies(int n) => (n % 2 == 0 ? 1f : -1f) * (0.55f + 0.45f * Mathf.Repeat(n * 0.618f, 1f));
-            return f < 0.5f ? Mathf.Lerp(Lies(k - 1), Lies(k), Step(-0.22f, 0.22f, f)) : Mathf.Lerp(Lies(k), Lies(k + 1), Step(0.78f, 1.22f, f));
+            float at = u / apart + 0.40f * Noise(v, u, apart * 3f, salt); int k = Mathf.FloorToInt(at);
+            float off = (at - k - 0.5f - 0.36f * (Mathf.Repeat(k * 0.618f + salt, 1f) - 0.5f)) * apart;
+            float on = Step(-0.15f, 0.45f, Noise(v, k * 7.3f, 6f, salt + 3f)) * (0.6f + 0.6f * Mathf.Repeat(k * 0.414f + salt, 1f));
+            return on * (0.45f * Bump(off - 0.65f, 0.40f) - Bump(off, 0.23f));
+        }
+
+        /// <summary>The fine creases of loose skin, where it bends: round the neck, in the elbow, before the thigh, and faintly down the sides. Metres.</summary>
+        public static float Fine(float x, float z)
+        {
+            float side = Mathf.Abs(z), h = 0f, nz = z - 1f, lz = z - SheepShape.LeftHoof.y, r = x * x / 8100f + z * z / 3600f;
+            float neck = Step(64f, 69f, x) * Step(94f, 88f, x) * Step(25f, 16f, Mathf.Abs(nz));
+            if (neck > 0f) h += 0.19f * neck * Creases(x + 0.022f * nz * nz, nz, 1.9f, 3f);
+            float elbow = Step(57f, 62f, x) * Step(74f, 69f, x) * Step(9f, 6f, Mathf.Abs(lz));
+            if (elbow > 0f) h += 0.17f * elbow * Creases(0.05f * lz * lz - x, lz, 1.5f, 11f);
+            float knee = Bump(x - 80.6f, 1.6f) + Bump(x - 88f, 1.6f);
+            if (x > 74f && Mathf.Abs(lz) < 6f) h += 0.13f * knee * Creases(x - 0.05f * lz * lz, lz, 0.95f, 19f);
+            float right = ToLine(x, z, 58f, -31f, 68f, -34.5f, out _);
+            if (right < 9f) h += 0.17f * Step(9f, 5f, right) * Creases(x * 0.957f - z * 0.29f, z, 1.5f, 27f);
+            float ex = x + 57f, ez = side - 36f, round = Mathf.Sqrt(ex * ex + ez * ez) - 23f, thigh = Step(-2f, 10f, ex) * Bump(round - 1.5f, 3.6f);
+            if (thigh > 0.02f) h += 0.20f * thigh * Creases(round, ez, 1.8f, 35f);
+            float sides = Step(12f, 22f, side) * Step(0.98f, 0.85f, r) * Step(-62f, -45f, x) * Step(64f, 50f, x);
+            if (sides > 0f) h += 0.055f * sides * Creases(x + 0.004f * side * side, side * 0.6f, 2.7f, 43f);
+            return h;
+        }
+
+        /// <summary>How the colour of the skin is dappled, -1 (greyer) to 1 (pinker): soft blotches of some metres with smaller ones in them.</summary>
+        public static float Mottle(float x, float z)
+        {
+            float a = 0.55f * Noise(x, z, 7.5f, 51f) + 0.60f * Noise(x, z, 2.9f, 53f) + 0.38f * Noise(x, z, 1.15f, 57f);
+            return Mathf.Clamp(1.35f * a, -1f, 1f);
         }
     }
 }
