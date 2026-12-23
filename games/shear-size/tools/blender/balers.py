@@ -38,10 +38,10 @@ INSIDE = (0.085, 0.075, 0.06, 0.85)      # polished dark by wool grease
 HOSE = (0.06, 0.06, 0.058, 0.7)
 
 TIERS = {
-    2: dict(body="Baler2", ram="Baler2Ram", ram_rest=(0.0, 0.0, 1.50), ram_end=(0.0, 0.0, 0.72), budget=5000, ram_budget=400,
+    2: dict(body="Baler2", ram="Baler2Ram", ram_rest=(0.0, 0.0, 1.50), ram_end=(0.0, 0.0, 0.72), budget=5200, ram_budget=400,
             mouth=(0.0, 0.0, 1.63), out=(0.0, 0.46, 0.30)),
-    3: dict(body="Baler3", ram="Baler3Ram", ram_rest=(0.92, 0.0, 0.36), ram_end=(0.22, 0.0, 0.36), budget=10000, ram_budget=700,
-            mouth=(0.2, 0.05, 1.50), out=(-0.78, 0.0, 0.40)),
+    3: dict(body="Baler3", ram="Baler3Ram", ram_rest=(0.92, 0.0, 0.36), ram_end=(0.22, 0.0, 0.36), nearer=-0.42, budget=10000, ram_budget=700,
+            mouth=(0.2, 0.05, 1.50), out=(-0.56, 0.0, 0.40)), # nearer: added to every x of the body when written; the numbers here are without it
 }
 
 
@@ -173,15 +173,15 @@ def plate_label(k, c, N, U, w, h, colour=BRASS):
 HW, HD, Z0, Z1 = 0.39, 0.34, 0.22, 1.63      # the chamber: half width, half depth, floor, rim
 COL, HEAD = 0.54, 2.66                       # the columns' x, the crosshead's underside
 SHAFT = V((0.19, 0.0, 2.98))                 # the countershaft, along y
-CRANK = V((1.34, 0.12, 0.47))                # the engine's crankshaft, along y
+CRANK = V((0.98, 0.12, 1.74))                # the engine's crankshaft, along y: on a shelf, for there is wool on the ground behind
 BELT_Y = 0.50
 
 
 def screw_press():
     k = Kit(seed=212); k.place(); rnd = k.rng
     # Skids: two channels on the grass, three sleepers across them.
-    for s in (-1, 1): extrude(k, (-0.66, s * 0.37, 0.0), (1.86, s * 0.37, 0.0), [(a, b) for a, b in chan(0.075, 0.12, 0.010)], (0, 0, 1), nl=5, col=lambda p, i: paint(p, None, 0.15, 0.0, 1.0))
-    for x in (-0.56, 0.0, 0.56, 1.08): slab(k, (x, 0, 0.15), (0.10, 0.90, 0.06), None, 0.1, foot=0.6)
+    for s in (-1, 1): extrude(k, (-0.66, s * 0.37, 0.0), (0.70, s * 0.37, 0.0), [(a, b) for a, b in chan(0.075, 0.12, 0.010)], (0, 0, 1), nl=5, col=lambda p, i: paint(p, None, 0.15, 0.0, 1.0))
+    for x in (-0.56, 0.0, 0.56): slab(k, (x, 0, 0.15), (0.10, 0.90, 0.06), None, 0.1, foot=0.6)
     # The chamber: four sheets riveted to angle posts, flared at the rim; dark inside.
     flare = 0.075
     def wall(a, b, n):
@@ -255,16 +255,22 @@ def screw_press():
     slab(k, (SHAFT.x, 0.33, HEAD + 0.21), (0.10, 0.05, 0.22), GREEN, 0.05); slab(k, (SHAFT.x + 0.0, 0.215, HEAD + 0.23), (0.07, 0.20, 0.012), GREEN, 0.05)
     wheel(k, (SHAFT.x, BELT_Y, SHAFT.z), (0, 1, 0), 0.27, 0.085, None, 0.0, 6, 0.03, 0.05, 14)
     wheel(k, (SHAFT.x, BELT_Y - 0.10, SHAFT.z), (0, 1, 0), 0.27, 0.085, None, 0.05, 4, 0.03, 0.05, 12)      # the loose pulley beside it
-    lever = [(COL + 0.075, 0.09, 1.30), (COL + 0.075, 0.09, 2.45), (COL - 0.02, 0.30, 2.74), (SHAFT.x + 0.14, BELT_Y - 0.05, SHAFT.z - 0.30)]
+    lever = [(-COL - 0.075, 0.09, 1.30), (-COL - 0.075, 0.09, 2.45), (-COL + 0.02, 0.30, 2.74), (SHAFT.x - 0.14, BELT_Y - 0.05, SHAFT.z - 0.30)]
     rod(k, lever, 0.010, 0.3, 5)
     for dy in (-0.062, 0.062): rod(k, [V(lever[3]) + V((0, dy, 0)), V(lever[3]) + V((0.0, dy, 0.10))], 0.008, 0.3, 4)    # the belt fork
     rod(k, [V(lever[3]) + V((0, -0.062, 0)), V(lever[3]) + V((0, 0.062, 0))], 0.008, 0.3, 4)
-    turned(k, (COL + 0.075, 0.09, 1.20), (COL + 0.075, 0.09, 1.32), [(0.0, 0), (0.020, 0.2), (0.022, 0.6), (0.012, 1)], 6, col=lambda i, j: tint(BLACK, 1.2))
-    for z in (1.60, 2.30): slab(k, (COL + 0.07, 0.085, z), (0.03, 0.045, 0.03), None, 0.0)
+    turned(k, (-COL - 0.075, 0.09, 1.20), (-COL - 0.075, 0.09, 1.32), [(0.0, 0), (0.020, 0.2), (0.022, 0.6), (0.012, 1)], 6, col=lambda i, j: tint(BLACK, 1.2))
+    for z in (1.60, 2.30): slab(k, (-COL - 0.07, 0.085, z), (0.03, 0.045, 0.03), None, 0.0)
     # The engine: crankcase, cylinder and water hopper in one green lump, two flywheels,
-    # the tank on a bracket, a silencer pot, all on two oak bearers across the skids.
-    for x in (CRANK.x - 0.15, CRANK.x + 0.15): stick(k, (x, -0.46, 0.16), (x, 0.46, 0.16), 0.09, 0.08, 0.0, foot=0.4, nl=3)
-    e = V((CRANK.x, CRANK.y, 0.20))
+    # the tank on a bracket, a silencer pot, all on two oak bearers on a braced steel shelf.
+    sh = CRANK.z - 0.35
+    for x in (CRANK.x - 0.15, CRANK.x + 0.15): stick(k, (x, -0.24, sh + 0.04), (x, 0.44, sh + 0.04), 0.09, 0.08, 0.0, foot=0.0, nl=3)
+    for y in (-0.16, 0.36):
+        extrude(k, (COL - 0.02, y, sh - 0.05), (CRANK.x + 0.26, y, sh - 0.05), chan(0.09, 0.05, 0.009), (0, 0, 1), nl=3, base=GREEN, amount=0.05)
+        rod(k, [(COL + 0.03, y, sh - 0.62), (CRANK.x + 0.20, y, sh - 0.06)], 0.022, 0.2, 6)
+        bolt(k, (COL + 0.05, y, sh - 0.02), (0, -1 if y < 0 else 1, 0), 0.014, 0.0, 0.4)
+    slab(k, (COL + 0.02, 0.10, sh - 0.05), (0.05, 0.60, 0.09), GREEN, 0.05); slab(k, (COL + 0.02, 0.10, sh - 0.62), (0.05, 0.60, 0.07), GREEN, 0.05)
+    e = V((CRANK.x, CRANK.y, sh + 0.08))
     cast(k, e, (0.40, 0.30, 0.10), 0.02, ENGINE, 0.05)
     cast(k, e + V((0, 0, 0.10)), (0.32, 0.25, 0.34), 0.05, ENGINE, 0.0)
     cast(k, e + V((0, 0, 0.44)), (0.23, 0.22, 0.24), 0.03, ENGINE, 0.0)
@@ -312,9 +318,9 @@ def screw_ram():
 
 # ---- tier 3: the horizontal hydraulic baler -----------------------------------------------------------
 YW, FL, TOP = 0.69, 0.36, 1.10               # the chamber: half width outside, floor, top of the walls
-X0, XH, XG, XE = -0.50, 0.87, 1.95, 3.20     # the door end, the end of the hopper's throat, the cylinder's gland, the skids' end
+X0, XH, XG, XE = -0.50, 0.87, 1.06, 1.15     # the door end, the end of the hopper's throat, the bulkhead, the skids' end
 RIM_B, RIM_F = 1.50, 1.86                    # the hopper's rim, behind (under the belt) and in front
-ROD_Z = 0.74
+ROD_Z, ROD_Y = 0.62, 0.90                    # the two cylinders, one along each side: behind it there is wool to be shorn, no room for one
 
 
 def hydraulic():
@@ -322,7 +328,7 @@ def hydraulic():
     foot = 0.5
     # Skids and cross-members.
     for s in (-1, 1): extrude(k, (X0 - 0.02, s * 0.56, 0.0), (XE, s * 0.56, 0.0), chan(0.09, 0.16 if s > 0 else 0.16, 0.012), (0, 0, 1), nl=8, col=lambda p, i: paint(p, BLUE, 0.12, 0.0, 1.0))
-    for x in (-0.40, 0.20, 0.80, 1.40, 2.00, 2.60, 3.12): slab(k, (x, 0, 0.215), (0.10, 1.30, 0.11), BLUE, 0.05, foot=0.4)
+    for x in (-0.40, 0.08, 0.56, 1.04): slab(k, (x, 0, 0.215), (0.10, 1.30, 0.11), BLUE, 0.05, foot=0.4)
     # The chamber and the ram's guide: two plate walls with a square tube along top and
     # bottom, upright ribs between, slots for the ties; dark and polished inside.
     def tone(p, c):
@@ -343,8 +349,11 @@ def hydraulic():
         x = X0 + 0.20
         while x < XG - 0.05:
             top = TOP if x < XH else 0.80
-            slab(k, (x, y + s * 0.045, (0.345 + top - 0.045) / 2), (0.014, 0.085, top - 0.39), BLUE, A + 0.08)
+            for a, b in ((0.345, ROD_Z - 0.07), (ROD_Z + 0.07, top - 0.045)): slab(k, (x, y + s * 0.045, (a + b) / 2), (0.014, 0.085, b - a), BLUE, A + 0.08)
             x += 0.2283
+        P = [V((x, y + s * 0.002, z)) for x, z in ((0.26, ROD_Z - 0.055), (1.05, ROD_Z - 0.055), (1.05, ROD_Z + 0.055), (0.26, ROD_Z + 0.055))]
+        k.add(P, [(0, 1, 2, 3) if s < 0 else (3, 2, 1, 0)], tint(INSIDE, 0.3), False)      # the slot the ram's ears run in
+        for z in (ROD_Z - 0.062, ROD_Z + 0.062): slab(k, (0.655, y + s * 0.010, z), (0.80, 0.02, 0.018), BLUE, A + 0.05)
         for q in range(4):                                     # the tie slots
             x = X0 + 0.155 + 0.2283 * q + 0.07
             P = [V((x - 0.012, y + s * 0.001, 0.42)), V((x + 0.012, y + s * 0.001, 0.42)), V((x + 0.012, y + s * 0.001, 1.0)), V((x - 0.012, y + s * 0.001, 1.0))]
@@ -392,22 +401,22 @@ def hydraulic():
         rod(k, [m + V((0, 0, -0.02)), lo], 0.012, 0.2, 4, caps=False)                   # a stay under each side
     for p in rimp: cyl(k, p + V((0, 0, -0.03)), p + V((0, 0, 0.03)), 0.028, 6, GREY, A)
     stripes(k, rimp[2] + V((-0.01, 0.024, -0.13)), rimp[3] - rimp[2] + V((0.02, 0, 0)), (0, 0, 0.10), 12)                     # along the backboard, facing the yard
-    # The cylinder: trunnion block, barrel with four tie rods between its heads, ports and hoses.
+    # The bulkhead at the back, and the two cylinders: barrel in two brackets, heads, the gland.
     cz = ROD_Z
-    slab(k, (XG + 0.04, 0, 0.60), (0.10, 2 * YW + 0.18, 0.62), BLUE, A)                 # the bulkhead it thrusts against
-    for s in (-1, 1): k.add([V((XG + 0.09, s * 0.45, 0.9)), V((XG + 0.09, s * 0.45, 0.32)), V((XG + 0.55, s * 0.45, 0.32))], [(0, 1, 2), (2, 1, 0)], [metal(V((XG, s, q)), BLUE, A) for q in range(3)], False)
-    heads = (XG + 0.09, XE - 0.16)
-    for x in heads: slab(k, (x + 0.04, 0, cz), (0.08, 0.40, 0.40), BLUE, A)
-    turned(k, (heads[0] + 0.08, 0, cz), (heads[1], 0, cz), [(0.155, 0), (0.155, 1)], 14, BLUE, A, True)
-    for sy in (-1, 1):
-        for sz in (-1, 1):
-            rod(k, [(heads[0] - 0.02, sy * 0.165, cz + sz * 0.165), (heads[1] + 0.10, sy * 0.165, cz + sz * 0.165)], 0.014, 0.1, 5)
-            for x in (heads[0] - 0.012, heads[1] + 0.092): bolt(k, (x, sy * 0.165, cz + sz * 0.165), (-1 if x < 2.5 else 1, 0, 0), 0.02, 0.0, 0.2)
-    turned(k, (XG - 0.02, 0, cz), (heads[0], 0, cz), [(0.07, 0), (0.09, 0.3), (0.09, 1)], 10, BLUE, A)                     # the gland
-    for x in (heads[1] + 0.04, 2.60): slab(k, (x, 0, 0.40), (0.10, 0.50, 0.28), BLUE, A)                                    # saddles
+    slab(k, (XG + 0.04, 0, 0.60), (0.08, 2 * YW + 0.18, 0.62), BLUE, A)
+    for y in (-0.40, 0.0, 0.40): slab(k, (XG + 0.085, y, 0.60), (0.012, 0.05, 0.58), BLUE, A + 0.05)
+    for s in (-1, 1):
+        y = s * ROD_Y
+        turned(k, (-0.46, y, cz), (0.20, y, cz), [(0.074, 0), (0.074, 1)], 12, BLUE, A, True)
+        for x0, x1, q in ((-0.50, -0.45, 0.088), (0.17, 0.23, 0.088), (0.23, 0.26, 0.055)): turned(k, (x0, y, cz), (x1, y, cz), [(0.0, 0), (q, 0), (q, 1), (0.0, 1)], 12, GREY if q < 0.08 else BLUE, A)
+        for x in (-0.36, 0.08):
+            slab(k, (x, s * (YW + 0.11), cz - 0.02), (0.05, 0.24, 0.06), BLUE, A)
+            for dz in (-0.092, 0.092): slab(k, (x, s * (YW + 0.17), cz + dz), (0.05, 0.26, 0.022), BLUE, A)
+            bolt(k, (x, s * (ROD_Y + 0.06), cz + 0.103), (0, 0, 1), 0.013, 0.0, 0.3)
+    pipe(k, bend([(-0.40, ROD_Y, cz - 0.07), (-0.40, ROD_Y, 0.20), (-0.40, -ROD_Y, 0.20), (-0.40, -ROD_Y, cz - 0.07)], 0.05, 2), 0.013, TIN, 4)        # across under it, for the far one
     # The power pack in front of the cylinder: oil tank, motor and pump on its lid, valve block
     # with a lever and a gauge, and two hoses over to the ports.
-    tx, ty = 2.52, 1.08
+    tx, ty = 0.52, 1.36
     cast(k, (tx, ty, 0.10), (1.00, 0.52, 0.52), 0.02, BLUE, A)
     for x in (tx - 0.42, tx + 0.42): slab(k, (x, ty, 0.05), (0.06, 0.56, 0.10), BLUE, 0.1, foot=0.6)
     turned(k, (tx - 0.36, ty - 0.265, 0.30), (tx - 0.36, ty - 0.285, 0.30), [(0.035, 0), (0.035, 1), (0.0, 1)], 8, BRASS)         # sight glass, toward the yard... and the filler
@@ -428,15 +437,15 @@ def hydraulic():
     pipe(k, [g, g + V((0, 0, 0.09))], 0.008, BRASS, 4)
     turned(k, g + V((0, 0.02, 0.14)), g + V((0, -0.02, 0.14)), [(0.0, 0), (0.05, 0), (0.05, 1), (0.044, 1)], 10, BLACK)
     turned(k, g + V((0, -0.0205, 0.14)), g + V((0, -0.021, 0.14)), [(0.044, 0), (0.0, 1)], 10, col=lambda i, j: (0.78, 0.76, 0.68, 0.3))
-    for q, (px, lift) in enumerate(((heads[0] + 0.04, 0.34), (heads[1] + 0.04, 0.42))):
-        port = V((px, 0.10, cz + 0.20))
-        turned(k, port, port + V((0, 0, 0.05)), disc(0.028), 6, None, -0.2)
-        a = vb + V((0.04 * (q * 2 - 1), 0.0, 0.16))
-        pipe(k, bend([a, a + V((0, 0, 0.16 + 0.05 * q)), V((a.x, 0.45, cz + lift)), V((port.x, 0.30, cz + lift + 0.08)), port + V((0, 0, 0.16)), port + V((0, 0, 0.05))], 0.10, 2), 0.019, HOSE, 5)
+    for q, px in enumerate((-0.40, 0.14)):
+        port = V((px, ROD_Y, cz + 0.07))
+        turned(k, port, port + V((0, 0, 0.05)), disc(0.024), 6, None, -0.2)
+        a = vb + V((0.04 * (q * 2 - 1), 0.0, 0.16)); lift = 0.20 + 0.06 * (1 - q)
+        pipe(k, bend([a, a + V((0, 0, lift)), V((port.x, port.y + 0.04, a.z + lift)), port + V((0, 0, 0.05))], 0.09, 2), 0.019, HOSE, 5)
     plate_label(k, (tx + 0.1, ty - 0.262, 0.42), (0, -1, 0), (1, 0, 0), 0.20, 0.10)
     streak(k, [V((tx - 0.55 + 0.22 * math.cos(t) * (1 + 0.3 * math.sin(3 * t)), ty - 0.34 + 0.16 * math.sin(t), 0.004)) for t in [2 * math.pi * q / 8 for q in range(8)]], (0.05, 0.045, 0.035, 0.25))   # oil on the ground
     # The control box on its post by the hopper, a conduit run from it to the motor.
-    bx = V((1.16, YW + 0.33, 0.0))
+    bx = V((-0.28, YW + 0.50, 0.0))
     extrude(k, bx + V((0, 0.05, 0.0)), bx + V((0, 0.05, 1.20)), rect(0.05, 0.05), (1, 0, 0), nl=3, col=lambda p, i: paint(p, BLUE, A, 0.0, 0.8))
     slab(k, bx + V((0, 0.05, 0.006)), (0.20, 0.20, 0.012), BLUE, 0.1, foot=0.8)
     cast(k, bx + V((0, 0.0, 1.05)), (0.32, 0.16, 0.44), 0.012, GREY, A)
@@ -450,15 +459,11 @@ def hydraulic():
     k.add([f + V((sx * 0.09, -0.001, 0.12 + sz * 0.07)) for sx, sz in ((1, 0), (-1, 0), (-1, 1), (1, 1))], [(0, 1, 2, 3)], (0.70, 0.68, 0.60, 0.5), False)   # the instruction card
     slab(k, f + V((0.12, -0.005, 0.10)), (0.025, 0.02, 0.10), BLACK)                    # isolator handle
     pipe(k, bend([bx + V((0.08, 0.02, 0.84)), bx + V((0.08, 0.02, 0.05)), V((tx - 0.1, bx.y + 0.02, 0.05)), V((tx + 0.02, ty - 0.30, 0.05)), V((tx + 0.02, ty - 0.30, 0.92)), V((tx + 0.02, ty - 0.13, 0.95))], 0.05, 2), 0.013, TIN, 4)
-    # A yellow guard rail along the ram's guide, on both sides, and its mesh shown as bars.
-    for s in (-1, 1):
-        y = s * (YW + 0.045)
-        hoop = bend([(XH + 0.16, y, 0.84), (XH + 0.16, y, 1.26), (XG - 0.02, y, 1.26), (XG - 0.02, y, 0.84)], 0.07, 2)
-        pipe(k, hoop, 0.019, YELLOW, 5)
-        pipe(k, [(XH + 0.16, y, 1.05), (XG - 0.02, y, 1.05)], 0.014, YELLOW, 4)
-        for x in (1.30, 1.60): pipe(k, [(x, y, 0.84), (x, y, 1.26)], 0.014, YELLOW, 4)
-    # Stiffeners round the hopper, bolts down the door frame, and the operator's step in
-    # front with its handrail.
+    # A yellow guard rail round the back, where the platen comes to.
+    pipe(k, bend([(XE - 0.03, -YW - 0.06, 0.30), (XE - 0.03, -YW - 0.06, 1.22), (XE - 0.03, YW + 0.06, 1.22), (XE - 0.03, YW + 0.06, 0.30)], 0.09, 2), 0.019, YELLOW, 5)
+    pipe(k, [(XE - 0.03, -YW - 0.06, 1.02), (XE - 0.03, YW + 0.06, 1.02)], 0.014, YELLOW, 4)
+    for y in (-0.38, 0.0, 0.38): pipe(k, [(XE - 0.03, y, 0.90), (XE - 0.03, y, 1.22)], 0.014, YELLOW, 4)
+    # Stiffeners round the hopper, bolts down the door frame.
     for i in range(4):
         a0, b0, a1, b1 = t0[i], t0[(i + 1) % 4], t1[i], t1[(i + 1) % 4]; v = 0.55
         pa, pb = a0.lerp(a1, v), b0.lerp(b1, v)
@@ -468,38 +473,15 @@ def hydraulic():
     for s in (-1, 1):
         for z in (0.35, 0.75, 1.15, 1.55, 1.95): bolt(k, (X0 - 0.128, s * (YW + 0.045), z), (-1, 0, 0), 0.016, 0.0, 0.3)
         for x in (X0 + 0.02, XH - 0.3, XH): bolt(k, (x, s * (YW + 0.045), TOP + 0.045), (0, 0, 1), 0.016, 0.0, 0.3)
-    px0, px1, py0, py1, pz = -0.30, 0.62, YW + 0.10, YW + 0.72, 0.46
-    quad(k, (px0, py0, pz), (px1 - px0, 0, 0), (0, py1 - py0, 0), 5, 3, None, foot=0.0, tone=lambda p, c: tint(c, 0.75 + 0.25 * ((int(p.x * 22) + int(p.y * 22)) % 2)))      # chequer plate
-    quad(k, (px0, py1, pz - 0.001), (px1 - px0, 0, 0), (0, py0 - py1, 0), 1, 1, None, foot=0.0, tone=lambda p, c: tint(c, 0.4))
-    for a, b2 in (((px0, py0), (px1, py0)), ((px1, py0), (px1, py1)), ((px1, py1), (px0, py1)), ((px0, py1), (px0, py0))):
-        extrude(k, (a[0], a[1], pz - 0.03), (b2[0], b2[1], pz - 0.03), rect(0.04, 0.06), (0, 0, 1), base=BLUE, amount=A, caps=False)
-    for x in (px0 + 0.03, px1 - 0.03): extrude(k, (x, py1 - 0.03, 0.0), (x, py1 - 0.03, pz - 0.06), rect(0.05, 0.05), (1, 0, 0), col=lambda p, i: paint(p, BLUE, A, 0.0, 0.8), caps=False)
-    slab(k, (px0 - 0.16, (py0 + py1) / 2 + 0.05, 0.23), (0.26, 0.46, 0.03), None, 0.0)                 # one step up
-    for yy in (py0 + 0.12, py1 - 0.08): slab(k, (px0 - 0.16, yy, 0.11), (0.04, 0.04, 0.22), BLUE, 0.05, foot=0.8)
-    rail = bend([(px0, py1 - 0.03, pz), (px0, py1 - 0.03, pz + 1.0), (px1, py1 - 0.03, pz + 1.0), (px1, py1 - 0.03, pz)], 0.08, 2)
-    pipe(k, rail, 0.019, YELLOW, 5); pipe(k, [(px0, py1 - 0.03, pz + 0.5), (px1, py1 - 0.03, pz + 0.5)], 0.014, YELLOW, 4)
     # A steel pipe run from the valve block along the skid to the door's cylinder.
     pipe(k, bend([(tx - 0.44, ty - 0.14, 0.70), (tx - 0.62, ty - 0.14, 0.70), (tx - 0.62, YW + 0.12, 0.24), (X0 + 0.10, YW + 0.12, 0.24), (X0 - 0.06, YW + 0.13, 0.30), (X0 - 0.06, YW + 0.13, 2.14), (X0 - 0.11, 0.0, 2.14), (X0 - 0.11, 0, 2.02)], 0.05, 2), 0.012, TIN, 4)
     # Warning plates: one on the door frame, one on the guard.
-    for c, N, U in (((X0 - 0.128, -YW - 0.045, 1.35), (-1, 0, 0), (0, -1, 0)), ((1.45, -YW - 0.066, 1.15), (0, -1, 0), (1, 0, 0))):
+    for c, N, U in (((X0 - 0.128, -YW - 0.045, 1.35), (-1, 0, 0), (0, -1, 0)), ((XE + 0.004, 0.25, 0.75), (1, 0, 0), (0, 1, 0))):
         plate_label(k, c, N, U, 0.11, 0.15, (0.72, 0.60, 0.16, 0.5))
-    # The roller chute from the door down to the dock.
-    c0, c1 = V((X0 - 0.13, 0, FL - 0.04)), V((-1.07, 0, 0.26))
-    for s in (-1, 1):
-        extrude(k, c0 + V((0, s * 0.60, -0.03)), c1 + V((0, s * 0.60, -0.03)), rect(0.03, 0.10), (0, 0, 1), base=YELLOW, amount=0.0)
-        slab(k, (-0.98, s * 0.60, 0.10), (0.05, 0.05, 0.22), BLUE, 0.1, foot=0.8)
-    for q in range(5):
-        p = c0.lerp(c1, (q + 0.5) / 5)
-        cyl(k, p + V((0, -0.585, 0)), p + V((0, 0.585, 0)), 0.038, 8, col=lambda i, j: mix(BRIGHT, rusty(V((j * 0.1, i, 0)), 0.3), 0.45 + 0.25 * ((j * 7) % 3 == 0)), ends=False)
-    # A reel of tie wire on a bracket on the belt's side, and the wool that gets everywhere.
-    rc = V((X0 + 0.55, -YW - 0.20, 0.58))
-    turned(k, rc + V((0, -0.05, 0)), rc + V((0, 0.05, 0)), [(0.05, 0), (0.24, 0), (0.24, 0.12), (0.17, 0.12), (0.19, 0.5), (0.17, 0.88), (0.24, 0.88), (0.24, 1), (0.05, 1)], 12,
-           col=lambda i, j: tint(BLACK, 1.3) if i in (0, 1, 2, 6, 7, 8) else mix(BRIGHT, rusty(V((i, j, 0)), 0.5), 0.5 + 0.2 * (j % 2)))
-    cyl(k, rc + V((0, -0.07, 0)), rc + V((0, 0.11, 0)), 0.02, 6)
-    slab(k, rc + V((0, 0.105, -0.12)), (0.05, 0.02, 0.30), BLUE, A)
+    # The wool that gets everywhere.
     tufts(k, [(rimp[0] + V((0.5, 0, 0)), (0, -0.4, -1), (0, -1, 0)), (rimp[1] + V((0, 0.5, 0)), (0.4, 0, -1), (1, 0, 0)), (rimp[3] + V((0.9, 0, -0.02)), (0, 0.3, -1), (0, 1, 0)), (rimp[3] + V((0, -0.8, 0)), (-0.4, 0, -1), (-1, 0, 0)),
               ((X0 - 0.10, 0.3, FL), (-0.6, 0.1, -1), (-1, 0, 0)), ((0.3, -YW - 0.09, TOP + 0.045), (0, -0.5, -1), (0, -1, 0))], 3)
-    for x, yy, r in ((-0.75, 0.80, 0.04), (0.55, -0.92, 0.035), (0.2, 0.95, 0.03)):
+    for x, yy, r in ((-0.45, 1.05, 0.04), (0.55, -1.02, 0.035), (0.0, 1.00, 0.03)):
         k.blob((x, yy, r * 0.5), (r * 1.5, r, r * 0.7), lambda p, j: tint(mix(WOOL, WOOL_GREASE, 0.35), 0.72 + 0.3 * ((p * 3 + j) % 3) / 2), sides=6, rings=3, lump=0.25, seed=x * 9)
     return k
 
@@ -511,23 +493,24 @@ def hydraulic_ram():
     """The ram carriage: origin on the chamber floor under the middle of the platen's face,
     which looks toward -x; the carriage and the piston rod run back toward +x."""
     k = Kit(seed=332); k.place(); A = -0.12
-    w, h, L = YW - 0.012, 0.69, 0.95
+    w, h, L = YW - 0.012, 0.69, 0.12
     # The platen: a thick plate with upright grooves for the tie needles.
     quad(k, (0, w, 0.004), (0, -2 * w, 0), (0, 0, h), 12, 3, None, foot=0.0, tone=lambda p, c: mix(tint(c, 0.75 if int((p.y + w) / (2 * w) * 12 + 0.5) % 3 == 1 else 1.0), INSIDE, 0.45))
     # The carriage: a box whose top plate shuts the hopper's throat as it goes forward.
-    quad(k, (0, -w, h), (L, 0, 0), (0, 2 * w, 0), 5, 4, YELLOW, amount=A, foot=0.0, tone=lambda p, c: mix(c, INSIDE, 0.35 * step(0.3, 0.8, n3(p.x * 2.0, p.y * 9.0, 5.0))))
-    stripes(k, (L - 0.01, -w, h + 0.0015), (0, 2 * w, 0), (-0.15, 0, 0), 10)
+    quad(k, (0, -w, h), (L, 0, 0), (0, 2 * w, 0), 2, 4, YELLOW, amount=A, foot=0.0, tone=lambda p, c: mix(c, INSIDE, 0.35 * step(0.3, 0.8, n3(p.x * 2.0, p.y * 9.0, 5.0))))
+    stripes(k, (L - 0.01, -w, h + 0.0015), (0, 2 * w, 0), (-0.10, 0, 0), 10)
     for s in (-1, 1):
         o, U = ((0, s * w, 0.004), (L, 0, 0)) if s < 0 else ((L, s * w, 0.004), (-L, 0, 0))
         quad(k, o, U, (0, 0, h), 4, 2, YELLOW, amount=A, foot=0.0)
     quad(k, (L, w, 0.004), (0, -2 * w, 0), (0, 0, h), 4, 2, YELLOW, amount=A, foot=0.0)
     for y in (-0.36, 0.0, 0.36): slab(k, (L + 0.006, y, h / 2), (0.012, 0.05, h - 0.06), YELLOW, A)
-    # The rod's eye on the back, and the rod itself, bright with a film of oil.
+    # An ear on either side, out through the guide's slot, and its piston rod, bright with a film of oil.
     cz = ROD_Z - TIERS[3]["ram_rest"][2]
-    cast(k, (L, 0, cz - 0.11), (0.14, 0.24, 0.22), 0.02, None, -0.2)
-    rodl = 1.12
     def col(i, j): return mix(tint(BRIGHT, 0.9 + 0.25 * n3(i * 3.1, j * 1.7, 2.0)), GREASE, 0.10 + 0.25 * (i == 0))
-    k.tube([(L + 0.06 + rodl * i / 4, 0, cz) for i in range(5)], 0.062, 10, col)
+    for s in (-1, 1):
+        cast(k, (0.09, s * (w + 0.12), cz - 0.045), (0.05, 0.28, 0.09), 0.01, YELLOW, A)
+        k.tube([(0.10 - 0.76 * i / 4, s * ROD_Y, cz) for i in range(5)], 0.034, 8, col)
+        turned(k, (0.112, s * ROD_Y, cz), (0.15, s * ROD_Y, cz), [(0.0, 0), (0.05, 0), (0.05, 1), (0.0, 1)], 6, None, -0.1)
     return k
 
 
@@ -543,6 +526,7 @@ def build(out, only=()):
         occlude(k, reach=0.30 if name == "Baler3" else 0.22)
         hidden(k, getattr(k, "walls", (0, 0)))
         k.P = [(p[0], p[1], p[2] - lift) for p in k.P]
+        if grounded: k.P = [(p[0] + spec.get("nearer", 0.0), p[1], p[2]) for p in k.P]
         k.C = [(*c[:3], clamp(c[3], 0.2, 1.0)) for c in k.C]
         nt = k.write(os.path.join(out, name + ".bytes"), "balers")
         lo, hi = ([round(f(p[a] for p in k.P), 3) for a in range(3)] for f in (min, max))

@@ -49,7 +49,7 @@ namespace ShearSize.Tests
         // What is owned at each stage of the camp, and the wool a second that comes in.
         static readonly (string name, int press, int truck, double wool)[] Stages =
         {
-            ("1-by-hand", 0, 0, 9), ("2-belt", 1, 1, 14), ("3-crane", 3, 3, 34), ("4-long-lorry", 6, 5, 110), ("5-three-layers", 10, 9, 700),
+            ("1-by-hand", 0, 0, 9), ("2-belt", 1, 1, 14), ("3-crane", 3, 3, 34), ("4-long-lorry", 6, 5, 110), ("5-semi", 10, 9, 700),
         };
         static readonly int[] StageNumbers = { 0, 1, 2, 3, 4 };
 
@@ -90,6 +90,40 @@ namespace ShearSize.Tests
             Assert.GreaterOrEqual(sold, 8); Assert.AreEqual(0, late, "no lorry was there"); Assert.AreEqual(0, empty, "left empty");
             Assert.Greater(close, 2.15f, "two lorries touched");
             Assert.AreEqual(press >= WoolLine.BeltAt, line.HasBelt); Assert.AreEqual(press >= WoolLine.CraneAt, line.HasCrane);
+        }
+
+        /// <summary>Bigger lorries and balers bought while the camp is at work: each comes soon, no sale finds the bay empty, nothing touches.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator BiggerOnesTakeOverAsTheyAreBought()
+        {
+            game.Player.Place(new Vector3(124.5f, 0f, 57.5f), 210f, -6f); Set(3, 3);
+            var line = game.Basket.Line; var s = game.State; int late = 0, sold = 0; float close = 99f; bool film = Pictures;
+            s.Sent += (bales, loose, pay) => { sold++; bool went = false; foreach (var l in line.Where()) went |= l.leaving && (l.nose - WoolYard.Tail[0]).magnitude < 14f; if (!went) { late++; Debug.Log($"[camp] nobody there for sale {sold}: " + All(line)); } };
+            IEnumerator Run(float seconds, System.Func<bool> until, string name)
+            {
+                float t = 0f; int n = 0;
+                for (; t < seconds && !until(); t += Time.deltaTime)
+                {
+                    s.Pile += 60 * Time.deltaTime; if (film && name != null) Look(Views[0].eye, Views[0].at); yield return null;
+                    var all = new List<(Vector2 a, Vector2 b)>(); foreach (var l in line.Where()) all.Add((l.tail, l.nose));
+                    for (int i = 0; i < all.Count; i++) for (int j = 0; j < i; j++) close = Mathf.Min(close, Gap(all[i], all[j]));
+                    if (film && name != null && n++ % 10 == 0 && n < 400) Shoot($"{name}-{n / 10:00}");
+                }
+                if (name != null) { Debug.Log($"[camp] {name}: there after {t:F1} s"); Assert.Less(t, seconds, name); }
+            }
+            yield return Run(16f, () => false, null);
+            Assert.AreEqual("LorrySmall", line.LorryHere); Assert.AreEqual(2, line.PressHere);
+            s.Levels["truck"] = WoolLine.LongAt; yield return Run(26f, () => line.LorryHere == "LorryLong", "long");
+            yield return Run(12f, () => false, null);
+            s.Levels["truck"] = WoolLine.SemiAt; yield return Run(26f, () => line.LorryHere == "SemiTractor", "semi");
+            yield return Run(12f, () => false, null);
+            line.Hidden = () => true; s.Levels["press"] = WoolLine.HydraulicAt; yield return Run(1f, () => false, null);
+            Assert.AreEqual(2, line.PressHere, "not behind the shop's back"); line.Hidden = null;
+            yield return Run(1f, () => line.PressHere == 3, "baler"); 
+            if (film) for (int k = 0; k < 24; k++) { Look(Views[2].eye, Views[2].at); Shoot($"after-{k:00}"); yield return Run(k < 12 ? 0.1f : 0.5f, () => false, null); }
+            else yield return Run(24f, () => false, null);
+            Debug.Log($"[camp] {sold} loads sold on the way, {late} with no lorry there, never closer than {close:F2} m");
+            Assert.AreEqual(0, late); Assert.Greater(close, 2.15f, "two lorries touched");
         }
 
         static string All(WoolLine line) { string s = ""; foreach (var l in line.Where()) s += $" [{(l.leaving ? "out" : "in")} nose {l.nose} tail {l.tail} bales {l.bales}]"; return s; }

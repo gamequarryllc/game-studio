@@ -54,7 +54,10 @@ first-person, realistic hands-on incremental for newer iPhones.
   `GameState.Tick` presses and pays every 8 s whether or not a bale is ready, and the show makes the
   lorry carry what was paid for. 8 s is too short for one lorry to go and come back, so there are
   two bays and up to three lorries on the farm. By level: press 1 the belt, press 3 the crane; truck 1
-  stake sides, 4 the long lorry, 8 a third layer of bales. `WoolLineProbe` checks each stage: a lorry
+  stake sides, 4 the long lorry, 8 the semi (only with the crane: there is no room to load one by hand). The press
+  itself has three looks (`WoolLine.PressLook`: wooden, 3 the steel screw press, 7 the hydraulic one). Models, axes and
+  pivots: `tools/blender/CAMP_JOURNEY.md`. New lorries come up the lane, a new press waits until the shop is shut.
+  `WoolLineProbe` checks each stage: a lorry
   is there for every payout, none touch, nothing stands on their road and the coins are the same.
 - Until the crane, two farmhands do the work (`farmhand.py`; copy `Farmhand.bytes` and `FarmhandRig.bytes` together).
   `Play/HandRig.cs` is the skeleton: a pose names the trunk, the two grips and the soles, and arms and legs find their
@@ -62,6 +65,9 @@ first-person, realistic hands-on incremental for newer iPhones.
   and `WoolLine.Loader` what he does. One forkful is two strokes of the ram, so change `RunPress` and `ForkTime` together.
   A lorry leaves every 8 s and the second bay is a road's width too far to carry to, so before the crane all lorries queue for
   one (`WoolYard.ByHand`) and take 3 or 4 bales (`RoomByHand`); with the belt the forker rests, with the crane the loader is gone.
+- Vibration (`Haptics.cs`): three hours of play must not be three hours of buzzing. `HapticBudget` lets one light
+  tick through as cutting starts, none while it goes on, a few per dump, and a firm tap for moments (`Haptics.Moment`).
+  Never call the native plugin from anywhere else.
 - The wool lorries are `lorry.py` (`LorrySmall`, `LorryLong`, their `...Stakes`, `LorryWheelF`,
   `LorryWheelR` and `Bale`) with `Lorry.shader`. Vertex alpha is what the
   surface is (paint, iron, chrome, rubber, glass, timber, hessian) and how worn, the normal's
