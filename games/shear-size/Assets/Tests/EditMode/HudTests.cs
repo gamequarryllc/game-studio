@@ -453,6 +453,20 @@ namespace ShearSize.Tests
         }
 
         [Test]
+        public void TheNextSheepButtonTakesTheShornBarsPlaceAndCanBeRead([Values] Model phone)
+        {
+            using var p = Of(phone);
+            var safe = p.Hud.transform.Find("Safe"); var bar = (RectTransform)safe.Find("Shorn"); var was = p.On(bar);
+            Assert.IsNull(p.Hud.OfferNext(false, null)); Assert.IsTrue(bar.gameObject.activeSelf);
+            int taps = 0; var next = p.Hud.OfferNext(true, () => taps++); p.Settle();
+            var at = p.On((RectTransform)next.transform); Assert.IsFalse(bar.gameObject.activeSelf); Assert.Less((at.min - was.min).magnitude + (at.max - was.max).magnitude, 0.5f, "in the same place");
+            foreach (var n in Fixed) if (n != "Shorn") Assert.IsFalse(at.Overlaps(p.On((RectTransform)safe.Find(n))), "on " + n);
+            foreach (var t in next.GetComponentsInChildren<Text>()) { Assert.AreEqual(t.text.Length, t.cachedTextGenerator.characterCountVisible, t.text + " can be read"); Assert.LessOrEqual(t.preferredWidth, at.width - 8f, t.text); }
+            next.onClick.Invoke(); Assert.AreEqual(1, taps);
+            p.Hud.OfferNext(false, null); Assert.IsFalse(next.gameObject.activeSelf); Assert.IsTrue(bar.gameObject.activeSelf, "back on the next sheep");
+        }
+
+        [Test]
         public void OnlyRobotsBoughtInPlayAreWaitedFor()
         {
             using var p = Of(Model.IPhone14);

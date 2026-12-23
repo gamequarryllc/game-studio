@@ -4,6 +4,7 @@ using System.IO;
 using NUnit.Framework;
 using ShearSize.Economy;
 using ShearSize.Play;
+using ShearSize.UI;
 using ShearSize.World;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -44,7 +45,7 @@ namespace ShearSize.Tests
         {
             Canvas.ForceUpdateCanvases(); world.Camera.Render();
             var was = RenderTexture.active; RenderTexture.active = rt;
-            var tex = new Texture2D(W, H, TextureFormat.RGB24, false); tex.ReadPixels(new Rect(0, 0, W, H), 0, 0); tex.Apply();
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false); tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); tex.Apply();
             RenderTexture.active = was; File.WriteAllBytes(Path.Combine(Dir, name + ".jpg"), tex.EncodeToJPG(88)); Object.Destroy(tex);
         }
 
@@ -106,8 +107,17 @@ namespace ShearSize.Tests
             Assert.IsTrue(game.Ending.Playing);
             for (int f = 1, n = 1; f < 600 && n <= 10; f++) { yield return null; if (f % 35 == 0) Picture($"29-ending-{n++}"); if (f >= 130 && f <= 240 && f % 10 == 0) Picture($"29-ending-drop-{f}"); }
             Assert.IsTrue(game.Ending.CardUp); Assert.IsTrue(game.Chutes.PutAway, "no chute sticks out of the sweater"); Picture("29-ending-card");
-            game.Ending.KeepLooking(); for (int i = 0; i < 45; i++) yield return null;
+            game.Ending.KeepLooking();
+            for (int i = 0; i < 45; i++) { yield return null; if (i < 3 || i == 8) Picture("29-ending-after-frame-" + i); }
             Picture("29-ending-after");
+            foreach (var (w, h, phone) in new[] { (1334, 750, "se"), (2532, 1170, "14") })
+            {
+                var other = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 }; var was = rt;
+                world.Camera.targetTexture = rt = other; world.Camera.ResetAspect();
+                if (phone == "14") Hud.SafeOverride = new Rect(47f / 844f, 21f / 390f, 1f - 94f / 844f, 1f - 21f / 390f); // its notch and home bar
+                for (int i = 0; i < 4; i++) yield return null;
+                Picture("29-ending-after-" + phone); Hud.SafeOverride = null; world.Camera.targetTexture = rt = was; world.Camera.ResetAspect(); other.Release(); Object.Destroy(other);
+            }
         }
 
         /// <summary>The worn sweater from all round, the far side above all, and what it costs to draw (ms on this machine, the median of turns with it and without).</summary>

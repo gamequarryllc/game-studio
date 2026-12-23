@@ -33,7 +33,7 @@ namespace ShearSize.UI
         public ShopScreen Shop { get; private set; }
         public SettingsScreen Settings { get; private set; }
 
-        RectTransform safe, popups, stick, stickKnob, marker, prompt, goalCard, bagPanel, banner;
+        RectTransform safe, shornPanel, popups, stick, stickKnob, marker, prompt, goalCard, bagPanel, banner;
         Text coins, shornText, shornPct, wholeText, wholeLabel, bagText, goalName, goalCost, goalAction, toolName, promptText, markerText, bannerText, badgeText;
         Image shornFill, wholeFill, bagFill, goalFill, goalBg, reticle, reticleShade, badge, markerArrow;
         RawImage goalIcon, toolIcon;
@@ -116,7 +116,7 @@ namespace ShearSize.UI
             coinPop = coinPill.gameObject.AddComponent<Style.Pop>();
 
             // The part being worked on ("LEFT FORELEG 34%") with its own fill, the whole sheep with its own under it.
-            var shorn = Style.Rect("Shorn", safe, tl, new Vector2(16 + 100, -60 - 28), new Vector2(200, 56));
+            var shorn = shornPanel = Style.Rect("Shorn", safe, tl, new Vector2(16 + 100, -60 - 28), new Vector2(200, 56));
             Style.PanelOn(shorn, Style.PanelFill, false);
             shornText = Style.Text("Label", shorn, 13, TextAnchor.MiddleLeft, tl, new Vector2(10 + 60, -11), new Vector2(120, 18), Style.Cream);
             shornText.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -233,6 +233,24 @@ namespace ShearSize.UI
             Shop = ShopScreen.Create(this);
             Settings = SettingsScreen.Create(this);
             FpsMeter.Create(this);
+        }
+
+        Button nextSheep;
+        /// <summary>The button for the next sheep once this one is done: it takes the place of the shorn bar, which has nothing left to say, so it covers no more of the picture.</summary>
+        public Button OfferNext(bool show, System.Action tap)
+        {
+            if (nextSheep == null)
+            {
+                if (!show) return null;
+                nextSheep = Style.Button("NextSheep", safe, new Vector2(0, 1), shornPanel.anchoredPosition, shornPanel.sizeDelta, "NEXT SHEEP", Style.Go, tap, 22);
+                var edge = Style.Stretch("Edge", nextSheep.transform).gameObject.AddComponent<Image>();
+                edge.sprite = Style.PanelEdge; edge.type = Image.Type.Sliced; edge.pixelsPerUnitMultiplier = 1f; edge.color = new Color(1, 1, 1, 0.55f); edge.raycastTarget = false;
+                ((RectTransform)nextSheep.transform.Find("Label")).anchoredPosition = new Vector2(0, 7);
+                Style.Text("Done", nextSheep.transform, 13, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0, 13), new Vector2(190, 18), Color.white).text = "THIS ONE IS 100% SHORN";
+            }
+            if (nextSheep.gameObject.activeSelf != show) nextSheep.gameObject.SetActive(show);
+            if (shornPanel.gameObject.activeSelf == show) shornPanel.gameObject.SetActive(!show);
+            return nextSheep;
         }
 
         void Update() => Refresh();
