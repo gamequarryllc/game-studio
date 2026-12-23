@@ -26,9 +26,11 @@ namespace ShearSize.Play
         public const int BeltAt = 1, CraneAt = 3, HydraulicAt = 7, LongAt = 4, SemiAt = 8, DockMax = 12;
         /// <summary>Bales a full lorry carries, for a level of "Bigger truck".</summary>
         public static int Room(int level) => level >= SemiAt ? 16 : level >= LongAt ? 10 : level >= 1 ? 6 : 3;
-        /// <summary>Before the crane: a lorry leaves every eight seconds, and one man can't haul out and throw on more than this.</summary>
-        public const int RoomByHand = 2;
-        int RoomNow => State.Level("press") >= CraneAt ? Room(State.Level("truck")) : RoomByHand;
+        /// <summary>Before the crane: a lorry leaves every eight seconds, and one man can't haul out and throw on more than this. The rest of its load it brings along, from a first stop up the lane.</summary>
+        public const int ByOneMan = 2;
+        /// <summary>The same before the crane, when there is no semi yet: a long lorry's load is the most.</summary>
+        public static int RoomByHand(int level) => Mathf.Min(Room(level), Room(LongAt));
+        int RoomNow { get { int level = State.Level("truck"); return State.Level("press") >= CraneAt ? Room(level) : RoomByHand(level); } }
         /// <summary>The lorry the farm runs now. A semi has no room to be loaded by hand, so it comes with the crane.</summary>
         Build BuildNow { get { int level = State.Level("truck"); return level >= SemiAt && State.Level("press") >= CraneAt ? Semi : level >= LongAt ? Long : Small; } }
         /// <summary>1 the wooden hand press, 2 the steel screw press, 3 the hydraulic baler.</summary>
@@ -57,7 +59,9 @@ namespace ShearSize.Play
         {
             public Transform Root, Bed; public readonly List<Transform> Wheels = new List<Transform>(); // the front two first
             public Build Of; public int Room, Bay; public float S, Speed, Rolled; public bool Leaving, Parked;
-            public readonly List<Bale> Load = new List<Bale>(); public Transform Loose; public float LooseTo;
+            public readonly List<Bale> Load = new List<Bale>(); public Transform Loose;
+            public int Aboard; // bales it came with, part of its own model
+            public int Count => Aboard + Load.Count; public float LooseTo;
             public Vector2 Tail; // a metre in from it
             public Solids.Mover Solid, Behind; public bool New; public float Puffs, Tooted = -9f, Sway;
         }
@@ -135,10 +139,10 @@ namespace ShearSize.Play
                 var l = Come(hand ? WoolYard.ByHand : i % 2);
                 l.S = hand ? i == 0 ? first.Stop : i == 1 ? first.Stop - Queue : first.Hold - 60f : i == 0 ? WoolYard.Routes[0].Stop : i == 1 ? WoolYard.Routes[1].Hold : WoolYard.Routes[0].Hold - 60f; Stand(l, 0f);
             }
-            // The first load leaves before a new camp can have a bale ready: that lorry has one on it when it is first seen.
-            if (hand) Load(lorries[0], NewBale(), 0f, 0);
+            // The first load leaves before a new camp can have a bale ready: that lorry is full when it is first seen.
+            if (hand) while (lorries[0].Count < lorries[0].Room) Load(lorries[0], NewBale(), 0f, 0);
             called = false;
-            made = Mathf.Min(hand ? 1 : DockMax, Mathf.FloorToInt((float)(State.Pressed / Unit)));
+            made = Mathf.Min(hand ? 1 : DockMax, Mathf.FloorToInt((float)(State.Pressed / (hand ? HandUnit : Unit))));
             for (; made >= 1f; made--) if (hand) InThePress(NewBale()); else Settle(NewBale(), dock.Count);
             press0 = -1;
         }
@@ -286,6 +290,8 @@ namespace ShearSize.Play
 
         /// <summary>Wool in one bale as drawn: a full lorry is always Room bales.</summary>
         double Unit => State.TruckLoad / RoomNow;
+        /// <summary>Wool in one bale that the loader hauls out: with the press at work there are always his two for each lorry, also when the lorries are far too big for the press.</summary>
+        double HandUnit => System.Math.Min(Unit, State.PressRate * GameState.TruckEvery / (ByOneMan * 1.2));
         float made, thump, beltAt;
         const float RamTop = 2.66f;
         float swell, heapNow;
@@ -300,7 +306,7 @@ namespace ShearSize.Play
             bool busy = State.Pile > 0.5 || pressed > 0.0;
             RunPress(busy, dt); if (belt != null) RunBelt(busy, dt); Forking(busy, dt);
             bool hand = crane == null;
-            made = Mathf.Min(hand ? 2 : DockMax, made + (float)(pressed / Unit));
+            made = Mathf.Min(hand ? 2 : DockMax, made + (float)(pressed / (hand ? HandUnit : Unit)));
             while (made >= 1f)
             {
                 if (hand && dock.Count > 0) break; // it stays wool in the press until he has taken the last one out
@@ -482,7 +488,8 @@ namespace ShearSize.Play
         {
             var of = BuildNow; int level = State.Level("truck");
             var l = new Lorry { Bay = bay, Room = RoomNow, Of = of };
-            l.Root = l.Bed = Part("Lorry", Model(of.Body), lorryPaint, transform);
+            if (bay == WoolYard.ByHand) l.Aboard = Mathf.Max(0, l.Room - ByOneMan);
+            l.Root = l.Bed = Part("Lorry", WithBales(of, l.Aboard), lorryPaint, transform);
             if (of.Cab != Vector3.zero) { block.Clear(); block.SetVector("_Cab", of.Cab); l.Root.GetComponent<MeshRenderer>().SetPropertyBlock(block); }
             if (level >= 1 && of.Stakes != null) Part("Stakes", Model(of.Stakes), lorryPaint, l.Root);
             if (of.Trailer != null) { l.Bed = Part("Trailer", Model(of.Trailer), lorryPaint, l.Root); l.Bed.localPosition = new Vector3(of.Pin, 0f, 0f); }
@@ -502,6 +509,24 @@ namespace ShearSize.Play
             Solids.Movers.Add(l.Solid);
             if (of.Trailer != null) { l.Behind = new Solids.Mover { Radius = 1.12f }; Solids.Movers.Add(l.Behind); }
             return l;
+        }
+
+        /// <summary>A lorry with bales on it already, as one mesh: they cost no draw call and no shadow of their own.</summary>
+        Mesh WithBales(Build of, int n)
+        {
+            var body = Model(of.Body); if (n == 0) return body;
+            string name = of.Body + "+" + n; if (meshes.TryGetValue(name, out var m) && m != null) return m;
+            var bale = Model("Bale"); var v = new List<Vector3>(body.vertices); var nn = new List<Vector3>(body.normals); var c = new List<Color32>(body.colors32); var t = new List<int>(body.triangles);
+            var bv = bale.vertices; var bn = bale.normals; var bc = bale.colors32; var bt = bale.triangles;
+            for (int k = 0; k < n; k++)
+            {
+                // By hand and not with CombineMeshes: a normal's length is how shaded the point is.
+                int o = v.Count; var at = Slot(of, k); var turn = Turned(k);
+                for (int i = 0; i < bv.Length; i++) { v.Add(at + turn * bv[i]); nn.Add(turn * bn[i]); }
+                c.AddRange(bc); foreach (int i in bt) t.Add(o + i);
+            }
+            m = new Mesh { name = name, indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+            m.SetVertices(v); m.SetNormals(nn); m.SetColors(c); m.SetTriangles(t, 0); m.RecalculateBounds(); return meshes[name] = m;
         }
 
         /// <summary>The lorry being loaded: of those standing in a bay, the one that has stood there longest.</summary>
@@ -630,16 +655,13 @@ namespace ShearSize.Play
         }
 
         /// <summary>The place of a lorry's k-th bale, in the lorry's own axes.</summary>
-        static Vector3 Slot(Lorry l, int k)
-        {
-            int row = Row(l);
-            return new Vector3(l.Of.FirstBale - k % row * Pitch, l.Of.Floor + k / row * High, 0.03f * ((k * 5) % 3 - 1));
-        }
+        static Vector3 Slot(Build of, int k) => new Vector3(of.FirstBale - k % of.Row * Pitch, of.Floor + k / of.Row * High, 0.03f * ((k * 5) % 3 - 1));
+        static Quaternion Turned(int k) => Quaternion.Euler(0f, (k * 53 % 7 - 3) * 0.9f, 0f);
 
         void Load(Lorry l, Bale b, float takes, int way)
         {
-            int k = l.Load.Count; l.Load.Add(b);
-            Send(b, l.Bed, Slot(l, k), Quaternion.Euler(0f, (k * 53 % 7 - 3) * 0.9f, 0f), takes, way);
+            int k = l.Count; l.Load.Add(b);
+            Send(b, l.Bed, Slot(l.Of, k), Turned(k), takes, way);
         }
 
         /// <summary>The payout: what it paid for is on the lorry, and the lorry goes.</summary>
@@ -651,14 +673,14 @@ namespace ShearSize.Play
             Coins(at, pay);
             if (l == null) return;
             // Bales already sold but still on the dock hop on at the last moment.
-            if (crane == null && l.Load.Count == 0 && bales > Unit * 0.5) Hurry(l);
+            if (crane == null && l.Count < l.Room) Hurry(l);
             int stay = crane == null ? DockMax : Mathf.Min(DockMax, Mathf.FloorToInt((float)(State.Pressed / Unit)));
             if (lift == Lift.Over || lift == Lift.Down) Drop(l);
-            while (dock.Count > stay && l.Load.Count < l.Room) { var b = dock[dock.Count - 1]; dock.RemoveAt(dock.Count - 1); Load(l, b, 0.35f, 0); }
+            while (dock.Count > stay && l.Count < l.Room) { var b = dock[dock.Count - 1]; dock.RemoveAt(dock.Count - 1); Load(l, b, 0.35f, 0); }
             float share = (float)(loose / State.TruckLoad);
             if (share > 0.01f && crane != null) // by hand there is nobody to throw it on
             {
-                int row = Row(l), layers = (l.Load.Count + row - 1) / row;
+                int row = Row(l), layers = (l.Count + row - 1) / row;
                 l.Loose.gameObject.SetActive(true); l.Loose.localScale = Vector3.one * 0.05f; l.LooseTo = Mathf.Lerp(0.6f, 1.35f, share / (float)GameState.LooseShare);
                 l.Loose.localPosition = new Vector3(l.Of.FirstBale - Pitch * (row - 1) * 0.5f, l.Of.Floor + layers * High + 0.12f, 0f);
             }
@@ -745,7 +767,7 @@ namespace ShearSize.Play
         enum Job { Wait, Fetch, Haul, Lift, Ready, Walk, Toss, Back }
         Job job; float jobAge; Bale held; Lorry onto; Vector3 heldFrom; Quaternion heldTurn; Vector2 end; float raised;
         static readonly float ReadyFaces = Farmhand.Bearing(WoolYard.Fore), IdleFaces = 20f, ToDoor = Farmhand.Bearing(-WoolYard.Travel);
-        const float LiftTakes = 0.38f, TossTakes = 0.48f, LetsGo = 0.34f, InTheAir = 0.42f, Trot = 2.0f, Hauling = 1.7f, Ears = 0.34f;
+        const float LiftTakes = 0.38f, TossTakes = 0.48f, LetsGo = 0.34f, InTheAir = 0.42f, Trot = 2.25f, Hauling = 1.9f, Ears = 0.34f;
         const float BaleLong = 1.32f, Squeezed = 0.40f, Sill = 0.36f; // a bale, how much of that it is while still in the press, and how high it lies there, on the sill of the door; he has it by the ears, that far up its end
 
         /// <summary>Pressed, and not to be seen until he hauls it out.</summary>
@@ -768,7 +790,7 @@ namespace ShearSize.Play
         {
             jobAge += dt; var l = Loading; float toBed = Farmhand.Bearing(WoolYard.Tail[WoolYard.ByHand] + WoolYard.Fore * 0.46f - WoolYard.Toss);
             if (onto != null && onto.Root == null) onto = null;
-            float left = GameState.TruckEvery - State.TruckTimer; bool room = l != null && l.Load.Count < l.Room;
+            float left = GameState.TruckEvery - State.TruckTimer; bool room = l != null && l.Count < l.Room;
             var tail = WoolYard.Tail[WoolYard.ByHand]; loader.ToLorry = Farmhand.Bearing(tail + WoolYard.Fore * 1.5f - loader.At); loader.ToPress = Farmhand.Bearing(WoolYard.Press - loader.At);
             switch (job)
             {
@@ -816,12 +838,12 @@ namespace ShearSize.Play
                 {
                     bool there = loader.Go(WoolYard.Toss, toBed, Trot, dt); HoldBale(Farmhand.Carried, -5f, dt, 1f);
                     if (onto == null || onto.Leaving) { Take(Job.Ready); break; } // gone without it: the next one, then
-                    if (there && onto.Parked && !onto.Leaving && onto.Load.Count < onto.Room && left > LetsGo + 0.05f) { Take(Job.Toss); break; }
+                    if (there && onto.Parked && !onto.Leaving && onto.Count < onto.Room && left > LetsGo + 0.05f) { Take(Job.Toss); break; }
                     break;
                 }
                 case Job.Toss:
                 {
-                    loader.Go(WoolYard.Toss, toBed, 1f, dt); float t = jobAge; int layer = onto.Load.Count / Row(onto); float high = layer > 0 ? 0.42f : 0f;
+                    loader.Go(WoolYard.Toss, toBed, 1f, dt); float t = jobAge; int layer = onto.Count / Row(onto); float high = layer > 0 ? 0.42f : 0f;
                     if (held != null)
                     {
                         // A dip, then all of him behind it.
@@ -843,8 +865,8 @@ namespace ShearSize.Play
         /// <summary>Out of his hands and onto the tail of the bed.</summary>
         void Throw(Lorry l)
         {
-            var b = held; held = null; int layer = l.Load.Count / Row(l); l.Load.Add(b); b.Hop = 0.16f + 0.1f * layer;
-            Send(b, l.Bed, new Vector3(l.Of.FirstBale - (Row(l) - 1) * Pitch, l.Of.Floor + layer * High, 0.02f * (l.Load.Count % 3 - 1)), Quaternion.Euler(0f, 180f + (l.Load.Count * 53 % 7 - 3) * 0.9f, 0f), InTheAir, 1);
+            var b = held; held = null; int layer = l.Count / Row(l); l.Load.Add(b); b.Hop = 0.16f + 0.1f * layer;
+            Send(b, l.Bed, new Vector3(l.Of.FirstBale - (Row(l) - 1) * Pitch, l.Of.Floor + layer * High, 0.02f * (l.Count % 3 - 1)), Quaternion.Euler(0f, 180f + (l.Count * 53 % 7 - 3) * 0.9f, 0f), InTheAir, 1);
         }
 
         /// <summary>The bale follows his hands by its near end; the far end stays in the press until it is all out, then drags after.</summary>
@@ -877,17 +899,17 @@ namespace ShearSize.Play
             if (l.Bay != WoolYard.ByHand) return; int row = Row(l);
             for (int k = l.Load.Count - 2; k >= 0; k--)
             {
-                if (k / row != (k + 1) / row) continue;
+                if ((l.Aboard + k) / row != (l.Aboard + k + 1) / row) continue;
                 Vector3 p = l.Load[k].T.localPosition, q = l.Load[k + 1].T.localPosition;
                 if (q.x + Pitch > p.x && q.y < p.y + High * 0.7f) { p.x = q.x + Pitch; l.Load[k].T.localPosition = p; }
             }
         }
 
-        /// <summary>The lorry is off and has nothing on it: if he is behind it with a bale, he flings it on after.</summary>
+        /// <summary>The lorry is off and is short of a bale: if he is behind it with a bale, he flings it on after.</summary>
         void Hurry(Lorry l)
         {
             if (held == null || job != Job.Ready && job != Job.Walk && job != Job.Toss || (loader.At - WoolYard.Toss).magnitude > 1f) return;
-            Throw(l); onto = l; loader.Ease(0.2f); Take(Job.Toss); jobAge = LetsGo;
+            Flung++; Throw(l); onto = l; loader.Ease(0.2f); Take(Job.Toss); jobAge = LetsGo;
         }
 
         /// <summary>The crane is up: it takes the dock over, and the loader goes home.</summary>
@@ -895,7 +917,7 @@ namespace ShearSize.Play
         {
             loader.Shown = false; if (held != null) { dock.Add(held); held = null; } foreach (var b in dock) b.T.localScale = Vector3.one; Take(Job.Wait);
             for (int k = 0; k < dock.Count; k++) Send(dock[k], dockT, DockSpot(k), Quaternion.Euler(0f, (k * 37 % 7 - 3) * 1.6f, 0f), 0.6f, 0);
-            foreach (var l in lorries) { l.Room = Mathf.Min(Room(State.Level("truck")), l.Of.Row * 3); for (int k = 0; k < l.Load.Count; k++) Send(l.Load[k], l.Bed, Slot(l, k), l.Load[k].T.localRotation, 0.6f, 0); if (!l.Parked && !l.Leaving && l.S < WoolYard.Routes[0].Hold) l.Bay = 0; }
+            foreach (var l in lorries) { l.Room = Mathf.Min(Room(State.Level("truck")), l.Of.Row * 3); for (int k = 0; k < l.Load.Count; k++) Send(l.Load[k], l.Bed, Slot(l.Of, l.Aboard + k), l.Load[k].T.localRotation, 0.6f, 0); if (!l.Parked && !l.Leaving && l.S < WoolYard.Routes[0].Hold) l.Bay = 0; }
         }
 
         enum Lift { Rest, Reach, Up, Over, Down }
@@ -942,8 +964,8 @@ namespace ShearSize.Play
                 case Lift.Rest:
                 {
                     Go(dockT.position, ground * 0f + 2.6f, quick, dt);
-                    if (l == null || dock.Count == 0 || l.Load.Count >= l.Room) break;
-                    int waiting = Mathf.Min(4, l.Room - l.Load.Count);
+                    if (l == null || dock.Count == 0 || l.Count >= l.Room) break;
+                    int waiting = Mathf.Min(4, l.Room - l.Count);
                     // Not for a single bale, unless the lorry is about to go.
                     int stand = OnTheDock();
                     if (stand == 0 || stand < Mathf.Min(waiting, room >= 10 ? 4 : 2) && State.TruckTimer < GameState.TruckEvery - 3.2f) break;
@@ -952,7 +974,7 @@ namespace ShearSize.Play
                 }
                 case Lift.Reach:
                 {
-                    int n = Mathf.Min(4, Mathf.Min(OnTheDock(), l != null ? l.Room - l.Load.Count : 0));
+                    int n = Mathf.Min(4, Mathf.Min(OnTheDock(), l != null ? l.Room - l.Count : 0));
                     if (n == 0) { lift = Lift.Rest; break; }
                     float top = 0.16f + ((OnTheDock() - 1) / 3 + 1) * High;
                     if (!Go(dockT.position, top + Hang, quick, dt)) break;
@@ -976,7 +998,7 @@ namespace ShearSize.Play
                 {
                     if (lifting == null || !lifting.Parked) { if (l == null) { Go(dockT.position, RopeTop - 0.25f, quick, dt); break; } lifting = l; lift = Lift.Over; }
                     var bed = lifting.Bed.TransformPoint(new Vector3(lifting.Of.FirstBale - Pitch * (Row(lifting) - 1) * 0.5f, 0f, 0f));
-                    float need = lifting.Of.Floor + High * (lifting.Load.Count / Row(lifting)) + Hang + High * (slung.Count > 2 ? 2 : 1) + 0.15f;
+                    float need = lifting.Of.Floor + High * (lifting.Count / Row(lifting)) + Hang + High * (slung.Count > 2 ? 2 : 1) + 0.15f;
                     if (lift == Lift.Over) { if (Go(bed, RopeTop - 0.25f, quick, dt)) lift = Lift.Down; break; }
                     if (Go(bed, Mathf.Min(RopeTop - 0.1f, need), quick * 1.3f, dt)) Drop(lifting);
                     break;
@@ -988,7 +1010,7 @@ namespace ShearSize.Play
         /// <summary>Lets go: each bale tumbles into its place.</summary>
         void Drop(Lorry l)
         {
-            foreach (var b in slung) { if (l.Load.Count < l.Room) Load(l, b, 0.32f, 0); else Settle(b, dock.Count, 0.5f); }
+            foreach (var b in slung) { if (l.Count < l.Room) Load(l, b, 0.32f, 0); else Settle(b, dock.Count, 0.5f); }
             slung.Clear(); lift = Lift.Rest; l.Sway = 1f;
             Sound?.PlayThump(0.6f * Near(l.Root.position));
         }
@@ -1072,7 +1094,9 @@ namespace ShearSize.Play
         public int BalesWaiting => dock.Count;
         public int Standing { get { int n = 0; foreach (var l in lorries) if (l.Parked) n++; return n; } }
         public int OnTheRoad => lorries.Count - Standing;
-        public int LoadedNow => Loading?.Load.Count ?? 0;
+        public int LoadedNow => Loading?.Count ?? 0;
+        /// <summary>Bales he only just got onto a lorry as it left.</summary>
+        public int Flung { get; private set; }
         public Farmhand Forker => forker;
         public Farmhand Loads => loader;
         /// <summary>The furthest a glove is from what it should be holding, for the bale in the loader's arms and the forker's fork.</summary>
@@ -1084,6 +1108,6 @@ namespace ShearSize.Play
         public float DoorOpen => door?.Angle ?? 0f;
         public bool HasBelt => belt != null;
         public bool HasCrane => crane != null;
-        public IEnumerable<(Vector2 tail, Vector2 nose, int bales, bool leaving)> Where() { foreach (var l in lorries) yield return (l.Tail, l.Solid.B, l.Load.Count, l.Leaving); }
+        public IEnumerable<(Vector2 tail, Vector2 nose, int bales, bool leaving)> Where() { foreach (var l in lorries) yield return (l.Tail, l.Solid.B, l.Count, l.Leaving); }
     }
 }

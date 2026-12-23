@@ -92,6 +92,20 @@ namespace ShearSize.Tests
             Assert.AreEqual(press >= WoolLine.BeltAt, line.HasBelt); Assert.AreEqual(press >= WoolLine.CraneAt, line.HasCrane);
         }
 
+        /// <summary>Until there is a crane, one man loads: still every lorry leaves with what a lorry of that level carries, on time and for the same money.</summary>
+        [UnityTest, Timeout(900000)]
+        public IEnumerator BeforeTheCraneEveryLorryIsFull([ValueSource(nameof(ByHand))] Vector2Int levels)
+        {
+            int press = levels.x, truck = levels.y, room = Mathf.Min(WoolLine.Room(truck), 10); game.Player.Place(new Vector3(131.5f, 0f, 57.5f), 220f, -6f); Set(press, truck);
+            var line = game.Basket.Line; var went = new List<int>(); double paid = 0; float spare = 99f; int on = 0; var alone = new GameState { Baler = true, TruckTimer = 4f }; alone.Levels["press"] = press; alone.Levels["truck"] = truck;
+            game.State.Sent += (bales, loose, pay) => { paid += pay; int n = -1; foreach (var l in line.Where()) if (l.leaving && (l.nose - WoolYard.Tail[0]).magnitude < 14f) n = Mathf.Max(n, l.bales); went.Add(n); };
+            for (float t = 0f; t < 72f; t += Time.deltaTime) { game.State.Pile += 60 * Time.deltaTime; alone.Pile += 60 * Time.deltaTime; yield return null; alone.Tick(Time.deltaTime); if (line.LoadedNow == room && on < room && t > 8f) spare = Mathf.Min(spare, GameState.TruckEvery - game.State.TruckTimer); on = line.LoadedNow; }
+            Debug.Log($"[camp] press {press}, lorry {truck}: left with {string.Join(" ", went)} of {room} bales, {line.Flung} of them flung on at the last moment, paid {paid:F0}, alone {alone.Coins:F0}; full {spare:F2} s before it leaves, at the least");
+            Assert.GreaterOrEqual(went.Count, 8); foreach (int n in went) Assert.AreEqual(room, n, "bales on a lorry"); Assert.AreEqual(alone.Coins, paid, alone.Coins * 0.03 + 1, "coins");
+            if (Pictures) { while (game.State.TruckTimer > 0.1f) { game.State.Pile += 60 * Time.deltaTime; yield return null; } for (int k = 0; k < 14; k++) yield return null; game.Hud.gameObject.SetActive(false); Look(new Vector3(128.9f, 1.65f, 41.2f), new Vector3(124.2f, 1.45f, 45.6f)); Shoot($"full-{press}-{truck}"); }
+        }
+        static readonly Vector2Int[] ByHand = { new Vector2Int(0, 0), new Vector2Int(0, 3), new Vector2Int(1, 4), new Vector2Int(2, 8) };
+
         /// <summary>Bigger lorries and balers bought while the camp is at work: each comes soon, no sale finds the bay empty, nothing touches.</summary>
         [UnityTest, Timeout(900000)]
         public IEnumerator BiggerOnesTakeOverAsTheyAreBought()
@@ -199,7 +213,7 @@ namespace ShearSize.Tests
             Debug.Log($"[camp] the press's door opened {opened} times, {widest:F0} degrees"); Assert.GreaterOrEqual(opened, 7, "the door opens for every bale, and shuts"); Assert.Greater(widest, 100f);
             Assert.Greater(landed, 8); Assert.Less(leaves, 0.45f); Assert.Less(missed, 0.36f, "beside the press"); Assert.Greater(low, WoolYard.PressTop - 0.05f, "through its side"); Assert.Greater(high, 0.4f, "it should drop in"); Assert.Greater(stepped[0], 3 * landed, "he forks with his feet too");
             Assert.AreEqual(0, alone, "moved with nobody's hand on it"); Assert.Greater(seen, 100); Assert.Greater(clear, 0.05f, "a lorry ran into the loader");
-            Assert.Less(slid, 0.012f); Assert.Less(off, 0.03f); Assert.Less(Mathf.Max(grip.x, grip.y), 0.05f); Assert.Greater(near, 1.5f); Assert.Greater(went, 1f, "the loader never went to the lorry"); Assert.GreaterOrEqual(most, 2);
+            Assert.Less(slid, 0.012f); Assert.Less(off, 0.03f); Assert.Less(Mathf.Max(grip.x, grip.y), 0.05f); Assert.Greater(near, 1.5f); Assert.Greater(went, 1f, "the loader never went to the lorry"); Assert.AreEqual(WoolLine.Room(0), most);
             game.State.TruckTimer = 4f; TestDelegate run = () => { for (int i = 0; i < 90; i++) line.Step(0, 1f / 30f); }; run();
             Assert.That(run, new NUnit.Framework.Constraints.NotConstraint(new UnityEngine.TestTools.Constraints.AllocatingGCMemoryConstraint()));
             // The crane does the loader's work, the belt the forker's: then nothing is tossed at all, for the belt runs from the heap.
@@ -242,7 +256,7 @@ namespace ShearSize.Tests
 
         static readonly (string name, Vector3 eye, Vector3 at)[] Views =
         {
-            ("camp", new Vector3(128.6f, 1.65f, 51.2f), new Vector3(121.9f, 1.35f, 44.6f)), ("start", new Vector3(123f, 1.65f, 61.8f), new Vector3(122.5f, 1.6f, 46f)),
+            ("camp", new Vector3(128.6f, 1.65f, 51.2f), new Vector3(121.9f, 1.35f, 44.6f)), ("start", WorldBuilder.StartFeet + Vector3.up * PlayerController.EyeHeight, WorldBuilder.StartFeet + Vector3.up * PlayerController.EyeHeight + Quaternion.Euler(-WorldBuilder.StartPitch, WorldBuilder.StartYaw, 0f) * Vector3.forward * 10f),
             ("press", new Vector3(116.2f, 1.65f, 51.6f), new Vector3(121.5f, 1.1f, 46.0f)), ("above", new Vector3(114f, 13f, 60f), new Vector3(125f, 0f, 44f)),
         };
 
@@ -265,6 +279,22 @@ namespace ShearSize.Tests
             {
                 Look(Views[0].eye, Views[0].at); Shoot($"{name}-cycle-{k:000}");
                 for (int f = 0; f < (film ? 2 : 15); f++) { game.State.Pile += wool * Time.deltaTime; Look(Views[0].eye, Views[0].at); yield return null; }
+            }
+        }
+
+        /// <summary>What the player sees as the game opens with a baler, over the first seconds; STARTS="x,z,yaw,pitch;..." tries other places to stand.</summary>
+        [UnityTest, Explicit, Timeout(900000)]
+        public IEnumerator TheFirstViewInPictures()
+        {
+            if (!Pictures) Assert.Ignore("needs a screen and SHOTS_DIR");
+            var starts = new List<Vector4> { new Vector4(WorldBuilder.StartFeet.x, WorldBuilder.StartFeet.z, WorldBuilder.StartYaw, WorldBuilder.StartPitch) };
+            foreach (var one in (System.Environment.GetEnvironmentVariable("STARTS") ?? "").Split(';')) { var q = one.Split(','); if (q.Length == 4) starts.Add(new Vector4(F(q[0]), F(q[1]), F(q[2]), F(q[3]))); }
+            float F(string s) => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
+            game.Cutter.AimAssist = false; // it would tip a bot's view down
+            for (int i = 0; i < starts.Count; i++)
+            {
+                var s = starts[i]; Set(0, 0); game.State.Pile = 40; game.Player.Place(new Vector3(s.x, 0f, s.y), s.z, s.w);
+                for (int k = 0; k < 4; k++) { for (float t = 0f; t < 1.4f; t += Time.deltaTime) { game.State.Pile += 9 * Time.deltaTime; yield return null; } Shoot($"first-{i}-{k}"); }
             }
         }
 

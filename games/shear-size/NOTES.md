@@ -64,7 +64,7 @@ first-person, realistic hands-on incremental for newer iPhones.
   own way there. `Play/Farmhand.cs` is how a man moves (a boot that is down stays put until its next step), `WoolLine.Forking`
   and `WoolLine.Loader` what he does. One forkful is two strokes of the ram, so change `RunPress` and `ForkTime` together.
   A lorry leaves every 8 s and the second bay is a road's width too far to carry to, so before the crane all lorries queue for
-  one (`WoolYard.ByHand`) and take 2 bales (`RoomByHand`); with the belt the forker rests, with the crane the loader is gone.
+  one (`WoolYard.ByHand`) and leave with their level's 3, 6 or 10 bales: he throws on the last 2 (`ByOneMan`), the others came with the lorry from a first stop and are part of its mesh (`WithBales`); with the belt the forker rests, with the crane the loader is gone.
   The press's door is the last points of the press's own mesh (`press.py`, `hang`), turned by `SwingDoor` without a draw call of its own.
   Until the crane no wool or bale may move unless a man moves it (`TheFarmhandsKeepTheirFeetAndTheirGrip` checks): a bale stays
   in the press until the loader hauls it out, loose wool sold is not shown on the lorry, and the dock and rollers come with the crane.
