@@ -121,6 +121,16 @@ namespace ShearSize.Play
             foreach (var o in new Object[] { fluff, coin, puff, smokeMat, coinMat }) if (o != null) Destroy(o);
         }
 
+        /// <summary>One of each kind of thing the camp will have, far out of sight, for FirstLook to go by. The caller destroys it.</summary>
+        public GameObject Samples()
+        {
+            if (smoke == null) Particles();
+            var all = new GameObject("CampSamples"); all.transform.SetParent(transform, false); all.transform.position = Vector3.down * 200f;
+            new Farmhand(all.transform, cloth, 0);
+            Part("Lorry", Model("LorrySmall"), lorryPaint, all.transform);
+            return all;
+        }
+
         // ---- the camp's own machines ----------------------------------------------------------------
 
         void BuildCamp()
@@ -132,7 +142,7 @@ namespace ShearSize.Play
             Solids.Add(press.gameObject, Solids.Layer.Baler); lorryNow = BuildNow;
             for (int i = 0; i < 2; i++) { var t = Wool("Tossed", transform); t.gameObject.SetActive(false); tossed.Add(t); }
             Hire();
-            Particles();
+            if (smoke == null) Particles();
             // One standing in the first bay, one about to pull into the second, one on the lane: a load every eight seconds from the start.
             bool hand = State.Level("press") < CraneAt; if (!hand) Platform(); var first = WoolYard.Routes[WoolYard.ByHand];
             for (int i = 0; i < 3; i++)
