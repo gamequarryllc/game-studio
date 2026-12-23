@@ -83,7 +83,7 @@ namespace ShearSize.Tests
             var canvas = game.Hud.GetComponentInParent<Canvas>().rootCanvas; var cam = world.Camera; var mode = canvas.renderMode; var eye = canvas.worldCamera; float away = canvas.planeDistance;
             var rt = new RenderTexture(2556, 1179, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 }; cam.targetTexture = rt;
             canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = cam; canvas.planeDistance = cam.nearClipPlane * 1.02f;
-            for (int i = 0; i < 40; i++) yield return null; // laid out for the new size, and the readout refreshed
+            for (int i = 0; i < 150; i++) yield return null; // laid out for the new size, the hitch of getting here past, and the readout refreshed
             cam.Render();
             var was = RenderTexture.active; RenderTexture.active = rt; var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false); tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); RenderTexture.active = was;
             File.WriteAllBytes(Path.Combine(dir, name + ".jpg"), tex.EncodeToJPG(90)); Object.Destroy(tex);
