@@ -15,6 +15,7 @@ namespace ShearSize.Boot
             foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
                 l.gameObject.SetActive(false);
             Quality.Apply(Quality.Current);
+            gameObject.AddComponent<PaceKeeper>();
             SaveGame.Attach(Game.Start(WorldBuilder.Build()));
         }
     }

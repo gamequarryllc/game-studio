@@ -39,9 +39,11 @@ namespace ShearSize.World
             bool high = level == Level.High;
             Grass.Density = high ? 1f : 0.6f;
             if (!(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)) return;
-            urp.msaaSampleCount = high ? 4 : 2;
-            urp.renderScale = high ? 0.9f : 0.8f;
-            urp.shadowDistance = high ? 110f : 80f;
+            var step = Pace.Steps[PaceKeeper.Now?.At ?? 0];
+            urp.msaaSampleCount = Mathf.Min(high ? 4 : 2, step.Msaa);
+            urp.renderScale = (high ? 0.9f : 0.8f) * step.Scale;
+            urp.shadowDistance = (high ? 110f : 80f) * step.Shadows;
+            if (PaceKeeper.Now != null) Application.targetFrameRate = PaceKeeper.Now.Target;
         }
     }
 }

@@ -99,6 +99,7 @@ namespace ShearSize.EditorTools
                 if (input != null && input.intValue != 2) { input.intValue = 2; so.ApplyModifiedPropertiesWithoutUndo(); }
             }
             PlayerSettings.SplashScreen.showUnityLogo = false;
+            PlayerSettings.enableFrameTimingStats = true; // Pace asks how long the GPU took
 
             var team = Arg("-appleTeamId");
             if (!string.IsNullOrEmpty(team))
