@@ -40,10 +40,10 @@ namespace ShearSize.World
         {
             float u = 1f - t; return new Vector2(0f, 1.16f) * (u * u * u) + new Vector2(-1.00f, 1.42f) * (3f * t * u * u) + new Vector2(-1.12f, 0.02f) * (3f * t * t * u) + new Vector2(-1.95f, 0f) * (t * t * t);
         }
-        /// <summary>Where the man with the fork stands: beside the line from the heap to the press, a fork's reach from a heap this wide.</summary>
+        /// <summary>Where the man with the fork stands: beside the line from the heap to the press, a fork's reach and a step from a heap this wide.</summary>
         public static Vector2 Forker(float heap)
         {
-            var d = (Press - Heap).normalized; float far = Mathf.Max(1.14f, heap + 0.42f);
+            var d = (Press - Heap).normalized; float far = Mathf.Max(1.24f, heap + 0.52f);
             return Heap + d * Mathf.Sqrt(far * far - 0.81f) + new Vector2(d.y, -d.x) * 0.9f;
         }
         /// <summary>And where he leans on it once the belt does his work.</summary>

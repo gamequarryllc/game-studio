@@ -22,6 +22,7 @@ namespace ShearSize.Play
 
         struct Foot { public Vector2 At, From; public float Yaw, FromYaw, Y, FromY, Up, Roll; public bool Off; }
         readonly Foot[] feet = new Foot[2]; int last;
+        readonly Vector2[] aside = new Vector2[2]; readonly float[] swung = new float[2]; bool striding; // a stride out of his stance, in his own axes, and that foot's turn
         /// <summary>Quicker steps, not longer ones, when he hurries.</summary>
         float StepTakes => Mathf.Lerp(0.28f, 0.19f, Velocity.magnitude / 1.7f);
         float drop, clock;
@@ -40,8 +41,8 @@ namespace ShearSize.Play
 
         static Vector2 Turned(Vector2 v, float degrees) { float s = Mathf.Sin(degrees * Mathf.Deg2Rad), c = Mathf.Cos(degrees * Mathf.Deg2Rad); return new Vector2(v.x * c + v.y * s, v.y * c - v.x * s); }
         public static float Bearing(Vector2 d) => Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg;
-        Vector2 Stand(int side) => At + Turned(new Vector2(side == 0 ? HalfStance : -HalfStance, 0f), Heading);
-        float Toes(int side) => Heading + (side == 0 ? ToesOut : -ToesOut);
+        Vector2 Stand(int side) => At + Turned(new Vector2(side == 0 ? HalfStance : -HalfStance, 0f) + aside[side], Heading);
+        float Toes(int side) => Heading + (side == 0 ? ToesOut : -ToesOut) + swung[side];
 
         /// <summary>Puts him there at once, both boots down.</summary>
         public void Place(Vector2 at, float heading)
@@ -97,14 +98,15 @@ namespace ShearSize.Play
         /// <summary>Moves his boots and his body into this pose. `heel` lifts the left (-) or the right (+) heel as his weight comes off it.</summary>
         public void Hold(HandRig.Pose want, float dt, float heel = 0f)
         {
-            clock += dt; Step(dt); Settle();
+            if (!striding) { aside[0] = aside[1] = Vector2.zero; swung[0] = swung[1] = 0f; }
+            striding = false; clock += dt; Step(dt); Settle();
             // Breath, and arms and shoulders that go with the legs.
             float walk = Mathf.Min(1f, Velocity.magnitude); var r = Own(0); var l = Own(1);
             want.Ribs.x -= Mathf.Sin(clock * 1.7f) * 0.9f; want.Hip.y += (r.At.z - l.At.z) * -14f * walk; want.Ribs.y += (r.At.z - l.At.z) * 20f * walk;
             if (mixed < 1f) { mixed = Mathf.Min(1f, mixed + dt / mixing); pose = HandRig.Pose.Mix(was, want, Mathf.SmoothStep(0f, 1f, mixed)); } else pose = want;
             // The hips sink as the boots are further apart, and shift over the one that carries him.
             float leg = Rig.LegLength, sink = 0f; var p = pose;
-            for (int i = 0; i < 2; i++) { var s = i == 0 ? r.At : l.At; float o = Mathf.Max(0f, new Vector2(s.x - (i == 0 ? 0.092f : -0.092f), s.z).magnitude - 0.03f); sink = Mathf.Max(sink, leg - Mathf.Sqrt(leg * leg - Mathf.Min(0.35f, o * o)) - s.y); }
+            for (int i = 0; i < 2; i++) { var s = i == 0 ? r.At : l.At; float o = Mathf.Max(0f, new Vector2(s.x - p.Shift.x - (i == 0 ? 0.092f : -0.092f), s.z - p.Shift.z).magnitude - 0.03f); sink = Mathf.Max(sink, leg - Mathf.Sqrt(leg * leg - Mathf.Min(0.35f, o * o)) - s.y); }
             drop = Mathf.Lerp(drop, Mathf.Clamp(sink, -0.05f, 0.25f), 1f - Mathf.Exp(-22f * dt));
             drop = Mathf.Max(drop, Mathf.Min(sink, 0.25f) - 0.008f); p.Shift.y -= drop + 0.018f;
             if (feet[0].Off) p.Shift.x -= 0.02f; else if (feet[1].Off) p.Shift.x += 0.02f;
@@ -165,7 +167,14 @@ namespace ShearSize.Play
         public void Fork(float t, Vector3 wool, float open, float dt)
         {
             var p = new HandRig.Pose(); float yaw = Key(4, t); if (yaw > 0f) yaw *= open / 60f;
-            var hand = new Vector3(Key(1, t), Key(2, t), Key(3, t)); var along = Way(yaw, Key(5, t));
+            // In with the near foot to stab, back out of it with the load, and a stride toward the press to throw.
+            float side = open * Mathf.Deg2Rad; var toHeap = new Vector3(-Mathf.Sin(side), 0f, Mathf.Cos(side)); var toPress = new Vector3(-toHeap.x, 0f, toHeap.z);
+            bool stab = t > 0.05f && t < 1.05f, stride = t > 1.30f && t < 2.30f; striding = true;
+            aside[1] = stab ? new Vector2(toHeap.x, toHeap.z) * 0.24f : Vector2.zero; swung[1] = stab ? -24f : stride ? 30f : 0f;
+            aside[0] = stride ? new Vector2(toPress.x, toPress.z) * 0.22f : Vector2.zero; swung[0] = stride ? 26f : stab ? -30f : 0f;
+            float In(float a, float b) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, t));
+            float into = In(0.10f, 0.55f) * (1f - In(0.95f, 1.35f)), over = In(1.35f, 1.80f) * (1f - In(2.15f, 2.65f)); var lean3 = toHeap * (0.14f * into) + toPress * (0.14f * over);
+            var hand = new Vector3(Key(1, t), Key(2, t), Key(3, t)) + lean3 * 0.7f; var along = Way(yaw, Key(5, t));
             // Into the wool that is there, not where it might be.
             float dig = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.15f, 0.6f, t)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.75f, 1.1f, t)));
             if (dig > 0f)
@@ -177,10 +186,12 @@ namespace ShearSize.Play
             OnTheFork(ref p, hand, along);
             float hips = Key(6, t), ribs = Key(7, t), lean = Key(8, t);
             p.Hip = new Vector3(lean * 0.35f, hips, 0f); p.Waist = new Vector3(lean * 0.4f, ribs * 0.4f, 0f); p.Ribs = new Vector3(lean * 0.25f, ribs * 0.6f, 0f);
-            p.Shift = new Vector3(0.0022f * hips, -Key(9, t), -0.003f * lean);
+            // Knees bend for the stab, and again before the throw, and straighten behind it.
+            float bend = 0.05f * into + 0.07f * In(1.10f, 1.40f) * (1f - In(1.50f, 1.80f));
+            p.Shift = new Vector3(0.0022f * hips, -Key(9, t) - bend, -0.003f * lean) + lean3;
             float eyes = Mathf.Clamp((t < 1.15f || t > 2.4f ? -52f : open + 4f) - hips - ribs, -50f, 50f);
             lookYaw = Mathf.Lerp(lookYaw, eyes, 1f - Mathf.Exp(-9f * dt)); p.Look = new Vector3(t < 1f ? 16f : t < 1.5f ? 6f : -8f, lookYaw, 0f);
-            Hold(p, dt, hips > 14f ? -(hips - 14f) * 1.3f : 0f);
+            Hold(p, dt, over > 0.05f ? -30f * over : 20f * into);
         }
         float lookYaw;
         /// <summary>Where the wool sits on the tines.</summary>
@@ -216,24 +227,51 @@ namespace ShearSize.Play
             Hold(p, dt, -10f);
         }
 
-        /// <summary>Empty hands: hanging, and swinging as he walks.</summary>
+        /// <summary>What there is to look at when he waits, as bearings: the lorry, and the press.</summary>
+        public float ToLorry, ToPress;
+
+        /// <summary>Glances at the lorry, ahead, at the press, at the ground: each for a couple of seconds.</summary>
+        float LookAtWork(float dt, float most)
+        {
+            int k = Mathf.FloorToInt(clock / 2.3f) % 5; float to = k == 0 || k == 3 ? Mathf.DeltaAngle(Heading, ToLorry) : k == 2 ? Mathf.DeltaAngle(Heading, ToPress) : k == 1 ? 8f : -14f;
+            lookYaw = Mathf.Lerp(lookYaw, Mathf.Clamp(to, -most, most), 1f - Mathf.Exp(-5f * dt)); return lookYaw;
+        }
+
+        /// <summary>From one leg to the other every few seconds: -1 on the left, 1 on the right.</summary>
+        float Weight { get { float w = Mathf.Repeat(clock + odd * 3f, 9f); return Mathf.SmoothStep(-1f, 1f, (w - 0.2f) / 0.9f) - 2f * Mathf.SmoothStep(0f, 1f, (w - 4.9f) / 0.9f); } }
+
+        /// <summary>Empty hands. Walking they swing; waiting he has them on his hips, then his thumbs in his waistcoat, then one of them hangs.</summary>
         public void Free(float dt, float lookAt, bool waiting)
         {
-            var r = Own(0).At; var l = Own(1).At; float walk = Mathf.Min(1f, Velocity.magnitude), sway = Mathf.Sin(clock * 0.43f);
-            var p = new HandRig.Pose { Shift = new Vector3(waiting ? 0.02f * sway : 0f, -0.012f, 0f), Hip = new Vector3(2f + 3f * walk, 0f, 0f), Waist = new Vector3(1f + 3f * walk, 0f, 0f), Ribs = new Vector3(2f + 2f * walk, 0f, 0f) };
-            p.GripR = new Vector3(0.255f, 0.80f + 0.03f * walk, 0.07f + 0.75f * l.z * walk); p.GripL = new Vector3(-0.255f, 0.80f + 0.03f * walk, 0.07f + 0.75f * r.z * walk);
+            var r = Own(0).At; var l = Own(1).At; float walk = Mathf.Min(1f, Velocity.magnitude);
+            var p = new HandRig.Pose { Shift = new Vector3(0f, -0.012f, 0f), Hip = new Vector3(2f + 3f * walk, 0f, 0f), Waist = new Vector3(1f + 3f * walk, 0f, 0f), Ribs = new Vector3(2f + 2f * walk, 0f, 0f) };
+            p.GripR = new Vector3(0.235f, 0.79f + 0.03f * walk, 0.05f + 0.75f * l.z * walk); p.GripL = new Vector3(-0.235f, 0.79f + 0.03f * walk, 0.05f + 0.75f * r.z * walk);
             p.BarR = new Vector3(-0.35f, 0.1f, 1f); p.BarL = new Vector3(0.35f, 0.1f, 1f);
-            if (waiting) { p.Look = LookAbout(40f); Wipe(ref p, 11f); } else { lookYaw = Mathf.Lerp(lookYaw, Mathf.Clamp(Mathf.DeltaAngle(Heading, lookAt), -55f, 55f), 1f - Mathf.Exp(-8f * dt)); p.Look = new Vector3(6f, lookYaw, 0f); }
-            Hold(p, dt);
+            if (!waiting) { lookYaw = Mathf.Lerp(lookYaw, Mathf.Clamp(Mathf.DeltaAngle(Heading, lookAt), -55f, 55f), 1f - Mathf.Exp(-8f * dt)); p.Look = new Vector3(6f, lookYaw, 0f); Hold(p, dt); return; }
+            float on = Weight, breath = Mathf.Sin(clock * 1.7f), see = LookAtWork(dt, 62f);
+            p.Shift = new Vector3(0.045f * on, -0.014f, -0.012f); p.Hip = new Vector3(1f, -3f * on, -3.5f * on); p.Waist = new Vector3(-1f, 0.10f * see, 2.5f * on); p.Ribs = new Vector3(-1f - breath, 0.14f * see, 2f * on);
+            // Hands: hips, waistcoat, one hanging; each for some seconds, moving from one to the next in one.
+            float q = Mathf.Repeat(clock + odd * 6f, 19f); float Held(float a, float b) => Mathf.SmoothStep(0f, 1f, Mathf.Min(q - a, b - q) / 0.8f);
+            float hips = Held(0f, 7.4f), coat = Held(6.8f, 13.4f), one = Held(12.8f, 19.4f) + (q < 0.4f ? Mathf.SmoothStep(0f, 1f, (0.4f - q) / 0.8f) : 0f), chest = 0.006f * breath;
+            Vector3 onHip = new Vector3(0.215f, 1.02f, 0.045f) + new Vector3(p.Shift.x, 0f, 0f), inCoat = new Vector3(0.125f, 1.235f + chest, 0.165f);
+            void To(ref Vector3 grip, ref Vector3 bar, float s, float hip, float vest)
+            {
+                grip = Vector3.Lerp(grip, new Vector3(onHip.x * s + p.Shift.x * (1f - s), onHip.y, onHip.z), hip); bar = Vector3.Slerp(bar, new Vector3(-0.45f * s, 0.25f, 1f), hip);
+                grip = Vector3.Lerp(grip, new Vector3(inCoat.x * s + p.Shift.x * 0.4f, inCoat.y, inCoat.z), vest); bar = Vector3.Slerp(bar, new Vector3(-0.55f * s, 1f, 0.15f), vest);
+            }
+            To(ref p.GripR, ref p.BarR, 1f, hips, coat); To(ref p.GripL, ref p.BarL, -1f, Mathf.Max(hips, one), coat);
+            p.Look = new Vector3(4f + 2f * breath, see * 0.76f, -0.05f * see); Wipe(ref p, 17f);
+            Hold(p, dt, -9f * on); // the leg he is not standing on has its heel up
         }
 
         /// <summary>Both hands under the near edge of a bale whose underside's middle is at `bale` before him (z ahead), leaning by so much.</summary>
-        public void Carry(Vector3 bale, float lean, float dt)
+        public void Carry(Vector3 bale, float lean, float dt, bool waiting = false)
         {
             var p = new HandRig.Pose { Shift = new Vector3(0f, -0.02f - 0.0035f * Mathf.Max(0f, lean), -0.0035f * lean), Hip = new Vector3(lean * 0.45f, 0f, 0f), Waist = new Vector3(lean * 0.35f, 0f, 0f), Ribs = new Vector3(lean * 0.2f, 0f, 0f) };
             p.GripR = bale + new Vector3(0.36f, 0.035f, -HalfBale - 0.005f); p.GripL = bale + new Vector3(-0.36f, 0.035f, -HalfBale - 0.005f);
             p.BarR = new Vector3(1f, 0f, 0.25f); p.BarL = new Vector3(-1f, 0f, 0.25f);
-            lookYaw = Mathf.Lerp(lookYaw, 0f, 1f - Mathf.Exp(-6f * dt)); p.Look = new Vector3(-lean * 0.5f + 2f, lookYaw, 0f);
+            if (!waiting) lookYaw = Mathf.Lerp(lookYaw, 0f, 1f - Mathf.Exp(-6f * dt)); p.Look = new Vector3(-lean * 0.5f + 2f, lookYaw, 0f);
+            if (waiting) { float on = Weight; p.Shift.x += 0.04f * on; p.Hip.z = -3f * on; p.Waist.z = 2.5f * on; p.Look.y = LookAtWork(dt, 50f); Hold(p, dt, -7f * on); return; }
             Hold(p, dt);
         }
         /// <summary>Half a bale's depth, and where one hangs when he walks with it.</summary>

@@ -593,14 +593,14 @@ namespace ShearSize.Play
             if (thrown < 0f) return;
             thrown += dt / Flight; if (thrown >= 1f) { thrown = -1f; tossed[1].gameObject.SetActive(false); return; }
             var mouth = press.TransformPoint(new Vector3(0f, WoolYard.PressTop + 0.02f, -0.05f)); float t = thrown;
-            tossed[1].position = Vector3.Lerp(thrownFrom, mouth, t) + Vector3.up * (4f * 0.42f * t * (1f - t));
+            tossed[1].position = Vector3.Lerp(thrownFrom, mouth, t) + Vector3.up * (4f * 0.52f * t * (1f - t));
             tossed[1].rotation = Quaternion.Euler(t * 130f, forker.Heading + Farmhand.Throws * 40f + t * 60f, t * 40f);
             tossed[1].localScale = new Vector3(0.52f, 0.36f + 0.12f * t, 0.52f) * (1f - 0.35f * Mathf.SmoothStep(0f, 1f, (t - 0.8f) / 0.2f));
         }
 
         enum Job { Wait, Fetch, Haul, Lift, Ready, Walk, Toss, Back }
         Job job; float jobAge; Bale held; Lorry onto; Vector3 heldFrom; Quaternion heldTurn; Vector2 end; float raised;
-        static readonly float IdleFaces = Farmhand.Bearing(WoolYard.Fore), ToDoor = Farmhand.Bearing(-WoolYard.Travel);
+        static readonly float ReadyFaces = Farmhand.Bearing(WoolYard.Fore), IdleFaces = 20f, ToDoor = Farmhand.Bearing(-WoolYard.Travel);
         const float LiftTakes = 0.38f, TossTakes = 0.48f, LetsGo = 0.34f, InTheAir = 0.42f, Trot = 2.0f, Hauling = 1.7f, Ears = 0.34f;
         const float BaleLong = 1.32f, Squeezed = 0.40f, Sill = 0.24f; // a bale, how much of that it is while still in the press, and how high it lies there; he has it by the ears, that far up its end
 
@@ -619,6 +619,7 @@ namespace ShearSize.Play
             jobAge += dt; var l = Loading; float toBed = Farmhand.Bearing(WoolYard.Tail[WoolYard.ByHand] + WoolYard.Fore * 0.46f - WoolYard.Toss);
             if (onto != null && onto.Root == null) onto = null;
             float left = GameState.TruckEvery - State.TruckTimer; bool room = l != null && l.Load.Count < l.Room;
+            var tail = WoolYard.Tail[WoolYard.ByHand]; loader.ToLorry = Farmhand.Bearing(tail + WoolYard.Fore * 1.5f - loader.At); loader.ToPress = Farmhand.Bearing(WoolYard.Press - loader.At);
             switch (job)
             {
                 case Job.Wait:
@@ -657,7 +658,7 @@ namespace ShearSize.Play
                     var r = WoolYard.Routes[WoolYard.ByHand]; bool soon = room; onto = l;
                     if (!soon && l == null) foreach (var o in lorries) if (!o.Leaving && !o.Parked && o.Bay == WoolYard.ByHand && r.Stop - o.S < 1.7f) { soon = true; onto = o; }
                     if (soon && left > (WoolYard.Toss - loader.At).magnitude / Trot + 0.2f + LetsGo) { Take(Job.Walk); goto case Job.Walk; }
-                    loader.Go(WoolYard.Ready, IdleFaces, Trot, dt); HoldBale(Farmhand.Carried, -5f, dt, 1f);
+                    bool here = loader.Go(WoolYard.Ready, ReadyFaces, Trot, dt); HoldBale(Farmhand.Carried, -5f, dt, 1f, here);
                     break;
                 }
                 case Job.Walk:
@@ -708,11 +709,11 @@ namespace ShearSize.Play
         }
 
         /// <summary>He holds the bale here, before him; `have` is how far it has come from where it stood.</summary>
-        void HoldBale(Vector3 at, float lean, float dt, float have)
+        void HoldBale(Vector3 at, float lean, float dt, float have, bool waiting = false)
         {
             // It lay end on to him, so its near end is further from its middle than its side will be.
             var root = loader.Root; var stands = root.InverseTransformPoint(heldFrom); var low = root.InverseTransformPoint(heldFrom - heldTurn * Vector3.forward * (BaleLong * 0.5f));
-            loader.Carry(Vector3.Lerp(low + new Vector3(0f, Ears, Farmhand.HalfBale), at, have), lean, dt);
+            loader.Carry(Vector3.Lerp(low + new Vector3(0f, Ears, Farmhand.HalfBale), at, have), lean, dt, waiting);
             // Wherever his boots have put him in this very frame.
             held.T.SetPositionAndRotation(root.TransformPoint(Vector3.Lerp(stands, at, have)), Quaternion.Slerp(heldTurn, root.rotation * Quaternion.Euler(0f, 90f, 0f), have)); held.T.localScale = Vector3.one;
         }

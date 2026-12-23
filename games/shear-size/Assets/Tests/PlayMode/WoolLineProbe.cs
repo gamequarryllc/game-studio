@@ -129,6 +129,9 @@ namespace ShearSize.Tests
             game.Player.Place(new Vector3(131.5f, 0f, 57.5f), 220f, -6f); Set(0, 0); yield return null;
             var line = game.Basket.Line; var men = new[] { line.Forker, line.Loads }; var was = new (Vector3 at, float ground, bool down)[4]; float slid = 0f, off = 0f, near = 99f, went = 0f; var grip = Vector2.zero; int most = 0, steps = 0; Vector2 from = men[1].At;
             var lay = new Dictionary<Transform, Vector3>(); int alone = 0, seen = 0; float clear = 99f;
+            // The second tuft is the one in the air: from the tines, up, and down through the press's open top.
+            Transform flying = null, press = line.transform.Find("Baler"); foreach (Transform x in line.transform) if (x.name == "Tossed") flying = x;
+            bool flew = false; Vector3 last = default; int landed = 0; float missed = 0f, high = 99f, low = 99f, top = 0f, leaves = 0f; var stepped = new int[2];
             for (float t = 0f; t < 40f; t += Time.deltaTime)
             {
                 game.State.Pile += 9 * Time.deltaTime; yield return null;
@@ -136,9 +139,15 @@ namespace ShearSize.Tests
                 {
                     var b = men[m].Boot(side); int k = m * 2 + side; 
                     if (b.down && was[k].down) { slid = Mathf.Max(slid, new Vector2(b.at.x - was[k].at.x, b.at.z - was[k].at.z).magnitude); off = Mathf.Max(off, Mathf.Abs(b.at.y - b.ground)); }
-                    if (b.down && !was[k].down) steps++;
+                    if (b.down && !was[k].down) { steps++; stepped[m]++; }
                     was[k] = b;
                 }
+                if (flying.gameObject.activeSelf)
+                {
+                    if (!flew) { leaves = Mathf.Max(leaves, (flying.position - men[0].OnTheTines).magnitude); top = 0f; }
+                    flew = true; last = press.InverseTransformPoint(flying.position); top = Mathf.Max(top, last.y);
+                }
+                else if (flew) { flew = false; landed++; missed = Mathf.Max(missed, Mathf.Max(Mathf.Abs(last.x), Mathf.Abs(last.z))); high = Mathf.Min(high, top - last.y); low = Mathf.Min(low, last.y); }
                 // A bale that isn't on a lorry only moves in the loader's hands, and no wool gets onto a lorry by itself.
                 foreach (Transform b in line.transform)
                 {
@@ -151,11 +160,14 @@ namespace ShearSize.Tests
                 grip = Vector2.Max(grip, line.OutOfHand); near = Mathf.Min(near, (men[0].At - men[1].At).magnitude); went = Mathf.Max(went, (men[1].At - from).magnitude); most = Mathf.Max(most, line.LoadedNow);
             }
             Debug.Log($"[camp] boots slid {slid * 1000f:F1} mm in a frame, were {off * 1000f:F1} mm off the ground, {steps} steps; a glove at most {grip.x * 1000f:F0} mm off the fork and {grip.y * 1000f:F0} mm off the bale; {most} bales on; {seen} frames with a bale in hand, {alone} with something moving by itself; lorries pass {clear:F2} m from the loader");
+            Debug.Log($"[camp] {landed} forkfuls: left at most {leaves:F2} m from the tines, came down at most {missed:F2} m from the middle of the press's top, {low:F2} m up (its rim is at {WoolYard.PressTop}), after falling {high:F2} m or more; the forker took {stepped[0]} steps, the loader {stepped[1]}");
+            Assert.Greater(landed, 8); Assert.Less(leaves, 0.45f); Assert.Less(missed, 0.36f, "beside the press"); Assert.Greater(low, WoolYard.PressTop - 0.05f, "through its side"); Assert.Greater(high, 0.4f, "it should drop in"); Assert.Greater(stepped[0], 3 * landed, "he forks with his feet too");
             Assert.AreEqual(0, alone, "moved with nobody's hand on it"); Assert.Greater(seen, 100); Assert.Greater(clear, 0.05f, "a lorry ran into the loader");
             Assert.Less(slid, 0.012f); Assert.Less(off, 0.03f); Assert.Less(Mathf.Max(grip.x, grip.y), 0.05f); Assert.Greater(near, 1.5f); Assert.Greater(went, 1f, "the loader never went to the lorry"); Assert.GreaterOrEqual(most, 2);
             game.State.TruckTimer = 4f; TestDelegate run = () => { for (int i = 0; i < 90; i++) line.Step(0, 1f / 30f); }; run();
             Assert.That(run, new NUnit.Framework.Constraints.NotConstraint(new UnityEngine.TestTools.Constraints.AllocatingGCMemoryConstraint()));
-            // The crane does the loader's work, the belt the forker's.
+            // The crane does the loader's work, the belt the forker's: then nothing is tossed at all, for the belt runs from the heap.
+            game.State.Levels["press"] = 1; for (float t = 0f; t < 5f; t += Time.deltaTime) { game.State.Pile += 9 * Time.deltaTime; yield return null; foreach (Transform x in line.transform) if (x.name == "Tossed") Assert.IsFalse(x.gameObject.activeSelf, "tossed past the belt"); }
             Assert.IsTrue(men[1].Shown); game.State.Levels["press"] = 3; yield return null; yield return null;
             Assert.IsFalse(men[1].Shown); Assert.IsTrue(men[0].Shown);
         }
@@ -180,10 +192,11 @@ namespace ShearSize.Tests
                     for (int f = 0; f < every; f++) { game.State.Pile += wool * Time.deltaTime; yield return null; }
                 }
             }
-            if (only.Contains("f")) { yield return Film("fork", () => line.Forker.At + new Vector2(0.4f, -0.4f), new Vector2(3.9f, -0.3f), 1.6f, 16, 6, 9); yield return Film("forkside", () => line.Forker.At, new Vector2(-1.5f, 4.6f), 1.6f, 8, 12, 9); }
+            if (only.Contains("f")) { yield return Film("fork", () => new Vector2(119.6f, 48.0f), new Vector2(5.2f, 1.6f), 1.9f, 24, 4, 9, 1.2f); yield return Film("forkside", () => line.Forker.At, new Vector2(-1.5f, 4.6f), 1.6f, 8, 12, 9); }
             if (only.Contains("l")) { while (game.State.TruckTimer > 0.1f) { game.State.Pile += 9 * Time.deltaTime; yield return null; } yield return Film("load", () => WoolYard.Toss + new Vector2(-0.3f, 0.6f), new Vector2(-0.6f, 4.6f), 1.7f, 32, 4, 9); }
             if (only.Contains("d")) { while (game.State.TruckTimer > 0.1f) { game.State.Pile += 9 * Time.deltaTime; yield return null; } yield return Film("lane", () => WoolYard.Toss + new Vector2(0f, 1.0f), new Vector2(-0.3f, 6.0f), 1.8f, 24, 10, 9); }
             if (only.Contains("h")) { while (game.State.TruckTimer > 0.1f) { game.State.Pile += 9 * Time.deltaTime; yield return null; } yield return Film("haul", () => WoolYard.Hauled + new Vector2(0.3f, 0.5f), new Vector2(-3.4f, -3.2f), 1.7f, 32, 9, 9); }
+            if (only.Contains("w")) { game.State.Pile = 0; for (float t = 0f; t < 24f; t += Time.deltaTime) yield return null; yield return Film("idle", () => line.Loads.At, new Vector2(0.9f, 2.7f), 1.6f, 24, 27, 0); }
             if (only.Contains("r")) { Set(1, 1); for (float t = 0f; t < 6f; t += Time.deltaTime) { game.State.Pile += 14 * Time.deltaTime; yield return null; } yield return Film("rest", () => line.Forker.At, new Vector2(2.2f, 2.8f), 1.6f, 12, 36, 14); }
             if (only.Contains("i")) { var f = line.Forker; yield return Film("face", () => f.At, new Vector2(f.Root.forward.x, f.Root.forward.z) * 1.7f + new Vector2(0.5f, 0.5f), 1.6f, 16, 27, 14, 1.3f); }
             rt = big; world.Camera.targetTexture = big; small.Release(); Object.Destroy(small);
