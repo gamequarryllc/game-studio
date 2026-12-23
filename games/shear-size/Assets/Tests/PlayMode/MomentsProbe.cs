@@ -59,6 +59,10 @@ namespace ShearSize.Tests
                 yield return null;
                 if (f > 120 && f % 47 == 0) { Debug.Log($"[moments] {n}: {game.Dogs.Busy} of {game.Dogs.Count} dogs out, {game.Cutter.Carry:F0} wool"); Picture($"28-dogs-{n++}"); }
             }
+            // The bag is empty when one gets there: where it waits, as you look round as well.
+            for (int f = 0; f < 600 && game.Dogs.Waiting == 0; f++) { game.Cutter.Carry = game.Dogs.Nearest < 9f ? 0f : 900f; yield return null; }
+            Assert.Greater(game.Dogs.Waiting, 0, "one waits");
+            for (int k = 0; k < 4; k++) { for (int f = 0; f < 24; f++) { game.Cutter.Carry = 0f; yield return null; } Picture($"28d-dog-waits-{k}"); if (k == 1) game.Player.Place(game.Player.Feet, 60f, 4f); }
         }
 
         /// <summary>A dog by you: it comes, takes its mouthful and turns for the basket. And the bundle from close by.</summary>
