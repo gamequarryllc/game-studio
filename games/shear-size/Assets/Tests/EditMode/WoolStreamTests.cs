@@ -110,6 +110,20 @@ namespace ShearSize.Tests
             }
         }
 
+        /// <summary>However fast you go and however busy the machine, the wool round your feet is there: else you sink, and pop up when it comes.</summary>
+        [Test]
+        public void WoolUnderfootIsNeverLate()
+        {
+            using var field = new WoolField(WorldBuilder.PatchOrigin);
+            var from = field.Origin + Vector2.one * (WoolField.Size * 0.5f); var to = from + new Vector2(-90f, -30f);
+            for (int k = 1; k <= 190; k++)
+            {
+                var p = Vector2.Lerp(from, to, k / 190f); // half a metre a frame, and not a moment between frames
+                field.Follow(new Vector3(p.x, 0f, p.y)); field.Pump();
+                for (int a = 0; a < 8; a++) Assert.IsTrue(field.Contains(p.x + 5f * Mathf.Cos(a * 0.785f), p.y + 5f * Mathf.Sin(a * 0.785f)), $"at step {k}");
+            }
+        }
+
         [Test]
         public void ItGrowsBackEverywhere()
         {
