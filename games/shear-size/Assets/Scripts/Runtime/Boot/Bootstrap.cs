@@ -16,7 +16,9 @@ namespace ShearSize.Boot
                 l.gameObject.SetActive(false);
             Quality.Apply(Quality.Current);
             gameObject.AddComponent<PaceKeeper>();
-            SaveGame.Attach(Game.Start(WorldBuilder.Build()));
+            var game = Game.Start(WorldBuilder.Build());
+            SaveGame.Attach(game);
+            FirstLook.Attach(game);
         }
     }
 }

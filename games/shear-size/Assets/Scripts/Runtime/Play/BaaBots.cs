@@ -71,6 +71,8 @@ namespace ShearSize.Play
         }
 
         public int Count => bots.Count;
+        /// <summary>What a robot is drawn with, for FirstLook.</summary>
+        public void Look(out Mesh mesh, out Material material) { mesh = this.mesh; material = this.material; }
         /// <summary>Bots that have cut wool in the last few seconds.</summary>
         public int Working => bots.FindAll(b => b.Idle >= 0f && b.Idle < HopAfter).Count;
         public float Width => 0.8f + 0.1f * State.Level("botblades");
