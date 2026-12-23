@@ -127,8 +127,10 @@ Shader "ShearSize/Wool"
             beside = smoothstep(0.01, 0.10, deep);
             // The edge runs where half of the cut beside it is gone: that is a smooth line, whatever corners the mesh has near it.
             // Where the wool was thin to begin with, all of it gone is a cut too.
-            s.fresh = saturate(gone / min(clamp(deep, 0.02, max(0.42, 0.25 * deep)), max(0.9 * (s.orig - skin) - 0.004, 0.0015)));
-            s.fresh = max(s.fresh, smoothstep(0.06, 0.16, least)); // a shallow cut beside a deep one is a cut as well; the top of a narrow tuft is not
+            // Only as far as this grid blurs the step: a snip of the scissors, seen on the finest one, is bright to its rim.
+            float blunt = exp2(level * (0.34 + 0.66 * level)); // 1, 2, 10
+            s.fresh = saturate(gone / min(clamp(deep, 0.02, max(0.042 * blunt, 0.125 * level * deep)), max(0.9 * (s.orig - skin) - 0.004, 0.0015)));
+            s.fresh = max(s.fresh, smoothstep(0.006 * blunt, 0.016 * blunt, least)); // a shallow cut beside a deep one is a cut as well; the top of a narrow tuft is not
             s.fresh = max(s.fresh, beside * away);
             s.lip = beside * (1.0 - s.fresh);
             // Locks with nothing to lean on slump outward: the rim of a patch is lower, in tufts, and rounded at its corners.
