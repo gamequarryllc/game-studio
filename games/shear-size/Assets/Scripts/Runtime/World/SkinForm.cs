@@ -35,7 +35,7 @@ namespace ShearSize.World
         public static float Relief(float x0, float z0)
         {
             // Nothing alive is ruled with a straight edge.
-            float x = x0 + 1.1f * Noise(x0, z0, 9f, 1f), z = z0 + 1.1f * Noise(x0, z0, 9f, 4f);
+            float x = x0 + 0.8f * Noise(x0, z0, 12f, 1f), z = z0 + 0.8f * Noise(x0, z0, 12f, 4f);
             float h = 0.36f * Noise(x0, z0, 8f, 7f) + 0.14f * Noise(x0, z0, 3.4f, 11f);
             float lz = z0 - SheepShape.LeftHoof.y + 0.35f * Noise(x0, z0, 6f, 4f), lx = x0 + 0.5f * Noise(x0, z0, 5f, 1f);
             return h + (OnLeg(x0, z0) ? Mathf.Lerp(Torso(x, z), Foreleg(lx, lz), Step(63f, 69f, x0) * Step(6.5f, 5f, Mathf.Abs(z0 - SheepShape.LeftHoof.y))) : Torso(x, z)) + HindLeg(x, z) + RightLeg(x, z);
@@ -48,19 +48,21 @@ namespace ShearSize.World
 
             // The spine: a row of knobs with a long muscle down either side.
             float back = Step(-78f, -66f, x) * Step(64f, 54f, x);
-            h += back * (Bump(side, 2.0f) * (0.75f + 0.45f * Mathf.Cos(x * 2f * Mathf.PI / 5.4f)) - 0.55f * Bump(side - 5.6f, 1.7f) + 0.45f * Bump(side - 10.5f, 3f));
+            h += back * (Bump(side, 2.0f) * (0.65f + 0.15f * Noise(x, 0f, 4f, 17f)) - 0.55f * Bump(side - 5.6f, 1.7f) + 0.45f * Bump(side - 10.5f, 3f));
 
-            // Ribs: they leave the spine and sweep back as they go down.
-            float from = x + 0.0065f * side * side, rib = 0.5f + 0.5f * Mathf.Cos(from * 2f * Mathf.PI / 5.2f);
-            float cage = Step(-27f, -14f, from) * Step(52f, 40f, from) * Step(9f, 18f, side) * Step(0.97f, 0.80f, r);
-            h += cage * (0.75f + 0.35f * Noise(x, z, 14f, 21f)) * (0.72f * rib * Mathf.Sqrt(rib) - 0.30f);
-            h -= 0.8f * Bump(from + 27f, 3.5f) * Step(14f, 26f, side) * body; // the last rib, and the soft belly behind it
+            // Ribs, behind the shoulder and no further than the last of them: a dozen broad soft ones that leave the spine and
+            // sweep back as they go down. No two lie as far apart, stand as high or reach as far down.
+            float from = x + 0.0065f * side * side, at = (from + 24f) / 5.3f + 0.34f * Mathf.Sin(from * 0.31f + 0.7f) + 0.22f * Mathf.Sin(from * 0.173f + 2.1f);
+            int n = Mathf.FloorToInt(at); float off = at - n - 0.5f, own = Mathf.Repeat(n * 0.618f + 0.21f, 1f), reach = Mathf.Repeat(n * 0.414f + 0.63f, 1f);
+            float cage = Step(-22f, -10f, from) * Step(42f, 32f, from) * Step(12f, 25f, side) * Step(0.84f + 0.11f * reach, 0.62f + 0.11f * reach, r);
+            h += cage * (0.78f + 0.36f * own) * (1f + 0.35f * Noise(x, z, 13f, 21f)) * (Mathf.Exp(-off * off * 8f) - 0.5f);
+            h -= 0.6f * Bump(from + 26f, 4.5f) * Step(14f, 26f, side) * body; // the last rib, and the soft belly behind it
 
             // The shoulder blade: a plate under the skin, a ridge down the middle of it, a hollow behind.
             float spine = ToLine(x, z, 45f, 13f * Mathf.Sign(z), 65f, 37f * Mathf.Sign(z), out float down);
             float across = ((x - 45f) * 24f - (side - 13f) * 20f) / 31.2f; // forward of its middle line, +
             float half = Mathf.Lerp(9.5f, 3.5f, down), plate = Step(half + 1.8f, half - 1.4f, Mathf.Abs(across)) * Step(9f, 13f, side) * Step(41f, 36f, side);
-            h += 1.15f * plate + 0.65f * Bump(spine, 1.0f) * Step(0f, 0.15f, down) * Step(1f, 0.85f, down);
+            h += 1.15f * plate + 0.45f * Bump(spine, 1.5f) * Step(0f, 0.15f, down) * Step(1f, 0.85f, down);
             h -= 0.6f * Bump(Mathf.Abs(across) - half - 3f, 1.7f) * Step(8f, 14f, side) * Step(44f, 36f, side);
             h += 0.9f * Bump(x - 66f, side - 37f, 3.6f, 3.6f); // the point of the shoulder
 
@@ -70,13 +72,13 @@ namespace ShearSize.World
 
             // The thigh: a round muscle with a crease down its front and a groove down the back of it.
             float ex = x + 57f, ez = side - 36f, round = Mathf.Sqrt(ex * ex + ez * ez) - 23f, front = Step(-2f, 10f, ex) * body;
-            h += front * (1.3f * Fold(-round) + 0.5f * Bump(round + 5f, 3f));
+            h += front * (0.75f * Fold(-round) + 0.5f * Bump(round + 5f, 3f));
             h -= 0.6f * Bump(ToLine(x, side, -62f, 18f, -73f, 38f, out _), 1.2f) * body;
 
             // Folds round the root of the neck, deeper underneath than on top.
             float nz = z - 1f, ring = x + 0.022f * nz * nz + 0.9f * Noise(x, z, 6f, 31f), fold = 0f;
-            fold += Fold(ring - 71f) + 0.7f * Fold(ring - 75.4f) + Fold(ring - 80f) + 0.8f * Fold(ring - 84.6f) + Fold(ring - 90f);
-            h += 0.95f * fold * Step(24f, 15f, Mathf.Abs(nz)) * (0.7f + 0.3f * Noise(x, z, 8f, 33f)) * Step(64f, 69f, x);
+            fold += Fold(ring - 71f) + 0.7f * Fold(ring - 77.5f) + 0.9f * Fold(ring - 88f);
+            h += 0.8f * fold * Step(24f, 15f, Mathf.Abs(nz)) * (0.7f + 0.3f * Noise(x, z, 8f, 33f)) * Step(64f, 69f, x);
             return h;
         }
 
@@ -85,18 +87,18 @@ namespace ShearSize.World
         {
             float side = Mathf.Abs(z), h = 0f;
             // Where it leaves the chest, the skin gathers.
-            h += Fold(66.2f + 0.05f * z * z - x) + 0.8f * Fold(69.8f + 0.03f * z * z - x);
+            h += 0.8f * Fold(67.5f + 0.05f * z * z - x);
             // The muscles of the forearm: three bellies, running together toward the knee.
             float arm = Step(68f, 72f, x) * Step(82f, 77f, x), gap = Mathf.Lerp(2.3f, 1.1f, Step(68f, 81f, x));
-            h += arm * (-0.55f * Bump(side - gap, 0.75f) + 0.30f * Bump(z, 0.8f) + 0.50f * Bump(side - gap - 1.8f, 1.0f) - 0.35f * Bump(side - gap - 3.4f, 0.7f));
+            h += 0.75f * arm * (-0.55f * Bump(side - gap, 0.75f) + 0.30f * Bump(z, 0.8f) + 0.50f * Bump(side - gap - 1.8f, 1.0f) - 0.35f * Bump(side - gap - 3.4f, 0.7f));
             // The knee: small square bones between two creases.
             h += 0.75f * Bump(x - 84.2f, side - 2.3f, 1.5f, 1.3f) + 0.35f * Bump(x - 84.2f, z, 2.2f, 1f);
-            h += -0.55f * Bump(x - 80.6f - 0.05f * z * z, 0.8f) - 0.50f * Bump(x - 88.0f + 0.05f * z * z, 0.8f);
+            h += -0.22f * Bump(x - 80.6f - 0.05f * z * z, 1.1f) - 0.38f * Bump(x - 88.0f + 0.05f * z * z, 1.0f);
             // Below it the bone runs down the middle and the tendons behind, tight as ropes.
             float shin = Step(88f, 91f, x) * Step(103f, 100f, x);
-            h += shin * (0.30f * Bump(z, 0.9f) - 0.50f * Bump(side - 1.9f, 0.7f) + 0.55f * Bump(side - 3.2f, 0.7f) - 0.45f * Bump(side - 4.5f, 0.7f));
+            h += 0.75f * shin * (0.30f * Bump(z, 0.9f) - 0.50f * Bump(side - 1.9f, 0.7f) + 0.55f * Bump(side - 3.2f, 0.7f) - 0.45f * Bump(side - 4.5f, 0.7f));
             // The fetlock.
-            h += 0.55f * Bump(x - 104.4f, side - 2.6f, 1.3f, 1.2f) - 0.45f * Bump(x - 101.6f - 0.04f * z * z, 0.75f) - 0.50f * Bump(x - 107.4f, 0.8f);
+            h += 0.55f * Bump(x - 104.4f, side - 2.6f, 1.3f, 1.2f) - 0.32f * Bump(x - 107.4f, 1.0f);
             return h;
         }
 

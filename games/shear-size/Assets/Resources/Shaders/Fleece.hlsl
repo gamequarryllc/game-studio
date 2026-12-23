@@ -205,6 +205,7 @@ TEXTURE2D(_ShornForm);                                // RG slope of the form, B
 #define SHORN_TILE 0.7
 #define SHORN_BROAD 11.0
 #define SHORN_COVER 0.72                              // the mean of the stubble's B: what is left of it from afar
+#define SHORN_FLUSHED 0.37                            // the mean of the broad texture's B
 #define SHORN_HAIR float3(0.93, 0.90, 0.86)
 #define SHORN_PINK float3(0.90, 0.72, 0.66)
 #define SHORN_FLUSH float3(0.84, 0.60, 0.54)
@@ -214,7 +215,14 @@ struct Shorn { float3 albedo; float3 slope; float open; float stubble; };
 Shorn ShornSkin(float3 p, float3 dx, float3 dy, float3 w, float3 n, float3 V, float3 L, float dist, float4 slow)
 {
     float3 q = p + slow.xyz * 0.22; // the tracks bend a little, and no two tiles are alike
-    FleeceDetail far = FleecePlanes(TEXTURE2D_ARGS(_ShornBroad, sampler_ShornBroad), q, dx, dy, w, SHORN_BROAD, 1.0);
+    // The tracks of the comb are for the eye close by. From afar, side by side over the whole of her, they are ripples in sand.
+    FleeceDetail far; far.slope = 0.0; far.height = SHORN_FLUSHED; far.tone = 0.0;
+    float combed = 1.0 - smoothstep(7.0, 15.0, dist);
+    [branch] if (combed > 0.0)
+    {
+        far = FleecePlanes(TEXTURE2D_ARGS(_ShornBroad, sampler_ShornBroad), q, dx, dy, w, SHORN_BROAD, 1.0);
+        far.slope *= combed; far.height = lerp(SHORN_FLUSHED, far.height, combed); far.tone *= combed;
+    }
     float4 form = SAMPLE_TEXTURE2D_LOD(_ShornForm, sampler_LinearClamp, (p.xz - _FleeceShadeRect.xy) * _FleeceShadeRect.zw, 0);
     FleeceDetail hair; hair.slope = 0.0; hair.height = SHORN_COVER; hair.tone = 0.0;
     float fine = 1.0 - smoothstep(16.0, 30.0, dist);
@@ -234,7 +242,7 @@ Shorn ShornSkin(float3 p, float3 dx, float3 dy, float3 w, float3 n, float3 V, fl
     float2 lean = (form.rg - 0.5) * SHORN_STEEP * n.y;
     s.slope = far.slope * 0.85 + hair.slope * 0.45 * fine + float3(lean.x, 0.0, lean.y);
     float turned = 0.6 + 0.4 * abs(V.x + L.x); // stubble lying toward you is darker than stubble lying away
-    s.open = lerp(1.0, lerp(0.80, 1.08, hair.height), fine) * (0.30 + 0.78 * form.b) * (1.0 + turned * (0.125 * far.tone + 0.075 * (form.a * 2.0 - 1.0)));
+    s.open = lerp(1.0, lerp(0.80, 1.08, hair.height), fine) * (0.30 + 0.78 * form.b) * (1.0 + turned * (0.125 * far.tone + 0.075 * combed * (form.a * 2.0 - 1.0)));
     return s;
 }
 
