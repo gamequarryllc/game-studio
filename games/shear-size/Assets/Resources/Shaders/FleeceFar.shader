@@ -95,6 +95,14 @@ Shader "ShearSize/FleeceFar"
                 n = normalize(lerp(n, n0, fresh * 0.6));
                 open = lerp(open * FleeceShade(p), 0.84 * lerp(0.86, 1.06, saturate(open)), fresh) * (1.0 - 0.8 * fresh * (1.0 - fresh)) * (1.0 - 0.45 * wall);
 
+                // The hair of the hoof grows up among it, as in Wool.shader.
+                float2 toHair = HoofHair(p);
+                [branch] if (min(toHair.x, toHair.y) < 2.5)
+                {
+                    float gone = ShornAt(p).r;
+                    albedo = lerp(albedo, HOOF_HAIR, HairAmong(p, lerp(toHair.y, toHair.x, gone), lerp(0.45, 1.8, gone), lerp(0.35, 0.80, gone), dist) * 0.98);
+                }
+
                 Light L = GetMainLight(TransformWorldToShadowCoord(p));
                 L.shadowAttenuation *= CloudShadow(p);
                 float3 ambient = SampleSH(n) * float3(1.04, 1.0, 0.92);

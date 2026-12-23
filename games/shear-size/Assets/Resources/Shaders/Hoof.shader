@@ -2,7 +2,8 @@
 // down the wall and shallow growth rings, a little dried mud and grass stain at the base, and short dark hair
 // lying flat on the pastern and lapping over the top of the horn: a skin with hairs drawn on it, and over it
 // cards of a dozen hairs each whose edges and tips are cut out here. No textures.
-// What the vertex colours hold is listed at the top of hoof.py.
+// What the vertex colours hold is listed at the top of hoof.py. Towards the wool of the leg more and more of the
+// hairs are wool, and locks of it (made by World/HoofWool.cs) hang over them until it is shorn.
 Shader "ShearSize/Hoof"
 {
     Properties
@@ -39,17 +40,19 @@ Shader "ShearSize/Hoof"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 color : COLOR; };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 color : COLOR; float4 uv : TEXCOORD0; };
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
-                float4 color : TEXCOORD2;   // R height up the horn, G cleft
-                float4 hair : TEXCOORD3;    // x hairs across (on horn: metres round the wall), y root 0 to tip 1 (on skin: hair lengths up it), z 0 horn, 1 skin, 2 card, 3 card over the horn, w a card's random number
+                float4 color : TEXCOORD2;   // R height up the horn, G cleft, B metres to the wool, A 1 where that is shorn (locks: R length, G width in metres, A broad patches)
+                float4 hair : TEXCOORD3;    // x hairs across (on horn: metres round the wall), y root 0 to tip 1 (on skin: hair lengths up it), z 0 horn, 1 skin, 2 card, 3 card over the horn, 4 lock of wool, w a card's random number
             };
 
             #include "FleeceNoise.hlsl"
+            #include "Fleece.hlsl"
+            #include "FleeceBody.hlsl"
 
             Varyings vert(Attributes v)
             {
@@ -57,8 +60,20 @@ Shader "ShearSize/Hoof"
                 o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
-                o.color = v.color;
                 float kind = floor(v.color.b * 255.0 + 0.5);
+                float2 shorn = ShornAt(float3(v.uv.z, 0, v.uv.w));
+                [branch] if (kind > 119.0 && kind < 140.0)
+                {
+                    // A lock of wool: it shrinks into its root as the wool there is cut.
+                    float code = kind - 120.0, edge = fmod(code, 2.0);
+                    o.positionWS = lerp(o.positionWS, float3(v.uv.z, v.uv.x - 0.05, v.uv.w), smoothstep(0.03, 0.30, shorn.y));
+                    if (shorn.y > 0.29) o.positionWS.y = -20.0;
+                    o.positionCS = TransformWorldToHClip(o.positionWS);
+                    o.color = float4(v.color.r * 2.0, v.color.g * 0.5, 0.0, FleeceNoise3(o.positionWS * 0.45 + 3.0) * 0.4 + FleeceNoise3(o.positionWS * 0.13 + 9.0) * 0.6);
+                    o.hair = float4(edge * 2.0 - 1.0, (code - edge) / 8.0, 4.0, v.color.a);
+                    return o;
+                }
+                o.color = float4(v.color.rg, lerp(v.uv.y, v.uv.x, shorn.x), shorn.x);
                 float rim = kind > 109.0, code = kind - 100.0 - 10.0 * rim, edge = fmod(code, 2.0);
                 o.hair = kind < 1.0 ? float4(v.color.a * 10.0, 0.0, 0.0, 0.0)     // metres round the wall
                     : kind > 254.0 ? float4(v.color.r * 10.0 / 0.014, v.color.a * 9.0 / 0.60, 1.0, 0.0)     // ROUND and UP in hoof.py
@@ -66,10 +81,37 @@ Shader "ShearSize/Hoof"
                 return o;
             }
 
+            // A lock of wool hanging over the hair: a few strands, each ending where it likes, in the fleece's own colours.
+            half4 Lock(Varyings i, float3 p, float3 n, float foot)
+            {
+                float x = i.hair.x, t = i.hair.y, seed = i.hair.w * 40.0;
+                float2 at = float2(x * i.color.g * 0.5 + seed, t * i.color.r * 0.7 + seed * 1.7) / FLEECE_TILE;
+                float4 fibre = SAMPLE_TEXTURE2D_LOD(_FleeceLocks, sampler_FleeceLocks, at, log2(max(foot * i.color.g * 0.5 / FLEECE_TILE * 512.0, 1.0)));
+                float wave = x + 0.28 * sin(t * 7.0 * i.color.r + seed) * t, strand = (wave * 0.5 + 0.5) * 4.0 + (fibre.b - 0.5) * 0.8;
+                float s = floor(strand), f = abs(frac(strand) - 0.5);
+                float tip = lerp(0.50, 1.0, FleeceHash33(float3(s, seed, 3.0)).x);
+                float inside = min((tip - t) * 2.2 + 0.1 - f * smoothstep(0.15, 0.8, t / tip) * 1.1, (1.0 - abs(wave)) * 1.4 + (fibre.b - 0.55) * 0.5);
+                inside = min(inside, t * 5.0 + (fibre.b - 0.62) * 1.6); // it comes out from between the locks round it
+                float cover = saturate(inside / max(foot * 1.4, 0.03));
+                clip(cover - 0.06);
+                float dist = distance(p, _WorldSpaceCameraPos), near = 1.0 - smoothstep(12.0, 40.0, dist);
+                float3 across = normalize(cross(n, float3(0.80, -0.60, -0.084)));
+                n = normalize(n + (across * (fibre.r - 0.5) + float3(0, 1, 0) * (fibre.g - 0.5)) * 2.2 * near);
+                float3 V = normalize(GetWorldSpaceViewDir(p));
+                Light L = GetMainLight(TransformWorldToShadowCoord(p + n * 0.10 * t)); // clear of the fleece it hangs from
+                float thread = lerp(0.5, FleeceHash33(float3(floor((wave + 0.03 * sin(t * i.color.r * 60.0 + seed)) * i.color.g * 45.0), seed, 8.0)).y, saturate(1.3 - foot * i.color.g * 45.0));
+                float open = lerp(1.0, lerp(0.50, 1.25, smoothstep(0.12, 0.8, fibre.b)) * (1.0 - 0.5 * f) * lerp(0.72, 1.2, thread), near) * lerp(1.0, 0.86, t) * FleeceShade(p);
+                float3 albedo = FleeceColor(i.color.aaaa, (fibre.a - 0.5) * 0.3 + (i.hair.w - 0.5) * 0.12);
+                float3 col = FleeceLit(albedo, n, V, L.direction, L.color * L.shadowAttenuation * CloudShadow(p), SampleSH(n) * float3(1.04, 1.0, 0.92), open);
+                return half4(FleeceGlow(Haze(col, p), p, 1.0, n, V), cover);
+            }
+
             half4 frag(Varyings i) : SV_Target
             {
                 float3 p = i.positionWS;
                 float3 n = normalize(i.normalWS);
+                float foot = fwidth(i.hair.x); // on horn: metres of wall a pixel covers, across the fibres
+                [branch] if (i.hair.z > 3.5) return Lock(i, p, n, foot);
                 float h = p.y, hair = saturate(i.hair.z), dist = distance(p, _WorldSpaceCameraPos);
                 float2 d2 = p.xz - float2(112.4, 45.0);
                 // Along and across the hoof, sheared so that lines on it lean with the front wall.
@@ -78,7 +120,6 @@ Shader "ShearSize/Hoof"
                 float close = 1.0 - smoothstep(10.0, 34.0, dist);
 
                 // Horn and hair share only a narrow seam, so each is worked out just where it shows.
-                float foot = fwidth(i.hair.x); // on horn: metres of wall a pixel covers, across the fibres
                 float sun = 1.0; // share of the sun let in
                 float3 albedo = 0, along = 0; float smooth = _Smoothness, cover = 1.0, sheen = 0.0;
                 [branch] if (hair < 1.0)
@@ -152,7 +193,7 @@ Shader "ShearSize/Hoof"
                     bool card = i.hair.z > 1.5;
                     float seed = floor(i.hair.w * 255.0 + 0.5) * 17.0;
                     float column = floor(i.hair.x), f = i.hair.x - column - 0.5;
-                    float px = fwidth(i.hair.x), fine = 1.0 - smoothstep(0.75, 1.8, px); // hairs thinner than a pixel melt together
+                    float px = foot, fine = 1.0 - smoothstep(0.75, 1.8, px); // hairs thinner than a pixel melt together
                     float3 r; float t = i.hair.y;
                     if (!card)
                     {
@@ -172,13 +213,19 @@ Shader "ShearSize/Hoof"
                         clip(cover - 0.06);
                         t = saturate(t / tip);
                     }
-                    // Up at the wool more and more of the hairs are wool-coloured.
-                    float wool = smoothstep(2.6, 3.9, distance(p.xz, float2(115.0, 45.0))) * 0.60;
+                    // Up at the wool more and more of the hairs are wool, patch by patch and card by card.
+                    float wool = 0.0;
+                    [branch] if (i.color.b < 2.6)
+                    {
+                        float to = i.color.b + (FleeceNoise3(p * 1.4 + 7.0) - 0.5) * 1.1 * saturate(i.color.b * 2.0 + 0.3) + (card ? i.hair.w - 0.5 : 0.0) * 0.4;
+                        wool = (1.0 - smoothstep(0.0, 1.9, to)) * lerp(0.55, 0.42, i.color.a);
+                    }
+                    float woolly = lerp(wool, step(r.y, wool), fine);
                     float pale = smoothstep(0.55, 1.0, t) * lerp(0.35, 1.0, r.y) * (card ? (i.hair.z > 2.5 ? 0.4 : 1.0) : 0.3); // the skin is the shade between the cards
                     float3 hairCol = lerp(float3(0.0070, 0.0058, 0.0052), float3(0.0185, 0.0145, 0.0118), r.z * r.z);
                     hairCol = lerp(hairCol, float3(0.070, 0.053, 0.039), pale * 0.75);
-                    hairCol = lerp(hairCol, float3(0.205, 0.170, 0.128), step(r.y, wool) * lerp(0.25, 0.85, r.z));
-                    hairCol *= lerp(0.45, 1.0, smoothstep(0.0, 0.55, t)) * (1.0 - 1.1 * abs(f) * fine);  // roots lie in shade
+                    hairCol = lerp(hairCol, lerp(float3(0.205, 0.170, 0.128), float3(0.34, 0.285, 0.215), r.z * wool * 1.6), woolly * lerp(0.35, 0.95, r.z));
+                    hairCol *= lerp(lerp(0.45, 0.6, wool), 1.0, smoothstep(0.0, 0.55, t)) * (1.0 - 1.1 * abs(f) * fine);  // roots lie in shade
                     albedo = hairCol;
                     // Only the tips take the full sun, and none reaches into the cleft (the shadow map leaks there).
                     sun = lerp(0.42, 1.0, max(pale, wool)) * (1.0 - smoothstep(0.15, 0.42, i.color.g));
@@ -239,7 +286,7 @@ Shader "ShearSize/Hoof"
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 color : COLOR; };
             float4 vertShadow(Attributes v) : SV_POSITION
             {
-                if (abs(v.color.b - 0.406) < 0.03) return float4(0, 0, 0, 1); // hair cards: the skin under them casts their shadow
+                if (v.color.b > 0.38 && v.color.b < 0.55) return float4(0, 0, 0, 1); // hair cards and locks: the skin under them casts their shadow
                 float3 wp = TransformObjectToWorld(v.positionOS.xyz);
                 float3 wn = TransformObjectToWorldNormal(v.normalOS);
                 float4 cs = TransformWorldToHClip(ApplyShadowBias(wp, wn, _LightDirection));

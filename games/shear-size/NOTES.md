@@ -58,6 +58,11 @@ first-person, realistic hands-on incremental for newer iPhones.
   the cab's glass. The meshes and the weathering are in the lorry's own axes (x forward, z left),
   so it can drive; `lorry.py` prints where axles, bales, lamps and exhaust are. Wheels and bales
   set `_Lift`, the height of their origin above the ground, in a MaterialPropertyBlock.
+- Where the hoof's hair turns into wool is `World/HoofWool.cs`: at start-up it finds where the hoof and the wool cross
+  (shorn and unshorn), gives the shaders the distance to that line (`_HoofHair`, and TEXCOORD0 of the hoof) and hangs
+  locks of wool over it in the hoof's own mesh, which shrink away as the wool they grow in is cut (`_WoolShornMap`).
+  `HairAmong` in `Fleece.hlsl` is the hair on the shorn side. It counts on the skin's rows and columns in `hoof.py`.
+  By name, `HoofHairProbe` takes the pictures: four states of the leg from eight places.
 - She is asleep, not dead: `World/Doze.cs` works out lips, chin, cheeks, lids and ears, `Doze.hlsl` moves
   the vertices (included by `Face.shader`, its shadow and `HeadFuzz.shader`). Only the picture moves, never
   `Solids`, so keep the movements small. The snore is `tools/audio/snore.py` (`Audio/snore.ogg`, nine
