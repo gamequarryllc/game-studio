@@ -269,7 +269,7 @@ namespace ShearSize.Tests
                 for (int i = 0; i < 60 && !down; i++)
                 {
                     yield return null;
-                    var bot = Bot(); if (bot == null || i % 4 != 0) continue;
+                    var bot = Bot(); if (bot == null || i % 3 != 0) continue;
                     var body = bot.GetComponent<MeshRenderer>(); body.shadowCastingMode = ShadowCastingMode.Off; // its shadow on the wool is not it
                     var with = Shot(); body.forceRenderingOff = true; var without = Shot(); body.forceRenderingOff = false;
                     var mid = world.Camera.WorldToViewportPoint(bot.TransformPoint(0f, 0.2f, 0f)); bool whole = mid.y > 0.05f && mid.y < 0.95f && mid.x > 0.05f && mid.x < 0.95f; // not just its rubber rim
