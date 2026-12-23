@@ -74,12 +74,26 @@ namespace ShearSize.Tests
             Assert.AreEqual(0.15f, orig - now, 0.02f, "one bite off where the bot drove");
         }
 
+        /// <summary>However far the loading is behind, a frame waits only for the wool about the player's feet, not for all that was queued before it.</summary>
+        [Test]
+        public void OnlyTheWoolAtHandIsWaitedFor()
+        {
+            using var field = new WoolField(WorldBuilder.PatchOrigin);
+            var mid = field.Origin + Vector2.one * (WoolField.Size * 0.5f); // 16 m from it to the edge
+            field.Follow(new Vector3(mid.x + 14f, 0f, mid.y + 8f)); // 12 m past the edge lie the new tiles' far ends, 2 m the nearest
+            field.Pump(0f);
+            Assert.IsTrue(field.Contains(mid.x + 14f + 5f, mid.y + 8f), "within reach it is there");
+            Assert.IsTrue(field.Loading); Assert.IsFalse(field.Contains(mid.x + 14f + 11f, mid.y + 8f), "the rest is left for later");
+            while (field.Loading) field.Pump();
+            Assert.IsTrue(field.Contains(mid.x + 14f + 11f, mid.y + 8f));
+        }
+
         [Test]
         public void SmallStepsDoNotReloadTheWindow()
         {
             using var field = new WoolField(WorldBuilder.PatchOrigin);
             var o = field.Origin;
-            field.Follow(new Vector3(o.x + WoolField.Size * 0.5f + 4f, 0f, o.y + WoolField.Size * 0.5f));
+            field.Follow(new Vector3(o.x + WoolField.Size * 0.5f + 2.5f, 0f, o.y + WoolField.Size * 0.5f));
             Assert.AreEqual(o, field.Origin);
             field.Follow(new Vector3(o.x + WoolField.Size * 0.5f + 7f, 0f, o.y + WoolField.Size * 0.5f));
             Assert.AreNotEqual(o, field.Origin);

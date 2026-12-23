@@ -58,7 +58,7 @@ namespace ShearSize.Wool
         readonly bool[] slotDirty = new bool[Tiles * Tiles];
         readonly HashSet<long> storeDirty = new HashSet<long>(), lent = new HashSet<long>();
         CutPack pack = new CutPack();
-        readonly Queue<Vector2Int> pending = new Queue<Vector2Int>();
+        readonly List<Vector2Int> pending = new List<Vector2Int>(); // in no order: see Nearest
         readonly byte[] map = new byte[MapW * MapH];
         readonly byte[] bare = new byte[MapW * MapH];   // share of the spot's ground that has been cut
         readonly byte[] mapPixels = new byte[MapW * MapH * 2];
@@ -142,7 +142,7 @@ namespace ShearSize.Wool
         // ---- moving the window ------------------------------------------------
 
         /// <summary>
-        /// Keeps the window centred on a point: once it is more than 4 m off
+        /// Keeps the window centred on a point: once it is more than 3 m off
         /// centre, the window moves and the tiles that come into it are queued.
         /// With immediate, everything is loaded before this returns.
         /// </summary>
@@ -150,7 +150,7 @@ namespace ShearSize.Wool
         {
             about = new Vector2(p.x, p.z);
             float cx = Origin.x + Size * 0.5f, cz = Origin.y + Size * 0.5f;
-            if (!immediate && Mathf.Abs(p.x - cx) < 5f && Mathf.Abs(p.z - cz) < 5f) return;
+            if (!immediate && Mathf.Abs(p.x - cx) < 3f && Mathf.Abs(p.z - cz) < 3f) return;
             var want = Snap(new Vector2(p.x, p.z) - Vector2.one * (Size * 0.5f));
             if (want != Origin)
             {
@@ -167,23 +167,17 @@ namespace ShearSize.Wool
         {
             pending.Clear();
             int t0 = Mathf.RoundToInt(Origin.x / TileMeters), u0 = Mathf.RoundToInt(Origin.y / TileMeters);
-            // Nearest the centre first, so the player's surroundings arrive before the corners.
-            var list = new List<Vector2Int>();
             for (int u = u0; u < u0 + Tiles; u++)
             for (int t = t0; t < t0 + Tiles; t++)
             {
                 var key = new Vector2Int(t, u);
                 int s = SlotOf(t, u);
                 if (slotReady[s] && slotTile[s] == key) continue;
-                list.Add(key);
+                pending.Add(key);
             }
-            float cx = t0 + Tiles * 0.5f, cu = u0 + Tiles * 0.5f;
-            list.Sort((a, b) => ((a.x + 0.5f - cx) * (a.x + 0.5f - cx) + (a.y + 0.5f - cu) * (a.y + 0.5f - cu))
-                .CompareTo((b.x + 0.5f - cx) * (b.x + 0.5f - cx) + (b.y + 0.5f - cu) * (b.y + 0.5f - cu)));
-            foreach (var k in list) pending.Enqueue(k);
             // Work begun for tiles that are no longer wanted.
             stale.Clear(); foreach (var k in shaping.Keys) stale.Add(k);
-            foreach (var t in list) stale.Remove(Key(t));
+            foreach (var t in pending) stale.Remove(Key(t));
             foreach (var k in stale) shaping.Remove(k);
             if (pending.Count == 0) Ready = new Rect(Origin, Vector2.one * Size);
         }
@@ -197,7 +191,7 @@ namespace ShearSize.Wool
 
         // Working out a tile's heights is slow (a visible hitch each, on the main thread), and needs
         // nothing but SheepShape: other threads do it, a few tiles ahead, and Pump puts them in place.
-        const int Ahead = 3;
+        static readonly int Ahead = Mathf.Clamp(SystemInfo.processorCount - 2, 3, 6);
         /// <summary>Wool this near the player is never left for later, however busy the machine: feet must not stand where it will be.</summary>
         const float NeverLate = 6f;
         Vector2 about;
@@ -225,24 +219,15 @@ namespace ShearSize.Wool
                 }
                 else
                 {
-                    int ahead = 0;
-                    foreach (var t in pending)
-                    {
-                        if (ahead++ >= Ahead) break;
-                        long key = Key(t);
-                        if (!shaping.ContainsKey(key)) { var tile = t; shaping[key] = Task.Run(() => Shape(tile)); }
-                    }
-                    while (pending.Count > 0 && shaping.TryGetValue(Key(pending.Peek()), out var work) && work.IsCompleted)
-                    {
-                        var t = pending.Dequeue(); shaping.Remove(Key(t));
-                        LoadTile(t, work.Status == TaskStatus.RanToCompletion ? work.Result : Shape(t));
-                        if (watch.Elapsed.TotalMilliseconds >= budgetMs) break;
-                    }
-                    while (Late())
-                    {
-                        var t = pending.Dequeue();
-                        LoadTile(t, shaping.Remove(Key(t), out var work) && work.Status != TaskStatus.WaitingToRun && work.Status != TaskStatus.Faulted ? work.Result : Shape(t));
-                    }
+                    // The nearest to where the player is by now go first: a machine drives most of the way across a strip while it loads.
+                    pending.Sort(Nearest);
+                    int busy = 0; foreach (var work in shaping.Values) if (!work.IsCompleted) busy++;
+                    for (int i = 0; i < pending.Count && busy < Ahead; i++)
+                        if (!shaping.ContainsKey(Key(pending[i]))) { Begin(pending[i]); busy++; }
+                    // Only these are waited for, not the ones that merely come before them.
+                    while (pending.Count > 0 && Away(pending[0]) < NeverLate * NeverLate) Place(0);
+                    for (int i = 0; i < pending.Count && watch.Elapsed.TotalMilliseconds < budgetMs;)
+                        if (shaping.TryGetValue(Key(pending[i]), out var work) && work.IsCompleted) Place(i); else i++;
                 }
                 if (pending.Count == 0) { Ready = new Rect(Origin, Vector2.one * Size); BindWindow(); }
             }
@@ -250,16 +235,24 @@ namespace ShearSize.Wool
             if (mapDirty && (++mapWait >= 4 || all)) { UploadMap(); mapDirty = false; mapWait = 0; }
         }
 
-        /// <summary>Is a tile within a few steps of the player still waiting?</summary>
-        bool Late()
+        void Begin(Vector2Int t) => shaping[Key(t)] = Task.Run(() => Shape(t));
+
+        /// <summary>Puts a queued tile in place, waiting for its heights if they are not ready.</summary>
+        void Place(int i)
         {
-            foreach (var t in pending)
-            {
-                float dx = Mathf.Max(t.x * TileMeters - about.x, about.x - (t.x + 1) * TileMeters, 0f), dz = Mathf.Max(t.y * TileMeters - about.y, about.y - (t.y + 1) * TileMeters, 0f);
-                if (dx * dx + dz * dz < NeverLate * NeverLate) return true;
-            }
-            return false;
+            var t = pending[i]; pending.RemoveAt(i);
+            LoadTile(t, shaping.Remove(Key(t), out var work) && work.Status != TaskStatus.WaitingToRun && work.Status != TaskStatus.Faulted ? work.Result : Shape(t));
         }
+
+        /// <summary>From the player to the nearest edge of a tile, squared.</summary>
+        float Away(Vector2Int t)
+        {
+            float dx = Mathf.Max(t.x * TileMeters - about.x, about.x - (t.x + 1) * TileMeters, 0f), dz = Mathf.Max(t.y * TileMeters - about.y, about.y - (t.y + 1) * TileMeters, 0f);
+            return dx * dx + dz * dz;
+        }
+
+        Comparison<Vector2Int> nearest;
+        Comparison<Vector2Int> Nearest => nearest ??= (a, b) => { int by = Away(a).CompareTo(Away(b)); return by != 0 ? by : Key(a).CompareTo(Key(b)); };
 
         /// <summary>A tile's heights, skin first and then the uncut fleece. Safe on any thread.</summary>
         static ushort[] Shape(Vector2Int t)
