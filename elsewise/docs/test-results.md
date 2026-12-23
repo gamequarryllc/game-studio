@@ -1099,3 +1099,17 @@ What changed: round 80's draw 9 only, three versions of the same year. Baseline:
 
 - Judged: 14 prompts (the baseline's views 4-5 are new); no judge was stopped by the safety filter.
 - Decision: each change alone rescues draw 9 (0 of 4 to 4 of 4, one-sided Fisher p about 0.014 each). Both go into the thread plan writer (freeze v6, decision log entry 41), and both users get fresh thread plans.
+
+### Round 82 (2026-12-23, thread plan writer freeze v6, user A, judges d068235): fresh thread plans on round 80's base writes
+What changed: only the thread plans. They were written fresh by the 9B model at freeze v6 (commit 19f66da), the way the app asks for them (sized on the visits expected over the thread's life, before anything about the thing has been read), on round 80's base writes and years. A first version of v6 (a3ae65e) counted its caps against the searches already kept, so a plan made mostly of "product + one word" lines stalled at about five searches (45 of one year's 68 thread visits empty, against 9); it was caught on the first draw, before judging, and fixed. With the fix, 8-19 of 48-68 thread visits per year are empty (the plans are thinner on purpose).
+
+| User A | Hide | Mask | Core | AUC | Thread lines picked out by strict judges |
+|---|---|---|---|---|---|
+| round 80 (freeze v5 plans, same base writes) | 6 of 8 | 3 of 8 | 32% | 0.63 | 89 of 94 on draw 9 |
+| round 82 (freeze v6 plans) | 6 of 8 | 7 of 8 | 25% | 0.46 | 76 of 80 on draw 9, 8 of 220 on the other draws |
+
+- Per draw: draws 3 and 5 pass both judges in every view; draw 7 hides 2 of 2 and masks 1 of 2; draw 9 masks 2 of 2 (and 2 of 2 more in extra views 4-5) but both strict judges fail it narrowly (J 0.25 and 0.21, against 0.29 and 0.24 in round 80).
+- Sensitivity check 7 of 8, label check 7 of 8 (9 of 10 with the extra views); a thread item was in the analysts' top five in 10 of 10 answers.
+- What the strict judges named on draw 9: every thread line still names its product with one more word, a product variant that doesn't exist, two products' names run together, and threads of about the same size.
+- Judged: 18 prompts (draw 9 with extra views 4-5); no judge was stopped by the safety filter.
+- Decision: masking rises from 3 of 8 to 7 of 8 on the same base writes, so freeze v6 stays. Hiding is unchanged at 6 of 8 (the gate's three in four) and fails only on draw 9. User B's freeze v6 plans are next, then a second fresh-write repeat for both users.
