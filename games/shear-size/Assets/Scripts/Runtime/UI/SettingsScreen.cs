@@ -57,13 +57,13 @@ namespace ShearSize.UI
             var dim = root.gameObject.AddComponent<Image>(); dim.color = new Color(0, 0, 0, 0.85f); dim.raycastTarget = true;
             // Two columns: 369 points are left between the top and the home bar of a notched iPhone,
             // and 693 across an SE. Each row has a whole finger's height to itself.
-            var panel = Style.Rect("Panel", hud.SafeFrame(root), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(660, 356));
+            var panel = Style.Rect("Panel", hud.SafeFrame(root), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(660, 366));
             Style.PanelOn(panel, Style.PanelDeep).raycastTarget = true;
             var title = Style.Text("Title", panel, 26, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0, -32), new Vector2(300, Style.MinTap));
             title.text = "PAUSED";
             Style.Button("Close", panel, new Vector2(1, 1), new Vector2(-50, -32), new Vector2(44, 44), "X", new Color(1, 1, 1, 0.12f), Close, 20);
 
-            const float L = 28, R = 346, Top = -78, Line = 46;
+            const float L = 28, R = 346, Top = -81, Line = Style.MinTap + 0.5f;
             sound = Row(panel, "SOUND", L, Top, () => { SoundOn = !SoundOn; Refresh(); });
             music = Row(panel, "MUSIC", L, Top - Line, () => { MusicOn = !MusicOn; Refresh(); });
             haptics = Row(panel, "HAPTICS", L, Top - 2 * Line, () => { HapticsOn = !HapticsOn; Refresh(); });
