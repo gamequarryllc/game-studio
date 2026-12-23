@@ -109,7 +109,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 test('bench: a handed-on interest\'s rows carry the first persona\'s line, and the skeleton passes it', () => {
   const dir = mkdtempSync(join(tmpdir(), 'lasting-'));
   const sim = join(dir, 'sim.jsonl');
-  execFileSync('node', [join(here, '../analysis/harness/simulate.mjs'), '--installs', '1', '--seed', '3', '--days', '300', '--persona-count', '2-2', '--lifetime', '60-90', '--lasting', 'on', '--out', sim], { env: { ...process.env, TZ: 'America/New_York' } });
+  execFileSync('node', [join(here, '../analysis/harness/simulate.mjs'), '--installs', '1', '--seed', '3', '--days', '300', '--persona-count', '2-2', '--lifetime', '60-90', '--lasting', 'on', '--threads', 'off', '--out', sim], { env: { ...process.env, TZ: 'America/New_York' } });
   const rows = readFileSync(sim, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   const threaded = rows.filter((r) => r.thread);
   assert.ok(threaded.length > 0);

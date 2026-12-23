@@ -195,7 +195,7 @@ export const RETURNS = { on: false, stray: 0.35 };
 export const FLATTEN = { on: false, cap: 0.07, warm: 30, damp: 0.1 };
 
 /**
- * Plan B knob (round 63, research, off until judged): long threads. In the
+ * Long threads (round 63; shipped, see THREADS after THREAD_SHAPE). In the
  * same review, 81% of the failed analyst answers put one owner thread at rank
  * 1-3: a low-key thread on one specific thing that the owner looked up again
  * every so often across most of the year. Fake topics almost never have that
@@ -210,10 +210,8 @@ export const FLATTEN = { on: false, cap: 0.07, warm: 30, damp: 0.1 };
  * before a new thread starts. The first visit comes `firstDays` after the
  * account starts. The numbers are ours.
  */
-export const THREADS = { on: false, count: 3, gapDays: [8, 40], firstDays: [7, 60], lifeDays: [240, 480], embed: 0, burst: null, staggerDays: null };
 /**
- * Round 77 thread shape (research, off: embed 0, burst null, staggerDays
- * null). Strict judges found threads by their shape, not their wording
+ * Round 77 thread shape (on since the search gate, see THREADS below). Strict judges found threads by their shape, not their wording
  * (rounds 72-74, Fable review PM6): 97-100% of thread visits were sittings
  * on the thread alone, the account's threads all began within a few weeks of
  * install, and visits came on a steady 6-30 day rhythm (gap CV about 0.4;
@@ -229,6 +227,17 @@ export const THREADS = { on: false, count: 3, gapDays: [8, 40], firstDays: [7, 6
  * ours, screened on simulated years (research register, thread-shape).
  */
 export const THREAD_SHAPE = { embed: 0.6, burst: { short: 0.65, shortDays: [1, 3], longMedian: 30, longSigma: 0.9, longDays: [10, 150] }, staggerDays: [30, 50] };
+/**
+ * Shipped (search gate, freeze v6 repeats: rounds 82-85): threads on, 4 of
+ * them, with the round 77 shape above and topics drawn by tier
+ * (personas.js THREAD_TOPICS.byTier). These are exactly the settings the
+ * judged years were simulated with (simulate.mjs --threads on
+ * --thread-count 4 --thread-shape on --thread-tiers on; gapDays,
+ * firstDays and lifeDays at the values below). In the app a thread is only
+ * visited once the writer's thread model has written its plan (manifest
+ * "threadModel", 12 GB of RAM or more); without it there are no threads.
+ */
+export const THREADS = { on: true, count: 4, gapDays: [8, 40], firstDays: [7, 60], lifeDays: [240, 480], ...structuredClone(THREAD_SHAPE) };
 
 /** FLATTEN: does this topic already hold more than its share of the account's sittings? */
 function overCap(account, key) {

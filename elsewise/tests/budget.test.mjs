@@ -22,7 +22,7 @@ test('own activity: sessions split by 30-minute pauses, last page counts a minut
 test('daily minutes grow like the search volume and fall back to a population figure', () => {
   const t0 = Date.parse('2026-01-01');
   assert.equal(dailyMinutes('natural', 30, t0, t0), 30);
-  assert.equal(dailyMinutes('natural', 30, t0, t0 + 90 * DAY), 90);
+  assert.equal(dailyMinutes('natural', 30, t0, t0 + 90 * DAY), 60);
   assert.equal(dailyMinutes('natural', 0, t0, t0), BUDGET.fallbackMinutes);
   assert.equal(dailyMinutes('max', 30, t0, t0), null);
   assert.equal(dayMinutes(60, 4, 2), 120, 'busy day');

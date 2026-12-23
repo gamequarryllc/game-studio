@@ -46,7 +46,7 @@ export function ownActivity(times, spanDays) {
 
 /**
  * Expected persona minutes for today: your own active minutes times the same
- * growth the volume setting gives searches (Natural: 1x at first, about 3x
+ * growth the volume setting gives searches (Natural: 1x at first, about 2x
  * after three months). Without your own history it starts from a population
  * figure. Null only for Maximum, where the fixed daily caps alone apply.
  */

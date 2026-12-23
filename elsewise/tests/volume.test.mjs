@@ -6,10 +6,10 @@ import { dailyBudget, drawDay, sessionChance, noiseWeek, VOLUME } from '../exten
 const DAY = 864e5;
 const t0 = Date.UTC(2026, 11, 5);
 
-test('natural volume starts at your own rate and grows to 3x over 90 days', () => {
+test('natural volume starts at your own rate and grows to 2x over 90 days', () => {
   assert.equal(dailyBudget('natural', 2, t0, t0, 60), 2);
-  assert.ok(Math.abs(dailyBudget('natural', 2, t0, t0 + 45 * DAY, 60) - 4) < 1e-9);
-  assert.equal(dailyBudget('natural', 2, t0, t0 + 400 * DAY, 60), 6);
+  assert.ok(Math.abs(dailyBudget('natural', 2, t0, t0 + 45 * DAY, 60) - 3) < 1e-9);
+  assert.equal(dailyBudget('natural', 2, t0, t0 + 400 * DAY, 60), 4);
   assert.equal(dailyBudget('natural', 0, t0, t0, 60), VOLUME.fallbackPerDay);
   assert.equal(dailyBudget('max', 2, t0, t0, 60), 60);
   assert.equal(dailyBudget('more', 50, t0, t0, 60), 60, 'caps always apply');

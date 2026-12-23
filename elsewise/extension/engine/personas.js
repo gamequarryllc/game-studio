@@ -464,7 +464,7 @@ export function threadTopic(data, rng, { userTopics = [], blocked = [], ageBand,
 export const THREAD_TOPICS = {
   areas: ['tech', 'cars', 'making', 'home', 'outdoors', 'pets', 'crafts'], mediaAreas: ['media', 'music'], handsOn: ['tech', 'making'],
   not: ['apartment-hunting', 'tech-careers', 'startups', 'online-courses', 'remote-work', 'parenting', 'hosting', 'interior-design', 'road-trips', 'formula-1', 'car-culture'],
-  byTier: false,
+  byTier: true, // round 74 knob, shipped with the threads (planner.js THREADS)
 };
 export function ownedThing(t) {
   const a = t.areas || [];
