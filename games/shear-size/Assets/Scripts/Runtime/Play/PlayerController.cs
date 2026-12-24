@@ -33,6 +33,7 @@ namespace ShearSize.Play
         public float StoopTarget = EyeHeight; // set by the cutter
         public Vector3 Feet;
         public float SpeedMultiplier = 1f; // Boots
+        public float Drive = 1f; // the machine under you, in deep wool
         public float CutSpeedCap = float.PositiveInfinity; // stripe tools slow the walk in thick wool
         /// <summary>While riding a chute or its tow rope, something else moves the feet.</summary>
         public bool Riding;
@@ -127,6 +128,54 @@ namespace ShearSize.Play
             return TooHigh(slid) <= here ? slid : was;
         }
 
+        // --- out of a pocket ------------------------------------------------------------------------
+        // Walk in under the curl of a horn on high wool and shear it: you sink between the horn and the cheek, with
+        // no way out at that height. Wool can always be climbed; what is solid cannot. So whoever pushes on and gets
+        // nowhere, in a place that has no way out, is set down on the nearest spot that has one.
+        const float PushFor = 1f, OutIsAt = 4f, Grid = 0.2f, LiftTime = 0.45f;
+        float pushed, lift = 1f; Vector2 pushedFrom, liftFrom, liftTo;
+        readonly System.Collections.Generic.HashSet<(int, int)> seen = new System.Collections.Generic.HashSet<(int, int)>();
+        readonly System.Collections.Generic.Stack<(int, int)> open = new System.Collections.Generic.Stack<(int, int)>();
+
+        bool LiftOut(Vector2 was, Vector2 move, float dt, out Vector2 now)
+        {
+            now = was;
+            if (lift < 1f) { lift = Mathf.Min(1f, lift + dt / LiftTime); now = Vector2.Lerp(liftFrom, liftTo, Mathf.SmoothStep(0f, 1f, lift)); return true; }
+            if (move.magnitude < 0.5f || (was - pushedFrom).sqrMagnitude > 0.5f * 0.5f) { pushed = 0f; pushedFrom = was; return false; }
+            pushed += dt;
+            if (pushed < PushFor) return false;
+            pushed = 0f;
+            if (WayOut(was)) return false; // only a fence or a wall in front of you
+            for (float r = 0.4f; r < 8f; r += 0.3f)
+                for (int k = 0; k < 16; k++)
+                {
+                    var q = was + new Vector2(Mathf.Cos(k * Mathf.PI / 8f), Mathf.Sin(k * Mathf.PI / 8f)) * r;
+                    if (!Free(q) || !Land.Inside(q.x, q.y, out _, out _) || !WayOut(q)) continue;
+                    liftFrom = was; liftTo = q; lift = 0f;
+                    return true;
+                }
+            return false;
+        }
+
+        bool Free(Vector2 p) => !Solids.Blocked(p, Radius, null, Standing) && !Solids.Blocked(p, Radius * 0.6f);
+
+        /// <summary>Can you walk 4 m away from here, round whatever is solid?</summary>
+        public bool WayOut(Vector2 from)
+        {
+            seen.Clear(); open.Clear(); open.Push((0, 0)); seen.Add((0, 0)); int far = Mathf.CeilToInt(OutIsAt / Grid);
+            while (open.Count > 0)
+            {
+                var (i, j) = open.Pop();
+                if (i * i + j * j >= far * far) return true;
+                for (int k = 0; k < 4; k++)
+                {
+                    var n = (i + (k == 0 ? 1 : k == 1 ? -1 : 0), j + (k == 2 ? 1 : k == 3 ? -1 : 0));
+                    if (seen.Add(n) && Free(from + new Vector2(n.Item1, n.Item2) * Grid)) open.Push(n);
+                }
+            }
+            return false;
+        }
+
         /// <summary>The sweater lies over the sheep at (x, z): nothing there can be reached or shorn.</summary>
         public bool UnderKnit(float x, float z) => Cover != null && Cover.Height(x, z) > Land.Height(x, z) + SheepShape.Skin(x, z) + 0.35f * WoolUnderfoot(x, z);
 
@@ -167,7 +216,7 @@ namespace ShearSize.Play
             // Auto-sprint: 1.5 s of full stick on the meadow or shorn skin.
             fullStick = move.y > 0.9f && !deep ? fullStick + dt : 0f;
             sprint = Mathf.MoveTowards(sprint, fullStick > 1.5f ? 1f : 0f, dt / 0.4f);
-            float speed = Mathf.Lerp(WalkSpeed, SprintSpeed, sprint) * SpeedMultiplier * (deep ? 0.8f : 1f);
+            float speed = Mathf.Lerp(WalkSpeed, SprintSpeed, sprint) * SpeedMultiplier * (deep ? 0.8f * Drive : 1f);
             speed = Mathf.Min(speed, CutSpeedCap);
             var wish = (fwd * move.y + right * move.x * strafeBlend) * speed;
             float accel = wish.sqrMagnitude > velocity.sqrMagnitude ? 1f / 0.15f : 1f / 0.1f;
@@ -175,6 +224,7 @@ namespace ShearSize.Play
             var was = new Vector2(Feet.x, Feet.z);
             var now = Solids.Move(was, was + new Vector2(velocity.x, velocity.z) * dt, Radius, null, Standing);
             now = AgainstWool(was, now, out float climb);
+            if (LiftOut(was, move, dt, out var lifted)) { now = lifted; climb = 0f; velocity = Vector3.zero; }
             Feet.x = now.x; Feet.z = now.y;
             // Pressed against something, you are as slow as you look: no head bob and no sprint on the spot.
             if (dt > 0f) velocity = Vector3.ClampMagnitude(velocity, Mathf.Max(0.6f, (now - was).magnitude / dt * 1.05f));

@@ -290,7 +290,7 @@ namespace ShearSize.Play
             Cutter.ToolIndex = State.Tool;
             Cutter.CarryCap = State.CarryCapacity;
             Cutter.SnipRateBonus = State.CutRateMultiplier;
-            Player.SpeedMultiplier = State.WalkMultiplier;
+            Player.SpeedMultiplier = State.WalkMultiplier; Player.Drive = Cutter.Tool.Drive;
             Player.CutSpeedCap = Cutter.CutSpeedCap;
             // The fine wool follows the player over the whole sheep.
             // Motor tools hum in the hands; a "+N" wool count rises from the cut twice a second.

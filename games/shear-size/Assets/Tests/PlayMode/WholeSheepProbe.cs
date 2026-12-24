@@ -75,6 +75,13 @@ namespace ShearSize.Tests
             void Heard(string text, string trace, LogType type) { if (type == LogType.Exception || type == LogType.Error) { errors++; firstError ??= text + "\n" + trace; } }
             Application.logMessageReceived += Heard;
 
+            // $TOOLS tries other numbers without a build: "index,price,rate,width,bite,hopper" with a ';' between tools.
+            var asBuilt = (ToolDef[])ToolCatalog.All.Clone();
+            foreach (var one in (System.Environment.GetEnvironmentVariable("TOOLS") ?? "").Split(new[] { ';' }, System.StringSplitOptions.RemoveEmptyEntries))
+            {
+                var v = System.Array.ConvertAll(one.Split(','), x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)); var d = ToolCatalog.All[(int)v[0]];
+                ToolCatalog.All[(int)v[0]] = new ToolDef(d.Id, d.Name, v[1], d.Kind, (float)v[3], (float)v[4], (float)v[2], (int)v[5]);
+            }
             var world = WorldBuilder.Build();
             var game = Game.Start(world);
             var s = game.State;
@@ -87,10 +94,20 @@ namespace ShearSize.Tests
             game.Leftovers.AllShorn += () => { bareAt = bot.Clock; Say($"{At(bot.Clock)} the whole sheep is shorn"); };
 
             float nextLine = 0f, moved = 0f, worst = 0f; double shornThen = 0, cut = 0; game.Cutter.Snipped += (p, w, l) => cut += w; int marks = 0, tool = 0;
+            // Each tool's time in the hand: how much of her went, a minute, over all of it and while the blades were in wool.
+            int held = s.Tool; float since = 0f, inWool = 0f, lastClock = 0f; double shornAt = 0, handAt = 0;
+            void Era()
+            {
+                double share = 100.0 / GameState.TotalWool, min = (bot.Clock - since) / 60.0, hand = (cut - handAt) * share, all = (s.Shorn - shornAt) * share;
+                Say($"ERA {ToolCatalog.All[held].Name}: {At(since)} to {At(bot.Clock)}, {min:F1} min, {all:F2}% of her ({hand:F2}% by hand); {all / min:F2}%/min, by hand while cutting {hand / Mathf.Max(0.01f, inWool / 60f):F2}%/min, cutting {100f * inWool / Mathf.Max(1f, bot.Clock - since):F0}% of the time");
+                held = s.Tool; since = bot.Clock; inWool = 0f; shornAt = s.Shorn; handAt = cut;
+            }
             float wall = Time.realtimeSinceStartup, frame = wall;
             while (bot.Clock < Longest)
             {
                 yield return null;
+                if (game.Cutter.Cutting) inWool += bot.Clock - lastClock;
+                lastClock = bot.Clock; if (s.Tool != held) Era();
                 float now = Time.realtimeSinceStartup; worst = Mathf.Max(worst, now - frame); frame = now;
                 for (; marks < bot.Milestones.Count; marks++) Say($"{At(bot.Milestones[marks].at)} bought {bot.Milestones[marks].what}");
                 if (game.Ending.CardUp)
@@ -116,6 +133,7 @@ namespace ShearSize.Tests
                     worst = 0f;
                 }
             }
+            Era();
             Say($"END {At(bot.Clock)}: tuft at {At(tuftAt)}, bare at {At(bareAt)}, card at {At(cardAt)}; woolly {s.WoollyPercent:F2}%, stuck {stuck}, errors {errors} {firstError}");
             Say(bot.Report());
             if (cardAt >= 0f)
@@ -125,6 +143,7 @@ namespace ShearSize.Tests
                 Say($"new sheep: runs {s.Runs}, woolly {s.WoollyPercent:F1}%, last tuft {s.LastTuft}, all shorn {s.AllShorn}, ending playing {game.Ending.Playing}");
                 Assert.AreEqual(1, s.Runs); Assert.Greater(s.WoollyPercent, 99.0); Assert.IsFalse(s.AllShorn);
             }
+            asBuilt.CopyTo(ToolCatalog.All, 0);
             Application.logMessageReceived -= Heard;
             Time.captureDeltaTime = 0f;
             Assert.AreEqual(0, errors, firstError);

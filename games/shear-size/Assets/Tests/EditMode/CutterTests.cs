@@ -22,6 +22,21 @@ namespace ShearSize.Tests
             }
         }
 
+        /// <summary>
+        /// The owner on the mower: "I am cutting so slow". What a machine takes off her in a minute of steady mowing, with the
+        /// whetstone a player has by then: 2.5 to 3%, 5% and 10% once turns, thin places and full bags have had their quarter.
+        /// </summary>
+        [TestCase(5, 17, 3.0, 4.0)]
+        [TestCase(6, 21, 5.5, 7.5)]
+        [TestCase(7, 24, 11.0, 14.0)]
+        public void EachMachineClearsAVisibleShareOfHer(int tool, int whetstone, double least, double most)
+        {
+            var s = new GameState { Tool = tool }; s.Levels["whetstone"] = whetstone; var t = ToolCatalog.All[tool];
+            Assert.That(100.0 * 60 * t.RatePerSecond * s.CutRateMultiplier / GameState.TotalWool, Is.InRange(least, most), t.Name);
+            Assert.Less(t.BiteMeters, PlayerController.EyeHeight, "you see over the edge of your own cut");
+            Assert.Greater((t.Hopper + 2000) * (1f + 0.2f * 12) / (t.RatePerSecond * s.CutRateMultiplier), 25f, "seconds to a full bag");
+        }
+
         [Test]
         public void NailScissorsSnipAboutTwiceASecond()
         {

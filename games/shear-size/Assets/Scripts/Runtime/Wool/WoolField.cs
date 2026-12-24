@@ -517,17 +517,50 @@ namespace ShearSize.Wool
             float half = width * 0.5f;
             var min = Vector2.Min(a, b) - Vector2.one * half;
             var max = Vector2.Max(a, b) + Vector2.one * half;
-            Vector2 ab = b - a; float len2 = Mathf.Max(ab.sqrMagnitude, 1e-6f);
-            return Stamp(min, max, (x, z) =>
+            // Every frame, up to 60,000 cells under the widest bar: so plain sums, a tile's row at a time,
+            // and only the tiles and the part of the map that lost wool are drawn again.
+            float abx = b.x - a.x, abz = b.y - a.y, len2 = Mathf.Max(abx * abx + abz * abz, 1e-6f), half2 = half * half, flat2 = 0.81f * half2;
+            int i0 = CellOf(min.x), j0 = CellOf(min.y), i1 = CellOf(max.x), j1 = CellOf(max.y), stub = Encode(Stubble);
+            int ci0 = int.MaxValue, cj0 = int.MaxValue, ci1 = int.MinValue, cj1 = int.MinValue;
+            float steps = bite / MaxHeight * 65535f; int whole = Mathf.RoundToInt(steps); long removed = 0;
+            for (int j = j0; j <= j1; j++)
             {
-                var p = new Vector2(x, z);
-                float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / len2);
-                float d = Vector2.Distance(p, a + ab * t) / half;
-                if (d >= 1f) return 0f;
-                float fall = d < 0.9f ? 1f : 0.5f + 0.5f * Mathf.Cos((d - 0.9f) / 0.1f * Mathf.PI);
-                return bite * fall;
-            });
+                float z = (j + 0.5f) * Cell - a.y;
+                for (int i = i0, end; i <= i1; i = end + 1)
+                {
+                    end = Math.Min(i1, TileOf(i) * Tile + Tile - 1);
+                    if (!Resident(i, j)) continue;
+                    long here = 0;
+                    for (int g = i, k = Index(i, j); g <= end; g++, k++)
+                    {
+                        float x = (g + 0.5f) * Cell - a.x, u = Mathf.Clamp01((x * abx + z * abz) / len2), dx = x - abx * u, dz = z - abz * u, d2 = dx * dx + dz * dz;
+                        if (d2 >= half2) continue;
+                        int floor = skin[k] + stub, before = cur[k];
+                        if (before <= floor) continue;
+                        int cut = d2 < flat2 ? whole : Mathf.RoundToInt(steps * (0.5f + 0.5f * Mathf.Cos((Mathf.Sqrt(d2) / half - 0.9f) / 0.1f * Mathf.PI)));
+                        int after = Math.Max(floor, before - cut);
+                        cur[k] = (ushort)after; here += before - after;
+                    }
+                    if (here == 0) continue;
+                    removed += here; barTiles[SlotOf(TileOf(i), TileOf(j))] = true;
+                    ci0 = Math.Min(ci0, i); ci1 = Math.Max(ci1, end); cj0 = Math.Min(cj0, j); cj1 = j;
+                }
+            }
+            if (removed > 0)
+            {
+                for (int u = TileOf(cj0); u <= TileOf(cj1); u++)
+                for (int v = TileOf(ci0); v <= TileOf(ci1); v++)
+                {
+                    int s = SlotOf(v, u);
+                    if (!barTiles[s]) continue;
+                    barTiles[s] = false; slotCut[s] = slotDirty[s] = true;
+                    UploadTile(new Vector2Int(v, u), curTex, cur);
+                }
+                RefreshMap(ci0, cj0, ci1, cj1);
+            }
+            return removed * (MaxHeight / 65535.0) * Cell * Cell / WoolUnitM3;
         }
+        readonly bool[] barTiles = new bool[Tiles * Tiles];
 
         double Stamp(Vector2 min, Vector2 max, Func<float, float, float> cutAt)
         {

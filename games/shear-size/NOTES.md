@@ -138,11 +138,19 @@ first-person, realistic hands-on incremental for newer iPhones.
 - The field of view is a setting (`PlayerController.BaseFov`, 50 to 70, usually 55). Whatever is held in
   the hands is scaled by `PlayerController.HandScale` to look the same at any of them; vehicles are not.
 - Pace: `AutoPlayer` with `WholeSheep` plays a whole sheep in `WholeSheepProbe.FromTheFirstSnipToTheSweater` (run by name, about an
-  hour); the goal is 3 to 4 hours for `AsAPersonPlaysIt`, the same player with a person's habits (`AutoPlayer.Human`: dawdles,
+  hour); the goal is about 2 hours (3 to 4 until 24 December, when the owner on the mower said "I feel like I am cutting so slow") for `AsAPersonPlaysIt`, the same player with a person's habits (`AutoPlayer.Human`: dawdles,
   wanders, looks in the shop now and then, steers loosely), with the Clippers at about 9 minutes for the keen one. Every tool from
   the Clippers up must clear a share of the sheep you can see. A stripe tool holds you to rate / (width x bite), so a big bite with
   a low rate feels like wading: `ANewStripeToolCutsAtABriskWalkAndLeavesADeepStripe`. The late game is set by the ride-on and the
   combine (`ToolCatalog`) and the Baa-bot blades (`GameState.BladesStep`); `TheLateGamesRate` measures it in a few minutes.
+  Steady mowing with the whetstone a player has by then takes 2.5 to 3% of her a minute with the mower, 5% with the ride-on and 10%
+  with the combine (`EachMachineClearsAVisibleShareOfHer`); a whole game's "ERA" lines give each tool's share over all of its time.
+  Wider before deeper: a bite over eye height (1.65 m) would leave you in a trench. The two you sit on also drive faster through deep
+  wool (`ToolDef.Drive`). `$TOOLS` tries other numbers in a whole game without touching the code.
+- Prices, rates and widths are never saved, only what is owned, so an older save has the new ones at once (`ARunBegunOnAnOlderVersion...`).
+- The NEXT card names the cheapest next thing, and under it always the next tool and its price (`GameState.NextTool`).
+- What is solid can close round you once the wool you stood on is shorn (under a horn). Whoever pushes on for a second and cannot
+  walk 4 m away (`PlayerController.WayOut`) is lifted out.
 - The dogs (`Play/Dogs.cs`) run to and fro as long as there is wool in the bag (`Bite`), one behind the other (`Apart`). One that
   finds the bag empty waits by the player for a few seconds.
 - The sweater's fall is done in `Sweater.shader` (`_FALLING`): it hangs in folds over the height map of the worn shell and opens out; `Ending.Hang` sets how far. The chutes sink away before it comes.

@@ -403,8 +403,25 @@ def trimmer(out):
 
 # --- vehicles ---------------------------------------------------------------------------
 
+def wing(a, sx, x0, x1, y, z, deep, comb):
+    """A hinged side deck from x0 to x1 (metres out from the middle): a red shell with a spindle cover, a gauge wheel
+    behind its outer end and a steel comb along the front, so the machine is as wide as the stripe it leaves."""
+    mid, wide = sx * (x0 + x1) / 2, x1 - x0
+    a.box((mid, y, z), (wide, deep, 0.13), PAINT, bevel=0.045, segs=2, taper=(0.96, 0.86))
+    a.lathe([(0.24, 0.0, PAINT), (0.21, 0.035, PAINT), (0.1, 0.045, PLASTIC), (0.09, 0.07, PLASTIC), (0, 0.075, PLASTIC)], c=(mid, y, z + 0.062), segs=18)
+    for dy in (-0.28, 0.28):                                                                                    # hinge
+        a.lathe([(0, -0.07), (0.028, -0.07), (0.028, 0.07), (0, 0.07)], STEEL, c=(sx * x0, y + dy * deep, z + 0.07), axis="Y", segs=10)
+    tyre(a, (sx * (x1 - 0.12), y - deep / 2 - 0.12, -0.91), 0.12, 0.09, segs=14)
+    front = y + deep / 2
+    a.box((mid, front, z - 0.07), (wide, 0.06, 0.06), STEEL, bevel=0.012)
+    n = int(round(wide / 0.1))
+    for k in range(n):
+        x = mid + (k + 0.5 - n / 2) * wide / n
+        a.prism([(x - 0.034, front + 0.02), (x + 0.034, front + 0.02), (x + 0.012, front + comb), (x, front + comb + 0.04), (x - 0.012, front + comb)], z - 0.11, z - 0.075, EDGE)
+
+
 def mower(out):
-    """Push mower, 1.8 m wide (a giant's lawn mower), seen from behind the handle. The
+    """Push mower, 4.4 m wide with its wings (a giant's lawn mower), seen from behind the handle. The
     origin is 0.62 m below and 0.32 m ahead of the eye (ToolView.Seat); the ground is at
     z = -1.03. A: steel handle with rubber grips and a red bail bar, red deck, black
     engine, wheels. B: the flywheel on top of the engine, spinning about the vertical."""
@@ -443,6 +460,9 @@ def mower(out):
     a.lathe([(0, 0.0, STEEL), (0.016, 0.0, STEEL), (0.016, 0.03, BRASS), (0.02, 0.034, BRASS), (0.02, 0.05, BRASS), (0, 0.054, BRASS)], c=(-0.2, 0.95, -0.66), segs=10)  # dipstick
     a.tube([(0.78, 0.9, -0.72), (0.8, 0.74, -0.42)], 0.012, STEEL, segs=6)                                      # height lever
     lever(a, (0.8, 0.74, -0.42), (0.802, 0.73, -0.4), PLASTIC, r=0.01, kr=0.03)
+    for sx in (-1, 1):
+        wing(a, sx, 1.1, 2.2, 1.45, -0.84, 0.7, 0.24)
+        a.tube([(sx * 0.62, 1.45, -0.7), (sx * 1.45, 1.45, -0.76)], 0.02, STEEL, segs=6)                          # wing stay
     a.write(os.path.join(out, "MowerA.bytes"))
 
     b = Half(used=True)
@@ -456,7 +476,7 @@ def mower(out):
 def rideon(out):
     """Ride-on shearer from the seat. The origin is 0.62 m below and 0.1 m behind the eye
     (ToolView.Seat); the ground is at z = -1.03. A: red bonnet sloping away, black cowl
-    with gauges, levers, seat, wheels and the 3 m out-front deck with its steel comb.
+    with gauges, levers, seat, wheels and the out-front deck, 5.8 m with its wings, with its steel comb.
     B: the steering wheel and column (ToolView tilts it and turns it with the view)."""
     a = Half(used=True)
 
@@ -495,6 +515,9 @@ def rideon(out):
     for k in range(30):
         x = -1.45 + k * 0.1
         a.prism([(x - 0.036, 2.52), (x + 0.036, 2.52), (x + 0.013, 2.8), (x, 2.85), (x - 0.013, 2.8)], -0.99, -0.955, EDGE)
+    for sx in (-1, 1):
+        wing(a, sx, 1.53, 2.9, 2.2, -0.88, 0.6, 0.3)
+        a.tube([(sx * 1.05, 2.2, -0.78), (sx * 1.95, 2.2, -0.8)], 0.022, STEEL, segs=6)                           # wing stay
     a.write(os.path.join(out, "RideOnA.bytes"))
 
     b = Half(used=True)
