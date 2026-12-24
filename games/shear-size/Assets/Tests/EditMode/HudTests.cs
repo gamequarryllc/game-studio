@@ -321,6 +321,30 @@ namespace ShearSize.Tests
             finally { PlayerController.BaseFov = based; UnityEngine.Object.DestroyImmediate(go); }
         }
 
+        /// <summary>The owner took the mower for the last tool but one while NEXT showed the spinning mill.</summary>
+        [Test]
+        public void TheNextToolAndItsPriceAreAlwaysInSight([Values] Model phone)
+        {
+            using var p = Of(phone); var card = (RectTransform)p.Hud.transform.Find("Safe/GoalCard"); var row = card.Find("NextTool");
+            string Says(string what) => card.Find(what).GetComponent<Text>().text;
+            for (int tool = 0; tool < ToolCatalog.All.Length; tool++)
+            {
+                p.State.Tool = tool; p.State.Coins = 0; p.Settle();
+                var goal = p.State.MainGoal(); bool last = tool == ToolCatalog.All.Length - 1;
+                if (goal.kind == GameState.GoalKind.Tool) { Assert.AreEqual("NEXT TOOL", Says("Next")); Assert.IsFalse(row.gameObject.activeSelf, "not twice"); }
+                else
+                {
+                    Assert.AreEqual("NEXT", Says("Next")); Assert.AreEqual(!last, row.gameObject.activeSelf, ToolCatalog.All[tool].Name);
+                    if (last) continue;
+                    var next = ToolCatalog.All[tool + 1]; Text name = row.Find("Name").GetComponent<Text>(), cost = row.Find("Cost").GetComponent<Text>();
+                    Assert.AreEqual(next.Name.ToUpperInvariant(), name.text); Assert.AreEqual(Hud.Format(next.Cost), cost.text);
+                    Assert.LessOrEqual(name.preferredWidth + cost.preferredWidth + 4f, 210f - 58f - 10f, next.Name + " and its price side by side");
+                    p.Check(card, next.Name);
+                }
+                Assert.AreEqual(Hud.Format(goal.cost), Says("Cost"));
+            }
+        }
+
         [Test]
         public void TheBannerCoversNothing([Values] Model phone)
         {

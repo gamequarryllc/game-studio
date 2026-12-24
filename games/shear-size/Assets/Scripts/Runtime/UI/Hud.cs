@@ -33,8 +33,8 @@ namespace ShearSize.UI
         public ShopScreen Shop { get; private set; }
         public SettingsScreen Settings { get; private set; }
 
-        RectTransform safe, shornPanel, popups, stick, stickKnob, marker, prompt, goalCard, bagPanel, banner;
-        Text coins, shornText, shornPct, wholeText, wholeLabel, bagText, goalName, goalCost, goalAction, toolName, promptText, markerText, bannerText, badgeText;
+        RectTransform safe, shornPanel, popups, stick, stickKnob, marker, prompt, goalCard, aheadRow, bagPanel, banner;
+        Text coins, shornText, shornPct, wholeText, wholeLabel, bagText, goalNext, goalName, goalCost, goalAction, aheadName, aheadCost, toolName, promptText, markerText, bannerText, badgeText;
         Image shornFill, wholeFill, bagFill, goalFill, goalBg, reticle, reticleShade, badge, markerArrow;
         RawImage goalIcon, toolIcon;
         Style.Pop coinPop, bagShake;
@@ -46,7 +46,7 @@ namespace ShearSize.UI
         int shownPart = -1, shownPctKey = -1, shownWholeKey = -1;
         float affordTimer;
         // What the texts show now, so a string is only built when its number changed.
-        double coinsKey = -1, goalCostShown = -1;
+        double coinsKey = -1, goalCostShown = -1; string aheadShown = ""; RawImage aheadIcon;
         int bagShown = -1, capShown = -1, badgeShown = -1, distanceShown = -1;
         (int tool, int carry, bool baler, int levels, int runs) goalFrom = (-1, 0, false, 0, 0);
         (GameState.GoalKind kind, string name, double cost) goal;
@@ -154,14 +154,20 @@ namespace ShearSize.UI
             });
             goalCard.gameObject.AddComponent<Style.Press>();
             goalPulse = goalCard.gameObject.AddComponent<Style.Pulse>(); goalPulse.Amount = 0.04f;
-            goalIcon = Style.IconImage("Icon", goalCard, new Vector2(0, 0.5f), new Vector2(30, 2), 44, "");
-            Style.Text("Next", goalCard, 11, TextAnchor.UpperLeft, tl, new Vector2(58 + 70, -12), new Vector2(140, 14), Style.Muted).text = "NEXT";
+            goalIcon = Style.IconImage("Icon", goalCard, tl, new Vector2(30, -28), 44, "");
+            goalNext = Style.Text("Next", goalCard, 11, TextAnchor.UpperLeft, tl, new Vector2(58 + 70, -12), new Vector2(140, 14), Style.Muted);
             goalName = Style.Text("Name", goalCard, 16, TextAnchor.UpperLeft, tl, new Vector2(58 + 70, -27), new Vector2(140, 20));
             goalCost = Style.Text("Cost", goalCard, 15, TextAnchor.UpperLeft, tl, new Vector2(58 + 70, -44), new Vector2(140, 18), Style.Gold);
-            goalAction = Style.Text("Action", goalCard, 15, TextAnchor.MiddleRight, new Vector2(1, 0.5f), new Vector2(-12 - 30, -12), new Vector2(60, 18), Color.white);
-            Style.Image("Track", goalCard, new Vector2(0.5f, 0), new Vector2(0, 5), new Vector2(194, 4), Style.Square, new Color(1, 1, 1, 0.15f));
-            goalFill = Style.Image("Fill", goalCard, new Vector2(0.5f, 0), new Vector2(0, 5), new Vector2(194, 4), Style.Square, Style.Gold);
+            goalAction = Style.Text("Action", goalCard, 15, TextAnchor.MiddleRight, tr, new Vector2(-12 - 30, -42), new Vector2(60, 18), Color.white);
+            Style.Image("Track", goalCard, new Vector2(0.5f, 1), new Vector2(0, -55), new Vector2(194, 4), Style.Square, new Color(1, 1, 1, 0.15f));
+            goalFill = Style.Image("Fill", goalCard, new Vector2(0.5f, 1), new Vector2(0, -55), new Vector2(194, 4), Style.Square, Style.Gold);
             goalFill.type = Image.Type.Filled; goalFill.fillMethod = Image.FillMethod.Horizontal;
+            // Under it, while the next thing is something else: the next tool and its price, so there is always a bigger machine in sight.
+            aheadRow = Style.Rect("NextTool", goalCard, new Vector2(0.5f, 1), new Vector2(0, -60 - 17), new Vector2(210, 34));
+            aheadIcon = Style.IconImage("Icon", aheadRow, new Vector2(0, 0.5f), new Vector2(30, 0), 28, "");
+            Style.Text("Label", aheadRow, 10, TextAnchor.UpperLeft, tl, new Vector2(58 + 70, -8), new Vector2(140, 13), Style.Muted).text = "NEXT TOOL";
+            aheadName = Style.Text("Name", aheadRow, 13, TextAnchor.UpperLeft, tl, new Vector2(58 + 55, -23), new Vector2(110, 16)); aheadName.horizontalOverflow = HorizontalWrapMode.Overflow;
+            aheadCost = Style.Text("Cost", aheadRow, 13, TextAnchor.UpperRight, tr, new Vector2(-10 - 25, -23), new Vector2(50, 16), Style.Gold); aheadCost.horizontalOverflow = HorizontalWrapMode.Overflow;
 
             // Bottom centre: the bag.
             bagPanel = Style.Rect("Bag", safe, bc, new Vector2(0, 12 + 17), new Vector2(278, 34));
@@ -370,12 +376,26 @@ namespace ShearSize.UI
                     goalCost.text = Format(g.cost);
                     goalIcon.texture = Style.Icon(ShopScreen.GoalIconId(State, g));
                     goalIcon.color = goalIcon.texture != null ? Color.white : new Color(1, 1, 1, 0);
+                    goalNext.text = g.kind == GameState.GoalKind.Tool ? "NEXT TOOL" : "NEXT";
                 }
                 goalFill.fillAmount = Mathf.Clamp01((float)(State.Coins / g.cost));
                 goalFill.color = can ? Style.Go : Style.Gold;
                 goalBg.color = can ? new Color(Style.GoDark.r, Style.GoDark.g, Style.GoDark.b, 0.92f) : Style.PanelFill;
                 goalAction.text = can ? "BUY" : "";
                 goalPulse.On = can;
+            }
+
+            var ahead = hasGoal && g.kind != GameState.GoalKind.Tool ? State.NextTool : null;
+            if (ahead?.Id != aheadShown)
+            {
+                aheadShown = ahead?.Id; aheadRow.gameObject.SetActive(ahead != null);
+                float tall = ahead != null ? 96f : 60f;
+                goalCard.sizeDelta = new Vector2(210, tall); goalCard.anchoredPosition = new Vector2(-16 - 105, -88 - tall * 0.5f);
+                if (ahead != null)
+                {
+                    aheadName.text = ahead.Value.Name.ToUpperInvariant(); aheadCost.text = Format(ahead.Value.Cost);
+                    aheadIcon.texture = Style.Icon("tool" + (State.Tool + 1)); aheadIcon.color = aheadIcon.texture != null ? Color.white : new Color(1, 1, 1, 0);
+                }
             }
 
             // Tool chip.

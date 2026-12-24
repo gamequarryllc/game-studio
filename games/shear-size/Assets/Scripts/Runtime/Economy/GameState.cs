@@ -275,6 +275,9 @@ namespace ShearSize.Economy
         /// <summary>The prototype's tools: nail scissors, kitchen scissors, hand shears (clippers later).</summary>
         public const int PrototypeTools = 8;
 
+        /// <summary>The tool after the one in hand, or null with the last one: always shown on the HUD's NEXT card.</summary>
+        public ToolDef? NextTool => Tool + 1 < PrototypeTools ? ToolCatalog.All[Tool + 1] : (ToolDef?)null;
+
         public bool TryBuyNextTool()
         {
             if (Tool + 1 >= PrototypeTools) return false;
