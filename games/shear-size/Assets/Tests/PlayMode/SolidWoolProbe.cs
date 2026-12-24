@@ -151,6 +151,40 @@ namespace ShearSize.Tests
             Assert.AreEqual(0, inside, where);
         }
 
+        /// <summary>The whole-game player stood under a horn for a quarter of an hour: it had shorn the wool it came in on. Nowhere round the horns may hold you.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator NowhereRoundTheHornsAreYouTrapped()
+        {
+            var p = game.Player; game.Cutter.enabled = false; var horns = world.transform.Find("Horns").GetComponentInChildren<Renderer>().bounds;
+            int pockets = 0, held = 0; string where = null;
+            for (float side = -1f; side <= 1f; side += 2f)
+            {
+                var mid = new Vector2(horns.center.x, horns.center.z + side * horns.extents.z * 0.6f); Stand(mid.x, mid.y, 0f);
+                for (int i = 0; i < 30; i++) yield return null;
+                for (float x = -9f; x <= 9f; x += 3f) for (float z = -9f; z <= 9f; z += 3f) for (int b = 0; b < 9; b++) world.Field.Snip(mid + new Vector2(x, z), 6f, 1f, b);
+                var spots = new List<Vector2>(); if (side > 0f) spots.Add(new Vector2(89.57f, 15.35f)); // where it stood
+                for (float x = -7f; x <= 7f; x += 0.4f) for (float z = -7f; z <= 7f; z += 0.4f) spots.Add(mid + new Vector2(x, z));
+                var last = Vector2.one * 1e6f;
+                foreach (var at in spots)
+                {
+                    if (Solids.Blocked(at, PlayerController.Radius) || (at - last).sqrMagnitude < 1f) continue;
+                    p.Place(new Vector3(at.x, 0f, at.y), 0f, 0f);
+                    if ((new Vector2(p.Feet.x, p.Feet.z) - at).sqrMagnitude > 0.01f || p.WayOut(at)) continue;
+                    pockets++; last = at; float far = 0f;
+                    // As anyone would: the stick this way and that.
+                    for (int k = 0; k < 8 && far < 4f; k++)
+                    {
+                        p.Yaw = k * 135f; game.Input.Move = new Vector2(0f, 1f);
+                        for (float t = 0f; t < 2f; t += Dt) { yield return null; far = Mathf.Max(far, (new Vector2(p.Feet.x, p.Feet.z) - at).magnitude); }
+                    }
+                    game.Input.Move = Vector2.zero; for (int i = 0; i < 20; i++) yield return null;
+                    if (far < 4f) { held++; where ??= $"{at}: got {far:F1} m away"; }
+                }
+            }
+            Debug.Log($"[wool] round the horns {pockets} pockets with no way out on foot, {held} that hold you, first {where ?? "none"}");
+            Assert.Greater(pockets, 0, "the one it was stuck in"); Assert.AreEqual(0, held, where);
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator EveryToolCutsFromOnTopOfDeepWool()
         {
