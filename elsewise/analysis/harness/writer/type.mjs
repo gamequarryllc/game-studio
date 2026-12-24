@@ -35,6 +35,8 @@ if (args.includes('--refind')) REFIND.on = true;
 const fragAt = args.indexOf('--fragments');
 if (fragAt >= 0) args.splice(fragAt, 1);
 const noFragAt = args.indexOf('--no-fragments');
+// --clicks own: research knob (behavior.js CLICKS); a retyped typo opens nothing, its retry opens the row's results.
+const retryClicks = args.includes('--clicks') && args[args.indexOf('--clicks') + 1] === 'own';
 if (noFragAt >= 0) {
   FRAGMENTS.on = false;
   args.splice(noFragAt, 1);
@@ -180,6 +182,9 @@ for (const [sid, list] of [...sessions].sort((a, b) => a[1][0].ts - b[1][0].ts))
     const retry = i > 0 && last && !queries.includes(plan.queries[i - 1]) && q === queries[k - 1];
     if (retry || k >= list.length) {
       const extra = { ...last, ts: last.ts + makeRng(hash(`retry${sid}${i}`)).int(5, 20), clicks: [], dwell: [] };
+      // --clicks own (behavior.js retypedTypo): the typo opens nothing and its
+      // retry opens what the row drew, as the app does.
+      if (retryClicks && retry) { Object.assign(extra, { clicks: last.clicks, dwell: last.dwell }); Object.assign(last, { clicks: [], dwell: [] }); }
       rows.splice(rows.indexOf(last) + 1, 0, extra);
       retries.add(extra);
       extra.query = q;

@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { api } from './api.js';
-import { queryFromUrl, measureStyle, matchTopics, dayDispersion, fixShare, hourProfile, singleShare, SEARCH_HOURS_MIN, titleMin, fragmentShare, hostLabels, searchGaps, activeWeeks } from '../engine/userStyle.js';
+import { queryFromUrl, measureStyle, matchTopics, dayDispersion, fixShare, hourProfile, singleShare, SEARCH_HOURS_MIN, titleMin, fragmentShare, hostLabels, searchGaps, activeWeeks, clickShares, onSearchHost } from '../engine/userStyle.js';
 import { ownActivity } from '../engine/budget.js';
 import { entryShare } from '../engine/entry.js';
 import { accountHostOf } from '../engine/personas.js';
@@ -70,11 +70,12 @@ export function keepUnmeasured(previous, fresh) {
   if (previous.topics?.length) out.topics = previous.topics;
   if (previous.activity) out.activity = previous.activity;
   if (previous.entry?.share != null) out.entry = previous.entry;
+  if (previous.clicks) out.clicks = previous.clicks;
   return out;
 }
 
 export async function measureUserStyle(installedAt, previous, now = Date.now(), topics = [], noise = null) {
-  if (previous && previous.topics && previous.perDay != null && 'dispersion' in previous && previous.v === 9 && now - previous.at < STYLE_REFRESH_MS) return previous;
+  if (previous && previous.topics && previous.perDay != null && 'dispersion' in previous && previous.v === 9 && 'clicks' in previous && now - previous.at < STYLE_REFRESH_MS) return previous;
   if (!api.history) return previous || null;
   try {
     const items = await api.history.search({ text: '', startTime: 0, endTime: installedAt, maxResults: 20000 });
@@ -116,7 +117,11 @@ export async function measureUserStyle(installedAt, previous, now = Date.now(), 
     const fragment = fragmentShare(queries, items.filter((i) => !queryFromUrl(i.url)).flatMap((i) => hostLabels(i.url)));
     // Where your searches start: the address bar, or an engine's home page.
     const entry = entryShare(searches.map((i) => i.url));
-    const fresh = { ...measureStyle(queries), fragment, entry, perDay: spanDays ? visits / spanDays : 0, dispersion: dayDispersion(times, spanDays), fix: fixShare(searches.map((i) => ({ q: queryFromUrl(i.url), t: i.lastVisitTime }))), hours: hourProfile(hourTimes), searchHours: hourProfile(times, undefined, SEARCH_HOURS_MIN), single: singleShare(times), gaps: searchGaps(times), weeks: activeWeeks(times, spanDays), topics: ids, activity, afterInstall, v: 9, at: now };
+    // How many results you open from one results page (CLICKS): the other
+    // sites you went to before your next search. Not after install, where
+    // persona pages can't be told apart from yours.
+    const clicks = afterInstall ? null : clickShares(searches.map((i) => ({ q: queryFromUrl(i.url), t: i.lastVisitTime || 0 })), items.filter((i) => !queryFromUrl(i.url) && !onSearchHost(i.url) && !(i.typedCount > 0)).map((i) => ({ t: i.lastVisitTime || 0, host: siteOf(i.url) })));
+    const fresh = { ...measureStyle(queries), fragment, entry, perDay: spanDays ? visits / spanDays : 0, dispersion: dayDispersion(times, spanDays), fix: fixShare(searches.map((i) => ({ q: queryFromUrl(i.url), t: i.lastVisitTime }))), hours: hourProfile(hourTimes), searchHours: hourProfile(times, undefined, SEARCH_HOURS_MIN), single: singleShare(times), gaps: searchGaps(times), weeks: activeWeeks(times, spanDays), topics: ids, activity, clicks, afterInstall, v: 9, at: now };
     return keepUnmeasured(previous, fresh);
   } catch {
     return previous || null;
@@ -148,4 +153,8 @@ export async function accountSiteVisits(hosts, now = Date.now()) {
     return null;
   }
   return out;
+}
+
+function siteOf(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
 }

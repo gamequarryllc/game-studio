@@ -3,6 +3,8 @@
 // Full table with links: docs/behavior-model.md
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { editDistance } from './userStyle.js';
+
 export const MODEL = {
   // Jansen, Booth & Spink (2009), "Patterns of query reformulation during Web
   // searching", JASIST 60(7). About 72% of sessions have one query, 16% two,
@@ -158,8 +160,47 @@ export function articleScrollPlan(rng, dwellSeconds, screens) {
   return [{ screen: 0, seconds: first }, ...below.map((w, i) => ({ screen: i + 1, seconds: Math.max(1, Math.round(((dwellSeconds - first) * w) / sum)) }))];
 }
 
-export function sampleSerpClicks(rng) {
-  return rng.weighted(MODEL.serpClicks);
+// Research knob (off until judged): how many results one results page
+// opens, from the user's own history (userStyle clickShares), shrunk toward
+// the population. Google's activity export lists every result opened from
+// its results pages ("Visited ..."), so an analyst sees this count beside
+// each search. MODEL.serpClicks opens 2 or more results after 28% of
+// searches; people rarely do: 92.9% of query sessions have no more than one
+// click (Kravi et al. 2016, US Yahoo logs, May 2015) and 58.5% of US Google
+// searches end without one (SparkToro/Datos 2024, desktop and mobile
+// together). Two against three or more keep MODEL.serpClicks' proportions
+// (ours). priorN: the population counts as 20 searches, as entry.js's
+// address-bar prior does (ours).
+export const CLICKS = {
+  own: false,
+  prior: [[0, 0.585], [1, 0.344], [2, 0.051], [3, 0.02]],
+  priorN: 20,
+};
+
+/** Weights for 0..3 results opened from one results page. */
+export function clickWeights(style) {
+  if (!CLICKS.own) return MODEL.serpClicks;
+  const own = style?.clicks;
+  const n = Number.isFinite(own?.n) && Array.isArray(own?.shares) ? own.n : 0;
+  const shares = n ? own.shares : [];
+  return CLICKS.prior.map(([k, p], i) => [k, (CLICKS.priorN * p + n * (shares[i] || 0)) / (CLICKS.priorN + n)]);
+}
+
+export function sampleSerpClicks(rng, weights = MODEL.serpClicks) {
+  return rng.weighted(weights);
+}
+
+/**
+ * With CLICKS.own: a typo that the persona retypes right away opens nothing
+ * (people retype instead of reading its results). q is this search, next the
+ * session's next one, clean the session's searches spelled right (lowercase,
+ * planner.js finish), fragment its half-typed start, if any.
+ */
+export function retypedTypo(q, next, clean, fragment = null) {
+  if (!CLICKS.own || next == null || !Array.isArray(clean) || q === fragment) return false;
+  const a = String(q).toLowerCase();
+  const b = String(next).toLowerCase();
+  return a !== b && !clean.includes(a) && clean.includes(b) && editDistance(a, b, 2) <= 2;
 }
 
 /** Index into a list of n results, biased toward the top. */

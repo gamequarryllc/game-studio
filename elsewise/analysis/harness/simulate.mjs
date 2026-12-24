@@ -14,7 +14,7 @@ import { typingPlan, samplePace } from '../../extension/engine/humanInput.js';
 import { planDay, planSession, ownedThreads, FOCUS, HOUR_FIT, ARC, RETURNS, FLATTEN, THREADS, THREAD_SHAPE, styleHours } from '../../extension/engine/planner.js';
 import { countSitting } from '../../extension/engine/written.js';
 import { rememberNames, rememberSearches, LEARN } from '../../extension/engine/learn.js';
-import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL } from '../../extension/engine/behavior.js';
+import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL, CLICKS, clickWeights } from '../../extension/engine/behavior.js';
 import { blockedTermList } from '../../extension/engine/text.js';
 import { refreshThreads, nextVisit, threadPlanTasks, hostChance } from '../../extension/engine/threads.js';
 import { targetStyle } from '../../extension/engine/userStyle.js';
@@ -172,6 +172,8 @@ if (args['thread-tiers'] === 'on') THREAD_TOPICS.byTier = true; // round 74 knob
 if (args['thread-tiers'] === 'off') THREAD_TOPICS.byTier = false;
 // --thread-service on: research knob (personas.js THREAD_TOPICS.service), threads only on programs, apps, games and services.
 if (args['thread-service'] === 'on') THREAD_TOPICS.service = true;
+// --clicks own: research knob (behavior.js CLICKS), results opened per search from the user's own history (--user-style clicks), shrunk toward the population.
+if (args.clicks === 'own') CLICKS.own = true;
 if (args['thread-shape'] === 'off') Object.assign(THREADS, { embed: 0, burst: null, staggerDays: null });
 // Round 77 thread shape (planner.js THREADS.embed/burst/staggerDays): --thread-shape on takes THREAD_SHAPE;
 // --thread-embed X, --thread-burst on|off and --thread-stagger A-B|off set one part each.
@@ -333,7 +335,7 @@ for (let k = 0; k < installs; k++) {
       const session = `${install}:${r.p.id}:${r.at}:thread`;
       const block = [];
       for (const q of plan.queries) {
-        const clicks = sampleSerpClicks(threadRng);
+        const clicks = sampleSerpClicks(threadRng, clickWeights(userStyle));
         const ranks = Array.from({ length: clicks }, () => pickRank(threadRng, MODEL.rankWeights.length) + 1);
         const dwell = ranks.map(() => sampleDwellSeconds(threadRng, { speed: r.p.habits.readSpeed }));
         block.push(JSON.stringify({ source: 'persona', user: `${install}:${r.p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell, label: plan.label, persona: `${r.p.name}, ${r.p.age}, ${r.p.lifeStage}`, names: th.learned.map((x) => x.term).slice(0, 6), stage: 'thread', thread: th.root, ...(embed ? { host: r.session } : {}), ...(schedule ? { style: wording(userStyle) } : {}), ...(tierTag ? { tier: 'thread' } : {}) }));
@@ -408,7 +410,7 @@ for (let k = 0; k < installs; k++) {
         let t = at + rng.int(0, 20000);
         const session = `${install}:${p.id}:${at}`;
         for (const q of plan.queries) {
-          const clicks = sampleSerpClicks(rng);
+          const clicks = sampleSerpClicks(rng, clickWeights(userStyle));
           const ranks = Array.from({ length: clicks }, () => pickRank(rng, MODEL.rankWeights.length) + 1);
           const dwell = ranks.map(() => sampleDwellSeconds(rng, { speed: p.habits.readSpeed }));
           lines.push(JSON.stringify({ source: 'persona', user: `${install}:${p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell, label: plan.label, persona: `${p.name}, ${p.age}, ${p.lifeStage}`, names: (p.learned?.[plan.learnKey] || []).map((x) => x.term).slice(0, 6), ...(plan.stage === 'work' ? { stage: 'work' } : {}), ...(plan.stage === 'after' ? { stage: 'after', afterOf: plan.afterOf } : {}), ...(p.carried?.[plan.learnKey] ? { thread: lineOf[p.carried[plan.learnKey]] } : {}), ...(schedule ? { style: wording(userStyle) } : {}), ...(tierTag ? { tier: p.interests.find((i) => `topic:${i.topicId}` === plan.learnKey)?.tier || plan.stage || 'arc' } : {}) }));
@@ -496,7 +498,7 @@ for (let k = 0; k < installs; k++) {
         const session = `${install}:${r.p.id}:${at}:after`;
         const block = [];
         for (const q of plan.queries) {
-          const clicks = sampleSerpClicks(afterRng);
+          const clicks = sampleSerpClicks(afterRng, clickWeights(userStyle));
           const ranks = Array.from({ length: clicks }, () => pickRank(afterRng, MODEL.rankWeights.length) + 1);
           const dwell = ranks.map(() => sampleDwellSeconds(afterRng, { speed: r.p.habits.readSpeed }));
           block.push({ ts: Math.round(t / 1000), line: JSON.stringify({ source: 'persona', user: `${install}:${r.p.id}`, install, session, ts: Math.round(t / 1000), query: q, clicks: ranks, dwell, label: plan.label, persona: `${r.p.name}, ${r.p.age}, ${r.p.lifeStage}`, names: (r.p.learned?.[plan.learnKey] || []).map((x) => x.term).slice(0, 6), stage, afterOf: plan.afterOf, ...(schedule ? { style: wording(userStyle) } : {}) }) });

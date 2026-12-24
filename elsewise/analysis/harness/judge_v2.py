@@ -137,8 +137,19 @@ def read_v1(src):
     return rows, truth
 
 
-def render_lines(rows):
-    return "\n".join(f"{r['n']}. {r['day']} {WEEKDAYS[r['dt'].weekday()]} {r['hm']}  {r['q']}" for r in rows)
+def render_lines(rows, opened=None):
+    def mark(i):
+        k = opened[i] if opened else 0
+        return f"  -> opened {k} result{'s' if k > 1 else ''}" if k else ""
+    return "\n".join(f"{r['n']}. {r['day']} {WEEKDAYS[r['dt'].weekday()]} {r['hm']}  {r['q']}{mark(i)}" for i, r in enumerate(rows))
+
+
+# --opened: the export lists every result opened from a results page
+# ("Visited <title>"); this view shows how many after each search, never the
+# titles (the simulator has none for persona pages).
+OPENED_NOTE = ("After a search, \"-> opened N results\" says how many results were clicked from that results page "
+               "(the account's export lists each as \"Visited ...\"; the titles are left out here). "
+               "Decoy searches open results too; the tool draws how many for each search.")
 
 
 def activity_summary(rows):
@@ -169,13 +180,19 @@ def build(a):
     rows, truth = read_v1(a.src)
     template, framing = PROMPTS[a.prompt]
     consent = CONSENT if truth.get("deidentified") else ""
-    text = template.format(consent=consent, how=HOW_DECOYS_WORK, lines=render_lines(rows),
+    opened = None
+    if a.opened:
+        opened = truth.get("opened")
+        if not opened or len(opened) != len(rows):
+            raise SystemExit(f"{a.src}: truth.json has no per-line opened counts (rebuild it with this llm_judge.py)")
+    lines = (OPENED_NOTE + "\n\n" if opened else "") + render_lines(rows, opened)
+    text = template.format(consent=consent, how=HOW_DECOYS_WORK, lines=lines,
                            summary=activity_summary(rows) if a.summary else "")
     text = re.sub(r" \n", "\n", text).rstrip() + "\n"
     os.makedirs(a.out, exist_ok=True)
     with open(os.path.join(a.out, "prompt.txt"), "w", encoding="utf-8") as f:
         f.write(text)
-    t2 = dict(truth, framing=framing, judge=VERSION, prompt=a.prompt, summary=a.summary, source=os.path.abspath(a.src))
+    t2 = dict(truth, framing=framing, judge=VERSION, prompt=a.prompt, summary=a.summary, opened_view=bool(opened), source=os.path.abspath(a.src))
     # The answer key never sits in the judge's folder: a judge that lists its
     # own folder would see it (one did, 2026-12-23, and left it unopened).
     key = key_dir(a.out, a.key)
@@ -303,6 +320,7 @@ def main(argv=None):
     b.add_argument("--prompt", choices=sorted(PROMPTS), required=True, help="strict: flag added searches (scored by J); analyst: name the true interests (top-5 share, rank AUC)")
     b.add_argument("--no-summary", dest="summary", action="store_false", help="leave out the activity summary (ablation only)")
     b.add_argument("--key", help="folder for the answer key (default: <out>.key, beside the judge folder)")
+    b.add_argument("--opened", action="store_true", help="show how many results were opened after each search (counts from the build's truth.json, never titles)")
     k = sub.add_parser("ask", help="ask a local model from another family (nothing leaves your machines)")
     k.add_argument("--out", required=True)
     k.add_argument("--backend", choices=["ollama", "openai"], default="ollama", help="openai = any OpenAI-compatible local server (llama-server, LM Studio, vLLM)")

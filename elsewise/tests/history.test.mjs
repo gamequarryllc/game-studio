@@ -69,3 +69,23 @@ test('a re-read keeps what was measured and fills in only what was missing (roun
   assert.ok(st3.perDay > 0);
   assert.ok(st3.meanWords > 3);
 });
+
+test('results opened per search (CLICKS) from pages after each search; typed addresses and search pages are not results', async () => {
+  rows = [];
+  for (let i = 0; i < 40; i++) {
+    const t = installedAt - 10 * DAY + i * 3 * 3600e3;
+    rows.push(g(`thing ${i}`, t));
+    if (i % 2) rows.push({ url: `https://site${i}.example/page`, lastVisitTime: t + 20000, visitCount: 1, typedCount: 0 });
+    rows.push({ url: 'https://mail.example/inbox', lastVisitTime: t + 40000 + i, visitCount: 1, typedCount: 3 }); // typed: not a result
+    rows.push({ url: 'https://www.google.com/', lastVisitTime: t + 50000, visitCount: 1 }); // the engine's home page
+  }
+  const st = await measureUserStyle(installedAt, null, now, [], new Set());
+  assert.equal(st.clicks.n, 40);
+  assert.deepEqual(st.clicks.shares, [0.5, 0.5, 0, 0]);
+  // After install the pages can't be told apart from persona pages: not measured.
+  rows = rows.map((r) => ({ ...r, lastVisitTime: r.lastVisitTime + 20 * DAY }));
+  for (let i = 0; i < 40; i++) rows.push(g(`mine ${i}`, installedAt + DAY + i * 3600e3));
+  const after = await measureUserStyle(installedAt, null, now, [], new Set());
+  assert.equal(after.afterInstall, true);
+  assert.equal(after.clicks, null);
+});

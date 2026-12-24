@@ -177,7 +177,7 @@
       ],
       "verified": "n/a",
       "added": "2026-12-05",
-      "notes": "Needs a published no-click rate to replace the 20%."
+      "notes": "Needs a published no-click rate to replace the 20%. The results-opened knob (off) replaces these weights with the user's own and a published population prior."
     },
     {
       "id": "pacing",
@@ -3339,6 +3339,67 @@
         {
           "file": "analysis/harness/simulate.mjs",
           "symbol": "--thread-service on"
+        }
+      ],
+      "added": "2026-12-24"
+    },
+    {
+      "id": "results-opened",
+      "area": "Search behaviour",
+      "finding": "Google's activity export lists every result opened from its results pages ('Visited ...') beside the searches, so an analyst sees how many results each search opened; the judges' pages had left those entries out. MODEL.serpClicks opens 2 or more results after 28% of searches. People rarely do: 92.9% of US query sessions on a commercial engine had no more than one click (Kravi et al. 2016, about 31 million sessions, May 2015), and 58.5% of US Google searches ended without a click in 2024 (SparkToro with Datos clickstream panels, desktop and mobile together; 68% in early 2026 with AI Overviews, Similarweb panel). On round 89's draw 9 page (user A), a simple rule flagging searches that opened 2 or more results reached Youden J 0.17 on its own (aggregate).",
+      "ourValue": "Research knob, off (behavior.js CLICKS; simulate --clicks own; type.mjs --clicks own): results opened from one results page are drawn from the user's own shares, measured on the device from the browser history before install (userStyle clickShares: other sites visited before the next search, at most 10 minutes later, counted by site, 3 at most; addresses typed by hand and search pages are not results; a typo retyped within 3 minutes is left out), shrunk toward a population prior counted as 20 searches: none 58.5%, one 34.4%, two 5.1%, three or more 2.0%. Two against three or more keeps the old weights' proportions; the 10-minute window and the 20 are ours. A typo the persona retypes right away opens nothing (retypedTypo). Judge set v2 can show the counts (judge_v2.py --opened, never titles; llm_judge.py keeps a per-line count in the answer key).",
+      "kind": "derived",
+      "sources": [
+        {
+          "cite": "Kravi, E., Guy, I., Mejer, A., Carmel, D., Maarek, Y., Pelleg, D. & Tsur, G. (2016). One query, many clicks: analysis of queries with multiple clicks by the same user. CIKM 2016, 1423-1432.",
+          "url": "https://ekravi.cswp.cs.technion.ac.il/wp-content/uploads/sites/21/2017/02/p1423-kravi.pdf"
+        },
+        {
+          "cite": "Fishkin, R. (2024). 2024 zero-click search study. SparkToro, 1 July 2024 (Datos clickstream panels, US and EU).",
+          "url": "https://sparktoro.com/blog/2024-zero-click-search-study-for-every-1000-us-google-searches-only-374-clicks-go-to-the-open-web-in-the-eu-its-360/"
+        },
+        {
+          "cite": "Fishkin, R. (2026). In 2026, less than one third of Google searches still send a click. SparkToro, 8 June 2026 (Similarweb panel, January-April 2026).",
+          "url": "https://sparktoro.com/blog/in-2026-less-than-one-third-of-google-searches-still-send-a-click/"
+        }
+      ],
+      "verified": "Read 2026-12-24. Marks-only check on round 89's draw 9 (same search lines, only the counts redrawn): the simple rule's J went from 0.17 to 0.00; judge set v2 with the counts shown (1 strict and 1 analyst judge per arm, 0 safety stops) did not use them (strict J 0.35 with the old weights, 0.36 with the user's own, 0.36 without the counts). The full knob also changes which pages are read and how long sittings take, so it needs fresh writes before it can be judged.",
+      "usedIn": [
+        {
+          "file": "extension/engine/behavior.js",
+          "symbol": "export const CLICKS"
+        },
+        {
+          "file": "extension/engine/behavior.js",
+          "symbol": "export function retypedTypo"
+        },
+        {
+          "file": "extension/engine/userStyle.js",
+          "symbol": "export function clickShares"
+        },
+        {
+          "file": "extension/runtime/history.js",
+          "symbol": "clickShares("
+        },
+        {
+          "file": "extension/runtime/engine.js",
+          "symbol": "clickWeights(current.userStyle)"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "--clicks own"
+        },
+        {
+          "file": "analysis/harness/writer/type.mjs",
+          "symbol": "retryClicks"
+        },
+        {
+          "file": "analysis/harness/judge_v2.py",
+          "symbol": "OPENED_NOTE"
+        },
+        {
+          "file": "analysis/harness/llm_judge.py",
+          "symbol": "def opened_after"
         }
       ],
       "added": "2026-12-24"

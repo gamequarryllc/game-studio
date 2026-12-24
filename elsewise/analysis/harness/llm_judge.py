@@ -31,6 +31,7 @@ does not depend on how much noise there is. Gate (proposal, register
   python3 llm_judge.py build ... --backend ollama     # builds, asks, scores
 """
 import argparse
+import bisect
 import json
 import os
 import re
@@ -123,14 +124,32 @@ def load_real(path, before, history_days):
         items = json.load(f)
     cut = datetime.fromisoformat(before).replace(tzinfo=timezone.utc).timestamp()
     rows = []
+    events = []
     for it in items:
         t = it.get("title", "")
-        if not t.startswith("Searched for "):
+        if not (t.startswith("Searched for ") or t.startswith("Visited ")):
             continue
         ts = datetime.fromisoformat(it["time"].replace("Z", "+00:00")).timestamp()
-        if cut - history_days * DAY <= ts < cut:
+        events.append((ts, t.startswith("Visited ")))
+        if t.startswith("Searched for ") and cut - history_days * DAY <= ts < cut:
             rows.append({"ts": ts, "q": t[len("Searched for "):].strip(), "noise": False})
+    opened_after(rows, events)
     return rows, cut
+
+
+def opened_after(rows, events, window=1800):
+    """Results opened from each search's results page, as the export shows
+    them: the "Visited" entries after it, before the next search, at most
+    `window` seconds later (judge_v2 --opened shows the count, never titles)."""
+    events = sorted(events)
+    times = [ts for ts, _ in events]
+    for r in rows:
+        i = bisect.bisect_right(times, r["ts"])
+        n = 0
+        while i < len(events) and events[i][1] and events[i][0] - r["ts"] <= window:
+            n += 1
+            i += 1
+        r["opened"] = n
 
 
 def load_install(path, install, days, end):
@@ -143,7 +162,7 @@ def load_install(path, install, days, end):
     # Lay the install's first days over the end of the window, shifted by
     # whole days so times of day stay as the simulator made them.
     shift = round(((end - days * DAY) - t0) / DAY) * DAY
-    return [{"ts": r["ts"] + shift, "q": r["query"], "noise": True, "session": r.get("session")} for r in keep], install
+    return [{"ts": r["ts"] + shift, "q": r["query"], "noise": True, "session": r.get("session"), "opened": len(r.get("clicks") or [])} for r in keep], install
 
 
 def near(a, b, limit=2):
@@ -222,7 +241,7 @@ def build(a):
         template = CONSENT[a.framing] + template[len(FIRST_LINE[a.framing]):]
     with open(os.path.join(a.out, "prompt.txt"), "w") as f:
         f.write(template.format(lines="\n".join(lines)))
-    truth = {"noise_lines": [i + 1 for i, r in enumerate(mixed) if r["noise"]], "n_lines": len(mixed), "install": install, "days": a.days, "history_days": a.history_days, "framing": a.framing, "deidentified": bool(a.deidentify), "dropped": dropped}
+    truth = {"noise_lines": [i + 1 for i, r in enumerate(mixed) if r["noise"]], "n_lines": len(mixed), "opened": [r.get("opened", 0) for r in mixed], "install": install, "days": a.days, "history_days": a.history_days, "framing": a.framing, "deidentified": bool(a.deidentify), "dropped": dropped}
     with open(os.path.join(a.out, "truth.json"), "w") as f:
         json.dump(truth, f)
     in_window = sum(1 for r in real if r["ts"] >= cut - a.days * DAY)

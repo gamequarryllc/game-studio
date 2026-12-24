@@ -13,7 +13,7 @@ import { isPublicWebUrl } from '../engine/publicUrl.js';
 import { ADDRESS_BAR, chooseEntry, defaultMatches, engineForUrl } from '../engine/entry.js';
 import { cleanHistory, measureUserStyle, accountSiteVisits } from './history.js';
 import { makeRng, randomSeed } from '../engine/rng.js';
-import { MODEL, sampleDwellSeconds, scrollPlan, sampleSerpClicks } from '../engine/behavior.js';
+import { MODEL, sampleDwellSeconds, scrollPlan, sampleSerpClicks, clickWeights, retypedTypo } from '../engine/behavior.js';
 import { generatePersona, evolvePersona, isRetired, describePersona, typingHabits, regionCities, accountArcIds, leaveJob, takeJob, oneJobFor, leaveInterest, takeInterest, ACCOUNTS, leaveAccounts, takeAccounts, accountHosts, accountHostOf, ownAccountHosts, noteAccountVisit } from '../engine/personas.js';
 import { samplePace, pointerHabits, readingPointerPlan } from '../engine/humanInput.js';
 import { SUGGEST, suggestPrefix, pickSuggestion, readSuggestionsInPage } from '../engine/suggest.js';
@@ -529,6 +529,8 @@ async function startSession(plan, settings, data) {
     written: !!plan.written,
     pageNames: [],
     queries: plan.queries,
+    ...(plan.clean ? { clean: plan.clean } : {}),
+    ...(plan.fragment ? { fragment: plan.fragment } : {}),
     engineId: plan.engineId,
     qi: 0,
     pagesLeft: plan.maxPages,
@@ -607,7 +609,7 @@ async function search(session, data) {
     s.session.entry = entry;
     s.session.serpUrl = typed || entry === 'bar' ? null : url;
     // An account check opens the site it searched for, once; nothing else.
-    s.session.serpClicksLeft = session.accountSites ? (session.accountSites[String(q).toLowerCase()] ? 1 : 0) : sampleSerpClicks(rng);
+    s.session.serpClicksLeft = session.accountSites ? (session.accountSites[String(q).toLowerCase()] ? 1 : 0) : retypedTypo(q, session.queries[session.qi + 1], session.clean, session.fragment) ? 0 : sampleSerpClicks(rng, clickWeights(current.userStyle));
     s.session.awaitingPage = true;
     s.session.lastProgressAt = Date.now();
     s.session.waitUntil = null;

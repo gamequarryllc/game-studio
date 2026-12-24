@@ -1196,3 +1196,18 @@ What changed: no Elsewise code. Round 84's written fakes for user A, draws 7 and
 - v1 judges caught more after the cut: draw 7's strict J rose from 0.12 to 0.81, the same direction as round 23 (fewer storylines, easier to spot). Storylines and jobs keep the stream lived-in for a judge that does not suspect a tool.
 - Judged: 8 (round 86) + 8 (rounds 87-88, v2) + 8 (rounds 87-88, v1). No judge was stopped by the safety filter.
 - Decision: timing is set aside. The one-household idea goes into a research knob (personas.js ONE_FRAME, register one-frame). It replaces storylines with household ones and does not just cut them. It also draws interests away from home and gear hobbies and keeps one job. Next it is judged on fresh writes with both judge sets.
+
+### Results opened (2026-12-24, judge set v2 diagnostic on round 89's draw 9, user A, no new model writes): a count Google shows and the judges never saw
+What changed: nothing in the shipped app. Google's activity export lists every result opened from a results page ("Visited ...") beside the searches. Until now the judges' pages held the searches only. The v1 builder now keeps a per-line count of results opened in the answer key (the v1 page itself is unchanged, checked byte for byte), and judge set v2 can show it (judge_v2.py --opened: "-> opened 2 results", never page titles). Round 89's draw 9 page was judged twice with the counts shown, on the same search lines: once with the counts the app draws today, once with counts redrawn from the results-opened knob (behavior.js CLICKS, off; register results-opened).
+
+| Draw 9, user A | Simple rule "opened 2 or more" J | v2 strict J | v2 analyst core / AUC |
+|---|---|---|---|
+| round 89, counts not shown | n/a | 0.36 | 60% / 0.56 |
+| counts shown, today's weights | 0.17 | 0.35 | 60% / 0.75 |
+| counts shown, the user's own weights (knob) | 0.00 | 0.36 | 80% / 0.80 |
+
+- Today's weights open 2 or more results after 28% of searches; studies put people near 7%. On this page that alone gave a simple rule J 0.17, close to the strict gate's 0.20, before any reading of the searches.
+- The v2 judges did not use the counts: none mentioned them, the strict judges flagged fakes at the same rate whatever they opened, and their J stayed at 0.35-0.36. The analysts' scores moved both ways with one run each, inside the spread seen before for one judge.
+- With the knob the rule's edge is gone; a slight one remains for searches that opened nothing (more fakes open nothing than the owner's, J 0.06), because the population prior still weighs on a light searcher's few measured searches.
+- Judged: 4 (1 strict, 1 analyst per arm). No judge was stopped by the safety filter.
+- Decision: the knob stays off for now. On, it also changes which pages are read and how long sittings take, so a simulated year moves (about 8% more searches fit the day's minutes), and that needs fresh writes before it can be judged with the search judges. Queued for when the test machine runs again.

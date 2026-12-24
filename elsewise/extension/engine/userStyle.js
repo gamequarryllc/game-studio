@@ -101,7 +101,7 @@ export function hourProfile(times, hourOf = (t) => new Date(t).getHours(), min =
 }
 
 /** Levenshtein distance, stopping early above `max`. */
-function editDistance(a, b, max = 3) {
+export function editDistance(a, b, max = 3) {
   if (Math.abs(a.length - b.length) > max) return max + 1;
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
@@ -132,6 +132,45 @@ export function singleShare(times) {
     run = 1;
   }
   return single / sessions;
+}
+
+/**
+ * How many results the user opens from one results page (CLICKS,
+ * behavior.js): for each search, the other sites they went to before their
+ * next search, at most CLICK_WINDOW_MS later, counted by site, 3 at most.
+ * pages: [{ t, host }] of pages that are not search pages and were not
+ * reached by typing their address. Chrome keeps one last visit time per
+ * address, so a page visited again later is missed (counts lean low).
+ * -> { n, shares: [none, one, two, three or more] }, null under 20 searches.
+ */
+export const CLICK_WINDOW_MS = 10 * 60000;
+export function clickShares(searches, pages) {
+  // searches: [{ q, t }] (or bare times). A typo retyped within 3 minutes
+  // (the fixShare rule) is left out: personas' retyped typos open nothing
+  // already (behavior.js retypedTypo), so counting the user's would count
+  // those twice.
+  const list = (searches || []).map((x) => (typeof x === 'number' ? { t: x } : x)).filter((x) => x && x.t).sort((a, b) => a.t - b.t);
+  const near = (a, b) => a.q && b.q && b.t - a.t < 3 * 60000 && a.q.length >= 4 && a.q.toLowerCase() !== b.q.toLowerCase() && editDistance(a.q.toLowerCase(), b.q.toLowerCase(), 2) <= 2;
+  const kept = list.filter((x, i) => !(i + 1 < list.length && near(x, list[i + 1])));
+  if (kept.length < 20) return null;
+  const ps = (pages || []).filter((p) => p && p.t && p.host).sort((a, b) => a.t - b.t);
+  const counts = [0, 0, 0, 0];
+  let j = 0;
+  for (let i = 0, li = 0; i < kept.length; i++) {
+    const t = kept[i].t;
+    while (li < list.length && list[li].t <= t) li++;
+    const end = Math.min(li < list.length ? list[li].t : Infinity, t + CLICK_WINDOW_MS);
+    while (j < ps.length && ps[j].t <= t) j++;
+    const hosts = new Set();
+    for (let k = j; k < ps.length && ps[k].t < end; k++) hosts.add(ps[k].host);
+    counts[Math.min(3, hosts.size)]++;
+  }
+  return { n: kept.length, shares: counts.map((c) => c / kept.length) };
+}
+
+/** True for a search engine's own address (its results or home page). */
+export function onSearchHost(url) {
+  try { return SEARCH_HOSTS.some((re) => re.test(new URL(url).hostname)); } catch { return false; }
 }
 
 /**

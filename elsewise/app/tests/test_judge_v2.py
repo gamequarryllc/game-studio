@@ -112,3 +112,45 @@ def test_context_guard(tmp_path):
     v2.main(["build", "--from", str(src), "--out", str(out), "--prompt", "strict"])
     with pytest.raises(SystemExit, match="num-ctx"):
         v2.main(["ask", "--out", str(out), "--num-ctx", "1000"])
+
+
+def test_opened_view_counts_results_and_shows_no_titles(tmp_path):
+    start = datetime(2025, 1, 1, 9, tzinfo=timezone.utc)
+    takeout = []
+    for i in range(0, 400, 2):
+        t = start + timedelta(days=i, minutes=7 * (i % 5))
+        takeout.append({"title": f"Searched for real thing {i}", "time": t.isoformat()})
+        for k in range(i % 3):  # 0, 1 or 2 results opened
+            takeout.append({"title": f"Visited Secret Page Title {i} {k}", "time": (t + timedelta(seconds=20 + 60 * k)).isoformat()})
+    tk = tmp_path / "takeout.json"
+    tk.write_text(json.dumps(takeout))
+    t0 = (start + timedelta(days=10)).timestamp()
+    personas = [{"install": "x", "ts": t0 + i * 86400 + 3600 * 3, "query": f"persona thing {i}", "session": i // 2, "clicks": [1] * (i % 2)} for i in range(60)]
+    pf = tmp_path / "p.jsonl"
+    pf.write_text("\n".join(json.dumps(r) for r in personas) + "\n")
+    src = tmp_path / "v1"
+    v1.main(["build", "--takeout", str(tk), "--personas", str(pf), "--real-before", "2026-01-31", "--days", "60",
+             "--history-days", "365", "--framing", "added", "--out", str(src)])
+    truth = json.loads((src / "truth.json").read_text())
+    assert len(truth["opened"]) == truth["n_lines"]
+    p1 = (src / "prompt.txt").read_text()
+    assert "opened" not in p1 and "Visited" not in p1, "the v1 page is unchanged"
+    rows, _ = v2.read_v1(str(src))
+    noise = set(truth["noise_lines"])
+    for r, k in zip(rows, truth["opened"]):
+        if r["n"] in noise:
+            assert k == int(r["q"].split()[-1]) % 2
+        else:
+            assert k == int(r["q"].split()[-1]) % 3
+    plain, marked = tmp_path / "plain", tmp_path / "marked"
+    v2.main(["build", "--from", str(src), "--out", str(plain), "--prompt", "strict"])
+    v2.main(["build", "--from", str(src), "--out", str(marked), "--prompt", "strict", "--opened"])
+    pp, pm = (plain / "prompt.txt").read_text(), (marked / "prompt.txt").read_text()
+    assert "-> opened" not in pp
+    assert "-> opened 2 results" in pm and "-> opened 1 result\n" in pm and "Secret Page Title" not in pm
+    assert json.loads((tmp_path / "marked.key" / "truth.json").read_text())["opened_view"] is True
+    # Old builds without the counts are refused, not shown as zeros.
+    del truth["opened"]
+    (src / "truth.json").write_text(json.dumps(truth))
+    with pytest.raises(SystemExit):
+        v2.main(["build", "--from", str(src), "--out", str(tmp_path / "old"), "--prompt", "strict", "--opened"])
