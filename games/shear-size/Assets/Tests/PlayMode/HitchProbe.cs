@@ -15,7 +15,7 @@ using UnityEngine.TestTools;
 namespace ShearSize.Tests
 {
     /// <summary>
-    /// The push mower at work on the left shoulder, at real speed, with everything else going on (robots, dogs, lorries,
+    /// The push mower (and the ride-on and the combine) at work on the left shoulder, at real speed, with everything else going on (robots, dogs, lorries,
     /// the regular save): once loaded, no frame may take over 50 ms. For each that does it logs what was running in it. Needs a
     /// screen, and a machine that is doing nothing else. With HITCH_BEFORE set it goes without FirstLook, to see what that saves.
     /// </summary>
@@ -24,7 +24,7 @@ namespace ShearSize.Tests
         const int W = 852, H = 393; // a third of the iPhone 16's each way: the laptop's graphics are not what is being timed
 
         [UnityTest, Explicit, Timeout(600000)]
-        public IEnumerator MowingTheShoulderNeverFreezes()
+        public IEnumerator MowingTheShoulderNeverFreezes([Values(5, 6, 7)] int tool)
         {
             LogAssert.ignoreFailingMessages = true;
 #if UNITY_EDITOR
@@ -37,7 +37,7 @@ namespace ShearSize.Tests
             Haptics.Enabled = false; game.Input.Scripted = true;
             RenderTexture rt = null; if (screen) { rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 2 }; world.Camera.targetTexture = rt; }
             var first = System.Environment.GetEnvironmentVariable("HITCH_BEFORE") == null ? FirstLook.Attach(game) : null;
-            var s = game.State; s.Baler = true; s.Tool = 5; s.Carry = 3; s.Coins = 1e6;
+            var s = game.State; s.Baler = true; s.Tool = tool; s.Carry = 3; s.Coins = 1e6;
             foreach (var (id, l) in new[] { ("whetstone", 12), ("stitching", 12), ("boots", 4), ("press", 8), ("truck", 8), ("sheepdog", 3), ("saddlebags", 5), ("baabot", 4), ("botblades", 3) }) s.Levels[id] = l;
             game.Player.Place(new Vector3(70f, 0f, 34f), 200f, -4f); world.Field.Follow(game.Player.Feet, immediate: true);
             while (first != null && !first.Done) yield return null; // loading

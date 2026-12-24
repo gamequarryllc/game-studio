@@ -33,8 +33,8 @@ namespace ShearSize.Economy
             new ToolDef("clippers",        "Clippers",        4_000,       CutKind.Stripe, 0.9f, 0.35f,  80f, 600),
             new ToolDef("hedge_trimmer",   "Hedge trimmer",   80_000,      CutKind.Stripe, 2.8f, 0.7f,   420f, 6_000),
             new ToolDef("push_mower",      "Push mower",      4_000_000,   CutKind.Stripe, 4.6f, 1.1f,  1150f, 32_000),
-            new ToolDef("ride_on",         "Ride-on mower",   60_000_000,  CutKind.Stripe, 6.0f, 1.25f, 1900f, 80_000, 1.25f),
-            new ToolDef("sheep_combine",   "Sheep combine",   900_000_000, CutKind.Stripe, 7.0f, 1.4f,  3400f, 200_000, 1.6f),
+            new ToolDef("ride_on",         "Ride-on mower",   45_000_000,  CutKind.Stripe, 6.0f, 1.25f, 1900f, 80_000, 1.25f),
+            new ToolDef("sheep_combine",   "Sheep combine",   500_000_000, CutKind.Stripe, 7.0f, 1.4f,  3400f, 200_000, 1.6f),
         };
     }
 }
