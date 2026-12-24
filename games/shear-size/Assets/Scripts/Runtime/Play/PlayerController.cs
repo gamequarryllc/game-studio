@@ -33,6 +33,7 @@ namespace ShearSize.Play
         public float StoopTarget = EyeHeight; // set by the cutter
         public Vector3 Feet;
         public float SpeedMultiplier = 1f; // Boots
+        public float Drive = 1f; // the machine under you, in deep wool
         public float CutSpeedCap = float.PositiveInfinity; // stripe tools slow the walk in thick wool
         /// <summary>While riding a chute or its tow rope, something else moves the feet.</summary>
         public bool Riding;
@@ -215,7 +216,7 @@ namespace ShearSize.Play
             // Auto-sprint: 1.5 s of full stick on the meadow or shorn skin.
             fullStick = move.y > 0.9f && !deep ? fullStick + dt : 0f;
             sprint = Mathf.MoveTowards(sprint, fullStick > 1.5f ? 1f : 0f, dt / 0.4f);
-            float speed = Mathf.Lerp(WalkSpeed, SprintSpeed, sprint) * SpeedMultiplier * (deep ? 0.8f : 1f);
+            float speed = Mathf.Lerp(WalkSpeed, SprintSpeed, sprint) * SpeedMultiplier * (deep ? 0.8f * Drive : 1f);
             speed = Mathf.Min(speed, CutSpeedCap);
             var wish = (fwd * move.y + right * move.x * strafeBlend) * speed;
             float accel = wish.sqrMagnitude > velocity.sqrMagnitude ? 1f / 0.15f : 1f / 0.1f;

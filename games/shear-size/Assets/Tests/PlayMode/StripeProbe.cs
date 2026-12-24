@@ -22,7 +22,7 @@ namespace ShearSize.Tests
             LogAssert.ignoreFailingMessages = true; Time.captureDeltaTime = 1f / 30f; Haptics.Enabled = false;
             var was = ToolCatalog.All[4];
             // The trimmer as it was before the pacing round, then each tool as it is.
-            foreach (var (name, tool, def) in new[] { ("trimmer-before", 4, new ToolDef(was.Id, was.Name, was.Cost, was.Kind, 1.6f, 0.5f, 32f)), ("clippers", 3, was), ("trimmer", 4, was), ("mower", 5, was), ("ride-on", 6, was) })
+            foreach (var (name, tool, def) in new[] { ("trimmer-before", 4, new ToolDef(was.Id, was.Name, was.Cost, was.Kind, 1.6f, 0.5f, 32f)), ("clippers", 3, was), ("trimmer", 4, was), ("mower", 5, was), ("ride-on", 6, was), ("combine", 7, was) })
             {
                 ToolCatalog.All[4] = def;
                 var world = WorldBuilder.Build(); var game = Game.Start(world); var s = game.State; var rt = new RenderTexture(W, H, 24);

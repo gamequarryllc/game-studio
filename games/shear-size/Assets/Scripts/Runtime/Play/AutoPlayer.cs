@@ -133,10 +133,12 @@ namespace ShearSize.Play
                     var to = new Vector2(target.x - p.Feet.x, target.z - p.Feet.z);
                     p.Yaw = Mathf.MoveTowardsAngle(p.Yaw, Mathf.Atan2(to.x, to.y) * Mathf.Rad2Deg, 180f * dt);
                     Game.Input.Move = new Vector2(0f, 1f);
+                    // In a nook between rocks: turn round and walk out of it before trying again.
+                    if (backOff > 0f) { backOff -= dt; p.Yaw = backYaw; walking = 0f; break; }
                     walkTime += dt; walking += dt;
                     if (c.Full) { mode = Mode.Return; break; }
                     if (to.magnitude < nearest - 0.3f) { nearest = to.magnitude; walking = 0f; }
-                    if (walking > 6f) { given.Add(target); mode = Mode.Seek; } // no way through: try elsewhere, as anyone would
+                    if (walking > 6f) { given.Add(target); mode = Mode.Seek; backOff = 3f; backYaw = p.Yaw + 180f + Dice(-70f, 70f); } // no way through: try elsewhere, as anyone would
                     else if (to.magnitude < 2f) { mode = Mode.Cut; sinceProgress = 0f; idle = 0f; lastCarry = c.Carry; }
                     break;
                 }
@@ -208,7 +210,7 @@ namespace ShearSize.Play
         }
 
         Vector3 lastFeet;
-        float held, detour; int side = 1, tries;
+        float held, detour, backOff, backYaw; int side = 1, tries;
 
         /// <summary>Walking into something and getting nowhere: step round it, further each time and to either side.</summary>
         void GoRound(PlayerController p, float dt)
