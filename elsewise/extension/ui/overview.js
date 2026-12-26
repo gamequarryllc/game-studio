@@ -158,9 +158,29 @@ export function attention({ state, measurement, readers, now = Date.now() }) {
     const until = state.backoff?.[recent.engine];
     out.push({ tone: 'info', id: 'captcha', title: `${name} showed a bot check`, text: `Elsewise stopped right away and never tries to solve one. ${until && until > now ? `It leaves ${name} alone until ${new Date(until).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.` : 'It rested that engine for a day.'} Nothing for you to do. If ${name} asks you to prove you're not a robot too, just answer it as usual.`, at: recent.at });
   }
+  const thin = thinStart({ state, now });
+  if (thin) out.push({ tone: 'info', id: 'thin', title: thin.title, text: thin.text });
   const gap = offGap({ state, now });
   if (gap) out.push({ tone: 'info', id: 'gap', title: `Nothing ran for ${gap} days`, text: "The computer or browser was probably off, or Elsewise was paused. Missed sessions are skipped on purpose, never made up in a burst, because a sudden pile of searches looks fake. It carries on with the rest of today's plan. Nothing for you to do." });
   return out;
+}
+
+/**
+ * For a new browser or a light searcher: what Elsewise could and couldn't
+ * learn from the history, in the first 30 days only. Null when the history
+ * gave it both a search rate and a few of your interests.
+ */
+export function thinStart({ state, now = Date.now() }) {
+  const st = state.userStyle;
+  if (!st || !state.installedAt || now - state.installedAt > 30 * 86400000) return null;
+  const noRate = !(st.perDay >= 0.5);
+  const fewTopics = (st.topics || []).length < 3;
+  if (!noRate && !fewTopics) return null;
+  const parts = [];
+  if (noRate) parts.push('Your browser history has almost no searches, so Elsewise starts at a modest default of about 3 searches a day instead of your own rate.');
+  if (fewTopics) parts.push(`It found ${(st.topics || []).length ? 'only a few' : 'none'} of your interests, so personas start without a head start from yours and the before picture from Google and Meta matters more.`);
+  parts.push('That is normal for a new browser or profile. It keeps learning from your own searches as you browse; nothing for you to do.');
+  return { title: 'Starting with little history', text: parts.join(' ') };
 }
 
 /**

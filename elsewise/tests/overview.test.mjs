@@ -144,3 +144,18 @@ test('off gap: counts whole missed days after a day that ran, 2 or more only', (
   const att = attention({ state: { conditions: { native: true, at: now }, daily: { '2026-12-18': { sessions: 2 } } }, measurement: {}, readers: [], now });
   assert.equal(att.find((a) => a.id === 'gap')?.title, 'Nothing ran for 4 days');
 });
+
+import { thinStart } from '../extension/ui/overview.js';
+
+test('thin start: shown in the first 30 days only when rate or interests are missing', () => {
+  const now = new Date('2026-12-26T12:00:00').getTime();
+  const installedAt = now - 3 * 86400000;
+  assert.equal(thinStart({ state: { installedAt, userStyle: { perDay: 4, topics: ['a', 'b', 'c'] } }, now }), null);
+  assert.equal(thinStart({ state: { installedAt, userStyle: null }, now }), null);
+  const both = thinStart({ state: { installedAt, userStyle: { perDay: 0, topics: [] } }, now });
+  assert.match(both.text, /about 3 searches a day/);
+  assert.match(both.text, /found none/);
+  const fewOnly = thinStart({ state: { installedAt, userStyle: { perDay: 2, topics: ['a'] } }, now });
+  assert.doesNotMatch(fewOnly.text, /3 searches/);
+  assert.equal(thinStart({ state: { installedAt: now - 40 * 86400000, userStyle: { perDay: 0, topics: [] } }, now }), null);
+});
