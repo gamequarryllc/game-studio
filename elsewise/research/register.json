@@ -3254,7 +3254,7 @@
           "url": "https://doi.org/10.1016/j.ipl.2005.11.003"
         }
       ],
-      "verified": "Not judged yet. The knob's effect on fresh writes (v1 and v2 judges, user A first) is the next round.",
+      "verified": "Round 89 so far (docs/test-results.md 'Rounds 89 and 91 so far'): user A draws 9 and 7 pass all four v1 judges; judge set v2 lowers every score against the shipped setup (analyst AUC 0.56 on both against 0.94-1.00) but does not pass. Draws 3 and 5, then user B, are next.",
       "usedIn": [
         {
           "file": "extension/engine/personas.js",
@@ -3326,7 +3326,7 @@
           "cite": "Fable post-mortem 7 of judge set v2's first 30 answers, 2026-12-23 (aggregate)"
         }
       ],
-      "verified": "Not judged yet.",
+      "verified": "Round 91 (docs/test-results.md 'Rounds 89 and 91 so far'): on user A draws 9 and 7, paired with one household alone on the same base writes, judge set v2 scored worse on both (analyst AUC 0.70-0.71 against 0.56). Knob stays off; not judged further.",
       "usedIn": [
         {
           "file": "extension/engine/personas.js",

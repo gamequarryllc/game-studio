@@ -1211,3 +1211,21 @@ What changed: nothing in the shipped app. Google's activity export lists every r
 - With the knob the rule's edge is gone; a slight one remains for searches that opened nothing (more fakes open nothing than the owner's, J 0.06), because the population prior still weighs on a light searcher's few measured searches.
 - Judged: 4 (1 strict, 1 analyst per arm). No judge was stopped by the safety filter.
 - Decision: the knob stays off for now. On, it also changes which pages are read and how long sittings take, so a simulated year moves (about 8% more searches fit the day's minutes), and that needs fresh writes before it can be judged with the search judges. Queued for when the test machine runs again.
+
+### Rounds 89 and 91 so far (2026-12-26, one household on fresh writes, then service threads on the same base writes, user A, draws 9 and 7)
+What changed: round 89 turns on the one-household knob (personas.js ONE_FRAME, register one-frame) and writes the year fresh: new base sittings with the 4B and new thread plans with the 9B. Round 91 adds the service-threads knob on top (THREAD_TOPICS.service, register thread-service): the same base writes, only the thread plans are new. Judge set v2 ran first; v1 was added only where v2 looked better. Round 84 (the shipped setup) is the reference on the same draws.
+
+| User A | v2 strict J | v2 analyst core / AUC | v1 strict J | v1 analyst core / AUC |
+|---|---|---|---|---|
+| draw 9, shipped (round 84) | 0.51 | 80% / 1.00 | -0.04 | 20% / 0.56 |
+| draw 9, one household (round 89) | 0.36 | 60% / 0.56 | **-0.06** | **0% / 0.19** |
+| draw 9, one household + service threads (round 91) | 0.45 | 60% / 0.70 | not run | not run |
+| draw 7, shipped (round 84) | 0.87 | 100% / 0.94 | 0.12 | 20% / 0.78 |
+| draw 7, one household (round 89) | 0.77 | 60% / 0.56 | **0.08** | **20% / 0.50** |
+| draw 7, one household + service threads (round 91) | 0.82 | 60% / 0.71 | not run | not run |
+
+- One household passes all four v1 judges so far, where round 84 passed three of four on these draws, and it lowers every v2 score against the shipped setup. On draw 9 the v2 strict judge flagged only 7% of the ordinary fakes (41% in round 84) and still caught 53 of 56 thread lines, so threads are what v2 still finds there. On draw 7 the base stream was caught anyway: short brand lists in a row, late-night sittings, and capitalised one-word searches.
+- Draw 7's Smartphones thread got no plan at all (19 of 19 visits empty), the known gap where a thread on the main device is never planned. 35 of 65 thread visits on that draw wrote nothing; draw 9 had 20 of 74. Both were judged as written.
+- Service threads did worse than one household alone on both draws, with the base lines identical. The v2 analyst AUC, which is the masking number, rose from 0.56 to 0.70-0.71. On draw 9 the strict judge caught fewer thread lines (59% against 95%), but on draw 7 it caught all of them. Service plans also ran shorter, so 36 of 80 and 22 of 68 thread visits wrote nothing.
+- Judged: 8 v2 (one strict and one analyst per draw and arm) + 4 v1. No judge was stopped by the safety filter.
+- Decision: service threads stay off and their remaining draws were dropped from the test machine's queue. One household continues on draws 3 and 5, then user B, with both judge sets.
