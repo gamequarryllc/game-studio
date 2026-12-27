@@ -1,0 +1,774 @@
+{
+ "_about": "Round 44 (ACCOUNTS, research, off in the app): the everyday accounts a persona keeps and checks, by search, now and then. Categories: own = share of US adults who have one (sources below; brokerage by age band, Gallup); pick 'one' = one provider per persona, weighted; pick 'each' = each service on its own chance. Provider weights are rounded approximations of each provider's US customers, deposits or card spending from public company and industry reports (not re-read; see the register entry accounts-providers); check = how much of a persona's account checking goes to the category (ours). queries = the ways people search their way to the site; a persona keeps one as its habit. host = the site, so the app can leave out sites the user uses themselves. metros (pre-ship fix after threat map round 12) = the home metros (population.json cities) a regional provider serves; a provider with metros is picked only by personas living in one of them, so no persona banks where its bank has no branches. Regional banks' branch footprints are not sourced yet (FDIC BankFind could not be reached from the bench), so their lists are empty and they are never picked; the national banks, online banks and card issuers remain. Home internet was dropped: a persona's internet provider would contradict the provider of the IP address every search comes from.",
+ "categories": [
+  {
+   "id": "bank",
+   "own": 0.96,
+   "pick": "one",
+   "check": 3,
+   "source": "FDIC 2023 National Survey of Unbanked and Underbanked Households: 96% of US households banked",
+   "providers": [
+    {
+     "id": "chase",
+     "name": "Chase",
+     "weight": 2450,
+     "host": "chase.com",
+     "queries": [
+      "chase",
+      "chase login",
+      "chase bank",
+      "chase.com"
+     ]
+    },
+    {
+     "id": "bank-of-america",
+     "name": "Bank of America",
+     "weight": 1950,
+     "host": "bankofamerica.com",
+     "queries": [
+      "bank of america",
+      "bofa",
+      "bank of america login",
+      "bankofamerica"
+     ]
+    },
+    {
+     "id": "wells-fargo",
+     "name": "Wells Fargo",
+     "weight": 1350,
+     "host": "wellsfargo.com",
+     "queries": [
+      "wells fargo",
+      "wells fargo login",
+      "wellsfargo"
+     ]
+    },
+    {
+     "id": "citi",
+     "name": "Citibank",
+     "weight": 700,
+     "host": "citi.com",
+     "queries": [
+      "citi",
+      "citibank",
+      "citi login"
+     ]
+    },
+    {
+     "id": "us-bank",
+     "name": "U.S. Bank",
+     "weight": 520,
+     "host": "usbank.com",
+     "queries": [
+      "us bank",
+      "us bank login",
+      "usbank"
+     ],
+     "metros": []
+    },
+    {
+     "id": "pnc",
+     "name": "PNC",
+     "weight": 420,
+     "host": "pnc.com",
+     "queries": [
+      "pnc",
+      "pnc bank",
+      "pnc login"
+     ],
+     "metros": []
+    },
+    {
+     "id": "truist",
+     "name": "Truist",
+     "weight": 390,
+     "host": "truist.com",
+     "queries": [
+      "truist",
+      "truist login"
+     ],
+     "metros": []
+    },
+    {
+     "id": "capital-one-bank",
+     "name": "Capital One",
+     "weight": 360,
+     "host": "capitalone.com",
+     "queries": [
+      "capital one",
+      "capital one 360",
+      "capital one login"
+     ]
+    },
+    {
+     "id": "td-bank",
+     "name": "TD Bank",
+     "weight": 330,
+     "host": "td.com",
+     "queries": [
+      "td bank",
+      "td bank login"
+     ],
+     "metros": []
+    },
+    {
+     "id": "citizens",
+     "name": "Citizens",
+     "weight": 175,
+     "host": "citizensbank.com",
+     "queries": [
+      "citizens bank",
+      "citizens bank login"
+     ],
+     "metros": []
+    },
+    {
+     "id": "navy-federal",
+     "name": "Navy Federal Credit Union",
+     "weight": 170,
+     "host": "navyfederal.org",
+     "queries": [
+      "navy federal",
+      "navy federal login",
+      "nfcu"
+     ]
+    },
+    {
+     "id": "fifth-third",
+     "name": "Fifth Third",
+     "weight": 165,
+     "host": "53.com",
+     "queries": [
+      "fifth third",
+      "fifth third bank"
+     ],
+     "metros": []
+    },
+    {
+     "id": "huntington",
+     "name": "Huntington",
+     "weight": 160,
+     "host": "huntington.com",
+     "queries": [
+      "huntington bank",
+      "huntington login"
+     ],
+     "metros": []
+    },
+    {
+     "id": "ally",
+     "name": "Ally",
+     "weight": 150,
+     "host": "ally.com",
+     "queries": [
+      "ally bank",
+      "ally login"
+     ]
+    },
+    {
+     "id": "keybank",
+     "name": "KeyBank",
+     "weight": 150,
+     "host": "key.com",
+     "queries": [
+      "keybank",
+      "key bank login"
+     ],
+     "metros": []
+    },
+    {
+     "id": "regions",
+     "name": "Regions",
+     "weight": 130,
+     "host": "regions.com",
+     "queries": [
+      "regions bank",
+      "regions login"
+     ],
+     "metros": []
+    },
+    {
+     "id": "usaa",
+     "name": "USAA",
+     "weight": 110,
+     "host": "usaa.com",
+     "queries": [
+      "usaa",
+      "usaa login"
+     ]
+    },
+    {
+     "id": "chime",
+     "name": "Chime",
+     "weight": 100,
+     "host": "chime.com",
+     "queries": [
+      "chime",
+      "chime login"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card",
+   "own": 0.82,
+   "pick": "one",
+   "second": 0.4,
+   "check": 2,
+   "source": "Federal Reserve, Economic Well-Being of U.S. Households in 2025 (May 2026): 82% of adults had a credit card",
+   "providers": [
+    {
+     "id": "chase-card",
+     "name": "Chase card",
+     "weight": 1350,
+     "host": "chase.com",
+     "queries": [
+      "chase credit card",
+      "chase card login",
+      "chase sapphire login"
+     ]
+    },
+    {
+     "id": "amex",
+     "name": "American Express",
+     "weight": 1250,
+     "host": "americanexpress.com",
+     "queries": [
+      "american express",
+      "amex",
+      "amex login"
+     ]
+    },
+    {
+     "id": "capital-one-card",
+     "name": "Capital One card",
+     "weight": 650,
+     "host": "capitalone.com",
+     "queries": [
+      "capital one",
+      "capital one credit card",
+      "capital one login"
+     ]
+    },
+    {
+     "id": "citi-card",
+     "name": "Citi card",
+     "weight": 650,
+     "host": "citi.com",
+     "queries": [
+      "citi card",
+      "citi cards login",
+      "citi credit card"
+     ]
+    },
+    {
+     "id": "bofa-card",
+     "name": "Bank of America card",
+     "weight": 450,
+     "host": "bankofamerica.com",
+     "queries": [
+      "bank of america credit card",
+      "bofa credit card"
+     ]
+    },
+    {
+     "id": "discover",
+     "name": "Discover",
+     "weight": 230,
+     "host": "discover.com",
+     "queries": [
+      "discover",
+      "discover card",
+      "discover login"
+     ]
+    },
+    {
+     "id": "wells-fargo-card",
+     "name": "Wells Fargo card",
+     "weight": 200,
+     "host": "wellsfargo.com",
+     "queries": [
+      "wells fargo credit card",
+      "wells fargo card"
+     ]
+    },
+    {
+     "id": "us-bank-card",
+     "name": "U.S. Bank card",
+     "weight": 170,
+     "host": "usbank.com",
+     "queries": [
+      "us bank credit card",
+      "us bank card login"
+     ]
+    },
+    {
+     "id": "synchrony",
+     "name": "Synchrony",
+     "weight": 150,
+     "host": "synchrony.com",
+     "queries": [
+      "synchrony bank",
+      "synchrony login",
+      "synchrony bank login"
+     ]
+    },
+    {
+     "id": "apple-card",
+     "name": "Apple Card",
+     "weight": 120,
+     "host": "card.apple.com",
+     "queries": [
+      "apple card",
+      "apple card login"
+     ]
+    },
+    {
+     "id": "barclays",
+     "name": "Barclays US",
+     "weight": 100,
+     "host": "barclaysus.com",
+     "queries": [
+      "barclays us",
+      "barclaycard",
+      "barclays login"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "phone",
+   "own": 0.91,
+   "pick": "one",
+   "check": 1,
+   "source": "Pew Research Center, Feb-June 2025: 91% of US adults own a smartphone. UScellular left out: T-Mobile closed its purchase of UScellular's wireless operations on 1 Aug 2025.",
+   "providers": [
+    {
+     "id": "verizon",
+     "name": "Verizon",
+     "weight": 34,
+     "host": "verizon.com",
+     "queries": [
+      "verizon",
+      "my verizon",
+      "verizon login",
+      "verizon bill pay"
+     ]
+    },
+    {
+     "id": "t-mobile",
+     "name": "T-Mobile",
+     "weight": 33,
+     "host": "t-mobile.com",
+     "queries": [
+      "t-mobile",
+      "tmobile",
+      "t mobile login",
+      "my t-mobile"
+     ]
+    },
+    {
+     "id": "att",
+     "name": "AT&T",
+     "weight": 30,
+     "host": "att.com",
+     "queries": [
+      "att",
+      "at&t",
+      "att login",
+      "myatt"
+     ]
+    },
+    {
+     "id": "metro",
+     "name": "Metro by T-Mobile",
+     "weight": 6,
+     "host": "metrobyt-mobile.com",
+     "queries": [
+      "metro pcs",
+      "metro by t-mobile",
+      "metropcs pay bill"
+     ]
+    },
+    {
+     "id": "cricket",
+     "name": "Cricket Wireless",
+     "weight": 5,
+     "host": "cricketwireless.com",
+     "queries": [
+      "cricket wireless",
+      "cricket login"
+     ]
+    },
+    {
+     "id": "straight-talk",
+     "name": "Straight Talk",
+     "weight": 3,
+     "host": "straighttalk.com",
+     "queries": [
+      "straight talk",
+      "straight talk refill"
+     ]
+    },
+    {
+     "id": "visible",
+     "name": "Visible",
+     "weight": 2,
+     "host": "visible.com",
+     "queries": [
+      "visible wireless",
+      "visible login"
+     ]
+    },
+    {
+     "id": "boost",
+     "name": "Boost Mobile",
+     "weight": 2,
+     "host": "boostmobile.com",
+     "queries": [
+      "boost mobile",
+      "boost mobile login"
+     ]
+    },
+    {
+     "id": "mint",
+     "name": "Mint Mobile",
+     "weight": 2,
+     "host": "mintmobile.com",
+     "queries": [
+      "mint mobile",
+      "mint mobile login"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "streaming",
+   "pick": "each",
+   "check": 1,
+   "source": "Pew Research Center, April 2025: share of US adults who ever watch each service",
+   "providers": [
+    {
+     "id": "netflix",
+     "name": "Netflix",
+     "own": 0.72,
+     "host": "netflix.com",
+     "queries": [
+      "netflix",
+      "netflix login"
+     ]
+    },
+    {
+     "id": "hulu",
+     "name": "Hulu",
+     "own": 0.52,
+     "host": "hulu.com",
+     "queries": [
+      "hulu",
+      "hulu login"
+     ]
+    },
+    {
+     "id": "disney-plus",
+     "name": "Disney+",
+     "own": 0.48,
+     "host": "disneyplus.com",
+     "queries": [
+      "disney plus",
+      "disney+",
+      "disneyplus login"
+     ]
+    },
+    {
+     "id": "paramount-plus",
+     "name": "Paramount+",
+     "own": 0.44,
+     "host": "paramountplus.com",
+     "queries": [
+      "paramount plus",
+      "paramount+"
+     ]
+    },
+    {
+     "id": "peacock",
+     "name": "Peacock",
+     "own": 0.41,
+     "host": "peacocktv.com",
+     "queries": [
+      "peacock",
+      "peacock tv",
+      "peacock login"
+     ]
+    },
+    {
+     "id": "max",
+     "name": "HBO Max",
+     "own": 0.41,
+     "host": "hbomax.com",
+     "queries": [
+      "hbo max",
+      "max login",
+      "hbomax"
+     ]
+    },
+    {
+     "id": "apple-tv",
+     "name": "Apple TV",
+     "own": 0.25,
+     "host": "tv.apple.com",
+     "queries": [
+      "apple tv",
+      "apple tv plus"
+     ]
+    },
+    {
+     "id": "espn-plus",
+     "name": "ESPN+",
+     "own": 0.21,
+     "host": "plus.espn.com",
+     "queries": [
+      "espn plus",
+      "espn+"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "payments",
+   "pick": "each",
+   "check": 1.5,
+   "source": "Pew Research Center, July 2022: share of US adults who have ever used each app",
+   "providers": [
+    {
+     "id": "paypal",
+     "name": "PayPal",
+     "own": 0.57,
+     "host": "paypal.com",
+     "queries": [
+      "paypal",
+      "paypal login"
+     ]
+    },
+    {
+     "id": "venmo",
+     "name": "Venmo",
+     "own": 0.38,
+     "host": "venmo.com",
+     "queries": [
+      "venmo",
+      "venmo login"
+     ]
+    },
+    {
+     "id": "zelle",
+     "name": "Zelle",
+     "own": 0.36,
+     "host": "zellepay.com",
+     "queries": [
+      "zelle",
+      "zelle login"
+     ]
+    },
+    {
+     "id": "cash-app",
+     "name": "Cash App",
+     "own": 0.26,
+     "host": "cash.app",
+     "queries": [
+      "cash app",
+      "cash app login"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "investing",
+   "own": {
+    "under30": 0.44,
+    "30to49": 0.65,
+    "other": 0.62
+   },
+   "pick": "one",
+   "check": 1,
+   "source": "Gallup, April 2025: 62% of US adults own stock; 44% at 18-29, 65% at 30-49 (2024-2025 surveys)",
+   "providers": [
+    {
+     "id": "fidelity",
+     "name": "Fidelity",
+     "weight": 50,
+     "host": "fidelity.com",
+     "queries": [
+      "fidelity",
+      "fidelity login",
+      "fidelity netbenefits",
+      "netbenefits"
+     ]
+    },
+    {
+     "id": "vanguard",
+     "name": "Vanguard",
+     "weight": 50,
+     "host": "vanguard.com",
+     "queries": [
+      "vanguard",
+      "vanguard login"
+     ]
+    },
+    {
+     "id": "schwab",
+     "name": "Charles Schwab",
+     "weight": 37,
+     "host": "schwab.com",
+     "queries": [
+      "schwab",
+      "charles schwab",
+      "schwab login"
+     ]
+    },
+    {
+     "id": "robinhood",
+     "name": "Robinhood",
+     "weight": 25,
+     "host": "robinhood.com",
+     "queries": [
+      "robinhood",
+      "robinhood login"
+     ]
+    },
+    {
+     "id": "empower",
+     "name": "Empower",
+     "weight": 19,
+     "host": "empower.com",
+     "queries": [
+      "empower retirement",
+      "empower login"
+     ]
+    },
+    {
+     "id": "etrade",
+     "name": "E*Trade",
+     "weight": 8,
+     "host": "etrade.com",
+     "queries": [
+      "etrade",
+      "e trade login"
+     ]
+    },
+    {
+     "id": "merrill",
+     "name": "Merrill",
+     "weight": 8,
+     "host": "merrilledge.com",
+     "queries": [
+      "merrill edge",
+      "merrill lynch login"
+     ]
+    },
+    {
+     "id": "webull",
+     "name": "Webull",
+     "weight": 5,
+     "host": "webull.com",
+     "queries": [
+      "webull",
+      "webull login"
+     ]
+    },
+    {
+     "id": "acorns",
+     "name": "Acorns",
+     "weight": 5,
+     "host": "acorns.com",
+     "queries": [
+      "acorns",
+      "acorns login"
+     ]
+    },
+    {
+     "id": "betterment",
+     "name": "Betterment",
+     "weight": 1,
+     "host": "betterment.com",
+     "queries": [
+      "betterment",
+      "betterment login"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "payroll",
+   "own": 0.5,
+   "needsJob": true,
+   "pick": "one",
+   "check": 1.5,
+   "source": "ours: half of employed personas reach their pay and benefits site by search",
+   "providers": [
+    {
+     "id": "adp",
+     "name": "ADP",
+     "weight": 40,
+     "host": "adp.com",
+     "queries": [
+      "adp",
+      "adp login",
+      "my adp",
+      "workforce now login"
+     ]
+    },
+    {
+     "id": "workday",
+     "name": "Workday",
+     "weight": 25,
+     "host": "workday.com",
+     "queries": [
+      "workday",
+      "workday login",
+      "myworkday"
+     ]
+    },
+    {
+     "id": "paychex",
+     "name": "Paychex",
+     "weight": 12,
+     "host": "paychex.com",
+     "queries": [
+      "paychex flex",
+      "paychex login"
+     ]
+    },
+    {
+     "id": "ukg",
+     "name": "UKG",
+     "weight": 12,
+     "host": "ukg.com",
+     "queries": [
+      "ukg pro login",
+      "ukg"
+     ]
+    },
+    {
+     "id": "paylocity",
+     "name": "Paylocity",
+     "weight": 6,
+     "host": "paylocity.com",
+     "queries": [
+      "paylocity login",
+      "paylocity"
+     ]
+    },
+    {
+     "id": "gusto",
+     "name": "Gusto",
+     "weight": 5,
+     "host": "gusto.com",
+     "queries": [
+      "gusto login",
+      "gusto"
+     ]
+    }
+   ]
+  }
+ ]
+}

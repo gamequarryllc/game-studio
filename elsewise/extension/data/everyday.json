@@ -1,0 +1,111 @@
+{
+  "_about": "Round 41 (FRAGMENTS.from 'everyday', research): the everyday sites and tools a persona half-types the name of, as people do with the sites they use every day. The most searched terms on Google in the US (Ahrefs, Top Google Searches, November 2026, monthly searches in millions), keeping the names of sites and everyday tools: events (the World Cup), a non-English duplicate, 'food near me', school and children's sites, and names under four letters (no half-typed start to cut) left out; spelling variants of one site added together (note). Each persona keeps 3, weighted by searches (3 is ours).",
+  "source": "https://ahrefs.com/blog/top-google-searches/",
+  "sites": [
+    {
+      "name": "chatgpt",
+      "searchesM": 123.5,
+      "note": "chatgpt 93.76 + chat gpt 29.74"
+    },
+    {
+      "name": "amazon",
+      "searchesM": 102.29,
+      "note": "amazon 86.99 + amazon prime 15.30"
+    },
+    {
+      "name": "youtube",
+      "searchesM": 84.36
+    },
+    {
+      "name": "weather",
+      "searchesM": 71.92,
+      "note": "weather 43.23 + weather tomorrow 28.69"
+    },
+    {
+      "name": "translate",
+      "searchesM": 56.89,
+      "note": "translate 28.45 + google translate 28.44"
+    },
+    {
+      "name": "gmail",
+      "searchesM": 56.84
+    },
+    {
+      "name": "wordle",
+      "searchesM": 43.45
+    },
+    {
+      "name": "facebook",
+      "searchesM": 41.72
+    },
+    {
+      "name": "google",
+      "searchesM": 33.81
+    },
+    {
+      "name": "yahoo",
+      "searchesM": 30.0,
+      "note": "yahoo 16.06 + yahoo mail 13.94"
+    },
+    {
+      "name": "walmart",
+      "searchesM": 26.63
+    },
+    {
+      "name": "canva",
+      "searchesM": 24.1
+    },
+    {
+      "name": "calculator",
+      "searchesM": 20.97
+    },
+    {
+      "name": "target",
+      "searchesM": 17.98
+    },
+    {
+      "name": "google docs",
+      "searchesM": 17.64
+    },
+    {
+      "name": "instagram",
+      "searchesM": 17.57
+    },
+    {
+      "name": "home depot",
+      "searchesM": 17.56
+    },
+    {
+      "name": "fox news",
+      "searchesM": 17.43
+    },
+    {
+      "name": "ebay",
+      "searchesM": 16.47
+    },
+    {
+      "name": "google maps",
+      "searchesM": 15.38
+    },
+    {
+      "name": "news",
+      "searchesM": 15.24
+    },
+    {
+      "name": "google flights",
+      "searchesM": 13.16
+    },
+    {
+      "name": "spotify",
+      "searchesM": 12.22
+    },
+    {
+      "name": "gemini",
+      "searchesM": 11.53
+    },
+    {
+      "name": "tiktok",
+      "searchesM": 10.94
+    }
+  ]
+}
