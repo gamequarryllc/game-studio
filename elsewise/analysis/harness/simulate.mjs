@@ -16,7 +16,7 @@ import { countSitting } from '../../extension/engine/written.js';
 import { rememberNames, rememberSearches, LEARN } from '../../extension/engine/learn.js';
 import { sampleSerpClicks, pickRank, sampleDwellSeconds, MODEL, CLICKS, clickWeights } from '../../extension/engine/behavior.js';
 import { blockedTermList } from '../../extension/engine/text.js';
-import { refreshThreads, nextVisit, threadPlanTasks, hostChance } from '../../extension/engine/threads.js';
+import { refreshThreads, nextVisit, threadPlanTasks, hostChance, THREAD_PLACE, placeSlot } from '../../extension/engine/threads.js';
 import { targetStyle } from '../../extension/engine/userStyle.js';
 import { dailyBudget, drawDay, sessionChance, followFactor, noiseWeek, VOLUME } from '../../extension/engine/volume.js';
 import { dailyMinutes, dayMinutes, minutesAllowStart } from '../../extension/engine/budget.js';
@@ -174,6 +174,9 @@ if (args['thread-tiers'] === 'off') THREAD_TOPICS.byTier = false;
 if (args['thread-service'] === 'on') THREAD_TOPICS.service = true;
 // --clicks own: research knob (behavior.js CLICKS), results opened per search from the user's own history (--user-style clicks), shrunk toward the population.
 if (args.clicks === 'own') CLICKS.own = true;
+// --thread-place any: research knob (threads.js THREAD_PLACE). A visit that shares
+// a sitting goes before, inside or after its host at random instead of always after.
+if (args['thread-place'] === 'any') THREAD_PLACE.any = true;
 if (args['thread-shape'] === 'off') Object.assign(THREADS, { embed: 0, burst: null, staggerDays: null });
 // Round 77 thread shape (planner.js THREADS.embed/burst/staggerDays): --thread-shape on takes THREAD_SHAPE;
 // --thread-embed X, --thread-burst on|off and --thread-stagger A-B|off set one part each.
@@ -247,6 +250,7 @@ for (let k = 0; k < installs; k++) {
   const afterRng = makeRng(hashString(`${install}:${seed0}:after`)); // round 56
   const threadRng = makeRng(hashString(`${install}:${seed0}:threads`)); // round 63
   const taskRng = makeRng(hashString(`${install}:${seed0}:thread-tasks`)); // --thread-tasks only
+  const placeRng = makeRng(hashString(`${install}:${seed0}:thread-place`)); // --thread-place any only
   const tasked = new Set();
   let threads = []; // THREADS: { topicId, label, first, next, until, root, learned }
   const freedAccounts = [];
@@ -378,7 +382,7 @@ for (let k = 0; k < installs; k++) {
       left.set(r.p.id, left.get(r.p.id) - plan.queries.length);
       usedMin += (end - t0) / 60000;
       th.next = nextVisit(r.at, threadRng);
-      return true;
+      return end;
     };
     if (THREADS.on && appThreads) refreshDay();
     items.forEach(({ p, at }, idx) => {
@@ -434,7 +438,22 @@ for (let k = 0; k < installs; k++) {
         lastMin = (t - at) / 60000;
         usedMin += lastMin;
         ran.push({ p, at, end: t, session });
-        if (embedTh) runVisit({ p, at, session, end: t }, dueTh, t + threadRng.int(20000, 90000), true, Math.min(left.get(p.id), capTotal - usedTotal));
+        if (embedTh) {
+          const after = t + threadRng.int(20000, 90000);
+          const n = plan.queries.length;
+          const slot = placeSlot(placeRng, n); // THREAD_PLACE: n (after the last search) unless the knob is on
+          if (slot === n) runVisit({ p, at, session, end: t }, dueTh, after, true, Math.min(left.get(p.id), capTotal - usedTotal));
+          else {
+            // Before or inside the host: the host's searches from `slot` on wait for the visit and a pause.
+            const first = lines.length - n;
+            const ts = JSON.parse(lines[first + slot]).ts * 1000;
+            const end = runVisit({ p, at, session, end: t }, dueTh, ts + (slot ? placeRng.int(20000, 90000) : 0), true, Math.min(left.get(p.id), capTotal - usedTotal));
+            if (end) {
+              const shift = Math.round((end + placeRng.int(20000, 90000) - ts) / 1000);
+              for (let j = first + slot; j < first + n; j++) { const o = JSON.parse(lines[j]); o.ts += shift; lines[j] = JSON.stringify(o); }
+            }
+          }
+        }
       }
     });
     if (THREADS.on && appThreads) {
@@ -547,7 +566,21 @@ for (let k = 0; k < installs; k++) {
           t = (THREADS.embedFrom === 'search' ? Math.max(...lines.slice(dayFrom).filter((l) => l.includes(`"session":"${r.session}"`)).map((l) => JSON.parse(l).ts)) * 1000 : r.end) + threadRng.int(20000, 90000);
           threadCount.embedded++;
         }
-        const { block } = visitRows(r, th, plan, t, embed);
+        // THREAD_PLACE (knob): the visit may go before or inside its host instead of after it.
+        let hostAt = null;
+        let held = null;
+        if (embed && THREAD_PLACE.any) {
+          const hostRows = [];
+          for (let j = dayFrom; j < lines.length; j++) if (lines[j].includes(`"session":"${r.session}"`)) hostRows.push(j);
+          const slot = placeSlot(placeRng, hostRows.length);
+          if (slot < hostRows.length) {
+            hostAt = JSON.parse(lines[hostRows[slot]]).ts * 1000;
+            t = hostAt + (slot ? placeRng.int(20000, 90000) : 0);
+            held = hostRows.slice(slot).map((j) => lines[j]);
+            for (const j of hostRows.slice(slot).reverse()) lines.splice(j, 1);
+          }
+        }
+        const { block, end } = visitRows(r, th, plan, t, embed);
         // Mark the replaced sitting's rows (not a host's); slot the visit in where it sat.
         let i = dayFrom;
         for (let j = dayFrom; j < lines.length && !embed; j++) {
@@ -556,6 +589,14 @@ for (let k = 0; k < installs; k++) {
         const ts0 = JSON.parse(block[0]).ts;
         while (i < lines.length && JSON.parse(lines[i]).ts <= ts0) i++;
         lines.splice(i, 0, ...block);
+        if (held) {
+          // The host's searches from there on come after the visit and a pause, in their order.
+          const shift = Math.round((end + placeRng.int(20000, 90000) - hostAt) / 1000);
+          const moved = held.map((l) => { const o = JSON.parse(l); o.ts += shift; return JSON.stringify(o); });
+          let k = i + block.length;
+          while (k < lines.length && JSON.parse(lines[k]).ts <= JSON.parse(moved[0]).ts) k++;
+          lines.splice(k, 0, ...moved);
+        }
         th.next = nextVisit(r.at, threadRng);
       }
     }

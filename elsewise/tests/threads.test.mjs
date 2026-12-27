@@ -334,3 +334,55 @@ test('THREAD_TOPICS.service (research, off): threads only on programs, apps, gam
     THREAD_TOPICS.service = keep;
   }
 });
+
+test('THREAD_PLACE (knob, off): a visit goes after its host unless on; on, it takes any of the host\'s places', async () => {
+  const { THREAD_PLACE, placeSlot } = await import('../extension/engine/threads.js');
+  const rng = makeRng(5);
+  assert.equal(THREAD_PLACE.any, false);
+  assert.deepEqual([0, 1, 3].map((n) => placeSlot(rng, n)), [0, 1, 3]);
+  THREAD_PLACE.any = true;
+  try {
+    const seen = new Set(Array.from({ length: 400 }, () => placeSlot(rng, 3)));
+    assert.deepEqual([...seen].sort(), [0, 1, 2, 3]);
+  } finally {
+    THREAD_PLACE.any = false;
+  }
+});
+
+test('--thread-place any (bench): same rows and same sittings as off, only some visits move before or inside their host', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'place-'));
+  const args = ['--installs', '1', '--seed', '3', '--days', '365', '--persona-count', '2-2', '--threads', 'on', '--thread-count', '4', '--thread-shape', 'on'];
+  const run = (extra, out) => execFileSync('node', [join(here, '../analysis/harness/simulate.mjs'), ...args, ...extra, '--out', out], { env: { ...process.env, TZ: 'America/New_York' } });
+  const off = join(dir, 'off.jsonl');
+  const on = join(dir, 'on.jsonl');
+  run([], off);
+  run(['--thread-place', 'any'], on);
+  const read = (f) => readFileSync(f, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const a = read(off);
+  const b = read(on);
+  const key = (r) => `${r.session}|${r.query}`;
+  assert.deepEqual(a.map(key).sort(), b.map(key).sort(), 'the same searches in the same sittings');
+  const where = (rows) => {
+    const hosts = new Map();
+    for (const r of rows) if (r.stage !== 'thread') hosts.set(r.session, [...(hosts.get(r.session) || []), r.ts]);
+    const out = { before: 0, after: 0 };
+    for (const v of rows.filter((r) => r.stage === 'thread' && r.host)) {
+      const h = hosts.get(v.host);
+      if (v.ts > Math.max(...h)) out.after++;
+      else out.before++;
+    }
+    return out;
+  };
+  const wa = where(a);
+  const wb = where(b);
+  assert.equal(wa.before, 0, 'off: every embedded visit comes after its host');
+  assert.ok(wb.before > 0 && wb.after > 0, 'on: some before or inside, some after');
+  // The writer's tasks are the same sittings (fill maps by number).
+  const py = join(here, '../analysis/harness/writer/skeleton.py');
+  const ska = join(dir, 'ska.jsonl');
+  const skb = join(dir, 'skb.jsonl');
+  execFileSync('python3', [py, 'make', off, ska]);
+  execFileSync('python3', [py, 'make', on, skb]);
+  const byId = (f) => read(f).sort((x, y) => x.id - y.id).map((x) => JSON.stringify(x));
+  assert.deepEqual(byId(ska), byId(skb));
+});

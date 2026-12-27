@@ -3254,7 +3254,7 @@
           "url": "https://doi.org/10.1016/j.ipl.2005.11.003"
         }
       ],
-      "verified": "Round 89 so far (docs/test-results.md 'Rounds 89 and 91 so far'): user A draws 9 and 7 pass all four v1 judges; judge set v2 lowers every score against the shipped setup (analyst AUC 0.56 on both against 0.94-1.00) but does not pass. Draws 3 and 5, then user B, are next.",
+      "verified": "Round 89 on user A (docs/test-results.md 'Rounds 89 and 91'): v1 passes 6 of 8, as the shipped setup on the same draws; judge set v2 fails all 8 for both, with lower means (strict J 0.56 against 0.68, analyst AUC 0.70 against 0.77). User B is next.",
       "usedIn": [
         {
           "file": "extension/engine/personas.js",
@@ -3326,7 +3326,7 @@
           "cite": "Fable post-mortem 7 of judge set v2's first 30 answers, 2026-12-23 (aggregate)"
         }
       ],
-      "verified": "Round 91 (docs/test-results.md 'Rounds 89 and 91 so far'): on user A draws 9 and 7, paired with one household alone on the same base writes, judge set v2 scored worse on both (analyst AUC 0.70-0.71 against 0.56). Knob stays off; not judged further.",
+      "verified": "Round 91 (docs/test-results.md 'Rounds 89 and 91'): on user A draws 9 and 7, paired with one household alone on the same base writes, judge set v2 did no better (analyst AUC 0.70-0.71 against 0.56; strict thread lines 59% and 100% against 95% and 100%). Knob stays off; not judged further.",
       "usedIn": [
         {
           "file": "extension/engine/personas.js",
@@ -3342,6 +3342,35 @@
         }
       ],
       "added": "2026-12-24"
+    },
+    {
+      "id": "thread-place",
+      "area": "Personas",
+      "finding": "Searchers mix tasks inside one sitting and come back to a task between others: in an annotated week of the AOL log, 47% of time-gap sessions held two tasks or more and 74% of the queries sat in such sessions (Lucchese et al. 2011). On round 89's judged years every thread visit that shared a sitting closed it (50 of 50), and one strict judge named that as a sign.",
+      "ourValue": "Research knob, off (threads.js THREAD_PLACE; simulate --thread-place any): a visit that shares a sitting (THREADS.embed) takes one of its host's places at random, each as likely: before the first search, between two, or after the last; the host's searches from there on wait for the visit and a 20-90 s pause. Off, it goes after the last search, as shipped. The uniform choice is ours.",
+      "kind": "assumption",
+      "sources": [
+        {
+          "cite": "Lucchese, Orlando, Perego, Silvestri, Tolomei. Identifying task-based sessions in search engine query logs. WSDM 2011.",
+          "url": "https://www.dais.unive.it/~orlando/PUB/wsdm2011.pdf"
+        }
+      ],
+      "verified": "Round 95 (docs/test-results.md): on round 89's saved writes, draws 5 and 9, judges caught as many thread lines with the knob as without (40 and 40 of 46, 53 and 54 of 56). Knob stays off.",
+      "added": "2026-12-27",
+      "usedIn": [
+        {
+          "file": "extension/engine/threads.js",
+          "symbol": "THREAD_PLACE = { any: false }"
+        },
+        {
+          "file": "extension/engine/threads.js",
+          "symbol": "export function placeSlot"
+        },
+        {
+          "file": "analysis/harness/simulate.mjs",
+          "symbol": "THREAD_PLACE.any = true"
+        }
+      ]
     },
     {
       "id": "results-opened",

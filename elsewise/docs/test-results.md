@@ -1212,20 +1212,42 @@ What changed: nothing in the shipped app. Google's activity export lists every r
 - Judged: 4 (1 strict, 1 analyst per arm). No judge was stopped by the safety filter.
 - Decision: the knob stays off for now. On, it also changes which pages are read and how long sittings take, so a simulated year moves (about 8% more searches fit the day's minutes), and that needs fresh writes before it can be judged with the search judges. Queued for when the test machine runs again.
 
-### Rounds 89 and 91 so far (2026-12-26, one household on fresh writes, then service threads on the same base writes, user A, draws 9 and 7)
-What changed: round 89 turns on the one-household knob (personas.js ONE_FRAME, register one-frame) and writes the year fresh: new base sittings with the 4B and new thread plans with the 9B. Round 91 adds the service-threads knob on top (THREAD_TOPICS.service, register thread-service): the same base writes, only the thread plans are new. Judge set v2 ran first; v1 was added only where v2 looked better. Round 84 (the shipped setup) is the reference on the same draws.
+### Rounds 89 and 91 (2026-12-26/27, one household on fresh writes, then service threads on the same base writes, user A)
+What changed: round 89 turns on the one-household knob (personas.js ONE_FRAME, register one-frame) and writes the year fresh: new base sittings with the 4B and new thread plans with the 9B. Round 91 adds the service-threads knob on top (THREAD_TOPICS.service, register thread-service): the same base writes, only the thread plans are new. Judge set v2 ran first; v1 was added where v2 looked better. Round 84 (the shipped setup, same keys a2 and w2) is the reference on the same draws.
 
 | User A | v2 strict J | v2 analyst core / AUC | v1 strict J | v1 analyst core / AUC |
 |---|---|---|---|---|
 | draw 9, shipped (round 84) | 0.51 | 80% / 1.00 | -0.04 | 20% / 0.56 |
 | draw 9, one household (round 89) | 0.36 | 60% / 0.56 | **-0.06** | **0% / 0.19** |
-| draw 9, one household + service threads (round 91) | 0.45 | 60% / 0.70 | not run | not run |
+| draw 9, + service threads (round 91) | 0.45 | 60% / 0.70 | not run | not run |
 | draw 7, shipped (round 84) | 0.87 | 100% / 0.94 | 0.12 | 20% / 0.78 |
 | draw 7, one household (round 89) | 0.77 | 60% / 0.56 | **0.08** | **20% / 0.50** |
-| draw 7, one household + service threads (round 91) | 0.82 | 60% / 0.71 | not run | not run |
+| draw 7, + service threads (round 91) | 0.82 | 60% / 0.71 | not run | not run |
+| draw 3, shipped (round 84) | 0.64 | 80% / 0.57 | 0.06 | 20% / 0.78 |
+| draw 3, one household (round 89) | 0.68 | 100% / 1.00 | **-0.04** | **20% / 0.48** |
+| draw 5, shipped (round 84) | 0.71 | 60% / 0.56 | 0.11 | 0% / 0.44 |
+| draw 5, one household (round 89) | 0.42 | 80% / 0.67 | 0.24 | 20% / 0.67 |
 
-- One household passes all four v1 judges so far, where round 84 passed three of four on these draws, and it lowers every v2 score against the shipped setup. On draw 9 the v2 strict judge flagged only 7% of the ordinary fakes (41% in round 84) and still caught 53 of 56 thread lines, so threads are what v2 still finds there. On draw 7 the base stream was caught anyway: short brand lists in a row, late-night sittings, and capitalised one-word searches.
-- Draw 7's Smartphones thread got no plan at all (19 of 19 visits empty), the known gap where a thread on the main device is never planned. 35 of 65 thread visits on that draw wrote nothing; draw 9 had 20 of 74. Both were judged as written.
-- Service threads did worse than one household alone on both draws, with the base lines identical. The v2 analyst AUC, which is the masking number, rose from 0.56 to 0.70-0.71. On draw 9 the strict judge caught fewer thread lines (59% against 95%), but on draw 7 it caught all of them. Service plans also ran shorter, so 36 of 80 and 22 of 68 thread visits wrote nothing.
-- Judged: 8 v2 (one strict and one analyst per draw and arm) + 4 v1. No judge was stopped by the safety filter.
-- Decision: service threads stay off and their remaining draws were dropped from the test machine's queue. One household continues on draws 3 and 5, then user B, with both judge sets.
+- One household on user A: v1 passes 6 of 8, the same as the shipped setup on these draws (strict 3 of 4 against 4 of 4, analysts 3 of 4 against 2 of 4). Judge set v2 fails all 8 for both. v2's means are a little lower: strict J 0.56 against 0.68, analyst AUC 0.70 against 0.77, core 75% against 80%.
+- Threads are what v2 still finds: its strict judges flagged 87-100% of thread lines on every page (draw 9 53 of 56, draw 7 31 of 31, draw 3 35 of 38, draw 5 40 of 46). The ordinary fakes went from 7% flagged (draw 9) to 82% (draw 7, short brand lists in a row, late-night sittings, capitalised one-word searches).
+- The one v1 failure (draw 5 strict) flagged the threads: long how-to and troubleshooting wording unlike the rest, a scripted buy-set up-fix story, a model number that doesn't exist repeated word for word, two threads mixed in one search, and all threads stopping by September.
+- Draw 7's Smartphones thread got no plan at all (19 of 19 visits empty), the known gap where a thread on the main device is never planned. Thread visits that wrote nothing: draw 9 20 of 74, draw 7 35 of 65, draw 3 9 of 60, draw 5 10 of 52. All were judged as written.
+- Service threads did no better than one household alone, with the base lines identical. The strict judge caught fewer thread lines on draw 9 (59% against 95%) but all of them on draw 7, and both analysts ranked the owner's interests higher (AUC 0.70-0.71 against 0.56). Service plans also ran shorter, so 36 of 80 and 22 of 68 thread visits wrote nothing.
+- Repeat judges vary a lot on v2: on the same base lines (round 95 below), a second strict judge flagged 29 of 114 where the first flagged 8, and 75 of 119 where the first flagged 33. One v2 judge per view can move J by 0.1-0.3. Thread-line catch rates were steadier (53 and 54 of 56, 40 and 40 of 46).
+- Judged: 16 v2 (one strict and one analyst per draw and arm) + 8 v1. No judge was stopped by the safety filter.
+- Decision: service threads stay off; their remaining draws were dropped from the test machine's queue. One household is no worse than shipped on v1 and a little better on v2, but it is not a pass; it goes on to user B.
+
+### Round 95 (2026-12-27, diagnostic on round 89's saved writes, no new model writes): where a thread visit sits in its host sitting
+What changed: nothing in the shipped app. On round 89's judged years, every thread visit that shared a sitting with other searches closed it (50 of 50, draws 3, 5 and 9), because an embedded visit always runs after its host. A research knob (threads.js THREAD_PLACE, off; simulate --thread-place any; register thread-place) puts the visit at any of the host's places instead: before its first search, between two, or after its last. The years were simulated again with the knob on: the same searches in the same sittings, only times moved (14 lines on draw 5's page, 35 on draw 9's). Round 89's written searches were filled in and typed the same way.
+
+| User A | v1 strict J | v2 strict J (thread lines flagged / other fakes flagged) |
+|---|---|---|
+| draw 5, after the host (round 89) | 0.24 | 0.42 (40 of 46 / 33 of 119) |
+| draw 5, any place (knob) | 0.24 | 0.70 (40 of 46 / 75 of 119) |
+| draw 9, after the host (round 89) | -0.06 | 0.36 (53 of 56 / 8 of 114) |
+| draw 9, any place (knob) | -0.05 | 0.45 (54 of 56 / 29 of 114) |
+
+- With the knob, 5 of 14 and 13 of 22 shared visits came first in their sitting. Neither judge set caught fewer thread lines. The draw 5 strict judge that had named "the very end of a session" as a sign flagged the same threads again, by their wording alone.
+- The other fakes are the same lines in both arms, so their spread (8 against 29, 33 against 75) is judge-to-judge variance, not the knob.
+- Judged: 4 (one v1 and one v2 strict per draw). No judge was stopped by the safety filter.
+- Decision: the knob stays off. Placement isn't what the judges decide on. It does remove a fixed pattern that anyone reading the code could test for, so it is kept for a later setup. What threads still need is in their wording and in their lives: all of a year's threads start after install and fall quiet together.

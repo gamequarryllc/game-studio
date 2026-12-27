@@ -189,6 +189,23 @@ export function hostChance(sessionsLeft, budgetLeft, burst = 1) {
   return 1 / Math.max(1, Math.min(sessionsLeft, budgetLeft / perSession));
 }
 
+/**
+ * Where in its host sitting a visit goes (THREADS.embed). Shipped: always
+ * after the host's last search, so on round 89's judged years every one of
+ * the 50 visits that shared a sitting closed it, and a strict judge named
+ * that as a tell ("they sit at the very end of a session"). Searchers mix
+ * tasks inside one sitting and come back to one between others: 47% of
+ * time-gap sessions in the AOL log hold two tasks or more, and 74% of the
+ * queries sit in such sessions (Lucchese et al. 2011). With `any` on, the
+ * visit takes one of the host's places at random, before its first search,
+ * between two of them, or after its last, each as likely. Research knob, off.
+ */
+export const THREAD_PLACE = { any: false };
+/** The place for a visit in a host of `n` searches: 0..n (n = after the last). */
+export function placeSlot(rng, n) {
+  return THREAD_PLACE.any ? rng.int(0, Math.max(0, n)) : Math.max(0, n);
+}
+
 /** A thread due for a visit by `now` with something left to search, or null. */
 export function dueThread(threads, now) {
   return (threads || []).find((th) => th.next <= now && th.plan && (th.plan.left.length || th.plan.thing)) || null;
