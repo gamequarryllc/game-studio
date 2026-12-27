@@ -650,6 +650,43 @@ class WriterTest(unittest.TestCase):
         self.assertEqual(writer.write_thread_plan(FakeServer(), visits, terse)[2]["chosen"], 0)
         self.assertEqual(temps, [None])
 
+    def test_thread_writer_v7_owned_a_while_and_no_made_up_codes(self) -> None:
+        # Thread writer v7 (knob, off): the brief starts after the purchase, and a model or part code no page showed is dropped or asked again.
+        self.assertEqual(writer.plan_codes("netgear orbi rbke7531 hobbywing lrc-30 ps5 a7c fenix 7 solar 2024"), {"rbke7531", "lrc-30"})
+        lines = ["netgear orbi", "orbi rbs750 satellite", "orbi app", "rbke7531 firmware", "orbi wifi 6e", "netgear armor"]
+        off = writer.keep_plan(lines, 12, "netgear orbi")
+        self.assertIn("orbi rbs750 satellite", off)
+        terse = {"meanWords": 1.4, "oneWord": 0.76, "lower": 1.0, "question": 0.03}
+        visits = [{"id": i, "persona": "Grace, 21, early career", "interest": "Home networking", "n": 1, "month": "2026-01",
+                   "thread": "thread 1: Home networking", "stage": "thread", "tail": True, "names_read_before": ["Orbi RBS750"]} for i in range(1, 4)]
+        with mock.patch.dict(writer.WRITER, {"threadV7": True}):
+            self.assertEqual(writer.keep_plan(lines, 12, "netgear orbi", names=["Orbi RBS750"]),
+                             ["netgear orbi", "orbi rbs750 satellite", "orbi app", "orbi wifi 6e", "netgear armor"])
+            self.assertEqual(writer.keep_plan(lines, 12, "netgear orbi"), ["netgear orbi", "orbi app", "orbi wifi 6e", "netgear armor"])
+            system, _, _ = writer.thread_plan_prompt(visits, terse)
+            self.assertIn("never shop for it", system)
+            self.assertIn("never make up a model number", system)
+            answers = [("netgear orbi rbke7531", -0.3), ("netgear orbi", -0.5)]
+            temps = []
+
+            class FakeServer:
+                last_scores: dict = {}
+
+                def chat(self, system, user, schema, max_tokens=200, temperature=None):
+                    temps.append(temperature)
+                    thing, sc = answers[min(len(temps), len(answers)) - 1]
+                    self.last_scores = {thing: sc}
+                    return json.dumps({"thing": thing, "searches": [thing, "orbi app", "netgear armor"]}), {}
+
+            _, _, tm = writer.write_thread_plan(FakeServer(), visits, terse)
+            self.assertEqual((tm["thing"], tm["chosen"], temps), ("netgear orbi", 1, [None, 0.3]))
+            # A code a page showed is fine in the thing too.
+            answers[0] = ("netgear orbi rbs750", -0.3)
+            temps.clear()
+            self.assertEqual(writer.write_thread_plan(FakeServer(), visits, terse)[2]["chosen"], 0)
+        system, _, _ = writer.thread_plan_prompt(visits, terse)
+        self.assertNotIn("never shop for it", system)  # off: the shipped brief
+
     def test_pin_takes_the_models_own_quantization(self) -> None:
         # Round 72 diagnostic: the 9B at Q3_K_M pins its Q3_K_M file; every other model keeps Q4_K_M.
         tree = [{"path": f"Qwen3.5-9B-{q}.gguf", "lfs": {"oid": q.lower(), "size": 1}} for q in ("Q3_K_M", "Q4_K_M")]

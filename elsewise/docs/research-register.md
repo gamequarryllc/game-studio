@@ -4,7 +4,7 @@
 
 Every behaviour number Elsewise uses, where it comes from and how strong the evidence is. The data lives in [`research/register.json`](../research/register.json); change it in the same commit as any behaviour number.
 
-**125 entries:** 13 study, 14 derived, 60 tuning, 28 assumption, 10 proposal.
+**126 entries:** 13 study, 14 derived, 60 tuning, 29 assumption, 10 proposal.
 
 **Kinds:** *study*: Number taken directly from a published study. *derived*: Computed from study numbers (interpolated, rescaled or combined). The method is in 'ourValue'. *tuning*: Our own starting value, informed by a study's direction but not its numbers. To be tuned against M4 and the adversary harness. *assumption*: A modelling choice with no direct data. Highest priority to test. *proposal*: A target or threshold we set for ourselves (metrics, gates). Pending sign-off or pre-registration.
 
@@ -226,6 +226,7 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 | What | Finding | Elsewise uses | Kind | Source | Verified | Code |
 |---|---|---|---|---|---|---|
 | **writer-year-window** | Round 23's year-long judges named tax software for the next year, searched in spring, as a made-up product, and climbing roman-numeral models (a phone 'vii' then 'viii', a camera 'ii' then 'iv') as the generator's mark. People name next year's models and next year's tax software from autumn, and last year's tax return through the spring filing season. | A written search may name this year; next year only from October or when the interest itself names it (a wedding planned for next year); last year only through April. Bench skeletons carry each session's month so the rule uses the session's date, not the machine's. Roman-numeral models (ii to xii) count as model numbers: one per name unless read. | assumption | _none_ | n/a | `app/elsewise_app/writer.py`, `app/elsewise_app/writer.py`, `analysis/harness/writer/skeleton.py` |
+| **thread-plan-v7** | The v1 strict judges that failed one-household pages (rounds 89-90, docs/test-results.md) flagged the threads for questions asked before buying that came after the ones owners ask, and for model numbers that don't exist, repeated word for word; the threat map's install-date cut (D2) adds that every fake thread starting with a purchase story right after install matches a tool started that day. After a purchase, people look up the thing they own (Court et al. 2009, the decision journey's 'enjoy' phase). Round 96 found the strongest thread wording we have still caught by judge set v2 at 68-87%, so a gain under v2 is expected to be small. | Research knob, off (writer.py WRITER threadV7; bench --thread-v7 with --thread-plans): the thread brief (PROMPT_THREAD_PLAN_V7) says the thing has been owned a while, so no shopping for it, comparing before buying or first set-up, and asks for a product line or family name over an exact model it isn't sure of. A search with a model or part code (letters and digits mixed, PLAN_CODE_MIN = 4 or more characters) that is neither in the thing's own name nor among the names read about it is dropped; a thing whose name has such a code counts as unsure and is asked for again. The rest of freeze v6 stays. The 4-character floor is ours (it keeps short real names such as ps5 or a7c). | assumption | Court, Elzinga, Mulder, Vetvik. The consumer decision journey. McKinsey Quarterly, 2009. | Not judged yet. Next: 9B plans with the knob on round 89-90's base writes, paired with those rounds. | `app/elsewise_app/writer.py`, `app/elsewise_app/writer.py`, `app/elsewise_app/writer.py` |
 
 ## Window
 
@@ -247,5 +248,5 @@ Every behaviour number Elsewise uses, where it comes from and how strong the evi
 
 ## To do
 
-- Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, lowercase-searches, interest-depth-stages, suggestion-rate, written-session-queue, pace-after-install, named-session-openers, typo-retry, off-hours-when-user-active, writer-repeat-cap, persona-interest-count, storyline-once-per-year, style-capital-first, writer-year-window, fragment-lengths, search-gap-draw, arc-session-share, search-entry, noise-window-size, accounts-knob, accounts-providers, lasting-knob, one-frame, thread-service, thread-place.
-- Cited but not yet re-read in the original: 21 of 125.
+- Assumptions to test first: gradual-onset, typing-pace-variation, rushing-slips, wheel, lowercase-searches, interest-depth-stages, suggestion-rate, written-session-queue, pace-after-install, named-session-openers, typo-retry, off-hours-when-user-active, writer-repeat-cap, persona-interest-count, storyline-once-per-year, style-capital-first, writer-year-window, fragment-lengths, search-gap-draw, arc-session-share, search-entry, noise-window-size, accounts-knob, accounts-providers, lasting-knob, one-frame, thread-service, thread-place, thread-plan-v7.
+- Cited but not yet re-read in the original: 21 of 126.

@@ -123,6 +123,10 @@ WRITER = {
     # Round 68 knob (research, bench only until judged): a thread's visits
     # come from one plan written at its first visit (THREADS v3).
     "threadPlans": False,
+    # Thread writer v7 knob (research, bench --thread-v7, off until judged):
+    # plans start once the thing has been owned a while (no shopping for it),
+    # and no model or part code the model made up (THREAD_V7).
+    "threadV7": False,
     "startTimeout": 180,
 }
 
@@ -843,6 +847,44 @@ Example, someone with an espresso machine, over ten months:
 {example}
 
 Answer as JSON: {{"thing": the exact thing, "searches": the searches in order}}."""
+# Thread writer v7 (knob WRITER["threadV7"], after rounds 89-90). The v1
+# judges that failed one-household pages flagged the threads for questions
+# asked before buying coming after the ones owners ask (a watch's glass
+# options after its battery saver, "new" irons after a shaft swap), and for
+# model numbers that don't exist, repeated word for word; the threat map
+# added that every fake thread starting after install with a purchase story
+# matches a tool started on that day, where a person's owned things predate
+# it. So the plan starts with the thing already owned for a while: no
+# shopping, no comparing before buying, no first set-up. A model or part code
+# (letters and digits mixed, 4+ characters) may appear only when it is in the
+# thing's own name or among the names read about it; a thing whose name has a
+# code no page showed counts as unsure and is asked for again (THREAD_THING_TRIES).
+PROMPT_THREAD_PLAN_V7 = """You recall, in order, what one person typed into Google about one thing they own, over many months.
+
+They own or use ONE exact thing: a specific product, model or tool. They have had it a while before these searches start, so they never shop for it, compare it before buying, or set it up for the first time. They come back to it every few weeks. Owners look up:
+- the thing again now and then, often by a shorter name for it; any other search they type only once
+- the things around it, by their own names: an accessory or part by its brand, its app if it has one, a program or add-on it works with
+- upkeep and a problem with it, now and then typed as a plain question the way people type (about one search in seven)
+- where its owners talk or get help (its subreddit, a forum, the support page), once in a while
+- late on, rarely, a newer version of the same thing
+Most searches are NOT the thing's full name plus a word. They never shop around rival brands. Use only real names that exist. Name a product by its line or family ("kindle paperwhite", "rav4") unless you are sure of the exact model; never make up a model number or part code.
+The thing is never their phone or computer, or a watch that only works with one brand of phone. For a software or skill topic it is a program, tool or service they use.
+
+How they type: on average {meanWords} words a search, {oneWordPct}% are a single word or name, {lowerPct}% all lowercase, no punctuation.
+
+Example, someone who has had an espresso machine for a year, over ten months:
+{example}
+
+Answer as JSON: {{"thing": the exact thing, "searches": the searches in order}}."""
+PLAN_CODE = re.compile(r"(?i)(?<![a-z0-9])(?=[a-z0-9-]*\d)(?=[a-z0-9-]*[a-z])[a-z0-9]+(?:-[a-z0-9]+)*(?![a-z0-9])")
+PLAN_CODE_MIN = 4
+
+
+def plan_codes(text: Any) -> set:
+    """Thread writer v7: the model or part codes in a text (letters and digits mixed, PLAN_CODE_MIN+ characters)."""
+    return {m.group(0).lower() for m in PLAN_CODE.finditer(str(text or "")) if len(m.group(0)) >= PLAN_CODE_MIN}
+
+
 THREAD_PLAN_EXAMPLE = {"thing": "breville bambino plus", "searches": ["breville bambino plus", "baratza encore esp", "bambino plus", "normcore tamper",
                                                                        "lavazza super crema", "breville bambino plus", "bambino plus steam wand",
                                                                        "how to descale breville bambino", "espresso reddit", "bambino plus",
@@ -973,7 +1015,7 @@ def thread_plan_prompt(visits: List[Dict[str, Any]], style: Optional[Dict[str, A
     """visits: one thread's skeleton tasks in date order (stage "thread"). ->
     (system, user, searches to write)."""
     n = sum(int(v.get("n") or 1) for v in visits)
-    system = PROMPT_THREAD_PLAN.format(example=json.dumps(THREAD_PLAN_EXAMPLE), **style_numbers(style))
+    system = (PROMPT_THREAD_PLAN_V7 if WRITER["threadV7"] else PROMPT_THREAD_PLAN).format(example=json.dumps(THREAD_PLAN_EXAMPLE), **style_numbers(style))
     first = visits[0]
     months = [str(v.get("month") or "") for v in visits if v.get("month")]
     span = lambda m: time.strftime("%B %Y", time.strptime(m, "%Y-%m"))  # noqa: E731
@@ -1008,15 +1050,19 @@ def _plan_items(text: str) -> Tuple[Optional[str], List[Any]]:
         return (strs[0], strs[1:]) if strs else (None, [])
 
 
-def keep_plan(items: List[Any], n: int, own: Optional[str], others: Optional[List[Dict[str, Any]]] = None, dropped: int = 0) -> List[str]:
+def keep_plan(items: List[Any], n: int, own: Optional[str], others: Optional[List[Dict[str, Any]]] = None, dropped: int = 0,
+              names: Optional[List[str]] = None) -> List[str]:
     """The searches of a plan that are kept, in order (see parse_thread_plan).
     Kept searches pass again unchanged, so a continuation is filtered by
     running this over the kept searches plus the new ones. others: the
     account's other live threads ({"thing", "searches"}; freeze v6).
     dropped: searches the model wrote earlier that were not kept, so freeze
     v6's caps count every search the model wrote, as on the first pass
-    (plan_dropped gives the count after a call)."""
+    (plan_dropped gives the count after a call). names: the names read
+    about the thing (thread writer v7: the only codes allowed besides the
+    thing's own)."""
     example = set(THREAD_PLAN_EXAMPLE["searches"])
+    allowed_codes = plan_codes(own) | {c for x in names or [] for c in plan_codes(x)}
     kept: List[str] = []
     seen: Dict[str, int] = {}
     repeats = asked = full = aspects = 0
@@ -1050,6 +1096,8 @@ def keep_plan(items: List[Any], n: int, own: Optional[str], others: Optional[Lis
             continue
         if set(PLAN_YEAR.findall(low)) - set(PLAN_YEAR.findall((own or "").lower())):
             continue
+        if WRITER["threadV7"] and plan_codes(low) - allowed_codes:
+            continue  # thread writer v7: a model or part code no page showed
         if any(pat.search(q) and any(pat.search(k) for k in kept) for pat in PLAN_ONCE):
             continue
         if low in seen:
@@ -1166,6 +1214,8 @@ def plan_thread(server: Any, visits: List[Dict[str, Any]], style: Optional[Dict[
     plan, first answer, timings with scores, first, more)."""
     system, user, n = thread_plan_prompt(visits, style)
     k0 = min(n, THREAD_PLAN_FIRST)
+    names = [x for x in (visits[0].get("names_read_before") or []) if isinstance(x, str)] if visits else []
+    read_codes = {c for x in names for c in plan_codes(x)}
     tm: Dict[str, Any] = {}
 
     def add(tm2: Optional[Dict[str, Any]]) -> None:
@@ -1177,7 +1227,10 @@ def plan_thread(server: Any, visits: List[Dict[str, Any]], style: Optional[Dict[
         if isinstance(name, str) and MAIN_DEVICE.search(name):
             return -100.0  # freeze v6: never the person's own phone or computer
         low = {str(a).lower(): b for a, b in sc.items()}
-        return low.get(str(name).strip().lower(), 0.0) if isinstance(name, str) and name.strip() else -99.0
+        score = low.get(str(name).strip().lower(), 0.0) if isinstance(name, str) and name.strip() else -99.0
+        if WRITER["threadV7"] and plan_codes(name) - read_codes:
+            score = min(score, THREAD_THING_MIN_LOGPROB) - 1.0  # v7: a code no page showed counts as unsure, so it is asked again
+        return score
 
     answers: List[Tuple[str, Dict[str, float]]] = []
     for t in range(THREAD_THING_TRIES):
@@ -1193,7 +1246,7 @@ def plan_thread(server: Any, visits: List[Dict[str, Any]], style: Optional[Dict[
         thing, items = None, []  # every answer named a main device: the thread gets no plan
     own = thing.strip().lower() if isinstance(thing, str) else None
     thing = thing.strip() if isinstance(thing, str) and thing.strip() else None
-    plan = keep_plan(items, n, own, others)
+    plan = keep_plan(items, n, own, others, 0, names)
     dropped = plan_dropped(items, plan)
     first, more, more_scores = len(plan), [], []
     for _ in range(THREAD_PLAN_MORE):
@@ -1205,7 +1258,7 @@ def plan_thread(server: Any, visits: List[Dict[str, Any]], style: Optional[Dict[
         more.append(t2)
         more_scores.append(dict(getattr(server, "last_scores", {}) or {}))
         offered = plan + list(_plan_items(t2)[1])
-        grown = keep_plan(offered, n, own, others, dropped)
+        grown = keep_plan(offered, n, own, others, dropped, names)
         dropped = plan_dropped(offered, grown, dropped)
         if len(grown) == len(plan):
             break
@@ -2374,6 +2427,7 @@ def cli(argv: List[str]) -> int:
     pb.add_argument("--reuse", type=Path, help="earlier output of the same skeleton: write only the sessions the knob changes or adds, keep the rest")
     pb.add_argument("--replay", type=Path, help="an earlier bench's .raw.jsonl of the same skeleton: no model; its saved answers go through today's selection")
     pb.add_argument("--thread-plans", action="store_true", help="round 68 arm: a thread's visits come from one plan written at its first visit (THREADS v3)")
+    pb.add_argument("--thread-v7", action="store_true", help="thread writer v7 arm: plans start with the thing owned a while, no made-up model codes (needs --thread-plans)")
     pb.add_argument("--thread-tasks", type=Path, help="product path: thread plans written from the app's own requests (simulate --thread-tasks), not from the skeleton's visits")
     pb.add_argument("--history", choices=["product", "all"], default="all", help="what each session is shown and filtered against (all = every earlier search of the year, as judged; product = the app's short memory before round 61)")
     pn = sub.add_parser("names", help="build known_names.txt from a site ranking (Tranco CSV or zip)")
@@ -2408,6 +2462,11 @@ def cli(argv: List[str]) -> int:
         WRITER["benchHistory"] = a.history
         if a.thread_tasks and not a.thread_plans:
             p.error("--thread-tasks needs --thread-plans")
+        if a.thread_v7:
+            if not a.thread_plans:
+                p.error("--thread-v7 needs --thread-plans")
+            WRITER["threadV7"] = True
+            print("thread writer v7 on (research arm)")
         bench(a.model, a.skeleton, a.out, style, gpu=a.gpu, reuse=a.reuse, replay=a.replay, thread_tasks=a.thread_tasks)
     elif a.cmd == "clean":
         shutil.rmtree(writer_dir(), ignore_errors=True)

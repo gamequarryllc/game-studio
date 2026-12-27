@@ -3373,6 +3373,34 @@
       ]
     },
     {
+      "id": "thread-plan-v7",
+      "area": "Writer",
+      "finding": "The v1 strict judges that failed one-household pages (rounds 89-90, docs/test-results.md) flagged the threads for questions asked before buying that came after the ones owners ask, and for model numbers that don't exist, repeated word for word; the threat map's install-date cut (D2) adds that every fake thread starting with a purchase story right after install matches a tool started that day. After a purchase, people look up the thing they own (Court et al. 2009, the decision journey's 'enjoy' phase). Round 96 found the strongest thread wording we have still caught by judge set v2 at 68-87%, so a gain under v2 is expected to be small.",
+      "ourValue": "Research knob, off (writer.py WRITER threadV7; bench --thread-v7 with --thread-plans): the thread brief (PROMPT_THREAD_PLAN_V7) says the thing has been owned a while, so no shopping for it, comparing before buying or first set-up, and asks for a product line or family name over an exact model it isn't sure of. A search with a model or part code (letters and digits mixed, PLAN_CODE_MIN = 4 or more characters) that is neither in the thing's own name nor among the names read about it is dropped; a thing whose name has such a code counts as unsure and is asked for again. The rest of freeze v6 stays. The 4-character floor is ours (it keeps short real names such as ps5 or a7c).",
+      "kind": "assumption",
+      "sources": [
+        {
+          "cite": "Court, Elzinga, Mulder, Vetvik. The consumer decision journey. McKinsey Quarterly, 2009."
+        }
+      ],
+      "verified": "Not judged yet. Next: 9B plans with the knob on round 89-90's base writes, paired with those rounds.",
+      "added": "2026-12-27",
+      "usedIn": [
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "PROMPT_THREAD_PLAN_V7"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "PLAN_CODE_MIN = 4"
+        },
+        {
+          "file": "app/elsewise_app/writer.py",
+          "symbol": "\"threadV7\": False"
+        }
+      ]
+    },
+    {
       "id": "results-opened",
       "area": "Search behaviour",
       "finding": "Google's activity export lists every result opened from its results pages ('Visited ...') beside the searches, so an analyst sees how many results each search opened; the judges' pages had left those entries out. MODEL.serpClicks opens 2 or more results after 28% of searches. People rarely do: 92.9% of US query sessions on a commercial engine had no more than one click (Kravi et al. 2016, about 31 million sessions, May 2015), and 58.5% of US Google searches ended without a click in 2024 (SparkToro with Datos clickstream panels, desktop and mobile together; 68% in early 2026 with AI Overviews, Similarweb panel). On round 89's draw 9 page (user A), a simple rule flagging searches that opened 2 or more results reached Youden J 0.17 on its own (aggregate).",
