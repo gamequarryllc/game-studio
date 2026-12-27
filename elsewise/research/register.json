@@ -3254,7 +3254,7 @@
           "url": "https://doi.org/10.1016/j.ipl.2005.11.003"
         }
       ],
-      "verified": "Round 89 on user A (docs/test-results.md 'Rounds 89 and 91'): v1 passes 6 of 8, as the shipped setup on the same draws; judge set v2 fails all 8 for both, with lower means (strict J 0.56 against 0.68, analyst AUC 0.70 against 0.77). User B is next.",
+      "verified": "Rounds 89-90 (docs/test-results.md): v1 passes 13 of 16 on the two users, as the shipped setup on the same draws; judge set v2 passes 1 of 16 (user B draw 7 analyst) against 0 for shipped, with fewer owner interests named on user B. Not shipped alone; next candidate setup.",
       "usedIn": [
         {
           "file": "extension/engine/personas.js",

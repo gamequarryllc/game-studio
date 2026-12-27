@@ -1251,3 +1251,25 @@ What changed: nothing in the shipped app. On round 89's judged years, every thre
 - The other fakes are the same lines in both arms, so their spread (8 against 29, 33 against 75) is judge-to-judge variance, not the knob.
 - Judged: 4 (one v1 and one v2 strict per draw). No judge was stopped by the safety filter.
 - Decision: the knob stays off. Placement isn't what the judges decide on. It does remove a fixed pattern that anyone reading the code could test for, so it is kept for a later setup. What threads still need is in their wording and in their lives: all of a year's threads start after install and fall quiet together.
+
+### Round 90 (2026-12-27, one household on fresh writes, user B) and round 96 (diagnostic: the best thread wording we have, against judge set v2)
+What changed: round 90 is round 89's setup (personas.js ONE_FRAME on) on user B, with fresh base writes and fresh thread plans. Round 85 (the shipped setup, same keys a2 and w2) is the reference on the same draws. Round 96 re-judged round 67's pages with v2's strict prompt; there the thread visits were written by a strong model to a careful brief (the writer ceiling test, which passed v1).
+
+| User B | v2 strict J | v2 analyst core / AUC | v1 strict J | v1 analyst core / AUC |
+|---|---|---|---|---|
+| draw 9, shipped (round 85) | not judged | not judged | -0.04 | 20% / 0.56 |
+| draw 9, one household (round 90) | 0.59 | 60% / 0.42 | 0.11 | 20% / 0.48 |
+| draw 7, shipped (round 85) | not judged | not judged | -0.03 | 20% / 0.57 |
+| draw 7, one household (round 90) | 0.67 | **40% / 0.58** | 0.01 | 0% / 0.44 |
+| draw 3, shipped (round 85) | 0.66 | 100% / 0.92 | 0.09 | 40% / 0.71 |
+| draw 3, one household (round 90) | 0.60 | 60% / 0.38 | 0.23 | 20% / 0.56 |
+| draw 5, shipped (round 85) | not judged | not judged | -0.06 | 0% / 0.44 |
+| draw 5, one household (round 90) | 0.44 | 40% / 0.71 | -0.05 | 0% / 0.24 |
+
+- v1 passes 7 of 8, the same as the shipped setup on these draws (strict 3 of 4 against 4 of 4, analysts 4 of 4 against 3 of 4). With round 89, one household passes 13 of 16 v1 judges on the two users, as shipped did on the same draws.
+- Judge set v2: draw 7's analyst passed (2 of 5 owner interests named, AUC 0.58), the first v2 pass on fresh writes. The analysts named 40-60% of the owner's interests on user B, against 100% on the one shipped page judged with v2. The strict judges still failed every page (mean J 0.58).
+- The v1 failure (draw 3 strict) flagged all four threads: each was a product name plus one aspect, some searches came back word for word months apart, questions asked before buying came after the ownership ones, and some products don't exist.
+- Thread visits that wrote nothing: draw 9 18 of 59, draw 7 28 of 69, draw 3 18 of 78, draw 5 11 of 45.
+- Round 96: v2's strict judges flagged 33 of 38 and 34 of 50 of the strong model's thread lines (87% and 68%), against 87-100% for the 9B's in rounds 89-90. v1's strict judges had flagged none of them (J -0.04 and -0.02). Better wording lowers what an informed judge catches, but not by much: told how decoy threads work, it finds a long thread on one product by its shape.
+- Judged: 8 v2 + 8 v1 (round 90), 2 v2 (round 96). No judge was stopped by the safety filter.
+- Decision: one household does no harm under v1 and helps a little under v2, mostly for the analysts. It is not shipped alone. It goes into the next candidate setup with the click knob (round 93, judging now) and the next thread writer. That setup then needs two fresh-write repeats per user before it can ship.
