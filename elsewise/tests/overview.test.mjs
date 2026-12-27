@@ -159,3 +159,12 @@ test('thin start: shown in the first 30 days only when rate or interests are mis
   assert.doesNotMatch(fewOnly.text, /3 searches/);
   assert.equal(thinStart({ state: { installedAt: now - 40 * 86400000, userStyle: { perDay: 0, topics: [] } }, now }), null);
 });
+
+test('attention: a site the user said they do not use in this browser stops asking for sign-in', () => {
+  const now = Date.now();
+  const args = { state: { conditions: { native: true, at: now } }, measurement: { readerStatus: { google: { status: 'signed_out' }, meta: { status: 'signed_out' } } }, readers: [{ id: 'google', label: 'Google ad settings' }, { id: 'meta', label: 'Meta ad preferences' }], now };
+  assert.deepEqual(attention(args).filter((a) => a.tone === 'needs').map((a) => a.reader), ['google', 'meta']);
+  const left = attention({ ...args, skipReaders: ['meta'] }).filter((a) => a.tone === 'needs');
+  assert.deepEqual(left.map((a) => a.reader), ['google']);
+  assert.equal(badgeItems(attention({ ...args, skipReaders: ['google', 'meta'] }), args.state).length, 0);
+});

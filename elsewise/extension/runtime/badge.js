@@ -10,8 +10,9 @@ let last = null;
 
 export async function updateBadge(now = Date.now()) {
   if (!api.action?.setBadgeText) return;
-  const [state, measurement, data] = await Promise.all([read('state', emptyState), read('measurement', emptyMeasurement), loadData()]);
-  const items = badgeItems(attention({ state, measurement, readers: data.readers?.readers || [], now }), state);
+  const [state, measurement, data, prefs] = await Promise.all([read('state', emptyState), read('measurement', emptyMeasurement), loadData(), api.storage.local.get('uiPrefs')]);
+  const skipReaders = prefs?.uiPrefs?.skipReaders || []; // sites the user said they don't use in this browser
+  const items = badgeItems(attention({ state, measurement, readers: data.readers?.readers || [], now, skipReaders }), state);
   const text = items.length ? '!' : '';
   if (text === last) return;
   last = text;

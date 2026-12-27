@@ -21,7 +21,7 @@ function cell(label, value) {
 }
 
 async function render() {
-  const got = await api.storage.local.get(['settings', 'state', 'measurement']);
+  const got = await api.storage.local.get(['settings', 'state', 'measurement', 'uiPrefs']);
   const settings = { ...DEFAULT_SETTINGS, ...(got.settings || {}) };
   const state = got.state || emptyState();
   const measurement = got.measurement || emptyMeasurement();
@@ -59,7 +59,7 @@ async function render() {
 
   // Something only the user can fix: say it first, with a way to it.
   const readers = await fetch(api.runtime.getURL('data/readers.json')).then((r) => r.json()).then((x) => x.readers || []).catch(() => []);
-  const need = badgeItems(attention({ state, measurement, readers, now }), state)[0];
+  const need = badgeItems(attention({ state, measurement, readers, now, skipReaders: got.uiPrefs?.skipReaders || [] }), state)[0];
   $('need').style.display = need ? '' : 'none';
   if (need) {
     $('need-t').textContent = need.title;

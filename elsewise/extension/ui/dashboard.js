@@ -240,7 +240,7 @@ function renderFirstWeek(now) {
       h('button', { class: 'btn small', type: 'button', onclick: async () => { await api.storage.local.set({ uiPrefs: { ...S.ui, firstWeekDismissed: true } }); } }, 'Got it, hide this')),
     h('ul', { class: 'fw' },
       item('A window opens and browses by itself.', 'That is the personas. It opens behind your windows; leave it there. Minimizing it makes the fake browsing slightly easier to tell apart from yours.'),
-      item('Chrome says it "is being debugged".', 'Elsewise uses that to type and scroll like a person, only in its own window. Cancel the bar and it switches to a simpler mode.'),
+      item('Your browser says it "is being debugged".', 'Elsewise uses that to type and scroll like a person, only in its own window. Cancel the bar and it switches to a simpler mode.'),
       item('Odd searches in your history and suggestions.', 'Those are the decoys. They are meant to be seen by Google, so they stay.'),
       item('Your ads look the same.', 'Expected. Warm-up is deliberately slow and the first check is after day 6. Big changes in week one would look fake.'),
       item('A Google "unusual traffic" page.', 'Elsewise never solves these. It stops, rests, and tries again later. Nothing is wrong with your account.'),
@@ -289,11 +289,12 @@ function renderOverview(now) {
     h('div', { class: 't' }, x.title),
     h('div', { class: 's' }, x.text))));
 
-  const att = attention({ state: st, measurement: m, readers: data.readers, now });
+  const att = attention({ state: st, measurement: m, readers: data.readers, now, skipReaders: S.ui.skipReaders || [] });
   fill($('ov-attention'), att.map((a) => h('div', { class: `att ${a.tone}` },
     h('div', { class: 'label' }, a.tone === 'needs' ? 'Needs you' : 'Heads up'),
     h('div', { class: 't' }, a.title),
-    h('div', { class: 's' }, a.text, a.command ? h('code', {}, a.command) : null))));
+    h('div', { class: 's' }, a.text, a.command ? h('code', {}, a.command) : null),
+    a.reader ? h('div', { style: 'margin-top:8px' }, h('button', { class: 'btn small', type: 'button', title: `Stop asking. The noise keeps running; results from ${a.site} stay hidden.`, onclick: async () => { await api.storage.local.set({ uiPrefs: { ...S.ui, skipReaders: [...new Set([...(S.ui.skipReaders || []), a.reader])] } }); } }, `I don't use ${a.site} in this browser`)) : null)));
   $('ov-attention').style.display = att.length ? '' : 'none';
   renderFirstWeek(now);
   renderRecap(now);
@@ -811,7 +812,7 @@ function renderSettings() {
     toggle('writer', 'On-device search writer', `${writerText(S.state.writerStatus)} A small language model in the background app writes the personas' searches so they read like a person's, not a template's. It runs on this computer at the lowest priority; it never sees your own searches. Without it, searches come from templates.`),
     toggle('adClicks', 'Ad clicks', 'Always off in this version. Elsewise never clicks ads.', { disabled: true }),
     // Real input: the "debugger" permission is granted at install; this switch turns it off.
-    h('div', { class: 'setting' }, h('div', {}, h('div', { style: 'font-weight:600' }, 'Real input'), h('div', { class: 'd' }, 'Personas type searches, scroll with the wheel and click links with real browser input in their own tab, instead of script. It never moves your pointer or types into your windows. Chrome shows a "debugging this browser" bar while it runs; cancelling it switches back. Chrome-based browsers only. Same caps and bot-check stops as always.')), h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: !!s.trustedInput, disabled: !navigator.userAgent.includes('Chrome'), 'aria-label': 'Real input', onchange: async (e) => {
+    h('div', { class: 'setting' }, h('div', {}, h('div', { style: 'font-weight:600' }, 'Real input'), h('div', { class: 'd' }, 'Personas type searches, scroll with the wheel and click links with real browser input in their own tab, instead of script. It never moves your pointer or types into your windows. Your browser shows a "debugging this browser" bar while it runs; cancelling it switches back. Chrome-based browsers only. Same caps and bot-check stops as always.')), h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: !!s.trustedInput, disabled: !navigator.userAgent.includes('Chrome'), 'aria-label': 'Real input', onchange: async (e) => {
       await saveSettings({ trustedInput: e.target.checked });
     } }), h('span', {}))),
     h('div', { class: 'setting' }, h('div', {}, h('div', { style: 'font-weight:600' }, 'Extra blocked words'), h('div', { class: 'd' }, 'Comma-separated. No search is made and no link is opened if it contains one of these. Adult content, illegal downloads, weapons and explosives, hard drugs, self-harm and street addresses are already blocked.')), h('div', { style: 'display:flex;gap:8px' }, words, h('button', { class: 'btn small', type: 'button', onclick: () => saveSettings({ extraBlocked: words.value.split(',').map((w) => w.trim()).filter(Boolean) }) }, 'Save'))),

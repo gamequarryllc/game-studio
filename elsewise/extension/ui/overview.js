@@ -142,12 +142,13 @@ const ENGINE_NAMES = { google: 'Google', bing: 'Bing', duckduckgo: 'DuckDuckGo',
  * 'needs' (something only they can fix) or 'info' (an alarm explained, nothing
  * to do). Empty when all is well.
  */
-export function attention({ state, measurement, readers, now = Date.now() }) {
+export function attention({ state, measurement, readers, now = Date.now(), skipReaders = [] }) {
   const out = [];
   for (const r of readers) {
     const st = measurement.readerStatus?.[r.id];
     const site = r.label.split(' ')[0];
-    if (st?.status === 'signed_out') out.push({ tone: 'needs', id: `signin-${r.id}`, title: `Sign in to ${site} in this browser`, text: `Elsewise reads your ${site} ad profile to measure results, and you're signed out. Sign in as usual; it's read again at the next weekly check. The noise keeps running either way.` });
+    if (st?.status === 'signed_out' && skipReaders.includes(r.id)) continue; // the user said they don't use this site in this browser
+    if (st?.status === 'signed_out') out.push({ tone: 'needs', id: `signin-${r.id}`, reader: r.id, site, title: `Sign in to ${site} in this browser`, text: `Elsewise reads your ${site} ad profile to measure results, and you're signed out. Sign in as usual; it's read again at the next weekly check. The noise keeps running either way.` });
     else if (st && st.status !== 'ok') out.push({ tone: 'info', id: `reader-${r.id}`, title: `Couldn't read ${r.label}`, text: `${st.note ? `${st.note}. ` : ''}Results from it are hidden until it works again; the noise keeps running and it retries at the next weekly check.` });
   }
   const c = state.conditions || {};
